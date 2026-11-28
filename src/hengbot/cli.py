@@ -48,7 +48,7 @@ from hengbot.wilderness_map import find_wilderness_definition, load_wilderness_m
 from hengbot.slow_decisions import SlowDecisionRecorder
 from hengbot.wait_telemetry import WaitTelemetry
 from hengbot.home_entry_capture import HomeEntryCapture
-from hengbot import amberite_curse, approach_answer, conquest_budget, cross_rules, deep_teleport, destruction_use, equipment_visit_journal, home_ledger, pingpong_guard, purchase_source_journal, quest_attempt_ledger, safety_watch, quest_plan_record, map_memory_record
+from hengbot import amberite_curse, anti_magic_watch, approach_answer, conquest_budget, cross_rules, deep_teleport, destruction_use, equipment_visit_journal, home_ledger, pingpong_guard, purchase_source_journal, quest_attempt_ledger, safety_watch, quest_plan_record, map_memory_record
 from hengbot import recall_wait_reach
 from hengbot import stationary_bounds
 from hengbot import tunnel_feasibility
@@ -4172,6 +4172,11 @@ def _configure_policy_output_paths(policy, args) -> HomeEntryCapture | None:
     # The conquest targets' budget, for every restart (conquest_budget, n1-c life-222).
     policy._conquest_ledger_record_path = args.decision_log.with_name(
         conquest_budget.FILE_NAME
+    )
+    # The anti-magic culprits the barrier message revealed, for every restart
+    # (anti_magic_watch, n1-a life-546).
+    policy._anti_magic_watch_record_path = args.decision_log.with_name(
+        anti_magic_watch.FILE_NAME
     )
     # The town end's open mining cycle, for a restart during the cycle.
     policy._town_end_mining_path = args.decision_log.with_name(

@@ -26652,5 +26652,16 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "evidence": "Pure geometry: the direction key whose Stone to Mud beam (project_hook PROJECT_THRU, spells-launcher.cpp:262-267) opens a wall on one of the 8 straight lines (sealed_pocket.opens: a STONE grid the player's projection stops on, not left unchanged by an earlier use), else None; no command.",
     "delegation": "selected child; no independent success"
+  },
+  "anti_magic_watch.py:_identity": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success",
+    "context": "Pure: a worn or owned piece's move identity, read by the anti-magic watch and the loadout search's exclusion.",
+    "evidence": "String helper of the anti-magic culprits (anti_magic_watch); no command or independent credit."
   }
 }

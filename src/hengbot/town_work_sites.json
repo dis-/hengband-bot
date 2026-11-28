@@ -937,6 +937,34 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "anti_magic_watch.py:_identity": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "anti_magic_watch.py:_worn": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "anti_magic_watch.py:search_key": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "anti_magic_watch.py:worn_identities": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "approach_answer.py:after_empty": {
     "classification": "data",
     "rows": [

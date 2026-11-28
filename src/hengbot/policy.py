@@ -3,7 +3,7 @@ from hengbot.home_full_relief import relief_of
 from hengbot import ability_sources, class_roles, home_take_admission, item_need
 from hengbot import equipment_target, food_supply, quest_value
 from hengbot import angband_finale, haste_sustain, me_deep_launcher
-from hengbot import strategy_profile
+from hengbot import anti_magic_watch, strategy_profile
 from hengbot import approach_answer, fundraising_route, return_start
 from hengbot import me_power_success, safety_watch
 from hengbot import angband_cap, angband_hold, equipment_rules, item_identity, ring_hunt
@@ -2236,6 +2236,11 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         self._conquest_ledger: dict | None = None
         self._conquest_ledger_record = None
         self._conquest_ledger_record_path = None
+        # The anti-magic the board does not show (anti_magic_watch, 2026-11-29): the culprits
+        # the barrier message revealed; the CLI points its restart record beside the decision log.
+        self._anti_magic_watch: dict | None = None
+        self._anti_magic_watch_record = None
+        self._anti_magic_watch_record_path = None
         # The conquest clear is a one-shot transition per target.  A standing
         # but not-yet-launchable target must not fight the low-gold router on
         # every observation.
@@ -2776,6 +2781,8 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         # A caster's learned spells the game announced (realm_spell_book, owner 2026-11-26).
         from hengbot import realm_spell_book
         realm_spell_book.observe(self, snapshot)
+        # The anti-magic the board does not show: the barrier message and its culprit (2026-11-29).
+        anti_magic_watch.observe(self, snapshot)
         # The door detections that landed on this floor visit (door_detect_cover, owner 2026-11-25).
         door_detect_cover.observe(self, snapshot)
         # The Rod of Detection's last zap on 50F+ (deep_detection_rod, owner 2026-11-26).
