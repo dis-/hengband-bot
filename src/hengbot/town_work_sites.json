@@ -3356,6 +3356,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "equipment_optimizer.py:loadout_abilities": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "equipment_optimizer.py:loadout_light_radius": {
     "classification": "data",
     "rows": [

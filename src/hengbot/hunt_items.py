@@ -96,7 +96,8 @@ def _next_floor_gaps(policy, snapshot) -> frozenset:
 
 def _closes_gap(policy, snapshot, kind) -> bool:
     from hengbot import destruction_means
-    from hengbot.policy_constants import DESTRUCTION_GATE_LABEL, SPEED_GATE_LABELS
+    from hengbot.policy_constants import (
+        DESTRUCTION_GATE_LABEL, RING_EXCLUDED_ABILITIES, SPEED_GATE_LABELS)
     gaps = _next_floor_gaps(policy, snapshot)
     if not gaps:
         return False
@@ -105,7 +106,25 @@ def _closes_gap(policy, snapshot, kind) -> bool:
     flags = _kind_flags().get(kind, frozenset())
     if SPEED_FLAG in flags and gaps & SPEED_GATE_LABELS:
         return True
-    return any(ABILITY_BY_FLAG.get(flag) in gaps for flag in flags)
+    # A ring meets no ``RING_EXCLUDED_ABILITIES`` row (owner 2026-11-28 「今のまま。貴重な指輪枠を
+    # 使うべきではない。」).
+    ring = kind[0] == TVAL_RING
+    return any(ABILITY_BY_FLAG.get(flag) in gaps
+               and not (ring and ABILITY_BY_FLAG.get(flag) in RING_EXCLUDED_ABILITIES)
+               for flag in flags)
+
+
+def _ring_for_excluded_rows(tval, sval) -> bool:
+    """An aware ring kind whose base flags give nothing but ``RING_EXCLUDED_ABILITIES`` (the Ring
+    of Resist Shards, BaseitemDefinitions id 431 ``RES_SHARDS``): owner 2026-11-28 「今のまま。貴重な
+    指輪枠を使うべきではない。」 -- no ring slot is spent on it, and the owner's pick rules destroy it
+    unidentified from CL30 (lib/user/picktype.prf 「(!未鑑定の指輪:耐破片の指輪」), so no walk goes
+    to it (n1-c life-224 spent 15 decisions of its last walk on one)."""
+    from hengbot.policy_constants import RING_EXCLUDED_ABILITIES
+    if tval != TVAL_RING or sval is None:
+        return False
+    abilities = {ABILITY_BY_FLAG.get(flag) for flag in _kind_flags().get((tval, sval), ())}
+    return bool(abilities) and abilities <= RING_EXCLUDED_ABILITIES
 
 
 def _jewellery_kept(policy, snapshot, tval, sval) -> bool:
@@ -125,6 +144,8 @@ def hunt_kind(policy, snapshot, tval, sval) -> bool:
     """``(tval, sval)`` (``sval`` None: an unaware kind) is a hunt item's kind."""
     if sval is not None and (tval, sval) == RING_OF_SPEED and speed_row_missed(policy, snapshot):
         return True
+    if _ring_for_excluded_rows(tval, sval):
+        return False
     if tval in JEWELLERY_TVALS:
         return _jewellery_kept(policy, snapshot, tval, sval)
     return sval is not None and _closes_gap(policy, snapshot, (tval, sval))

@@ -35,7 +35,8 @@ from __future__ import annotations
 
 from typing import Any, Iterable, Mapping
 
-from hengbot.policy_constants import RESIST_FLAG_BY_ABILITY
+from hengbot.model import TVAL_RING
+from hengbot.policy_constants import RESIST_FLAG_BY_ABILITY, RING_EXCLUDED_ABILITIES
 
 WORN = "worn"
 PACK = "pack"
@@ -45,6 +46,8 @@ OWNED = frozenset({WORN, PACK, HOME})
 # The equipment catalog's origin of a piece -> its source here (equipment_optimizer.OwnedEquipment;
 # "equipped" is the worn source, which the board's abilities already answer).
 _CATALOG_SOURCE = {"pack": PACK, "home": HOME}
+# The board's ring slots (bot-json-output equipment ``slot``; equipment_optimizer RING_SLOTS).
+RING_SLOTS = frozenset({"main_ring", "sub_ring"})
 
 
 # --- the character now (WORN) --------------------------------------------------------------
@@ -146,7 +149,10 @@ def target_abilities(policy: Any, snapshot) -> frozenset[str]:
     flags = getattr(loadout, "flags", None)
     if not flags:
         return frozenset()
-    return frozenset(ability for ability, flag in object_ability_flags().items() if flag in flags)
+    # A ``RING_EXCLUDED_ABILITIES`` one from the pieces outside the ring slots only.
+    outside = getattr(loadout, "non_ring_flags", flags)
+    return frozenset(ability for ability, flag in object_ability_flags().items()
+                     if flag in (outside if ability in RING_EXCLUDED_ABILITIES else flags))
 
 
 # --- the gates --------------------------------------------------------------------------------
@@ -164,9 +170,41 @@ def missing_abilities(policy: Any, snapshot, required: Iterable[str], *,
     """
     required = frozenset(required)
     missing = set(required - lasting_abilities(snapshot.player))
+    missing |= {ability for ability in required & RING_EXCLUDED_ABILITIES
+                if ability not in missing and not worn_outside_rings(snapshot, ability)}
     if sources == WORN_ONLY or not missing:
         return missing
     return missing - target_abilities(policy, snapshot)
+
+
+def gives_row(ability: str, item) -> bool:
+    """``item`` may meet ``ability``'s depth row: a ring meets no ``RING_EXCLUDED_ABILITIES`` one
+    (owner 2026-11-28 「今のまま。貴重な指輪枠を使うべきではない。」)."""
+    return not (ability in RING_EXCLUDED_ABILITIES and getattr(item, "tval", None) == TVAL_RING)
+
+
+def row_flags(item, flags) -> frozenset[int]:
+    """The ``flags`` of ``item``'s known flags that may meet a depth row (:func:`gives_row`)."""
+    closing = frozenset(item.known_flags) & frozenset(flags)
+    if getattr(item, "tval", None) == TVAL_RING:
+        closing -= frozenset(ability_flags(RING_EXCLUDED_ABILITIES))
+    return closing
+
+
+def worn_outside_rings(snapshot, ability: str) -> bool:
+    """``ability`` (one of ``RING_EXCLUDED_ABILITIES``, owner 2026-11-28 「今のまま。貴重な指輪枠を使う
+    べきではない。」) comes from a lasting source other than a ring: a permanent one (race, class,
+    mutation), or a worn piece outside the ring slots whose known flags carry it.  A flat board
+    (no per-source data) answers from the abilities alone."""
+    sources = ability_source_map(snapshot.player)
+    held = sources.get(ability, ())
+    if not sources:
+        return has_ability(snapshot.player, ability)
+    if "permanent" in held:
+        return True
+    flag = ability_flag(ability)
+    return any(flag in item.known_flags for item in snapshot.equipment
+               if item.slot not in RING_SLOTS)
 
 
 # --- the only source (stage E4, owner Q3) and the owned source (Q5) --------------------------
@@ -220,11 +258,12 @@ def sole_depth_sources(policy: Any, snapshot) -> frozenset:
                 continue
             flag = flags[ability]
             worn_granting = {policy._item_signature(item) for item in worn
-                             if flag in item.known_flags}
+                             if flag in item.known_flags and gives_row(ability, item)}
             unseen_worn = (not worn_granting and has_ability(snapshot.player, ability)
-                           and "equipment" in sources.get(ability, ()))
+                           and "equipment" in sources.get(ability, ())
+                           and ability not in RING_EXCLUDED_ABILITIES)
             granting = worn_granting | {policy._item_signature(item) for item in owned
-                                        if flag in item.known_flags}
+                                        if flag in item.known_flags and gives_row(ability, item)}
             if len(granting) == 1 and not unseen_worn:
                 sole |= granting
         return frozenset(sole)
@@ -261,11 +300,14 @@ def gap_sources(policy: Any, snapshot) -> frozenset:
             # A temporary source (a potion) is no source of the row; an unidentified worn one
             # (the board's ``equipment`` source without a known flag) is.
             held = sources.get(ability, ())
-            if ("permanent" in held or "equipment" in held or flags[ability] in worn_flags
+            if ability in RING_EXCLUDED_ABILITIES:
+                if worn_outside_rings(snapshot, ability):
+                    continue
+            elif ("permanent" in held or "equipment" in held or flags[ability] in worn_flags
                     or (not sources and has_ability(snapshot.player, ability))):
                 continue
             kept |= {policy._item_signature(item) for item in owned
-                     if flags[ability] in item.known_flags}
+                     if flags[ability] in item.known_flags and gives_row(ability, item)}
         return frozenset(kept)
 
     return decision_memo(policy, "depth-gap-sources", snapshot, None, compute)
@@ -282,4 +324,4 @@ def owned_unworn_sources(policy: Any, ability: str) -> list:
     """The carried and Home pieces of the catalog the loadout search may wear that give
     ``ability`` (owner Q5: what is owned is withdrawn and worn, not bought again)."""
     return [owned for owned in owned_ability_items(policy, ability, frozenset({PACK, HOME}))
-            if getattr(owned, "exploration_legal", True)]
+            if getattr(owned, "exploration_legal", True) and gives_row(ability, owned.item)]

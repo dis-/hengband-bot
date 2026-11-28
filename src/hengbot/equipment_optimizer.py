@@ -53,6 +53,7 @@ from hengbot.speed_valuation import (
     weighted_margin,
 )
 from hengbot.policy_constants import (
+    RING_EXCLUDED_ABILITIES,
     SPEED_GATE_DEPTH,
     SPEED_GATE_LABEL,
     SPEED_GATES,
@@ -78,6 +79,7 @@ SLOT_MAIN_HAND = "main_hand"
 SLOT_SUB_HAND = "sub_hand"
 SLOT_MAIN_RING = "main_ring"
 SLOT_SUB_RING = "sub_ring"
+RING_SLOTS = frozenset({SLOT_MAIN_RING, SLOT_SUB_RING})
 SLOT_NECK = "neck"
 SLOT_LIGHT = "light"
 SLOT_BODY = "body"
@@ -285,6 +287,14 @@ def destruction_means(loadout: "Loadout", has_destruction: bool, staff_gate) -> 
     return absorbed or (staff_gate is not None and staff_gate.opens(loadout))
 
 
+def loadout_abilities(loadout: "Loadout") -> frozenset[str]:
+    """The depth-table abilities ``loadout``'s pieces give: a ``RING_EXCLUDED_ABILITIES`` one from
+    the pieces outside the ring slots only (owner 2026-11-28 「今のまま。貴重な指輪枠を使うべきではない。」)."""
+    flags, outside = loadout.flags, loadout.non_ring_flags
+    return frozenset(name for name, flag in ABILITY_FLAG.items()
+                     if flag in (outside if name in RING_EXCLUDED_ABILITIES else flags))
+
+
 def divable_depth(
     loadout: "Loadout",
     *,
@@ -298,10 +308,7 @@ def divable_depth(
     ``staff_gate`` (device_skill.StaffGate) is an owned *Destruction* staff that
     is a means at 50F+ only in a loadout giving its reliable device skill.
     ``player_speed`` is the loadout's permanent speed (speed_valuation.loadout_speed)."""
-    abilities = set(intrinsic_abilities)
-    for name, flag in ABILITY_FLAG.items():
-        if flag in loadout.flags:
-            abilities.add(name)
+    abilities = set(intrinsic_abilities) | loadout_abilities(loadout)
     bands = tuple(sorted({*(first_floor for first_floor, _ in DEPTH_ABILITY_REQUIREMENTS),
                           *(first for first, _label, _speed in SPEED_GATES)}))
     deepest = bands[0] - 1
@@ -431,6 +438,15 @@ class HandConfiguration:
 class Loadout:
     slots: tuple[tuple[str, OwnedEquipment], ...]
     hand_mode: str
+
+    @property
+    def non_ring_flags(self) -> frozenset[int]:
+        """The flags of the pieces outside the ring slots (``RING_EXCLUDED_ABILITIES``)."""
+        result: set[int] = set()
+        for name, item in self.slots:
+            if name not in RING_SLOTS:
+                result.update(item.flags)
+        return frozenset(result)
 
     def item_at(self, slot: str) -> OwnedEquipment | None:
         return next((item for name, item in self.slots if name == slot), None)
@@ -1317,10 +1333,7 @@ def _meets_static_requirements(
     launcher = loadout.item_at(SLOT_BOW)
     if not torch_release.wearable_light(launcher and launcher.item, light and light.item):
         return False
-    abilities = set(intrinsic_abilities)
-    for name, flag in ABILITY_FLAG.items():
-        if flag in loadout.flags:
-            abilities.add(name)
+    abilities = set(intrinsic_abilities) | loadout_abilities(loadout)
     if depth is not None and not required_abilities(depth).issubset(abilities):
         return False
     if depth is not None and not deep_admission.verdict(

@@ -156,7 +156,7 @@ def _owned_closes(policy, snapshot, row, flags: frozenset[int]) -> bool:
     missing = _landing_missing(policy, snapshot)
     for ability in missing:
         flag = ability_sources.ability_flag(ability)
-        if flag is None or flag not in flags or flag not in row.known_flags:
+        if flag is None or flag not in flags or flag not in ability_sources.row_flags(row, flags):
             continue
         if (not ability_sources.owned_unworn_sources(policy, ability)
                 or policy._shelf_candidate_worn(snapshot, row)):
@@ -179,7 +179,8 @@ def _rows(policy, snapshot, page, flags: frozenset[int]) -> list:
     return [row for row in page.items
             if row.is_equipment and row.price > 0 and row.count > 0
             and not row.is_cursed and not row.is_broken
-            and ((row.known_flags & flags and _owned_closes(policy, snapshot, row, flags))
+            and ((ability_sources.row_flags(row, flags)
+                  and _owned_closes(policy, snapshot, row, flags))
                  or _closes_device_gap(policy, snapshot, row))
             and snapshot.player.gold - row.price >= reserve
             and _identity(row.name, row.tval, row.sval) not in bought]
