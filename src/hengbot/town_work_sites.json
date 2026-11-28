@@ -2850,6 +2850,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "destruction_use.py:unsensed_sleeper": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "destruction_use.py:usable": {
     "classification": "data",
     "rows": [
@@ -4703,6 +4710,13 @@
       "positioning"
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "hunt_target.py:telepathy_unsensed": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
   },
   "hunt_target.py:unseen_race": {
     "classification": "data",

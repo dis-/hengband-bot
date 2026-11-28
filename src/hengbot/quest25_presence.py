@@ -66,7 +66,7 @@ from hengbot import quest25_geometry as geo
 from hengbot.model import Position, game_distance
 
 # monster/monster-update.cpp update_telepathy_sight: never sensed, or sensed one turn in ten.
-_UNSENSED_MINDS = frozenset({"EMPTY_MIND", "WEIRD_MIND"})
+_UNSENSED_MINDS = hunt_target.TELEPATHY_UNSENSED_MINDS
 _WALL_PASSING = frozenset({"PASS_WALL", "KILL_WALL"})
 WALK_REASON = f"{battle_mod.REASON}:walk-to-presence-check"
 CAST_REASON = f"{me_powers.REASON}:quest25-presence"

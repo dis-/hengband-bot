@@ -17,15 +17,22 @@ nearest them (destruction_loot ``_frontier_step``), with no hostile in view.  DE
 absorbed *Destruction* list row (22 charges at 95%).  DECLARED CONSTRUCTED: on the use's board, the
 found items replaced by one potion pile on mapped floor -- 2 cells off (45,86) (no clean place can
 exist within 8: the fetch), or 17 cells north (30,86) (a step south clears it: the place).
+DECLARED CONSTRUCTED (supervisor 2026-11-28, the danger bound destruction_loot ``worsened``): the
+boards before the use's are decided without the bound.  On 5162706 the begun fetch met 『火蜂』
+awake in the telepathy, which now ends the scene (the use made on the use's board); these tests
+ask the 11-17 order on a board where the floor is not worse than the walk's first one, so the
+use's board is the bound's first.
 """
 import tests  # noqa: F401 -- isolate live runtime files
 
+import contextlib
 import copy
 import gzip
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest import mock
 
 from hengbot import destruction_loot, me_capability
 from hengbot.model import SV_STAFF_DESTRUCTION, TVAL_POTION, Position, game_distance, parse_snapshot
@@ -68,7 +75,12 @@ class DestructionLootRecordedTest(unittest.TestCase):
             if raw["turn"] == USE and pile is not None:
                 raw = _one_pile(raw, pile)
             board = policy.with_known_skill_exp(parse_snapshot(copy.deepcopy(raw), self.monrace))
-            key = policy.choose_key(board)
+            with contextlib.ExitStack() as stack:
+                if board.turn != USE:
+                    # DECLARED CONSTRUCTED (module docstring): the prefix without the bound.
+                    stack.enter_context(mock.patch.object(
+                        destruction_loot, "worsened", return_value=False))
+                key = policy.choose_key(board)
             if board.turn == USE:
                 return board, key, policy.last_reason
             if key:

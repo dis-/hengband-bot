@@ -674,8 +674,21 @@ def _threat_in_reach(policy, snapshot, target, *, hostiles) -> bool:
     2026-11-17) a harmless sleeper in reach would let a use leave a T1 the circle does not reach,
     so the leaving set alone is asked (owner 2026-11-17 「対象はふさいでいる敵だけ」 for the sealers)."""
     shown = _shown(snapshot)
-    return any(monster.hostile and monster.race_id != target and monster.index in shown
+    return any(monster.hostile and monster.race_id != target
+               and (monster.index in shown or unsensed_sleeper(policy, snapshot, monster))
                and _within(snapshot, monster) for monster in hostiles)
+
+
+def unsensed_sleeper(policy, snapshot, monster) -> bool:
+    """``monster`` (a remembered state, threat_tiers ``remembered_approach_key``) is not on the
+    board but is still where the detection showed it: it was asleep there and its race is one the
+    telepathy does not show (hunt_target ``telepathy_unsensed``), so its absence within the
+    telepathy's range says nothing.  A sleeping monster does not move (it spends its turn
+    sleeping, monster-processor.cpp:198-200).  The caller's window (monster_memory ``UNSEEN_GAME_TURNS``)
+    bounds how long it is held."""
+    from hengbot import hunt_target  # import cycle
+    return (monster.hostile and monster.asleep and monster.index not in _shown(snapshot)
+            and hunt_target.telepathy_unsensed(policy, monster.race_id))
 
 
 def reach_subject(policy, snapshot, hostiles, target):

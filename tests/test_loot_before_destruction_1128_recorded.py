@@ -34,6 +34,15 @@ DECLARED CONSTRUCTED:
   before this change (no hunt pile, a hostile in view always withholds the fetch), so the
   policy's memory is the one live had on the board asked (with the change, the 02:17 prefix
   fetches on 13909746, where live cast, and the boards after it are no longer the ones live saw);
+* ``bound=False`` (and ``before=True``): the prefix is decided without the danger bound
+  (destruction_loot ``worsened``, supervisor 2026-11-28, n1-c life-224): on 0218 an unseen caster
+  (「何かが聞こえた。」 13909711) and on 2214 a 白騎士 waking (13066903) now end the scene there
+  (``test_b_the_danger_bound_makes_the_use_when_the_floor_wakes``), so the boards asked are no
+  longer the ones live saw;
+* every board's player resists shards (``_with_shard_resistance``): the depth table's shard row
+  from 70F (supervisor 2026-11-28, policy_constants SHARD_RESIST_DEPTH) would otherwise read
+  n1-b life-419 (no shard resistance) as short of its 80F floor's row, and the Recall the
+  tests ask would be that row's return instead of the pack-full one;
 * ``test_c_..._identified_plain_cloak``: the cloak's name on the recorded 13910555 board is the
   one the game prints once it is identified (「毛皮のクローク [3,+5]」, the pack name of the live
   13910661 board).
@@ -63,6 +72,14 @@ CLOAK = Position(18, 51)
 DESTRUCTION_KEY = "mA3"
 
 
+def _with_shard_resistance(raw):
+    """DECLARED CONSTRUCTED (module docstring): the board's player resists shards."""
+    sources = raw.get("player", {}).get("ability_sources")
+    if isinstance(sources, dict):
+        sources["resist_shard"] = {"equipment": True, "permanent": False, "temporary": False}
+    return raw
+
+
 def _boards(name):
     lines = lzma.decompress((FIXTURE / name).read_bytes()).decode("utf-8")
     return [json.loads(line) for line in lines.splitlines() if line.strip()]
@@ -77,7 +94,7 @@ class LootBeforeDestruction1128RecordedTest(unittest.TestCase):
         cls.lists = json.loads(lzma.decompress(
             (FIXTURE / "me-device-lists.json.xz").read_bytes()).decode("utf-8"))
 
-    def replay(self, floor, first, asked, *, before=False):
+    def replay(self, floor, first, asked, *, before=False, bound=True):
         """Replay ``floor`` from ``first`` to the board before ``asked``: (policy, the asked raw
         board with the executor's completion, the (turn, reason, key) decided before)."""
         directory = TemporaryDirectory()
@@ -95,13 +112,17 @@ class LootBeforeDestruction1128RecordedTest(unittest.TestCase):
             if raw["turn"] in seen:
                 continue
             seen.add(raw["turn"])
-            raw = copy.deepcopy(raw)
+            raw = _with_shard_resistance(copy.deepcopy(raw))
             if previous is not None:
                 raw["_completed_operation_sequence"] = len(seen)
                 raw["_completed_operation_owner"] = previous
             if raw["turn"] == asked:
                 return policy, raw, decided
             with contextlib.ExitStack() as stack:
+                if before or not bound:
+                    # DECLARED CONSTRUCTED (module docstring): the prefix without the danger bound.
+                    stack.enter_context(mock.patch.object(
+                        destruction_loot, "worsened", return_value=False))
                 if before:
                     # DECLARED CONSTRUCTED (module docstring): the prefix decided as before.
                     stack.enter_context(mock.patch.object(
@@ -149,7 +170,7 @@ class LootBeforeDestruction1128RecordedTest(unittest.TestCase):
         self.assertLess(game_distance(goal, RING_0218), game_distance(here, RING_0218))
 
     def test_b_a_walk_the_prediction_does_not_survive_keeps_the_destruction(self):
-        policy, raw, decided = self.replay("2214", 13066831, 13066914)
+        policy, raw, decided = self.replay("2214", 13066831, 13066914, bound=False)
         self.assertEqual(decided[-1][1], "destruction-loot:fetch-frontier")
         board, key, reason = self.decide(policy, raw)
         self.assertIn(RING_2214, hunt_items.hunt_piles(policy, board))
@@ -165,6 +186,15 @@ class LootBeforeDestruction1128RecordedTest(unittest.TestCase):
 
         # Recorded: the use on the next board's flash (the ring deleted): as before.
         self.assertEqual((key, reason), (DESTRUCTION_KEY, "emergency:destruction:absorbed-power"))
+
+    def test_b_the_danger_bound_makes_the_use_when_the_floor_wakes(self):
+        policy, raw, decided = self.replay("2214", 13066831, 13066903)
+        self.assertEqual(decided[-1][1], "destruction-loot:fetch-frontier")
+        board, key, reason = self.decide(policy, raw)
+        self.assertIn("白騎士が目を覚ました。", board.messages)
+        # Recorded: the fetch walked on to 13066914, where 『死神ももえ』 hit for 163 first.
+        self.assertEqual((key, reason), (DESTRUCTION_KEY, "emergency:destruction:absorbed-power"))
+        self.assertEqual(destruction_loot.declined(policy, board), destruction_loot.WORSENED_CAUSE)
 
     def test_c_the_pack_full_recall_walks_to_the_ring_of_speed_first(self):
         policy, raw, decided = self.replay("0218", 13910515, 13910555)

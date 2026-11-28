@@ -80,7 +80,7 @@ class EquipmentRulesVersionTest(unittest.TestCase):
         table = equipment_rules._rules_table()
         self.assertEqual(equipment_rules.RULES_VERSION, equipment_rules.rules_version(table))
         self.assertEqual(table["loadout_banned_flags"], [equipment_rules.TR_NO_AC])
-        self.assertEqual(table["revision"], 7)
+        self.assertEqual(table["revision"], 9)
 
     def test_changing_a_rule_changes_the_version(self):
         table = equipment_rules._rules_table()

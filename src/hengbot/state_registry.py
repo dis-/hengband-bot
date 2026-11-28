@@ -344,7 +344,7 @@ REGISTRY = (
       "departure_rescues: overweight purchase release (no comment at its definition)"),
     # destruction_loot
     S("_destruction_loot_memory", "destruction_loot", FLOOR,
-      "the clean place or the pile walked to, the fetch withheld by a hostile in view, the scene's decisions and the piles tried before a use"),
+      "the clean place or the pile walked to, the fetch withheld by a hostile in view or a worse floor, the walk's first board (awake hostiles shown, haste: the danger bound), the scene's decisions and the piles tried before a use"),
     # drop_hunt
     S("_drop_hunt_memory", "drop_hunt", FLOOR,
       "the floor visit's hunt targets: the ones read a target, the ones dropped after failing a test while shown, and the decisions a use of *Destruction* was held for one (HOLD_DECISIONS_MAX; supervisor 2026-11-28)."),
@@ -2435,6 +2435,10 @@ _ONCE = "the record's own once-per-process mark: a new process reads its record 
 _CACHE = "the record's own write cache: a new process writes its first record"
 
 RESTART = {
+    # destruction_loot: the scene's walk, its danger bound's first board and the withheld latch
+    # (supervisor 2026-11-28, the n1-c life-224 danger bound) live in the policy only.
+    "_destruction_loot_memory": Restart(MAY_BE_LOST, "destruction_loot",
+                                        "lost: a new process begins the scene again on its board"),
     # town_visit.FloorHolds: the worn kit the armed recall read was authorised with.  A new process
     # has none, and the canceller then keeps its loadout leaf (``_recall_worn_changed_since_read``).
     "_town_recall_read_worn": Restart(MAY_BE_LOST, "town_visit",

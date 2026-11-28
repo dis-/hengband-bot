@@ -290,6 +290,17 @@ def race_flags(policy, race: int) -> frozenset:
     return getattr(policy._monrace_knowledge.get(race), "flags", frozenset())
 
 
+# monster/monster-update.cpp update_telepathy_sight: the telepathy never shows an EMPTY_MIND race
+# (:263-268) and a WEIRD_MIND one only one game turn in ten (:271, update_weird_telepathy).
+TELEPATHY_UNSENSED_MINDS = frozenset({"EMPTY_MIND", "WEIRD_MIND"})
+
+
+def telepathy_unsensed(policy, race: int) -> bool:
+    """The telepathy does not show ``race`` on every board: its absence from the board within
+    the telepathy's range does not say it is gone."""
+    return bool(TELEPATHY_UNSENSED_MINDS & set(race_flags(policy, race)))
+
+
 def _walk_ends_in_refusal(policy, snapshot, target) -> bool:
     """The target is in sight, and walking on would only reach a rung that refuses it.
 
