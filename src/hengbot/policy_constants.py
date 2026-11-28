@@ -904,17 +904,16 @@ Q2_BREACH_ATTEMPT_LIMIT = 20
 # the one table: the policy's depth gates read it through _required_abilities_for_depth, every
 # equipment reader through equipment_rules (DEPTH_ABILITY_REQUIREMENTS,
 # required_abilities_for_depth), the one table of the owner's equipment rules.
-# Shard resistance from 70F (supervisor 2026-11-28; owner 2026-11-28 「特に理由がなければ80Fのゲートに破片耐性を
-# つけるとよいだろう。理由があれば変えて良い」).  The row starts at the 70F speed gate
-# (MID_SPEED_GATE_DEPTH below), not 80F, for this reason in numbers: the rocket (shards,
-# halved by shard resistance: player-status-resist.cpp:399-409, effect-player-resist-hurt.cpp:379)
-# does min(hp/4, 800) (mspell-damage-calculator.cpp:81-83), and its first 800-damage caster is
-# native at 70F -- 巨大戦艦『グレート・シング』 (L70, 110d100 FORCE_MAXHP, speed +20, 1_IN_2 with
-# BO_MANA 50+1d245), which killed n1-c life-224 (HP 998) on 95F with 280 + 800 -- then
-# サイバーデーモン (L77) and L79; the shard breaths of min(hp/6, 500) start at L67 and L72
-# (MonraceDefinitions.jsonc).  Two of its actions (800 + 295) pass a deep character's HP (n1-c
-# 224 998, n1-b 419 1128) unresisted and not resisted (400 + 295).
-SHARD_RESIST_DEPTH = 70
+# Shard resistance from 80F (owner 2026-11-28 「特に理由がなければ80Fのゲートに破片耐性をつけるとよいだろう。
+# 理由があれば変えて良い」; owner 2026-11-29 「70Fのゲートでかなり長時間停滞してない？」「一部の強敵に合わせて
+# ゲートを作ると全体の進行が遅れるので天秤にかけること。」).  From 2026-11-28 to 11-29 it started at 70F
+# (the first 800 rocket, 巨大戦艦『グレート・シング』 L70: min(hp/4, 800), mspell-damage-calculator.cpp:81-83,
+# halved by shard resistance, player-status-resist.cpp:399-409); that held n1-c life-225 (CL41,
+# permanent +3, Speed doses sustained) on Angband 69F for about 4 hours (2026-11-29 03:59-07:59): its
+# Home's ドラゴン・ブーツ {r酸破} meets the row, but the loadout search reads the 70F speed row on the
+# permanent speed only (equipment_optimizer ``divable_depth``), so no set of a band from 70F exists and
+# the shard piece is never worn.  Both rocket deaths behind the row were on 90F and 95F.
+SHARD_RESIST_DEPTH = 80
 # The abilities a depth row asks of the non-ring slots only (owner 2026-11-28, on the shard row,
 # verbatim 「今のまま。貴重な指輪枠を使うべきではない。」: the ring slots are for speed).  A ring that
 # gives one of them does not meet the row: the row is read on the set without its ring slots
@@ -1025,7 +1024,7 @@ SPEED_GATE_MINIMUM = 135  # +25 over the 110 base
 # Supervisor 2026-11-27 (owner 「70Fより上で加速+10を得るのはそれなりに困難である。」): the row is
 # also met by Speed doses sustained for the dive, the upkeep keeping the haste up on those floors
 # (haste_sustain ``row_met``, the one reader with policy_observation and angband_cap).
-MID_SPEED_GATE_DEPTH = SHARD_RESIST_DEPTH
+MID_SPEED_GATE_DEPTH = 70
 
 MID_SPEED_GATE_LABEL = "speed+10"
 
