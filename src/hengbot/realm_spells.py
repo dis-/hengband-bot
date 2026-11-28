@@ -57,6 +57,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from hengbot import anti_magic_watch
 from hengbot.class_roles import casts_realm_spells
 from hengbot.policy_constants import IDENTIFY_FAIL_LIMIT
 from hengbot.model import (
@@ -308,11 +309,12 @@ def unstunned_failure(policy, player, spell_id: int) -> int | None:
 
 def success(policy, snapshot, spell_id: int, *, stunned: bool = True) -> int | None:
     """The cast's success percent on this board (its stun counted unless ``stunned`` is False),
-    else None without a shown row; 0 under a worn anti-magic (``anti_magic_worn``: the command is
+    else None without a shown row; 0 under anti-magic (anti_magic_watch ``spells_blocked``: a worn
+    known NO_MAGIC, ``anti_magic_worn``, or one the barrier message revealed; the command is
     refused, as me_power_success's REFUSED_FAILURE), so every means this module answers
     (``known_reliable``, ``castable``, ``recall_held``, me_powers' rows) reads the spell as
     unavailable while it is worn."""
-    if anti_magic_worn(snapshot) and _row(policy, spell_id) is not None:
+    if anti_magic_watch.spells_blocked(policy, snapshot) and _row(policy, spell_id) is not None:
         return 0
     fail = unstunned_failure(policy, snapshot.player, spell_id)
     if fail is None:
@@ -362,8 +364,8 @@ def anti_magic_worn(snapshot) -> bool:
 def escape_reserve(policy, snapshot) -> int:
     """The mana held back in the dungeon for an escape cast (Teleport, else Short Teleport, when
     learned with its book carried); a non-escape cast may not spend into it.  None under a worn
-    anti-magic (``anti_magic_worn``)."""
-    if anti_magic_worn(snapshot):
+    anti-magic (anti_magic_watch ``spells_blocked``)."""
+    if anti_magic_watch.spells_blocked(policy, snapshot):
         return 0
     for spell_id in (TELEPORT, PHASE_DOOR):
         if learned(policy, spell_id) and book_item(snapshot, BY_ID[spell_id].book) is not None:

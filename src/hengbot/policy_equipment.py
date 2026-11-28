@@ -2,7 +2,7 @@ from __future__ import annotations
 from hengbot.class_roles import plays_as_warrior
 from hengbot.home_full_relief import relief_of
 from hengbot import ability_sources, deep_climb, equipment_target
-from hengbot import angband_finale, finale_prep, realm_spells
+from hengbot import angband_finale, anti_magic_watch, finale_prep, realm_spells
 from hengbot import approach_answer, depth_gap_gear, destination_band_floor, home_pass_charge, item_need, launcher_upgrade, spare_gear
 from hengbot import equipment_rules, equipment_visit_journal
 from hengbot.item_identity import display_signature
@@ -1566,6 +1566,8 @@ class EquipmentMixin:
         # The preparation phase's swap: every owned piece but its fixed target's is out of the
         # search, so the transaction composes the keys toward that set only (finale_prep).
         search_excluded |= finale_prep.excluded_ids(self, catalog)
+        # A piece the barrier message revealed as anti-magic (anti_magic_watch, 2026-11-29).
+        search_excluded |= anti_magic_watch.excluded_ids(self, snapshot, catalog)
         return search_excluded
 
     def _equipment_search_signature(
@@ -1628,6 +1630,9 @@ class EquipmentMixin:
         # The owner's equipment rules (equipment_rules.RULES_VERSION): a search memo restored from
         # before a rule change is stale.
         signature += (("equipment-rules", equipment_rules.RULES_VERSION),)
+        # The culprits the barrier message revealed (anti_magic_watch): the search leaves them out.
+        if (culprits := anti_magic_watch.search_key(self)):
+            signature += (("anti-magic-culprits", culprits),)
         # The character's own abilities (the board's permanent sources, the search's
         # ``intrinsic_abilities``): a race or class ability gained at a level (a Zombie's resist
         # cold at CL5, race-info-table.cpp) changes every band's gates and the see-invisible

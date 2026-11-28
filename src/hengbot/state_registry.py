@@ -86,6 +86,12 @@ REGISTRY = (
       "finished dives of the leased switch so far"),
     S("_alternate_lease", "alternate_lease", LIFE,
       "dives the over-extension switch lasts (alternate_lease)"),
+    # anti_magic_watch
+    S("_anti_magic_watch", "anti_magic_watch", LIFE,
+      "anti_magic_watch: the anti-magic culprits the barrier message revealed, the worn set at the "
+      "last barrier and at the last cast that passed a game turn (2026-11-29)"),
+    S("_anti_magic_watch_record", "anti_magic_watch", LIFE,
+      "anti_magic_watch: the watch last written to its restart record (write cache)"),
     # conquest_budget
     S("_conquest_ledger", "conquest_budget", LIFE,
       "conquest_budget: each conquest target's trips to its last floor and dives that met its "
@@ -226,6 +232,8 @@ REGISTRY = (
       "The switch's restart record (alternate_dungeon_record);"),
     S("_conquest_ledger_record_path", "cli", LIFE,
       "The conquest targets' budget's restart record (conquest_budget);"),
+    S("_anti_magic_watch_record_path", "cli", LIFE,
+      "The anti-magic watch's restart record (anti_magic_watch);"),
     S("_breeder_floor_record_path", "cli", LIFE,
       "The latch's restart record (breeder_floor_record);"),
     S("_character_calibration_path", "cli", LIFE,
@@ -2463,6 +2471,12 @@ RESTART = {
     # conquest_budget: the life's budget (a life has its own decision log directory).
     "_conquest_ledger": Restart(PERSISTED, "conquest_budget", "same or later game turn"),
     "_conquest_ledger_record": Restart(MAY_BE_LOST, "conquest_budget", _CACHE),
+    # anti_magic_watch: the life's culprits (a life has its own decision log directory).
+    "_anti_magic_watch": Restart(PERSISTED, "anti_magic_watch", "same or later game turn"),
+    "_anti_magic_watch_record": Restart(MAY_BE_LOST, "anti_magic_watch", _CACHE),
+    "_anti_magic_watch_record_path": Restart(PERSISTED, "cli",
+                                             "configuration, not state: cli points it beside the "
+                                             "decision log again at start"),
     "_conquest_ledger_record_path": Restart(PERSISTED, "cli",
                                             "configuration, not state: cli points it beside the "
                                             "decision log again at start"),
