@@ -73,7 +73,7 @@ from hengbot.home_full_relief import relief_of
 from dataclasses import dataclass
 from typing import Any, Callable
 
-from hengbot import ability_sources, deep_detection_rod
+from hengbot import ability_sources, blind_teleport_staff, deep_detection_rod
 from hengbot import item_fate
 from hengbot.item_reservation import decision_memo
 from hengbot.model import STORE_BLACK, STORE_HOME, SV_STAFF_SPEED, TVAL_STAFF, TVAL_WAND
@@ -192,6 +192,13 @@ PRIORITY_WARES = (
     PriorityWare("detection-rod", None,
                  lambda _policy, item: deep_detection_rod.is_rod(item),
                  deep_detection_rod.purchase_wanted, funded=False),
+    # Supervisor 2026-11-29 (owner 「…天秤にかけること。」, no 40F blindness gate): the Staff of
+    # Teleportation a character with no blind-usable teleport carries from 40F (unfunded: the Magic
+    # shop's shelf or the Black Market's, from the gold above the resupply); its purchase rung is
+    # policy_shop's "priority-ware:blind-staff".
+    PriorityWare("blind-staff", None,
+                 lambda _policy, item: blind_teleport_staff.is_staff(item),
+                 blind_teleport_staff.purchase_wanted, funded=False),
 )
 _BY_LABEL = {entry.label: entry for entry in PRIORITY_WARES}
 _RANK = {entry.label: rank for rank, entry in enumerate(PRIORITY_WARES)}

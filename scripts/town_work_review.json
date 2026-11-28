@@ -26630,5 +26630,38 @@
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
+  },
+  "blind_teleport_staff.py:applies": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success",
+    "context": "Read by blind_teleport_staff's purchase_wanted / retained_count / home_missing in town and in the dungeon alike.",
+    "evidence": "The recall depth or floor at 40F or deeper, no resist_blind / resist_dark and no absorbed Teleportation (supervisor 2026-11-29 (owner 「…天秤にかけること。」: no 40F blindness gate)); no command or independent credit."
+  },
+  "blind_teleport_staff.py:purchase_wanted": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success",
+    "context": "Read by bm_destruction_fund's blind-staff row of PRIORITY_WARES on a shop page (the priority-ware:blind-staff rung).",
+    "evidence": "The rule applies and no Staff of Teleportation is carried or at Home (supervisor 2026-11-29 (owner 「…天秤にかけること。」: no 40F blindness gate)); no command or independent credit."
+  },
+  "blind_teleport_staff.py:retained_count": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success",
+    "context": "Read by the retention authority (policy_home._retention_reservation_baseline_detail) in town and in the dungeon alike: the carried Staff of Teleportation's kept count.",
+    "evidence": "The carried Staff of Teleportation's stack while the rule applies (supervisor 2026-11-29 (owner 「…天秤にかけること。」: no 40F blindness gate)); no command or independent credit."
   }
 }

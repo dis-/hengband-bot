@@ -104,6 +104,9 @@
   "purchase:priority-ware:detection-rod": [
     "optional-buy"
   ],
+  "purchase:priority-ware:blind-staff": [
+    "optional-buy"
+  ],
   "purchase:black-market:speed": [
     "optional-buy"
   ],
