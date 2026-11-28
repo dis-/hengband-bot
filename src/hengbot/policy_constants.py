@@ -903,6 +903,17 @@ Q2_BREACH_ATTEMPT_LIMIT = 20
 # the one table: the policy's depth gates read it through _required_abilities_for_depth, every
 # equipment reader through equipment_rules (DEPTH_ABILITY_REQUIREMENTS,
 # required_abilities_for_depth), the one table of the owner's equipment rules.
+# Shard resistance from 70F (supervisor 2026-11-28; owner 2026-11-28 「特に理由がなければ80Fのゲートに破片耐性を
+# つけるとよいだろう。理由があれば変えて良い」).  The row starts at the 70F speed gate
+# (MID_SPEED_GATE_DEPTH below), not 80F, for this reason in numbers: the rocket (shards,
+# halved by shard resistance: player-status-resist.cpp:399-409, effect-player-resist-hurt.cpp:379)
+# does min(hp/4, 800) (mspell-damage-calculator.cpp:81-83), and its first 800-damage caster is
+# native at 70F -- 巨大戦艦『グレート・シング』 (L70, 110d100 FORCE_MAXHP, speed +20, 1_IN_2 with
+# BO_MANA 50+1d245), which killed n1-c life-224 (HP 998) on 95F with 280 + 800 -- then
+# サイバーデーモン (L77) and L79; the shard breaths of min(hp/6, 500) start at L67 and L72
+# (MonraceDefinitions.jsonc).  Two of its actions (800 + 295) pass a deep character's HP (n1-c
+# 224 998, n1-b 419 1128) unresisted and not resisted (400 + 295).
+SHARD_RESIST_DEPTH = 70
 DEPTH_ABILITY_REQUIREMENTS = (
     (20, frozenset({"free_action", "resist_fire"})),
     (21, frozenset({"resist_conf"})),
@@ -920,6 +931,7 @@ DEPTH_ABILITY_REQUIREMENTS = (
     # L37, 120d10 HP), MonraceDefinitions.jsonc.
     (36, frozenset({"resist_neth"})),
     (50, frozenset({"telepathy"})),
+    (SHARD_RESIST_DEPTH, frozenset({"resist_shard"})),
 )
 
 def _required_abilities_for_depth(depth: int) -> frozenset:
@@ -1006,7 +1018,7 @@ SPEED_GATE_MINIMUM = 135  # +25 over the 110 base
 # Supervisor 2026-11-27 (owner 「70Fより上で加速+10を得るのはそれなりに困難である。」): the row is
 # also met by Speed doses sustained for the dive, the upkeep keeping the haste up on those floors
 # (haste_sustain ``row_met``, the one reader with policy_observation and angband_cap).
-MID_SPEED_GATE_DEPTH = 70
+MID_SPEED_GATE_DEPTH = SHARD_RESIST_DEPTH
 
 MID_SPEED_GATE_LABEL = "speed+10"
 

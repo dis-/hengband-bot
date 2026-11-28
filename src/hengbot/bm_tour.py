@@ -51,7 +51,10 @@ GATE_BOUND_MIN_GOLD = 30_000
 # The depth-gate names a shop's priority ware closes (bm_destruction_fund.PRIORITY_WARES), and the
 # 70-90F speed row the Black Market's Potions of Speed sustain (haste_sustain, supervisor
 # 2026-11-27: the optional purchase empties their stack, policy_shop).
-GATE_WARES = frozenset({"telepathy", "destruction", "speed+10"})
+# The shard row (supervisor 2026-11-28): the Ring of Resist Shards (BaseitemDefinitions id 431,
+# level 25, cost 3000) is in no shop's table (store/articles-on-sale.cpp), so the Black Market (and
+# an ego piece on any shelf) sells it; ability_gear buys the row's piece off a seen shelf.
+GATE_WARES = frozenset({"telepathy", "destruction", "speed+10", "resist_shard"})
 FAMILY = "cross-town"  # the claim family of the inn legs (town_arbiter, town_hold)
 TRAVEL_REASON = "town:cross-town-bm-tour:travel"
 

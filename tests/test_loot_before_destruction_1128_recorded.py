@@ -39,6 +39,10 @@ DECLARED CONSTRUCTED:
   (「何かが聞こえた。」 13909711) and on 2214 a 白騎士 waking (13066903) now end the scene there
   (``test_b_the_danger_bound_makes_the_use_when_the_floor_wakes``), so the boards asked are no
   longer the ones live saw;
+* every board's player resists shards (``_with_shard_resistance``): the depth table's shard row
+  from 70F (supervisor 2026-11-28, policy_constants SHARD_RESIST_DEPTH) would otherwise read
+  n1-b life-419 (no shard resistance) as short of its 80F floor's row, and the Recall the
+  tests ask would be that row's return instead of the pack-full one;
 * ``test_c_..._identified_plain_cloak``: the cloak's name on the recorded 13910555 board is the
   one the game prints once it is identified (「毛皮のクローク [3,+5]」, the pack name of the live
   13910661 board).
@@ -66,6 +70,14 @@ RING_2214 = Position(27, 60)
 RING_PACK_FULL = Position(29, 48)
 CLOAK = Position(18, 51)
 DESTRUCTION_KEY = "mA3"
+
+
+def _with_shard_resistance(raw):
+    """DECLARED CONSTRUCTED (module docstring): the board's player resists shards."""
+    sources = raw.get("player", {}).get("ability_sources")
+    if isinstance(sources, dict):
+        sources["resist_shard"] = {"equipment": True, "permanent": False, "temporary": False}
+    return raw
 
 
 def _boards(name):
@@ -100,7 +112,7 @@ class LootBeforeDestruction1128RecordedTest(unittest.TestCase):
             if raw["turn"] in seen:
                 continue
             seen.add(raw["turn"])
-            raw = copy.deepcopy(raw)
+            raw = _with_shard_resistance(copy.deepcopy(raw))
             if previous is not None:
                 raw["_completed_operation_sequence"] = len(seen)
                 raw["_completed_operation_owner"] = previous
