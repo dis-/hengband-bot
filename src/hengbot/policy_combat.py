@@ -254,7 +254,7 @@ from hengbot.policy import ExplorationGoalIdentity, ExplorationGoalKind
 from hengbot.policy_constants import (
     BACKTRACK_PENALTY, DESCEND_MIN_HP_RATIO, DOOR_OPEN_LIMIT, EXTENDED_STUCK_WINDOW,
     MONSTER_SPELL_MAX_RANGE, NAV_ESCAPE_STEP_LIMIT, OPEN_KEY,
-    PLAYER_ACTION_ENERGY_MAX, RUBBLE_DIG_LIMIT,
+    PLAYER_ACTION_ENERGY_MAX,
     RUBBLE_REJECT_LIMIT, STAIR_OBSERVATION_WAIT_LIMIT, STUCK_WINDOW,
     VISIT_PENALTY, speed_energy,
 )
@@ -5051,8 +5051,17 @@ class CombatMixin:
         60F): three ノーム・メイジ in a pocket walled with glass were judged killable from
         a shooting cell across the glass (the immobile summoner zone withdrawn there and
         laid again one step on) and a Teleport Away was aimed through the glass until the
-        loop detector."""
-        return self._may_block_projection(snapshot, position)
+        loop detector.
+
+        A tree stops it too: walked through (MOVE), so ``_may_block_projection`` reads it open,
+        but it has no PROJECTION (TerrainDefinitions.jsonc TREE; terrain_knowledge
+        ``load_walkable_unprojectable_terrain_ids``).  n1-b life-423 (Angband 29F, 2026-11-29)
+        aimed fifteen Stone to Mud uses at granite behind a row of trees; each stopped on a tree."""
+        if self._may_block_projection(snapshot, position):
+            return True
+        grid = snapshot.grid_at(position)
+        return (grid is not None and grid.known
+                and grid.terrain_id in getattr(self, "_walkable_unprojectable_terrain_ids", ()))
 
     def _offset_spell_reach(
         self, snapshot: Snapshot, monster: MonsterState

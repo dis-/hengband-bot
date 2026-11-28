@@ -4,7 +4,7 @@ from collections import Counter, deque
 from heapq import heappop, heappush
 from itertools import count
 from hengbot import deep_fall_guard, destruction_means, loot_memory, finale_descent, means_spent_loop, mining_loadout, return_start
-from hengbot import area_mapping, cross_rules, dive_floor, door_detect_cover, walk_vetoes, dungeon_shop, combat_answer, dark_recall, deep_teleport, fled_floor_stairs, immobile_threat_memory, left_cells, locked_doors, loot_frontier, mapped_area, me_powers, quest_find_exit, sealed_pocket, trap_warning, unseen_strike
+from hengbot import area_mapping, cross_rules, dive_floor, door_detect_cover, walk_vetoes, dungeon_shop, combat_answer, dark_recall, deep_teleport, fled_floor_stairs, immobile_threat_memory, left_cells, locked_doors, loot_frontier, mapped_area, me_powers, quest_find_exit, sealed_pocket, trap_warning, tunnel_feasibility, unseen_strike
 from hengbot.town_hold import (
     ENTRANCE_OWNERS as CLAIM_ENTRANCE_OWNERS,
     EXPLORE_GOAL_OWNERS as CLAIM_EXPLORE_GOAL_OWNERS,
@@ -206,7 +206,7 @@ from weakref import WeakKeyDictionary
 _grid_index_pass_memo: WeakKeyDictionary = WeakKeyDictionary()
 from hengbot.policy_constants import (
     BACKTRACK_PENALTY, DOOR_OPEN_LIMIT, EXTENDED_STUCK_WINDOW,
-    NAV_ESCAPE_STEP_LIMIT, OPEN_KEY, RUBBLE_DIG_LIMIT, RUBBLE_REJECT_LIMIT,
+    NAV_ESCAPE_STEP_LIMIT, OPEN_KEY, RUBBLE_REJECT_LIMIT,
     STAIR_OBSERVATION_WAIT_LIMIT, STUCK_WINDOW, VISIT_PENALTY,
 )
 
@@ -1173,7 +1173,6 @@ class NavigationMixin:
         self._remembered_entrances.clear()
         self._door_attempts.clear()
         self._blocked_doors.clear()
-        self._dig_attempts.clear()
         self._blocked_rubble.clear()
         self._town_visit_entrances.clear()
         self._town_entrance_cache = None
@@ -2257,7 +2256,12 @@ class NavigationMixin:
             return OPEN_KEY + key + tail
         if grid is not None and grid.is_rubble:
             # Dig through the rubble; it clears to floor after a few turns, then
-            # the next step walks in. Give up (route around) if it won't budge.
+            # the next step walks in. Give up (route around) once the game keeps
+            # refusing the dig without a turn, or once the dig predicate gives the
+            # pile up (tunnel_feasibility.not_dug: the tries counted from the game
+            # turns, owner 2026-11-06 「見込み100回を超えたら掘らない」).  A count of
+            # decisions gave up a pile still being dug: one try a decision while a
+            # monster disturbs the repeat (n1-c life-225, 2026-11-29, Angband 69F).
             yx = (step.y, step.x)
             signature = (yx, snapshot.turn)
             if signature == self._last_dig_signature:
@@ -2265,9 +2269,8 @@ class NavigationMixin:
             else:
                 self._last_dig_signature = signature
                 self._rejected_dig_attempts = 0
-            self._dig_attempts[yx] += 1
             if (
-                self._dig_attempts[yx] >= RUBBLE_DIG_LIMIT
+                tunnel_feasibility.not_dug(self, snapshot, grid)
                 or self._rejected_dig_attempts >= RUBBLE_REJECT_LIMIT
             ):
                 self._blocked_rubble.add(yx)

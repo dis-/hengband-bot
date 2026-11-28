@@ -243,7 +243,7 @@ from hengbot.policy import (
     STORE_RESTOCK_WAIT_TURNS,
     STUCK_WINDOW,
     DOOR_OPEN_LIMIT,
-    RUBBLE_DIG_LIMIT,
+    RUBBLE_REJECT_LIMIT,
     SEARCH_LIMIT,
     STORE_STUCK_LIMIT,
     StoreVisit,
@@ -1055,8 +1055,9 @@ class RubbleTest(unittest.TestCase):
         self.assertEqual(pol.choose_key(snap), "T6")
 
     def test_gives_up_on_immovable_rubble(self):
-        # Boxed by walls with only the (never-clearing) rubble to the east; after
-        # RUBBLE_DIG_LIMIT digs it is abandoned so the bot doesn't grind forever.
+        # Boxed by walls with only the (never-clearing) rubble to the east; the game
+        # turn never advances, so after RUBBLE_REJECT_LIMIT refused digs it is
+        # abandoned and the bot doesn't grind forever.
         grids = {Position(10, 10): grid(10, 10), Position(10, 11): grid(10, 11, rubble=True)}
         for dy in (-1, 0, 1):
             for dx in (-1, 0, 1):
@@ -1065,8 +1066,8 @@ class RubbleTest(unittest.TestCase):
                 grids[Position(10 + dy, 10 + dx)] = grid(10 + dy, 10 + dx, passable=False)
         snap = Snapshot(player(10, 10), grids, [], width=40, height=40)
         pol = HengbotPolicy()
-        # Enough turns for the stuck-spot searches plus RUBBLE_DIG_LIMIT digs.
-        keys = [pol.choose_key(snap) for _ in range(RUBBLE_DIG_LIMIT + 20)]
+        # Enough turns for the stuck-spot searches plus RUBBLE_REJECT_LIMIT digs.
+        keys = [pol.choose_key(snap) for _ in range(RUBBLE_REJECT_LIMIT + 50)]
         self.assertIn("T6", keys)
         self.assertIn((10, 11), pol._blocked_rubble)
 

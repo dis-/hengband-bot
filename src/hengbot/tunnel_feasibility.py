@@ -31,7 +31,8 @@ wall ``skill_dig > power + randint0(40 * power)``, (skill - p) in 40p (none at
 skill <= p).  ``expected_attempts`` is one over that chance.  ``not_dug`` is the
 one dig predicate the dig selectors ask (the mining treasure route and tunnel,
 the dig route of the walk-out dig and the dig-to-stairs breakout, the Q2 breach
-dig): a wall over NOT_DUG_OVER_ATTEMPTS expected tries is not chosen, nor one
+dig, the walk's rubble in policy_navigation ``_step_toward``) and the driver's loop
+guard through ``digging_on``: a wall over NOT_DUG_OVER_ATTEMPTS expected tries is not chosen, nor one
 already tried that many times.  The tries are counted per cell from the game
 turns the posted ``T`` took (the command repeats itself, always_repeat: one
 post is up to 99 tries; a try is one player action, 100 energy, gained by
@@ -82,6 +83,17 @@ TUNNEL_ENDED_MESSAGES = frozenset({
     "穴を掘り終えた。", "You have finished the tunnel.",  # tunnel-execution.cpp:91
     "そこは掘れない。", "You can't tunnel through that.",  # cmd-tunnel.cpp:58
 })
+# The board's message of one try that dug at a wall (exe_tunnel took the turn, energy 100,
+# tunnel-execution.cpp:61): through it (:79 rubble, :90 tree, :92 other walls) or not yet
+# (:82, :104, :109).  The Japanese text follows the terrain's name, the English precedes it.
+DIG_TRY_MESSAGES = (
+    "をくずした。", "You have removed the ",  # tunnel-execution.cpp:79
+    "をくずしている。", "You dig into the ",  # :82
+    "を切り払った。", "You have cleared away the ",  # :90
+    "穴を掘り終えた。", "You have finished the tunnel.",  # :92
+    "を切っている。", "You chop away at the ",  # :104
+    "に穴を掘っている。", "You tunnel into the ",  # :109
+)
 
 
 def _wields_weapon(item) -> bool:
@@ -216,18 +228,42 @@ def observe(policy, snapshot: Snapshot) -> None:
 
 def remember_post(policy, snapshot: Snapshot, key) -> None:
     """The final key of a decision: a ``T`` at an adjacent wall is counted next."""
-    if not isinstance(key, str) or len(key) < 2 or key[0] != TUNNEL_KEY:
-        return
-    delta = DIRECTION_DELTAS.get(key[1])
-    if delta is None:
-        return
-    here = snapshot.player.position
-    grid = snapshot.grids.get(Position(here.y + delta[0], here.x + delta[1]))
+    grid = _target(snapshot, key)
     if grid is None:
         return
     _memory(policy, snapshot).posted = (
         grid.position, grid.terrain_id, snapshot.turn, snapshot.player.speed,
     )
+
+
+def _target(snapshot: Snapshot, key) -> GridState | None:
+    """The adjacent grid a ``T`` + direction key digs at, else None."""
+    if not isinstance(key, str) or len(key) < 2 or key[0] != TUNNEL_KEY:
+        return None
+    delta = DIRECTION_DELTAS.get(key[1])
+    if delta is None:
+        return None
+    here = snapshot.player.position
+    return snapshot.grids.get(Position(here.y + delta[0], here.x + delta[1]))
+
+
+def digging_on(policy, snapshot: Snapshot, key) -> bool:
+    """A dig on one cell that is no loop: the board reports a try of the previous ``T``
+    (DIG_TRY_MESSAGES: the game took the turn and dug), and ``key`` digs on at an adjacent
+    wall the dig predicate still allows (``not_dug``: within NOT_DUG_OVER_ATTEMPTS tries).
+
+    The driver's cell loop guard asks it (cli._cell_loop_guard_applies), for every reason
+    alike: a dig holds the player on one cell by design, one try a decision when a monster
+    in view or in the ESP range disturbs the command's repeat.  n1-c life-225 (Angband 69F,
+    2026-11-29 04:58, explore through rubble at digging skill 17: 12 tries a pile on average)
+    stopped as loop-detected after 16 tries at the third pile in 40 decisions.  The game has
+    no longest dig (each try succeeds by chance), so the bound is the owner's 100 tries a
+    cell, the one every dig selector already obeys: past it ``not_dug`` holds, this is False,
+    the guard counts the cell again, and the selectors pick another target."""
+    if not any(text in message for message in snapshot.messages for text in DIG_TRY_MESSAGES):
+        return False
+    grid = _target(snapshot, key)
+    return grid is not None and grid.tunnel and not not_dug(policy, snapshot, grid)
 
 
 def _tunnel_ended(messages) -> bool:

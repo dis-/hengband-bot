@@ -19223,28 +19223,6 @@
     "context": "Dungeon only: asked from sealed_loot.key, itself from policy _stuck_escape_key; refuses in town, blind, confused or recalling.",
     "evidence": "dungeon-only: owner 2026-11-13 問い1 「トラップ破壊かトラップ解除があればそれを優先。なければ壁を溶かす。」 (n1-c life-205 Orc cave 23F, the room's loot one detected trap from the cross's centre): the trap route's next step: an absorbed disarming power (me_powers.power_key TRAP), else a carried Disarming rod/wand or Trap/Door Destruction wand aimed at the trap, else the disarm command through policy _step_toward within CHEST_DISARM_BUDGET presses; returns the key or None."
   },
-  "anaguma_geometry.py:diggable": {
-    "classification": "data",
-    "rows": [
-      "data/no-independent-credit"
-    ],
-    "context": "Possible town/store context: retained conservatively; no module exclusion.",
-    "admission": "_town_producer_entry / town_work.validate_emit",
-    "observer": "shadow-v1 (effect observers pending later slices)",
-    "delegation": "selected child; no independent success",
-    "evidence": "Data/selector result; no independent command or effect credit. pure predicate: a grid one Stone to Mud use turns to floor (solid, tunnel, not permanent); named alike the diggable argument of policy _dig_route, which made it a candidate."
-  },
-  "anaguma_geometry.py:solid": {
-    "classification": "data",
-    "rows": [
-      "data/no-independent-credit"
-    ],
-    "context": "Possible town/store context: retained conservatively; no module exclusion.",
-    "admission": "_town_producer_entry / town_work.validate_emit",
-    "observer": "shadow-v1 (effect observers pending later slices)",
-    "delegation": "selected child; no independent success",
-    "evidence": "Data/selector result; no independent command or effect credit. pure predicate: a known grid no monster walks through (not passable, not a door); read by anaguma_geometry.diggable."
-  },
   "confuser_contact.py:leave_key": {
     "classification": "producer",
     "rows": [
@@ -26663,5 +26641,16 @@
     "delegation": "selected child; no independent success",
     "context": "Read by the retention authority (policy_home._retention_reservation_baseline_detail) in town and in the dungeon alike: the carried Staff of Teleportation's kept count.",
     "evidence": "The carried Staff of Teleportation's stack while the rule applies (supervisor 2026-11-29 (owner 「…天秤にかけること。」: no 40F blindness gate)); no command or independent credit."
+  },
+  "sealed_pocket.py:opening_direction": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "evidence": "Pure geometry: the direction key whose Stone to Mud beam (project_hook PROJECT_THRU, spells-launcher.cpp:262-267) opens a wall on one of the 8 straight lines (sealed_pocket.opens: a STONE grid the player's projection stops on, not left unchanged by an earlier use), else None; no command.",
+    "delegation": "selected child; no independent success"
   }
 }

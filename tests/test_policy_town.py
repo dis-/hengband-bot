@@ -262,7 +262,6 @@ from hengbot.policy import (
     STORE_RESTOCK_WAIT_TURNS,
     STUCK_WINDOW,
     DOOR_OPEN_LIMIT,
-    RUBBLE_DIG_LIMIT,
     SEARCH_LIMIT,
     STORE_STUCK_LIMIT,
     StoreVisit,

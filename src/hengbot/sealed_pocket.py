@@ -20,9 +20,22 @@ of KILL_WALL through project_hook, which aims one grid away with PROJECT_THRU, s
 beam runs the straight line.  project_path ends a line at the first grid without
 PROJECTION (target/projection-path-calculator.cpp project_stop), so one use melts one
 wall and open floor before that wall does not stop the beam (effect/effect-feature.cpp:232:
-a STONE terrain turns to floor).  Every terrain with TUNNEL and not PERMANENT is STONE
-(lib/edit/TerrainDefinitions.jsonc); a PERMANENT one has no STONE and ends the line
-unmelted.  A failed use takes the turn and keeps the charge.
+a STONE terrain turns to floor).  Only a STONE terrain melts (terrain_knowledge
+``load_stone_terrain_ids``: the walls, rubble and doors); a PERMANENT one has no STONE and
+ends the line unmelted, and so does a tree: TUNNEL without STONE, and MOVE without
+PROJECTION (terrain_knowledge ``load_walkable_unprojectable_terrain_ids``), so the player
+walks through it but the beam stops on it and leaves it standing.  A failed use takes the
+turn and keeps the charge.
+
+``opens`` is the one answer to "can Stone to Mud open this cell from here": the cell melts,
+the beam from the player stops on it (no grid before it stops the beam), and no use aimed at
+it changed nothing on this floor visit.  Every producer asks it (``_aim``, ``melt_at_key``
+and the routes and askers through them, the Q2 breach and Q25's door).  A use whose board
+shows the aimed wall still standing, with no melt and no failed use named, changed nothing:
+the wall is ``unchanged`` and never aimed at again on the floor visit.  n1-b life-423
+(Angband 29F, 2026-11-29 03:56, loop-detected) stood on grass at (2,25) under a row of
+trees and aimed fifteen uses at the granite behind them, five a wall, from two cells; each
+beam stopped on a tree.
 
 The direction (``_aim``) is read off the map: the line with the fewest grids to walkable
 known floor that leads on (a magic mapping's blank grids are floor, mapped_area); with
@@ -63,10 +76,10 @@ from dataclasses import dataclass, field
 # -> retreat_enclosure -> this module while me_absorbed_substitutes is still
 # initializing, so a from-import of its names fails (circular import).
 from hengbot import return_start
-from hengbot import area_mapping, me_absorbed_substitutes, me_capability, me_powers
+from hengbot import area_mapping, line_of_fire, me_absorbed_substitutes, me_capability, me_powers
 from hengbot.item_reservation import reserved_item_command
 from hengbot.model import SV_WAND_STONE_TO_MUD, TVAL_WAND, Position, Snapshot, game_distance
-from hengbot.policy_constants import MONSTER_SPELL_MAX_RANGE, NEIGHBOR_OFFSETS
+from hengbot.policy_constants import DIRECTION_KEYS, MONSTER_SPELL_MAX_RANGE, NEIGHBOR_OFFSETS
 
 
 REASON = "livelock:stone-to-mud"
@@ -76,13 +89,19 @@ MEMORY = "_sealed_pocket_memory"
 TELEPORTED = "_destroyed_circle_teleport"  # ((floor, circles), turn) of the last read
 # effect-feature.cpp:238 「{}が溶けて泥になった！」 / "The {} turns into mud!"
 MELTED_MESSAGES = ("が溶けて泥になった", "turns into mud")
+# A use that failed (the turn taken, the charge kept): the absorbed power (cmd-magiceat.cpp:497)
+# and the wand (object-use/zapwand-execution.cpp:83).  It says nothing of the wall.
+USE_FAILED_MESSAGES = ("呪文をうまく唱えられなかった", "You failed to get the magic off",
+                       "魔法棒をうまく使えなかった", "You failed to use the wand properly")
 
 
 @dataclass
 class Memory:
     floor: tuple
     uses: Counter = field(default_factory=Counter)  # wall (y, x) -> uses aimed at it
-    aimed: tuple | None = None  # (game turn, origin, (dy, dx)) of the last use
+    # (game turn, origin, (dy, dx), wall, the wall's terrain id) of the last use
+    aimed: tuple | None = None
+    unchanged: set = field(default_factory=set)  # walls (y, x) a use left as they were
 
 
 def _neighbours(position: Position):
@@ -143,9 +162,39 @@ def sealed_region(policy, snapshot: Snapshot) -> set[Position] | None:
     return region
 
 
-def _melts(grid) -> bool:
-    """A grid the beam turns to floor (the module docstring)."""
+def melts(policy, grid) -> bool:
+    """A grid the beam turns to floor: STONE terrain (effect-feature.cpp:232).  A policy built
+    without the terrain facts (a bare test policy) reads TUNNEL and not PERMANENT."""
+    stone = getattr(policy, "_stone_terrain_ids", frozenset())
+    if stone:
+        return grid.terrain_id in stone
     return grid.tunnel and not grid.permanent
+
+
+def opens(policy, snapshot: Snapshot, origin: Position, wall: Position) -> bool:
+    """Stone to Mud from ``origin`` turns ``wall`` to floor (the module docstring): a known
+    grid that melts, the player's projection toward it stops on it (line_of_fire
+    ``player_path``, projection-path-calculator.cpp project_stop: a tree before it stops it, policy
+    ``_stops_player_projection``), and no use on this floor visit left it as it was."""
+    grid = _known(snapshot, wall)
+    if grid is None or grid.passable or not melts(policy, grid) or origin == wall:
+        return False
+    if (wall.y, wall.x) in _memory(policy, snapshot).unchanged:
+        return False
+    path = line_of_fire.player_path(policy, snapshot, origin, wall, MONSTER_SPELL_MAX_RANGE)
+    return bool(path) and path[-1] == wall
+
+
+def opening_direction(policy, snapshot: Snapshot, origin: Position, wall: Position) -> str | None:
+    """The direction key whose beam ``opens`` ``wall``, else None: project_hook aims one grid
+    away with PROJECT_THRU (spell-kind/spells-launcher.cpp:262-267), so the wall is on one of
+    the eight straight lines."""
+    dy, dx = wall.y - origin.y, wall.x - origin.x
+    if (dy, dx) == (0, 0) or not (dy == 0 or dx == 0 or abs(dy) == abs(dx)):
+        return None
+    if not opens(policy, snapshot, origin, wall):
+        return None
+    return DIRECTION_KEYS[((dy > 0) - (dy < 0), (dx > 0) - (dx < 0))]
 
 
 def _floor_leading_on(policy, snapshot: Snapshot, region: set, mapped: set) -> set[Position]:
@@ -189,7 +238,8 @@ class _Line:
     to_unknown: int | None  # walls before ground not yet known
 
 
-def _line(snapshot: Snapshot, region: set, leading: set, mapped: set, step: tuple) -> _Line | None:
+def _line(policy, snapshot: Snapshot, region: set, leading: set, mapped: set,
+          step: tuple) -> _Line | None:
     """The line in direction ``step``, else None when digging it leads nowhere."""
     here = snapshot.player.position
     wall, to_unknown = None, None
@@ -198,6 +248,10 @@ def _line(snapshot: Snapshot, region: set, leading: set, mapped: set, step: tupl
         here = Position(here.y + step[0], here.x + step[1])
         if not _on_board(snapshot, here):
             break
+        standing = _known(snapshot, here)
+        if (standing is not None and standing.passable
+                and policy._stops_player_projection(snapshot, here)):
+            break  # a tree: walked through, but the beam stops on it (the module docstring)
         if wall is None and here in region:
             continue
         if here in leading:
@@ -205,7 +259,7 @@ def _line(snapshot: Snapshot, region: set, leading: set, mapped: set, step: tupl
         seen = _known(snapshot, here)
         if seen is None and (here.y, here.x) in mapped:
             continue  # mapped floor that leads nowhere: the beam crosses it
-        if seen is not None and not _melts(seen):
+        if seen is not None and not melts(policy, seen):
             if seen.passable:
                 continue  # enclosed floor: the beam crosses it
             break  # permanent rock: the line of digging ends here
@@ -227,10 +281,10 @@ def _aim(policy, snapshot: Snapshot, region: set, memory: Memory, mapped: set,
     origin = snapshot.player.position
     lines = []
     for step in NEIGHBOR_OFFSETS:
-        line = _line(snapshot, region, leading, mapped, step)
-        if line is None or memory.uses[(line.wall.y, line.wall.x)] >= me_powers.FAILURES_PER_PLACE:
+        line = _line(policy, snapshot, region, leading, mapped, step)
+        if line is None or worn_out(policy, snapshot, line.wall):
             continue
-        direction = me_powers.beam_direction(policy, snapshot, origin, line.wall)
+        direction = opening_direction(policy, snapshot, origin, line.wall)
         if direction is not None:
             lines.append((line, direction))
     if not lines:
@@ -294,8 +348,11 @@ def aimed_at(policy, snapshot: Snapshot, wall: Position) -> bool:
 
 
 def worn_out(policy, snapshot: Snapshot, wall: Position) -> bool:
-    """``wall`` stayed after me_powers.FAILURES_PER_PLACE uses on this floor visit."""
-    return _memory(policy, snapshot).uses[(wall.y, wall.x)] >= me_powers.FAILURES_PER_PLACE
+    """``wall`` stayed after me_powers.FAILURES_PER_PLACE uses on this floor visit, or a use
+    aimed at it changed nothing (``unchanged``)."""
+    memory = _memory(policy, snapshot)
+    return (memory.uses[(wall.y, wall.x)] >= me_powers.FAILURES_PER_PLACE
+            or (wall.y, wall.x) in memory.unchanged)
 
 
 def _spend_melt(policy, snapshot: Snapshot, direction: str, wall: Position, reason: str,
@@ -308,7 +365,9 @@ def _spend_melt(policy, snapshot: Snapshot, direction: str, wall: Position, reas
     memory.uses[(wall.y, wall.x)] += 1
     origin = snapshot.player.position
     dy, dx = wall.y - origin.y, wall.x - origin.x
-    memory.aimed = (snapshot.turn, origin, ((dy > 0) - (dy < 0), (dx > 0) - (dx < 0)))
+    grid = snapshot.grid_at(wall)
+    memory.aimed = (snapshot.turn, origin, ((dy > 0) - (dy < 0), (dx > 0) - (dx < 0)), wall,
+                    None if grid is None else grid.terrain_id)
     # As the Teleportation rung: the next decisions rebuild their progress budget.
     policy._nav_exhausted = False
     policy._nav_stall_count = 0
@@ -326,7 +385,7 @@ def forget_melted_wall(policy, snapshot: Snapshot) -> None:
     memory = getattr(policy, MEMORY, None)
     if memory is None or memory.aimed is None or not snapshot.grids:
         return
-    turn, origin, step = memory.aimed
+    turn, origin, step, wall, terrain = memory.aimed
     if memory.floor != snapshot.floor_key:
         memory.aimed = None
         return
@@ -334,6 +393,14 @@ def forget_melted_wall(policy, snapshot: Snapshot) -> None:
         return  # the use's own board, or one the executor refused it on
     memory.aimed = None
     if not any(text in message for message in snapshot.messages for text in MELTED_MESSAGES):
+        # No melt named: unless the use failed, a wall the board still shows as it was stood
+        # through the use (a tree before it stopped the beam, or it does not melt).
+        failed = any(text in message for message in snapshot.messages
+                     for text in USE_FAILED_MESSAGES)
+        live = snapshot.grids.get(wall)
+        if (not failed and live is not None and live.known and not live.passable
+                and live.terrain_id == terrain):
+            memory.unchanged.add((wall.y, wall.x))
         return
     remembered = policy._remembered_grids
     here = origin
@@ -347,7 +414,7 @@ def forget_melted_wall(policy, snapshot: Snapshot) -> None:
                 continue
             return
         grid = remembered.get(here)
-        if grid is not None and grid.known and not grid.passable and _melts(grid):
+        if grid is not None and grid.known and not grid.passable and melts(policy, grid):
             del remembered[here]
             policy._remembered_grid_signatures.pop(here, None)
             policy._remembered_grid_sources.pop(here, None)
@@ -356,13 +423,14 @@ def forget_melted_wall(policy, snapshot: Snapshot) -> None:
 
 def melt_at_key(policy, snapshot: Snapshot, wall: Position, reason: str,
                 *, power_first: bool = False) -> str | None:
-    """One use aimed at ``wall`` on a straight line from the player, else None.
+    """One use aimed at ``wall`` on a straight line from the player when it ``opens`` the wall,
+    else None.
 
     For an asker that chose the wall itself (retreat_enclosure's way to walled-off ground)."""
     player = snapshot.player
     if player.blind or player.confused or player.recalling:
         return None
-    direction = me_powers.beam_direction(policy, snapshot, player.position, wall)
+    direction = opening_direction(policy, snapshot, player.position, wall)
     return None if direction is None else _spend_melt(
         policy, snapshot, direction, wall, reason, power_first=power_first)
 

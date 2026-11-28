@@ -452,8 +452,10 @@ def melt_toward_key(policy, snapshot, reach, ground, reason: str,
 
 
 def meltable(policy, snapshot, grid) -> bool:
-    """A wall the Stone to Mud route may melt: diggable, and not worn out on this floor."""
-    return walkout_dig.diggable(grid) and not sealed_pocket.worn_out(policy, snapshot, grid.position)
+    """A wall the Stone to Mud route may melt: known, a terrain the beam melts (sealed_pocket
+    ``melts``: no tree), and not worn out on this floor."""
+    return (grid.known and sealed_pocket.melts(policy, grid)
+            and not sealed_pocket.worn_out(policy, snapshot, grid.position))
 
 
 def melt_route(policy, snapshot, ground) -> tuple[Position, int] | None:

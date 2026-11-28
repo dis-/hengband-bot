@@ -26,10 +26,11 @@ from hengbot.policy import (
     HengbotPolicy,
     PROBE_LIMIT,
     READ_KEY,
-    RUBBLE_DIG_LIMIT,
     WAIT_KEY,
 )
+from hengbot.policy_constants import speed_energy
 from hengbot.policy_types import OWNER_EXPECTATION_MAX_TURNS
+from hengbot.tunnel_feasibility import NOT_DUG_OVER_ATTEMPTS
 
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -390,14 +391,15 @@ class DarkwalkIncidentTest(unittest.TestCase):
             policy._remembered_upstairs.add(target)
             keys = []
             reasons = []
-            attempt_limit = (
-                RUBBLE_DIG_LIMIT if grid_changes.get("can_dig")
-                else DOOR_OPEN_LIMIT
-            )
+            # A dig is bounded by its tries (tunnel_feasibility.not_dug, counted from the
+            # game turns each posted ``T`` took: one try is 100 energy), a door by its opens.
+            digging = grid_changes.get("can_dig")
+            attempt_limit = NOT_DUG_OVER_ATTEMPTS + 1 if digging else DOOR_OPEN_LIMIT
+            try_turns = 100 // speed_energy(snapshot.player.speed) if digging else 1
             for decision in range(attempt_limit + 1):
                 dark = replace(
                     snapshot,
-                    turn=snapshot.turn + decision,
+                    turn=snapshot.turn + decision * try_turns,
                     player=replace(snapshot.player, position=origin),
                     grids={
                         obstacle: replace(
@@ -434,17 +436,17 @@ class DarkwalkIncidentTest(unittest.TestCase):
         rubble_policy, rubble_keys, rubble_reasons = run(
             Position(10, 11), can_dig=True
         )
+        # The pile is dug until its tries reach NOT_DUG_OVER_ATTEMPTS (the last dig blocks it),
+        # then the walk probes on.
         self.assertEqual(
             rubble_keys,
-            ["T6"] * RUBBLE_DIG_LIMIT + ["9"],
+            ["T6"] * (NOT_DUG_OVER_ATTEMPTS + 1) + ["9"],
         )
         self.assertEqual(
             rubble_reasons,
-            ["dark:backtrack"] * RUBBLE_DIG_LIMIT + ["dark:probe"],
+            ["dark:backtrack"] * (NOT_DUG_OVER_ATTEMPTS + 1) + ["dark:probe"],
         )
-        self.assertEqual(
-            rubble_policy._dig_attempts[(10, 11)], RUBBLE_DIG_LIMIT
-        )
+        self.assertIn((10, 11), rubble_policy._blocked_rubble)
         self.assertEqual(rubble_policy._dark_goal_counts[(target.y, target.x)], 0)
 
     # Wall (owner 2026-11-13 「名前付きで止まる」, torch_release.FUEL_OUT_REASON): this board's

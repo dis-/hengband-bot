@@ -986,6 +986,8 @@ REGISTRY = (
       "policy: star remove curse reserve deposit inflight (no comment at its definition)"),
     S("_star_remove_curse_reserve_deposit_pending", "policy", LIFE,
       "policy: star remove curse reserve deposit pending (no comment at its definition)"),
+    S("_stone_terrain_ids", "policy", LIFE,
+      "The terrain Stone to Mud melts (STONE, terrain_knowledge): sealed_pocket ``opens``."),
     S("_store_buy_inflight", "policy", LIFE,
       "A store redraw can repeat the exact pre-purchase state after Hengband has accepted the command."),
     S("_store_entry_failed_owner", "policy", LIFE,
@@ -1034,6 +1036,9 @@ REGISTRY = (
       "policy: unverified stairs (no comment at its definition)"),
     S("_unviable_quest_floor", "policy", FLOOR,
       "policy: unviable quest floor (no comment at its definition)"),
+    S("_walkable_unprojectable_terrain_ids", "policy", LIFE,
+      "Walked through but stopping a projection (a tree, terrain_knowledge): the player's own "
+      "reach (_stops_player_projection)."),
     S("_warning_prompt_stops_decision", "policy", LIFE,
       "policy: warning prompt stops decision (no comment at its definition)"),
     S("_warrior_evaluator_cache", "policy", LIFE,
@@ -1485,8 +1490,6 @@ REGISTRY = (
       "Diagnostic only: the latest predicate that declined a remembered descent."),
     S("_descent_target_goal", "policy_navigation", LIFE,
       "A store-entry command becomes outstanding only after the CLI confirms that it was posted."),
-    S("_dig_attempts", "policy_navigation", FLOOR,
-      "policy_navigation: dig attempts (no comment at its definition)"),
     S("_door_attempts", "policy_navigation", FLOOR,
       "policy_navigation: door attempts (no comment at its definition)"),
     S("_door_t", "policy_navigation", LIFE,
@@ -2343,10 +2346,6 @@ RESET_BY = {
         "policy_identification._identify_carried_item_key",
         "policy_observation._observe",
     )),
-    "_dig_attempts": Reset((
-        "policy_navigation._forget_left_town_terrain",
-        "policy_observation._observe",
-    )),
     "_door_attempts": Reset((
         "policy_navigation._forget_left_town_terrain",
         "policy_observation._observe",
@@ -2435,6 +2434,13 @@ _ONCE = "the record's own once-per-process mark: a new process reads its record 
 _CACHE = "the record's own write cache: a new process writes its first record"
 
 RESTART = {
+    # Terrain facts (sealed_pocket ``melts``, _stops_player_projection): configuration, not
+    # state, read from lib/edit/TerrainDefinitions.jsonc into the policy's constructor at start.
+    "_stone_terrain_ids": Restart(PERSISTED, "policy",
+                                  "configuration: TerrainDefinitions.jsonc read again at start"),
+    "_walkable_unprojectable_terrain_ids": Restart(PERSISTED, "policy",
+                                                   "configuration: TerrainDefinitions.jsonc read "
+                                                   "again at start"),
     # destruction_loot: the scene's walk, its danger bound's first board and the withheld latch
     # (supervisor 2026-11-28, the n1-c life-224 danger bound) live in the policy only.
     "_destruction_loot_memory": Restart(MAY_BE_LOST, "destruction_loot",

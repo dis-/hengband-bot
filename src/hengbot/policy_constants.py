@@ -372,7 +372,8 @@ QUEST_SEARCH_DOOR_PICK_LIMIT = Q34_OPENING_DOOR_ATTEMPT_LIMIT
 POST_CLEAR_PICKUP_ATTEMPT_LIMIT = 3
 # Japanese monster-death messages (living, undead/nonliving, destroyed).
 FIXED_TARGET_DEFEAT_VERBS = ("を倒した", "を殺した", "を破壊した")
-RUBBLE_DIG_LIMIT = 30
+# A dig the game refuses without a turn (an unmarked or gone wall, cmd-tunnel.cpp) three times on
+# one game turn is given up; a dig that takes turns is bounded by tunnel_feasibility.not_dug.
 RUBBLE_REJECT_LIMIT = 3
 NAV_ESCAPE_STEP_LIMIT = 200
 STUCK_WINDOW = 10

@@ -51,6 +51,7 @@ from hengbot.home_entry_capture import HomeEntryCapture
 from hengbot import amberite_curse, approach_answer, conquest_budget, cross_rules, deep_teleport, destruction_use, equipment_visit_journal, home_ledger, pingpong_guard, purchase_source_journal, quest_attempt_ledger, safety_watch, quest_plan_record, map_memory_record
 from hengbot import recall_wait_reach
 from hengbot import stationary_bounds
+from hengbot import tunnel_feasibility
 from hengbot import strategy_profile
 from hengbot import plan_generic_gate
 from hengbot.loop_detection import LOOP_MAX_DISTINCT, LOOP_WINDOW
@@ -893,7 +894,7 @@ def _rest_recovering(previous_player, player) -> bool:
 
 
 def _cell_loop_guard_applies(
-    snapshot, reason: str, previous_position=None, previous_player=None, key=None
+    snapshot, reason: str, previous_position=None, previous_player=None, key=None, policy=None
 ) -> bool:
     """Leave town repetition to the policy's bounded repair path.
 
@@ -916,6 +917,15 @@ def _cell_loop_guard_applies(
         and previous_position == snapshot.player.position
         and _rest_recovering(previous_player, snapshot.player)
     ):
+        return False
+    if (
+        policy is not None
+        and previous_position == snapshot.player.position
+        and tunnel_feasibility.digging_on(policy, snapshot, key)
+    ):
+        # A dig in progress on one cell (``key`` digs on, the board reports the previous try)
+        # is no loop under any reason; its bound is the dig predicate's (tunnel_feasibility
+        # ``digging_on``: n1-c life-225, 2026-11-29, rubble on Angband 69F).
         return False
     if previous_position == snapshot.player.position and _melted_a_wall(snapshot):
         # A Stone to Mud use from this cell turned a wall to mud (the board names it): the
@@ -5635,7 +5645,8 @@ def _run_follow(
                     previous_player = cell_guard_last_player
                     cell_guard_last_player = snapshot.player
                     if not _cell_loop_guard_applies(
-                        snapshot, policy.last_reason, previous_position, previous_player, key
+                        snapshot, policy.last_reason, previous_position, previous_player, key,
+                        policy,
                     ):
                         # Exempt actions break positional continuity.  Keeping
                         # old route cells across hundreds of intentional hold or
