@@ -914,6 +914,12 @@ Q2_BREACH_ATTEMPT_LIMIT = 20
 # (MonraceDefinitions.jsonc).  Two of its actions (800 + 295) pass a deep character's HP (n1-c
 # 224 998, n1-b 419 1128) unresisted and not resisted (400 + 295).
 SHARD_RESIST_DEPTH = 70
+# The abilities a depth row asks of the non-ring slots only (owner 2026-11-28, on the shard row,
+# verbatim 「今のまま。貴重な指輪枠を使うべきではない。」: the ring slots are for speed).  A ring that
+# gives one of them does not meet the row: the row is read on the set without its ring slots
+# (equipment_optimizer ``loadout_abilities``, ability_sources ``missing_abilities``), and the
+# ring is no hunt item, no gate ware and no kept source of it.
+RING_EXCLUDED_ABILITIES = frozenset({"resist_shard"})
 DEPTH_ABILITY_REQUIREMENTS = (
     (20, frozenset({"free_action", "resist_fire"})),
     (21, frozenset({"resist_conf"})),

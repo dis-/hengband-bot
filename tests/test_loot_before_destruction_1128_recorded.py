@@ -39,7 +39,7 @@ DECLARED CONSTRUCTED:
   (「何かが聞こえた。」 13909711) and on 2214 a 白騎士 waking (13066903) now end the scene there
   (``test_b_the_danger_bound_makes_the_use_when_the_floor_wakes``), so the boards asked are no
   longer the ones live saw;
-* every board's player resists shards (``_with_shard_resistance``): the depth table's shard row
+* every board's player resists shards from its body armour (``_with_shard_resistance``): the depth table's shard row
   from 70F (supervisor 2026-11-28, policy_constants SHARD_RESIST_DEPTH) would otherwise read
   n1-b life-419 (no shard resistance) as short of its 80F floor's row, and the Recall the
   tests ask would be that row's return instead of the pack-full one;
@@ -77,6 +77,10 @@ def _with_shard_resistance(raw):
     sources = raw.get("player", {}).get("ability_sources")
     if isinstance(sources, dict):
         sources["resist_shard"] = {"equipment": True, "permanent": False, "temporary": False}
+    # From the body armour: the row is read outside the ring slots (RING_EXCLUDED_ABILITIES).
+    for item in raw.get("equipment", ()):
+        if item.get("slot") == "body":
+            item["known_flags"] = sorted(set(item.get("known_flags", [])) | {59})
     return raw
 
 
