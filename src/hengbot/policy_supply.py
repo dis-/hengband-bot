@@ -2,7 +2,7 @@ from __future__ import annotations
 from hengbot import angband_finale, food_supply, home_take_admission
 from hengbot import combat_answer, destruction_use, goal_route, lamp_fuel, left_cells, me_capability, me_staff_sequence, random_quest_reserve, unseen_strike, wilderness_exit
 from hengbot import heroism_potion, quest_force_rows, quest_supply_gate, torch_release, town_pack_headroom
-from hengbot import deep_detection_rod, deep_teleport, destruction_means, me_deep_launcher, realm_spell_book, realm_spells, teleport_away_carry
+from hengbot import blind_teleport_staff, deep_detection_rod, deep_teleport, destruction_means, me_deep_launcher, realm_spell_book, realm_spells, teleport_away_carry
 from hengbot.threat_projection import _with_adjusted_speed
 from hengbot.monster_memory import UNSEEN_GAME_TURNS
 from hengbot.policy_constants import UNSEEN_REVERSE_REASON
@@ -1397,6 +1397,11 @@ class SupplyMixin:
             # Owner 2026-11-26 「50F以降は全感知のロッドを持つ」: the Home Rod of Detection is taken
             # out when none is carried or absorbed (deep_detection_rod.home_missing).
             return deep_detection_rod.home_missing(self, snapshot, item)
+        if (blind_teleport_staff.is_staff(item)
+                and any(item is stock for stock in self._home_knowledge_items)):
+            # Supervisor 2026-11-29: the Home Staff of Teleportation is taken out when none is
+            # carried (blind_teleport_staff.home_missing).
+            return blind_teleport_staff.home_missing(self, snapshot, item)
         if (realm_spell_book.is_cast_book(item)
                 and any(item is stock for stock in self._home_knowledge_items)):
             # Owner 2026-11-26 「盗賊は魔法を使える」: the Home copy of a cast book is taken out

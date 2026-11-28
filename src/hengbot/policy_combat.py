@@ -3676,8 +3676,27 @@ class CombatMixin:
         (_unresisted_melee_status_threats: no Free Action / no resist_conf,
         the same blows the status-threat rung reads the scroll for), or the
         ranged blind/confuse escape holds (_ranged_scroll_lock_escape_needed,
-        the lethal ladder's scroll-lock trigger)."""
+        the lethal ladder's scroll-lock trigger).
+
+        Blind already, the same rule's escape is the teleport that works blind
+        (threat_tiers.blind_teleport_means: the absorbed Teleportation, the
+        ``m`` command refusing only confusion, cmd-magiceat.cpp:463; a carried
+        Staff of Teleportation) when an unseen attacker's hit landed on this
+        board: the heal (a Healing potion also cures the blindness) leaves the
+        player where the attacker that blinds it keeps hitting.  n1-b life-421
+        (Angband 49F, 2026-11-28 23:26:06): blind at HP 181 after two unseen
+        darkness storms of 132 (『影のジャック』, speed +40, 1_IN_3: 3.2 actions
+        a player turn at +3, speed-table.cpp), the observed loss 264 under the
+        Healing's 300 drank the potion; the next two storms killed it."""
         player = snapshot.player
+        if (
+            player.blind
+            and not player.confused
+            and self._took_damage
+            and self._unseen_attack_evidence is not None
+            and threat_tiers.blind_teleport_means(self, snapshot) is not None
+        ):
+            return True
         if (
             player.blind
             or player.confused

@@ -384,7 +384,8 @@ class EquipmentOptimizerTest(unittest.TestCase):
         ))
 
     def test_depth_descent_retries_the_immediately_shallower_band(self):
-        cumulative_50 = (46, 48, 49, 50, 51, 52, 57, 60, 62, 78, 79)
+        # 59: the 70F shard row (2026-11-28).
+        cumulative_50 = (46, 48, 49, 50, 51, 52, 57, 59, 60, 62, 78, 79)
         deep = gear("weak-speed-gate", 32, flags=cumulative_50)
         strong = gear("strong-50-band", 23, flags=cumulative_50)
         candidates = (

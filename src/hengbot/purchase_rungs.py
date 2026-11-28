@@ -85,6 +85,8 @@ PURCHASE_RUNG_RETENTION: dict[str, str] = {
     "priority-ware:rocket": "me-staff:absorb",
     # The carried Rod of Detection on 50F+ (deep_detection_rod.retained_count).
     "priority-ware:detection-rod": "deep-detection-rod",
+    # The carried Staff of Teleportation from 40F (blind_teleport_staff.retained_count).
+    "priority-ware:blind-staff": "blind-teleport-staff",
     # Read at once by _town_remove_curse_key.
     "curse:normal": CONSUMED_ON_USE,
     "curse:star-reserve": "remove-curse:reserve",
@@ -146,6 +148,9 @@ PURCHASE_RUNG_TIER: dict[str, str] = {
     # Owner 2026-11-26 「50F以降は全感知のロッドを持つ」 (bm_destruction_fund.PRIORITY_WARES).
     "priority-ware:detection-rod": TIER_PRIORITY,
     # 任意 -- the stock above the departure's needs.
+    # Supervisor 2026-11-29: the blind-usable teleport carried from 40F (blind_teleport_staff),
+    # no owner's 最優先.
+    "priority-ware:blind-staff": TIER_OPTIONAL,
     "restore:proactive": TIER_OPTIONAL,
     "experience:restore-life-levels": TIER_OPTIONAL,
     "tail:torch": TIER_OPTIONAL,

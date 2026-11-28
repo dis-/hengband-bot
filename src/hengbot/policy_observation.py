@@ -497,14 +497,21 @@ class ObservationMixin:
                 self._dive_guardian_return = False
             # Owner 2026-11-15: what entered the pack, judged at the dive's end by what is kept.
             dive_haul.board(self, snapshot)
-            if self.last_reason in EMERGENCY_ESCAPE_REASONS:
+            # The escape the previous decision took.  A Magic-Eater menu label (the absorbed
+            # power's ``:absorbed-power`` escapes, reasons.EMERGENCY / RELOCATING) is dropped at
+            # this decision's start (me_powers.drop_standing_label, 2026-11-24) before this
+            # observation; the label the decision started with still names it.  n1-b life-421
+            # (Angband 49F, 2026-11-28 23:24:57): the absorbed Teleportation from an unseen caster
+            # whose darkness storm had hit (proof, line_of_fire) was never counted.
+            escape = self.last_reason or getattr(self, "_decision_entry_reason", "") or ""
+            if escape in EMERGENCY_ESCAPE_REASONS:
                 # Owner 2026-11-14 「テレポートを使い逃げにカウントするのは射線が通っている場合のみ
                 # にしたい。」: counted only when a cause had a line of fire (line_of_fire).
-                if line_of_fire.counted(self, self.last_reason):
+                if line_of_fire.counted(self, escape):
                     escape_count.count(self, judged=not dive_floor.climbing_floor(
                         self, snapshot, previous_floor))
-            elif self.last_reason in RELOCATING_ESCAPE_REASONS and line_of_fire.counted(
-                    self, self.last_reason) and (
+            elif escape in RELOCATING_ESCAPE_REASONS and line_of_fire.counted(
+                    self, escape) and (
                 previous_floor != snapshot.floor_key
                 or (
                     self._last_position is not None

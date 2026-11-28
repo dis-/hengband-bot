@@ -1570,6 +1570,34 @@
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "blind_teleport_staff.py:absorbed": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "blind_teleport_staff.py:applies": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "blind_teleport_staff.py:purchase_wanted": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "blind_teleport_staff.py:retained_count": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "bm_destruction_fund.py:_entry": {
     "classification": "data",
     "rows": [
