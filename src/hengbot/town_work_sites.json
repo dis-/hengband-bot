@@ -363,21 +363,7 @@
     ],
     "delegation": "selected child; no independent success"
   },
-  "anaguma_geometry.py:diggable": {
-    "classification": "data",
-    "rows": [
-      "data/no-independent-credit"
-    ],
-    "delegation": "selected child; no independent success"
-  },
   "anaguma_geometry.py:longest": {
-    "classification": "data",
-    "rows": [
-      "data/no-independent-credit"
-    ],
-    "delegation": "selected child; no independent success"
-  },
-  "anaguma_geometry.py:solid": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -18970,6 +18956,20 @@
     "delegation": "selected child; no independent success"
   },
   "sealed_pocket.py:melt_at_key": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "sealed_pocket.py:melts": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "sealed_pocket.py:opening_direction": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"

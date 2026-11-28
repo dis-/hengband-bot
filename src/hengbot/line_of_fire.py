@@ -208,6 +208,9 @@ READERS = {
     ("policy_combat", "_offset_fire_aim", "player_path"):
         "the shot at a victim past a nearer body: the victim before the aim on the arrow's path "
         "(n1-c life-216 Glass castle 60F, 2026-11-18: an LOS-only path through glass)",
+    ("sealed_pocket", "opens", "player_path"):
+        "Stone to Mud's beam at a wall: the path ends on the wall, no tree or glass before it "
+        "(n1-b life-423 Angband 29F, 2026-11-29: fifteen uses stopped on trees)",
     ("quest_firing_cells", "reach", "player_path"):
         "the Q2 / Q25 shot at a breeder (the corpse masses) from a firing cell: two grids or more "
         "away, the arrow's path ends on it (review 2026-11-18 6(a)-8: an LOS stop of its own "

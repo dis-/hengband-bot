@@ -33,7 +33,7 @@ class HengbotPolicy(MutantMixin):
 
 def module_resets(policy):
     setattr(policy, "_rest_count", None)
-    policy.__dict__.pop("_dig_attempts", None)
+    policy.__dict__.pop("_door_attempts", None)
 '''
 
 
@@ -60,7 +60,7 @@ class StateRegistryLintTest(unittest.TestCase):
         lines = state_registry_lint.findings(self._with_mutant())
         for name, site in (("_nav_stall_count", "mutant_mixin.forget"),
                            ("_rest_count", "mutant_mixin.module_resets"),
-                           ("_dig_attempts", "mutant_mixin.module_resets")):
+                           ("_door_attempts", "mutant_mixin.module_resets")):
             self.assertIn(f"reset-by: {name} is reset in {site}, which its RESET_BY row does "
                           "not list", lines)
 

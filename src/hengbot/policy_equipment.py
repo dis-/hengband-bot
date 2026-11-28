@@ -233,7 +233,6 @@ from hengbot.policy_constants import (
     VISIT_PENALTY,
     BACKTRACK_PENALTY,
     DOOR_OPEN_LIMIT,
-    RUBBLE_DIG_LIMIT,
     RUBBLE_REJECT_LIMIT,
     NAV_ESCAPE_STEP_LIMIT,
     STUCK_WINDOW,

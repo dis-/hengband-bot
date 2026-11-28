@@ -152,7 +152,6 @@
   "_device_identification_candidate": "town_visit|visit|0|1|db8d93adfe50",
   "_device_identify_fail_streak": "policy_town|visit|0|1|ce38b2d3a46d",
   "_device_identify_watch": "policy_town|visit|0|1|332daf52d043",
-  "_dig_attempts": "policy_navigation|floor|0|1|5cacfe07f328",
   "_digger_fallback_bought_this_visit": "town_visit|visit|0|1|f0b9d6cefd52",
   "_digger_home_withdraw_failures": "town_visit|visit|0|1|dff31bfca1d6",
   "_digger_swap": "mining_loadout|life|0|1|c94a5babecf4",

@@ -55,6 +55,30 @@ def load_los_only_terrain_ids(path: Path) -> frozenset[int]:
     )
 
 
+def load_stone_terrain_ids(path: Path) -> frozenset[int]:
+    """Terrain Stone to Mud turns to floor: STONE (effect/effect-feature.cpp:232, KILL_WALL acts
+    on nothing else): the granite, the veins, rubble and doors; no permanent rock, no tree."""
+    data = json.loads(_strip_jsonc(path.read_text(encoding="utf-8")))
+    return frozenset(
+        int(terrain["id"])
+        for terrain in data.get("terrains", [])
+        if "STONE" in terrain.get("flags", [])
+    )
+
+
+def load_walkable_unprojectable_terrain_ids(path: Path) -> frozenset[int]:
+    """Terrain walked through that stops a projection: MOVE without PROJECTION (the tree).  The
+    board carries LOS and MOVE only; project_stop ends a bolt or beam on a grid without
+    PROJECTION (projection-path-calculator.cpp:94), and a passable grid reads as open."""
+    data = json.loads(_strip_jsonc(path.read_text(encoding="utf-8")))
+    return frozenset(
+        int(terrain["id"])
+        for terrain in data.get("terrains", [])
+        if "MOVE" in terrain.get("flags", [])
+        and "PROJECTION" not in terrain.get("flags", [])
+    )
+
+
 def load_deep_damaging_terrain_ids(path: Path) -> frozenset[int]:
     """Damaging terrain that still hurts a levitating player: deal_damege_by_feat
     (hp-mp-processor.cpp) deals DEEP terrain's damage to everyone, a fifth of it while
@@ -76,6 +100,8 @@ def load_terrain_facts(path: Path) -> dict[str, object]:
         "damaging_terrain_elements": load_damaging_terrain_elements(path),
         "deep_damaging_terrain_ids": load_deep_damaging_terrain_ids(path),
         "los_only_terrain_ids": load_los_only_terrain_ids(path),
+        "stone_terrain_ids": load_stone_terrain_ids(path),
+        "walkable_unprojectable_terrain_ids": load_walkable_unprojectable_terrain_ids(path),
     }
 
 

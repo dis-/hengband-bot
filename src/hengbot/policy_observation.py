@@ -990,7 +990,6 @@ class ObservationMixin:
             self._fundraising_upstairs_door_attempts.clear()
             self._blocked_doors.clear()
             self._blocked_unknown.clear()
-            self._dig_attempts.clear()
             self._blocked_rubble.clear()
             self._search_counts.clear()
             self._wall_search_counts.clear()

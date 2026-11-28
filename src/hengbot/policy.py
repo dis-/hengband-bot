@@ -353,7 +353,6 @@ from hengbot.policy_constants import (
     VISIT_PENALTY,
     BACKTRACK_PENALTY,
     DOOR_OPEN_LIMIT,
-    RUBBLE_DIG_LIMIT,
     RUBBLE_REJECT_LIMIT,
     NAV_ESCAPE_STEP_LIMIT,
     STUCK_WINDOW,
@@ -1330,6 +1329,8 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         damaging_terrain_elements: dict[int, str] | None = None,
         deep_damaging_terrain_ids: frozenset[int] | None = None,
         los_only_terrain_ids: frozenset[int] | None = None,
+        stone_terrain_ids: frozenset[int] | None = None,
+        walkable_unprojectable_terrain_ids: frozenset[int] | None = None,
         quest_knowledge: "dict[int, QuestInfo] | None" = None,
         quest_strategies: "dict[int, StrategyProfile] | None" = None,
         home_disposal_state: HomeDisposalState | None = None,
@@ -1354,6 +1355,10 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         self._deep_damaging_terrain_ids = deep_damaging_terrain_ids or frozenset()
         # Seen through but stopping a projection (glass): the player's own reach.
         self._los_only_terrain_ids = los_only_terrain_ids or frozenset()
+        # What Stone to Mud melts (sealed_pocket ``melts``), and the walkable terrain the
+        # player's own projection stops on (a tree: ``_stops_player_projection``).
+        self._stone_terrain_ids = stone_terrain_ids or frozenset()
+        self._walkable_unprojectable_terrain_ids = walkable_unprojectable_terrain_ids or frozenset()
         self._quest_knowledge = quest_knowledge or {}
         self._quest_strategies = quest_strategies or {}
         # The instance's strategy profile (strategy_profile.for_run, set by cli): read-only
@@ -1895,7 +1900,6 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         self._door_attempts: Counter[tuple[int, int]] = Counter()
         self._fundraising_upstairs_door_attempts: Counter[tuple[int, int]] = Counter()
         self._blocked_doors: set[tuple[int, int]] = set()
-        self._dig_attempts: Counter[tuple[int, int]] = Counter()
         self._last_dig_signature: tuple[tuple[int, int], int] | None = None
         self._rejected_dig_attempts = 0
         self._blocked_rubble: set[tuple[int, int]] = set()
@@ -7274,7 +7278,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             and position == self._last_move_pos
             # Opening a door and tunnelling rubble both legitimately repeat the
             # same key while the player stays put, and are already bounded by
-            # DOOR_OPEN_LIMIT / RUBBLE_DIG_LIMIT — don't let the livelock guard
+            # DOOR_OPEN_LIMIT / tunnel_feasibility.not_dug — don't let the livelock guard
             # abort them early.
             and not key.startswith(OPEN_KEY)
             and not key.startswith(TUNNEL_KEY)

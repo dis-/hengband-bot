@@ -229,7 +229,6 @@ from hengbot.policy_constants import (
     Q34_SEQUENCE_DOOR_ATTEMPT_LIMIT,
     Q34_OPENING_DOOR_ATTEMPT_LIMIT,
     FIXED_TARGET_DEFEAT_VERBS,
-    RUBBLE_DIG_LIMIT,
     RUBBLE_REJECT_LIMIT,
     NAV_ESCAPE_STEP_LIMIT,
     STUCK_WINDOW,
@@ -2254,12 +2253,19 @@ class QuestMixin(OpeningRouteMixin):
             self.last_reason = "quest:blocked:q2-breach-attempts"
             return WAIT_KEY
         direction = "2"
-        wand = self._stone_to_mud_wand(snapshot)
+        # Stone to Mud only where it opens the breach (sealed_pocket ``opens``); a breach the
+        # board does not show yet is aimed at as before.
+        from hengbot import sealed_pocket  # import cycle
+        breach = snapshot.grid_at(breach_target)
+        melt_opens = (breach is None or not breach.known
+                      or sealed_pocket.opens(self, snapshot, standing, breach_target))
+        wand = self._stone_to_mud_wand(snapshot) if melt_opens else None
         if wand is not None:
             self._q2_breach_attempts += 1
             self.last_reason = "quest-strategy:q2-breach-wand"
             return reserved_item_command(self, snapshot, "wand", wand, suffix=direction)
-        cast = carry_cast_key(self, snapshot, "utility_tools", "wall_breach", direction)
+        cast = (carry_cast_key(self, snapshot, "utility_tools", "wall_breach", direction)
+                if melt_opens else None)
         if cast is not None:
             # The absorbed Stone to Mud aims where the wand would.
             self._q2_breach_attempts += 1

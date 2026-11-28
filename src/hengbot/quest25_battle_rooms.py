@@ -765,7 +765,11 @@ def _stands_looked_from(ctx: _Ctx, stairway, door, stand) -> bool:
 
 
 def _melt_key(ctx: _Ctx, grid) -> str | None:
-    """Stone to Mud aimed at ``grid``: the absorbed power, else a carried wand."""
+    """Stone to Mud aimed at ``grid``: the absorbed power, else a carried wand; None where the
+    beam does not open it (sealed_pocket ``opens``)."""
+    from hengbot import sealed_pocket  # import cycle
+    if not sealed_pocket.opens(ctx.policy, ctx.snapshot, ctx.snapshot.player.position, Position(*grid)):
+        return None
     cast = carry_cast_key(ctx.policy, ctx.snapshot, "utility_tools", "wall_breach",
                           direction=f"@{grid[0]},{grid[1]}")
     if cast is not None:
