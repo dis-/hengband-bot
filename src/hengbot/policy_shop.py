@@ -28,7 +28,7 @@ from hengbot.town_arbiter import ClaimOwner, claims
 from hengbot.town_hold import open_execution_delegation as town_open_execution_delegation
 from hengbot.policy_constants import AMMO_CARRY_TARGET, FUNDRAISING_START_GOLD, QUAFF_KEY, TORCH_THROW_MAX_DEPTH, TOWN_IDS_WITH_HOME, ZUL_TOWN_ID, MANA_FOOD_DEVICE_TARGET, BUY_KEY, BUY_CONFIRM_SUFFIX, FOOD_MIN_SVAL, FOOD_TYPE_RATION, FOOD_TYPE_MANA, FUNDRAISING_GOLD_TARGET, IDENTIFY_PURCHASE_MAX, LEAVE_STORE_KEY, DIGGER_WIELD_LIMIT, PACK_CAPACITY, HOME_BATCH_RESERVED_SLOTS, SELL_KEY, SELL_ATTEMPT_LIMIT, STORE_RESTOCK_WAIT_TURNS, STORE_RESTOCK_REASON_NAMES, STORE_RESTOCK_REST_GAME_TURNS, STORE_ACCEPTED_TVALS, STORE_STUCK_LIMIT, TORCH_THROW_TARGET, TOWN_TRAVEL_STORE_SYMBOLS, CROSS_TOWN_SHOPPING_RESERVE, SHOP_APPROACH_STUCK_LIMIT, TOWN_TELEPORT_COST, WAIT_KEY
 from hengbot.policy_types import StoreVisitPhase, TownNeed, CrossTownShoppingExpedition, ProcurementHomeGate
-from hengbot.policy_constants import MIN_FREE_PACK_SLOTS
+from hengbot.policy_constants import MIN_FREE_PACK_SLOTS, TOWN_CYCLE_BREAK_LIMIT
 from hengbot.policy_constants import STAFF_IDENTIFY_MIN_CHARGES
 from hengbot.model import PLAYER_CLASS_WARRIOR, STORE_ALCHEMIST, STORE_ARMOURY, STORE_BLACK, STORE_GENERAL, STORE_HOME, STORE_MAGIC, STORE_TEMPLE, STORE_WEAPON, SV_LITE_TORCH, SV_POTION_RESISTANCE, SV_POTION_SPEED, SV_POTION_CURE_CRITICAL, SV_POTION_HEALING, RESTORE_POTION_SVAL_BY_STAT, SV_ROD_LITE, SV_SCROLL_IDENTIFY, SV_SCROLL_STAR_IDENTIFY, SV_SCROLL_REMOVE_CURSE, SV_SCROLL_STAR_REMOVE_CURSE, SV_SCROLL_ENCHANT_WEAPON_TO_HIT, SV_SCROLL_ENCHANT_WEAPON_TO_DAM, SV_STAFF_IDENTIFY, SV_WAND_STONE_TO_MUD, SV_HAFTED_WIZSTAFF, TVAL_FOOD, TVAL_LITE, TVAL_POTION, TVAL_ROD, TVAL_SCROLL, TVAL_STAFF, TVAL_WAND, TVAL_HAFTED, TVAL_SHOT, TVAL_ARROW, TVAL_BOLT, TVAL_BOW, TVAL_DIGGING, TVAL_POLEARM, TVAL_SWORD, TVAL_BOOTS, TVAL_GLOVES, TVAL_HELM, TVAL_CROWN, TVAL_SHIELD, TVAL_CLOAK, TVAL_SOFT_ARMOR, TVAL_HARD_ARMOR, TVAL_DRAG_ARMOR, InventoryItem, MonsterState, Position, Snapshot, StoreItem
 from hengbot.town_arbiter import _new_town_turn_arbiter
@@ -92,6 +92,17 @@ class _SignatureScopedStoreVerdict(str):
 
     def __rsub__(self, _other: object) -> int:
         return 0
+
+
+# The observe-and-leave rounds of one shop at the same gold and pack after which the visit
+# settles it (``_note_observed_without_operation``): the town's cycle-break limit, the second
+# fruitless round is the cycle (TOWN_CYCLE_BREAK_LIMIT, policy_constants).
+OBSERVED_WITHOUT_OPERATION_LIMIT = TOWN_CYCLE_BREAK_LIMIT
+# The requesters whose walk into a shop is itself the reading of its shelf, settled by their own
+# freshness and fallback (me_staff_sequence ``_fresh_pages``/fundraise, the quest openings'
+# supplier stage): the remembered page's dry run is not their answer
+# (``_store_observed_unavailable``; the settled-store ledger still is).
+SHELF_READING_REQUESTERS = frozenset({"quest-request"})
 
 
 class ShopMixin(InStoreMixin):
@@ -2711,6 +2722,12 @@ class ShopMixin(InStoreMixin):
             # One trip's food comes before the mining kit's reserve: the kit is what a trip
             # earns gold with, the food is what the trip lives on (n1-b life-420, 2026-11-28).
             return item
+        if self._light_restores(snapshot, item):
+            # So does the light: a trip cannot walk, read or travel without it (n1-b life-422,
+            # 2026-11-28 23:30: its torch at 0 turns, 75 gold, the kit's reserve 85 for a digger
+            # the scavenge set does not buy; the General Store sold no light and the light
+            # restore walked back in 44 times).
+            return item
         reserve = self._fundraising_kit_reserve(snapshot)
         if reserve == 0:
             return item
@@ -2718,6 +2735,21 @@ class ShopMixin(InStoreMixin):
         if snapshot.player.gold - item.price * quantity < reserve:
             return None
         return item
+
+    def _light_restores(self, snapshot: Snapshot, item: StoreItem) -> bool:
+        """``item`` gives light back while the worn light is inadequate (the adequacy of the
+        departure leaf light_ready, departure_leaf_classes.TOP_UP: the one reading of "is the
+        light enough"): a lantern or a torch, or oil for a worn lantern."""
+        from hengbot import departure_leaf_classes
+
+        if not (item.is_lantern or item.is_torch or item.is_oil):
+            return False
+        if departure_leaf_classes.TOP_UP["light_ready"](self, snapshot):
+            return False
+        if item.is_oil:
+            worn = self._worn_light(snapshot)
+            return worn is not None and worn.is_lantern
+        return True
 
     def _store_purchase_fits_pack(self, snapshot: Snapshot, item: StoreItem) -> bool:
         """Apply the common town budget and conservative carry estimate."""
@@ -6269,7 +6301,7 @@ class ShopMixin(InStoreMixin):
         return next(iter(families)) if len(families) == 1 else None
 
     def _store_observed_unavailable(self, store_type: int, requester: str | None,
-                                    router_plan_stop: bool) -> bool:
+                                    router_plan_stop: bool, snapshot: Snapshot | None = None) -> bool:
         """Whether this visit already settled ``store_type``'s shelf as offering nothing.
 
         MAINTAINABILITY.md rule 2.  ``_resolve_observed_uncomposable_stop`` records a shop whose
@@ -6281,17 +6313,53 @@ class ShopMixin(InStoreMixin):
         Magic shop 17 times for a staff sale the shop page refused, until
         town:blocked:stage-deadline:buy).  The claim is settled for this visit, recorded here,
         and retried on a changed board or a later visit.
+
+        The shop's last page this restock window (``_shelf_evidence_entry``: the composer's own
+        dry run, ``_next_purchase`` and the sale candidates on that page at this board's gold and
+        pack) is the same answer: a page that composes nothing is not walked into again by a
+        producer naming its shop, as the router already skips it (``_shelf_evidence_skips_need``).
+        n1-b life-422 2026-11-28 23:30: the light restore (requester survival) named the General
+        Store 44 times while its page composed nothing, until town:blocked:stage-deadline:buy.
         """
-        if (router_plan_stop or store_type == STORE_HOME
-                or store_type not in self._town_visit_ledger.nonhome_attempted_without_effect):
+        if router_plan_stop or store_type == STORE_HOME:
+            return False
+        reason = None
+        if store_type in self._town_visit_ledger.nonhome_attempted_without_effect:
+            reason = "observed-operation-uncomposable"
+        elif snapshot is not None and requester not in SHELF_READING_REQUESTERS:
+            entry = self._in_store_best_effort(
+                "_shelf_evidence_entry", snapshot, store_type, requester or "producer")
+            if entry is not None and entry["absent"]:
+                reason = f"shelf-evidence:{entry['cause']}"
+        if reason is None:
             return False
         self._shop_selector_diagnostics["observed_unavailable"] = {
             "store_type": store_type,
             "requester": requester,
-            "reason": "observed-operation-uncomposable",
+            "reason": reason,
             "decision_sequence": self._decision_sequence,
         }
         return True
+
+    def _note_observed_without_operation(self, snapshot: Snapshot) -> None:
+        """Count an observe-and-leave of this shop at the same gold and pack; at
+        ``OBSERVED_WITHOUT_OPERATION_LIMIT`` rounds the shop is settled for this visit as an
+        observed page composing nothing (``nonhome_attempted_without_effect``, released when the
+        game shows a different state), so no producer walks in again and the plan goes on
+        (MAINTAINABILITY.md rule 2: the alternation ends without a stop)."""
+        store = snapshot.store
+        if store is None or store.store_type == STORE_HOME:
+            return
+        ledger = self._town_visit_ledger
+        rounds = ledger.__dict__.setdefault("observed_without_operation", {})
+        pack = (snapshot.player.gold, tuple(repr(item) for item in snapshot.inventory))
+        previous = rounds.get(store.store_type)
+        count = previous[1] + 1 if previous is not None and previous[0] == pack else 1
+        rounds[store.store_type] = (pack, count)
+        if count >= OBSERVED_WITHOUT_OPERATION_LIMIT:
+            ledger.pending_nonhome_effect_observation.add(store.store_type)
+            print(f"<observed-without-operation> store={store.store_type} rounds={count} "
+                  "settled for this visit", flush=True)
 
     def _shopping_approach_step(
         self, snapshot: Snapshot, store_type: int | None = None,
@@ -6328,7 +6396,7 @@ class ShopMixin(InStoreMixin):
             store_type = self._next_required_store_type(snapshot)
         if store_type is None:
             return None
-        if self._store_observed_unavailable(store_type, requester, router_plan_stop):
+        if self._store_observed_unavailable(store_type, requester, router_plan_stop, snapshot):
             return None
         plan = self._town_errand_plan
         home_categories = (
