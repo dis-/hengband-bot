@@ -1044,14 +1044,25 @@ def remembered_approach_key(policy, snapshot) -> str | None:
              for monster in (*snapshot.visible_monsters, *snapshot.detected_monsters)}
     current = tuple(shown.get((monster.index, monster.race_id), monster) for monster in targets)
     seen = [monster for monster in current if (monster.index, monster.race_id) in shown]
-    leaving = destruction_leaving(policy, snapshot, seen)
+    # A sleeper the telepathy does not show (EMPTY_MIND, WEIRD_MIND: hunt_target
+    # ``telepathy_unsensed``) is not gone for being off the board: it is held at the cell the
+    # detection showed it on, asleep, and the use asks it there (destruction_use
+    # ``unsensed_sleeper``).  n1-c life-224 (Angband 95F, 2026-11-28): the absorbed detection
+    # showed 巨大戦艦『グレート・シング』 (race 1345, EMPTY_MIND) asleep at (35,60) on turn 9050716,
+    # the approach walked to (48,60), 13 off, and on 9050725 dropped it (no use: nothing shown,
+    # no step: in reach); 201 game turns later the same monster, unseen, killed the player.
+    held = [monster for monster in current
+            if (monster.index, monster.race_id) not in shown
+            and destruction_use.unsensed_sleeper(policy, snapshot, monster)]
+    leaving = destruction_leaving(policy, snapshot, seen + held)
     # The targets lost from detection still ask destruction_loot (n1-b life-411, its module
     # docstring): the walk below is the same approach, so a begun fetch is walked to its end
     # first (owner 2026-11-17; 2026-11-18 Q3 holds it without them as well).
-    lost = [monster for monster in current if (monster.index, monster.race_id) not in shown]
+    lost = [monster for monster in current if (monster.index, monster.race_id) not in shown
+            and monster not in held]
     answer = destruction_use.loot_then_use(policy, snapshot, leaving, loot=bool(leaving or lost),
                                            use=bool(leaving))
-    if answer.used and _reached(snapshot, seen):
+    if answer.used and _reached(snapshot, seen + held):
         forget_approach(policy)
     elif not answer.used:
         _remember_loot_step(policy, snapshot, answer, current, turn=snapshot.turn if seen else turn)

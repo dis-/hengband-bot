@@ -87,6 +87,7 @@ from dataclasses import dataclass, replace
 
 from hengbot import quest_alignment_split, quest_detect_remaining, quest_exposure, quest_plan_base
 from hengbot.item_reservation import decision_memo
+from hengbot.hunt_target import TELEPATHY_UNSENSED_MINDS
 from hengbot.model import Position
 
 FLOW_DEPTH = 32  # grid.cpp update_flow monster_flow_depth
@@ -152,7 +153,7 @@ def awaited(policy, snapshot, navigator, plan, left_alone=frozenset()) -> tuple[
                 knowledge = policy._monrace_knowledge.get(race)
                 if knowledge is None or race in left_alone:
                     continue
-                shown = not ({"EMPTY_MIND", "WEIRD_MIND"} & set(knowledge.flags))
+                shown = not (TELEPATHY_UNSENSED_MINDS & set(knowledge.flags))
                 on_board = sum(1 for monster in known if monster.race_id == race)
                 # The cells kept from earlier boards (a detection's, quest_detect_remaining), fresh.
                 kept = [(index, entry) for index, entry in quest_detect_remaining.kept_rows(

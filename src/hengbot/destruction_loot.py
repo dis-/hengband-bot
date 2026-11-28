@@ -89,6 +89,27 @@ use deleted a Ring of Speed 13 off with 21 other items) or were asked with ``loo
   any hostile in view withholds it (n1-c life-216), the ``withheld`` latch kept;
 * a hunt pile no way reaches holds the use (``holds``): the caller's answers that erase nothing
   (the stairs, a teleport, the walk; threat_tiers) come first, the use only past the hunt bound.
+
+Supervisor 2026-11-28 (n1-c life-224, the danger bound, ``worsened``): a walk the use waits for is
+judged on the board it began on (``MEMORY`` "baseline": the awake hostiles shown and the haste),
+and on every later board the scene ends -- the use is made, the begun fetch dropped, no fetch
+until the flash (the ``withheld`` latch) -- as soon as the floor is worse than that: a hostile
+shown awake that was not (one woke, or an awake one came into the detection), the haste of the
+beginning ended (haste_read ``hasted``), or a monster the player does not see acted (an unseen
+spell or blow, policy ``_is_unseen_attack_message``; a line an unseen monster speaks, which the
+game prints only for an awake monster on a projectable line, monster-move.cpp:596-600 「それ」; a
+door or glass burst open, monster-move.cpp:164-167, an awake monster moving out of sight).
+n1-c life-224 (Magic-Eater CL47, permanent +26, Angband 95F, 2026-11-28 21:11:32-21:11:37): the use
+on the sensed hound pack was due at (29,77) on turn 9050827 with 13 awake hostiles shown; the
+fetch walked 37 decisions (99 game turns) to a ring the pick rules destroyed and a Rod of
+Disarming while a hellhound came awake into the telepathy on the next board (9050830), 「目を
+覚ました」 followed on 9050832, three doors burst open, the haste ended (9050864) and 「それIS
+APPROACHING FAST.」 (9050916) was printed; on 9050926 an unseen 巨大戦艦『グレート・シング』 cast a
+mana bolt for 280, the use failed (4%) and its rocket (800, mspell-damage-calculator.cpp:81-83)
+killed the player.  Measured against the motivation (n1-b life-419's 80F decision window
+13909122-13910138, 13 fetch scenes before the use: 0 pickups, so the bound costs none there), the
+bound would have ended 10 of the 13 scenes (9 on a new awake hostile, 4 on an unseen actor) and
+this one on its second decision.
 """
 
 from __future__ import annotations
@@ -121,6 +142,14 @@ DECISIONS_MAX = 40
 # 2026-11-28: the 02:17:48 use deleted a 破壊のアミュレット past the spent scene bound).
 HUNT_DECISIONS_MAX = DECISIONS_MAX
 HELD_CAUSE = "hunt-held"
+WORSENED_CAUSE = "worsened"
+# The sounds of a monster out of sight (src/monster-floor/monster-move.cpp:164-167, a door or a
+# glass wall burst open by a moving monster) and the actor an unseen monster's line names
+# (monster-move.cpp:600, 「それ」 / "It", printed only for an awake monster whose grid is in line of
+# sight and projectable to the player, :596).
+UNSEEN_SOUNDS = frozenset({"ドアを叩き開ける音がした！", "ガラスが砕ける音がした！",
+                           "You hear a door burst open!", "You hear glass breaking!"})
+UNSEEN_SPEAKER_PREFIXES = ("それ", "It ")
 # {"floor": floor_key, "place": Position | None, "fetch": Position | None (the cell the fetch
 #  began on, where the use was due), "withheld": bool (a hostile was in view: no fetch until the
 #  flash), "decisions": int, "tried": set of Position, "radius": int (the worst radius of the use
@@ -128,7 +157,9 @@ HELD_CAUSE = "hunt-held"
 #  to, ``_frontier_step``), "frontiers": set of Position (the ones reached or given up),
 #  "declined": (game turn, cause) record only (``declined``), "hunt_decisions": int (the hunt
 #  piles' decisions, ``HUNT_DECISIONS_MAX``), "held": the game turn the use was held for a hunt
-#  pile no way reaches (``holds``), or None}
+#  pile no way reaches (``holds``), or None, "baseline": (frozenset of the awake shown hostiles'
+#  (index, race), hasted) of the scene's first board a walk could begin on, ``WORSENED_CAUSE``
+#  once the floor was worse than it, or None (``worsened``)}
 MEMORY = "_destruction_loot_memory"
 
 
@@ -138,7 +169,7 @@ def _memory(policy, snapshot) -> dict:
         memory = {"floor": snapshot.floor_key, "place": None, "fetch": None, "withheld": False,
                   "decisions": 0, "tried": set(), "radius": destruction_use.WORST_RADIUS,
                   "frontier": None, "frontiers": set(), "declined": (None, None),
-                  "hunt_decisions": 0, "held": None}
+                  "hunt_decisions": 0, "held": None, "baseline": None}
         setattr(policy, MEMORY, memory)
     return memory
 
@@ -153,6 +184,59 @@ def observe(policy, snapshot) -> None:
         memory["decisions"] = 0
         memory["hunt_decisions"] = 0
         memory["frontier"] = None
+        memory["baseline"] = None
+
+
+def _awake_shown(snapshot) -> frozenset:
+    return frozenset((monster.index, monster.race_id)
+                     for monster in (*snapshot.visible_monsters, *snapshot.detected_monsters)
+                     if monster.hostile and not monster.asleep)
+
+
+def _unseen_actor(policy, snapshot) -> bool:
+    """A monster the player does not see acted on this board (the module docstring's danger
+    bound): an unseen spell or blow, a line an unseen monster spoke, a door or glass burst open."""
+    from hengbot.unseen_strike import message_text  # import cycle
+    for message in snapshot.messages:
+        line = message_text(message)
+        if (line in UNSEEN_SOUNDS or line.startswith(UNSEEN_SPEAKER_PREFIXES)
+                or policy._is_unseen_attack_message(line)):
+            return True
+    return False
+
+
+def _baseline(policy, snapshot) -> tuple:
+    from hengbot import haste_read  # import cycle
+    return (_awake_shown(snapshot), haste_read.hasted(policy, snapshot))
+
+
+def worsened(policy, snapshot) -> bool:
+    """The floor is worse than on the board the scene's walk began on (``MEMORY`` "baseline",
+    recorded here on the first board asked): a hostile shown awake that was not, the haste of
+    the beginning ended, or an unseen monster acted (the module docstring's danger bound).  A
+    worse floor ends the scene's walks until the flash (``withheld``)."""
+    from hengbot import haste_read  # import cycle
+    memory = _memory(policy, snapshot)
+    baseline = memory.get("baseline")
+    if baseline == WORSENED_CAUSE and memory.get("withheld"):
+        _decline(memory, snapshot, WORSENED_CAUSE)
+        return True
+    if baseline is None or baseline == WORSENED_CAUSE or (
+            memory.get("fetch") is None and memory.get("place") is None):
+        # No walk begun: this board is the one a walk would begin on.
+        memory["baseline"] = _baseline(policy, snapshot)
+        return False
+    awake, hasted = baseline
+    if not (_awake_shown(snapshot) - awake
+            or (hasted and not haste_read.hasted(policy, snapshot))
+            or _unseen_actor(policy, snapshot)):
+        return False
+    memory["baseline"] = WORSENED_CAUSE
+    memory["withheld"] = True
+    memory["fetch"] = None
+    memory["place"] = None
+    _decline(memory, snapshot, WORSENED_CAUSE)
+    return True
 
 
 def remembered_piles(policy, snapshot) -> set:
@@ -281,6 +365,10 @@ def key(policy, snapshot, leaving, *, hunt_only=False) -> str | None:
         memory["place"] = None
         _decline(memory, snapshot, "nothing-exposed")
         return None
+    # The danger bound (the module docstring, n1-c life-224): a floor worse than the walk's first
+    # board makes the use now.
+    if worsened(policy, snapshot):
+        return None
     hunted = _hunt_key(policy, snapshot, memory, leaving, hunt_only=hunt_only)
     if hunted is not None or holds(policy, snapshot) or hunt_only:
         return hunted
@@ -312,7 +400,8 @@ def _decline(memory, snapshot, cause) -> None:
 
 def declined(policy, snapshot) -> str | None:
     """Record only (destruction_use ``use_report``): why ``key`` answered None on this board --
-    "nothing-exposed", "bound" (``DECISIONS_MAX``), "withheld" (a hostile in view), "no-valuable"
+    "nothing-exposed", "bound" (``DECISIONS_MAX``), "withheld" (a hostile in view), "worsened"
+    (the danger bound, ``worsened``), "no-valuable"
     (no untried valuable pile in the circle), "no-way" (none reachable, no frontier toward them)
     -- else None."""
     memory = getattr(policy, MEMORY, None)
@@ -333,6 +422,7 @@ def _committed(policy, snapshot, leaving) -> str | None:
     place = memory["place"]
     shown = _shown_leaving(snapshot, leaving)
     if (memory["decisions"] >= DECISIONS_MAX or not shown or not _place(policy, snapshot, place, shown)
+            or worsened(policy, snapshot)
             or not destruction_use.approach_gates(policy, snapshot)
             or snapshot.player.position == place):
         memory["place"] = None
@@ -378,7 +468,8 @@ def continue_fetch(policy, snapshot) -> str | None:
     loot walk asks (loot_walk ``normal_yield_key``): the piles a use at the committed cell
     (``MEMORY`` "fetch", where the use was due when the fetch began) may delete are walked to and
     picked up one after another, until none is left, ``DECISIONS_MAX``, the approach's gates
-    failing or life danger (owner 2026-11-18 Q3 「命の危険が無ければ取り終える」, loot_walk); then
+    failing, life danger (owner 2026-11-18 Q3 「命の危険が無ければ取り終える」, loot_walk) or a floor
+    worse than the walk's first board (``worsened``, supervisor 2026-11-28); then
     the commitment is dropped and None.  Before Q3 it also ended once no hostile the use leaves
     was shown (n1-c life-216 1117) or remembered by the approach (n1-b life-411 1118), and the
     ordinary loot walk took the board over (n1-b life-411 1119, loot_walk)."""
@@ -388,6 +479,7 @@ def continue_fetch(policy, snapshot) -> str | None:
         return None
     memory = getattr(policy, MEMORY)
     if (memory["decisions"] >= DECISIONS_MAX
+            or worsened(policy, snapshot)
             or not destruction_use.approach_gates(policy, snapshot)
             or loot_walk.life_danger(policy, snapshot)):
         memory["fetch"] = None

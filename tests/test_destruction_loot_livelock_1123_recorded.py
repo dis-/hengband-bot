@@ -84,14 +84,18 @@ class DestructionLootLivelockRecordedTest(unittest.TestCase):
 
     def test_n1c_the_place_walk_holds_on_both_cells(self):
         # Recorded: destruction-loot:place '6' at (11,96), explore '4' at (11,97), alternating.
-        for turn in (4405254, 4405262, 4405269, 4405275):
-            _, position, key, reason = self.at("n1c", turn)
-            self.assertEqual(position, Position(11, 96))
-            self.assertEqual((key, reason), ("6", destruction_loot.PLACE_REASON), turn)
-        for turn in (4405259, 4405266, 4405272, 4405279):
-            _, position, key, reason = self.at("n1c", turn)
-            self.assertEqual(position, Position(11, 97))
-            self.assertEqual((key, reason), ("6", destruction_loot.PLACE_REASON), turn)
+        _, position, key, reason = self.at("n1c", 4405254)
+        self.assertEqual(position, Position(11, 96))
+        self.assertEqual((key, reason), ("6", destruction_loot.PLACE_REASON))
+        _, position, key, reason = self.at("n1c", 4405259)
+        self.assertEqual(position, Position(11, 97))
+        self.assertEqual((key, reason), ("6", destruction_loot.PLACE_REASON))
+        # Supervisor 2026-11-28 (the danger bound, destruction_loot ``worsened``): on 4405262 a
+        # <ナーグル>の妖獣 came awake into the telepathy at (26,90), so the place walk ends and the
+        # use is made (until then the walk went on: 4405262-4405279 above).
+        _, position, key, reason = self.at("n1c", 4405262)
+        self.assertEqual(position, Position(11, 96))
+        self.assertEqual((key, reason), ("mA3", "emergency:destruction:absorbed-power"))
 
     def test_n1b_the_hunt_pile_is_taken_before_the_use(self):
         # Supervisor 2026-11-28 (destruction_loot ``_hunt_key``): the 耐性のアミュレット at (13,66)
