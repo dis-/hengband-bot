@@ -8008,6 +8008,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                     return in_store_key
             # Observation visit: never select or answer an item prompt here.
             self._shop_observation = (snapshot.store, self._decision_sequence)
+            self._note_observed_without_operation(snapshot)
             self.last_reason = OBSERVE_AND_LEAVE_REASON
             key = LEAVE_STORE_KEY
             self._offer_execution(
