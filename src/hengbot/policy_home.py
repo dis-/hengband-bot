@@ -4832,6 +4832,11 @@ class HomeMixin:
             self._home_pending_quantity = None
             self._home_pending_quantities.pop(signature, None)
             self._home_withdrawal_queued = False
+            if item.is_digging_tool:
+                # The refused take is the digger's: settled for this visit as the pack budget's
+                # refusal settles it (``_keep_home_takes_within_pack_budget``), so the
+                # departure boundary (``_dungeon_entry_allowed``) does not wait on it.
+                self._home_digger_withdraw_pending = False
             return self._town_entrance_step_off_key(
                 snapshot, "home:atomic-withdraw-no-pack-slot"
                 if refused == home_take_admission.NO_PACK_SLOT
