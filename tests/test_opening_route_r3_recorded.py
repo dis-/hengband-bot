@@ -199,10 +199,11 @@ class OpeningRouteR3RecordedTest(executor_harness.ProductionHarness):
                     self.assertEqual((key, policy.last_reason), ("3", "melee"))
                     self.assertIsNone(getattr(policy, "_opening_q1_failure", None))
                 else:
-                    self.assertEqual((key, policy.last_reason),
-                                     ("", "quest:blocked:opening-route"))
-                    self.assertEqual(policy._opening_q1_failure,
+                    # The route's own failure releases (2026-11-29, MAINTAINABILITY.md rule 2).
+                    self.assertNotEqual(policy.last_reason, "quest:blocked:opening-route")
+                    self.assertEqual(getattr(policy, "_opening_q1_released"),
                                      "recovery-hostile-unreachable")
+                    self.assertIsNone(getattr(policy, "_opening_q1_failure", None))
 
     def test_detection_stop_settles_combat_instead_of_reversing_shop_step(self):
         policy, _ = self.case("1")

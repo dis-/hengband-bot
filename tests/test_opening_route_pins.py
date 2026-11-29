@@ -4,9 +4,8 @@ import tests  # noqa: F401
 from dataclasses import replace
 import unittest
 
-from hengbot.cli import _policy_final_stop_banner
+from hengbot.policy_opening import OPENING_Q1_RELEASED
 from hengbot.model import parse_snapshot
-from hengbot.policy_constants import POLICY_FINAL_STOP_REASONS
 import tests.test_opening_route_recorded as opening_harness
 
 
@@ -20,8 +19,9 @@ class OpeningRoutePinsTest(unittest.TestCase):
         harness.data = self.data
         return harness
 
-    def test_unaffordable_route_is_an_operator_visible_final_stop(self):
-        # The Magic-Eater's stop; another class is released (n1-a life-543, 2026-11-26).
+    def test_unaffordable_route_releases_the_magic_eater_too(self):
+        # Every class is released (n1-a life-543 2026-11-26; the Magic-Eater 2026-11-29,
+        # n1-b life-424): the route ends and the ordinary town answers the board.
         policy, raw, _ = self.harness().shopping_case(gold=0)
         raw["store"] = None
         raw["player"]["class_id"] = 16
@@ -29,12 +29,10 @@ class OpeningRoutePinsTest(unittest.TestCase):
 
         key = policy.choose_key(board)
 
-        self.assertEqual(str(key), "")
-        self.assertEqual(policy.last_reason, "quest:blocked:opening-route")
-        self.assertIn(policy.last_reason, POLICY_FINAL_STOP_REASONS)
-        banner = _policy_final_stop_banner(policy.last_reason)
-        self.assertIn("Q34 -> mining kit -> Q1", banner)
-        self.assertIn("_opening_q1_failure", banner)
+        self.assertNotEqual(policy.last_reason, "quest:blocked:opening-route")
+        self.assertIsNotNone(getattr(policy, OPENING_Q1_RELEASED))
+        self.assertFalse(policy._opening_q1_active(board))
+        self.assertTrue(key, policy.last_reason)
 
     def test_restarted_income_run_returns_to_the_fixed_route(self):
         # DECLARED CONSTRUCTED from the recorded "throw" Yeek Cave 1F board:
