@@ -37,6 +37,11 @@ reported (shrink the list by hand).  ``--sites`` prints every site with its kind
 appends the unlisted sites as ``"kind": "unclassified"`` for review (still failing until
 classified).
 
+Ratchet (2026-11-30, the town stops recur in the same classes): the number of sites classified
+``requirement``, and separately the number of sites whose reason starts with ``town:blocked``
+(any kind), may not rise over ``designed_stop_lint_baseline.json``.  ``--write-baseline`` rewrites
+it and refuses to raise either count unless ``--allow-increase "<reason>"`` is given.
+
 An empty key (``None`` from ``choose_key``, cli's ``no-key-exhausted``) is not inventoried: every
 producer returns ``None`` for "not mine", so the halting empty key has no source site.
 """
@@ -58,6 +63,7 @@ from hengbot import policy_constants  # noqa: E402
 
 POLICY_ROOT = registry.POLICY_ROOT
 LIST_PATH = SCRIPTS / 'designed_stop_lint_sites.json'
+BASELINE_PATH = SCRIPTS / 'designed_stop_lint_baseline.json'
 LABEL = 'designed-stop-lint'
 KINDS = ('mechanism', 'requirement', 'owner-halt')
 
@@ -270,6 +276,59 @@ def cli_prefixes_drift(cli_source: str) -> list[str]:
             if repr(prefix).strip("'") not in cli_source]
 
 
+def ratchet_counts(sites: dict[str, tuple], entries: dict[str, dict]) -> dict[str, int]:
+    """The two ratcheted counts: requirement sites, and town:blocked sites of any kind."""
+    return {
+        'requirement': sum(entries.get(key, {}).get('kind') == 'requirement' for key in sites),
+        'town_blocked': sum(key.split(': ', 1)[1].startswith('town:blocked') for key in sites),
+    }
+
+
+def ratchet_failures(counts: dict[str, int], baseline: dict[str, int] | None) -> list[str]:
+    if baseline is None:
+        return [f'no {BASELINE_PATH.name}; record it with --write-baseline']
+    return [f'{name} stop sites rose {baseline.get(name, 0)} -> {count}: a new stop on an unmet '
+            'requirement breaks MAINTAINABILITY.md 2 (give up the stage and go on instead; '
+            'a broken mechanism is the only stop)'
+            for name, count in counts.items() if count > baseline.get(name, 0)]
+
+
+def load_baseline(path: Path = BASELINE_PATH) -> dict[str, int] | None:
+    if not path.exists():
+        return None
+    return json.loads(path.read_text(encoding='utf-8'))['counts']
+
+
+def write_baseline(counts: dict[str, int], argv, path: Path = BASELINE_PATH) -> int:
+    from ratchet_baseline import allow_reason
+    stored = json.loads(path.read_text(encoding='utf-8')) if path.exists() else None
+    previous = (stored or {}).get('counts')
+    raised = [name for name, count in counts.items()
+              if previous is not None and count > previous.get(name, 0)]
+    reason = allow_reason(argv)
+    if raised and reason is None:
+        print(f'{LABEL}: refused to raise {", ".join(raised)} (MAINTAINABILITY.md 2); give '
+              '--allow-increase "<reason>" to raise')
+        return 1
+    increases = list((stored or {}).get('increases', []))
+    if raised:
+        from datetime import date
+        increases.append({'date': date.today().isoformat(), 'reason': reason,
+                          'raised': {name: [previous.get(name, 0), counts[name]] for name in raised}})
+    payload = {
+        '_comment': ('Ratchet (2026-11-30): requirement stop sites and town:blocked stop sites (any '
+                     'kind) may only go down (MAINTAINABILITY.md 2). Shrink: python '
+                     'scripts/designed_stop_lint.py --write-baseline; raising needs '
+                     '--allow-increase "<reason>".'),
+        'counts': counts,
+        'increases': increases,
+    }
+    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + '\n', encoding='utf-8',
+                    newline='\n')
+    print(f'{LABEL}: wrote {counts} to {path.name}')
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     sources = repository_sources()
@@ -283,6 +342,11 @@ def main(argv: list[str] | None = None) -> int:
         entries = load_list()
     failures, stale = check(sites, entries)
     failures += cli_prefixes_drift(sources.get('cli', ''))
+    counts = ratchet_counts(sites, entries)
+    if '--write-baseline' in argv:
+        return write_baseline(counts, argv)
+    baseline = load_baseline()
+    failures += ratchet_failures(counts, baseline)
     if '--sites' in argv:
         for key, (module, line, how) in sites.items():
             entry = entries.get(key, {})
@@ -295,6 +359,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f'{LABEL}: {len(sites)} stop site(s): '
           + ', '.join(f'{kind} {count}' for kind, count in sorted(kinds.items()))
           + f'; {len(failures)} failure(s), {len(stale)} stale entr(ies)')
+    print(f'{LABEL}: ratchet ' + ', '.join(
+        f'{name} {count} (baseline {(baseline or {}).get(name, "-")})' for name, count in counts.items()))
     if '--requirements' in argv:
         for key in sites:
             entry = entries.get(key, {})

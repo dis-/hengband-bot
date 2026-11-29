@@ -26,17 +26,21 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # Files that are allow-lists or recorded baselines as a whole.
 ALLOWLIST_FILES = (
+    'scripts/affordability_lint_baseline.json',
     'scripts/attack_time_lint_baseline.json',
     'scripts/class_literal_lint_baseline.json',
     'scripts/cross_rule_baseline.json',
+    'scripts/designed_stop_lint_baseline.json',
     'scripts/designed_stop_lint_sites.json',
     'scripts/item_intent_baseline.json',
     'scripts/item_sink_adapters.json',
     'scripts/item_sink_lint_baseline.json',
     'scripts/melee_site_lint_baseline.json',
+    'scripts/pack_slot_lint_baseline.json',
     'scripts/ownership_claim_exceptions.txt',
     'scripts/stationary_reason_lint_baseline.json',
     'scripts/state_registry_restart_baseline.json',
+    'scripts/store_attempt_ledger_lint_baseline.json',
     'scripts/test_fakery_lint_baseline.json',
     'scripts/town_structure_lint_baseline.json',
     'tests/KNOWN_FAILURES.txt',

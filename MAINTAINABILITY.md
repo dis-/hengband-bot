@@ -35,6 +35,12 @@
   1つの関数が答え、使う側は全部そこを通す。同じ問いに別の計算を足さない。
 - 手段を増やす時（呪文、取り込んだ力、新しい道具）は、今ある手段の列挙に1行足す。新しい判断の道を横に作らない。
 - 同じ仕組みを2つ並べない。似た仕組みを足す時は、今ある方を広げて1つにまとめる（例: finale_farm を deep_stairs にまとめた）。
+- 町の4つの問いの直接の式は数えて歯止めにしてある（2026-11-30）: 払えるか（`affordability_lint.py`、答えは
+  `item_reservation.purchase_funded`）、荷物に入るか（`pack_slot_lint.py`、`town_pack_budget.purchase_fits` /
+  `home_take_fits`）、店を試したか（`store_attempt_ledger_lint.py`、`_town_store_attempted`）、要求の止まりと
+  `town:blocked` の止まりの数（`designed_stop_lint.py`）。数はファイルごとの借りで、町のモジュールの直しで
+  増やしてはいけない（増やすには `--allow-increase "<理由>"` が要る）。数えられた式に触れる直しは、
+  その式を答えの関数に置き換え、`--write-baseline` で基準を下げる。
 
 なぜ: 2026-11-23・25 の点検で崩れていたのは、どれも同じ問いに答える所が2つ以上あって食い違った場所だった
 （自宅の取り出し、決戦の準備、帰還の理由）。
