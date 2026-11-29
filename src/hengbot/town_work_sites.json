@@ -83,6 +83,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "ability_sources.py:lent_hands_abilities": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "ability_sources.py:missing_abilities": {
     "classification": "data",
     "rows": [
