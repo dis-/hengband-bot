@@ -3,15 +3,19 @@
 Shelf observations and the existing quest contract are the only price/count sources.
 The route retains its kit choice across purchases and checkpoints.
 
-A requirement of Q1 the route cannot meet with the money at hand (the force's DPS or HP, a
-carry the shelves or the purse cannot fill, another readiness rejection after the route's
-shopping is done) or another quest at the head releases a character other than the
-Magic-Eater from the route (``OPENING_Q1_RELEASED``): the ordinary town (fundraising, the
-first dungeon levels) goes on and Q1 is taken later in the ordinary fixed-quest order once its
-requirements are met.  Supervisor 2026-11-26 (owner delegation 「自由なキャラクタと戦略で勝利
-を目指すこと」), n1-a life-543/544: a CL6 Amberite Rogue after Q34 measured DPS 12.7/13.17
+Every stop of the route releases the character from it (``OPENING_Q1_RELEASED``): a requirement
+of Q1 the route cannot meet with the money at hand (the force's DPS or HP, a carry the shelves or
+the purse cannot fill, another readiness rejection after the route's shopping is done), another
+quest at the head, and a step of the route's own that cannot be done (a full pack for the kit,
+no progress, no route to a supplier).  The ordinary town (fundraising, the first dungeon levels)
+goes on and Q1 is taken later in the ordinary fixed-quest order once its requirements are met
+(MAINTAINABILITY.md rule 2).  Supervisor 2026-11-26 (owner delegation 「自由なキャラクタと戦略で
+勝利を目指すこと」), n1-a life-543/544: a CL6 Amberite Rogue after Q34 measured DPS 12.7/13.17
 against the Warrior row's 13.23 and stopped as quest:blocked:opening-route on every restart.
-The Magic-Eater keeps its designed stops (its rows are its own; its behaviour is unchanged).
+2026-11-29, n1-b life-424 (Klackon Magic-Eater CL15, 18:13:25 and 18:13:5x): after the Q34 report
+the kit's detection scroll found the pack full (``purchase-pack-full:fundraising-detection``) and
+the Magic-Eater, then kept on its designed stops, stopped as quest:blocked:opening-route; the
+Magic-Eater exception is gone.
 """
 from hengbot.model import (
     STORE_GENERAL, STORE_WEAPON, STORE_BLACK, STORE_ALCHEMIST, STORE_TEMPLE,
@@ -106,14 +110,6 @@ def _q1_affordable_targets(requirements, offers, gold, floor):
 # The policy attribute: why the route released this character (None: not released).
 OPENING_Q1_RELEASED = "_opening_q1_released"
 OPENING_Q1_RELEASED_REASON = "opening-q1:released"
-# Route stop details that are a requirement (or another quest's head) rather than a
-# mechanical failure of the route's own steps; only these release (module docstring).
-_RELEASABLE_PREFIXES = ("readiness:", "stop:", "competing-quest:")
-
-
-def opening_q1_releasable(detail) -> bool:
-    """Whether a route stop's detail is an unmet requirement the ordinary town takes over."""
-    return isinstance(detail, str) and detail.startswith(_RELEASABLE_PREFIXES)
 
 
 class OpeningRouteMixin:
@@ -389,19 +385,13 @@ class OpeningRouteMixin:
 
     @claims(ClaimOwner.QUEST_REQUEST, census_only=True)
     def _opening_q1_stop(self, detail, snapshot=None):
-        """Stop the route as ``detail``; a releasable requirement releases instead (module
-        docstring) and returns None, so the rungs below answer this board."""
-        if (snapshot is not None and opening_q1_releasable(detail)
-                and snapshot.player.class_id != PLAYER_CLASS_MAGIC_EATER):
-            setattr(self, OPENING_Q1_RELEASED, detail)
-            self._opening_q1_failure = None
-            self._quest_carry_lowered = None
-            self.last_reason = OPENING_Q1_RELEASED_REASON
-            return None
-        self._opening_q1_failure = detail
-        self.last_reason = "quest:blocked:opening-route"
-        # An empty envelope cannot activate a building beneath the player.
-        return ""
+        """End the route as ``detail``: the character is released from it (module docstring)
+        and None is returned, so the rungs below answer this board."""
+        setattr(self, OPENING_Q1_RELEASED, detail)
+        self._opening_q1_failure = None
+        self._quest_carry_lowered = None
+        self.last_reason = OPENING_Q1_RELEASED_REASON
+        return None
 
     def _opening_q1_route_stalled(self, snapshot, stage) -> bool:
         """Whether the route's own next step repeats on one cell of one state.

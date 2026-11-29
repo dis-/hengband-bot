@@ -451,12 +451,6 @@
       "note": "the Q34 -> Q1 opening route stops on a short stock / an unaffordable reserve (releasable except for the Magic-Eater, policy_opening._opening_q1_stop)",
       "debt": "the Magic-Eater still stops; the other classes release"
     },
-    "policy_opening:OpeningRouteMixin._opening_q1_stop: quest:blocked:opening-route": {
-      "kind": "requirement",
-      "halts": "final",
-      "note": "the Q34 -> Q1 opening route stops on a short stock / an unaffordable reserve (releasable except for the Magic-Eater, policy_opening._opening_q1_stop)",
-      "debt": "the Magic-Eater still stops; the other classes release"
-    },
     "policy_quest:QuestMixin._q2_breach_key: quest:blocked:q2-breach-attempts": {
       "kind": "mechanism",
       "halts": "blocked",

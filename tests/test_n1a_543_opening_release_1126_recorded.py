@@ -23,7 +23,7 @@ from tempfile import TemporaryDirectory
 
 from hengbot.magic_eater_devices import PLAYER_CLASS_MAGIC_EATER
 from hengbot.policy_opening import (
-    OPENING_Q1_RELEASED, OPENING_Q1_RELEASED_REASON, opening_q1_releasable,
+    OPENING_Q1_RELEASED, OPENING_Q1_RELEASED_REASON,
 )
 from support.town_arrival_fixture import load
 
@@ -92,26 +92,27 @@ class RecordedOpeningRelease(unittest.TestCase):
         self.assertEqual(getattr(policy, OPENING_Q1_RELEASED), detail)
         self.assertEqual(policy.last_reason, OPENING_Q1_RELEASED_REASON)
 
-    def test_the_magic_eater_keeps_its_designed_stop(self):
+    def test_the_magic_eater_is_released_as_well(self):
+        # 2026-11-29 (n1-b life-424): every stop of the route releases, the Magic-Eater too.
         policy, _recorded, board, _key = self.replay_until_divergence("2")
         detail = getattr(policy, OPENING_Q1_RELEASED)
         setattr(policy, OPENING_Q1_RELEASED, None)
         eater = dataclasses.replace(
             board, player=dataclasses.replace(board.player, class_id=PLAYER_CLASS_MAGIC_EATER))
-        self.assertEqual(policy._opening_q1_stop(detail, eater), "")
-        self.assertEqual(policy.last_reason, BLOCKED)
-        self.assertEqual(policy._opening_q1_failure, detail)
-        self.assertIsNone(getattr(policy, OPENING_Q1_RELEASED))
+        self.assertIsNone(policy._opening_q1_stop(detail, eater))
+        self.assertEqual(policy.last_reason, OPENING_Q1_RELEASED_REASON)
+        self.assertIsNone(policy._opening_q1_failure)
+        self.assertEqual(getattr(policy, OPENING_Q1_RELEASED), detail)
 
-    def test_only_requirements_release(self):
-        for detail in ("readiness:{}", "stop:stock:quest-healing",
-                       "stop:unaffordable-quest-reserve", "competing-quest:2"):
-            self.assertTrue(opening_q1_releasable(detail), detail)
-        # The route's own mechanical failures stay stops.
-        for detail in ("no-progress:quest", "shelf-page-no-progress:1",
-                       "supplier-route-unavailable:quest-healing", "not-in-outpost",
-                       "quest-request-unavailable", None):
-            self.assertFalse(opening_q1_releasable(detail), detail)
+    def test_every_stop_releases(self):
+        # The route's own failures release too (MAINTAINABILITY.md rule 2, 2026-11-29).
+        policy, _recorded, board, _key = self.replay_until_divergence("2")
+        for detail in ("readiness:{}", "stop:stock:quest-healing", "competing-quest:2",
+                       "no-progress:quest", "purchase-pack-full:fundraising-detection",
+                       "supplier-route-unavailable:quest-healing", "not-in-outpost"):
+            setattr(policy, OPENING_Q1_RELEASED, None)
+            self.assertIsNone(policy._opening_q1_stop(detail, board), detail)
+            self.assertEqual(getattr(policy, OPENING_Q1_RELEASED), detail)
 
 
 if __name__ == "__main__":

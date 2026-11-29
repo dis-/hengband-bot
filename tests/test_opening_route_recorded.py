@@ -345,11 +345,9 @@ class OpeningRouteRecordedTest(executor_harness.ProductionHarness):
                 if reserve_owned:
                     self.assertEqual(policy.last_reason, "fixedquest:request:approach")
                     self.assertTrue(key)
-                elif class_id == 0:
-                    self.assert_released(policy, key, "stop:stock:quest-throwing-items")
                 else:
-                    self.assertEqual((key, policy.last_reason), ("", "quest:blocked:opening-route"))
-                    self.assertEqual(policy._opening_q1_failure, "stop:stock:quest-throwing-items")
+                    # Every class is released, the Magic-Eater too (2026-11-29, n1-b life-424).
+                    self.assert_released(policy, key, "stop:stock:quest-throwing-items")
 
     def test_reserved_potions_and_torches_cannot_be_sold_or_deposited(self):
         policy, raw, _ = self.shopping_case(hp=80)
@@ -391,11 +389,8 @@ class OpeningRouteRecordedTest(executor_harness.ProductionHarness):
                 raw["store"] = None
                 raw["player"]["class_id"] = class_id
                 key = str(policy.choose_key(parse_snapshot(raw, policy._monrace_knowledge)))
-                if class_id == 0:
-                    self.assert_released(policy, key, "stop:unaffordable-quest-reserve")
-                else:
-                    self.assertEqual((key, policy.last_reason), ("", "quest:blocked:opening-route"))
-                    self.assertEqual(policy._opening_q1_failure, "stop:unaffordable-quest-reserve")
+                # Every class is released, the Magic-Eater too (2026-11-29, n1-b life-424).
+                self.assert_released(policy, key, "stop:unaffordable-quest-reserve")
                 self.assertIsNone(policy._opening_q1_funding)
                 self.assertIsNone(policy._planned_mining_runs)
 
@@ -453,9 +448,8 @@ class OpeningRouteRecordedTest(executor_harness.ProductionHarness):
         page2["inventory"] = copy.deepcopy(bought["inventory"])
         policy.observe_store_screen(True)
         key = str(policy.choose_key(parse_snapshot(page2, policy._monrace_knowledge)))
-        self.assertEqual((key, policy.last_reason), ("", "quest:blocked:opening-route"))
-        self.assertEqual(policy._opening_q1_failure, "purchase-requires-first-page:fundraising-digger")
-        self.assertEqual(policy.fixed_quest_readiness_state()["opening_route_failure"], policy._opening_q1_failure)
+        # The route's own failure releases too (2026-11-29, MAINTAINABILITY.md rule 2).
+        self.assert_released(policy, key, "purchase-requires-first-page:fundraising-digger")
 
     def test_copied_history_pins_the_competing_income_goal_and_oil_unit(self):
         history = self.data["history"]
