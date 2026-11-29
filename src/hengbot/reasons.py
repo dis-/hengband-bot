@@ -182,10 +182,13 @@ _rows(RELOCATING, "policy_combat", _RULE_ALL, "shallow-paralyzer:recall")
 _rows(RELOCATING, "confuser_contact", _RULE_ALL, "status-threat:confuser-leave*")
 
 # ================================================================ relocations not counted
+# The dive's over-extension judgement still reads it (``emergency_destruction``, escape_count
+# ``destruction``, supervisor 2026-11-29): no return, only the streak of a dive that kept nothing.
+EMERGENCY_DESTRUCTION_PATTERN = "emergency:destruction*"
 _rows(EXCLUDED, "destruction_use",
       "owner 2026-11-04 「破壊の回数だけでは帰還しない」: it removes the enemies rather than "
       "leaving them (destruction_use: emergency:destruction[:<sight trigger>][:absorbed-power])",
-      "emergency:destruction*")
+      EMERGENCY_DESTRUCTION_PATTERN)
 _rows(EXCLUDED, ("me_powers", "sent_away_t1"),
       "the absorbed Teleport Other moves the enemy, not the player (owner 2026-11-09 E handles it)",
       "me-power:*:teleport-away")
@@ -587,6 +590,14 @@ def escapes(reason: str | None) -> bool:
     off never replaces one (a walk, a wait or any other stop is no escape here)."""
     row = lookup(reason)
     return row is not None and row.kind in ESCAPE_KINDS
+
+
+def emergency_destruction(reason: str | None) -> bool:
+    """``reason`` is the emergency ladder's *Destruction* (the EXCLUDED row
+    ``EMERGENCY_DESTRUCTION_PATTERN``): no escape for the return, evidence for the dive's
+    over-extension judgement (escape_count ``destruction``)."""
+    row = lookup(reason)
+    return row is not None and row.pattern == EMERGENCY_DESTRUCTION_PATTERN
 
 
 def escape_shaped(reason: str) -> bool:

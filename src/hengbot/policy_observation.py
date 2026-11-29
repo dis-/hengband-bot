@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from hengbot import ability_sources, haste_sustain, loot_memory
+from hengbot import ability_sources, haste_sustain, loot_memory, overextend_ceiling, reasons
 from hengbot import equipment_target
 from hengbot import approach_answer, deep_stairs, mining_loadout, return_start
 from hengbot import guardian_rumor, heal_offset, quest_attempt_ledger, quest_entry_supply, quest_plan_record, warning_cell_record
@@ -533,6 +533,11 @@ class ObservationMixin:
                 if (self._dive_emergencies >= EMERGENCY_RETURN_COUNT
                         and escape_count.returns_on(self, snapshot, previous_floor)):
                     return_start.start(self, "emergency-repeat")
+            elif reasons.emergency_destruction(escape):
+                # Supervisor 2026-11-29 (overextend_ceiling): the dive's over-extension evidence
+                # only, never the floor's two-escape return (owner 2026-11-04).
+                escape_count.destruction(self, judged=not dive_floor.climbing_floor(
+                    self, snapshot, previous_floor))
             # Owner 2026-11-11 「逃げは階が変わればリセット。」: the escape that left a floor
             # was counted for it above; the new floor starts at 0 (escape_count).
             escape_count.after_board(self, snapshot, previous_floor)
@@ -626,7 +631,12 @@ class ObservationMixin:
         # Owner 2026-11-25: the deepest other dungeon a 96F+ dive for the finale's gold took is
         # dropped once that dive is over; the finale's preparation reads its rows again.
         finale_bm_tour.settle_dive(self, snapshot)
-        if snapshot.in_town and self._target_empty_dives >= EMPTY_DIVE_LIMIT:
+        # Supervisor 2026-11-29: a held character's streak lowers Angband's cap (no dungeon is
+        # picked for it, owner 2026-11-19), at its own limit (overextend_ceiling).
+        overextend_ceiling.settle(self, snapshot)
+        if overextend_ceiling.applies(self, snapshot):
+            overextend_ceiling.trip(self, snapshot)
+        elif snapshot.in_town and self._target_empty_dives >= EMPTY_DIVE_LIMIT:
             # User decision 2026-09-25 (guardian-recall-pingpong-r2,
             # 「倒せない階でなければ深くても可」): when every dive of the streak
             # was a guardian bounce, the character was not over-extended by

@@ -10,10 +10,14 @@ shallower already-entered dungeon, ``_pick_alternate_dungeon``):
   clears the streak;
 - else at least ``OVEREXTEND_EMERGENCY_MIN`` emergency escapes of the dive advance it (the
   dive's total, ``escape_count.dive_total``: the return's count is per floor since owner
-  2026-11-11, this judgement keeps counting the whole dive);
+  2026-11-11, this judgement keeps counting the whole dive; the emergency *Destruction* decisions
+  count with them since 2026-11-29, ``escape_count.destruction``);
 - else a guardian bounce (the return this dive started on a guardian floor
   the kit cannot pass) advances it and the guardian-bounce count;
 - else the streak holds: a lone quiet dive neither advances nor resets it.
+
+A character held at Angband 50F+ (angband_hold) is switched to no other dungeon; its streak
+lowers Angband's cap instead (overextend_ceiling, ``HELD_DIVE_LIMIT`` dives).
 
 Owner 2026-11-01 (#47 D57, memory d57-survival-answers-decision-20261101,
 question 6): 「代わりのダンジョンも数える」 -- the emergency escapes of a dive of

@@ -17,7 +17,8 @@ on the question 「*破壊*すれば階の脅威は減るので滞在しても�
   them is known on the flash board, that escape leaves the count.  An escape with no known
   cause (an unseen attacker) stays counted.
 - The dive's total of counted escapes (``_dive_escapes_total``) is what the over-extension
-  judgement reads, as it read the dive's count before (no floor reset, no removal).
+  judgement reads, as it read the dive's count before (no floor reset, no removal); the dive's
+  emergency *Destruction* decisions are added to it alone (``destruction``, overextend_ceiling).
 - An escape decided on a floor the unsafe-recall fallback's Castle climbs from (deeper than its
   band, dive_floor.climbing_floor; owner 2026-11-17 「49Fに帰還して上り階段を探して適正階層まで
   行く」) counts for the floor's return as any other but is no over-extension evidence: the
@@ -88,6 +89,16 @@ def count(policy, *, judged: bool = True) -> None:
         escapes = []
         setattr(policy, ESCAPES, escapes)
     escapes.append(dict(getattr(policy, CAUSE_BOARD, {})))
+
+
+def destruction(policy, *, judged: bool = True) -> None:
+    """One emergency *Destruction* decided on the previous board (reasons
+    ``emergency_destruction``): the dive's over-extension total only (``dive_total``), never the
+    floor's count -- owner 2026-11-04 「破壊の回数だけでは帰還しない」 keeps it out of the return.
+    Supervisor 2026-11-29 (overextend_ceiling, n1-b life-423 on 90F): a dive answered by
+    *Destruction* after *Destruction* that kept nothing is over-extended as one that escaped."""
+    if judged:
+        setattr(policy, TOTAL, getattr(policy, TOTAL, 0) + 1)
 
 
 def returns_on(policy, snapshot, floor_key) -> bool:

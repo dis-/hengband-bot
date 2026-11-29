@@ -84,17 +84,21 @@ def observe(policy, snapshot) -> None:
 def cap(dungeon_id: int, policy=None) -> int | None:
     """The deepest floor of ``dungeon_id`` the character may stand on, or None (no cap, or the
     cap lifted for ``policy``'s character: angband_finale ``lifted``).  With ``policy`` the speed
-    ceiling (``speed_ceiling``) lowers the 95F cap."""
+    ceiling (``speed_ceiling``) and the over-extension streak's lowered cap of a held character
+    (overextend_ceiling) lower the 95F cap."""
     if dungeon_id != DUNGEON_ANGBAND:
         return None
+    deepest = ANGBAND_DEPTH_CAP
     if policy is not None:
-        from hengbot import angband_finale  # import cycle (restore_mana_target)
+        from hengbot import angband_finale, overextend_ceiling  # import cycle (restore_mana_target)
         if angband_finale.lifted(policy):
             return None
-        ceiling = getattr(policy, CEILING, None)
-        if ceiling is not None:
-            return ceiling if ANGBAND_DEPTH_CAP is None else min(ceiling, ANGBAND_DEPTH_CAP)
-    return ANGBAND_DEPTH_CAP
+        # The speed ceiling and the over-extension streak's lowered cap (overextend_ceiling,
+        # supervisor 2026-11-29): the shallowest of them.
+        for ceiling in (getattr(policy, CEILING, None), overextend_ceiling.ceiling(policy)):
+            if ceiling is not None:
+                deepest = ceiling if deepest is None else min(ceiling, deepest)
+    return deepest
 
 
 def ceiling_caps(dungeon_id: int, ceiling: int, policy) -> bool:
