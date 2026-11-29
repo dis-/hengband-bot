@@ -26741,5 +26741,21 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success",
     "evidence": "Data/selector result; no independent command or effect credit. pure parser: the monster a kill line names; no key, no send seam (supervisor 2026-11-29)."
+  },
+  "me_staff_sequence.py:_yield_visit": {
+    "classification": "producer",
+    "rows": [
+      "quest-buy",
+      "quest-service",
+      "rumor",
+      "cross-town",
+      "fundraising",
+      "store-approach"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Pure helper: records that the Magic-Eater staff sequence gives its stage up for this town visit (a requirement it cannot meet now, MAINTAINABILITY.md rule 2, 2026-11-29) and returns None so the normal flow takes the board; no key or offer.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
   }
 }

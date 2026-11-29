@@ -185,10 +185,9 @@
       "note": "no route"
     },
     "me_staff_sequence:_stop: quest:blocked:me-staff": {
-      "kind": "requirement",
+      "kind": "mechanism",
       "halts": "final",
-      "note": "unsure: the Magic-Eater staff sequence failed (route failures, power list, pack full and fundraise limits mixed in the _stop details)",
-      "debt": "unsure; the details mix route failures (mechanism) with pack full and fundraise limits (requirements)"
+      "note": "the Magic-Eater staff sequence's mechanism failures only: no progress on the screen (no-progress, recharge/absorb-no-progress), an unreadable power list, a drifting fundraising target, an approach held past its bound; every requirement it cannot meet now (route, pack, gold, the inn's leg, the rumors) gives the stage up for the visit (_yield_visit, 2026-11-29)"
     },
     "plan_generic_gate:stop_reason: quest-plan:generic-refused:*": {
       "kind": "mechanism",
