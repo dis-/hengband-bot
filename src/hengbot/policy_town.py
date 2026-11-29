@@ -6682,6 +6682,20 @@ class TownMixin:
         return tuple(name for name, value in
                      self._recall_town_departure_conjuncts(snapshot).items() if not value)
 
+    def _repetition_walk_in_open(self, snapshot: Snapshot) -> bool:
+        """Whether the repetition remedy's walk-in enters the active dungeon on this board: the
+        descent is open, a committed departure's minimum holds at the entrance depth
+        (``_departure_refusals``), and the town-to-dungeon boundary admits the entry
+        (``_dungeon_entry_allowed``).  The one answer for both the entry on the entrance and the
+        route toward it."""
+        depth = self._dungeon_entry_depth(snapshot, self._active_dungeon_target(), via_recall=False)
+        return (not self._descent_is_blocked(snapshot)
+                and (not self._visit_departure_committed
+                     or not self._departure_refusals(snapshot, depth))
+                and self._dungeon_entry_allowed(
+                    snapshot, via_recall=False, minimum=bool(self._visit_departure_committed),
+                    destination_depth=depth))
+
     def _visit_departure_minimum(self, snapshot: Snapshot) -> tuple[dict, str | None, int]:
         """The departure minimum at the visit's own landing, its destination and depth."""
         destination, dungeon = self._town_recall_destination(
@@ -6905,21 +6919,19 @@ class TownMixin:
                         "town:repetition-required-shopping",
                     )
             here = snapshot.grid_at(snapshot.player.position)
+            # The walk-in is one answer: the entrance's own entry (the descent and the final
+            # town-to-dungeon boundary).  The route toward the entrance is taken only while that
+            # entry would be made, so every step of town:repetition-depart ends in the departure;
+            # a refused entry leaves the walk-in to the recall rung below.  n1-c life-227
+            # 2026-11-30 07:31-07:33: the boundary refused the committed departure on the
+            # entrance (a Home digger take still flagged pending), the refusal's wait was
+            # rewritten to a step-off under town:blocked:repetition, and the route walked back,
+            # one step each, until loop-detected.
+            walk_in_open = self._repetition_walk_in_open(snapshot)
             if (
                 here is not None
                 and self._is_active_dungeon_entrance(here)
-                and not self._descent_is_blocked(snapshot)
-                and (not self._visit_departure_committed or not self._departure_refusals(
-                    snapshot, self._dungeon_entry_depth(snapshot,
-                    self._active_dungeon_target(), via_recall=False)))
-                and self._dungeon_entry_allowed(
-                    snapshot,
-                    via_recall=False,
-                    minimum=bool(self._visit_departure_committed),
-                    destination_depth=self._dungeon_entry_depth(
-                        snapshot, self._active_dungeon_target(), via_recall=False
-                    ),
-                )
+                and walk_in_open
             ):
                 self.last_reason = "town:repetition-depart:enter"
                 self._offer_execution(
@@ -6930,7 +6942,7 @@ class TownMixin:
                     continuation="departure.observe-arrival",
                 )
                 return ENTER_DUNGEON_MACRO
-            step = self._descent_step(snapshot)
+            step = self._descent_step(snapshot) if walk_in_open else None
             if step is not None:
                 travel = self._entrance_travel_key(
                     snapshot, self._descent_target_goal

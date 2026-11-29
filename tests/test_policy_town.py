@@ -11448,7 +11448,10 @@ class TownCycleDetectorTest(unittest.TestCase):
         pol._town_blocked_reason = "repetition"
         snap = self._town_snap()
         step = Position(snap.player.position.y, snap.player.position.x + 1)
-        with patch.object(pol, "_descent_step", return_value=step):
+        # The entry at the route's end is admitted (_repetition_walk_in_open); a refused
+        # one is not walked to (test_n1c_227_repetition_loop_1130_recorded).
+        with patch.object(pol, "_descent_step", return_value=step), \
+                patch.object(pol, "_repetition_walk_in_open", return_value=True):
             self.assertEqual(pol._town_special_key(snap), "6")
         self.assertEqual(pol.last_reason, "town:repetition-depart")
 
@@ -12216,7 +12219,10 @@ class TownCycleDetectorTest(unittest.TestCase):
         repetition = HengbotPolicy()
         repetition._town_blocked_reason = "repetition"
         step = Position(snap.player.position.y, snap.player.position.x + 1)
-        with patch.object(repetition, "_descent_step", return_value=step):
+        # The entry at the route's end is admitted (_repetition_walk_in_open); a refused
+        # one is not walked to (test_n1c_227_repetition_loop_1130_recorded).
+        with patch.object(repetition, "_descent_step", return_value=step), \
+                patch.object(repetition, "_repetition_walk_in_open", return_value=True):
             self.assertEqual(repetition._town_blocked_key(snap), "6")
         self.assertEqual(repetition.last_reason, "town:repetition-depart")
 
@@ -12269,7 +12275,10 @@ class TownCycleDetectorTest(unittest.TestCase):
         snap = replace(self._town_snap(), inventory=[recall])
         step = Position(snap.player.position.y, snap.player.position.x + 1)
 
-        with patch.object(pol, "_descent_step", return_value=step):
+        # The entry at the route's end is admitted (_repetition_walk_in_open); a refused
+        # one is not walked to (test_n1c_227_repetition_loop_1130_recorded).
+        with patch.object(pol, "_descent_step", return_value=step), \
+                patch.object(pol, "_repetition_walk_in_open", return_value=True):
             self.assertEqual(pol._town_special_key(snap), "6")
 
         self.assertEqual(pol.last_reason, "town:repetition-depart")
@@ -12406,7 +12415,10 @@ class TownCycleDetectorTest(unittest.TestCase):
         step = Position(snap.player.position.y, snap.player.position.x + 1)
 
         self.assertEqual(pol._town_special_key(snap), WAIT_KEY)
-        with patch.object(pol, "_descent_step", return_value=step):
+        # The entry at the route's end is admitted (_repetition_walk_in_open); a refused
+        # one is not walked to (test_n1c_227_repetition_loop_1130_recorded).
+        with patch.object(pol, "_descent_step", return_value=step), \
+                patch.object(pol, "_repetition_walk_in_open", return_value=True):
             self.assertEqual(pol._town_special_key(snap), "6")
 
         self.assertEqual(pol.last_reason, "town:repetition-depart")
@@ -12437,7 +12449,10 @@ class TownCycleDetectorTest(unittest.TestCase):
         pol._town_special_key(snap)
         pol._town_cycle_pending = True
         step = Position(snap.player.position.y, snap.player.position.x + 1)
-        with patch.object(pol, "_descent_step", return_value=step):
+        # The entry at the route's end is admitted (_repetition_walk_in_open); a refused
+        # one is not walked to (test_n1c_227_repetition_loop_1130_recorded).
+        with patch.object(pol, "_descent_step", return_value=step), \
+                patch.object(pol, "_repetition_walk_in_open", return_value=True):
             key = pol._town_special_key(snap)
         self.assertEqual(key, "6")
         self.assertEqual(pol.last_reason, "town:repetition-depart")

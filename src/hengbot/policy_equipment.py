@@ -3,7 +3,7 @@ from hengbot.class_roles import plays_as_warrior
 from hengbot.home_full_relief import relief_of
 from hengbot import ability_sources, deep_climb, equipment_target
 from hengbot import angband_finale, anti_magic_watch, finale_prep, realm_spells
-from hengbot import approach_answer, depth_gap_gear, destination_band_floor, home_pass_charge, item_need, launcher_upgrade, spare_gear
+from hengbot import approach_answer, depth_gap_gear, destination_band_floor, home_pass_charge, home_take_admission, item_need, launcher_upgrade, spare_gear
 from hengbot import equipment_rules, equipment_visit_journal, haste_sustain
 from hengbot.item_identity import display_signature
 from hengbot.equipment_class_profile import EQUIPMENT_CLASS_PROFILES
@@ -839,8 +839,15 @@ class EquipmentMixin:
                 else self._open_home_page_is_complete(snapshot)):
             home_pass_charge.note_filed(self, home_pass_charge.DIGGER)
         # The outside composer takes it only through the town pack budget
-        # (store_item_key); a take it refuses re-enters Home forever.
-        if digger is None or not home_take_fits(snapshot, digger, digger.count, policy=self):
+        # (store_item_key) and the take's own admission (home_take_admission:
+        # a stack deposited this visit is not taken out again, home_round_trip);
+        # a take either refuses re-enters Home forever.  n1-c life-227
+        # 2026-11-30 07:2x: the shovel shelved at the visit's start (no mining
+        # then) was queued again when the mining set opened, the take refused it
+        # as a round trip, and the queue was filed on every Home pass.
+        if (digger is None
+                or not home_take_fits(snapshot, digger, digger.count, policy=self)
+                or not home_take_admission.admit(self, snapshot, digger, digger.count)):
             return None
         home_pass_charge.note_filed(self, home_pass_charge.DIGGER)
         self._home_digger_seen_pages.clear()
