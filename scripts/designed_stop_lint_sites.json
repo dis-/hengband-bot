@@ -641,9 +641,10 @@
       "note": "a repeated cycle without progress"
     },
     "policy_town:TownMixin._closing_equipment_weight_transition: town:blocked:overweight-home-unreachable": {
-      "kind": "mechanism",
+      "kind": "requirement",
       "halts": "final",
-      "note": "no route"
+      "note": "names Home's spent route for the weight; _town_blocked_key first asks the weight's own answer (overweight_departure.relief_spent_key: sale, shed, or the waiver at no speed lost) and the visit goes on (2026-11-29, n1-c life-226)",
+      "debt": "still halts when the relief gives neither a key nor a waiver and the forced departure gives no key (a load past the tolerated weight with nothing sellable or sheddable left)"
     },
     "policy_town:TownMixin._finale_funds_dive_key: town:blocked:finale-funds-no-dive-destination": {
       "kind": "owner-halt",
@@ -712,9 +713,10 @@
       "note": "state contradiction (recall authorised then contradicted / already active)"
     },
     "policy_town:TownMixin._town_claims_active: town:blocked:overweight-home-unreachable": {
-      "kind": "mechanism",
+      "kind": "requirement",
       "halts": "final",
-      "note": "no route"
+      "note": "names Home's spent route for the weight; _town_blocked_key first asks the weight's own answer (overweight_departure.relief_spent_key: sale, shed, or the waiver at no speed lost) and the visit goes on (2026-11-29, n1-c life-226)",
+      "debt": "still halts when the relief gives neither a key nor a waiver and the forced departure gives no key (a load past the tolerated weight with nothing sellable or sheddable left)"
     },
     "policy_town:TownMixin._town_destroy_key: town:blocked:dominated-item-destroy-failed": {
       "kind": "mechanism",

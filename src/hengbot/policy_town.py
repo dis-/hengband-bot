@@ -6765,6 +6765,20 @@ class TownMixin:
         issue WAIT forever outside a store, so the CLI could only stop the bot.
         Other blocked reasons remain visible terminal waits.
         """
+        from hengbot import overweight_departure
+        if (self._town_blocked_reason == overweight_departure.HOME_ROUTE_TERMINAL
+                and self._inventory_overweight(snapshot)):
+            # MAINTAINABILITY.md rule 2: Home's spent route is no stop.  The weight's one answer
+            # (overweight_departure ``relief_spent_key``) sells the surplus, sheds, or departs at
+            # no speed lost (the waiver ends this terminal); the deposit is retried on a later
+            # visit.  n1-c life-226 2026-11-29 21:05: 134.4 lb on a 130.0 lb limit (no slowdown),
+            # Home's passes spent by the equipment transaction and a scan, stopped on Home's
+            # entrance as town:blocked:overweight-home-unreachable.
+            key = overweight_departure.relief_spent_key(self, snapshot, "home-route-spent")
+            if key is not None:
+                return key
+            if self._town_blocked_reason is None:
+                return self.force_visit_departure(snapshot, "home-route-spent")
         if (self._town_blocked_reason in {
                 "departure-unsatisfiable", "overweight-home-unreachable"}
                 and self._inventory_overweight(snapshot)):
