@@ -153,20 +153,26 @@ class DetectRodWaitRecordedTest(unittest.TestCase):
         for rows in (self.recorded, self.without_staff, self.unread):
             self.assertEqual(_stops(rows), [], [row for row in rows if row[0] >= WAIT_BEGAN][:60])
 
-    def test_the_detect_traps_staff_answers_the_undetected_step(self):
-        # The board of the recorded first wait: the absorbed Detect Traps staff (44 charges) is cast
-        # (me_powers' deep-undetected-step), not a rest for the rod.
+    def test_the_rod_read_again_answers_the_undetected_step(self):
+        # Since 2026-11-29 (me_powers.all_monster_detection_due, supervisor) the floor's monsters
+        # wait for an all-monster detection as its traps do: the replay rests for the rod from the
+        # first board after the arrival's Detect Evil, the list is shown again (bC) once the rested
+        # rate has it ready, and on the board of the recorded first wait the rod answers both
+        # (me_powers' deep-undetected-step), not a rest and not the Detect Traps staff.
         at = next(row for row in self.recorded if row[0] == WAIT_BEGAN)
-        self.assertEqual(at[3], "me-power:deep-undetected-step:detect-traps", at)
+        self.assertTrue(at[3].startswith("me-power:deep-undetected-step:detect-all"), at)
         self.assertEqual(_waits_from(self.recorded, WAIT_BEGAN), [])
 
     def test_without_the_staff_the_rod_list_is_shown_again_and_the_rod_cast(self):
-        rows = [row for row in self.without_staff if row[0] >= WAIT_BEGAN]
-        browse = next(n for n, row in enumerate(rows) if row[2] == ROD_BROWSE)
-        # At most one rest before the list is read again (the rested rate had it ready at 7557976).
-        self.assertLessEqual(len(_waits_from(rows[:browse], WAIT_BEGAN)), 1, rows[:browse + 3])
-        cast = rows[browse + 1]
-        self.assertTrue((cast[3] or "").startswith("me-power:deep-undetected-step:detect-all"), rows[:browse + 3])
+        rows = [row for row in self.without_staff if row[0] > LAST_CAST]
+        cast = next(n for n, row in enumerate(rows)
+                    if (row[3] or "").startswith("me-power:deep-monsters-undetected:detect-all"))
+        # Read from a list shown again (bC) right before it, the rests no longer than the rod's
+        # longest wait (deep_detection_rod.MAX_WAIT_TICKS) from the first one.
+        self.assertEqual(rows[cast - 1][2], ROD_BROWSE, rows[cast - 3:cast + 1])
+        waits = _waits_from(rows[:cast], LAST_CAST)
+        self.assertLessEqual(rows[cast][0] - waits[0][0],
+                             rod_recharge.game_turns(deep_detection_rod.MAX_WAIT_TICKS))
 
     def test_a_list_not_shown_again_ends_the_wait_at_the_real_recharge(self):
         # No browse (a policy without the CLI's resume reads): 4 rods at stat_index 16 recharge in
