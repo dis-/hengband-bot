@@ -344,6 +344,16 @@ class InStoreMixin:
             and sale_pending.get("store_type") == store.store_type
             and sale_pending.get("phase") == "await-inscription"
         )
+        # The purchase watch this very decision's ``_shop`` set for the row it emitted is that
+        # emission, not an old-path operation: the emitted-row check after ``_shop`` read it as
+        # one and refused every continuation whose emitted row was not the selection's (n1-b
+        # life-424 2026-11-29 16:58: the selection wanted a ration, ``_shop`` emitted the second
+        # shovel, its own watch failed the check, town:blocked:shop-required-operation-uncomposable).
+        inflight = self._store_buy_inflight
+        own_buy = bool(
+            continuing and inflight is not None
+            and inflight[0] == store.store_type and inflight[-1] == self._decision_sequence
+        )
         row_ok = True
         if selection is not None and selection.get("op") == "buy":
             row = next((item for item in store.items
@@ -356,7 +366,7 @@ class InStoreMixin:
                 visit is not None and visit.store_type == store.store_type
                 and visit.phase != StoreVisitPhase.CLOSED),
             "no_old_path_operation": bool(
-                self._store_buy_inflight is None
+                (inflight is None or own_buy)
                 and (sale_pending is None or own_inscription)
                 and not (visit is not None and visit.operation_posted)),
             "page_one": store.page_top == 0,
@@ -504,17 +514,15 @@ class InStoreMixin:
         if not all(conditions.values()):
             required = self._unfinished_required_page_operation(snapshot)
             if required is not None:
-                return self._in_store_required_operation_stop(
-                    snapshot, "selection-emission-mismatch", required,
-                )
+                self._drop_required_page_operation(
+                    snapshot, "selection-emission-mismatch", required)
             return self._in_store_leave(snapshot, IN_STORE_DONE_REASON)
         key = self._in_store_emit(snapshot, selection, first=False)
         if key is None:
             required = self._unfinished_required_page_operation(snapshot)
             if required is not None:
-                return self._in_store_required_operation_stop(
-                    snapshot, "selection-emission-mismatch", required,
-                )
+                self._drop_required_page_operation(
+                    snapshot, "selection-emission-mismatch", required)
             return self._in_store_leave(snapshot, IN_STORE_DONE_REASON)
         return key
 
@@ -534,9 +542,9 @@ class InStoreMixin:
         with self._in_store_pure_scope():
             return required if self._next_purchase(snapshot) is not None else None
 
-    def _in_store_required_operation_stop(self, snapshot: Snapshot, cause: str,
-                                          operation: dict) -> str:
-        """Publish a typed stop when the existing entry cannot finish a required op."""
+    def _required_page_operation_record(self, snapshot: Snapshot, cause: str,
+                                        operation: dict) -> None:
+        """The decision row's record of a required page operation the entry cannot finish."""
         self._shop_selector_diagnostics["required-page-continuation"] = {
             "cause": cause,
             "store": snapshot.store.store_type if snapshot.store else None,
@@ -555,8 +563,33 @@ class InStoreMixin:
             "budget_identity": (getattr(self, "_store_visit", None).opened_sequence
                                 if getattr(self, "_store_visit", None) is not None else None),
         }
+
+    def _in_store_required_operation_stop(self, snapshot: Snapshot, cause: str,
+                                          operation: dict) -> str:
+        """Publish a typed stop when the screen refused the entry's operation (a sale that took
+        no effect blocking its same-entry required purchase: a mechanism)."""
+        self._required_page_operation_record(snapshot, cause, operation)
         self._town_blocked_reason = "shop-required-operation-uncomposable"
         return self._town_blocked_key(snapshot)
+
+    def _drop_required_page_operation(self, snapshot: Snapshot, cause: str,
+                                      operation: dict) -> None:
+        """A required page operation this entry cannot compose is dropped for this visit
+        (MAINTAINABILITY.md rule 2): the shop is settled as composing nothing until the game
+        shows a different state (``nonhome_attempted_without_effect``) and the visit's plan goes
+        on; the departure's own leaves then answer the requirement (its rescues, the town end's
+        waiver or the 1F mining cycle).  Before 2026-11-29 this was the stop
+        town:blocked:shop-required-operation-uncomposable."""
+        self._required_page_operation_record(snapshot, cause, operation)
+        self._shop_selector_diagnostics["required-page-continuation"]["dropped"] = True
+        store_type = snapshot.store.store_type if snapshot.store is not None else None
+        if store_type is None:
+            return
+        self._set_town_store_attempted(store_type, snapshot.turn, "required-operation-uncomposable")
+        self._town_visit_ledger.pending_nonhome_effect_observation.add(store_type)
+        record = self._shop_selector_diagnostics["required-page-continuation"]
+        print(f"<required-operation-dropped> store={store_type} cause={cause} "
+              f"row={record.get('row')} quantity={record.get('quantity')}", flush=True)
 
     def _in_store_emit(self, snapshot: Snapshot, selection: dict | None, *,
                        first: bool) -> str | None:
@@ -567,6 +600,14 @@ class InStoreMixin:
         ``_shop`` is not run twice for the same page (design 3.0).
         """
         store = snapshot.store
+        # The ordinary selector's answer for this page, read before ``_shop`` binds its
+        # purchase: once bound, the bought unit counts as carried and the pure selector no
+        # longer wants it (the last unit of a need: n1-b life-424 2026-11-29 16:58, the second
+        # shovel of the digger target 2 read as unwanted after its own emission).
+        ordinary_before = None
+        if not first:
+            with self._in_store_pure_scope():
+                ordinary_before = self._next_purchase(snapshot)
         key = self._shop(snapshot)
         if key == LEAVE_STORE_KEY and (
                 (self.last_reason or "").startswith(("shop:buy", "shop:in-store-buy"))
@@ -611,8 +652,8 @@ class InStoreMixin:
             if row is not None:
                 # Same standard as a first operation: the pure ordinary
                 # selector must pick this row and rebuild this exact key.
+                ordinary = ordinary_before
                 with self._in_store_pure_scope():
-                    ordinary = self._next_purchase(snapshot)
                     quantity = self._purchase_quantity(snapshot, row)
                     from hengbot.item_reservation import store_item_key
                     rebuilt_key = store_item_key(

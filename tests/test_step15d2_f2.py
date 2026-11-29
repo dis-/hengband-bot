@@ -190,7 +190,7 @@ class Step15d2F2Test(unittest.TestCase):
             self.assertFalse(control._pending_disposal_completed(absent))
             self.assertEqual(control._pending_disposal_item, signature)
 
-    def test_constructed_refusal_with_required_buy_stops_without_second_producer(self):
+    def test_constructed_refusal_with_required_buy_is_dropped_without_second_producer(self):
         board = _board("step1.5d2-040900-shelf.json")
         town_map = parse_town_map(find_town_map(1, Path("C:/hengband/lib/edit")))
         policy = HengbotPolicy(town_map=town_map)
@@ -219,15 +219,12 @@ class Step15d2F2Test(unittest.TestCase):
             key = policy._atomic_shop_transaction_key(outside)
         self.assertEqual(shop.call_count, 1)
         second_producer.assert_not_called()
-        self.assertEqual(
-            policy.last_reason,
-            "town:blocked:shop-required-operation-uncomposable",
-        )
-        self.assertIsNotNone(policy._shop_observation)
-        self.assertEqual(
-            policy._shop_selector_diagnostics["required-page-continuation"]["cause"],
-            "composition-mismatch",
-        )
+        # 2026-11-29 (n1-b life-424): the required purchase the composer did not compose is
+        # dropped for this visit (MAINTAINABILITY.md rule 2), not the stop
+        # town:blocked:shop-required-operation-uncomposable.
+        self.assertFalse(policy.last_reason.startswith("town:blocked"), policy.last_reason)
+        record = policy._shop_selector_diagnostics["required-page-continuation"]
+        self.assertEqual((record["cause"], record["dropped"]), ("composition-mismatch", True))
         self.assertIn(
             "town:blocked:shop-required-operation-uncomposable",
             __import__("hengbot.policy_constants", fromlist=[

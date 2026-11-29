@@ -400,7 +400,7 @@
     "policy_instore:InStoreMixin._in_store_required_operation_stop: town:blocked:shop-required-operation-uncomposable": {
       "kind": "mechanism",
       "halts": "final",
-      "note": "an operation that cannot be composed or was refused by the screen"
+      "note": "a sale the screen showed no effect for, blocking its same-entry required purchase (a required operation the entry cannot compose is dropped for the visit: _drop_required_page_operation, 2026-11-29)"
     },
     "policy_navigation:NavigationMixin._dark_locomotion_key: dark:locomotion-exhausted": {
       "kind": "mechanism",
@@ -598,11 +598,6 @@
       "kind": "mechanism",
       "halts": "final",
       "note": "town claim / declaration bookkeeping inconsistent"
-    },
-    "policy_shop:ShopMixin._atomic_shop_transaction_key: town:blocked:shop-required-operation-uncomposable": {
-      "kind": "mechanism",
-      "halts": "final",
-      "note": "an operation that cannot be composed or was refused by the screen"
     },
     "policy_shop:ShopMixin._publish_purchase_home_block: town:blocked:*": {
       "kind": "mechanism",
