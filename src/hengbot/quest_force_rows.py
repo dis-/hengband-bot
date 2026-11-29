@@ -177,7 +177,8 @@ def _over_matched(policy, snapshot, resolved: dict, max_hp: int, damage: float) 
     character that meets its floors; one far above them (``required_force.over_match``: its maximum
     HP at least ``min_hp`` and its damage per 10 game turns, read at the row's speed, at least
     ``min_expected_dps``) ends the fights sooner and is asked for the rule's counts instead.  The
-    numbers and their reasons are the quest file's (QUEST_18, QUEST_25).  Every reader (acceptance,
+    numbers and their reasons are the quest file's (QUEST_18; QUEST_25's was taken out 2026-11-29 for its
+    healing budget, quest_entry_supply ``valid_budget``).  Every reader (acceptance,
     purchase, carry, departure) reads the resolved force, so they lower together."""
     rule = resolved.get(OVER_MATCH)
     if not isinstance(rule, dict):

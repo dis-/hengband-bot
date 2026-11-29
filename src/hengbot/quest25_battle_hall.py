@@ -255,25 +255,27 @@ def _choke_step_back(ctx: _Ctx, chokes) -> str | None:
 
 # Owner 2026-11-16 (n1-a life-528, answer A 「隘路で迎え撃ち尽きる前に帰還」): in phase 2, three
 # look-outs in a row summoned on and back to the choke with no shot at the pen, or the Healing
-# potions (Healing and stronger, quest_plan_base ``healing_potion_count``) down to two, and Word
-# of Recall is read to restock -- the quest fails; survival first (owner 2026-11-09).
+# potions (Healing and stronger, quest_plan_base ``healing_potion_count``) down to the floor, and
+# Word of Recall is read to restock -- the quest fails; survival first (owner 2026-11-09).
 # 2026-11-27 (supervisor, n1-c life-223): the potions count only when this quest spent them down
-# to the floor (quest_entry_supply ``spent_to_floor``): the row asks as few as two
-# (``required_force.over_match``), and a character entering with exactly two read Recall on phase
-# 2's first board at full HP, none drunk.
+# to the floor (quest_entry_supply ``spent_to_floor``).
+# 2026-11-29 (supervisor, n1-b life-423): the floor is the quest's healing budget's
+# (``required_force.healing_budget.floor``), the same budget every entry row asks ``floor +
+# drinks`` of: the leave fires when the drinks the fights were given are spent.
 LOOKOUT_LIMIT = 3
-HEALING_FLOOR = 2
 
 
-def healing_spent(policy, snapshot) -> bool:
-    """The restock's potion arm: this quest drank its Healing potions down to ``HEALING_FLOOR``."""
+def healing_spent(ctx: _Ctx) -> bool:
+    """The restock's potion arm: this quest drank its Healing potions down to its budget's floor."""
+    policy, snapshot = ctx.policy, ctx.snapshot
     return quest_entry_supply.spent_to_floor(
         policy, snapshot, quest_entry_supply.HEALING,
-        quest_plan_base.healing_potion_count(policy, snapshot), HEALING_FLOOR)
+        quest_plan_base.healing_potion_count(policy, snapshot),
+        quest_entry_supply.budget_floor(ctx.profile.required_force))
 
 
 def _restock_recall(policy, snapshot) -> str | None:
-    """Phase 2's leave to restock (``LOOKOUT_LIMIT`` / ``HEALING_FLOOR``): Word of Recall, read past
+    """Phase 2's leave to restock (``LOOKOUT_LIMIT`` / the healing budget's floor): Word of Recall, read past
     the ONCE floor's hold (once_quest_recall ``read_key`` ``deliberate``); then, Recall active,
     the plan's own wait (``_recall_wait``: the start stair, else out of the casters' fire).  None
     off phase 2, within both counts (``healing_spent``), or with Recall already active."""
@@ -285,7 +287,7 @@ def _restock_recall(policy, snapshot) -> str | None:
     phase = quest25_battle.current_phase(ctx)
     if phase is None or phase.name != "ipsissimus":
         return None
-    if ctx.battle.lookouts < LOOKOUT_LIMIT and not healing_spent(policy, snapshot):
+    if ctx.battle.lookouts < LOOKOUT_LIMIT and not healing_spent(ctx):
         return None
     return once_quest_recall.read_key(policy, snapshot, RESTOCK_RECALL_REASON, deliberate=True)
 

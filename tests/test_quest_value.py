@@ -85,12 +85,14 @@ class RecordedN1cTakesQ18ForQ25Test(unittest.TestCase):
         self.assertIsNone(policy._fixed_quest_target(_board()))
         self.assertEqual(policy._fixed_quest_readiness["strategy_force"]["failed"], ["heal_potions"])
 
-    def test_q25_over_match_asks_two_healing_potions(self):
+    def test_q25_asks_its_healing_budget_however_far_over_its_floors(self):
+        # 2026-11-29 (n1-b life-423): Quest 25's over-match (two Healing potions) was taken out; the
+        # entry asks the healing budget's floor and drinks (quest_entry_supply ``budget_entry``).
         board = _board()
         policy = _policy()
         resolved = policy._strategy_force_for_snapshot(board, STRATEGIES[25])
-        self.assertTrue(resolved.get(quest_force_rows.OVER_MATCHED))
-        self.assertEqual(resolved["heal_potions"], 2)
+        self.assertFalse(resolved.get(quest_force_rows.OVER_MATCHED))
+        self.assertEqual(resolved["heal_potions"], 5)
         weaker = _board(max_hp=650, hp=650)
         self.assertEqual(policy._strategy_force_for_snapshot(weaker, STRATEGIES[25])["heal_potions"], 5)
 

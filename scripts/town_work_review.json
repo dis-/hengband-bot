@@ -11536,6 +11536,17 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "quest_strategies.py:_entry_rows": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success",
+    "context": "Possible town/store context: the strategy file's load-time check of the healing budget.",
+    "evidence": "Returns list of dicts only: the force, its force_alternatives merged over it and each with the over-match's lowered counts, read by quest_entry_supply.valid_budget at load; does not emit commands or claim progress."
+  },
   "quest_strategies.py:heal_potion_sval": {
     "classification": "data",
     "rows": [

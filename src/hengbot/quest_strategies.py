@@ -12,6 +12,7 @@ from typing import Any
 from hengbot import (
     quest25_plan,
     quest_alignment_split,
+    quest_entry_supply,
     quest_force_rows,
     quest_lure_approach,
     quest_one_turn_kill,
@@ -122,6 +123,19 @@ def valid_force_alternatives(force: dict[str, Any]) -> bool:
     )
 
 
+def _entry_rows(force: dict[str, Any]) -> list[dict[str, Any]]:
+    """The force and every row a character can enter on: its ``force_alternatives`` merged over it,
+    and each of those with the over-match's lowered counts (quest_force_rows ``_over_matched``)."""
+    rows = [force, *({**force, **row} for row in force.get(quest_force_rows.ALTERNATIVES, ())
+                     if isinstance(row, dict))]
+    rule = force.get(quest_force_rows.OVER_MATCH)
+    if isinstance(rule, dict):
+        rows += [{**row, **{name: min(int(row.get(name, 0)), int(rule[name]))
+                            for name in quest_force_rows.OVER_MATCH_LOWERS if name in rule}}
+                 for row in list(rows)]
+    return rows
+
+
 @dataclass(frozen=True)
 class StrategyProfile:
     quest_id: int
@@ -196,6 +210,10 @@ def _profile(data: dict[str, Any]) -> StrategyProfile:
     if not quest_force_rows.valid_over_match(force):
         raise ValueError("over_match must give min_hp and min_expected_dps and the lowered counts "
                          "as non-negative numbers (quest_force_rows)")
+    if not quest_entry_supply.valid_budget(force, _entry_rows(force)):
+        raise ValueError("healing_budget must give floor and drinks as non-negative integers, and every "
+                         "row (force_alternatives, over_match) must ask at least floor + drinks "
+                         "heal_potions (quest_entry_supply)")
     if not quest_force_rows.valid_teleport_scrolls(force):
         raise ValueError("teleport_scrolls_without_absorbed must be a non-negative integer (quest_force_rows)")
     if quest_one_turn_kill.FIELD in force and not quest_one_turn_kill.valid(force[quest_one_turn_kill.FIELD]):
