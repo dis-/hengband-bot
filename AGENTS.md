@@ -38,6 +38,12 @@ Supporting rules:
   like full telepathy in the loadout comparison, never forced (owner
   2026-11-15 「深さに関係なく持っていく」; `equipment_utility`,
   `destruction_use.staff_carry_uses`).
+- A character held at Angband 50F+ whose dives keep 4 items or fewer with two or
+  more emergencies (escapes or emergency `*Destruction*`) five times in a row has
+  the Angband cap lowered 10 floors below its saved recall depth (no shallower
+  than 50F and the deepest reached minus 20F) until the recall depth is reset
+  there; it then lands there and descends by the stairs (`overextend_ceiling`,
+  supervisor 2026-11-29, n1-b life-423's one-floor 90F dives).
 - A spell may satisfy an ability requirement only when its success rate is at
   least 90 percent.
 - Weight is not an equipment comparison criterion.

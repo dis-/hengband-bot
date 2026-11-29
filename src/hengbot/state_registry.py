@@ -580,6 +580,9 @@ REGISTRY = (
       "How many dives of that streak were guardian-kit-insufficient bounces."),
     S("_target_empty_dives", "over_extension", LIFE,
       "consecutive over-extended dives of the target"),
+    # overextend_ceiling
+    S("_overextend_ceiling", "overextend_ceiling", LIFE,
+      "A held character's lowered Angband cap after HELD_DIVE_LIMIT over-extended dives (0 = none; supervisor 2026-11-29)."),
     # pingpong_guard
     S("_pingpong_guard", "pingpong_guard", FLOOR,
       "pingpong_guard: pingpong guard (no comment at its definition)", destruction=True),

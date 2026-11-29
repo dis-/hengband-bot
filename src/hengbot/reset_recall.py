@@ -15,7 +15,7 @@ is refused (consumable_policy ``carry_required``) and the Black Market's is boug
 """
 from __future__ import annotations
 
-from hengbot import angband_cap
+from hengbot import angband_cap, overextend_ceiling
 from hengbot.model import DUNGEON_ANGBAND, TVAL_SCROLL
 
 SV_SCROLL_RESET_RECALL = 53  # sv-definition/sv-scroll-types.h
@@ -30,15 +30,23 @@ def is_reset_recall(item) -> bool:
 def wanted(policy, snapshot) -> bool:
     """Angband's recall depth refused outside the expedition (angband_cap ``deep_recall_refused``),
     or saved more than one floor past the speed ceiling (supervisor 2026-11-27: a landing
-    angband_cap ``landing_gaps`` does not admit; the scroll sets it to the ceiling, ``key``)."""
+    angband_cap ``landing_gaps`` does not admit; the scroll sets it to the ceiling, ``key``), or
+    saved past the over-extension streak's lowered cap (overextend_ceiling, supervisor
+    2026-11-29: the scroll spares the climb to it)."""
     if angband_cap.deep_recall_refused(snapshot, DUNGEON_ANGBAND, policy):
         return True
     ceiling = angband_cap.cap(DUNGEON_ANGBAND, policy)
-    if ceiling is None or ceiling != getattr(policy, angband_cap.CEILING, None):
+    if ceiling is None:
+        return False
+    if ceiling == overextend_ceiling.ceiling(policy):
+        past = ceiling
+    elif ceiling == getattr(policy, angband_cap.CEILING, None):
+        past = ceiling + 1
+    else:
         return False
     depths = getattr(snapshot, "dungeon_recall_depths", None) or {}
     try:
-        return int(depths.get(DUNGEON_ANGBAND, 0) or 0) > ceiling + 1
+        return int(depths.get(DUNGEON_ANGBAND, 0) or 0) > past
     except (TypeError, ValueError):
         return False
 

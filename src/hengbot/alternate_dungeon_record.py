@@ -34,8 +34,12 @@ FIELDS = (
     # The lease of the switch (alternate_lease, owner 2026-11-11); absent from older records.
     "_alternate_lease",
     "_alternate_dives",
+    # A held character's lowered Angband cap (overextend_ceiling, 2026-11-29; 0 = none); absent
+    # from older records.
+    "_overextend_ceiling",
 )
-LEASE_FIELDS = ("_alternate_lease", "_alternate_dives")
+# The fields older records may lack (read as 0).
+LEASE_FIELDS = ("_alternate_lease", "_alternate_dives", "_overextend_ceiling")
 # The dive to the fallback floor's (dungeon, target depth) (dive_floor, owner 2026-11-15);
 # absent from older records.
 DIVE_FLOOR_FIELD = "_alternate_dive_floor"

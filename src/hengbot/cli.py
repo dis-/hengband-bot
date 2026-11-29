@@ -1652,6 +1652,10 @@ def _over_extension_state(policy) -> dict:
         "dive_loot": getattr(policy, "_dive_loot", 0),
         "dive_kept_loot": getattr(policy, "_dive_kept_loot", 0),
         "dive_emergencies": getattr(policy, "_dive_emergencies", 0),
+        # The dive's over-extension evidence (escapes and emergency *Destruction*, escape_count)
+        # and a held character's lowered Angband cap (overextend_ceiling).
+        "dive_overextend_total": getattr(policy, "_dive_escapes_total", 0),
+        "angband_overextend_ceiling": getattr(policy, "_overextend_ceiling", 0) or None,
         "last_return_trigger": getattr(policy, "_last_return_trigger", None),
     }
 
