@@ -343,6 +343,9 @@ REGISTRY = (
       "The floor above the unmet depth speed row of the board's permanent speed, or None (angband_cap: Angband's cap, supervisor 2026-11-27)."),
     S("_climb_recall_reset", "dive_floor", DECISION,
       "(dungeon, band shallowest, band deepest) of the held climb switch or None: the executor's reset-recall answer (owner 2026-11-22 「城は45Fまでにする」)."),
+    # t1_spell_range
+    S("_t1_spell_range_cells", "t1_spell_range", DECISION,
+      "This board's cells within the spell range of a T1 whose casts reach the HP, in the shared avoid set (n1-c life-226, coordinator 2026-11-30)."),
     # deep_fall_guard
     S("_deep_fall_guard", "deep_fall_guard", FLOOR,
       "The floor's trap detections (owner 2026-11-22): the pending use (turn, place), the failed uses per place, the places detected from."),
@@ -571,6 +574,8 @@ REGISTRY = (
       "monster_memory: disenchant avoid seen (no comment at its definition)", destruction=True),
     S("_kept_guardian_seen", "monster_memory", LIFE,
       "The floor's guardian a *Destruction* must not reach at its last shown cell while out of detection, read by the walk toward a use only (destruction_use._walk_spared_positions; n1-c life-222 2026-11-25, owner answer (b)-4)", destruction=True),
+    S("_deep_t1_seen", "monster_memory", LIFE,
+      "The 50F+ monsters T1 alone from contact at their last shown cell (monster_memory.DEEP_T1; t1_spell_range, n1-c life-226 2026-11-30)", destruction=True),
     S("_paralyser_left", "monster_memory", LIFE,
       "monster_memory: paralyser left (no comment at its definition)"),
     S("_sleeper_loot_block", "monster_memory", LIFE,
@@ -2566,6 +2571,11 @@ RESTART = {
     "_kept_guardian_seen": Restart(MAY_BE_LOST, "monster_memory",
                                    "a new process remembers the guardian from the next board "
                                    "that shows it"),
+    # monster_memory.DEEP_T1 (t1_spell_range): the deep T1s shown before a restart are lost.
+    "_deep_t1_seen": Restart(MAY_BE_LOST, "monster_memory",
+                             "a new process remembers them from the next board that shows them"),
+    "_t1_spell_range_cells": Restart(REBUILT, "t1_spell_range",
+                                     "rebuilt from the board and the memory every decision"),
     # policy_home._carry_town_visit_purchases_across_restart.
     "_town_visit_purchases": Restart(PERSISTED, "policy_home",
                                      "same town floor, same or later game turn"),

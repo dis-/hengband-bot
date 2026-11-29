@@ -15,7 +15,7 @@ from hengbot.item_reservation import (
 )
 from hengbot.town_work import town_work_decision
 from hengbot.town_pack_budget import explicit_pickup_cells_now, floor_step_fits, identify_staff_take_room, note_reserve_swap, permits
-from hengbot import town_visit_plan
+from hengbot import t1_spell_range, town_visit_plan
 from hengbot import cross_rules, deep_admission, deep_climb, deep_fall_guard, dive_floor, escape_count, fallback_depth_floor, fled_floor_stairs, material_threat, walk_vetoes
 from hengbot import ladder_above_emergency, ladder_combat, ladder_descent, ladder_emergency, ladder_floor_avoidance, ladder_global_map, ladder_idle, ladder_light, ladder_objectives, ladder_opening, ladder_plan_above_survival, ladder_plan_approved_quest, ladder_pre_combat, ladder_rest, ladder_safe_now, ladder_summoner_shots, warning_cell_record
 from hengbot.dungeon_ladder import PASS
@@ -8041,6 +8041,9 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         # Owner 2026-11-22: the known traps of a floor whose trap door would land on 50F+
         # unsanctioned are kept off by every walk (deep_fall_guard).
         deep_fall_guard.refresh_avoid(self, snapshot)
+        # Coordinator 2026-11-30 (n1-c life-226): no walk into the spell range of a T1 whose casts
+        # on the next monster turns reach the HP (t1_spell_range).
+        t1_spell_range.refresh_zone(self, snapshot)
         giveup_plan = self._choke_engagement_plan
         if (
             giveup_plan is not None
