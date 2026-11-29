@@ -50,6 +50,18 @@ stands on, is 50F or deeper):
   last resort, ``GIVE_UP_EVENT`` on stderr).
 
 Nothing refuses 50F+ without the rod (not decided: the owner was not asked).
+
+Every monster shown (supervisor 2026-11-29, owner 「危険なモンスターを事前に破壊で排除できなかったこと
+に問題があると思う。」): the same rule and wait hold while no all-monster detection landed on the
+floor visit within me_powers ``DEEP_REDETECT_WALK`` of the player (me_powers
+``all_monster_detection_due``: the rod's detect_all, a caster's detect-monsters spell; Detect Evil
+shows the EVIL kinds only).  n1-b life-423 arrived on Angband 90F with its absorbed rod charging, cast
+the Detect Evil staff in its place and explored; せっかくだから『コンバット越前』 (GOOD) was first known
+by telepathy at 16 cells.  The absorbed rod is cast by me_powers' "deep-monsters-undetected"
+trigger, a carried one zapped here; with neither ready the player rests up to the real recharge
+(``wait_deadline``) before the first step, as for the traps.  No shop sells an all-monster
+detection (the Scroll of Detect Invisible shows the invisible ones only, scroll-read-executor.cpp:281),
+so nothing is added to the town's supplies.
 """
 
 from __future__ import annotations
@@ -175,7 +187,8 @@ def _memory(policy, snapshot) -> dict:
 
 
 def observe(policy, snapshot) -> None:
-    """Every decision: settle the last zap (a failure counts at its place)."""
+    """Every decision: settle the last zap (a failure counts at its place; a zap that landed is an
+    all-monster detection there, ``landed_places``)."""
     memory = getattr(policy, MEMORY, None)
     if memory is None or memory.get("floor") != snapshot.floor_key or memory["pending"] is None:
         return
@@ -185,6 +198,21 @@ def observe(policy, snapshot) -> None:
     memory["pending"] = None
     if any(message in FAILED for message in snapshot.messages):
         memory["failed"][position] = memory["failed"].get(position, 0) + 1
+    else:
+        memory.setdefault("landed", []).append(position)
+
+
+def landed_places(policy, snapshot) -> tuple:
+    """Where a carried rod's zap landed on this floor visit."""
+    memory = getattr(policy, MEMORY, None)
+    if memory is None or memory.get("floor") != snapshot.floor_key:
+        return ()
+    return tuple(memory.get("landed", ()))
+
+
+def _monsters_undetected(policy, snapshot) -> bool:
+    from hengbot import me_powers  # import cycle
+    return me_powers.all_monster_detection_due(policy, snapshot, landed_places(policy, snapshot))
 
 
 def _deep_floor(snapshot) -> bool:
@@ -271,7 +299,9 @@ def key(policy, snapshot) -> str | None:
         return None
     if not me_powers.utility_device_permitted(policy, snapshot):
         return None
-    if not undetected_step(policy, snapshot):
+    traps = undetected_step(policy, snapshot)
+    monsters = _monsters_undetected(policy, snapshot)
+    if not traps and not monsters:
         return None
     memory = _memory(policy, snapshot)
     here = player.position
@@ -284,7 +314,11 @@ def key(policy, snapshot) -> str | None:
             memory["wait"], memory["given_up"] = None, False
             policy.last_reason = ZAP_REASON
             return zap
-    if _trap_detection_ready(policy, snapshot):
+    if monsters and eaten and me_capability.charges(policy, snapshot, "rod", SV_ROD_DETECTION) > 0:
+        # me_powers' "deep-monsters-undetected" casts it (safe-now layer), as the trap trigger.
+        memory["wait"], memory["given_up"] = None, False
+        return None
+    if not monsters and _trap_detection_ready(policy, snapshot):
         # Cast by me_powers' floor occasion (safe-now layer); declined there (its hostile rule,
         # its failures), it is not waited for either.
         memory["wait"], memory["given_up"] = None, False

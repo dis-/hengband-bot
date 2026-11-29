@@ -46,6 +46,8 @@ ALLOWED: dict[tuple[str, str], tuple[int, str]] = {
     ("explored_floor", "dead_end"): (1, "the deep floors' explored-floor study (its threshold)"),
     ("me_powers", "_deep_floor"): (1, "PLAN-50F section 4 / owner 2026-11-22 「50F以降は使わない」: "
                                       "the absorbed powers' deep rows"),
+    ("me_powers", "all_monster_detection_due"): (1, "supervisor 2026-11-29: the 50F+ all-monster "
+                                                    "detection (deep_detection_rod's depth), not the admission"),
     ("policy", "_read_key"): (1, "the deep teleport's record (cross_rules.DEEP_TELEPORT)"),
     ("policy_constants", "permitted_dive_depth"): (1, "the intent's clamp to the deepest floor "
                                                       "without the means (verdict's intent)"),

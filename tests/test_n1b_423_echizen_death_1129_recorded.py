@@ -40,8 +40,9 @@ import lzma
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest import mock
 
-from hengbot import action_count, threat_tiers
+from hengbot import action_count, deep_detection_rod, me_powers, threat_tiers
 from hengbot.model import parse_snapshot
 from hengbot.monrace_knowledge import load_monrace_knowledge
 from hengbot.policy import HengbotPolicy
@@ -50,6 +51,8 @@ from tests.support.recorded import EDIT, _policy
 FIXTURE = Path(__file__).with_name("fixtures") / "n1b-423-echizen-death-1129"
 ECHIZEN = 873
 FIRST, SENSED, FULL_HP, DEATH_BOARD = 8970549, 8970685, 8970688, 8970693
+# The arrival's Detect Evil cast and the first explore step after the new-floor casts.
+DETECT_EVIL_BOARD, EXPLORE_BOARD = 8970565, 8970576
 ROD_OF_DETECTION = "全感知"
 
 
@@ -119,17 +122,44 @@ class N1b423EchizenDeath1129RecordedTest(unittest.TestCase):
         echizen = [monster for monster in board.detected_monsters if monster.race_id == ECHIZEN]
         self.assertEqual(len(echizen), 1)
         self.assertFalse(echizen[0].asleep)
-        reading = threat_tiers.tiered(policy, board, echizen, contact=True)
+        # With the cap's action count (before action_count, 2026-11-29) the supply plan is past the
+        # projection's cost cap: tier None, skipped "cost", no bounds; cannot_win reads the exact
+        # free incoming.
+        with mock.patch.object(action_count, "p95_by_energy", return_value=0):
+            reading = threat_tiers.assess(policy, board, echizen, contact=True)
         self.assertEqual((reading.tier, reading.skipped, reading.free_incoming_bounds), (None, "cost", None))
         self.assertGreaterEqual(reading.free_incoming, board.player.hp)
         self.assertTrue(threat_tiers.cannot_win(reading, board.player.hp))
+        # With the p95 count it cannot be won against either.
+        self.assertTrue(threat_tiers.cannot_win(
+            threat_tiers.assess(policy, board, echizen, contact=True), board.player.hp))
         self.assertIn(ECHIZEN, [monster.race_id for monster in threat_tiers._sensed_strong(policy, board)[1]])
+
+
+    def test_no_step_before_every_monster_is_detected(self):
+        """Supervisor 2026-11-29: the arrival's Detect Evil (the absorbed rod charging) shows no GOOD
+        monster; the first step of the floor waits for the rod's real recharge (deep_detection_rod),
+        as live explored ('explore', '4')."""
+        policy, board, decided = self.replay(EXPLORE_BOARD)
+        self.assertEqual(decided[DETECT_EVIL_BOARD], ("me-power:new-floor:detect-evil", "mAp"))
+        self.assertEqual(self.live[EXPLORE_BOARD], ("explore", "4"))
+        self.assertTrue(me_powers.all_monster_detection_due(policy, board))
+        self.assertEqual(self.decide(policy, board),
+                         (deep_detection_rod.WAIT_REASON, f"R{deep_detection_rod.WAIT_PLAYER_TURNS}\r"))
+        # The rod ready (its list shows a use), me_powers casts it in place of the step.
+        policy._me_device_lists["rod"] = (board.turn, tuple(
+            {**row, "charging": 0} if row["name"] == ROD_OF_DETECTION else row
+            for row in policy._me_device_lists["rod"][1]))
+        reason, key = self.decide(policy, board)
+        self.assertIn("deep-monsters-undetected:detect-all", reason)
 
 
 class ActionCountTest(unittest.TestCase):
     def test_the_p95_count_of_the_game_energy_law(self):
-        # +60 (47 energy) against +14 (24): the cap says 2, the draws give 3 at p95.
-        self.assertEqual(HengbotPolicy._monster_actions(170, 124, 1), 2)
+        # +60 (47 energy) against +14 (24): the old cap (floor + 1) said 2, the draws give 3 at p95,
+        # and the one count reads it since 2026-11-29.
+        self.assertEqual(47 // 24 + 1, 2)
+        self.assertEqual(HengbotPolicy._monster_actions(170, 124, 1), 3)
         self.assertEqual(action_count.p95(HengbotPolicy, 170, 124), 3)
         # Equal speeds: the cap's 2 is the p95 too.
         self.assertEqual(action_count.p95(HengbotPolicy, 120, 120), 2)

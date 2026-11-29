@@ -7,9 +7,9 @@ Game (C:/hengband/src): every game turn a monster gains ``speed_to_energy(speed)
 with ``energy_use`` 100 (:376-378).  ``ENERGY_NEED()`` is ``randnor(100, 25)``
 (core/speed-table.h:6): an action costs a normal draw, not a flat 100.
 
-``policy._monster_actions(speed, player speed, 1)`` caps one player action's count at the energy
-ratio's floor plus one boundary-phase action, as if every action cost 100.  With the draws the count
-goes past that: せっかくだから『コンバット越前』 (speed +60, 47 energy a game turn) against n1-b life-423
+``policy._monster_actions`` capped one player action's count at the energy ratio's floor plus one
+boundary-phase action, as if every action cost 100, and reads this count since 2026-11-29 (the one
+count of a monster's actions; supervisor 2026-11-29).  With the draws the count goes past the cap: せっかくだから『コンバット越前』 (speed +60, 47 energy a game turn) against n1-b life-423
 (+14, 24) takes 2 actions by that cap, but 3 or more in 21% of the player's actions (0: 1%, 1: 25%,
 2: 52%, 3: 20%, 4: 2%; ``p95`` 3).  On 2026-11-29 16:56 three of its rockets of 250 (min(hp/4, 800)
 halved by the worn shard resistance, mspell-damage-calculator.cpp:81-83) landed between the player's
@@ -37,7 +37,7 @@ SEED = 0
 
 
 @lru_cache(maxsize=None)
-def _p95_by_energy(monster_energy: int, player_energy: int) -> int:
+def p95_by_energy(monster_energy: int, player_energy: int) -> int:
     draw = random.Random(SEED).gauss
     monster_need = draw(ENERGY_NEED_MEAN, ENERGY_NEED_SPREAD)
     player_need = draw(ENERGY_NEED_MEAN, ENERGY_NEED_SPREAD)
@@ -64,4 +64,4 @@ def _p95_by_energy(monster_energy: int, player_energy: int) -> int:
 
 def p95(policy, monster_speed: int, player_speed: int) -> int:
     """The p95 count of the monster's actions before the player's next action (module docstring)."""
-    return _p95_by_energy(policy._speed_energy(monster_speed), policy._speed_energy(player_speed))
+    return p95_by_energy(policy._speed_energy(monster_speed), policy._speed_energy(player_speed))

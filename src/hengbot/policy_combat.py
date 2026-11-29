@@ -2775,7 +2775,15 @@ class CombatMixin:
                     readable := self._escape_scroll(snapshot)) is not None
                     and readable.is_teleport_scroll)
                 and destruction_use.usable(self, snapshot, leaving=engagement))
-            if not blind_escape and not stunned_destruction and status_cure.treats(self, snapshot):
+            # Supervisor 2026-11-29 (owner 「危険なモンスターを事前に破壊で排除できなかったことに問題が
+            # あると思う。」): on the 即死 board a cut alone takes no cure before the escape -- it
+            # neither stops a read nor a cast, and the next action's p95 outruns its bleeding.
+            # n1-a life-545 (Angband 90F, 2026-11-28 22:51:45): HP 365 after a rocket of 500 from
+            # せっかくだから『コンバット越前』 (a deep gash), the 即死 sum 1000; Cure Critical Wounds was
+            # drunk, the next rocket killed it with Teleportation scrolls carried.
+            cut_alone = bool(instant_death and player.cut and not player.blind and not player.confused)
+            if (not blind_escape and not stunned_destruction and not cut_alone
+                    and status_cure.treats(self, snapshot)):
                 # Owner 2026-11-09 D: confused again right after a cure on the 即死 board, the
                 # Speed dose first and the HP recovery potion when HP is down (status_cure).
                 if (speed := status_cure.speed_first_key(

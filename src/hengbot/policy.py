@@ -1,6 +1,6 @@
 from __future__ import annotations
 from hengbot.home_full_relief import relief_of
-from hengbot import ability_sources, class_roles, home_take_admission, item_need
+from hengbot import ability_sources, action_count, class_roles, home_take_admission, item_need
 from hengbot import equipment_target, food_supply, quest_entry_supply, quest_value
 from hengbot import angband_finale, haste_sustain, me_deep_launcher
 from hengbot import anti_magic_watch, strategy_profile
@@ -15602,7 +15602,17 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         # that physical cap over the prediction window prevents the phase
         # margin from inventing a third action for a 1.5x-speed monster.
         per_turn_cap = monster_energy // player_energy + 1
-        return max(1, min(ratio_actions + 1, turns * per_turn_cap))
+        # The cap above treats every action as 100 energy; the game draws each from randnor(100, 25)
+        # (core/speed-table.h:6), so a faster monster takes more actions in a share of the player's
+        # (action_count: +60 against +14 takes 3 in 21%, the cap's 2).  Supervisor 2026-11-29: the
+        # one count reads the p95 of that law (n1-b life-423's death to three rockets of
+        # せっかくだから『コンバット越前』 between two player actions).
+        # A monster no faster than the player keeps the cap (supervisor 2026-11-29 「a faster
+        # monster's actions」: a slower one's second action at p95 would raise every even fight).
+        per_turn = (action_count.p95_by_energy(monster_energy, player_energy)
+                    if monster_energy > player_energy else 0)
+        counted = max(1, min(ratio_actions + 1, turns * max(per_turn_cap, per_turn)))
+        return max(counted, per_turn) if turns == 1 else counted
 
     def _summoner_cover_in_one_step(
         self, snapshot: Snapshot, summoners: Iterable[MonsterState] = ()

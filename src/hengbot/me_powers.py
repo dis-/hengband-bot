@@ -247,7 +247,8 @@ POWERS = (
           preferred=(("rod", SV_ROD_DETECTION),)),
     Power("rod", SV_ROD_DETECTION, devices()[(TVAL_ROD, SV_ROD_DETECTION)].names,
           "detect-all", DETECT_RAD, 10, ("hunt-target-unseen", "quest-remaining-unseen",
-                                         "deep-undetected-step"), powerful="when-safe"),
+                                         "deep-undetected-step", "deep-monsters-undetected"),
+          powerful="when-safe"),
     # Owner 2026-11-22 「害の無い敵の横でも唱える」 (as the mapping's 「脅威でなければ感知する」).
     Power("staff", SV_STAFF_DETECT_TRAP, POWER_NAMES[SV_STAFF_DETECT_TRAP],
           "detect-traps", DETECT_RAD, 20, ("new-floor", "left-detected-trap-area", "trap-cell-unsettled",
@@ -836,6 +837,44 @@ def _deep_explore_redetect(ctx, power):
     return ctx.distance(latest.position) >= DEEP_REDETECT_WALK
 
 
+# The effects whose cast shows every monster kind (spells-detection.cpp detect_all :622-647 runs
+# detect_monsters_invis and detect_monsters_normal; detect_monsters_normal :353 shows every visible
+# kind): not Detect Evil (detect_monsters_evil :443, the EVIL flag only).
+ALL_MONSTER_DETECTIONS = frozenset({"detect-all", "detect-monsters"})
+
+
+def all_monster_detection_due(policy, snapshot, landed=()) -> bool:
+    """On 50F+ (not while Recall counts down): no all-monster detection (``ALL_MONSTER_DETECTIONS``,
+    an absorbed power or a caster's spell of this floor memory, or one of ``landed``: the positions
+    of other landed ones, deep_detection_rod's carried rod) landed on this floor visit within
+    ``DEEP_REDETECT_WALK`` of the player.
+
+    Supervisor 2026-11-29 (owner 「危険なモンスターを事前に破壊で排除できなかったことに問題があると
+    思う。」): n1-b life-423 arrived on Angband 90F with its absorbed Rod of Detection charging; the
+    new-floor detection fell back to Detect Evil, which does not show せっかくだから『コンバット越前』
+    (GOOD, L85, +60, born awake); it was first known by telepathy at 16 cells, one board before its
+    rockets.  Of the 63 races native to 80F+ (MonraceDefinitions.jsonc), 57 read T1 from contact
+    on that board and 15 of them are not EVIL (9 GOOD; 3 of the 15 have no mind for telepathy)."""
+    if (snapshot.in_town or snapshot.dungeon_level < DEEP_FLOOR_DEPTH
+            or snapshot.player.recalling):
+        return False
+    here = snapshot.player.position
+    memory = getattr(policy, MEMORY, None)
+    uses = memory.uses if memory is not None and memory.floor == snapshot.floor_key else ()
+    places = [use.position for use in uses if _used_row(use.used).effect in ALL_MONSTER_DETECTIONS]
+    places.extend(landed)
+    return not any(game_distance(place, here) < DEEP_REDETECT_WALK for place in places)
+
+
+def _deep_monsters_undetected(ctx, power):
+    """``all_monster_detection_due`` on this board: the rod row's cast in place of the Detect Evil
+    fallback's (deep_detection_rod waits for the rod's recharge when it has no use)."""
+    from hengbot import deep_detection_rod  # import cycle
+
+    return all_monster_detection_due(ctx.policy, ctx.snapshot,
+                                     deep_detection_rod.landed_places(ctx.policy, ctx.snapshot))
+
+
 def _deep_undetected_step(ctx, power):
     """Owner 2026-11-26 「50F以降は全感知のロッドを持つ」 (deep_detection_rod): on 50F+, a walkable
     neighbour not trap-detected yet (the board's ``unsafe_rows``): the arrival and every step out
@@ -890,6 +929,8 @@ TRIGGERS = {trigger.name: trigger for trigger in (
     Trigger("quest-remaining-unseen", frozenset({QUEST_REMAINING}), _quest_remaining_unseen),
     Trigger("deep-explore-redetect", frozenset({FLOOR}), _deep_explore_redetect),
     Trigger("deep-undetected-step", frozenset({FLOOR}), _deep_undetected_step, takes_fallback=False),
+    Trigger("deep-monsters-undetected", frozenset({FLOOR}), _deep_monsters_undetected,
+            takes_fallback=False),
     Trigger("fight-unhasted", frozenset({FIGHT}), _fight_unhasted),
     Trigger("deep-arrival-unhasted", frozenset({FLOOR}), _deep_arrival_unhasted),
     # Owner 2026-11-05 named 周辺感知: its Door/Stairs fallback does not map.
