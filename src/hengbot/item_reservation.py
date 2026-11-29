@@ -575,7 +575,7 @@ def store_item_key(policy, snapshot, kind, item, owner, *, quantity, address=Non
     """
     if kind == "buy" and not (
             survival_food_fits(snapshot, item, quantity) if owner == "survival"
-            else purchase_fits(snapshot, item, quantity)):
+            else purchase_fits(snapshot, item, quantity, policy=policy)):
         return None
     if kind == "withdraw" and not home_take_fits(snapshot, item, quantity, policy=policy):
         return None

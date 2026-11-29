@@ -26779,5 +26779,16 @@
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
+  },
+  "policy_home.py:HomeMixin._keep_home_takes_within_pack_budget.refused": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Pure predicate: whether the town pack budget (town_pack_budget.home_take_fits; an Identify staff below IDENTIFY_CHARGE_FLOOR asks identify_floor_reserve_use, which reads _identify_staff_adequate) refuses one bound Home take; no key, no offer.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
   }
 }

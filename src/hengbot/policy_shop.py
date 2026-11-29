@@ -1,7 +1,7 @@
 from __future__ import annotations
 from hengbot.class_roles import plays_as_warrior
 from hengbot.home_full_relief import relief_of
-from hengbot.town_pack_budget import incoming_slots, purchase_fits, room_assumed, survival_food_fits
+from hengbot.town_pack_budget import identify_staff_take_room, incoming_slots, purchase_fits, room_assumed, survival_food_fits
 from hengbot.item_identity import display_signature, sale_identity, sale_identity_of_signature
 from hengbot.item_identity import same_memory
 from hengbot import angband_finale, food_supply
@@ -29,7 +29,7 @@ from hengbot.town_arbiter import ClaimOwner, claims
 from hengbot.town_hold import open_execution_delegation as town_open_execution_delegation
 from hengbot.policy_constants import AMMO_CARRY_TARGET, FUNDRAISING_START_GOLD, QUAFF_KEY, TORCH_THROW_MAX_DEPTH, TOWN_IDS_WITH_HOME, ZUL_TOWN_ID, MANA_FOOD_DEVICE_TARGET, BUY_KEY, BUY_CONFIRM_SUFFIX, FOOD_MIN_SVAL, FOOD_TYPE_RATION, FOOD_TYPE_MANA, FUNDRAISING_GOLD_TARGET, IDENTIFY_PURCHASE_MAX, LEAVE_STORE_KEY, DIGGER_WIELD_LIMIT, PACK_CAPACITY, HOME_BATCH_RESERVED_SLOTS, SELL_KEY, SELL_ATTEMPT_LIMIT, STORE_RESTOCK_WAIT_TURNS, STORE_RESTOCK_REASON_NAMES, STORE_RESTOCK_REST_GAME_TURNS, STORE_ACCEPTED_TVALS, STORE_STUCK_LIMIT, TORCH_THROW_TARGET, TOWN_TRAVEL_STORE_SYMBOLS, CROSS_TOWN_SHOPPING_RESERVE, SHOP_APPROACH_STUCK_LIMIT, TOWN_TELEPORT_COST, WAIT_KEY
 from hengbot.policy_types import StoreVisitPhase, TownNeed, CrossTownShoppingExpedition, ProcurementHomeGate
-from hengbot.policy_constants import MIN_FREE_PACK_SLOTS, TOWN_CYCLE_BREAK_LIMIT
+from hengbot.policy_constants import TOWN_CYCLE_BREAK_LIMIT
 from hengbot.policy_constants import STAFF_IDENTIFY_MIN_CHARGES
 from hengbot.model import PLAYER_CLASS_WARRIOR, STORE_ALCHEMIST, STORE_ARMOURY, STORE_BLACK, STORE_GENERAL, STORE_HOME, STORE_MAGIC, STORE_TEMPLE, STORE_WEAPON, SV_LITE_TORCH, SV_POTION_RESISTANCE, SV_POTION_SPEED, SV_POTION_CURE_CRITICAL, SV_POTION_HEALING, RESTORE_POTION_SVAL_BY_STAT, SV_ROD_LITE, SV_SCROLL_IDENTIFY, SV_SCROLL_STAR_IDENTIFY, SV_SCROLL_REMOVE_CURSE, SV_SCROLL_STAR_REMOVE_CURSE, SV_SCROLL_ENCHANT_WEAPON_TO_HIT, SV_SCROLL_ENCHANT_WEAPON_TO_DAM, SV_STAFF_IDENTIFY, SV_WAND_STONE_TO_MUD, SV_HAFTED_WIZSTAFF, TVAL_FOOD, TVAL_LITE, TVAL_POTION, TVAL_ROD, TVAL_SCROLL, TVAL_STAFF, TVAL_WAND, TVAL_HAFTED, TVAL_SHOT, TVAL_ARROW, TVAL_BOLT, TVAL_BOW, TVAL_DIGGING, TVAL_POLEARM, TVAL_SWORD, TVAL_BOOTS, TVAL_GLOVES, TVAL_HELM, TVAL_CROWN, TVAL_SHIELD, TVAL_CLOAK, TVAL_SOFT_ARMOR, TVAL_HARD_ARMOR, TVAL_DRAG_ARMOR, InventoryItem, MonsterState, Position, Snapshot, StoreItem
 from hengbot.town_arbiter import _new_town_turn_arbiter
@@ -2782,7 +2782,7 @@ class ShopMixin(InStoreMixin):
             return True
         quantity = min(item.count, max(1, self._purchase_quantity(snapshot, item)))
         slots = incoming_slots(snapshot, item, quantity)
-        return purchase_fits(snapshot, item, quantity) and (
+        return purchase_fits(snapshot, item, quantity, policy=self) and (
             len(snapshot.inventory) < PACK_CAPACITY or slots == 0)
 
     @staticmethod
@@ -5577,11 +5577,12 @@ class ShopMixin(InStoreMixin):
                         snapshot, item.charges
                     )
                 ]
-            if (
-                stored_identify
-                and PACK_CAPACITY - len(snapshot.inventory)
-                > max(HOME_BATCH_RESERVED_SLOTS, MIN_FREE_PACK_SLOTS)
-            ):
+            # The pack's room for the take (town_pack_budget ``identify_staff_take_room``).
+            stored_identify = [
+                item for item in stored_identify
+                if identify_staff_take_room(self, snapshot, item)
+            ]
+            if stored_identify:
                 if not identify_ready:
                     candidate = max(
                         stored_identify,
