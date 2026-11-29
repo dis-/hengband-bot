@@ -174,7 +174,33 @@ def missing_abilities(policy: Any, snapshot, required: Iterable[str], *,
                 if ability not in missing and not worn_outside_rings(snapshot, ability)}
     if sources == WORN_ONLY or not missing:
         return missing
-    return missing - target_abilities(policy, snapshot)
+    return missing - target_abilities(policy, snapshot) - lent_hands_abilities(policy, snapshot)
+
+
+def lent_hands_abilities(policy: Any, snapshot) -> frozenset[str]:
+    """In town, while the combat hands are lent to the mining digger (mining_loadout
+    ``hands_lent``): the object abilities of the carried pieces the lending returns them to
+    (slot_lending ``return_item``) -- an ordinary departure asks for the weapon and wears them
+    before it leaves (mining_loadout ``departure_asks_weapon``), so the destination gates read
+    them as the target's pieces are read.
+
+    n1-a life-546 (2026-11-29 18:28-18:30): a supply stock-out's one-run mining set came back
+    to town with ドワーフのショベル in the main hand and ★シミター『ソウルソード』 {r獄;視} in the pack;
+    the hands stayed lent, the visit's swap waited on pack-space-required:1, the gates read the
+    shovel (resist_neth and see_invisible missing at the Castle's 42F), no landing was safe,
+    and the town stood on town:blocked:depth-gate until the loop guard."""
+    if not getattr(snapshot, "in_town", False):
+        return frozenset()
+    from hengbot import mining_loadout, slot_lending  # import cycle (they read the policy)
+
+    if not mining_loadout.hands_lent(policy, snapshot):
+        return frozenset()
+    flags = set()
+    for slot in slot_lending.HANDS:
+        item = slot_lending.return_item(policy, snapshot, slot)
+        if item is not None:
+            flags |= set(getattr(item, "known_flags", ()) or ())
+    return frozenset(ability for ability, flag in object_ability_flags().items() if flag in flags)
 
 
 def gives_row(ability: str, item) -> bool:
