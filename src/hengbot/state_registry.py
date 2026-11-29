@@ -353,6 +353,9 @@ REGISTRY = (
     # destruction_loot
     S("_destruction_loot_memory", "destruction_loot", FLOOR,
       "the clean place or the pile walked to, the fetch withheld by a hostile in view or a worse floor, the walk's first board (awake hostiles shown, haste: the danger bound), the scene's decisions and the piles tried before a use"),
+    # kill_drops
+    S("_kill_drops_memory", "kill_drops", FLOOR,
+      "the floor's kill drops: the piles that appeared beside a hostile a kill line named within ATTRIBUTION_TURNS, the board before's hostiles and piles they are read against (supervisor 2026-11-29)."),
     # drop_hunt
     S("_drop_hunt_memory", "drop_hunt", FLOOR,
       "the floor visit's hunt targets: the ones read a target, the ones dropped after failing a test while shown, and the decisions a use of *Destruction* was held for one (HOLD_DECISIONS_MAX; supervisor 2026-11-28)."),
@@ -2524,6 +2527,9 @@ RESTART = {
     "_drop_hunt_memory": Restart(MAY_BE_LOST, "drop_hunt",
                                  "a new process reads the targets again from the board; a dropped "
                                  "one may be hunted again and the hold bound starts afresh"),
+    "_kill_drops_memory": Restart(MAY_BE_LOST, "kill_drops",
+                                  "lost: the drops of the kills before the restart are not "
+                                  "told apart again (the ordinary loot walk still takes them)"),
     "_hunt_walk_memory": Restart(MAY_BE_LOST, "hunt_items",
                                  "a new process walks to the piles again within a fresh "
                                  "WALK_DECISIONS_MAX"),

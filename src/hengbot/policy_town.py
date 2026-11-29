@@ -8949,7 +8949,8 @@ class TownMixin:
         # reach (hunt_items ``walk_key``; replaces the 2026-11-17 Q3 order for them only).
         collecting = hunt_items.walk_key(
             self, snapshot, hostiles,
-            max_path_distance=recall_wait_reach.max_path_distance(self, snapshot))
+            max_path_distance=recall_wait_reach.max_path_distance(self, snapshot),
+            kill_drops_too=False)
         if collecting is None:
             collecting = self._normal_loot_key(
                 snapshot,
