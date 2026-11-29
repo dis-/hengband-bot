@@ -551,5 +551,8 @@
   },
   "policy_quest.py:_quest_entry_step_admitted": {
     "self._quest_equipment_entry_allowed(snapshot, quest_id) @ ": 1
+  },
+  "town_terminal.py:_quest_reward_first_key": {
+    "policy._fixed_quest_key(board, policy._physical_hostiles(board)) @ ": 1
   }
 }

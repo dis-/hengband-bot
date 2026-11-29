@@ -12166,6 +12166,18 @@
     "evidence": "On a latched target-quest floor whose exit lock holds, once per 20-action breeder stalemate (owner 2026-11-02 「テレポートで距離を取り、増殖モンスターの近くを避けて続行」): read a Scroll of Teleportation (restarting the engagement window), else None; called by _breeder_breakthrough_key after its recall branch; no independent progress.",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "town_terminal.py:_quest_reward_first_key": {
+    "classification": "producer",
+    "rows": [
+      "quest-service",
+      "store-approach"
+    ],
+    "context": "Town only: the town end under the town-map quest reward's hold (town_quest_reward.holds_town).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow",
+    "evidence": "Delegates to the fixed-quest owner (_fixed_quest_key: the report at the building, the reward pickup); with no key it closes the held terminal for the visit and returns None (n1-b life-424 2026-11-29); no independent progress."
+  },
   "town_terminal.py:town_end_key": {
     "classification": "producer",
     "rows": [

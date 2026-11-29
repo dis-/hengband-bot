@@ -910,12 +910,6 @@
       "note": "no owner can satisfy the remaining departure conjunct",
       "debt": "a departure condition with no way to buy or find it stops instead of departing without it"
     },
-    "town_terminal:town_end_key: town:blocked:quest-reward-first": {
-      "kind": "requirement",
-      "halts": "final",
-      "note": "unsure: a quest reward holds the town and no owner can take it",
-      "debt": "unsure; a reward nobody can take should be left, not stop the visit"
-    },
     "town_visit_plan:stage_deadline_stop: town:blocked:stage-deadline:*": {
       "kind": "mechanism",
       "halts": "final",

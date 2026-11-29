@@ -20682,6 +20682,14 @@
     ],
     "delegation": "no independent success"
   },
+  "town_terminal.py:_quest_reward_first_key": {
+    "classification": "producer",
+    "rows": [
+      "quest-service",
+      "store-approach"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "town_terminal.py:commit_refusal": {
     "classification": "data",
     "rows": [
