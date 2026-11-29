@@ -7,8 +7,9 @@ zero-cost operation may repair an already over-budget pack.
 from contextlib import contextmanager
 from contextvars import ContextVar
 
-from hengbot.policy_constants import MIN_TERMINAL_FREE_PACK_SLOTS, PACK_CAPACITY
-from hengbot.model import Position, STORE_HOME, SV_SCROLL_REMOVE_CURSE, SV_SCROLL_STAR_REMOVE_CURSE, TVAL_CAPTURE, TVAL_GOLD, TVAL_ROD, TVAL_WAND, TVAL_FOOD, TVAL_POTION, TVAL_SCROLL
+from hengbot.policy_constants import (HOME_BATCH_RESERVED_SLOTS, MIN_FREE_PACK_SLOTS,
+                                     MIN_TERMINAL_FREE_PACK_SLOTS, PACK_CAPACITY)
+from hengbot.model import Position, STORE_HOME, SV_SCROLL_REMOVE_CURSE, SV_SCROLL_STAR_REMOVE_CURSE, SV_STAFF_IDENTIFY, TVAL_CAPTURE, TVAL_GOLD, TVAL_ROD, TVAL_STAFF, TVAL_WAND, TVAL_FOOD, TVAL_POTION, TVAL_SCROLL
 
 
 _ROOM_ASSUMED = ContextVar("town_pack_room_assumed", default=False)
@@ -113,7 +114,8 @@ def home_take_fits(snapshot, item, quantity: int, *, policy) -> bool:
     if item_fate.relief_round_trip(policy, item):
         return round_trip_fits(snapshot, item, quantity)
     return permits(snapshot, incoming_slots(snapshot, item, quantity),
-                   reserve_used=max(int(used_at_once(item)), reserve_swap_slot(item)))
+                   reserve_used=max(int(used_at_once(item)), reserve_swap_slot(item),
+                                    identify_floor_reserve_use(policy, snapshot, item)))
 
 
 def round_trip_fits(snapshot, item, quantity: int) -> bool:
@@ -145,9 +147,46 @@ def survival_food_fits(snapshot, item, quantity: int) -> bool:
                    reserve_used=MIN_TERMINAL_FREE_PACK_SLOTS)
 
 
-# The reserve slots a food purchase below one trip's food may fill: all but the one the forced
-# departure's minimum keeps (free_pack_slots_ready, policy_town ``_departure_minimum``).
-BELOW_TRIP_FOOD_RESERVE_USE = MIN_TERMINAL_FREE_PACK_SLOTS - 1
+# The reserve slots a take or purchase that answers a leaf of the forced departure's minimum below
+# its adequacy may fill: all but the one the minimum keeps (free_pack_slots_ready, policy_town
+# ``_departure_minimum``).  Food below one trip's food and an Identify staff below
+# IDENTIFY_CHARGE_FLOOR use it.
+MINIMUM_LEAF_RESERVE_USE = MIN_TERMINAL_FREE_PACK_SLOTS - 1
+BELOW_TRIP_FOOD_RESERVE_USE = MINIMUM_LEAF_RESERVE_USE
+
+
+def identify_floor_reserve_use(policy, snapshot, item) -> int:
+    """The reserve slots a take or purchase of the Identify staff ``item`` may fill.
+
+    Below IDENTIFY_CHARGE_FLOOR the staff is a leaf of the forced departure's minimum
+    (departure_leaf_classes ``TOP_UP``: ``_identify_staff_adequate``), the dive's own need like
+    food below one trip: it may fill MINIMUM_LEAF_RESERVE_USE.  At or above the floor (the top-up
+    to STAFF_IDENTIFY_MIN_CHARGES) it fills none.  n1-a life-546 (2026-11-30 01:01, Amberite
+    rogue CL43): no staff carried, 19 of 23 slots used; the Magic shop's staves (740 and 632 gold,
+    13323 gold carried) were refused as a new stack against the four-slot reserve, Home's (21, 10,
+    7 and 4 charges) asked six free slots, and the visit stopped
+    town:blocked:survival:identify_staff_ready.
+    """
+    if (policy is None or getattr(item, "tval", None) != TVAL_STAFF
+            or item.sval != SV_STAFF_IDENTIFY or not item.charges):
+        return 0
+    if policy._identify_staff_adequate(snapshot, cache_fixed_quest_head=False):
+        return 0
+    return MINIMUM_LEAF_RESERVE_USE
+
+
+def identify_staff_take_room(policy, snapshot, item) -> bool:
+    """Whether the pack has room to take the Home Identify staff ``item`` (one staff).
+
+    The one answer for the Home staff's filers (policy ``_home_store_key``'s queue and terminal,
+    policy_shop's Home page withdrawal).  A staff below the floor asks the take's own admission
+    (``home_take_fits`` with ``identify_floor_reserve_use``); a top-up or a surplus staff keeps
+    the Home batch reserve (HOME_BATCH_RESERVED_SLOTS, MIN_FREE_PACK_SLOTS).
+    """
+    if identify_floor_reserve_use(policy, snapshot, item):
+        return home_take_fits(snapshot, item, 1, policy=policy)
+    return (PACK_CAPACITY - len(snapshot.inventory)
+            > max(HOME_BATCH_RESERVED_SLOTS, MIN_FREE_PACK_SLOTS))
 
 
 def purchase_reserve_use(snapshot, item) -> int:
@@ -165,10 +204,12 @@ def purchase_reserve_use(snapshot, item) -> int:
     return BELOW_TRIP_FOOD_RESERVE_USE
 
 
-def purchase_fits(snapshot, item, quantity: int) -> bool:
-    """The pack admission of a store purchase: the reserve, less ``purchase_reserve_use``."""
+def purchase_fits(snapshot, item, quantity: int, *, policy=None) -> bool:
+    """The pack admission of a store purchase: the reserve, less ``purchase_reserve_use`` (or,
+    with ``policy``, ``identify_floor_reserve_use``)."""
     return permits(snapshot, incoming_slots(snapshot, item, quantity),
-                   reserve_used=purchase_reserve_use(snapshot, item))
+                   reserve_used=max(purchase_reserve_use(snapshot, item),
+                                    identify_floor_reserve_use(policy, snapshot, item)))
 
 
 def below_floor(snapshot) -> bool:
