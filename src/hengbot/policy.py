@@ -2817,6 +2817,8 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         tunnel_feasibility.observe(self, snapshot)
         # Two owners stepping opposite ways in turn (owner 2026-11-13 「1と2だけ」, part 2).
         pingpong_guard.observe(self, snapshot)
+        # The Home's entries at one gold, pack and listing settle it for the visit (policy_shop).
+        self._note_home_entry(snapshot)
         # The town visit's worn gear per slot: re-wears and a slot's A, B, A (equipment_visit_journal,
         # owner 2026-11-22 「決まりは足さず、着け直しを記録。往復が起きたら停止して直す。」).
         equipment_visit_journal.observe(self, snapshot)
