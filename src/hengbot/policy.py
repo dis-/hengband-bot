@@ -493,6 +493,7 @@ from hengbot.policy_fundraising import (
 from hengbot.policy_supply import SupplyMixin
 from hengbot.policy_helpers import PolicyHelpersMixin
 from hengbot.quest_entry_requirements import force_reference_ac
+from hengbot import quest_absorbed_attack
 from hengbot.quest_knowledge import (
     QUEST_FLAG_ONCE,
     QUEST_FLAG_SILENT,
@@ -13853,9 +13854,11 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         # 評価して」: the floors are per 10 game turns at the speed the force fights at
         # (quest_force_rows.row_damage).
         melee_dps = quest_force_rows.row_damage(self, snapshot, force, force, per_action)
-        dps = quest_force_rows.row_damage(
-            self, snapshot, force, force,
-            max(per_action, torch_throw_output(force, snapshot.player.class_id)))
+        # A profile's absorbed_attack row (QUEST_34, owner 2026-11-29 「魔道具術師は開始直後に
+        # マジックミサイルを取り込むだけでQ34をクリアできる」): the absorbed attack meets the floor too.
+        offence = max(per_action, torch_throw_output(force, snapshot.player.class_id),
+                      quest_absorbed_attack.per_action(self, snapshot, force))
+        dps = quest_force_rows.row_damage(self, snapshot, force, force, offence)
         carry_status = self._quest_carry_status(snapshot, force)
         # Owner 2026-11-19 「魔道具術師でテレパシーがあるなら盲目でも戦闘に支障はない。また、恐怖攻撃は
         # ヒーローの薬で対処する決まりが既にある。」: fear is the heroism carry, blindness a Magic-Eater's
@@ -13877,7 +13880,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         details = {
             "reference_ac": reference_ac,
             "dps": {"measured": dps, "required": acceptance_dps_floor(force, snapshot.player.class_id),
-                    "per_action": max(per_action, torch_throw_output(force, snapshot.player.class_id))},
+                    "per_action": offence},
             "hp": {"measured": max_hp, "required": acceptance_hp_floor(force, snapshot.player.class_id)},
             "carries": carry_status,
             "speed_potions": {"measured": speed_count, "required": speed_required},
