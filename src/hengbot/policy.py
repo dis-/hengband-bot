@@ -1,7 +1,7 @@
 from __future__ import annotations
 from hengbot.home_full_relief import relief_of
 from hengbot import ability_sources, class_roles, home_take_admission, item_need
-from hengbot import equipment_target, food_supply, quest_value
+from hengbot import equipment_target, food_supply, quest_entry_supply, quest_value
 from hengbot import angband_finale, haste_sustain, me_deep_launcher
 from hengbot import anti_magic_watch, strategy_profile
 from hengbot import approach_answer, fundraising_route, return_start
@@ -8774,7 +8774,10 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         )
 
     def _strategy_heal_potion_count(self, snapshot: Snapshot, force: dict) -> int:
-        """Carried potions counted as ``force``'s ``heal_potions``."""
+        """Carried potions counted as ``force``'s ``heal_potions`` (quest_strategies
+        ``heal_potion_svals``: a healing budget's are the in-quest leave's own count)."""
+        if quest_entry_supply.BUDGET in force:
+            return quest_entry_supply.budget_count(self, snapshot)
         return self._exact_potion_count(snapshot, heal_potion_sval(force))
 
 

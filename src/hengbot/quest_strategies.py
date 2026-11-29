@@ -60,9 +60,24 @@ def heal_potion_sval(force: dict[str, Any]) -> int:
     return HEAL_POTION_KIND_SVALS[force.get("heal_potion_kind", "healing")]
 
 
+def heal_potion_svals(force: dict[str, Any]) -> frozenset[int]:
+    """The potion svals that count toward ``force``'s ``heal_potions``.
+
+    A force with a healing budget (quest_entry_supply ``BUDGET``, QUEST_25) counts its Healing
+    kind and every stronger one (*Healing*, Life: policy_constants ``HEAL_POTION_SVALS``), the set
+    the in-quest leave counts (quest_plan_base ``healing_potion_count``; 2026-11-29, n1-b life-423
+    kept three *Healing* in the Home, counted by the leave and not by the entry).  Every other
+    force counts its one kind."""
+    sval = heal_potion_sval(force)
+    if quest_entry_supply.BUDGET in force and sval == SV_POTION_HEALING:
+        from hengbot.policy_constants import HEAL_POTION_SVALS  # import cycle at load
+        return HEAL_POTION_SVALS
+    return frozenset({sval})
+
+
 def is_heal_potion_for(item: Any, force: dict[str, Any]) -> bool:
-    """Whether ``item`` (pack or shelf) is ``force``'s heal_potions kind."""
-    return item.tval == TVAL_POTION and item.sval == heal_potion_sval(force)
+    """Whether ``item`` (pack or shelf) is of ``force``'s heal_potions kinds."""
+    return item.tval == TVAL_POTION and item.sval in heal_potion_svals(force)
 
 
 # The carries a strategy may lower when the full kit cannot be afforded:

@@ -40,12 +40,14 @@ import copy
 import dataclasses
 import json
 import lzma
+import string
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from hengbot import quest25_battle as battle, quest_entry_supply, quest_force_rows
-from hengbot.model import SV_POTION_HEALING, STORE_BLACK, TVAL_POTION, parse_snapshot
+from hengbot.cli import _consume_response_sequence
+from hengbot.model import SV_POTION_HEALING, SV_POTION_STAR_HEALING, TVAL_POTION, parse_snapshot
 from hengbot.quest_strategies import load_quest_strategies
 from support.town_arrival_fixture import load
 
@@ -53,6 +55,10 @@ FIXTURE = Path(__file__).with_name("fixtures") / "n1b-423-q25-heal-budget-1129"
 STRATEGIES = load_quest_strategies(Path(__file__).resolve().parents[1] / "strategy" / "quests")
 RESTOCK = json.loads(lzma.decompress((FIXTURE / "restock.json.xz").read_bytes()))
 REQUEST_ROW = 35
+HOME_ROW = 2        # the Home page (row 1 '1' entered the Home)
+WALK_ROW = 10       # from here the constructed boards decide the recorded walk to the quest building
+JOURNAL = [json.loads(line) for line in lzma.decompress(
+    (FIXTURE / "journal.jsonl.xz").read_bytes()).decode("utf-8").splitlines()]
 RESTOCK_REASON = "quest25:restock-recall"
 FLOOR = (0, 48, 25)
 _RECORD = {"version": 1, "floor": list(FLOOR), "turn": RESTOCK["boards"][0]["turn"], "board": None,
@@ -66,6 +72,46 @@ def _pre_fix() -> dict:
     force = {k: v for k, v in profile.required_force.items() if k != quest_entry_supply.BUDGET}
     force[quest_force_rows.OVER_MATCH] = {"min_hp": 700, "min_expected_dps": 400, "heal_potions": 2}
     return {**STRATEGIES, 25: dataclasses.replace(profile, required_force=force)}
+
+
+def _home_knowledge() -> list[dict]:
+    """The Home list row 1 was answered with (row 0's '~9' scan)."""
+    lines = JOURNAL[1]["inputs"]
+    lines = json.loads(lines) if isinstance(lines, str) else lines
+    return [row for row in map(json.loads, lines) if row.get("type") == "knowledge"][:1]
+
+
+def _home_star_healing() -> dict:
+    return next(item for item in _home_knowledge()[0]["knowledge"]["items"]
+                if item["tval"] == TVAL_POTION and item["sval"] == SV_POTION_STAR_HEALING)
+
+
+def _with_pack_item(raw: dict, stored: dict) -> dict:
+    """DECLARED CONSTRUCTED: ``raw`` with the Home stack ``stored`` in the pack after its Healing."""
+    raw = copy.deepcopy(raw)
+    pack = raw["inventory"]
+    item = {name: copy.deepcopy(stored.get(name, pack[0].get(name))) for name in pack[0]}
+    at = next(index for index, held in enumerate(pack)
+              if held["tval"] == TVAL_POTION and held["sval"] == SV_POTION_HEALING) + 1
+    pack.insert(at, item)
+    for index, held in enumerate(pack):
+        held["slot"] = string.ascii_lowercase[index]
+    return raw
+
+
+def _home_scan(policy, case, taken: int) -> None:
+    """DECLARED CONSTRUCTED: the Home list answering a '~9' scan, ``taken`` *Healing* out of it."""
+    rows = copy.deepcopy(_home_knowledge())
+    items = rows[0]["knowledge"]["items"]
+    for item in items:
+        if item["tval"] == TVAL_POTION and item["sval"] == SV_POTION_STAR_HEALING:
+            item["count"] -= taken
+    items[:] = [item for item in items if item["count"] > 0]
+    scratch = TemporaryDirectory()
+    case.addCleanup(scratch.cleanup)
+    _consume_response_sequence([json.dumps(row, ensure_ascii=False) + "\n" for row in rows], policy,
+                               lambda _key: True, policy._monrace_knowledge, parse_snapshots=False,
+                               knowledge_ledger_path=Path(scratch.name) / "knowledge.jsonl")
 
 
 def _with_healing(raw: dict, extra: int) -> dict:
@@ -112,32 +158,71 @@ class EntryTest(_Recorded):
         self.assertEqual(policy._fixed_quest_readiness["strategy_force"]["heal_potions"],
                          {"measured": 4, "required": 2})
 
-    def test_the_budget_holds_the_quest_and_sends_the_visit_for_healing(self):
+    def test_short_on_the_pack_the_home_star_healing_is_the_take(self):
         policy, rows = self.policy(STRATEGIES)
-        entry = quest_entry_supply.budget_entry(STRATEGIES[25].required_force)
+        force = STRATEGIES[25].required_force
+        entry = quest_entry_supply.budget_entry(force)
         decided = []
-        for recorded, supply in rows[:3]:
+        for recorded, supply in rows[:HOME_ROW + 1]:
             board = supply()
             decided.append((policy.choose_key(board), policy.last_reason))
             policy.confirm_key_posted(recorded["key"])
-        self.assertEqual(decided[:2], [(row["key"], row["reason"]) for row, _supply in rows[:2]])
-        # Row 2 was the Home withdrawal of the quest's optional carry; the quest is no longer the
-        # visit's next errand.
-        self.assertNotEqual(decided[2][1], rows[2][0]["reason"])
+        self.assertEqual(decided[:HOME_ROW], [(row["key"], row["reason"]) for row, _supply in rows[:HOME_ROW]])
         readiness = policy._fixed_quest_readiness
         self.assertFalse(readiness["verdict"])
         self.assertEqual(readiness["strategy_force"]["heal_potions"], {"measured": 4, "required": entry})
         self.assertEqual(readiness["strategy_force"]["failed"], ["heal_potions"])
         carry = policy._carry_procurement_strategy(board)
         self.assertEqual((carry.quest_id, carry.required_force["heal_potions"]), (25, entry))
-        # The visit's quest-healing errand (policy_town ``_town_need_candidates``).  The Black Market
-        # is not among its stores: its shelf, seen at turn 5342515 with no Healing potion and no
-        # restock since, proves that stop fruitless (``_shelf_evidence_skips_need``).
-        stores = {need.store_type for need in policy._town_need_candidates(board)
-                  if need.category == "quest-healing"}
-        self.assertTrue(stores)
-        self.assertNotIn(STORE_BLACK, stores)
-        self.assertTrue(all(reason != "fixedquest:request" for _key, reason in decided))
+        # The Home page of row 2 shows the three *Healing*: counted with the pack's four Healing
+        # toward one carry (``_carry_strategy_potion_kin``), the Home take binds them
+        # (``_home_procurement_batch_member`` / ``_procurement_missing_amount``).
+        star = next(item for item in board.store.items
+                    if item.tval == TVAL_POTION and item.sval == SV_POTION_STAR_HEALING)
+        self.assertEqual(star.count, 3)
+        target, branch = policy._carry_strategy_potion_target(board, star, carry)
+        self.assertEqual(branch, "carry-strategy:heal-potions")
+        self.assertGreaterEqual(target, entry)
+        self.assertGreaterEqual(policy._procurement_missing_amount(board, star), entry - 4)
+        self.assertTrue(policy._home_procurement_batch_member(board, star, carry))
+        # No shop errand: no Temple table holds a Healing potion (store_potion_stock), and the
+        # Black Market's shelf, seen at turn 5342515 with none and no restock since, proves that
+        # stop fruitless (``_shelf_evidence_skips_need``).
+        self.assertFalse([need for need in policy._town_need_candidates(board)
+                          if need.category == "quest-healing"])
+
+    def test_with_the_home_star_healing_carried_the_quest_is_requested(self):
+        # DECLARED CONSTRUCTED: from row 3 on, the recorded boards with the three *Healing* in the
+        # pack (the Home take above), and a '~9' scan answered with the arrival's Home list less
+        # them; the walk to the quest building is the recording's.
+        policy, rows = self.policy(STRATEGIES)
+        for recorded, supply in rows[:HOME_ROW + 1]:
+            policy.choose_key(supply())
+            policy.confirm_key_posted(recorded["key"])
+        star = _home_star_healing()
+        answers = {}
+        for recorded, _supply in rows[HOME_ROW + 1:]:
+            raw = _with_pack_item(json.loads(JOURNAL[recorded["row"]]["line"]), star)
+            key = policy.choose_key(parse_snapshot(raw, policy._monrace_knowledge))
+            if policy.last_reason == "home:request-knowledge-scan":
+                policy.confirm_key_posted(key)
+                _home_scan(policy, self, taken=star["count"])
+                key = policy.choose_key(parse_snapshot(raw, policy._monrace_knowledge))
+            answers[recorded["row"]] = (key, policy.last_reason)
+            policy.confirm_key_posted(key)
+        walk = [row for row, _supply in rows[WALK_ROW:]]
+        self.assertEqual([answers[row["row"]] for row in walk], [(row["key"], row["reason"]) for row in walk])
+        self.assertEqual(answers[REQUEST_ROW], ("9q\x1b", "fixedquest:request"))
+        readiness = policy._fixed_quest_readiness
+        self.assertTrue(readiness["verdict"])
+        self.assertEqual(readiness["strategy_force"]["heal_potions"], {
+            "measured": 7, "required": quest_entry_supply.budget_entry(STRATEGIES[25].required_force)})
+        board = parse_snapshot(_with_pack_item(json.loads(JOURNAL[REQUEST_ROW]["line"]), star),
+                               policy._monrace_knowledge)
+        carried = next(item for item in board.inventory
+                       if item.tval == TVAL_POTION and item.sval == SV_POTION_STAR_HEALING)
+        # Kept: every stash, sale and destruction path asks this reservation.
+        self.assertEqual(policy._retention_reservation(board, carried), carried.count)
 
 
 class RestockTest(_Recorded):

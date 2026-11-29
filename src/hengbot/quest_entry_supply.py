@@ -50,6 +50,13 @@ def budget_entry(force: dict) -> int:
     return budget_floor(force) + int(force[BUDGET]["drinks"])
 
 
+def budget_count(policy: Any, snapshot: Any) -> int:
+    """The Healing potions a healing budget counts on the pack: Healing and every stronger one,
+    the count the entry, the carry, the purchase and the leave all read (quest_strategies
+    ``heal_potion_svals``)."""
+    return _counts(policy, snapshot)[HEALING]
+
+
 def valid_budget(force: dict, rows: list[dict]) -> bool:
     """The schema (quest_strategies reads it at load): both counts non-negative integers, and every
     row a character can enter on (``rows``: the force, its alternatives, its over-match) asks at
