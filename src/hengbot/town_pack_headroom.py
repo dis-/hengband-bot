@@ -7,7 +7,9 @@ identification, Home and store executors, including their refusal bounds.
 from hengbot.model import STORE_HOME, TVAL_CAPTURE, TVAL_ROD
 from hengbot.policy_constants import FOOD_TYPE_MANA
 
-# Owner 2026-10-31 「名前付きで止まる」 (town:blocked:<this>, a policy final stop).
+# The reason fragment of the town's pack-room stop (town:blocked:<this>).  Since 2026-11-30 only
+# town_quest_reward's held reward names it; a departure purchase the pack alone refuses is no stop
+# (``waive_pack_refused_leaf``).
 PACK_FULL_NO_ROOM = "pack-full-no-room"
 
 
@@ -206,11 +208,11 @@ def selection_enabled(policy, snapshot):
 
 def may_begin(policy, snapshot):
     """Recover blocked acquisition room without seizing a live town errand."""
-    from hengbot.policy_constants import PACK_CAPACITY, MIN_TERMINAL_FREE_PACK_SLOTS
+    from hengbot.town_pack_budget import at_reserve_floor
     plan = policy._town_errand_plan
     return bool(
         snapshot.in_town
-        and PACK_CAPACITY - len(snapshot.inventory) == MIN_TERMINAL_FREE_PACK_SLOTS
+        and at_reserve_floor(snapshot)
         and policy._home_knowledge_current
         and not policy._home_knowledge_scan_inflight
         and policy._home_pending_item is None and not policy._home_pending_batch
@@ -251,9 +253,9 @@ def purchase_needing_room(policy, snapshot):
     this pass may shelve or sell are gone.
     """
     from dataclasses import replace
-    from hengbot.policy_constants import PACK_CAPACITY, MIN_TERMINAL_FREE_PACK_SLOTS
+    from hengbot.town_pack_budget import at_reserve_floor
     if (not snapshot.in_town
-            or PACK_CAPACITY - len(snapshot.inventory) != MIN_TERMINAL_FREE_PACK_SLOTS
+            or not at_reserve_floor(snapshot)
             or not eligible(policy, snapshot)
             # A carried item the identification flow owns finishes first: the
             # pass's Home deposit would shelve the item just taken out for it.
@@ -314,19 +316,13 @@ def room_can_be_made(policy, snapshot):
 
 
 def pack_full_no_room(policy, snapshot):
-    """The remembered supplier whose departure buy only the pack refuses, with no room to make.
-
-    Owner 2026-10-31 「名前付きで止まる」: when no stack can be shelved at Home,
-    sold or destroyed, a restock never changes the refusal (n1-b lives 274
-    and 276 waited town:wait-restock:magic, then stopped as
-    departure-unsatisfiable), so the caller stops with a named final stop.
-    """
+    """The remembered supplier's departure buy (a PurchaseSelection) only the pack refuses, with
+    no room to make: no stack can be shelved at Home, sold or destroyed, and a restock never
+    changes the refusal (n1-b lives 274 and 276 waited town:wait-restock:magic)."""
     from dataclasses import replace
-    from hengbot.policy_constants import PACK_CAPACITY, MIN_TERMINAL_FREE_PACK_SLOTS
-    from hengbot.town_pack_budget import assuming_room
+    from hengbot.town_pack_budget import assuming_room, refuses_new_stack
     if (not snapshot.in_town or snapshot.store is not None
-            # The budget refuses a one-slot buy only at or below the floor.
-            or PACK_CAPACITY - len(snapshot.inventory) > MIN_TERMINAL_FREE_PACK_SLOTS
+            or not refuses_new_stack(snapshot)
             or organizing(policy, snapshot) or not eligible(policy, snapshot)
             or room_can_be_made(policy, snapshot)):
         return None
@@ -337,9 +333,43 @@ def pack_full_no_room(policy, snapshot):
         if policy._departure_blocking_page_purchase(page) is not None:
             continue
         with assuming_room():
-            if policy._departure_blocking_page_purchase(page) is not None:
-                return store_type
+            refused = policy._departure_blocking_page_purchase(page)
+        if refused is not None:
+            return refused
     return None
+
+
+def waive_pack_refused_leaf(policy, snapshot):
+    """The one answer to a departure purchase only the pack refuses (MAINTAINABILITY.md rule 2).
+
+    The relief comes first: the pass that shelves, sells or destroys a stack
+    (``make_room_for_purchase``) and Home's deposit of the space owner answer before this is asked
+    (``pack_full_no_room`` finds no room to make).  Then the purchase is given up for this visit,
+    never a stop: the leaf it supplies is waived for the visit when the town end may depart
+    without it (``departure_leaf_classes.departs_when_spent``: an adequate top-up, optional work,
+    or a non-mandatory provision such as the Identify staff), and a mandatory leaf keeps the town
+    end's own path (its rescues, the mining cycle).  It returns the waived leaf; the caller sends
+    no key for it and the ordinary flow goes on.
+
+    Before 2026-11-30 this was the named stop town:blocked:pack-full-no-room (owner 2026-10-31
+    「名前付きで止まる」).  n1-a life-546 2026-11-30 07:14 (Rogue CL44, 47832 gold): 19 of 23 slots,
+    every stack retained; the Magic shop's Identify staff (20 charges, 707 gold) was the top-up
+    of a carried 6-charge staff (adequate from IDENTIFY_CHARGE_FLOOR), refused as a new stack
+    against the four-slot reserve, and the visit stopped.
+    """
+    from hengbot import departure_leaf_classes
+    from hengbot.departure_rescues import leaf_of_category
+    refused = pack_full_no_room(policy, snapshot)
+    if refused is None:
+        return None
+    leaf = leaf_of_category(policy, snapshot, refused.match.category)
+    if (leaf is None or leaf in departure_leaf_classes.waived_for_visit(policy)
+            or leaf not in departure_leaf_classes.departs_when_spent(policy, snapshot, (leaf,))):
+        return None
+    departure_leaf_classes.waive_for_visit(policy, (leaf,))
+    print(f"<pack-room-waiver> {leaf}: {refused.match.category} from store {refused.supplier} "
+          f"refused only by the pack, waived for this town visit", flush=True)
+    return leaf
 
 
 def begin(policy, snapshot):
@@ -356,13 +386,11 @@ def early_key(policy, snapshot):
     room = make_room_for_purchase(policy, snapshot)
     if room is not None:
         return room
-    if pack_full_no_room(policy, snapshot) is not None:
-        policy._town_blocked_reason = PACK_FULL_NO_ROOM
-        return policy._town_blocked_key(snapshot)
+    waive_pack_refused_leaf(policy, snapshot)
     if not policy._town_space_deposit_actionable(snapshot):
         return None
-    from hengbot.policy_constants import PACK_CAPACITY
-    if (len(snapshot.inventory) < PACK_CAPACITY
+    from hengbot.town_pack_budget import free_slots
+    if (free_slots(snapshot) > 0
             and policy._town_order_step4_pending(snapshot)):
         return None
     policy._town_claims_active(snapshot)

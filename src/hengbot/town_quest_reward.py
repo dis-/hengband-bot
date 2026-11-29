@@ -38,10 +38,10 @@ FIXED_QUEST_REWARD_POSITIONS).
 from __future__ import annotations
 
 from hengbot.policy_constants import (
-    FIXED_QUEST_REWARD_POSITIONS, FIXED_QUEST_REWARD_TVALS, PACK_CAPACITY, QUEST_STATUS_FINISHED,
+    FIXED_QUEST_REWARD_POSITIONS, FIXED_QUEST_REWARD_TVALS, QUEST_STATUS_FINISHED,
     QUEST_STATUS_REWARDED, WAIT_KEY,
 )
-from hengbot.town_pack_budget import explicit_pickup_cells
+from hengbot.town_pack_budget import explicit_pickup_cells, free_slots
 from hengbot.town_pack_headroom import PACK_FULL_NO_ROOM, room_can_be_made
 
 PACK_FULL_REASON = "fixedquest:reward-pack-full"
@@ -118,10 +118,10 @@ def report_waits_for_room(snapshot, quest_id: int) -> bool:
     inventory/inventory-slot-types.h: the pack is slots 0..22 (INVEN_PACK 23
     is only the overflow slot) and the snapshot lists those slots
     (bot-json-output.cpp make_inventory_json), so PACK_CAPACITY minus the
-    listed items is the free slot count.
+    listed items is the free slot count (town_pack_budget ``free_slots``).
     """
     return (quest_id in FIXED_QUEST_REWARD_POSITIONS
-            and PACK_CAPACITY - len(snapshot.inventory) <= 0)
+            and free_slots(snapshot) <= 0)
 
 
 def claim_key(policy, snapshot, quest_id: int) -> str | None:
@@ -171,7 +171,7 @@ def holds_town(policy, board) -> bool:
 
 def _no_room_key(policy, snapshot) -> str | None:
     """The named stop when the held report or pickup has no slot to be made."""
-    if (PACK_CAPACITY - len(snapshot.inventory) > 0
+    if (free_slots(snapshot) > 0
             or room_can_be_made(policy, snapshot) or not holds_town(policy, snapshot)):
         return None
     policy._town_blocked_reason = PACK_FULL_NO_ROOM

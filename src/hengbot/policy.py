@@ -12214,8 +12214,15 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
 
 
     def _identify_staff_procurement_impossible(self, snapshot: Snapshot) -> bool:
-        """Whether both local, ordered Identify-staff suppliers are exhausted."""
-        if getattr(self, "_identify_staff_mining_plan", False):
+        """Whether both local, ordered Identify-staff suppliers are exhausted.
+
+        Not while this visit's waiver departs without the staff (departure_leaf_classes
+        ``waived_for_visit``): a mining run makes no pack room (town_pack_headroom
+        ``waive_pack_refused_leaf``, n1-a life-546 2026-11-30 07:14).
+        """
+        from hengbot.departure_leaf_classes import waived_for_visit
+        if (getattr(self, "_identify_staff_mining_plan", False)
+                or "identify_staff_ready" in waived_for_visit(self)):
             return False
         return self._identify_staff_unbuyable(snapshot)
 
