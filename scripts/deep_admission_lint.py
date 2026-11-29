@@ -48,6 +48,9 @@ ALLOWED: dict[tuple[str, str], tuple[int, str]] = {
                                       "the absorbed powers' deep rows"),
     ("me_powers", "all_monster_detection_due"): (1, "supervisor 2026-11-29: the 50F+ all-monster "
                                                     "detection (deep_detection_rod's depth), not the admission"),
+    ("t1_spell_range", "_range_rule_applies"): (1, "coordinator 2026-11-30 (n1-c life-226): the 50F+ T1 memory "
+                                         "and spell-range zone, at the deep detection's depth "
+                                         "(me_powers all_monster_detection_due), not the admission"),
     ("policy", "_read_key"): (1, "the deep teleport's record (cross_rules.DEEP_TELEPORT)"),
     ("policy_constants", "permitted_dive_depth"): (1, "the intent's clamp to the deepest floor "
                                                       "without the means (verdict's intent)"),
