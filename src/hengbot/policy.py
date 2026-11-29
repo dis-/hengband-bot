@@ -12220,7 +12220,8 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         return self._identify_staff_unbuyable(snapshot)
 
     def _identify_staff_unbuyable(self, snapshot: Snapshot) -> bool:
-        """Whether Home and every supplier tried this visit hold no staff that helps."""
+        """Whether Home and every supplier tried this visit hold no staff that helps and that this
+        visit's composer takes or buys (``_home_take_composable``, ``_shelf_row_composable``)."""
         if (
             not self._home_knowledge_current
             and not self._town_store_blocked_under_applicable_bound(STORE_HOME, need="identify-staff")
@@ -12243,7 +12244,9 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                     and it.aware
                     and it.known
                     and it.sval == SV_STAFF_IDENTIFY
-                    and self._item_signature(it) not in self._deferred_home_items
+                    # A Home staff the composer refuses this visit (the pack's reserve, the
+                    # weight) is no supplier (``_home_take_composable``, coordinator 2026-11-30).
+                    and self._home_take_composable(snapshot, it)
                 ),
             )
             for _ in range(max(1, item.count))
@@ -12268,7 +12271,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             any(
                 item.tval == TVAL_STAFF
                 and item.sval == SV_STAFF_IDENTIFY
-                and item.price <= snapshot.player.gold
+                and self._shelf_row_composable(snapshot, item)
                 # At the four-staff cap a shelf staff is a supplier only when
                 # it is fuller than the emptiest carried one (the swap).
                 and self._identify_staff_acquisition_worthwhile(

@@ -146,8 +146,8 @@ class TerminalDeclarationTest(unittest.TestCase):
         # S2 (supervisor decision 2026-10-23 (1)): the keys are the union of
         # every terminal's declared codes; every verdict_* function that
         # returns an Admission (a refusal verdict) is scanned.  The town end's
-        # verdict_town_end returns a TownEnd kind ("depart"/"mine"/"stop",
-        # owner 2026-11-02), not a refusal code.
+        # verdict_town_end returns a TownEnd kind ("depart"/"mine"/"rescue"/"waive"/"stop",
+        # owner 2026-11-02 and 2026-11-30), not a refusal code.
         self.assertLessEqual(set(QUEST_ENTRY_CODES), set(town_terminal.TERMINAL_CODES))
         self.assertEqual(set(REFUSAL_SERVERS), set(town_terminal.TERMINAL_CODES))
         verdict_nodes = [

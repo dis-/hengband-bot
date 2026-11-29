@@ -41,6 +41,15 @@ retry buys with); only a MECHANISM leaf names its stop.  The weight (``inventory
 is settled by its last rescue, overweight_departure ``relief_spent_key``.  n1-a life-545
 2026-11-28 05:06 stopped town:blocked:survival:inventory_weight_ready at 181.4 of 160.0 lb with
 no speed lost, after the food (04:01) and the pack slots (03:01) of the same visit.
+
+When the 1F mining cycle is spent or cannot start (owner 2026-11-30, question "when a non-mandatory
+provision (identify staff, spare food etc.) cannot be bought and 1F mining cannot be used, what to
+do?", answer 「採掘をもう1回許す」: one more 1F mining run in the same stay to raise funds, and if
+still short, depart and retry at the next visit): a ``departs_when_spent`` leaf -- OPTIONAL, a
+TOP_UP at its adequacy line, and a ``PROVISIONS`` leaf below its line -- departs, and the visit's
+waiver (``waive_for_visit``) is read by ``adequate_top_ups`` (so the forced departure's minimum
+holds it) until the town is left.  Every other non-MECHANISM leaf is mandatory and keeps its path
+(the mining cycle, else its named stop): the owner kept the mandatory conditions as they were.
 """
 from __future__ import annotations
 
@@ -145,6 +154,15 @@ TOP_UP: dict[str, Callable[[Any, Any], bool]] = {
     "free_pack_slots_ready": _slots_adequate,
 }
 
+# The TOP_UP leaves that are non-mandatory provisions even below their adequacy line (owner
+# 2026-11-30 「採掘をもう1回許す」, which named the Identify staff): the dive goes on without them.
+# Unknown items wait for a later identification (the Identify staff), a full pack leaves its loot
+# (the free slots), and a worn curse was already worn on the way in.  Food, light, Recall, escapes,
+# cures, HP, mana and the statuses are the dive's own survival and are not here.
+PROVISIONS: frozenset[str] = frozenset({
+    "identify_staff_ready", "free_pack_slots_ready", "remove_curse_ready",
+})
+
 # leaf -> what stays for a later visit when it is waived.
 OPTIONAL: dict[str, str] = {
     "home_candidate_resolved": "the Home candidate waits for its identification (identification_wait)",
@@ -200,12 +218,38 @@ def class_of(leaf: str) -> str | None:
     return next((name for name, leaves in CLASSES.items() if leaf in leaves), None)
 
 
+# This town visit's waiver of the PROVISIONS leaves the spent mining departs without:
+# {"epoch": the town visit epoch, "leaves": [...]} (state_registry).
+VISIT_WAIVER = "_town_end_provision_waiver"
+
+
+def waive_for_visit(policy: Any, leaves: tuple[str, ...]) -> None:
+    """Waive the PROVISIONS among ``leaves`` for this town visit (the next visit asks again)."""
+    waived = sorted({*waived_for_visit(policy), *(leaf for leaf in leaves if leaf in PROVISIONS)})
+    setattr(policy, VISIT_WAIVER, {"epoch": getattr(policy, "_town_visit_epoch", None),
+                                   "leaves": waived})
+
+
+def waived_for_visit(policy: Any) -> frozenset[str]:
+    """The PROVISIONS leaves this town visit departs without (none in another visit)."""
+    waiver = getattr(policy, VISIT_WAIVER, None) or {}
+    epoch = getattr(policy, "_town_visit_epoch", None)
+    if epoch is None or waiver.get("epoch") != epoch:
+        return frozenset()
+    return frozenset(waiver.get("leaves", ()))
+
+
 def adequate_top_ups(policy: Any, board: Any, leaves: tuple[str, ...]) -> tuple[str, ...]:
-    """The TOP_UP ``leaves`` adequate on ``board`` (an unknown reads as not adequate)."""
+    """The TOP_UP ``leaves`` adequate on ``board`` (an unknown reads as not adequate), and those
+    this visit's waiver departs without (``waived_for_visit``)."""
     adequate = []
+    waived = waived_for_visit(policy)
     for leaf in leaves:
         check = TOP_UP.get(leaf)
         if check is None:
+            continue
+        if leaf in waived:
+            adequate.append(leaf)
             continue
         try:
             if check(policy, board):
@@ -219,6 +263,14 @@ def town_end_waivable(policy: Any, board: Any, leaves: tuple[str, ...]) -> tuple
     """The ``leaves`` the town end may depart without: adequate TOP_UP and every OPTIONAL."""
     adequate = set(adequate_top_ups(policy, board, leaves))
     return tuple(leaf for leaf in leaves if leaf in adequate or leaf in OPTIONAL)
+
+
+def departs_when_spent(policy: Any, board: Any, leaves: tuple[str, ...]) -> tuple[str, ...]:
+    """The ``leaves`` the town end departs without once the 1F mining is spent or cannot start
+    (owner 2026-11-30): every waivable leaf (``town_end_waivable``) and the PROVISIONS below their
+    line.  The rest of the non-MECHANISM leaves are mandatory."""
+    waivable = set(town_end_waivable(policy, board, leaves))
+    return tuple(leaf for leaf in leaves if leaf in waivable or leaf in PROVISIONS)
 
 
 def safer_fallback(leaves: tuple[str, ...]) -> bool:

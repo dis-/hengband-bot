@@ -2396,7 +2396,21 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "departure_leaf_classes.py:departs_when_spent": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "departure_leaf_classes.py:town_end_waivable": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "departure_leaf_classes.py:waived_for_visit": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -20334,6 +20348,13 @@
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
   "town_end_mining.py:mining_set_open": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "town_end_mining.py:runs_spent": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"

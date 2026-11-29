@@ -6,7 +6,8 @@ from hengbot import blind_teleport_staff, deep_detection_rod, deep_teleport, des
 from hengbot.threat_projection import _with_adjusted_speed
 from hengbot.monster_memory import UNSEEN_GAME_TURNS
 from hengbot.policy_constants import UNSEEN_REVERSE_REASON
-from hengbot.item_reservation import reserved_item_command
+from hengbot.item_reservation import purchase_funded, reserved_item_command
+from hengbot.town_pack_budget import home_take_fits, purchase_fits
 from hengbot.magic_eater_devices import (
     PLAYER_CLASS_MAGIC_EATER, awaiting_absorption, is_mana_food_ware, is_staple_food, mana_food_devices,
     staple_charges, staple_food,
@@ -478,56 +479,85 @@ class SupplyMixin:
             pages[snapshot.store.store_type] = snapshot.store
         return pages
 
+    def _shelf_row_composable(self, snapshot: Snapshot, item) -> bool:
+        """Whether this visit's composer buys one of the shelf row ``item``: the purse above the
+        inn fare (item_reservation ``purchase_funded``), the pack's reserve (town_pack_budget
+        ``purchase_fits``) and the weight (``_can_add_item_without_overweight``).
+
+        The one answer for "can this visit buy it" outside the shop (MAINTAINABILITY.md rule 3):
+        a ware the composer refuses is a gap the town end mines for or departs without, never a
+        defect (coordinator 2026-11-30; n1-a life-546 2026-11-30 01:01, Identify staves on the
+        Magic shelf refused by the four-slot reserve, town:blocked:survival:identify_staff_ready).
+        """
+        return (purchase_funded(self, snapshot, item, 1)
+                and purchase_fits(snapshot, item, 1, policy=self)
+                and self._can_add_item_without_overweight(snapshot, item, quantity=1))
+
+    def _home_take_composable(self, snapshot: Snapshot, item) -> bool:
+        """Whether this visit's composer takes one of the Home stack ``item``: not deferred, the
+        take's pack admission (town_pack_budget ``home_take_fits``), the take's own refusal
+        (home_take_admission: the staff's weight, a refusal this visit) and the weight."""
+        return (self._item_signature(item) not in self._deferred_home_items
+                and home_take_fits(snapshot, item, 1, policy=self)
+                and home_take_admission.admit(self, snapshot, item, 1)
+                and self._can_add_item_without_overweight(snapshot, item, quantity=1))
+
     def _supply_purchase_gap(self, snapshot: Snapshot, kind: str) -> bool:
         """The ``kind`` shortage is a purchase gap the town end mines for.
 
-        Home holds none, and either the supplier shelves seen sell the ware
-        only above the carried gold, or (owner 2026-11-02 「品切れも採掘に回す」)
-        every supplier was visited this visit and none sells it within the
-        gold.  A supplier not yet visited this visit is the shopping's to
-        visit first, so it keeps the shortage out of the gaps -- unless the
-        shopping skips it on a shelf observed within its restock window
-        (``_shelf_stop_tried``): n1-c life-112 (2026-11-03 00:35) found the
-        Alchemist out of Cure Critical Wounds, the plan skipped the Temple on
-        its earlier page, and the unvisited Temple kept the stockout out of
-        the gaps, so the town end stopped instead of mining.
+        No Home stack this visit's composer takes (``_home_take_composable``), and either no
+        shelf row seen of the ware is one the composer buys (``_shelf_row_composable``: the
+        purse above the fare, the pack, the weight), or (owner 2026-11-02 「品切れも採掘に回す」)
+        every supplier was visited this visit and none offers a composable row.  A supplier not
+        yet visited this visit is the shopping's to visit first, so it keeps the shortage out of
+        the gaps -- unless the shopping skips it on a shelf observed within its restock window
+        (``_shelf_stop_tried``): n1-c life-112 (2026-11-03 00:35) found the Alchemist out of Cure
+        Critical Wounds, the plan skipped the Temple on its earlier page, and the unvisited
+        Temple kept the stockout out of the gaps, so the town end stopped instead of mining.
         """
         from hengbot.town_terminal import SUPPLY_KIND_BY_CATEGORY
         status = self._supply_ledger(snapshot, self._planned_depth()).get(kind)
-        if (status is None or status.count >= status.required_departure
-                or STORE_HOME in status.stores):
+        if status is None or status.count >= status.required_departure:
             return False
+        if STORE_HOME in status.stores and any(
+                self._supply_ware(snapshot, kind, STORE_HOME, item)
+                and self._home_take_composable(snapshot, item)
+                for item in self._home_knowledge_items):
+            return False
+        suppliers = [store_type for store_type in status.stores if store_type != STORE_HOME]
         pages = dict(getattr(self, "_town_supplier_stock", {}))
         if snapshot.store is not None:
             pages[snapshot.store.store_type] = snapshot.store
-        prices = [item.price for store_type in status.stores if store_type in pages
-                  for item in pages[store_type].items
-                  if self._supply_ware(snapshot, kind, store_type, item)]
-        if prices and min(prices) > snapshot.player.gold:
+        rows = [item for store_type in suppliers if store_type in pages
+                for item in pages[store_type].items
+                if self._supply_ware(snapshot, kind, store_type, item)]
+        if rows and not any(self._shelf_row_composable(snapshot, item) for item in rows):
             return True
         visited = self._visit_supplier_pages(snapshot)
         category = next((category for category, each in SUPPLY_KIND_BY_CATEGORY.items()
                          if each == kind), kind)
-        for store_type in status.stores:
+        for store_type in suppliers:
             page = visited.get(store_type)
             if page is None and not self._shelf_stop_tried(snapshot, store_type, category):
                 return False
             if page is not None and any(
                     self._supply_ware(snapshot, kind, store_type, item)
-                    and item.price <= snapshot.player.gold for item in page.items):
+                    and self._shelf_row_composable(snapshot, item) for item in page.items):
                 return False
         return True
 
     def _identify_staff_purchase_gap(self, snapshot: Snapshot) -> bool:
-        """The Identify staff shortage is a purchase gap: the shelves seen sell
-        it above the gold, or every supplier this visit is out of a staff
-        that helps (``_identify_staff_unbuyable``, 「品切れも採掘に回す」)."""
-        prices = [item.price for page in self._identify_staff_offer_pages(snapshot)
-                  for item in page.items
-                  if item.tval == TVAL_STAFF and item.sval == SV_STAFF_IDENTIFY]
+        """The Identify staff shortage is a purchase gap: no staff seen on a shelf is one the
+        composer buys (``_shelf_row_composable``), or no staff of Home or any supplier this visit
+        is one the composer takes or buys and helps (``_identify_staff_unbuyable``,
+        「品切れも採掘に回す」)."""
         if self._identify_staff_ready(snapshot):
             return False
-        return ((bool(prices) and min(prices) > snapshot.player.gold)
+        rows = [item for page in self._identify_staff_offer_pages(snapshot)
+                for item in page.items
+                if item.tval == TVAL_STAFF and item.sval == SV_STAFF_IDENTIFY]
+        return ((bool(rows) and not any(self._shelf_row_composable(snapshot, item)
+                                        for item in rows))
                 or self._identify_staff_unbuyable(snapshot))
 
     def _compute_supply_ledger(
