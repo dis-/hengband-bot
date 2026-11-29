@@ -4171,6 +4171,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "haste_sustain.py:sustained": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "heroism_potion.py:_drink": {
     "classification": "producer",
     "rows": [

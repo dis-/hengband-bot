@@ -75,13 +75,24 @@ def row_met(policy, snapshot, row, speed: int | None = None) -> bool:
 
     ``speed`` reads the row for another permanent speed than the board's (depth_gap_gear
     ``gate_floor``: the speed without the worn speed pieces)."""
-    from hengbot.policy_constants import MID_SPEED_GATE_LABEL  # import cycle
     from hengbot.speed_valuation import permanent_player_speed
 
+    held = permanent_player_speed(snapshot) if speed is None else speed
+    # The doses are counted only where the permanent speed does not answer (as before).
+    return row_met_by(row, held, False) or (
+        policy is not None and row_met_by(row, held, sustained(policy, snapshot)))
+
+
+def row_met_by(row, speed: int, doses_sustained: bool) -> bool:
+    """``row_met``'s answer from its facts: the permanent ``speed`` reaches the row, or the row is
+    the 70-90F one and the doses are sustained (``sustained``).  The loadout search reads a set's
+    permanent speed through this one answer too (equipment_optimizer ``speed_row_met``, supervisor
+    2026-11-29: it read the permanent speed alone while the gate counted the doses, and n1-c
+    life-225 found no set of a band from 70F and sat on 69F)."""
+    from hengbot.policy_constants import MID_SPEED_GATE_LABEL  # import cycle
+
     label, need = row
-    if (permanent_player_speed(snapshot) if speed is None else speed) >= need:
-        return True
-    return label == MID_SPEED_GATE_LABEL and policy is not None and sustained(policy, snapshot)
+    return speed >= need or (label == MID_SPEED_GATE_LABEL and doses_sustained)
 
 
 def _relies_on_doses(policy, snapshot) -> bool:
