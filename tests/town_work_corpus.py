@@ -134,7 +134,7 @@ class ReplayResult:
     first_divergence: dict | None = None
 
 
-def replay_window(name, policy, decisions):
+def replay_window(name, policy, decisions, driver=None):
     """Choose and acknowledge matching decisions only; stop at first difference.
 
     The caller supplies an iterator of (recorded decision, board supplier). A
@@ -142,20 +142,26 @@ def replay_window(name, policy, decisions):
     historical command is delivered after a divergence.  Conservatively
     compare both key and reason; even a reason-only difference ends this
     window.  None and the empty key are distinct.
+
+    ``driver(policy, board, key)`` (replay_town_arrival.cli_driver) applies the
+    live CLI's rewrites after ``choose_key``; the recorded key is the one
+    ``choose_key`` returned, the acknowledged key the driver's.
     """
     from hengbot.policy import staged_prompt_chain_matches
 
     result = ReplayResult(name)
     for recorded, board_supplier in decisions:
         board = board_supplier()
-        key = policy.choose_key(board)
+        chosen = policy.choose_key(board)
+        reason = policy.last_reason
+        key = chosen if driver is None else driver(policy, board, chosen)
         result.rows_replayed += 1
         result.town_rows += bool(board.in_town)
-        if (key, policy.last_reason) != (recorded["key"], recorded["reason"]):
+        if (chosen, reason) != (recorded["key"], recorded["reason"]):
             result.first_divergence = {
                 "row": recorded["row"],
                 "recorded": [recorded["key"], recorded["reason"]],
-                "new": [key, policy.last_reason],
+                "new": [chosen, reason],
             }
             break
         result.matched_rows += 1

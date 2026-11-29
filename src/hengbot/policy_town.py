@@ -1800,15 +1800,16 @@ class TownMixin:
         return key, self.last_reason or reason
 
     def _town_observed_purchase_is_composable(self, snapshot: Snapshot) -> bool:
-        """Whether this ordinary-store page can fund a wanted purchase now."""
+        """Whether this ordinary-store page can fund a wanted purchase now: the buy order's own
+        answer (``_next_purchase``, which names only a ware ``purchase_funded`` pays for, the
+        fundraising kit's reserve kept), read purely.  A second sum here (the unreserved pick at
+        ``_purchase_quantity`` against the kit reserve, without the Outpost fare) called a
+        227-gold Word of Recall at quantity 0 composable with 725 gold and a 500 fare, and the
+        leave was named the buy's continuation every round (n1-b life-424 2026-11-29 21:14)."""
         if snapshot.store is None or snapshot.store.store_type == STORE_HOME:
             return False
-        wanted = self._next_purchase_unreserved(snapshot)
-        if wanted is None:
-            return False
-        quantity = self._purchase_quantity(snapshot, wanted)
-        reserve = self._fundraising_kit_reserve(snapshot)
-        return snapshot.player.gold - wanted.price * quantity >= reserve
+        with self._in_store_pure_scope():
+            return self._next_purchase(snapshot) is not None
 
     def _continue_observed_shop(self, snapshot: Snapshot, key: str) -> None:
         """Name the leave of an observed, wanted, affordable shelf as the buy
@@ -1851,6 +1852,9 @@ class TownMixin:
         if self._town_progress_allow_members(snapshot):
             return False
         if self._equipment_transaction_owns_town_relocation(snapshot):
+            return False
+        if (snapshot.store is not None
+                and self._store_settled_for_visit(snapshot.store.store_type, snapshot)):
             return False
         return self._town_observed_purchase_is_composable(snapshot)
 

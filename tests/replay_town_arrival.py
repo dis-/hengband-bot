@@ -18,7 +18,11 @@ left out, so the stop itself is not among the replayed rows.
 
 Not journalled: a key the executor refused and re-chose on the same board
 (cli refuse_key_posting), and the CLI's own key rewrites (validate_read_key,
-owner retirement) - compare the decision-log rows for those.
+owner retirement) - compare the decision-log rows for those.  ``--live-flags``
+applies those rewrites as the live CLI did (``cli_driver``): the soak runs
+with ``--owner-retired-log-only`` and ``--in-store-shop-ops`` (linux_soak.py),
+and without the forgiveness a long visit replays into
+``town:blocked:owner-retired`` where the live bot went on.
 """
 import tests  # noqa: F401  -- isolate runtime files before policy imports
 
@@ -27,8 +31,9 @@ import gzip
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 
-from hengbot.cli import _consume_response_sequence
+from hengbot.cli import _consume_response_sequence, _handle_owner_retirement
 from hengbot.latch_onset_capture import restore_checkpoint_bytes
 from hengbot.model import parse_snapshot
 from hengbot.policy import HengbotPolicy
@@ -96,13 +101,43 @@ def decisions(policy, visit: Path, scratch: Path):
         yield {"row": index, "key": entry["key"], "reason": entry["reason"]}, supply
 
 
+def cli_driver(scratch: Path, *, owner_retired_log_only: bool = True):
+    """The live CLI's rewrites after ``choose_key`` (cli.py main loop), for replay_window.
+
+    ``validate_read_key`` then ``_handle_owner_retirement`` with the soak's
+    ``--owner-retired-log-only`` (its log goes to ``scratch``).  The
+    retirement observer compares the store visit before the decision, so the
+    driver is called with the board the decision was made on.
+    """
+    args = SimpleNamespace(owner_retired_log_only=owner_retired_log_only,
+                           decision_log=scratch / "bot-decisions.jsonl")
+
+    def drive(policy, board, key):
+        key = policy.validate_read_key(board, key)
+        return _handle_owner_retirement(args, board, key, policy, drive.visit_before)
+
+    drive.visit_before = None
+    return drive
+
+
+def live_decisions(policy, visit: Path, scratch: Path, driver):
+    """``decisions`` with the store visit before each decision kept for ``driver``."""
+    import copy
+    for recorded, supply in decisions(policy, visit, scratch):
+        def supply_live(supply=supply):
+            board = supply()
+            driver.visit_before = copy.copy(policy._store_visit)
+            return board
+        yield recorded, supply_live
+
+
 def truncation(visit: Path) -> dict | None:
     """Where a journal that reached its cap stopped, or None."""
     path = visit / TRUNCATED_FILE
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
 
 
-def replay(capture: Path):
+def replay(capture: Path, live_flags: bool = False):
     """Restore the capture's arrival policy and replay its visit."""
     visit = capture / DIRECTORY
     with TemporaryDirectory(prefix="town-arrival-replay-") as raw:
@@ -110,7 +145,13 @@ def replay(capture: Path):
         calibration = visit / SIDECAR_DIRECTORY / "_character_calibration_path"
         if calibration.is_file():
             adopt_calibration(policy, calibration, Path(raw))
-        result = replay_window(capture.name, policy, decisions(policy, visit, Path(raw)))
+        if live_flags:
+            policy._in_store_ops_enabled = True
+            driver = cli_driver(Path(raw))
+            result = replay_window(capture.name, policy,
+                                   live_decisions(policy, visit, Path(raw), driver), driver)
+        else:
+            result = replay_window(capture.name, policy, decisions(policy, visit, Path(raw)))
     result.journal_truncated = truncation(visit)
     return result
 
@@ -118,7 +159,10 @@ def replay(capture: Path):
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("capture", type=Path, help="incident-captures/<stamp>-<kind>")
-    result = replay(parser.parse_args().capture)
+    parser.add_argument("--live-flags", action="store_true",
+                        help="apply the soak CLI's --owner-retired-log-only/--in-store-shop-ops")
+    options = parser.parse_args()
+    result = replay(options.capture, options.live_flags)
     print(json.dumps(result.__dict__, ensure_ascii=False, indent=2))
 
 

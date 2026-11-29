@@ -1201,10 +1201,14 @@ class InStoreMixin:
         proves it fruitless and the need registry skips it
         (``_shelf_evidence_skips_need``, the same call ``add`` makes).  A
         reader that waits for a supplier's attempt reads this, so it never
-        waits for a stop no owner will make (#47 D54, n1-a life-453).
+        waits for a stop no owner will make (#47 D54, n1-a life-453).  A shop
+        settled by its fruitless rounds (``_store_settled_for_visit``) is tried:
+        no route walks into it again this visit.
         """
-        return store_type in self._town_store_attempted or bool(self._in_store_best_effort(
-            "_shelf_evidence_skips_need", snapshot, store_type, category))
+        return (store_type in self._town_store_attempted
+                or self._store_settled_for_visit(store_type, snapshot)
+                or bool(self._in_store_best_effort(
+            "_shelf_evidence_skips_need", snapshot, store_type, category)))
 
     def _in_store_decision_list(self, name: str) -> list:
         telemetry = getattr(self, "_in_store_telemetry", None)

@@ -538,6 +538,25 @@ def reserved_item_command(policy, snapshot, kind, item, owner=None, *, address=N
     return key + suffix if key is not None else None
 
 
+def purchase_funded(policy, snapshot, item, quantity) -> bool:
+    """Whether the purse pays ``quantity`` of the shelf row ``item``: the composer's one test.
+
+    ``store_item_key`` composes no purchase this refuses, and the ordinary buy order
+    (``_next_purchase``) names no ware it refuses, so "this page has a purchase for me" has
+    one answer outside and inside the shop.  The gold above the Outpost return fare
+    (``_outpost_return_fare``, the inn's TOWN_TELEPORT_COST in a non-Outpost town) pays it.
+    n1-b life-424 2026-11-29 21:14: 725 gold less the 500 fare left 225 for a 227-gold Word
+    of Recall; the order still named it at quantity 0, the page composed nothing, and the
+    town plan walked between the Temple and the Alchemist 547 times.
+    """
+    fare = policy._outpost_return_fare(snapshot)
+    # A split wand stack rounds charges in purchase-order.cpp; its actual
+    # price may exceed the exported full-stack unit price. Without an
+    # exact price, that partial purchase cannot spend a reserved fare.
+    return not (quantity <= 0 or item.price * quantity > snapshot.player.gold - fare
+                or (fare and item.tval == TVAL_WAND and quantity < item.count))
+
+
 def store_item_key(policy, snapshot, kind, item, owner, *, quantity, address=None):
     """The only composer of a store or Home item operation key.
 
@@ -560,14 +579,8 @@ def store_item_key(policy, snapshot, kind, item, owner, *, quantity, address=Non
         return None
     if kind == "withdraw" and not home_take_fits(snapshot, item, quantity, policy=policy):
         return None
-    if kind == "buy":
-        fare = policy._outpost_return_fare(snapshot)
-        # A split wand stack rounds charges in purchase-order.cpp; its actual
-        # price may exceed the exported full-stack unit price. Without an
-        # exact price, that partial purchase cannot spend a reserved fare.
-        if (quantity <= 0 or item.price * quantity > snapshot.player.gold - fare
-                or (fare and item.tval == TVAL_WAND and quantity < item.count)):
-            return None
+    if kind == "buy" and not purchase_funded(policy, snapshot, item, quantity):
+        return None
     if kind == "sell":
         allowed = outpost_fare_sale_quantity(policy, snapshot, item)
         if allowed is None:
