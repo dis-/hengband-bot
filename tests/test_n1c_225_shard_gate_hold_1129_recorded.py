@@ -20,6 +20,7 @@ import unittest
 from support.town_arrival_fixture import load
 
 FIXTURE = Path(__file__).with_name("fixtures") / "n1c-225-shard-gate-hold-1129"
+SEARCH_ROW = 4
 
 
 class N1c225ShardGateHold1129RecordedTest(unittest.TestCase):
@@ -31,6 +32,11 @@ class N1c225ShardGateHold1129RecordedTest(unittest.TestCase):
         policy, recorded, steps = load(FIXTURE, Path(scratch.name))
         cls.mismatches, cls.boards = [], []
         for row, supply in steps:
+            if row["row"] >= SEARCH_ROW:
+                # From the search's board on the set differs from live's (supervisor 2026-11-29:
+                # the search reads the speed row as the gate does and wears the shard boots,
+                # tests/test_n1c_225_optimizer_speed_row_1129_recorded.py).
+                break
             board = supply()
             with contextlib.redirect_stdout(io.StringIO()):
                 key = policy.choose_key(board)

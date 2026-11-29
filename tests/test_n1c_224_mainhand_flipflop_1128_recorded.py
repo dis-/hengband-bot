@@ -58,6 +58,23 @@ FORGIVEN = "town:blocked:owner-retired"
 RECORDED_STOP = "town:blocked:equipment-slot-flipflop:main_hand"
 
 
+_PATCHES = []
+
+
+def setUpModule():
+    # DECLARED CONSTRUCTED (tests/support/without_shard_row.py): the record predates the shard row.
+    import hengbot.policy  # noqa: F401 -- every module holding the table is loaded
+    from support.without_shard_row import patches
+    _PATCHES[:] = patches()
+    for patch in _PATCHES:
+        patch.start()
+
+
+def tearDownModule():
+    for patch in reversed(_PATCHES):
+        patch.stop()
+
+
 def post(policy, key):
     if key:
         policy.confirm_key_posted(key)

@@ -57,7 +57,6 @@ from hengbot.policy_constants import (
     SPEED_GATE_DEPTH,
     SPEED_GATE_LABEL,
     SPEED_GATES,
-    required_speed,
     speed_energy,
 )
 from hengbot.equipment_rules import (
@@ -295,6 +294,16 @@ def loadout_abilities(loadout: "Loadout") -> frozenset[str]:
                      if flag in (outside if name in RING_EXCLUDED_ABILITIES else flags))
 
 
+def speed_row_met(depth: int, speed: int, haste_sustained: bool) -> bool:
+    """``depth``'s speed row (policy_constants ``speed_gate``) is met by a set of permanent
+    ``speed``: the gate's own answer (haste_sustain ``row_met_by``), the doses the character
+    sustains (``haste_sustained``, haste_sustain ``sustained``) counted for the 70-90F row."""
+    from hengbot import haste_sustain  # import cycle
+    from hengbot.policy_constants import speed_gate
+    row = speed_gate(depth)
+    return row is None or haste_sustain.row_met_by(row, speed, haste_sustained)
+
+
 def divable_depth(
     loadout: "Loadout",
     *,
@@ -302,6 +311,7 @@ def divable_depth(
     has_destruction: bool = False,
     player_speed: int = BASE_SPEED,
     staff_gate=None,
+    haste_sustained: bool = False,
 ) -> int:
     """Classify a selected loadout into its deepest authoritative depth band.
 
@@ -319,7 +329,7 @@ def divable_depth(
                 loadout, has_destruction, staff_gate)).admitted:
             break
         # The depth's speed (+10 at 70-90F, +25 at 91F+).
-        if player_speed < required_speed(depth):
+        if not speed_row_met(depth, player_speed, haste_sustained):
             break
         deepest = next_band - 1
     return deepest
@@ -1239,6 +1249,7 @@ def _meets_requirements(
     has_destruction: bool,
     require_light: bool = True,
     staff_gate=None,
+    haste_sustained: bool = False,
 ) -> bool:
     if not metrics.evaluation_complete:
         return False
@@ -1251,7 +1262,7 @@ def _meets_requirements(
         staff_gate=staff_gate,
     ):
         return False
-    if depth is not None and loadout_speed(metrics) < required_speed(depth):
+    if depth is not None and not speed_row_met(depth, loadout_speed(metrics), haste_sustained):
         return False
     return True
 
@@ -2004,6 +2015,7 @@ def optimize_loadout(
     destination_floor: int | None = None,
     gate_floor: int | None = None,
     require_weapon: bool | None = None,
+    haste_sustained: bool = False,
 ) -> OptimizationResult:
     """Find the best complete loadout, failing closed if exact search times out.
 
@@ -2110,6 +2122,7 @@ def optimize_loadout(
             has_destruction=has_destruction,
             require_light=require_light,
             staff_gate=staff_gate,
+            haste_sustained=haste_sustained,
         ):
             invalid += 1
             return
@@ -2217,6 +2230,7 @@ def optimize_loadout(
                     has_destruction=has_destruction,
                     require_light=require_light,
                     staff_gate=staff_gate,
+                    haste_sustained=haste_sustained,
                 )
             ]
             if not satisfying:
@@ -2282,6 +2296,7 @@ def optimize_loadout(
                 has_destruction=has_destruction,
                 player_speed=loadout_speed(best.metrics),
                 staff_gate=staff_gate,
+                haste_sustained=haste_sustained,
             )
 
     alternatives = tuple(

@@ -4,7 +4,7 @@ from hengbot.home_full_relief import relief_of
 from hengbot import ability_sources, deep_climb, equipment_target
 from hengbot import angband_finale, anti_magic_watch, finale_prep, realm_spells
 from hengbot import approach_answer, depth_gap_gear, destination_band_floor, home_pass_charge, item_need, launcher_upgrade, spare_gear
-from hengbot import equipment_rules, equipment_visit_journal
+from hengbot import equipment_rules, equipment_visit_journal, haste_sustain
 from hengbot.item_identity import display_signature
 from hengbot.equipment_class_profile import EQUIPMENT_CLASS_PROFILES
 from hengbot.item_reservation import reserved_item_command, reservation_verdict
@@ -1633,6 +1633,8 @@ class EquipmentMixin:
         # The culprits the barrier message revealed (anti_magic_watch): the search leaves them out.
         if (culprits := anti_magic_watch.search_key(self)):
             signature += (("anti-magic-culprits", culprits),)
+        # The sustained Speed doses (haste_sustain ``sustained``): the 70-90F band's sets.
+        signature += (("haste-sustained", haste_sustain.sustained(self, snapshot)),)
         # The character's own abilities (the board's permanent sources, the search's
         # ``intrinsic_abilities``): a race or class ability gained at a level (a Zombie's resist
         # cold at CL5, race-info-table.cpp) changes every band's gates and the see-invisible
@@ -1670,6 +1672,8 @@ class EquipmentMixin:
             magic_eater_powers=candidates.me_powers,
             destination_floor=candidates.destination_floor,
             gate_floor=candidates.gate_floor,
+            # The 70-90F speed row read as the gate reads it (haste_sustain ``row_met_by``).
+            haste_sustained=haste_sustain.sustained(self, snapshot),
         )
 
     def _record_equipment_optimizer_input_key(
@@ -1699,6 +1703,7 @@ class EquipmentMixin:
             cap_lifted=angband_finale.lifted(self),
             destination_floor=candidates.destination_floor,
             gate_floor=candidates.gate_floor,
+            haste_sustained=haste_sustain.sustained(self, snapshot),
         )
 
     def _equipment_search_memo_return(
@@ -1738,6 +1743,7 @@ class EquipmentMixin:
                         has_destruction=has_destruction,
                         player_speed=loadout_speed(cached_best.metrics),
                         staff_gate=staff_gate,
+                        haste_sustained=haste_sustain.sustained(self, snapshot),
                     )
                 )
             self._equipment_optimization_telemetry["result_source"] = (
@@ -2061,6 +2067,7 @@ class EquipmentMixin:
                     has_destruction=candidates.has_destruction,
                     player_speed=loadout_speed(best.metrics),
                     staff_gate=candidates.staff_gate,
+                    haste_sustained=haste_sustain.sustained(self, snapshot),
                 )
             )
 

@@ -563,6 +563,7 @@ def warrior_optimizer_input_key(
     cap_lifted: bool = False,
     destination_floor: int | None = None,
     gate_floor: int | None = None,
+    haste_sustained: bool = False,
 ) -> str:
     """Digest every semantic input consumed by preparation and planning."""
     player = snapshot.player
@@ -612,6 +613,10 @@ def warrior_optimizer_input_key(
     if gate_floor is not None:
         # Only present when set (depth_gap_gear.gate_floor), as the pin above.
         inputs["gate_floor"] = gate_floor
+    if haste_sustained:
+        # Only present when set (haste_sustain ``sustained``: the 70-90F speed row's doses), as
+        # the pin above.
+        inputs["haste_sustained"] = True
     if magic_eater_powers and player.class_id == 16:
         # Class 16 scores its held powers (me_loadout_offense); only
         # present then, so every other key stays as it was.
@@ -1016,6 +1021,7 @@ def prepare_warrior_optimization(
     cap_lifted: bool = False,
     destination_floor: int | None = None,
     gate_floor: int | None = None,
+    haste_sustained: bool = False,
 ) -> WarriorOptimizationPreparation:
     """Evaluate and plan without emitting any game command.
 
@@ -1250,6 +1256,7 @@ def prepare_warrior_optimization(
                     player.class_id, band),
                 destination_floor=destination_floor,
                 gate_floor=gate_floor,
+                haste_sustained=haste_sustained,
             )
 
         def search(seed=None, flags=flags):

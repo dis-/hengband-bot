@@ -9471,6 +9471,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         has_destruction: bool,
         player_speed: int,
         staff_gate=None,
+        haste_sustained: bool = False,
     ) -> int:
         return divable_depth(
             loadout,
@@ -9480,6 +9481,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             has_destruction=has_destruction,
             player_speed=player_speed,
             staff_gate=staff_gate,
+            haste_sustained=haste_sustained,
         )
 
 
