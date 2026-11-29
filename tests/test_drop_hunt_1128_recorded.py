@@ -42,6 +42,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest import mock
 
+from hengbot import destruction_loot
 from hengbot import depth_gap_gear, destruction_use, drop_hunt, hunt_items, threat_tiers
 from hengbot.model import Position, parse_snapshot
 from hengbot.monrace_knowledge import load_monrace_knowledge
@@ -56,6 +57,20 @@ DESTRUCTION_KEY = "mA3"
 def _boards(name):
     lines = lzma.decompress((FIXTURE / name).read_bytes()).decode("utf-8")
     return [json.loads(line) for line in lines.splitlines() if line.strip()]
+
+# DECLARED CONSTRUCTED (supervisor 2026-11-29, destruction_loot ``target_closes``): the walks these
+# scenes ask are the ones a sleeping target allows; their targets were awake within reach of the
+# player's cell, which now makes the use at once (tests/test_no_loot_walk_awake_t1_1129_recorded.py).
+_AWAKE_TARGET_RULE_OFF = mock.patch.object(destruction_loot, "target_closes", return_value=False)
+
+
+def setUpModule():
+    _AWAKE_TARGET_RULE_OFF.start()
+
+
+def tearDownModule():
+    _AWAKE_TARGET_RULE_OFF.stop()
+
 
 
 class LevelLineTest(unittest.TestCase):

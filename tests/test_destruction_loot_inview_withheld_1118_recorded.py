@@ -25,7 +25,9 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest import mock
 
+from hengbot import destruction_loot  # noqa: F401 -- patched in setUp
 from hengbot import me_capability
 from hengbot.model import SV_STAFF_DESTRUCTION, Position, parse_snapshot
 from hengbot.monrace_knowledge import load_monrace_knowledge
@@ -39,12 +41,23 @@ SLEEPER = 106
 
 
 class DestructionLootInViewWithheldRecordedTest(unittest.TestCase):
+
+    def setUp(self):
+        # DECLARED CONSTRUCTED (supervisor 2026-11-29, destruction_loot ``target_closes``): the
+        # walks these scenes ask are the ones a sleeping target allows; their targets were awake
+        # within reach of the player's cell, which now makes the use at once
+        # (tests/test_no_loot_walk_awake_t1_1129_recorded.py asks that).
+        patcher = mock.patch.object(destruction_loot, "target_closes", return_value=False)
+        patcher.start()
+        self.addCleanup(patcher.stop)
     @classmethod
     def setUpClass(cls):
         with gzip.open(FIXTURE, "rt", encoding="utf-8") as stream:
             cls.boards = [json.loads(line) for line in stream if line.strip()]
         cls.monrace = load_monrace_knowledge(EDIT / "MonraceDefinitions.jsonc")
-        cls.answers = cls.replay()
+        # DECLARED CONSTRUCTED (``setUp``): the replay, too, with the walks a sleeping target allows.
+        with mock.patch.object(destruction_loot, "target_closes", return_value=False):
+            cls.answers = cls.replay()
 
     @classmethod
     def replay(cls):

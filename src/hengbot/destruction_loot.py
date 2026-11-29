@@ -126,6 +126,22 @@ use that waits); 16 / 39 were the immediate-survival uses that never ask this (t
 ladder ``_emergency_item``, me_powers' *Destruction* before a Teleport Away, the flee rung
 ladder_combat, summon_response's leave: each with an awake hostile in view able to project at
 the player) and 5 / 4 had no use record.
+
+Supervisor 2026-11-29 (the awake target, ``target_closes``; owner 2026-11-29 「危険なモンスターを事前
+に破壊で排除できなかったことに問題があると思う。」): every walk of a scene -- the clean place, the fetch
+and its frontier walk, the hunt piles' -- is made only while no hostile the use leaves is shown
+awake within reach: its actions over the walk and the cast (policy ``_monster_actions``) would not
+bring the player into its spells' range.  Otherwise the use is made now (``AWAKE_TARGET_CAUSE``,
+the ``withheld`` latch to the flash).  The danger line above judges a floor worse than the walk's
+first board, so a target awake on that board already ended nothing: n1-a life-545 (Amberite Rogue
+CL42, Angband 90F, 2026-11-28 22:51) walked toward the frontier nearest a detected pile on
+8584539-8584548 with せっかくだから『コンバット越前』 (speed +60, awake from its first board) sensed 12
+off, then 6 off after its blink, and died to two of its rockets (500) on 8584552-8584556.  The
+frontier walk (2026-11-23, ``_frontier_step``: the piles the detection showed on floor the map
+does not hold) stays for a sleeping target and ends by the same rule.  The measured sample (n1-c
+life-225 / n1-b life-423's destruction-loot decisions, the scene's targets the next use's
+``leaving``): 41 / 55 of 73 / 126 scenes would end at once, 235 / 432 of 584 / 1,248 walk
+decisions saved, 6 / 8 of 15 / 23 pickups not made.
 """
 
 from __future__ import annotations
@@ -159,6 +175,9 @@ DECISIONS_MAX = 40
 HUNT_DECISIONS_MAX = DECISIONS_MAX
 HELD_CAUSE = "hunt-held"
 WORSENED_CAUSE = "worsened"
+AWAKE_TARGET_CAUSE = "awake-target"
+# The player's actions after the walk before the use lands: the cast itself (``target_closes``).
+CAST_ACTIONS = 1
 # The sounds of a monster out of sight (src/monster-floor/monster-move.cpp:164-167, a door or a
 # glass wall burst open by a moving monster) and the actor an unseen monster's line names
 # (monster-move.cpp:600, 「それ」 / "It", printed only for an awake monster whose grid is in line of
@@ -185,7 +204,7 @@ def _memory(policy, snapshot) -> dict:
         memory = {"floor": snapshot.floor_key, "place": None, "fetch": None, "withheld": False,
                   "decisions": 0, "tried": set(), "radius": destruction_use.WORST_RADIUS,
                   "frontier": None, "frontiers": set(), "declined": (None, None),
-                  "hunt_decisions": 0, "held": None, "baseline": None}
+                  "hunt_decisions": 0, "held": None, "baseline": None, "targets": frozenset()}
         setattr(policy, MEMORY, memory)
     return memory
 
@@ -253,6 +272,44 @@ def worsened(policy, snapshot) -> bool:
     memory["place"] = None
     _decline(memory, snapshot, WORSENED_CAUSE)
     return True
+
+
+def target_closes(policy, snapshot, centre=None) -> bool:
+    """A hostile the use due leaves (``MEMORY`` "targets", the indices ``key`` was asked with) is
+    shown awake -- seen, or sensed with the telepathy's awake state -- and its actions over the
+    walk could bring the player into its spells' range before the use lands (supervisor
+    2026-11-29, n1-a life-545, the module docstring): the walk is the game distance to the nearest
+    untried remembered pile the use at ``centre`` may delete (at least one step) and the cast
+    (``CAST_ACTIONS``); the target's actions over those player turns are policy
+    ``_monster_actions`` (the p95 of the game's energy law, action_count); one move closes one
+    cell, and its spells reach ``MONSTER_SPELL_MAX_RANGE`` (angband-system.cpp:45-48).  A sleeping
+    target spends its turns sleeping (monster-processor.cpp:198-200) and closes nothing."""
+    from hengbot.policy_constants import MONSTER_SPELL_MAX_RANGE  # import cycle
+    memory = getattr(policy, MEMORY, None)
+    if memory is None or memory.get("floor") != snapshot.floor_key or not memory.get("targets"):
+        return False
+    here = snapshot.player.position
+    awake = [monster for monster in (*snapshot.visible_monsters, *snapshot.detected_monsters)
+             if monster.hostile and not monster.asleep and monster.index in memory["targets"]]
+    if not awake:
+        return False
+    piles = [position for position in exposed(policy, snapshot, centre)
+             if position not in memory["tried"]]
+    walk = max(1, min((game_distance(here, position) for position in piles), default=1))
+    turns = walk + CAST_ACTIONS
+    speed = snapshot.player.speed
+    return any(game_distance(here, monster.position)
+               - policy._monster_actions(monster.speed, speed, turns) <= MONSTER_SPELL_MAX_RANGE
+               for monster in awake)
+
+
+def _end_for_awake_target(memory, snapshot) -> None:
+    """``target_closes`` held: the scene's walks end until the flash (the ``withheld`` latch)."""
+    memory["withheld"] = True
+    memory["fetch"] = None
+    memory["place"] = None
+    memory["frontier"] = None
+    _decline(memory, snapshot, AWAKE_TARGET_CAUSE)
 
 
 def remembered_piles(policy, snapshot) -> set:
@@ -376,6 +433,7 @@ def key(policy, snapshot, leaving, *, hunt_only=False) -> str | None:
     # The real circle of the use due (the powered one reaches 22, owner 2026-11-23 loot yield).
     memory = _memory(policy, snapshot)
     memory["radius"] = destruction_use.worst_radius(policy, snapshot, leaving)
+    memory["targets"] = frozenset(monster.index for monster in leaving)
     memory["declined"] = (snapshot.turn, None)
     if not exposed(policy, snapshot):
         memory["place"] = None
@@ -384,6 +442,11 @@ def key(policy, snapshot, leaving, *, hunt_only=False) -> str | None:
     # The danger bound (the module docstring, n1-c life-224): a floor worse than the walk's first
     # board makes the use now.
     if worsened(policy, snapshot):
+        return None
+    # An awake target that can reach the player before the walk ends (supervisor 2026-11-29,
+    # n1-a life-545): the use now, no walk, no hold.
+    if target_closes(policy, snapshot):
+        _end_for_awake_target(memory, snapshot)
         return None
     hunted = _hunt_key(policy, snapshot, memory, leaving, hunt_only=hunt_only)
     if hunted is not None or holds(policy, snapshot) or hunt_only:
@@ -417,7 +480,7 @@ def _decline(memory, snapshot, cause) -> None:
 def declined(policy, snapshot) -> str | None:
     """Record only (destruction_use ``use_report``): why ``key`` answered None on this board --
     "nothing-exposed", "bound" (``DECISIONS_MAX``), "withheld" (a hostile in view), "worsened"
-    (the danger bound, ``worsened``), "no-valuable"
+    (the danger bound, ``worsened``), "awake-target" (``target_closes``), "no-valuable"
     (no untried valuable pile or kept kill drop in the circle), "no-way" (none reachable, no
     frontier toward them)
     -- else None."""
@@ -440,6 +503,7 @@ def _committed(policy, snapshot, leaving) -> str | None:
     shown = _shown_leaving(snapshot, leaving)
     if (memory["decisions"] >= DECISIONS_MAX or not shown or not _place(policy, snapshot, place, shown)
             or worsened(policy, snapshot)
+            or target_closes(policy, snapshot, place)
             or not destruction_use.approach_gates(policy, snapshot)
             or snapshot.player.position == place):
         memory["place"] = None
@@ -500,6 +564,9 @@ def continue_fetch(policy, snapshot) -> str | None:
             or not destruction_use.approach_gates(policy, snapshot)
             or loot_walk.life_danger(policy, snapshot)):
         memory["fetch"] = None
+        return None
+    if target_closes(policy, snapshot, memory["fetch"]):
+        _end_for_awake_target(memory, snapshot)
         return None
     answer = _fetch(policy, snapshot, memory["fetch"])
     if answer is not None:

@@ -91,6 +91,15 @@ def _boards(name):
 
 class LootBeforeDestruction1128RecordedTest(unittest.TestCase):
 
+    def setUp(self):
+        # DECLARED CONSTRUCTED (supervisor 2026-11-29, destruction_loot ``target_closes``): the
+        # walks these scenes ask are the ones a sleeping target allows; their targets were awake
+        # within reach of the player's cell, which now makes the use at once
+        # (tests/test_no_loot_walk_awake_t1_1129_recorded.py asks that).
+        patcher = mock.patch.object(destruction_loot, "target_closes", return_value=False)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     @classmethod
     def setUpClass(cls):
         cls.monrace = load_monrace_knowledge(EDIT / "MonraceDefinitions.jsonc")
