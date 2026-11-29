@@ -5,7 +5,7 @@ from hengbot import equipment_target, store_potion_stock
 from hengbot.quest_strategies import heal_potion_svals
 from hengbot.item_identity import same_memory
 from hengbot import equipment_rules, finale_bm_tour, finale_descent, finale_hold, finale_prep, finale_teleport_tour
-from hengbot import angband_finale, home_take_admission
+from hengbot import angband_finale, home_take_admission, overweight_departure
 from hengbot import deep_climb, departure_leaf_classes, dive_floor, fled_floor_stairs, fundraising_route, return_start
 from hengbot import hunt_items, recall_wait_rest, recall_wait_unknown_path
 from hengbot import arena, bm_tour, recall_stockout_travel, zul_trip
@@ -2101,8 +2101,9 @@ class TownMixin:
         if home_full:
             return self._town_producer_entry("_home_full_relief_key",
                 lambda: self._home_full_relief_key(snapshot), family="home-visit")
-        self._town_blocked_reason = "overweight-home-unreachable"
-        return self._town_blocked_key(snapshot)
+        # The weight halt's one entry (overweight_departure): the relief answers before it stops.
+        return overweight_departure.halt_or_relief(
+            self, snapshot, overweight_departure.HOME_ROUTE_TERMINAL)
 
     def _store_router_hold_transition(self, snapshot: Snapshot):
         """store-router: a Home sequence holding the store router keeps the
@@ -4384,8 +4385,9 @@ class TownMixin:
                 ):
                     # Claim retirement is still the town-liveness outcome, but
                     # an overweight character has no alternate supplier.  Hand
-                    # the exhausted route directly to a diagnostic terminal.
-                    self._town_blocked_reason = "overweight-home-unreachable"
+                    # the exhausted route to Home's terminal, which _town_blocked_key raises
+                    # only after the weight's relief (overweight_departure.blocked_relief).
+                    overweight_departure.name_halt(self, overweight_departure.HOME_ROUTE_TERMINAL)
                 continue
             if spec is not None and not spec.departure_blocking:
                 if departure_ready is None:
@@ -6769,38 +6771,14 @@ class TownMixin:
         issue WAIT forever outside a store, so the CLI could only stop the bot.
         Other blocked reasons remain visible terminal waits.
         """
-        from hengbot import overweight_departure
-        if (self._town_blocked_reason == overweight_departure.HOME_ROUTE_TERMINAL
-                and self._inventory_overweight(snapshot)):
-            # MAINTAINABILITY.md rule 2: Home's spent route is no stop.  The weight's one answer
-            # (overweight_departure ``relief_spent_key``) sells the surplus, sheds, or departs at
-            # no speed lost (the waiver ends this terminal); the deposit is retried on a later
-            # visit.  n1-c life-226 2026-11-29 21:05: 134.4 lb on a 130.0 lb limit (no slowdown),
-            # Home's passes spent by the equipment transaction and a scan, stopped on Home's
-            # entrance as town:blocked:overweight-home-unreachable.
-            key = overweight_departure.relief_spent_key(self, snapshot, "home-route-spent")
-            if key is not None:
-                return key
-            if self._town_blocked_reason is None:
-                return self.force_visit_departure(snapshot, "home-route-spent")
-        if (self._town_blocked_reason in {
-                "departure-unsatisfiable", "overweight-home-unreachable"}
-                and self._inventory_overweight(snapshot)):
-            relief = self._weight_relief_selection(snapshot)
-            if relief.route == "sell-or-destroy":
-                # Home's exhausted route does not exhaust legal carried
-                # surplus. Hand it to the same producer the need router uses.
-                self._town_blocked_reason = None
-                if self._overweight_surplus_disposal is None:
-                    self._overweight_surplus_disposal = {
-                        "town": self._effective_town_id(snapshot),
-                    }
-                return self._town_producer_entry(
-                    "_overweight_surplus_sale_key",
-                    lambda: self._overweight_surplus_sale_key(snapshot),
-                    family="shop-sell")
-            if self._record_weight_relief_retained_only(snapshot):
-                self._town_blocked_reason = "overweight-retained-only"
+        # MAINTAINABILITY.md rule 2: a weight halt is no stop while the weight's relief answers
+        # (overweight_departure ``blocked_relief``: sell, shed, or depart at no speed lost; the
+        # deposit is retried on a later visit).  n1-c life-226 2026-11-29 21:05: 134.4 lb on a
+        # 130.0 lb limit (no slowdown), Home's passes spent by the equipment transaction and a
+        # scan, stopped on Home's entrance as town:blocked:overweight-home-unreachable.
+        relieved = overweight_departure.blocked_relief(self, snapshot)
+        if relieved is not overweight_departure.UNANSWERED:
+            return relieved
         if (self._town_blocked_reason in VISIT_CLOSABLE_REASONS
                 and not self._visit_departure_committed):
             departure = self.force_visit_departure(snapshot, self._town_blocked_reason)

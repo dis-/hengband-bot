@@ -18,6 +18,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+from hengbot import overweight_departure
 from hengbot.cli import _parse_items, _policy_final_stop_banner
 from hengbot.model import parse_snapshot
 from hengbot.monrace_knowledge import load_monrace_knowledge
@@ -207,7 +208,7 @@ class WeightReliefRootRecordedTest(unittest.TestCase):
                          ("owner-pending", 1908, LIMIT, 158))
         held = {slot: reason for slot, _, _, reason in relief.retained}
         self.assertEqual({held[slot] for slot in "mno"}, {"identification-flow"})
-        self.assertTrue(policy._record_weight_relief_retained_only(snapshot))
+        self.assertTrue(overweight_departure.record_retained_only(policy, snapshot))
         record = json.loads(policy._overweight_surplus_record_path.read_text(
             encoding="utf8").splitlines()[-1])
         self.assertEqual((record["reason"], record["route"], record["weight"], record["limit"],
@@ -230,7 +231,7 @@ class WeightReliefRootRecordedTest(unittest.TestCase):
         policy, snapshot = self._policy_for("20261021-045344", 70)
         policy._home_capacity_observation = (238, 240, policy._effective_town_id(snapshot))
         self.assertEqual(policy._weight_relief_selection(snapshot).route, "deposit")
-        self.assertFalse(policy._record_weight_relief_retained_only(snapshot))
+        self.assertFalse(overweight_departure.record_retained_only(policy, snapshot))
         policy._visit_departure_committed = "departure-unsatisfiable"  # DECLARED
         policy._town_blocked_reason = "departure-unsatisfiable"
         policy._town_blocked_key(snapshot)

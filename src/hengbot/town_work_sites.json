@@ -8122,6 +8122,20 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "overweight_departure.py:blocked_relief": {
+    "classification": "producer",
+    "rows": [
+      "shop-sell"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "overweight_departure.py:halt_or_relief": {
+    "classification": "producer",
+    "rows": [
+      "shop-sell"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "overweight_departure.py:relief_spent_key": {
     "classification": "producer",
     "rows": [

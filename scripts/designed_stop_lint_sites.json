@@ -189,6 +189,29 @@
       "halts": "final",
       "note": "the Magic-Eater staff sequence's mechanism failures only: no progress on the screen (no-progress, recharge/absorb-no-progress), an unreadable power list, a drifting fundraising target, an approach held past its bound; every requirement it cannot meet now (route, pack, gold, the inn's leg, the rumors) gives the stage up for the visit (_yield_visit, 2026-11-29)"
     },
+    "overweight_departure:name_halt: town:blocked:*": {
+      "kind": "mechanism",
+      "halts": "final",
+      "note": "the relief's own broken mechanisms named through halt_or_relief (overweight_departure.MECHANISM_HALTS, from policy_home._overweight_surplus_sale_key): a posted destruction that the board never shows (the screen did not advance), and the same ware sold twice in one visit (a repeated cycle without progress); name_halt refuses any reason outside WEIGHT_HALTS"
+    },
+    "overweight_departure:name_halt: town:blocked:overweight-home-unreachable": {
+      "kind": "requirement",
+      "halts": "final",
+      "note": "the one entry of the weight halts (2026-11-30): Home's spent route, named by policy_town._closing_equipment_weight_transition (halt_or_relief) and _town_claims_active; _town_blocked_key asks overweight_departure.blocked_relief first (relief_spent_key: sale, shed, or the waiver at no speed lost, then the visit's departure) and the visit goes on (2026-11-29, n1-c life-226)",
+      "debt": "still halts when the relief gives neither a key nor a waiver and the forced departure gives no key (a load past the tolerated weight with nothing sellable or sheddable left)"
+    },
+    "overweight_departure:name_halt: town:blocked:overweight-retained-only": {
+      "kind": "requirement",
+      "halts": "final",
+      "note": "named by overweight_departure.blocked_relief only after relief_spent_key left the weight to another owner (owner-pending: an owner still taking items); a visit-closable reason (force_visit_departure follows unless the departure is already committed)",
+      "debt": "halts only when the route stays owner-pending and the visit's departure is already committed"
+    },
+    "overweight_departure:record_retained_only: town:blocked:overweight-retained-only": {
+      "kind": "requirement",
+      "halts": "final",
+      "note": "the record's reason string (overweight-surplus-disposal.jsonl) of the stop named by blocked_relief",
+      "debt": "needs a rule to depart overweight (or drop the least valued retained item) instead of stopping"
+    },
     "plan_generic_gate:stop_reason: quest-plan:generic-refused:*": {
       "kind": "mechanism",
       "halts": "final",
@@ -375,26 +398,10 @@
       "halts": "final",
       "note": "the town arbiter exhausted an owner visit budget without progress"
     },
-    "policy_home:HomeMixin._overweight_surplus_sale_key: town:blocked:overweight-surplus-destroy-unobserved": {
-      "kind": "mechanism",
-      "halts": "final",
-      "note": "a posted destruction that the board never shows (the screen did not advance)"
-    },
-    "policy_home:HomeMixin._overweight_surplus_sale_key: town:blocked:overweight-surplus-rebuy-loop": {
-      "kind": "mechanism",
-      "halts": "final",
-      "note": "a repeated cycle without progress"
-    },
     "policy_home:HomeMixin._probe_unobserved_home_withdrawal: town:blocked:home-withdraw-target-absent": {
       "kind": "mechanism",
       "halts": "town-fuse",
       "note": "an operation that cannot be composed or was refused by the screen"
-    },
-    "policy_home:HomeMixin._record_weight_relief_retained_only: town:blocked:overweight-retained-only": {
-      "kind": "requirement",
-      "halts": "final",
-      "note": "over the weight limit with no legal relief",
-      "debt": "needs a rule to depart overweight (or drop the least valued retained item) instead of stopping"
     },
     "policy_instore:InStoreMixin._in_store_required_operation_stop: town:blocked:shop-required-operation-uncomposable": {
       "kind": "mechanism",
@@ -640,12 +647,6 @@
       "halts": "town-fuse",
       "note": "a repeated cycle without progress"
     },
-    "policy_town:TownMixin._closing_equipment_weight_transition: town:blocked:overweight-home-unreachable": {
-      "kind": "requirement",
-      "halts": "final",
-      "note": "names Home's spent route for the weight; _town_blocked_key first asks the weight's own answer (overweight_departure.relief_spent_key: sale, shed, or the waiver at no speed lost) and the visit goes on (2026-11-29, n1-c life-226)",
-      "debt": "still halts when the relief gives neither a key nor a waiver and the forced departure gives no key (a load past the tolerated weight with nothing sellable or sheddable left)"
-    },
     "policy_town:TownMixin._finale_funds_dive_key: town:blocked:finale-funds-no-dive-destination": {
       "kind": "owner-halt",
       "halts": "final",
@@ -701,22 +702,10 @@
       "note": "every recall landing is a guardian floor the kit cannot pass",
       "debt": "the kit requirement for the guardian floor stops; needs a fallback destination or a way to buy the kit"
     },
-    "policy_town:TownMixin._town_blocked_key: town:blocked:overweight-retained-only": {
-      "kind": "requirement",
-      "halts": "final",
-      "note": "over the weight limit with no legal relief",
-      "debt": "needs a rule to depart overweight (or drop the least valued retained item) instead of stopping"
-    },
     "policy_town:TownMixin._town_cancel_unsafe_recall_key: town:blocked:recall-readiness-contradiction": {
       "kind": "mechanism",
       "halts": "final",
       "note": "state contradiction (recall authorised then contradicted / already active)"
-    },
-    "policy_town:TownMixin._town_claims_active: town:blocked:overweight-home-unreachable": {
-      "kind": "requirement",
-      "halts": "final",
-      "note": "names Home's spent route for the weight; _town_blocked_key first asks the weight's own answer (overweight_departure.relief_spent_key: sale, shed, or the waiver at no speed lost) and the visit goes on (2026-11-29, n1-c life-226)",
-      "debt": "still halts when the relief gives neither a key nor a waiver and the forced departure gives no key (a load past the tolerated weight with nothing sellable or sheddable left)"
     },
     "policy_town:TownMixin._town_destroy_key: town:blocked:dominated-item-destroy-failed": {
       "kind": "mechanism",

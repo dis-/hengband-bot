@@ -26790,5 +26790,27 @@
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
+  },
+  "overweight_departure.py:blocked_relief": {
+    "classification": "producer",
+    "rows": [
+      "shop-sell"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "maintainability review 2026-11-30 (MAINTAINABILITY.md rules 2-3): the relief chain asked by _town_blocked_key before it names any stop, for Home's spent route and the departure minimum's halt over the weight limit -- relief_spent_key (the relief's sale, the waiver at no speed lost, the shed), then force_visit_departure once the waiver ended Home's terminal; otherwise UNANSWERED (the blocked key's own halt). No selection of its own beyond relief_spent_key's producer entry.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "overweight_departure.py:halt_or_relief": {
+    "classification": "producer",
+    "rows": [
+      "shop-sell"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "maintainability review 2026-11-30: the one entry of a weight-caused town halt -- names the halt (name_halt) and returns _town_blocked_key, which asks blocked_relief first; called by policy_town._closing_equipment_weight_transition and policy_home._overweight_surplus_sale_key (its mechanism halts).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
   }
 }

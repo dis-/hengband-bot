@@ -328,8 +328,8 @@ class HomeMixin:
             pending["waits"] = pending.get("waits", 0) + 1
             if pending["waits"] >= STORE_STUCK_LIMIT:
                 # The posted destruction never showed on the board: a broken mechanism.
-                self._town_blocked_reason = "overweight-surplus-destroy-unobserved"
-                return self._town_blocked_key(snapshot)
+                return overweight_departure.halt_or_relief(
+                    self, snapshot, overweight_departure.DESTROY_UNOBSERVED)
             self.last_reason = "town:overweight-surplus-await-effect"
             self._offer_execution(WAIT_KEY, producer="shop-sell", work_id="overweight-surplus-destroy",
                 next_step="inventory.disposal.observe", expected_effect="surplus-removed",
@@ -353,8 +353,8 @@ class HomeMixin:
         _, signature, item, count, stores = chosen
         if pending is None:
             if self._overweight_surplus_rebought(snapshot, item):
-                self._town_blocked_reason = "overweight-surplus-rebuy-loop"
-                return self._town_blocked_key(snapshot)
+                return overweight_departure.halt_or_relief(
+                    self, snapshot, overweight_departure.REBUY_LOOP)
             pending = dict(signature=signature, identity=self._sale_item_identity(item),
                 before_count=sum(i.count for i in snapshot.inventory
                                  if self._sale_item_identity(i) == self._sale_item_identity(item)),
@@ -370,8 +370,7 @@ class HomeMixin:
             # answers after it (departure_rescues: overweight-sale).  n1-a life-545 2026-11-27
             # 10:28:49: the need router's overweight-home-unreachable refused the walk to the
             # Weapon Smith with 10 unreserved iron shots to sell, and the visit stopped.
-            if self._town_blocked_reason == overweight_departure.HOME_ROUTE_TERMINAL:
-                self._town_blocked_reason = None
+            overweight_departure.release_home_route_terminal(self)
             self._rearm_town_store_for_new_work(target)
             step = self._shopping_approach_step(snapshot, target, requester="shop-sell")
             if step is not None:
@@ -4098,31 +4097,6 @@ class HomeMixin:
             return False
         self._home_full_relief = None
         self._home_full_retry_deposits = None
-        return True
-
-    def _record_weight_relief_retained_only(self, snapshot: Snapshot) -> bool:
-        """Name a departure blocked by retained weight alone, with its numbers.
-
-        No retained item is chosen here: the record shows which retention
-        reasons hold the weight over the limit (owner 2026-10-10: always record).
-        A block reached while held items still have a pending owner
-        (``owner-pending``) is named and recorded the same way, with its route:
-        those owners did not act before the block.
-        """
-        relief = self._weight_relief_selection(snapshot)
-        if relief.route not in ("retained-only", "owner-pending"):
-            return False
-        record = dict(
-            time=datetime.now(timezone.utc).isoformat(),
-            reason="town:blocked:overweight-retained-only",
-            route=relief.route,
-            weight=relief.weight, limit=relief.limit, excess=relief.excess,
-            retained=[list(entry) for entry in relief.retained],
-            visit_epoch=self._town_visit_epoch,
-        )
-        self._overweight_surplus_record_path.parent.mkdir(parents=True, exist_ok=True)
-        with self._overweight_surplus_record_path.open("a", encoding="utf8") as stream:
-            stream.write(json.dumps(record, ensure_ascii=False) + "\n")
         return True
 
     def _overweight_home_deposit(self, snapshot: Snapshot) -> InventoryItem | None:
