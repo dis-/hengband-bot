@@ -287,15 +287,18 @@ class MeStaffSequenceTest(unittest.TestCase):
         self.assertEqual(policy.last_reason, "me-staff:travel-morivant")
         self.assertIsNone(policy._town_travel_rumor_pending)
 
-    def test_c_rumors_that_never_unlock_end_in_a_named_stop(self):
+    def test_c_rumors_that_never_unlock_give_the_stage_up_for_the_visit(self):
+        # 2026-11-29 (MAINTAINABILITY.md rule 2): a requirement the sequence cannot meet now is
+        # given up for the town visit (_yield_visit), not the stop quest:blocked:me-staff.
         staffs = [staff("a", SV_STAFF_IDENTIFY, 8), staff("b", DETECT, 7)]
         board = self.board(gold=3000, inventory=staffs, building=0)
         policy = self.primed(board)
         policy._me_staff_sequence = sequence.MeStaffSequence(
             rumor_batches=sequence.RUMOR_BATCH_LIMIT, powers_read=True)
-        self.assertEqual(str(policy.choose_key(board)), "")
-        self.assertEqual(policy.last_reason, "quest:blocked:me-staff")
-        self.assertEqual(policy._me_staff_sequence.failure, "morivant-rumor-exhausted")
+        policy.choose_key(board)
+        self.assertNotEqual(policy.last_reason, "quest:blocked:me-staff")
+        self.assertIsNone(policy._me_staff_sequence.failure)
+        self.assertEqual(policy._me_staff_sequence.yielded[1], "morivant-rumor-exhausted")
 
     # -- (d) / (e) ---------------------------------------------------------
     def test_d_e_morivant_recharges_both_staffs_to_max_in_one_visit_then_absorbs_both(self):

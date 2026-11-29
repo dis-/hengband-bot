@@ -179,8 +179,10 @@ class KeptLimitsTest(Arrival):
     def test_staff_purchase_runs_keep_their_limit(self):
         policy, _rows, board = self.arrival()
         record = sequence.state(policy)
-        self.assertEqual(sequence._fundraise(policy, board, 900, "staffs"), "")
-        self.assertEqual(record.failure, "fundraise-limit:staffs:900")
+        # 2026-11-29: past its limit the run is no stop; the stage is given up for the visit.
+        self.assertIsNone(sequence._fundraise(policy, board, 900, "staffs"))
+        self.assertIsNone(record.failure)
+        self.assertEqual(record.yielded[1], "fundraise-limit:staffs:900")
 
     def test_expedition_target_drift_keeps_its_limit(self):
         policy, _rows, board = self.arrival()

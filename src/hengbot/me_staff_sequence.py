@@ -176,6 +176,9 @@ class MeStaffSequence:
     powers_read: bool = False
     # town -> turn its observed Magic shelf lacked the stage's missing staffs.
     searched_towns: dict = field(default_factory=dict)
+    # (town visit epoch, detail): a requirement this visit cannot meet (``_yield_visit``); the
+    # sequence leaves the town to the normal flow until the next visit.
+    yielded: tuple | None = None
 
 
 _device_definitions = morivant_tower.device_definitions
@@ -662,9 +665,32 @@ def tower_feeds_staple(policy, snapshot) -> bool:
 
 
 def _stop(policy, detail: str) -> str:
+    """A mechanism failure (no progress on the screen, an unreadable power list, a drifting
+    target): the named stop.  A requirement this visit cannot meet is ``_yield_visit``."""
     state(policy).failure = detail
     policy.last_reason = STOP_REASON
     return ""
+
+
+def _purchase_waits_for_room(policy, snapshot) -> bool:
+    """The composer's answer on the pack (town_pack_headroom.acquisition_waits, read by
+    _next_purchase): an unstarted purchase yields to the town's slot recovery under way."""
+    from hengbot import town_pack_headroom
+
+    return town_pack_headroom.acquisition_waits(policy, snapshot)
+
+
+def _yield_visit(policy, detail: str) -> None:
+    """MAINTAINABILITY.md rule 2: a requirement the sequence cannot meet now (the shop's route or
+    shelf refused this visit, the pack, the gold after its runs, the inn's leg, the rumors) gives
+    the stage up for this town visit: the normal flow goes on (its purchases, fundraising, the
+    dive) and the next visit asks again.  Before 2026-11-29 each was the stop
+    quest:blocked:me-staff (n1-b life-424 2026-11-29 18:52: store-5-route-unavailable)."""
+    record = state(policy)
+    record.yielded = (getattr(policy, "_town_visit_epoch", None), detail)
+    policy.last_reason = f"{REASON}yield:{detail}"
+    print(f"<me-staff-yield> {detail} for this town visit", flush=True)
+    return None
 
 
 def _approach_empty(policy, site: str, answer) -> str | None:
@@ -675,7 +701,7 @@ def _approach_empty(policy, site: str, answer) -> str | None:
     """
     verdict = approach_answer.after_empty(policy, site, answer)
     if verdict is None:
-        return _stop(policy, site)
+        return _yield_visit(policy, site)
     if verdict == approach_answer.WAIT:
         return None
     key = _stop(policy, verdict)
@@ -742,7 +768,7 @@ def _fundraise(policy, snapshot, target: int, why: str) -> str | None:
     expedition = why in EXPEDITION_WHYS
     if (not stockout and not expedition
             and record.fundraise_runs - record.reached_runs >= FUNDRAISE_RUN_LIMIT):
-        return _stop(policy, f"fundraise-limit:{why}:{target}")
+        return _yield_visit(policy, f"fundraise-limit:{why}:{target}")
     if not stockout and record.reached_runs >= FUNDRAISE_RUN_LIMIT:
         return _stop(policy, f"fundraise-target-drift:{why}:{target}")
     record.fundraise_runs += 0 if stockout or expedition else 1
@@ -1032,7 +1058,7 @@ def _travel(policy, snapshot, destination: int, step: str) -> str | None:
     key = policy._town_teleport_key(
         snapshot, destination, producer=PRODUCER, reason=f"{REASON}{step}")
     if key is None:
-        return _stop(policy, f"{step}-unavailable:{policy.last_reason}")
+        return _yield_visit(policy, f"{step}-unavailable:{policy.last_reason}")
     return key
 
 
@@ -1054,7 +1080,7 @@ def _recharge_key(policy, snapshot) -> str:
         return _travel(policy, snapshot, OUTPOST_TOWN_ID, "return-for-funds")
     step, enters = _building_step(policy, snapshot, TOWER_OF_SORCERY, family=PRODUCER)
     if step is None:
-        return _stop(policy, "tower-of-sorcery-route-unavailable")
+        return _yield_visit(policy, "tower-of-sorcery-route-unavailable")
     if not enters:
         return morivant_tower.approach_key(
             policy, snapshot, TOWER_OF_SORCERY, step, f"{REASON}approach-tower")
@@ -1193,6 +1219,11 @@ def town_key(policy, snapshot, hostiles) -> str | None:
         return WAIT_KEY
     if record.failure:
         return _stop(policy, record.failure)
+    yielded = getattr(record, "yielded", None)
+    if yielded is not None:
+        if yielded[0] == getattr(policy, "_town_visit_epoch", None):
+            return None
+        record.yielded = None
     _note_searched(policy, snapshot)
     phase = _phase(policy, snapshot)
     if (phase in TRIP_PHASES and not policy._physical_hostiles(snapshot)
@@ -1283,7 +1314,7 @@ def _phase_key(policy, snapshot, phase: str, stage) -> str | None:
                 if step is None and away:
                     return _give_up_town(policy, snapshot, supplies, unlocked)
                 if step is None:
-                    return _stop(policy, "magic-shop-route-unavailable")
+                    return _yield_visit(policy, "magic-shop-route-unavailable")
                 policy.last_reason = "shop:approach"
                 before = approach_answer.answer_stamp(policy)
                 key = policy._shopping_approach_key(snapshot, step, "shop:travel")
@@ -1300,18 +1331,24 @@ def _phase_key(policy, snapshot, phase: str, stage) -> str | None:
                 return _give_up_town(policy, snapshot, supplies, unlocked)
             return _fundraise(policy, snapshot, target + supplies, "staffs")
         offer = next(offer for sval, offer in sorted(offers(policy, snapshot).items()))
-        if not _pack_takes(policy, snapshot, offer[1]):
-            from hengbot import town_pack_headroom
+        from hengbot import town_pack_headroom
+        # The composer's own answer on the pack: while the town's slot recovery is under way an
+        # unstarted purchase yields to it (town_pack_headroom.acquisition_waits, _next_purchase),
+        # so the walk to the shop waits too.  n1-b life-424 2026-11-29 18:52: 14 slots (the
+        # staff fits, ``_pack_takes``) but the recovery pass open, the Magic shop page composed
+        # nothing, was settled, and the next approach stopped the sequence.
+        if (not _pack_takes(policy, snapshot, offer[1])
+                or _purchase_waits_for_room(policy, snapshot)):
             town_pack_headroom.make_room_for_refused_purchase(policy, snapshot)
             if town_pack_headroom.organizing(policy, snapshot):
                 policy.last_reason = f"{REASON}await-pack-room"
                 return None
             if away:
                 return _give_up_town(policy, snapshot, supplies, unlocked)
-            return _stop(policy, "pack-full-no-room")
+            return _yield_visit(policy, "pack-full-no-room")
         step = policy._shopping_approach_step(snapshot, store_type=offer[0], requester="quest-request")
         if step is None:
-            return _stop(policy, f"store-{offer[0]}-route-unavailable")
+            return _yield_visit(policy, f"store-{offer[0]}-route-unavailable")
         policy.last_reason = "shop:approach"
         before = approach_answer.answer_stamp(policy)
         key = policy._shopping_approach_key(snapshot, step, "shop:travel")
@@ -1329,7 +1366,7 @@ def _phase_key(policy, snapshot, phase: str, stage) -> str | None:
         if gold < needed:
             return _fundraise(policy, snapshot, needed, "rumor-travel-recharge")
         if record.rumor_batches >= RUMOR_BATCH_LIMIT:
-            return _stop(policy, "morivant-rumor-exhausted")
+            return _yield_visit(policy, "morivant-rumor-exhausted")
         key, batched = morivant_tower.rumor_key(policy, snapshot)
         if batched:
             record.rumor_batches += 1
