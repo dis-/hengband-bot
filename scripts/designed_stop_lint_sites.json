@@ -874,13 +874,8 @@
     "town_terminal:overweight_home_key: town:blocked:*": {
       "kind": "requirement",
       "halts": "town-fuse",
-      "note": "over the weight limit with no legal relief",
-      "debt": "Home's spent route stops only when the weight's answer (overweight_departure.relief_spent_key, 2026-11-28) leaves it to another owner: a deposit, Home's relief or an owner still taking items (the routes it does not settle)"
-    },
-    "town_terminal:overweight_home_key: town:blocked:overweight-home-unreachable": {
-      "kind": "mechanism",
-      "halts": "final",
-      "note": "no route"
+      "note": "over the weight limit while the town's holder kept Home's approach (owner 2026-11-18 Q2: stop named after the holder)",
+      "debt": "the holder's named stop; Home's spent route itself goes through overweight_departure.halt_or_relief (2026-11-30), which stops only when the relief leaves the weight to another owner"
     },
     "town_terminal:town_end_key: town:blocked:*": {
       "kind": "requirement",

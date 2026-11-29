@@ -1,10 +1,10 @@
 {
   "_comment": "pack-slot-lint: per-file counts of direct expressions that should read town_pack_budget.purchase_fits / home_take_fits (MAINTAINABILITY.md 3, 2026-11-30). A debt: counts may only go down. Shrink: python scripts/pack_slot_lint.py --write-baseline; raising needs --allow-increase \"<reason>\".",
-  "total": 41,
+  "total": 40,
   "counts": {
     "policy.py": 4,
     "policy_fundraising.py": 3,
-    "policy_home.py": 8,
+    "policy_home.py": 7,
     "policy_shop.py": 7,
     "policy_supply.py": 1,
     "policy_town.py": 11,

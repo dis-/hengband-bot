@@ -102,20 +102,23 @@ def permits(snapshot, slots: int, *, reserve_used: int = 0) -> bool:
             >= MIN_TERMINAL_FREE_PACK_SLOTS - reserve_used)
 
 
-def home_take_fits(snapshot, item, quantity: int, *, policy) -> bool:
+def home_take_fits(snapshot, item, quantity: int, *, policy, batch_slots: int | None = None) -> bool:
     """The Home take admission the outside composer applies (store_item_key).
 
     Owners that bind or hand off a Home withdrawal ask the same question, so a
     take the composer will refuse is never left pending across a Home exit.
     The full-Home relief's clearly useless ware is taken only to be sold at
     once (item_fate.relief_round_trip): it needs a pack slot, not the reserve.
+    ``batch_slots``: the new stacks of a batch that ends with ``item`` (policy_home
+    ``_queue_home_catalogue_shortages``), instead of ``item``'s own.
     """
     from hengbot import item_fate
+    slots = incoming_slots(snapshot, item, quantity) if batch_slots is None else batch_slots
     if item_fate.relief_round_trip(policy, item):
-        return round_trip_fits(snapshot, item, quantity)
-    return permits(snapshot, incoming_slots(snapshot, item, quantity),
+        return permits(snapshot, slots, reserve_used=MIN_TERMINAL_FREE_PACK_SLOTS)
+    return permits(snapshot, slots,
                    reserve_used=max(int(used_at_once(item)), reserve_swap_slot(item),
-                                    identify_floor_reserve_use(policy, snapshot, item)))
+                                    leaf_reserve_use(policy, snapshot, item)))
 
 
 def round_trip_fits(snapshot, item, quantity: int) -> bool:
@@ -175,6 +178,39 @@ def identify_floor_reserve_use(policy, snapshot, item) -> int:
     return MINIMUM_LEAF_RESERVE_USE
 
 
+# The fundraising modes whose run digs (policy_fundraising: ``scavenge`` walks 1F without a digger).
+DIGGING_MINING_MODES = frozenset({"prepare", "mine"})
+# The reserve slots the first digger of an open mining set may fill: the kit of the run the visit
+# is about to make, like the minimum's leaves (MINIMUM_LEAF_RESERVE_USE).
+MINING_KIT_RESERVE_USE = MINIMUM_LEAF_RESERVE_USE
+
+
+def mining_kit_reserve_use(policy, snapshot, item) -> int:
+    """The reserve slots a take or purchase of the digger ``item`` may fill.
+
+    While a digging mining set is open (``DIGGING_MINING_MODES``) and no usable digger is carried,
+    the digger is the set's own need, and the run returns it Home afterwards: it may fill
+    MINING_KIT_RESERVE_USE.  A second digger, or one outside such a set, fills none.  n1-a life-546
+    (2026-11-30 01:01, Amberite rogue CL43): the ``prepare`` set had no digger; Home's 穴掘りの
+    ドワーフのシャベル and the General Store's シャベル (74 gold, 13374 carried) each needed a new
+    slot with 20 and 19 of 23 used, both were refused against the four-slot reserve, and the town end
+    found the mining could not start (fundraising-no-digging-tool, mining_set_open).
+    """
+    if (policy is None or not getattr(item, "is_digging_tool", False)
+            or policy._fundraising_mode not in DIGGING_MINING_MODES
+            or policy._has_digging_tool(snapshot)
+            or policy._equip_blocked_by_identification(item)):
+        return 0
+    return MINING_KIT_RESERVE_USE
+
+
+def leaf_reserve_use(policy, snapshot, item) -> int:
+    """The reserve slots a take or purchase that answers a departure leaf or the open mining set's
+    kit may fill (``identify_floor_reserve_use``, ``mining_kit_reserve_use``)."""
+    return max(identify_floor_reserve_use(policy, snapshot, item),
+               mining_kit_reserve_use(policy, snapshot, item))
+
+
 def identify_staff_take_room(policy, snapshot, item) -> bool:
     """Whether the pack has room to take the Home Identify staff ``item`` (one staff).
 
@@ -206,10 +242,10 @@ def purchase_reserve_use(snapshot, item) -> int:
 
 def purchase_fits(snapshot, item, quantity: int, *, policy=None) -> bool:
     """The pack admission of a store purchase: the reserve, less ``purchase_reserve_use`` (or,
-    with ``policy``, ``identify_floor_reserve_use``)."""
+    with ``policy``, ``leaf_reserve_use``)."""
     return permits(snapshot, incoming_slots(snapshot, item, quantity),
                    reserve_used=max(purchase_reserve_use(snapshot, item),
-                                    identify_floor_reserve_use(policy, snapshot, item)))
+                                    leaf_reserve_use(policy, snapshot, item)))
 
 
 def below_floor(snapshot) -> bool:

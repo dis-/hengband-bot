@@ -441,9 +441,11 @@ class FundraisingMixin:
             return bool(getattr(self, "_scavenge_without_digger", False))
         page = (self._current_town_supplier_page(snapshot, STORE_GENERAL)
                 or self._general_shelf_evidence_page(snapshot))
+        # "Can a digger be had" is the composer's answer (policy_supply ``_shelf_row_composable``
+        # and, above, ``_home_digger_takeable``): the purse above the fare, the pack, the weight.
         return bool(
             self._count_treasure_detection_scrolls(snapshot) > 0 and page is not None
-            and not any(item.is_digging_tool and item.price <= snapshot.player.gold
+            and not any(item.is_digging_tool and self._shelf_row_composable(snapshot, item)
                         for item in page.items))
 
     def _general_shelf_evidence_page(self, snapshot: Snapshot):

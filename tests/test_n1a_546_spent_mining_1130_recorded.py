@@ -4,7 +4,7 @@ it (n1-a life-546, owner 2026-11-30 「採掘をもう1回許す」, MAINTAINABI
 Recorded: the n1-a life-546 town arrival of tests/test_n1a_546_identify_staff_1130_recorded.py
 (fixture ``n1a-546-identify-staff-1130``, 131 rows), replayed through the public ``choose_key`` as
 the soak CLI ran, under that module's ``reverted`` rule (no Identify staff fills the pack's
-reserve: the composer refuses every staff, as on the record).  No staff was carried (0 of
+reserve: the composer refuses every staff, as on the record), and with the record's digger answers\n(`record_digger`, DECLARED HELD: the open mining set's shovel stays at Home, as on the record).  No staff was carried (0 of
 IDENTIFY_CHARGE_FLOOR 5), Home held staves of 21, 10, 7 and 4 charges, the Magic shop sold two,
 no digger was carried, and row 130 stopped town:blocked:survival:identify_staff_ready.
 
@@ -33,7 +33,8 @@ from hengbot.policy import HengbotPolicy
 from replay_town_arrival import cli_driver
 from support.town_arrival_fixture import load
 from test_n1a_546_identify_staff_1130_recorded import (FIXTURE, STOP_REASON, STOP_ROW, decide,
-                                                       held_visit, post, reverted)
+                                                       held_visit, post, record_digger,
+                                                       reverted)
 
 END_ROW = 86
 RECORDED_END = ("2", "town:entrance-step-off:town:end-step-off")
@@ -47,7 +48,7 @@ class SpentMining546RecordedTest(unittest.TestCase):
         cls.scratch = TemporaryDirectory()
         cls.root = Path(cls.scratch.name)
         cls.boards, cls.checkpoints = {}, {}
-        with reverted(), held_visit():
+        with reverted(), held_visit(), record_digger():
             driver = cli_driver(cls.root)
             policy, cls.journal, steps = load(FIXTURE, cls.root, driver=driver)
             for row, (recorded, supply) in enumerate(steps):
@@ -78,7 +79,7 @@ class SpentMining546RecordedTest(unittest.TestCase):
     def test_the_refused_staves_are_a_gap_the_mining_path_answers(self):
         policy, driver = self.restored(END_ROW)
         board = self.boards[END_ROW]
-        with reverted():
+        with reverted(), record_digger():
             self.assertTrue(policy._identify_staff_purchase_gap(board))
             _chosen, reason, _key = decide(policy, board, driver)
         self.assertEqual(reason, STOCKOUT_MINING)
@@ -87,7 +88,7 @@ class SpentMining546RecordedTest(unittest.TestCase):
         policy, driver = self.restored(STOP_ROW)
         board = self.boards[STOP_ROW]
         out = io.StringIO()
-        with reverted(), held_visit(), contextlib.redirect_stdout(out):
+        with reverted(), held_visit(), record_digger(), contextlib.redirect_stdout(out):
             chosen = policy.choose_key(board)
             reason = policy.last_reason
         self.assertNotEqual(reason, STOP_REASON)
