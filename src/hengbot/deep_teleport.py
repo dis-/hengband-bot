@@ -91,9 +91,10 @@ of the floor (a board where the player has not moved forgets it: the read was no
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
-from hengbot import return_start
+from hengbot import action_count, return_start
 from hengbot import cross_rules, deep_recall_loot, line_of_fire, no_ac_recall, recall_wait_teleport, search_ban
 from hengbot.item_reservation import decision_memo
 from hengbot.model import SV_SCROLL_PHASE_DOOR, SV_SCROLL_TELEPORT, TVAL_SCROLL
@@ -180,9 +181,25 @@ def in_fire_p95(policy, snapshot, hostiles) -> list:
     if not hostiles:
         return []
     rows = policy.threat_prediction(snapshot, hostiles, 1).get("monsters", ())
-    return [(monster, row.get("operational_contribution", 0))
+    return [(monster, _at_p95_actions(policy, snapshot, monster, row))
             for monster, row in zip(hostiles, rows)
             if line_of_fire.danger(policy, snapshot, monster)]
+
+
+def _at_p95_actions(policy, snapshot, monster, row) -> int:
+    """The row's one-action p95 at the p95 count of the monster's actions before the player's next
+    action (action_count ``p95``, the game's randnor energy), when that count is above the row's
+    (``_monster_actions``' cap, as if every action cost 100 energy): each further action at the
+    row's per-action p95.  Supervisor 2026-11-29 (n1-b life-423, Angband 90F 8970693): HP 507
+    after the first rocket of せっかくだから『コンバット越前』 (+60 against +14: 2 actions by the cap,
+    3 at p95), the row's 500 left the board off 即死, the teleport was refused and Word of Recall
+    read; three rockets of 250 killed the player before its next action."""
+    contribution = row.get("operational_contribution", 0)
+    counted = row.get("actions", 0)
+    if contribution <= 0 or counted <= 0:
+        return contribution
+    actions = action_count.p95(policy, monster.speed, snapshot.player.speed)
+    return contribution if actions <= counted else math.ceil(contribution * actions / counted)
 
 
 def allows(policy, snapshot) -> bool:

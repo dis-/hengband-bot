@@ -111,6 +111,20 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "action_count.py:_p95_by_energy": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "action_count.py:p95": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "amberite_curse.py:_kept_alive_key": {
     "classification": "producer",
     "rows": [
@@ -2276,6 +2290,13 @@
       "departure"
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "deep_teleport.py:_at_p95_actions": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
   },
   "deep_teleport.py:_recall_key": {
     "classification": "producer",
@@ -11271,6 +11292,13 @@
       "bookkeeping"
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "policy_helpers.py:PolicyHelpersMixin._speed_energy": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
   },
   "policy_helpers.py:PolicyHelpersMixin._supplies_destruction": {
     "classification": "data",

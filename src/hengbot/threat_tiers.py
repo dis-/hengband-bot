@@ -475,12 +475,23 @@ def cannot_win(assessment, hp: int) -> bool:
     no-supply incoming damage is known to reach the HP: its lower bound is at least ``hp``
     (``free_incoming_bounds``), so T3 fails.  Owner 2026-11-08 (question 1 of the n1-c
     life-171 report, verbatim 「勝てないと分かれば離脱」): treated exactly as T1.  皇帝
-    『レイザーク』 on 城65階 read None with bounds (1345, 19270) against HP 993."""
+    『レイザーク』 on 城65階 read None with bounds (1345, 19270) against HP 993.
+
+    The free fight computed exactly (``free_incoming``, no bounds) that reaches the HP is the same
+    fact: T3 failed and only the supply plan was past the cap.  Until 2026-11-29 only the bounds
+    were read, so such a monster was no T1: せっかくだから『コンバット越前』 (L85, +60, ROCKET
+    min(hp/4, 800)) sensed by telepathy at 16 cells read free incoming 1431 against HP 757 from
+    contact, the supply plan past the cap, and the sensed-T1 *Destruction* and its approach did not
+    ask (n1-b life-423, Angband 90F, 8970685); the ladder explored, and the rockets came a board
+    after it came into view."""
     if assessment.tier == T1:
         return True
+    if assessment.tier is not None or assessment.skipped != "cost":
+        return False
     bounds = assessment.free_incoming_bounds
-    return (assessment.tier is None and assessment.skipped == "cost"
-            and bounds is not None and bounds[0] >= hp)
+    if bounds is not None:
+        return bounds[0] >= hp
+    return assessment.free_incoming is not None and assessment.free_incoming >= hp
 
 
 def alone_t1(policy, snapshot, monster, *, raw: bool = False, contact: bool = False) -> bool:
