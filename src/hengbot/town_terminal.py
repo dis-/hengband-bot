@@ -2377,6 +2377,13 @@ TOWN_END_CAUSE = "no-owner-answered"
 # The town end's departure with only waivable leaves unmet (departure_leaf_classes: adequate
 # TOP_UP, OPTIONAL).
 TOP_UP_ADEQUATE_CAUSE = "top-up-adequate"
+# The town end's departure without non-mandatory leaves once the 1F mining is spent or cannot
+# start (verdict ``waive``, owner 2026-11-30 「採掘をもう1回許す」).
+MINING_SPENT_CAUSE = "town-end-mining-spent"
+# The verdicts the forced visit departure answers (it departs or starts the mining cycle).
+FORCED_KINDS = frozenset({"depart", "mine"})
+# The verdicts whose failed leaves' rescues answer first.
+RESCUED_KINDS = frozenset({"rescue", "stop"})
 # The town end's 1F mining cycle for requirements whose rescues are spent
 # (departure_leaf_classes ``SAFER_FALLBACK``).
 SAFER_CAUSE = "requirement-rescues-spent"
@@ -2400,6 +2407,13 @@ class TownEndMaterial:
     # The equipment verdict refuses only this landing: a depth with no required
     # ability accepts the same loadout (``_ability_gap_answered_by_fundraising``).
     equipment_refuses_only_landing: bool = False
+    # The leaves the town end departs without once the mining is spent or cannot start
+    # (departure_leaf_classes ``departs_when_spent``, owner 2026-11-30); the rest are mandatory.
+    departs_when_spent: tuple[str, ...] = ()
+    # This stay's town-end mining runs are used up (town_end_mining ``runs_spent``).
+    mining_runs_spent: bool = False
+    # The failed leaves' rescues gave no key (``town_end_key``).
+    rescues_spent: bool = False
 
 
 class TownEnd(NamedTuple):
@@ -2408,9 +2422,10 @@ class TownEnd(NamedTuple):
 
 
 def purchase_gaps(policy: Any, board: Any, unmet: tuple[str, ...]) -> tuple[str, ...]:
-    """The ``unmet`` leaves whose every short supply cannot be bought this
-    visit: priced above the gold, or out of stock at every supplier visited
-    (owner 2026-11-02 「品切れも採掘に回す」)."""
+    """The ``unmet`` leaves whose every short supply this visit's composer cannot take or buy:
+    refused by the purse, the pack or the weight (policy_supply ``_shelf_row_composable``,
+    ``_home_take_composable``), or out of stock at every supplier visited (owner 2026-11-02
+    「品切れも採掘に回す」)."""
     ledger = policy._supply_ledger(board, policy._planned_depth())
     table = readiness_table(policy, board)
 
@@ -2464,6 +2479,7 @@ def gather_town_end(policy: Any, board: Any, *, waive_top_ups: bool = False) -> 
     if waive_top_ups:
         waived = set(departure_leaf_classes.town_end_waivable(policy, board, unmet))
         unmet = tuple(name for name in unmet if name not in waived)
+    leaves = tuple(dict.fromkeys((*survival_unmet, *unmet)))
     return TownEndMaterial(
         unmet=unmet,
         survival_unmet=survival_unmet,
@@ -2471,8 +2487,9 @@ def gather_town_end(policy: Any, board: Any, *, waive_top_ups: bool = False) -> 
             "depth_abilities" in survival_unmet
             and "equipment_departure_ready" in unmet
             and policy._equipment_departure_ready(board, destination_depth=1, commit=False)),
-        purchase_gaps=purchase_gaps(
-            policy, board, tuple(dict.fromkeys((*survival_unmet, *unmet)))),
+        purchase_gaps=purchase_gaps(policy, board, leaves),
+        departs_when_spent=departure_leaf_classes.departs_when_spent(policy, board, leaves),
+        mining_runs_spent=town_end_mining.runs_spent(policy),
         mining_set_open=town_end_mining.mining_set_open(policy),
         mining_startable=(
             all(minimum["values"][name] is True for name in MINING_START_TRANSFER_LEAVES)
@@ -2481,16 +2498,39 @@ def gather_town_end(policy: Any, board: Any, *, waive_top_ups: bool = False) -> 
 
 
 def verdict_town_end(material: TownEndMaterial) -> TownEnd:
-    """Pure: depart when nothing is unmet, mine once for purchase gaps, else stop."""
+    """Pure: the town end's answer for its unmet leaves (departure_leaf_classes).
+
+    * ``depart``: nothing is unmet.
+    * ``stop``: a MECHANISM (or unclassified) leaf -- the only stop MAINTAINABILITY.md rule 2
+      allows -- or, once the rescues are spent, a mandatory leaf the mining cannot answer (the
+      owner kept the mandatory conditions as they were, 2026-11-30).
+    * ``mine``: one 1F mining cycle (town_end_mining): at once when every leaf is a purchase gap
+      the composer refuses (owner 2026-11-02), else once the rescues are spent.  Only
+      non-mandatory leaves stop at TOWN_END_MINING_RUNS runs in a stay.
+    * ``rescue``: the failed leaves' rescues (departure_rescues) answer first.
+    * ``waive``: the rescues are spent and the mining is spent or cannot start, and every leaf
+      departs without it (``departs_when_spent``): depart and retry on the next visit (owner
+      2026-11-30 「採掘をもう1回許す」).
+    """
     unmet = tuple(dict.fromkeys((*material.survival_unmet, *material.unmet)))
     if not unmet:
         return TownEnd("depart", ())
-    defects = tuple(name for name in unmet if name not in material.purchase_gaps)
-    if defects:
-        return TownEnd("stop", defects)
-    if material.mining_set_open or not material.mining_startable:
-        return TownEnd("stop", unmet)
-    return TownEnd("mine", unmet)
+    halting = tuple(name for name in unmet if not departure_leaf_classes.safer_fallback((name,)))
+    if halting:
+        return TownEnd("stop", halting)
+    mandatory = tuple(name for name in unmet if name not in material.departs_when_spent)
+    mine = (material.mining_startable and not material.mining_set_open
+            and (bool(mandatory) or not material.mining_runs_spent))
+    if mine and all(name in material.purchase_gaps for name in unmet):
+        return TownEnd("mine", unmet)
+    if not material.rescues_spent:
+        defects = tuple(name for name in unmet if name not in material.purchase_gaps)
+        return TownEnd("rescue", defects or unmet)
+    if mine:
+        return TownEnd("mine", unmet)
+    if mandatory:
+        return TownEnd("stop", mandatory)
+    return TownEnd("waive", unmet)
 
 
 def town_end_stop_reason(material: TownEndMaterial, end: TownEnd) -> str:
@@ -2515,7 +2555,7 @@ def _ability_gap_answered_by_fundraising(material: TownEndMaterial, end: TownEnd
     conditions = set(end.conditions)
     if material.equipment_refuses_only_landing:
         conditions.discard("equipment_departure_ready")
-    return (end.kind == "stop" and conditions == {"depth_abilities"}
+    return (end.kind == "rescue" and conditions == {"depth_abilities"}
             and material.mining_startable and not material.mining_set_open)
 
 
@@ -2575,21 +2615,27 @@ def overweight_home_key(policy: Any, board: Any) -> str | None:
 OVERWEIGHT_HOME_UNREACHABLE = "overweight-home-unreachable"
 
 
-def waived_departure_key(policy: Any, board: Any, leaves: tuple[str, ...]) -> str | None:
+def waived_departure_key(policy: Any, board: Any, leaves: tuple[str, ...], *,
+                         cause: str = TOP_UP_ADEQUATE_CAUSE) -> str | None:
     """Depart without the waivable ``leaves``, and record them in the decision row.
 
     A waived identification wait is released as the owner rule releases one this visit cannot
-    perform (identification_wait.release: the candidates wait for a later visit).
+    perform (identification_wait.release: the candidates wait for a later visit).  Under
+    MINING_SPENT_CAUSE (verdict ``waive``, owner 2026-11-30) the PROVISIONS among ``leaves`` are
+    waived for this town visit first (departure_leaf_classes ``waive_for_visit``), so the forced
+    departure's minimum holds them; the next visit asks again.
     """
+    if cause == MINING_SPENT_CAUSE:
+        departure_leaf_classes.waive_for_visit(policy, leaves)
     if identification_wait.holds(leaves):
         identification_wait.release(policy, board, leaves, force=True)
-    key = policy.force_visit_departure(board, TOP_UP_ADEQUATE_CAUSE, waive_top_ups=True)
+    key = policy.force_visit_departure(board, cause, waive_top_ups=True)
     if key is not None:
         block = dict(policy.departure_block_state(board) or {})
         block["town_end_waived"] = list(leaves)
         policy._departure_block = block
         policy._departure_block_sequence = policy._decision_sequence
-        print(f"<town-end-waived> {','.join(leaves)}", flush=True)
+        print(f"<town-end-waived> {','.join(leaves)} cause={cause}", flush=True)
     return key
 
 
@@ -2698,20 +2744,20 @@ def town_end_key(policy: Any, board: Any) -> str:
             policy, board, (*material.survival_unmet, *material.unmet)):
         material = gather_town_end(policy, board)
     end = verdict_town_end(material)
-    if end.kind != "stop" and holds_town(policy, board):
+    if end.kind in FORCED_KINDS and holds_town(policy, board):
         # The town-map quest reward holds the town (leaving terminals are refused,
         # QUEST_REWARD_FIRST): its own owner answers, else the hold closes for the visit.
         key = _quest_reward_first_key(policy, board)
         if key is not None:
             return key
-    if (end.kind != "stop" or policy._visit_departure_committed
+    if (end.kind in FORCED_KINDS or policy._visit_departure_committed
             or _ability_gap_answered_by_fundraising(material, end)):
         # The forced visit departure departs or starts the mining cycle by
         # the same verdict (one place for every visit-closing cause).
         key = policy.force_visit_departure(board, TOWN_END_CAUSE)
         if key is not None:
             return key
-    if end.kind == "stop" and not policy._visit_departure_committed:
+    if end.kind in RESCUED_KINDS and not policy._visit_departure_committed:
         # Town rebuild stage 2 (owner 2026-11-12): a failed leaf's rescue
         # (departure_rescues.RESCUES) answers before its named stop.
         key = rescue_key(policy, board, end.conditions)
@@ -2721,7 +2767,7 @@ def town_end_key(policy: Any, board: Any) -> str:
         # ``relief_spent_key``): the end is read again.  n1-a life-545 2026-11-28 05:06.
         material = gather_town_end(policy, board)
         end = verdict_town_end(material)
-        if end.kind != "stop":
+        if end.kind in FORCED_KINDS:
             if holds_town(policy, board):
                 key = _quest_reward_first_key(policy, board)
                 if key is not None:
@@ -2729,8 +2775,8 @@ def town_end_key(policy: Any, board: Any) -> str:
             key = policy.force_visit_departure(board, TOWN_END_CAUSE)
             if key is not None:
                 return key
-    if end.kind == "stop" and not policy._visit_departure_committed:
-        if departure_leaf_classes.only_waivable(
+    if end.kind in RESCUED_KINDS and not policy._visit_departure_committed:
+        if end.kind == "rescue" and departure_leaf_classes.only_waivable(
                 policy, board, end.conditions, material.survival_unmet):
             # MAINTAINABILITY.md rule 2 (n1-a life-545 2026-11-27): a top-up this visit cannot
             # finish (02:09, 18 of 20 Identify staff charges, every staff refused as overweight)
@@ -2740,13 +2786,23 @@ def town_end_key(policy: Any, board: Any) -> str:
             key = waived_departure_key(policy, board, end.conditions)
             if key is not None:
                 return key
-        if (departure_leaf_classes.safer_fallback(end.conditions)
-                and material.mining_startable and not material.mining_set_open):
+        # The rescues are spent: the verdict reads the mining (departure_leaf_classes).
+        end = verdict_town_end(replace(material, rescues_spent=True))
+        if end.kind == "mine":
             # MAINTAINABILITY.md rule 2 (coordinator 2026-11-28): a requirement whose rescues
             # are spent -- a TOP_UP below its line, a MUST_HAVE floor of the planned dive --
             # goes to the Yeek cave 1F, which asks none of them, and is retried on the return.
             return safer_fallback_key(policy, board, end.conditions)
+        if end.kind == "waive":
+            # Owner 2026-11-30 「採掘をもう1回許す」: the stay's mining is spent (or cannot
+            # start: no digger, a set already open), so the non-mandatory leaves are departed
+            # without and retried on the next visit.  n1-a life-546 2026-11-30 01:01: no Identify
+            # staff, every staff refused by the pack's reserve, no digger, stopped
+            # town:blocked:survival:identify_staff_ready.
+            key = waived_departure_key(policy, board, end.conditions, cause=MINING_SPENT_CAUSE)
+            if key is not None:
+                return key
     policy._town_blocked_reason = (
-        town_end_stop_reason(material, end) if end.kind == "stop"
+        town_end_stop_reason(material, end) if end.kind not in FORCED_KINDS
         else "departure-unsatisfiable")
     return policy._town_blocked_key(board)

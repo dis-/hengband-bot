@@ -355,7 +355,9 @@ class TownDefinedEndRetiredBurstTest(unittest.TestCase):
         # general): no mining cycle can start.
         self.assertTrue(policy._opening_q34_holds_fundraising(board))
         end = verdict_town_end(gather_town_end(policy, board))
-        self.assertEqual(end.kind, "stop")
+        # The rescues answer first (verdict ``rescue``); a mandatory leaf the mining cannot
+        # answer keeps its named stop (owner 2026-11-30: the mandatory conditions as they were).
+        self.assertEqual(end.kind, "rescue")
         self.assertEqual(end.conditions[0], "recall_departure_ready")
         # Town rebuild stage 2 (owner 2026-11-12): the leaf's rescue walks to
         # a Recall supplier this visit has not tried before the named stop.

@@ -15,7 +15,11 @@ mines its floor out instead of returning on the gold target
 (``_restock_time_pass_run``): the conditions it retries wait on shop restocks
 as much as on gold.  The run's return to town ends the set; the next
 unanswered board then retries the conditions, and starts the next cycle when
-they are still unmet (no cap: the owner gave none).
+they are still unmet.  For conditions that are all non-mandatory
+(departure_leaf_classes ``departs_when_spent``) the stay mines at most
+TOWN_END_MINING_RUNS runs; then the town end departs without them and the next
+visit retries them (owner 2026-11-30 「採掘をもう1回許す」).  Mandatory
+conditions keep mining with no cap (the owner kept them as they were).
 
 The record (the conditions unmet when the cycle started, how many cycles in
 a row met the same conditions and the cycle's stage) is kept beside the
@@ -45,6 +49,12 @@ STAGE_RETURNED = "returned"
 STAGE_DEPARTED = "departed"
 OPEN_STAGES = frozenset({STAGE_TOWN, STAGE_RUN})
 HOME_KIT_BOUND_RELEASE = ("home-mining-kit-bound-release",)
+# The town end's 1F mining runs in one stay (from the visit's first cycle to the next ordinary
+# departure) for non-mandatory conditions: the owner's 2026-11-02 cycle and one more run (owner
+# 2026-11-30, question "when a non-mandatory provision (identify staff, spare food etc.) cannot be
+# bought and 1F mining cannot be used, what to do?", answer 「採掘をもう1回許す」: one more 1F
+# mining run in the same visit to raise funds; if still short, depart and retry next visit).
+TOWN_END_MINING_RUNS = 2
 
 
 @dataclass(frozen=True)
@@ -56,6 +66,8 @@ class TownEndMiningCycle:
     started_turn: int
     stage: str
     visit_epoch: int | None = None
+    # The cycles of this stay: the runs since the last ordinary departure (TOWN_END_MINING_RUNS).
+    chain: int = 1
 
 
 def cycle(policy: Any) -> TownEndMiningCycle | None:
@@ -72,6 +84,14 @@ def outstanding(policy: Any) -> bool:
 def mining_set_open(policy: Any) -> bool:
     """Whether any mining set (this cycle's or another owner's) is open."""
     return policy._fundraising_mode in MINING_MODES
+
+
+def runs_spent(policy: Any) -> bool:
+    """Whether this stay's town-end mining runs are used up (TOWN_END_MINING_RUNS): the last
+    cycle came back from its run and was the stay's last."""
+    record = cycle(policy)
+    return (record is not None and record.stage == STAGE_RETURNED
+            and record.chain >= TOWN_END_MINING_RUNS)
 
 
 def closed_in_town(policy: Any) -> bool:
@@ -138,10 +158,14 @@ def start(policy: Any, board: Any, unmet: tuple[str, ...]) -> str:
     """Open one mining cycle for ``unmet`` through the fundraising owners."""
     previous = cycle(policy)
     repeated = previous is not None and previous.unmet == unmet
+    # A cycle back from its run is this stay's; one reopened in town has not run yet.
+    chain = (previous.chain + 1 if previous is not None and previous.stage == STAGE_RETURNED
+             else previous.chain if previous is not None and previous.stage == STAGE_TOWN
+             else 1)
     _set(policy, board, TownEndMiningCycle(
         unmet=unmet, cycles=previous.cycles + 1 if repeated else 1,
         started_turn=board.turn, stage=STAGE_TOWN,
-        visit_epoch=policy._town_visit_epoch))
+        visit_epoch=policy._town_visit_epoch, chain=chain))
     policy._open_one_mining_run()
     release_home_for_kit(policy, board)
     policy.last_reason = START_REASON
@@ -171,6 +195,11 @@ def carry(policy: Any, snapshot: Any, first_board: bool) -> None:
     if first_board:
         _restore(policy, snapshot)
     record = cycle(policy)
+    if (record is not None and record.stage == STAGE_RETURNED and snapshot.dungeon_level > 0
+            and not _on_run_floor(snapshot)):
+        # The stay ended in an ordinary departure: the next visit's cycles count from one.
+        _set(policy, snapshot, replace(record, stage=STAGE_DEPARTED))
+        return
     if record is None or record.stage != STAGE_TOWN or not outstanding(policy):
         return
     if _on_run_floor(snapshot):
@@ -192,7 +221,8 @@ def _restore(policy: Any, snapshot: Any) -> None:
         record = TownEndMiningCycle(
             unmet=tuple(str(name) for name in stored["unmet"]),
             cycles=int(stored["cycles"]), started_turn=int(stored["started_turn"]),
-            stage=str(stored["stage"]), visit_epoch=stored.get("visit_epoch"))
+            stage=str(stored["stage"]), visit_epoch=stored.get("visit_epoch"),
+            chain=int(stored.get("chain", 1)))
     except (OSError, ValueError, KeyError, TypeError):
         return
     if snapshot.turn < turn:

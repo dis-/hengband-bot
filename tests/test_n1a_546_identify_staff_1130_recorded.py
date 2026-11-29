@@ -22,7 +22,11 @@ reserve down to the one slot the minimum keeps; the three Home filers, the take'
 (``home_take_fits``) and the purchase (``purchase_fits``) ask the same question.
 
 The reverted replay patches ``identify_floor_reserve_use`` to 0 (the old rule; ``create=True``
-keeps it a no-op on a tree without the fix) and follows the record to the stop.
+keeps it a no-op on a tree without the fix) and follows the record to the stop board.  Since
+2026-11-30 the refused staves are a gap (policy_supply ``_home_take_composable``), which opens the
+Identify staff stockout set at row 86; the replay holds that set closed (``held_visit``, DECLARED
+HELD) to keep the record's visit, and the stop board itself departs without the staff
+(tests/test_n1a_546_spent_mining_1130_recorded.py).
 DECLARED CONSTRUCTED: the board after the take is row 130's with one 10-charge staff added.
 """
 import tests  # noqa: F401 -- isolate runtime files for a bare-module run
@@ -82,6 +86,12 @@ def reverted():
                              lambda *_a, **_k: 0, create=True)
 
 
+def held_visit():
+    """The record's visit: no Identify staff stockout set opens (DECLARED HELD)."""
+    return mock.patch.object(HengbotPolicy, "_identify_staff_procurement_impossible",
+                             lambda *_a, **_k: False)
+
+
 def with_staff(board, charges):
     """``board`` with one Identify staff of ``charges`` in the pack (DECLARED CONSTRUCTED)."""
     template = next(item for item in board.inventory if item.tval == TVAL_WAND)
@@ -100,7 +110,7 @@ class IdentifyStaff546RecordedTest(unittest.TestCase):
         cls.scratch = TemporaryDirectory()
         cls.root = Path(cls.scratch.name)
         cls.decided, cls.boards, cls.checkpoints = [], {}, {}
-        with reverted():
+        with reverted(), held_visit():
             driver = cli_driver(cls.root)
             policy, cls.journal, steps = load(FIXTURE, cls.root, driver=driver)
             for row, (recorded, supply) in enumerate(steps):
@@ -126,8 +136,9 @@ class IdentifyStaff546RecordedTest(unittest.TestCase):
         return restore_checkpoint_bytes(HengbotPolicy, checkpoint), driver
 
     def test_the_reverted_replay_follows_the_record_to_the_stop(self):
+        # The stop row departs since 2026-11-30 (owner 「採掘をもう1回許す」).
         self.assertEqual([row for row, decided in enumerate(self.decided)
-                          if decided != self.recorded(row)], [])
+                          if decided != self.recorded(row)], [STOP_ROW])
         self.assertEqual(self.recorded(FIRST_REFUSAL_ROW)[1], NO_ROOM)
         self.assertEqual(self.recorded(HOME_PAGE_ROW)[1], NO_ROOM)
         self.assertEqual(self.recorded(STOP_ROW)[1], STOP_REASON)

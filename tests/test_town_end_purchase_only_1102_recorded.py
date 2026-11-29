@@ -144,7 +144,7 @@ class HomeListBeforeDepartureTest(nav.RecordedDrive):
         # list current, and no owner answers (the town end).
         policy._home_candidate_waiting = True
         self.assertEqual(town_terminal.verdict_town_end(town_terminal.gather_town_end(
-            policy, board)), ("stop", ("home_candidate_resolved",)))
+            policy, board)), ("rescue", ("home_candidate_resolved",)))
         town_terminal.town_end_key(policy, board)
         self.assertEqual(policy.last_reason, "town:blocked:unmet:home_candidate_resolved")
         self.assertTrue(cli._policy_final_stop_required(policy))

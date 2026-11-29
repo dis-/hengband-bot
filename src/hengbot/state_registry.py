@@ -345,6 +345,9 @@ REGISTRY = (
     # deep_detection_rod
     S("_deep_detection_rod", "deep_detection_rod", FLOOR,
       "The floor's Rod of Detection zaps on 50F+ (owner 2026-11-26 「50F以降は全感知のロッドを持つ」): the pending zap (turn, place), the failed zaps per place, the running wait (first rest, cell, last rest) and whether the wait was given up until a detection is ready again."),
+    # departure_leaf_classes
+    S("_town_end_provision_waiver", "departure_leaf_classes", LIFE,
+      "The PROVISIONS leaves this town visit departs without once the town end's 1F mining is spent or cannot start (owner 2026-11-30): the visit epoch and the leaves."),
     # departure_rescues
     S("_departure_rescue_attempts", "departure_rescues", LIFE,
       "departure_rescues: departure rescue attempts (no comment at its definition)"),
@@ -2575,6 +2578,11 @@ RESTART = {
                                  "a new process reads ~f again (no _skill_exp_cache)"),
     "_skill_exp_exposed": Restart(MAY_BE_LOST, "policy",
                                   "a new process reads ~f again (no _skill_exp_cache)"),
+    # departure_leaf_classes.waive_for_visit: a new process's town end reads the same spent mining
+    # and waives again.
+    "_town_end_provision_waiver": Restart(MAY_BE_LOST, "departure_leaf_classes",
+                                          "the town end reads the same spent mining on the next "
+                                          "board and waives again"),
     # deep_stairs: a new process counts the trip's explored floors again from none.
     "_deep_stairs_floor": Restart(MAY_BE_LOST, "deep_stairs",
                                   "a new process counts this floor again when it leaves it"),
