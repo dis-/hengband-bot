@@ -157,7 +157,10 @@ def holds_town(policy, board) -> bool:
         return False
     terminal = fixed_quest_intended_terminal(policy, board)
     if (terminal is None or terminal.args[:1] == ()
-            or terminal.args[0] not in FIXED_QUEST_REWARD_POSITIONS):
+            or terminal.args[0] not in FIXED_QUEST_REWARD_POSITIONS
+            # The town's end closed it for this visit: no owner answered (town_terminal
+            # ``_quest_reward_first_key``); the town goes on and the next visit asks again.
+            or terminal in policy._town_visit_ledger.closed_terminals):
         return False
     if terminal.terminal_id == "quest-reward":
         return True

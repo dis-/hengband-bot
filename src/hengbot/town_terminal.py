@@ -39,6 +39,7 @@ from hengbot.departure_rescues import rescue_key
 from hengbot import sale_progress
 from hengbot.home_visit import HomeVisitKind
 from hengbot.town_pack_budget import permits
+from hengbot.quest_entry_requirements import allows_overweight_travel
 from hengbot.town_quest_reward import holds_town, report_waits_for_room
 from hengbot import approach_answer, departure_leaf_classes, home_identification, identification_wait, mining_loadout, overweight_departure, town_end_mining
 from hengbot.item_reservation import decision_memo, item_available, reservation_verdict, reserved_item_command
@@ -1067,7 +1068,8 @@ def fixed_quest_intended_terminal(policy: Any, board: Any) -> TerminalRef | None
                 break
     if pending is not None:
         return TerminalRef("quest-reward", (pending,))
-    if policy._inventory_overweight(board):
+    # The body's own overweight gate (``allows_overweight_travel``: a report goes on overweight).
+    if policy._inventory_overweight(board) and not allows_overweight_travel(policy, board):
         return None
     quest_id = policy._fixed_quest_target(board)
     quest = (None if quest_id is None
@@ -2606,6 +2608,23 @@ def safer_fallback_key(policy: Any, board: Any, conditions: tuple[str, ...]) -> 
     return key
 
 
+def _quest_reward_first_key(policy: Any, board: Any) -> str | None:
+    """The town end under the town-map reward's hold: the fixed-quest owner's own key (the
+    report at the building, the reward's pickup), else None after closing the held terminal for
+    this visit, so the hold releases and the town goes on; the next visit asks again.
+
+    MAINTAINABILITY.md rule 2: an unanswered hold is no stop.  n1-b life-424 (2026-11-29
+    17:39:23, 17:39:41, 17:39:56) stopped three times on ``town:blocked:quest-reward-first``
+    with Q34 completed and unreported."""
+    key = policy._fixed_quest_key(board, policy._physical_hostiles(board))
+    if key is not None:
+        return key
+    terminal = fixed_quest_intended_terminal(policy, board)
+    if terminal is not None:
+        policy._town_visit_ledger.closed_terminals.setdefault(terminal, QUEST_REWARD_FIRST)
+    return None
+
+
 def town_end_key(policy: Any, board: Any) -> str:
     """End a town visit that no owner can continue (the only town fallback).
 
@@ -2680,10 +2699,11 @@ def town_end_key(policy: Any, board: Any) -> str:
         material = gather_town_end(policy, board)
     end = verdict_town_end(material)
     if end.kind != "stop" and holds_town(policy, board):
-        # The town-map quest reward holds the town (leaving terminals are
-        # refused, QUEST_REWARD_FIRST) and none of its servers answered.
-        policy._town_blocked_reason = QUEST_REWARD_FIRST
-        return policy._town_blocked_key(board)
+        # The town-map quest reward holds the town (leaving terminals are refused,
+        # QUEST_REWARD_FIRST): its own owner answers, else the hold closes for the visit.
+        key = _quest_reward_first_key(policy, board)
+        if key is not None:
+            return key
     if (end.kind != "stop" or policy._visit_departure_committed
             or _ability_gap_answered_by_fundraising(material, end)):
         # The forced visit departure departs or starts the mining cycle by
@@ -2703,8 +2723,9 @@ def town_end_key(policy: Any, board: Any) -> str:
         end = verdict_town_end(material)
         if end.kind != "stop":
             if holds_town(policy, board):
-                policy._town_blocked_reason = QUEST_REWARD_FIRST
-                return policy._town_blocked_key(board)
+                key = _quest_reward_first_key(policy, board)
+                if key is not None:
+                    return key
             key = policy.force_visit_departure(board, TOWN_END_CAUSE)
             if key is not None:
                 return key

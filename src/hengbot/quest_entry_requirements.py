@@ -27,9 +27,22 @@ def carried_torch_entry_ready(snapshot, profile) -> bool:
 
 
 def allows_overweight_travel(policy, snapshot) -> bool:
-    from hengbot.policy_constants import QUEST_STATUS_UNTAKEN, QUEST_STATUS_TAKEN
+    """Whether the fixed-quest work of this town goes on while the pack is overweight.
+
+    The report of a completed (or failed) quest at its building and the reward's pickup that
+    follows are a walk in this town: the weight decides nothing there.  n1-b life-424
+    (2026-11-29 17:39, Q34 completed at CL15, 1450 against the limit 1350, no legal relief): the
+    overweight gate kept the report from ever being asked, the town's end then found the reward's
+    hold (town_quest_reward.holds_town) and stopped on ``town:blocked:quest-reward-first``."""
+    from hengbot.policy_constants import (
+        QUEST_STATUS_COMPLETED, QUEST_STATUS_FAILED, QUEST_STATUS_TAKEN, QUEST_STATUS_UNTAKEN,
+    )
     quest = policy._fixed_quest_head(snapshot)
-    return bool(quest is not None and quest.status in {QUEST_STATUS_UNTAKEN, QUEST_STATUS_TAKEN}
+    if quest is None:
+        return False
+    if quest.status in {QUEST_STATUS_COMPLETED, QUEST_STATUS_FAILED}:
+        return True
+    return bool(quest.status in {QUEST_STATUS_UNTAKEN, QUEST_STATUS_TAKEN}
                 and allows_overweight(policy.approved_quest_strategy(quest.id)))
 
 
