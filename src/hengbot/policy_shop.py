@@ -7231,6 +7231,9 @@ class ShopMixin(InStoreMixin):
                 replace(snapshot, store=observed_store)
             )
             if required is not None:
+                # The required purchase the composer did not compose is dropped for this visit
+                # and the plan goes on (MAINTAINABILITY.md rule 2; it was the stop
+                # town:blocked:shop-required-operation-uncomposable before 2026-11-29).
                 self._shop_selector_diagnostics["required-page-continuation"] = {
                     "cause": "composition-mismatch",
                     "store": store_type,
@@ -7239,11 +7242,12 @@ class ShopMixin(InStoreMixin):
                     "row": required.item.letter,
                     "quantity": required.quantity,
                     "generation": generation,
+                    "dropped": True,
                 }
-                self._town_blocked_reason = (
-                    "shop-required-operation-uncomposable"
-                )
-                return self._town_blocked_key(snapshot)
+                # The observed no-op below settles the stop as for any page that composed
+                # nothing (``_resolve_observed_uncomposable_stop``).
+                print(f"<required-operation-dropped> store={store_type} "
+                      f"cause=composition-mismatch row={required.item.letter}", flush=True)
         if composition_refusal == "shop:home-first-yields-to-current-visit":
             # This supplier was observed, but stale Home knowledge owns the
             # purchase.  Retire only this pass so the next router decision can
