@@ -54,6 +54,7 @@ ALLOWLIST_CONSTANTS = (
     ('scripts/verify_scope.py', 'EXCLUDED_TESTS'),
     ('scripts/verify_scope.py', 'KNOWN_FAILURES'),
     ('scripts/verify_scope.py', 'KNOWN_LINT_FAILURES'),
+    ('scripts/weight_halt_lint.py', 'BASELINE'),
 )
 # Inline allowances: an added line carrying the marker, anywhere under the directory.
 ALLOWLIST_MARKERS = (

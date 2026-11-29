@@ -135,9 +135,15 @@ def give_way(policy: Any, snapshot: Any, cause: str, *, force: bool = False) -> 
     print(f"<overweight-departure-waived> cause={cause} weight={weight} limit={raw} "
           f"allowed={allowed} forced={force}", flush=True)
     policy._overweight_surplus_disposal = None
+    release_home_route_terminal(policy)
+    return True
+
+
+def release_home_route_terminal(policy: Any) -> None:
+    """End Home's route terminal (``HOME_ROUTE_TERMINAL``): the waiver, or the relief's sale walking
+    to a buyer (policy_home ``_overweight_surplus_sale_key``), answers after it."""
     if policy._town_blocked_reason == HOME_ROUTE_TERMINAL:
         policy._town_blocked_reason = None
-    return True
 
 
 # The relief routes (policy_home ``_weight_relief_selection``) with nothing legal left for the
@@ -172,6 +178,104 @@ def relief_spent_key(policy: Any, snapshot: Any, cause: str = "town-end-relief-s
     return policy._town_producer_entry(
         "_overweight_surplus_sale_key", lambda: policy._overweight_surplus_sale_key(snapshot),
         family="shop-sell")
+
+
+# ---------------------------------------------------------------------------------------------
+# The one entry of every weight-caused town halt (maintainability review 2026-11-30).
+#
+# Six town stops in three days (2fd370ac32, 1a3ecaa31d, e870d5e3c9, 137f43deac, 580af1ccb6,
+# 24091cc3af) were a route that halted for the weight without asking the weight's one answer
+# above.  Every weight-caused town halt is now named here (``name_halt``) and raised here
+# (``halt_or_relief``); ``policy_town._town_blocked_key`` asks ``blocked_relief`` before it names
+# any stop, so a weight halt named earlier (the need router's ``_town_claims_active``) passes the
+# same chain.  scripts/weight_halt_lint.py fails on a weight reason assigned anywhere else.
+
+# Home's passes are spent (``HOME_ROUTE_TERMINAL`` above) and every carried item is retained or
+# still owned (``record_retained_only``): named stops the relief answers before they halt.
+RETAINED_ONLY = "overweight-retained-only"
+# Broken mechanisms of the relief's own sale (designed_stop_lint_sites.json: mechanism): a posted
+# destruction the board never shows, and the same ware sold twice in one visit.
+DESTROY_UNOBSERVED = "overweight-surplus-destroy-unobserved"
+REBUY_LOOP = "overweight-surplus-rebuy-loop"
+MECHANISM_HALTS = frozenset({DESTROY_UNOBSERVED, REBUY_LOOP})
+WEIGHT_HALTS = frozenset({HOME_ROUTE_TERMINAL, RETAINED_ONLY}) | MECHANISM_HALTS
+# The halts the relief chain answers first while the load is over the limit, with the cause each
+# waiver and forced departure records: Home's spent route, and the departure minimum no town owner
+# satisfies (policy_town ``_town_departure_unsatisfiable``), whose weight is the relief's.
+RELIEF_CAUSES = {HOME_ROUTE_TERMINAL: "home-route-spent",
+                 "departure-unsatisfiable": "departure-unsatisfiable"}
+# ``blocked_relief`` left the halt to ``_town_blocked_key`` (no key of its own).
+UNANSWERED = object()
+
+
+def name_halt(policy: Any, reason: str) -> None:
+    """Name the weight halt ``reason`` (one of ``WEIGHT_HALTS``) for ``_town_blocked_key``, which
+    raises it only after ``blocked_relief`` (the need router names Home's terminal and goes on)."""
+    if reason not in WEIGHT_HALTS:
+        raise ValueError(f"not a weight halt: {reason}")
+    policy._town_blocked_reason = reason
+
+
+def halt_or_relief(policy: Any, board: Any, cause: str) -> str | None:
+    """The one entry of a weight-caused town halt: name ``cause`` and hand it to the town's blocked
+    key, which asks the relief chain (``blocked_relief``) first.  A mechanism halt
+    (``MECHANISM_HALTS``) is not relieved: it stops as the broken mechanism it is."""
+    name_halt(policy, cause)
+    return policy._town_blocked_key(board)
+
+
+def blocked_relief(policy: Any, board: Any):
+    """The relief chain in its one order, before ``_town_blocked_key`` names a stop.
+
+    Asked for the halts of ``RELIEF_CAUSES`` while the load is over the limit (else
+    ``UNANSWERED``): the weight's answer (``relief_spent_key``: sell the surplus, give way at the
+    tolerated weight, shed reserved quantities, give way with ``force`` when nothing is left), then
+    the visit's departure once the waiver ended Home's terminal (the deposit is retried on a later
+    visit).  A relief key ends the departure minimum's halt with it (the relief owns the weight
+    now).  A route the answer leaves to another owner (a deposit, Home's relief, an owner still
+    taking items) names ``RETAINED_ONLY`` with its record when every carried item is retained or
+    owned, and the halt is ``_town_blocked_key``'s (``UNANSWERED``).
+    """
+    reason = policy._town_blocked_reason
+    if reason not in RELIEF_CAUSES or not policy._inventory_overweight(board):
+        return UNANSWERED
+    cause = RELIEF_CAUSES[reason]
+    key = relief_spent_key(policy, board, cause)
+    if key is not None:
+        if reason != HOME_ROUTE_TERMINAL:
+            policy._town_blocked_reason = None
+        return key
+    if policy._town_blocked_reason is None:
+        return policy.force_visit_departure(board, cause)
+    if policy._inventory_overweight(board) and record_retained_only(policy, board):
+        name_halt(policy, RETAINED_ONLY)
+    return UNANSWERED
+
+
+def record_retained_only(policy: Any, board: Any) -> bool:
+    """Record a departure held by retained weight alone, with its numbers; True if recorded.
+
+    No retained item is chosen here: the record shows which retention reasons hold the weight
+    over the limit (owner 2026-10-10: always record).  A block reached while held items still have
+    a pending owner (``owner-pending``) is recorded the same way, with its route: those owners did
+    not act before the block.
+    """
+    relief = policy._weight_relief_selection(board)
+    if relief.route not in ("retained-only", "owner-pending"):
+        return False
+    record = dict(
+        time=datetime.now(timezone.utc).isoformat(),
+        reason="town:blocked:" + RETAINED_ONLY,
+        route=relief.route,
+        weight=relief.weight, limit=relief.limit, excess=relief.excess,
+        retained=[list(entry) for entry in relief.retained],
+        visit_epoch=policy._town_visit_epoch,
+    )
+    path = policy._overweight_surplus_record_path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf8") as stream:
+        stream.write(json.dumps(record, ensure_ascii=False) + "\n")
+    return True
 
 
 def sale_uncomposed(key: str | None) -> bool:

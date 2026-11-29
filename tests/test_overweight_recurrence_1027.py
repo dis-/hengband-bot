@@ -20,7 +20,7 @@ from tempfile import TemporaryDirectory
 import time
 import unittest
 from unittest.mock import patch
-from hengbot import torch_release
+from hengbot import overweight_departure, torch_release
 from dataclasses import replace
 
 from hengbot.cli import (
@@ -127,7 +127,7 @@ class OverweightRecurrenceTest(executor_harness.ProductionHarness):
         self.assertEqual((relief.route, relief.excess), ("owner-pending", 6))
         self.assertEqual({slot: reason for slot, _, _, reason in relief.retained}["n"],
                          "identification-flow")
-        self.assertTrue(policy._record_weight_relief_retained_only(snapshot))
+        self.assertTrue(overweight_departure.record_retained_only(policy, snapshot))
         record = json.loads(policy._overweight_surplus_record_path.read_text(
             encoding="utf-8").splitlines()[-1])
         self.assertEqual((record["weight"], record["limit"], record["excess"]), (1656, 1650, 6))
