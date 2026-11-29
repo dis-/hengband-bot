@@ -75,8 +75,14 @@ class TownStops(executor_pins.ProductionHarness):
         """life-127 07:31:30: six shots and a rest on one cell killing a mercenary,
         then no-progress:quest on the walk to Q1's entrance."""
         policy, recorded, steps = self.load("opening-fight")
-        result = replay_window("opening-fight", policy, iter(steps[:-1]))
-        self.assertIsNone(result.first_divergence)
+        # 2026-11-29 (n1-b life-424, allows_overweight_travel): the completed Q34's report goes on
+        # while the pack is overweight, so the first rows' Home deposits now come after the report's
+        # walk.  The recorded rows are decided and acknowledged as posted (each journal board
+        # follows the recorded key), not compared.
+        for entry, supply in steps[:-1]:
+            policy.choose_key(supply())
+            if entry["key"]:
+                policy.confirm_key_posted(entry["key"])
         board = steps[-1][1]()
         key = policy.choose_key(board)
         # Recorded: ('', 'quest:blocked:opening-route').
