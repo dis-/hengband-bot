@@ -22,7 +22,7 @@ from hengbot.town_hold import claim_family_of as town_claim_family_of
 from hengbot.town_hold import open_execution_delegation as town_open_execution_delegation
 from hengbot.town_hold import terminal_goal as claim_terminal
 from hengbot.ammo_carry import is_plain_store_ammo
-from hengbot import home_identification, home_pass_charge, home_take_admission, me_deep_launcher, sale_progress
+from hengbot import home_identification, home_pass_charge, home_round_trip, home_take_admission, me_deep_launcher, pack_carry, sale_progress
 from hengbot.home_full_relief import (
     DESTROY_FIELDS, SALE_DESTROY_FIELDS, SKIP_FIELDS, HomeFullRelief, ReliefAttribute, relief_of,
 )
@@ -4137,6 +4137,16 @@ class HomeMixin:
                 return item.count
         return min(item.count, self._retention_surplus(snapshot, item))
 
+    def _home_deposit_units(self, snapshot: Snapshot, item: InventoryItem) -> int:
+        """How many of the pack stack ``item`` the Home deposit shelves: its candidate and quantity.
+
+        The one answer of what the pack keeps for the departure that the Home takes and the
+        optional purchases also read (pack_carry ``kept_units``).
+        """
+        if not self._home_deposit_candidate(item, snapshot):
+            return 0
+        return min(item.count, self._home_deposit_quantity(snapshot, item))
+
     def _identification_waiting_deposit(
         self, snapshot: Snapshot, item: InventoryItem
     ) -> bool:
@@ -4781,7 +4791,7 @@ class HomeMixin:
         if (
             selecting_branch == "home-pending-item"
             and item.is_torch
-            and self._procurement_missing_amount(snapshot, item) <= 0
+            and self._home_take_missing(snapshot, item) <= 0
         ):
             # A queued Home take can outlive another torch acquisition.  Do
             # not take a now-surplus stack and hand it straight to disposal.
@@ -4816,6 +4826,8 @@ class HomeMixin:
             return self._town_entrance_step_off_key(
                 snapshot, "home:atomic-withdraw-no-pack-slot"
                 if refused == home_take_admission.NO_PACK_SLOT
+                else "home:atomic-withdraw-round-trip"
+                if refused == home_take_admission.ROUND_TRIP
                 else "home:atomic-withdraw-identify-staff-overweight"
             )
         observed_address = self._home_observed_addresses.get(signature)
@@ -4997,6 +5009,9 @@ class HomeMixin:
             )
         self._home_atomic_withdraw_index = catalogue_index
         self._home_atomic_withdraw_posted_turn = snapshot.turn
+        if selecting_branch in ("home-pending-item", "home-pending-batch"):
+            # A take to carry for the departure: not put back this visit (home_round_trip).
+            home_round_trip.note(self, signature, home_round_trip.WITHDRAW)
         if (
             not survival
             and self._home_errand.active
@@ -5736,6 +5751,8 @@ class HomeMixin:
         if not operations:
             self._offer_home_atomic_no_step("deposit", "deposit-batch-empty")
             return None
+        for signature in pending_by_signature:
+            home_round_trip.note(self, signature, home_round_trip.DEPOSIT)
         self._home_entry_operation_posted = True
         self._home_atomic_deposit_pending = (
             tuple(
@@ -5855,6 +5872,8 @@ class HomeMixin:
         if not operations:
             self._offer_home_atomic_no_step("deposit", "open-page-deposit-batch-empty")
             return None
+        for signature in pending_by_signature:
+            home_round_trip.note(self, signature, home_round_trip.DEPOSIT)
         operation_key = "".join(operations) + LEAVE_STORE_KEY
         self._home_entry_operation_posted = True
         self._home_atomic_deposit_pending = (
@@ -5993,6 +6012,18 @@ class HomeMixin:
         return True
 
     def _find_home_deposit(self, snapshot: Snapshot) -> InventoryItem | None:
+        """The next Home deposit; a stack this visit took out of the Home is not offered.
+
+        home_round_trip: every deposit selector below reads the pack without the stacks a
+        queued take brought out this visit, so their owners are settled for the visit.
+        """
+        kept = [item for item in snapshot.inventory
+                if not home_round_trip.deposit_refused(self, item)]
+        if len(kept) < len(snapshot.inventory):
+            snapshot = replace(snapshot, inventory=kept)
+        return self._find_home_deposit_on(snapshot)
+
+    def _find_home_deposit_on(self, snapshot: Snapshot) -> InventoryItem | None:
         if relief_of(self) is not None:
             return None
         retry = getattr(self, "_home_full_retry_deposits", None)
@@ -6779,6 +6810,18 @@ class HomeMixin:
             and not owned.item.fully_known
         ]
 
+    def _home_take_missing(self, snapshot: Snapshot, item: StoreItem) -> int:
+        """The shortage a Home take of ``item`` fills: every Home-take filer asks here.
+
+        The procurement ledgers' shortage (``_procurement_missing_amount``) as far as the pack
+        keeps the taken units (pack_carry: the retention authority the deposits read), and none
+        for a stack this visit put into the Home (home_round_trip).
+        """
+        if home_round_trip.take_refused(self, item):
+            return 0
+        return pack_carry.take_shortage(
+            self, snapshot, item, self._procurement_missing_amount(snapshot, item))
+
     def _home_procurement_candidate(
         self, item_class: tuple[int, int]
     ) -> InventoryItem | None:
@@ -6924,14 +6967,14 @@ class HomeMixin:
         strategy = self._carry_procurement_strategy(snapshot)
         if not self._home_procurement_batch_member(snapshot, primary, strategy):
             return
-        primary_missing = self._procurement_missing_amount(snapshot, primary)
+        primary_missing = self._home_take_missing(snapshot, primary)
         if primary_missing <= 0:
             return
         wanted_classes = {self._procurement_class(primary)}
         for known in self._home_knowledge_items:
             if self._home_procurement_batch_member(
                 snapshot, known, strategy
-            ) and self._procurement_missing_amount(snapshot, known) > 0:
+            ) and self._home_take_missing(snapshot, known) > 0:
                 wanted_classes.add(self._procurement_class(known))
         for item_class in wanted_classes:
             candidate = self._home_procurement_candidate(item_class)
@@ -6941,7 +6984,7 @@ class HomeMixin:
             if not hasattr(self, "_home_pending_quantities"):
                 self._home_pending_quantities = {}
             quantity = self._home_procurement_units(
-                snapshot, candidate, self._procurement_missing_amount(snapshot, candidate)
+                snapshot, candidate, self._home_take_missing(snapshot, candidate)
             )
             if quantity <= 0:
                 continue
@@ -7047,7 +7090,7 @@ class HomeMixin:
             and item.tval not in AMMUNITION_TVALS
             and self._item_signature(item) not in self._deferred_home_items
             and self._home_procurement_batch_member(snapshot, item, strategy)
-            and self._procurement_missing_amount(snapshot, item) > 0
+            and self._home_take_missing(snapshot, item) > 0
         ]
         def departure_blocking_shortage(item: StoreItem) -> bool:
             return bool(
@@ -7117,7 +7160,7 @@ class HomeMixin:
                     continue
             quantity = self._home_procurement_units(
                 snapshot, candidate,
-                self._procurement_missing_amount(snapshot, candidate),
+                self._home_take_missing(snapshot, candidate),
             )
             if quantity <= 0:
                 continue
