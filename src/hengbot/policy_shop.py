@@ -106,6 +106,11 @@ OBSERVED_WITHOUT_OPERATION_LIMIT = TOWN_CYCLE_BREAK_LIMIT
 # supplier stage): the remembered page's dry run is not their answer
 # (``_store_observed_unavailable``; the settled-store ledger still is).
 SHELF_READING_REQUESTERS = frozenset({"quest-request"})
+# The Home is settled the same way, from its entries (``_note_home_entry``): the second entry at
+# one gold, pack and Home listing proves the visit before it changed nothing, and the Home stays
+# settled while the gold and the pack stay as they were (no restock: only an operation changes it).
+# n1-a life-537 (2026-11-25) and life-545 (2026-11-27) re-entered the Home at one state until
+# town:blocked:stage-deadline:home through the Home's exemption from the shops' rule.
 
 
 class ShopMixin(InStoreMixin):
@@ -6349,15 +6354,14 @@ class ShopMixin(InStoreMixin):
         n1-b life-422 2026-11-28 23:30: the light restore (requester survival) named the General
         Store 44 times while its page composed nothing, until town:blocked:stage-deadline:buy.
         """
-        if store_type == STORE_HOME:
-            return False
         reason = None
         if self._store_settled_for_visit(store_type, snapshot):
             # Every route, the town plan's own stop too: the plan's stop walked back into a
             # settled shop while the settlement was only the plan-exempt ledger below (n1-b
-            # life-424 2026-11-29 21:14-21:22, the Temple and the Alchemist 547 rounds).
+            # life-424 2026-11-29 21:14-21:22, the Temple and the Alchemist 547 rounds).  The
+            # Home too (``_note_home_entry``).
             reason = "observed-without-operation"
-        elif router_plan_stop:
+        elif store_type == STORE_HOME or router_plan_stop:
             return False
         elif store_type in self._town_visit_ledger.nonhome_attempted_without_effect:
             reason = "observed-operation-uncomposable"
@@ -6399,14 +6403,80 @@ class ShopMixin(InStoreMixin):
             print(f"<observed-without-operation> store={store.store_type} rounds={count} "
                   "settled for this visit", flush=True)
 
+    @staticmethod
+    def _home_entry_state(snapshot: Snapshot) -> tuple[int, tuple[str, ...], tuple[object, ...]]:
+        """The (gold, pack, Home listing) of an open Home page: what a Home operation changes."""
+        store = snapshot.store
+        return (snapshot.player.gold, tuple(repr(item) for item in snapshot.inventory),
+                (store.stock_num, store.page_top, tuple(repr(item) for item in store.items)))
+
+    def _note_home_entry(self, snapshot: Snapshot) -> None:
+        """Count the Home's entries at one (gold, pack, Home listing); at
+        ``OBSERVED_WITHOUT_OPERATION_LIMIT`` entries in a row the Home is settled for this visit
+        (``_store_settled_for_visit``), as a shop is by its observe-and-leave rounds.
+
+        The second entry at the same state proves the visit before it changed nothing, so the
+        visit it opens is the last one at that state: it runs as any other, and every route that
+        would walk back in reads the settlement after it (MAINTAINABILITY.md rule 2).  A change
+        of the gold, the pack or the listing on an open Home page (an operation took effect)
+        ends the count.  n1-a life-537 2026-11-25 23:09 (a refused ammo take, '9' off the
+        entrance and '1' back on 26 times) and n1-a life-545 2026-11-27 03:11 (a refused staff
+        take, home:leave-for-pending-withdraw 34 times) entered the Home at one state each time
+        until town:blocked:stage-deadline:home; the shops' rule exempted the Home."""
+        ledger = self._town_visit_ledger
+        store = snapshot.store
+        if store is None or store.store_type != STORE_HOME:
+            if store is None:
+                ledger.home_page_open = False
+            return
+        rounds = ledger.observed_without_operation
+        previous = rounds.get(STORE_HOME)
+        state = self._home_entry_state(snapshot)
+        if ledger.home_page_open:
+            if previous is not None and self._home_state_changed(previous[0], state):
+                rounds.pop(STORE_HOME, None)
+            return
+        ledger.home_page_open = True
+        count = previous[1] + 1 if previous is not None and previous[0] == state else 1
+        rounds[STORE_HOME] = (state, count)
+        if count >= OBSERVED_WITHOUT_OPERATION_LIMIT:
+            print(f"<observed-without-operation> store={STORE_HOME} entries={count} "
+                  "settled for this visit after this entry", flush=True)
+
+    @staticmethod
+    def _home_state_changed(entry: tuple, state: tuple) -> bool:
+        """Whether an open Home page shows a state other than the entry's: the gold, the pack,
+        the Home's stock count, or another listing on the same page."""
+        if entry[:2] != state[:2]:
+            return True
+        (entry_stock, entry_top, entry_items), (stock, top, items) = entry[2], state[2]
+        return entry_stock != stock or (entry_top == top and entry_items != items)
+
     def _store_settled_for_visit(self, store_type: int, snapshot: Snapshot | None) -> bool:
         """Whether ``_note_observed_without_operation`` settled ``store_type`` for this visit.
 
         The one give-up answer every route reads (``_store_observed_unavailable``, the town
         plan's stop included, and the observed-shop continuation).  It is released only by what
         can change the page's answer: more gold than at the settlement, or a shelf that can have
-        turned over (STORE_RESTOCK_WAIT_TURNS since the settlement)."""
+        turned over (STORE_RESTOCK_WAIT_TURNS since the settlement).
+
+        The Home (``_note_home_entry``) has no restock: it is settled after its second entry at
+        one state, not while its page is open (that visit runs), and released when the gold or
+        the pack differs from that state."""
         ledger = self._town_visit_ledger
+        if store_type == STORE_HOME:
+            entered = ledger.observed_without_operation.get(STORE_HOME)
+            if entered is None or entered[1] < OBSERVED_WITHOUT_OPERATION_LIMIT:
+                return False
+            if snapshot is None:
+                return True
+            if snapshot.store is not None and snapshot.store.store_type == STORE_HOME:
+                return False
+            if (snapshot.player.gold, tuple(repr(item) for item in snapshot.inventory)) \
+                    != entered[0][:2]:
+                ledger.observed_without_operation.pop(STORE_HOME, None)
+                return False
+            return True
         settled = ledger.observed_settled.get(store_type)
         if settled is None:
             return False
