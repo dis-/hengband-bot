@@ -53,6 +53,20 @@ def _one_pile(raw, cell):
     grid_map["found_item_ids"] = [[cell[0], cell[1], {"sval": 30}]]
     return raw
 
+# DECLARED CONSTRUCTED (supervisor 2026-11-29, destruction_loot ``target_closes``): the walks these
+# scenes ask are the ones a sleeping target allows; their targets were awake within reach of the
+# player's cell, which now makes the use at once (tests/test_no_loot_walk_awake_t1_1129_recorded.py).
+_AWAKE_TARGET_RULE_OFF = mock.patch.object(destruction_loot, "target_closes", return_value=False)
+
+
+def setUpModule():
+    _AWAKE_TARGET_RULE_OFF.start()
+
+
+def tearDownModule():
+    _AWAKE_TARGET_RULE_OFF.stop()
+
+
 
 class DestructionLootRecordedTest(unittest.TestCase):
     @classmethod

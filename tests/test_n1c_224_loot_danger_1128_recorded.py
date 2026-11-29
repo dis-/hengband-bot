@@ -111,7 +111,26 @@ class N1c224LootDanger1128RecordedTest(unittest.TestCase):
             key = policy.choose_key(board)
         return board, key, policy.last_reason
 
+    def test_a_the_awake_pack_makes_the_use_where_it_is_due(self):
+        # Supervisor 2026-11-29 (destruction_loot ``target_closes``): the use on the awake sensed
+        # hound pack is made on the board it is due, with no fetch to begin (live walked 37
+        # decisions there; the next test asks the danger line of that walk).
+        policy, raw, decided = self.replay(9050827, held_sleeper=False)
+        board, key, reason = self.decide(policy, raw)
+        self.assertEqual(self.live[9050827], (destruction_loot.FETCH_REASON, "1"))
+        self.assertEqual((reason, key), ("emergency:destruction:absorbed-power", DESTRUCTION_KEY))
+        self.assertEqual(destruction_loot.declined(policy, board), destruction_loot.AWAKE_TARGET_CAUSE)
+        with mock.patch.object(destruction_loot, "target_closes", return_value=False):
+            policy, raw, decided = self.replay(9050827, held_sleeper=False)
+            board, key, reason = self.decide(policy, raw)
+        self.assertEqual((reason, key), (destruction_loot.FETCH_REASON, "1"))
+
     def test_a_a_hostile_waking_ends_the_fetch_before_the_destruction(self):
+        # DECLARED CONSTRUCTED (module docstring): the walk the awake-target rule now refuses
+        # (``test_a_the_awake_pack_...``), let through so that the danger line alone is asked.
+        patcher = mock.patch.object(destruction_loot, "target_closes", return_value=False)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         policy, raw, decided = self.replay(9050830, held_sleeper=False)
         # The prefix is live's from the second approach on (9050815-9050827).
         for turn, reason, key in decided:
