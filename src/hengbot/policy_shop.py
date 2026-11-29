@@ -2231,7 +2231,7 @@ class ShopMixin(InStoreMixin):
         viable_item = self._home_procurement_viable_item(item_class)
         if (
             viable_item is not None
-            and self._procurement_missing_amount(snapshot, viable_item) <= 0
+            and self._home_take_missing(snapshot, viable_item) <= 0
         ):
             self._home_procurement_probe = None
             self._home_procurement_fallthrough = "no-procurement-need"
@@ -2286,7 +2286,7 @@ class ShopMixin(InStoreMixin):
                 "wrapper-withdraw-failed-stock-present",
             )
         if candidate is not None:
-            missing = self._procurement_missing_amount(snapshot, candidate)
+            missing = self._home_take_missing(snapshot, candidate)
             if missing <= 0:
                 self._home_procurement_probe = None
                 self._home_procurement_fallthrough = "no-procurement-need"
@@ -2475,7 +2475,7 @@ class ShopMixin(InStoreMixin):
         viable_item = self._home_procurement_viable_item(item_class)
         if (
             viable_item is not None
-            and self._procurement_missing_amount(snapshot, viable_item) <= 0
+            and self._home_take_missing(snapshot, viable_item) <= 0
         ):
             return self._record_home_gate(
                 snapshot, item, ProcurementHomeGate.ALLOW_PURCHASE,
@@ -2492,7 +2492,7 @@ class ShopMixin(InStoreMixin):
                 "evaluate-withdraw-failed-stock-present",
             )
         if candidate is not None:
-            if self._procurement_missing_amount(snapshot, candidate) <= 0:
+            if self._home_take_missing(snapshot, candidate) <= 0:
                 return self._record_home_gate(
                     snapshot, item, ProcurementHomeGate.ALLOW_PURCHASE,
                     "evaluate-no-procurement-need",

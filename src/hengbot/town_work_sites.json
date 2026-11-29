@@ -11473,6 +11473,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "policy_home.py:HomeMixin._find_home_deposit_on": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "policy_home.py:HomeMixin._home_available": {
     "classification": "data",
     "rows": [

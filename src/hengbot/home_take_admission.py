@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from hengbot import home_round_trip
 from hengbot.policy_constants import PACK_CAPACITY
 
 # {item signature: (town visit epoch, pack weight at the refusal)}; one town visit.
@@ -24,6 +25,8 @@ REFUSALS = "_home_take_refusals"
 OVERWEIGHT = "identify-staff-overweight"
 NO_PACK_SLOT = "no-pack-slot"
 REFUSED_THIS_VISIT = "refused-this-visit"
+# The stack went into the Home this visit (home_round_trip): not taken out again.
+ROUND_TRIP = "round-trip"
 
 
 def _refusals(policy: Any) -> dict:
@@ -36,6 +39,8 @@ def _refusals(policy: Any) -> dict:
 
 def refusal(policy: Any, board: Any, item: Any, quantity: int | None = None) -> str | None:
     """Why a take of ``quantity`` of the Home stack ``item`` cannot happen on ``board``, or None."""
+    if home_round_trip.take_refused(policy, item):
+        return ROUND_TRIP
     signature = policy._item_signature(item)
     refused = _refusals(policy).get(signature)
     if refused is not None and policy._inventory_weight(board) >= refused[1]:

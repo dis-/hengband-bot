@@ -194,6 +194,10 @@ REGISTRY = (
       "bm_destruction_fund: bm fund planning (no comment at its definition)"),
     S("_bm_fund_probe", "bm_destruction_fund", LIFE,
       "bm_destruction_fund: bm fund probe (no comment at its definition)"),
+    # home_round_trip
+    S("_home_round_trips", "home_round_trip", LIFE,
+      "Per town visit: (visit epoch, {remembered item identity: Home transfer directions}); the "
+      "reverse of a recorded transfer is refused (n1-a life-546 2026-11-30)"),
     # home_take_admission
     S("_home_take_refusals", "home_take_admission", LIFE,
       "Home takes the take itself refused this town visit, with the pack weight then: no filer "
@@ -2621,6 +2625,9 @@ RESTART = {
                                        "None in a new process: the spell is tried again"),
     "_identify_spell_watch": Restart(MAY_BE_LOST, "policy_identification",
                                      "None in a new process: the count starts again"),
+    # home_round_trip: a new process has no record; one reverse transfer more can happen.
+    "_home_round_trips": Restart(MAY_BE_LOST, "home_round_trip",
+                                 "empty in a new process: the visit records again from there"),
     # home_take_admission: a new process has no refusal; the take itself refuses again once and
     # records it (one entrance step-off more).
     "_home_take_refusals": Restart(MAY_BE_LOST, "home_take_admission",
