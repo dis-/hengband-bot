@@ -9,7 +9,7 @@ from hengbot import me_power_success, safety_watch
 from hengbot import angband_cap, angband_hold, equipment_rules, item_identity
 from hengbot.item_identity import MemorySignatureList, MemorySignatures, same_memory
 from hengbot.item_reservation import reserved_item_command, reservation_verdict
-from hengbot.item_reservation import reservation_decision, item_available
+from hengbot.item_reservation import purchase_funded, reservation_decision, item_available
 from hengbot.item_reservation import (
     claim_candidate_memo, decision_memo, decision_caches_enabled,
 )
@@ -12084,10 +12084,14 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                 remembered = getattr(
                     self, "_town_supplier_stock", {}
                 ).get(store_type)
-                if remembered is not None and any(
+                # Stocked = a Recall the composer pays for (``purchase_funded``: the gold above
+                # the Outpost return fare), in a shop no route has settled this visit (n1-b
+                # life-424 2026-11-29: 227 against 725 gold read as stocked with a 500 fare).
+                if remembered is not None and not self._store_settled_for_visit(
+                        store_type, snapshot) and any(
                         item.tval == TVAL_SCROLL
                         and item.sval == SV_SCROLL_WORD_OF_RECALL
-                        and item.price <= snapshot.player.gold
+                        and purchase_funded(self, snapshot, item, 1)
                         for item in remembered.items
                 ):
                     stocked_stores.append(store_type)

@@ -12,7 +12,8 @@ from hengbot.town_pack_headroom import acquisition_waits
 from hengbot import heroism_potion, realm_spell_book, torch_release, town_pack_headroom
 from hengbot import bm_destruction_fund, bm_tour, destruction_means, purchase_source_journal
 from hengbot.item_reservation import (
-    item_available, reserved_item_command, store_item_key, outpost_fare_sale_quantity,
+    item_available, purchase_funded, reserved_item_command, store_item_key,
+    outpost_fare_sale_quantity,
 )
 
 from hengbot.town_hold import (
@@ -96,7 +97,9 @@ class _SignatureScopedStoreVerdict(str):
 
 # The observe-and-leave rounds of one shop at the same gold and pack after which the visit
 # settles it (``_note_observed_without_operation``): the town's cycle-break limit, the second
-# fruitless round is the cycle (TOWN_CYCLE_BREAK_LIMIT, policy_constants).
+# fruitless round is the cycle (TOWN_CYCLE_BREAK_LIMIT, policy_constants).  The settlement holds
+# (``_store_settled_for_visit``) until the gold grows past the settled purse or the shelf can
+# have turned over (STORE_RESTOCK_WAIT_TURNS, the remembered page's own validity).
 OBSERVED_WITHOUT_OPERATION_LIMIT = TOWN_CYCLE_BREAK_LIMIT
 # The requesters whose walk into a shop is itself the reading of its shelf, settled by their own
 # freshness and fallback (me_staff_sequence ``_fresh_pages``/fundraise, the quest openings'
@@ -1101,8 +1104,10 @@ class ShopMixin(InStoreMixin):
                 )
                 if remembered is None:
                     continue
+                # The order names only a ware the purse pays for (``purchase_funded``).
                 purchase = self._next_purchase(replace(snapshot, store=remembered))
-                if purchase is not None and purchase.price <= snapshot.player.gold:
+                if purchase is not None and not self._store_settled_for_visit(
+                        store_type, snapshot):
                     self._town_store_attempted.pop(store_type, None)
                     self._town_visit_ledger.nonhome_attempted_without_effect.pop(
                         store_type, None)
@@ -2619,6 +2624,26 @@ class ShopMixin(InStoreMixin):
         commit_churn = commit_churn or bool(
             getattr(self, "_shop_selection_commits", False)
         )
+        # The order names only a ware the composer can pay for (item_reservation
+        # ``purchase_funded``): an unfunded pick is read past by its class, as a ware the pack
+        # cannot hold is, so a cheaper wanted ware behind it is still bought and a page with
+        # none composes nothing in every reader (the in-store selection, the outside one-shot,
+        # the shelf evidence and the observed-shop continuation).
+        unfunded: set = set()
+        while True:
+            item = self._ordinary_next_purchase(snapshot, commit_churn, unfunded)
+            if item is None or purchase_funded(
+                    self, snapshot, item, self._purchase_quantity(snapshot, item)):
+                return item
+            kind = (item.tval, item.sval)
+            if kind in unfunded:
+                return None
+            unfunded.add(kind)
+            self._shop_selector_diagnostics["unfunded"] = item.name
+
+    def _ordinary_next_purchase(self, snapshot: Snapshot, commit_churn: bool,
+                                unfunded: set) -> StoreItem | None:
+        """``_next_purchase``'s ordinary order, ``unfunded`` classes read past."""
         store = snapshot.store
         # _purchase_churn_rejected reads the ledger's class latch and its
         # exceptions; latched here without them, the mining kit's rebuy stayed
@@ -2631,7 +2656,7 @@ class ShopMixin(InStoreMixin):
         # it is carried.  n1-b life-416 2026-11-23 23:39:36-38 bought a Staff of Speed at 21,292
         # and sold it for 2,764 (the power at 99).
         surplus_classes = self._surplus_shelf_classes(snapshot)
-        exclusions |= surplus_classes
+        exclusions |= surplus_classes | unfunded
         if exclusions:
             attempted = set()
             while True:
@@ -6323,10 +6348,17 @@ class ShopMixin(InStoreMixin):
         n1-b life-422 2026-11-28 23:30: the light restore (requester survival) named the General
         Store 44 times while its page composed nothing, until town:blocked:stage-deadline:buy.
         """
-        if router_plan_stop or store_type == STORE_HOME:
+        if store_type == STORE_HOME:
             return False
         reason = None
-        if store_type in self._town_visit_ledger.nonhome_attempted_without_effect:
+        if self._store_settled_for_visit(store_type, snapshot):
+            # Every route, the town plan's own stop too: the plan's stop walked back into a
+            # settled shop while the settlement was only the plan-exempt ledger below (n1-b
+            # life-424 2026-11-29 21:14-21:22, the Temple and the Alchemist 547 rounds).
+            reason = "observed-without-operation"
+        elif router_plan_stop:
+            return False
+        elif store_type in self._town_visit_ledger.nonhome_attempted_without_effect:
             reason = "observed-operation-uncomposable"
         elif snapshot is not None and requester not in SHELF_READING_REQUESTERS:
             entry = self._in_store_best_effort(
@@ -6353,15 +6385,37 @@ class ShopMixin(InStoreMixin):
         if store is None or store.store_type == STORE_HOME:
             return
         ledger = self._town_visit_ledger
-        rounds = ledger.__dict__.setdefault("observed_without_operation", {})
+        rounds = ledger.observed_without_operation
         pack = (snapshot.player.gold, tuple(repr(item) for item in snapshot.inventory))
         previous = rounds.get(store.store_type)
         count = previous[1] + 1 if previous is not None and previous[0] == pack else 1
         rounds[store.store_type] = (pack, count)
         if count >= OBSERVED_WITHOUT_OPERATION_LIMIT:
-            ledger.pending_nonhome_effect_observation.add(store.store_type)
+            # Settled in its own ledger, not the message-released refusal
+            # (``nonhome_attempted_without_effect``): a new message on the next board released
+            # that one, and the town plan's stop never read it (n1-b life-424 2026-11-29).
+            ledger.observed_settled[store.store_type] = (snapshot.player.gold, snapshot.turn)
             print(f"<observed-without-operation> store={store.store_type} rounds={count} "
                   "settled for this visit", flush=True)
+
+    def _store_settled_for_visit(self, store_type: int, snapshot: Snapshot | None) -> bool:
+        """Whether ``_note_observed_without_operation`` settled ``store_type`` for this visit.
+
+        The one give-up answer every route reads (``_store_observed_unavailable``, the town
+        plan's stop included, and the observed-shop continuation).  It is released only by what
+        can change the page's answer: more gold than at the settlement, or a shelf that can have
+        turned over (STORE_RESTOCK_WAIT_TURNS since the settlement)."""
+        ledger = self._town_visit_ledger
+        settled = ledger.observed_settled.get(store_type)
+        if settled is None:
+            return False
+        gold, turn = settled
+        if snapshot is not None and (snapshot.player.gold > gold
+                                     or snapshot.turn - turn >= STORE_RESTOCK_WAIT_TURNS):
+            ledger.observed_settled.pop(store_type, None)
+            ledger.observed_without_operation.pop(store_type, None)
+            return False
+        return True
 
     def _shopping_approach_step(
         self, snapshot: Snapshot, store_type: int | None = None,

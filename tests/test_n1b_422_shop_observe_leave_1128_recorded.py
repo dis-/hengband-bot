@@ -70,11 +70,14 @@ def no_light_first():
 
 
 def no_dry_run_answer():
-    """Revert of (2): only the settled-store ledger answers, as before."""
+    """Revert of (2): only the settled-store ledgers answer, as before (the round count's
+    settlement, read by every route since n1-b life-424 2026-11-29)."""
     return mock.patch.object(
         HengbotPolicy, "_store_observed_unavailable",
-        lambda self, store, _requester, router, _snapshot=None: (
-            not router and store in self._town_visit_ledger.nonhome_attempted_without_effect))
+        lambda self, store, _requester, router, snapshot=None: (
+            self._store_settled_for_visit(store, snapshot)
+            or (not router
+                and store in self._town_visit_ledger.nonhome_attempted_without_effect)))
 
 
 def no_round_count():

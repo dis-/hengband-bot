@@ -465,6 +465,12 @@ class TownVisitLedger:
         default_factory=dict
     )
     pending_nonhome_effect_observation: set[int] = field(default_factory=set)
+    # The observe-and-leave rounds of a shop at one gold and pack ((gold, pack), count), and the
+    # shops settled by them for the visit (store -> (gold, turn) at the settlement): every route
+    # that walks into a shop reads the settlement (policy_shop ``_store_settled_for_visit``); it
+    # holds until the purse grows or the shelf can have turned over, not on a message.
+    observed_without_operation: dict[int, tuple[object, int]] = field(default_factory=dict)
+    observed_settled: dict[int, tuple[int, int]] = field(default_factory=dict)
     # Rejected purchase candidates share the confirmed-sale floor epoch.
     purchase_churn_exclusions: set[tuple[int, tuple[str, int, int]]] = field(
         default_factory=set
@@ -483,6 +489,8 @@ class TownVisitLedger:
         """Migrate ledgers captured before ``allowance_passes`` existed."""
         self.__dict__.update(state)
         self.__dict__.setdefault("allowance_passes", Counter())
+        self.__dict__.setdefault("observed_without_operation", {})
+        self.__dict__.setdefault("observed_settled", {})
 
 
 @dataclass

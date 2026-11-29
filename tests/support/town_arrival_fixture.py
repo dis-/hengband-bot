@@ -38,13 +38,17 @@ def extract(visit: Path, target: Path, rows: int, left_out: frozenset = frozense
         {"manifest": manifest, "files": files}, ensure_ascii=False).encode("utf-8"), preset=PRESET))
 
 
-def load(fixture: Path, scratch: Path, *, adopt_recorded_calibration: bool = True):
+def load(fixture: Path, scratch: Path, *, adopt_recorded_calibration: bool = True,
+         driver=None):
     """(arrival policy, journal rows, [(recorded row, board supplier)]).
 
     ``adopt_recorded_calibration=False`` keeps the calibration state the arrival
     policy held (a rejected dump's reason, say) instead of the sidecar file's.
+    ``driver`` (replay_town_arrival.cli_driver): replay as the soak CLI ran, its
+    in-store operations on and the driver's rewrites applied by the caller after
+    each ``choose_key``.
     """
-    from replay_town_arrival import adopt_calibration, decisions, journal, restore
+    from replay_town_arrival import adopt_calibration, decisions, journal, live_decisions, restore
     visit = scratch / "town-arrival"
     (visit / SIDECAR_DIRECTORY).mkdir(parents=True)
     (visit / POLICY_FILE).write_bytes(lzma.decompress((fixture / "policy.pkl.xz").read_bytes()))
@@ -61,4 +65,7 @@ def load(fixture: Path, scratch: Path, *, adopt_recorded_calibration: bool = Tru
     calibration = visit / SIDECAR_DIRECTORY / "_character_calibration_path"
     if adopt_recorded_calibration and calibration.is_file():
         adopt_calibration(policy, calibration, runtime)
+    if driver is not None:
+        policy._in_store_ops_enabled = True
+        return policy, journal(visit), list(live_decisions(policy, visit, runtime, driver))
     return policy, journal(visit), list(decisions(policy, visit, runtime))
