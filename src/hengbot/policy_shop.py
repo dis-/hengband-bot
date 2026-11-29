@@ -3911,7 +3911,8 @@ class ShopMixin(InStoreMixin):
                 or self._digger_buy_fallback_available(snapshot)
             ):
                 digger = next(
-                    (it for it in items if it.is_digging_tool and it.price <= gold),
+                    (it for it in items
+                     if it.is_digging_tool and self._shelf_row_composable(snapshot, it)),
                     None,
                 )
                 if digger is not None:
@@ -3955,7 +3956,8 @@ class ShopMixin(InStoreMixin):
                 or self._digger_buy_fallback_available(snapshot)
             ):
                 digger = next(
-                    (it for it in items if it.is_digging_tool and it.price <= gold),
+                    (it for it in items
+                     if it.is_digging_tool and self._shelf_row_composable(snapshot, it)),
                     None,
                 )
                 if digger is not None:
@@ -4001,7 +4003,7 @@ class ShopMixin(InStoreMixin):
                     (
                         item
                         for item in items
-                        if item.is_digging_tool and item.price <= gold
+                        if item.is_digging_tool and self._shelf_row_composable(snapshot, item)
                     ),
                     None,
                 )

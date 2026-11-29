@@ -2597,17 +2597,12 @@ def overweight_home_key(policy: Any, board: Any) -> str | None:
         if verdict == approach_answer.WAIT:
             return None
         if verdict is None:
-            # Home cannot take the weight: the weight's one answer (overweight_departure) sells,
-            # sheds or departs at no speed lost before Home's route names its stop
-            # (MAINTAINABILITY.md rule 2, coordinator 2026-11-28).
-            key = overweight_departure.relief_spent_key(policy, board, "home-route-spent")
-            if key is not None:
-                return key
-            if not policy._inventory_overweight(board):
-                return None
-        policy._town_blocked_reason = (
-            OVERWEIGHT_HOME_UNREACHABLE if verdict is None
-            else verdict[len("town:blocked:"):])
+            # Home cannot take the weight: the weight halt's one entry (overweight_departure
+            # ``halt_or_relief``) names Home's spent route, and ``_town_blocked_key`` asks the
+            # relief chain (``blocked_relief``: sell, shed, or depart at no speed lost) before it
+            # stops (MAINTAINABILITY.md rules 2-3, coordinator 2026-11-28 and 2026-11-30).
+            return overweight_departure.halt_or_relief(policy, board, OVERWEIGHT_HOME_UNREACHABLE)
+        policy._town_blocked_reason = verdict[len("town:blocked:"):]
         return policy._town_blocked_key(board)
     return None
 

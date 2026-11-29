@@ -2885,11 +2885,20 @@ class HomeMixin:
             self._digger_home_withdraw_failures += 1
 
     def _has_withdrawable_digging_tool(self, snapshot: Snapshot) -> bool:
+        """A digger is carried, or Home holds one this visit's composer takes."""
         return self._has_digging_tool(snapshot) or any(
-            owned.origin == "home" and owned.item.is_digging_tool
-            and not self._equip_blocked_by_identification(owned.item)
-            for owned in self._equipment_catalog.items
-        )
+            self._home_digger_takeable(snapshot, owned.item)
+            for owned in self._equipment_catalog.items if owned.origin == "home")
+
+    def _home_digger_takeable(self, snapshot: Snapshot, item) -> bool:
+        """Whether the Home digger ``item`` is one this visit's composer takes: usable (not held
+        for identification) and the take's own answer (policy_supply ``_home_take_composable``: the
+        pack's reserve with the mining kit's reserve use, the weight, a deferral).  The one answer
+        for "a digger can be had from Home" (MAINTAINABILITY.md rule 3): n1-a life-546
+        (2026-11-30 01:01) counted Home's shovel the composer refused, so the General Store's
+        shovel was never bought and the mining set could not start."""
+        return (item.is_digging_tool and not self._equip_blocked_by_identification(item)
+                and self._home_take_composable(snapshot, item))
 
     def _has_withdrawable_treasure_detection(self, snapshot: Snapshot) -> bool:
         if self._count_treasure_detection_scrolls(snapshot) > 0:
@@ -7122,11 +7131,10 @@ class HomeMixin:
             return False
 
         # A departure-blocking take may spend every slot the town pack budget
-        # admits (store_item_key refuses the rest at the outside composer).
-        admitted_free_slots = max(
-            0,
-            PACK_CAPACITY - len(snapshot.inventory) - MIN_TERMINAL_FREE_PACK_SLOTS,
-        )
+        # admits: the composer's own answer (home_take_fits, with the reserve a
+        # leaf or the open mining set's digger may use), so a take it refuses is
+        # never bound and one it composes is (n1-a life-546 2026-11-30 01:01:
+        # Home's shovel for the open mining set, 19 of 23 slots used).
         reserved_free_slots = max(
             0,
             PACK_CAPACITY
@@ -7149,13 +7157,11 @@ class HomeMixin:
                 and move_identity not in queued_new_identities
             )
             if needs_slot:
-                slot_limit = (
-                    admitted_free_slots
-                    if departure_blocking_shortage(candidate)
-                    else reserved_free_slots
-                )
-                if len(queued_new_identities) >= slot_limit:
-                    if departure_blocking_shortage(candidate):
+                blocking = departure_blocking_shortage(candidate)
+                if not (home_take_fits(snapshot, candidate, candidate.count, policy=self,
+                                       batch_slots=len(queued_new_identities) + 1)
+                        if blocking else len(queued_new_identities) < reserved_free_slots):
+                    if blocking:
                         make_room_for_home_take(self, snapshot)
                     continue
             quantity = self._home_procurement_units(

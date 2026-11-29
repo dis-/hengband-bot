@@ -27,7 +27,7 @@ keeps it a no-op on a tree without the fix) and follows the record to the stop b
 Identify staff stockout set at row 86; the replay holds that set closed (``held_visit``, DECLARED
 HELD) to keep the record's visit, and the stop board itself departs without the staff
 (tests/test_n1a_546_spent_mining_1130_recorded.py).
-DECLARED CONSTRUCTED: the board after the take is row 130's with one 10-charge staff added.
+The replay also holds the record's digger answers (`record_digger`, DECLARED HELD: since 2026-11-30\nHome's shovel is taken for the open mining set, tests/test_digger_composer_answers_1130_recorded.py).\nDECLARED CONSTRUCTED: the board after the take is row 130's with one 10-charge staff added.
 """
 import tests  # noqa: F401 -- isolate runtime files for a bare-module run
 
@@ -92,6 +92,21 @@ def held_visit():
                              lambda *_a, **_k: False)
 
 
+def record_digger():
+    """The record's digger answers (DECLARED HELD): no digger fills the pack's reserve, and Home's
+    usable digger counts as withdrawable (before tests/test_digger_composer_answers_1130_recorded.py;
+    ``create=True`` keeps them no-ops on a tree without that fix)."""
+    stack = contextlib.ExitStack()
+    stack.enter_context(mock.patch.object(
+        town_pack_budget, "mining_kit_reserve_use", lambda *_a, **_k: 0, create=True))
+    stack.enter_context(mock.patch.object(
+        HengbotPolicy, "_home_digger_takeable",
+        lambda self, _board, item: (item.is_digging_tool
+                                    and not self._equip_blocked_by_identification(item)),
+        create=True))
+    return stack
+
+
 def with_staff(board, charges):
     """``board`` with one Identify staff of ``charges`` in the pack (DECLARED CONSTRUCTED)."""
     template = next(item for item in board.inventory if item.tval == TVAL_WAND)
@@ -110,7 +125,7 @@ class IdentifyStaff546RecordedTest(unittest.TestCase):
         cls.scratch = TemporaryDirectory()
         cls.root = Path(cls.scratch.name)
         cls.decided, cls.boards, cls.checkpoints = [], {}, {}
-        with reverted(), held_visit():
+        with reverted(), held_visit(), record_digger():
             driver = cli_driver(cls.root)
             policy, cls.journal, steps = load(FIXTURE, cls.root, driver=driver)
             for row, (recorded, supply) in enumerate(steps):

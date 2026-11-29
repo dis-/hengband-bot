@@ -5528,6 +5528,13 @@
     ],
     "delegation": "no independent success"
   },
+  "item_reservation.py:purchase_funded": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "item_reservation.py:reservation_query_memo": {
     "classification": "data",
     "rows": [
@@ -11389,6 +11396,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "policy_home.py:HomeMixin._can_add_item_without_overweight": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "policy_home.py:HomeMixin._carried_disposal_preserves_departure": {
     "classification": "data",
     "rows": [
@@ -14024,6 +14038,13 @@
       "data/no-independent-credit"
     ],
     "delegation": "selected child; no independent success"
+  },
+  "policy_supply.py:SupplyMixin._shelf_row_composable": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "Selected child owns admission and observed effects; no independent success."
   },
   "policy_supply.py:SupplyMixin._supply_ledger": {
     "classification": "data",
@@ -20515,6 +20536,34 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "town_pack_budget.py:identify_floor_reserve_use": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "Selected child owns admission and observed effects; no independent success."
+  },
+  "town_pack_budget.py:incoming_slots": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "town_pack_budget.py:leaf_reserve_use": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "Selected child owns admission and observed effects; no independent success."
+  },
+  "town_pack_budget.py:mining_kit_reserve_use": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "town_pack_budget.py:permits": {
     "classification": "data",
     "rows": [
@@ -20530,6 +20579,20 @@
     "delegation": "selected child; no independent success"
   },
   "town_pack_budget.py:pile_slots": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "town_pack_budget.py:purchase_fits": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "Selected child owns admission and observed effects; no independent success."
+  },
+  "town_pack_budget.py:purchase_reserve_use": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"

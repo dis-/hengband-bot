@@ -34,11 +34,7 @@ SLOT_ATTRIBUTES = frozenset({"_town_blocked_reason", "last_reason"})
 SLOT_NAMES = frozenset({"blocked_reason", "halt_reason"})
 MARK = "weight"
 # Sites left for a follow-up: "<file>:<function>" -> the number of assignments allowed there.
-BASELINE = {
-    # town_terminal is owned by another task (2026-11-30): Home's spent route names its stop after
-    # asking relief_spent_key itself; the follow-up routes it through halt_or_relief.
-    "town_terminal.py:overweight_home_key": 1,
-}
+BASELINE: dict[str, int] = {}
 
 
 def _module_strings(tree: ast.Module) -> dict[str, str]:
