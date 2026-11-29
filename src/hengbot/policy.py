@@ -6,7 +6,7 @@ from hengbot import angband_finale, haste_sustain, me_deep_launcher
 from hengbot import anti_magic_watch, strategy_profile
 from hengbot import approach_answer, fundraising_route, return_start
 from hengbot import me_power_success, safety_watch
-from hengbot import angband_cap, angband_hold, equipment_rules, item_identity, ring_hunt
+from hengbot import angband_cap, angband_hold, equipment_rules, item_identity
 from hengbot.item_identity import MemorySignatureList, MemorySignatures, same_memory
 from hengbot.item_reservation import reserved_item_command, reservation_verdict
 from hengbot.item_reservation import reservation_decision, item_available
@@ -2805,8 +2805,6 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         destruction_use.observe(self, snapshot)
         # Supervisor 2026-11-27: Angband's speed ceiling (the floor above the unmet speed row).
         angband_cap.observe(self, snapshot)
-        # Supervisor 2026-11-28: a hunt floor's no-ring feeling (ring_hunt).
-        ring_hunt.observe(self, snapshot)
         # Owner 2026-11-22 「城は45Fまでにする」: the climb switch's band for the reset-recall answer.
         dive_floor.observe_recall_reset(self, snapshot)
         # The landing of the last 50F+ Teleportation (owner 2026-11-14 「前の着地が射線内なら次は *破壊*」).

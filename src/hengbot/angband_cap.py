@@ -32,7 +32,7 @@ whose permanent speed does not meet a depth speed row (policy_constants ``SPEED_
 by ``observe``), for the 91F row's +25 the floor 90F.  Owner 2026-11-28 (verbatim)
 「80Fから90Fまでは危険度に大きな変化はない。80Fで足りなければもう少し深く潜っても良い。」 moved the row
 from 81F to 91F: the ceiling was the Ring of Speed's allocation depth 80F (``RING_OF_SPEED_DEPTH``)
-and is now 90F, so the ring is hunted on 80-90F (``ring_hunt_floor``, ring_hunt).  The floor
+and is now 90F, so the ring is hunted on 80-90F (``ring_hunt_floor``).  The floor
 numbers in the record below are of the 81F row of 2026-11-27.  The cap's answers then hold at the ceiling as they hold at 95F: no
 stair passes it, a deeper floor is climbed (on the floor one past it the speed gap starts no
 return: ``climb_gaps``), and Word of Recall read on the ceiling floor answers the reset-recall question y (the operation's
@@ -56,7 +56,7 @@ ANGBAND_DEPTH_CAP: int | None = 95
 # The Ring of Speed's allocation depth: lib/edit/BaseitemDefinitions.jsonc id 136 (ring 「スピード」,
 # tval 45 sval 31) "level": 80, "allocations": [{"depth": 80, "rarity": 1}]; its pval is
 # randint1(5) + m_bonus(5, level), plus one per one_in_(2) (object-enchant/others/
-# apply-magic-ring.cpp SV_RING_SPEED).  The first floor of the hunt (ring_hunt): the +25 row's
+# apply-magic-ring.cpp SV_RING_SPEED).  The first floor of the hunt (``ring_hunt_floor``): the +25 row's
 # ceiling (policy_constants SPEED_GATE_DEPTH - 1 = 90 since owner 2026-11-28) is at or below it
 # (tests/test_n1b_419_speed_ceiling_1127_recorded.py holds the order).
 RING_OF_SPEED_DEPTH = 80

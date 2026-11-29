@@ -313,9 +313,6 @@ LADDER = (
         *I("eat"),
         *E("_hunt_step#3"),
         *I("hunt"),
-        # Supervisor 2026-11-28: a Ring of Speed hunt floor whose feeling rules the ring out
-        # (ring_hunt): the explored floor's way out, before the searches and the explore.
-        *D("ring_hunt.leave_key"),
         *D("_stuck_escape_key", "sealed_pocket.after_destruction_key"),
         *E("oscillating-probe"),
         *I("probe"),

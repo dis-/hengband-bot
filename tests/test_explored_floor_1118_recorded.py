@@ -49,7 +49,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest import mock
 
-from hengbot import destruction_use, explored_floor, ladder_idle, me_capability, me_powers, ring_hunt
+from hengbot import destruction_use, explored_floor, ladder_idle, me_capability, me_powers
 from hengbot.model import SV_STAFF_DESTRUCTION, parse_snapshot
 from hengbot.monrace_knowledge import load_monrace_knowledge
 from tests.support.recorded import EDIT, _policy
@@ -114,10 +114,9 @@ class ExploredFloor1118Test(unittest.TestCase):
         self.assertNotEqual(policy.last_reason, explored_floor.REASON, key)
         self.assertNotEqual(policy._last_return_trigger, explored_floor.TRIGGER, key)
         self.assertLessEqual(len(counts(policy)), explored_floor.WINDOW)
-        # A Ring of Speed hunt floor whose feeling ruled the ring out counts as explored at once
-        # (ring_hunt, 2026-11-28); the window decides every other floor.
-        self.assertEqual(explored_floor.explored(policy, snapshot, exhausted=True),
-                         ring_hunt.finished(policy, snapshot))
+        # The window decides every floor, a Ring of Speed hunt floor too (the 2026-11-28 feeling
+        # skip was withdrawn 2026-11-29).
+        self.assertFalse(explored_floor.explored(policy, snapshot, exhausted=True))
         return policy, snapshot
 
     # -- 1. the "nothing left" end on a floor barely explored ---------------------------------
@@ -126,12 +125,10 @@ class ExploredFloor1118Test(unittest.TestCase):
         self.assert_not_read("n1c-0256")
 
     def test_n1b_angband_80f_after_143_explore_decisions_is_not_explored(self):
-        # Since owner 2026-11-28 the +25 row starts at 91F: Angband 80F is no dead end any more
-        # (the dive goes on down to the 90F ceiling), so nothing reads the Recall there either.
-        policy, snapshot = self.assert_not_read("n1b-0347", dead_end=False)
-        # Its known feeling (snapshot.feeling) is in the no-ring band of the hunt floor 80F.
-        self.assertIn(snapshot.feeling, ring_hunt.no_ring_feelings(80))
-        self.assertTrue(ring_hunt.finished(policy, snapshot))
+        # Since 2026-11-29 the shard row starts at 80F (SHARD_RESIST_DEPTH): n1-b 419 lacked
+        # resist_shard, so 81F is refused and 80F is a dead end again; the window is not full, so
+        # nothing reads the Recall there.
+        self.assert_not_read("n1b-0347")
 
     # -- 2. the growth end on the Glass castle --------------------------------------------------
 
