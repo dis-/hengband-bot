@@ -9,7 +9,7 @@ build bot-f108be477; one process, decisions 3958-4340 of the quest floor):
  * Phases 0-1 (the ambush, the wall-passers) fought on [10,1] and [7,1], HP never under 674, back to
    810; no Healing potion drunk.
  * 4340 (turn 4303902), phase 2's first board, HP 810/810: ``quest25:restock-recall`` 'ri' -- the
-   restock's potion arm (``HEALING_FLOOR`` 2) read the two potions it entered with as spent.  The
+   restock's potion arm (the floor 2, since 2026-11-29 the healing budget's) read the two potions it entered with as spent.  The
    walk out by '<' failed the quest (quest-attempts.jsonl ``failed``, then ``failed-done``) and the
    guaranteed Amulet of Telepathy was lost.
 

@@ -46,7 +46,7 @@ from hengbot.policy_constants import (
     permitted_dive_depth, required_destruction_uses,
 )
 from hengbot.policy_types import SupplyStatus, TownMapRoute
-from hengbot.quest_strategies import StrategyProfile
+from hengbot.quest_strategies import StrategyProfile, heal_potion_svals
 from hengbot.town_hold import standing_claim
 
 
@@ -1380,10 +1380,11 @@ class SupplyMixin:
             return max(0, target[2] - target[1])
         potion_target = self._carry_strategy_potion_target(snapshot, item, strategy)
         if potion_target is not None:
+            kin = self._carry_strategy_potion_kin(item, strategy)
             carried = sum(
                 candidate.count
                 for candidate in snapshot.inventory
-                if candidate.tval == item.tval and candidate.sval == item.sval
+                if candidate.tval == item.tval and candidate.sval in kin
             )
             return max(0, potion_target[0] - carried)
         if (teleport_away_carry.is_device(item)
@@ -1489,7 +1490,11 @@ class SupplyMixin:
         if item.sval == SV_POTION_SPEED:
             force_key = "speed_potions"
             label = "speed-potions"
-        elif item.sval == SV_POTION_HEALING:
+        elif item.sval == SV_POTION_HEALING or (
+                strategy is not None
+                and item.sval in heal_potion_svals(strategy.required_force)):
+            # A healing budget's stronger kinds (*Healing*, Life) are carried toward the same
+            # count (quest_strategies ``heal_potion_svals``; ``_carry_strategy_potion_kin``).
             force_key = "heal_potions"
             label = "heal-potions"
         else:
@@ -1503,6 +1508,17 @@ class SupplyMixin:
             target = max(target, int(strategy.required_force.get(force_key, 0)))
             return target, f"carry-strategy:{label}"
         return target, f"emergency-potion:{label.removesuffix('-potions')}"
+
+    def _carry_strategy_potion_kin(
+        self, item: InventoryItem | StoreItem, strategy: StrategyProfile | None = None,
+    ) -> frozenset[int]:
+        """The potion svals counted together with ``item`` toward its ``_carry_strategy_potion_target``:
+        a healing budget's kinds (quest_strategies ``heal_potion_svals``) for one of them, else its own."""
+        if strategy is not None:
+            kin = heal_potion_svals(strategy.required_force)
+            if item.sval in kin:
+                return kin
+        return frozenset({item.sval})
 
     def _taken_departs_with_speed(self, quest) -> bool:
         """A taken quest whose entry asks its Speed doses (quest_force_rows.DEPART_FLAG): its

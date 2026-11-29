@@ -1,7 +1,8 @@
 from __future__ import annotations
 from hengbot.class_roles import plays_as_warrior
 from hengbot.home_full_relief import relief_of
-from hengbot import equipment_target
+from hengbot import equipment_target, store_potion_stock
+from hengbot.quest_strategies import heal_potion_svals
 from hengbot.item_identity import same_memory
 from hengbot import equipment_rules, finale_bm_tour, finale_descent, finale_hold, finale_prep, finale_teleport_tour
 from hengbot import angband_finale, home_take_admission
@@ -4040,10 +4041,13 @@ class TownMixin:
                 add(STORE_BLACK, "quest-speed")
             healing = self._strategy_heal_potion_count(snapshot, force)
             if healing < int(force.get("heal_potions", 0)):
-                if STORE_TEMPLE not in self._town_store_attempted:
-                    add(STORE_TEMPLE, "quest-healing")
-                if STORE_BLACK not in self._town_store_attempted:
-                    add(STORE_BLACK, "quest-healing")
+                # Only a shop whose shelf tables can hold the force's kinds (store_potion_stock:
+                # no Temple table holds a Potion of Healing).
+                kinds = heal_potion_svals(force)
+                for supplier in (STORE_TEMPLE, STORE_BLACK):
+                    if (supplier not in self._town_store_attempted
+                            and store_potion_stock.can_stock_potion(supplier, kinds)):
+                        add(supplier, "quest-healing")
         if not self._light_ready(snapshot):
             if STORE_GENERAL in self._town_store_attempted:
                 return needs

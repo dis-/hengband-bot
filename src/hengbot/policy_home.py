@@ -3281,9 +3281,10 @@ class HomeMixin:
             )
         ) is not None:
             target, branch = potion_target
+            kin = self._carry_strategy_potion_kin(item, strategy)
             matches = lambda candidate: (
                 candidate.tval == TVAL_POTION
-                and candidate.sval == item.sval
+                and candidate.sval in kin
             )
         elif item.is_ammo:
             launcher = self._equipped_launcher(snapshot)

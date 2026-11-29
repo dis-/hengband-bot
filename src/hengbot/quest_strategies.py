@@ -12,6 +12,7 @@ from typing import Any
 from hengbot import (
     quest25_plan,
     quest_alignment_split,
+    quest_entry_supply,
     quest_force_rows,
     quest_lure_approach,
     quest_one_turn_kill,
@@ -59,9 +60,24 @@ def heal_potion_sval(force: dict[str, Any]) -> int:
     return HEAL_POTION_KIND_SVALS[force.get("heal_potion_kind", "healing")]
 
 
+def heal_potion_svals(force: dict[str, Any]) -> frozenset[int]:
+    """The potion svals that count toward ``force``'s ``heal_potions``.
+
+    A force with a healing budget (quest_entry_supply ``BUDGET``, QUEST_25) counts its Healing
+    kind and every stronger one (*Healing*, Life: policy_constants ``HEAL_POTION_SVALS``), the set
+    the in-quest leave counts (quest_plan_base ``healing_potion_count``; 2026-11-29, n1-b life-423
+    kept three *Healing* in the Home, counted by the leave and not by the entry).  Every other
+    force counts its one kind."""
+    sval = heal_potion_sval(force)
+    if quest_entry_supply.BUDGET in force and sval == SV_POTION_HEALING:
+        from hengbot.policy_constants import HEAL_POTION_SVALS  # import cycle at load
+        return HEAL_POTION_SVALS
+    return frozenset({sval})
+
+
 def is_heal_potion_for(item: Any, force: dict[str, Any]) -> bool:
-    """Whether ``item`` (pack or shelf) is ``force``'s heal_potions kind."""
-    return item.tval == TVAL_POTION and item.sval == heal_potion_sval(force)
+    """Whether ``item`` (pack or shelf) is of ``force``'s heal_potions kinds."""
+    return item.tval == TVAL_POTION and item.sval in heal_potion_svals(force)
 
 
 # The carries a strategy may lower when the full kit cannot be afforded:
@@ -120,6 +136,19 @@ def valid_force_alternatives(force: dict[str, Any]) -> bool:
             and row[name] >= 0 for name in names)
         for row in rows
     )
+
+
+def _entry_rows(force: dict[str, Any]) -> list[dict[str, Any]]:
+    """The force and every row a character can enter on: its ``force_alternatives`` merged over it,
+    and each of those with the over-match's lowered counts (quest_force_rows ``_over_matched``)."""
+    rows = [force, *({**force, **row} for row in force.get(quest_force_rows.ALTERNATIVES, ())
+                     if isinstance(row, dict))]
+    rule = force.get(quest_force_rows.OVER_MATCH)
+    if isinstance(rule, dict):
+        rows += [{**row, **{name: min(int(row.get(name, 0)), int(rule[name]))
+                            for name in quest_force_rows.OVER_MATCH_LOWERS if name in rule}}
+                 for row in list(rows)]
+    return rows
 
 
 @dataclass(frozen=True)
@@ -196,6 +225,10 @@ def _profile(data: dict[str, Any]) -> StrategyProfile:
     if not quest_force_rows.valid_over_match(force):
         raise ValueError("over_match must give min_hp and min_expected_dps and the lowered counts "
                          "as non-negative numbers (quest_force_rows)")
+    if not quest_entry_supply.valid_budget(force, _entry_rows(force)):
+        raise ValueError("healing_budget must give floor and drinks as non-negative integers, and every "
+                         "row (force_alternatives, over_match) must ask at least floor + drinks "
+                         "heal_potions (quest_entry_supply)")
     if not quest_force_rows.valid_teleport_scrolls(force):
         raise ValueError("teleport_scrolls_without_absorbed must be a non-negative integer (quest_force_rows)")
     if quest_one_turn_kill.FIELD in force and not quest_one_turn_kill.valid(force[quest_one_turn_kill.FIELD]):

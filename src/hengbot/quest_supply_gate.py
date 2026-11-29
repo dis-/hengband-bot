@@ -143,11 +143,11 @@ def home_keeps(policy: Any, snapshot: Any, item: Any) -> bool:
         else policy._strategy_force_for_snapshot(snapshot, profile)))
     if force is None:
         return False
-    from hengbot.quest_strategies import heal_potion_sval
+    from hengbot.quest_strategies import heal_potion_svals
     if item.tval == TVAL_POTION and item.aware:
         if item.sval == SV_POTION_SPEED and int(force.get("speed_potions", 0)) > 0:
             return True
-        if item.sval == heal_potion_sval(force) and int(force.get("heal_potions", 0)) > 0:
+        if item.sval in heal_potion_svals(force) and int(force.get("heal_potions", 0)) > 0:
             return True
     target = policy._quest_carry_target_for_item(snapshot, item, force)
     return target is not None and target[2] > 0
