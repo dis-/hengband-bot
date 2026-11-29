@@ -20,7 +20,8 @@ def assuming_room():
     """Ask a purchase question as if the pack had room for it.
 
     Only town_pack_headroom.pack_full_no_room asks it, to tell a purchase the
-    pack alone refuses from one the shelf, the price or the need refuses.
+    pack alone refuses from one the shelf, the price or the need refuses
+    (town_pack_headroom.room_shortage_key then waives its leaf for the visit).
     """
     token = _ROOM_ASSUMED.set(True)
     try:
@@ -96,10 +97,26 @@ def reserve_swap_slot(item) -> int:
     return int(equipment_identity(item) in swap)
 
 
+def free_slots(snapshot) -> int:
+    """The pack's free slots (gold takes none): the one count the town's pack questions read."""
+    return PACK_CAPACITY - len(snapshot.inventory)
+
+
 def permits(snapshot, slots: int, *, reserve_used: int = 0) -> bool:
     return (not getattr(snapshot, "in_town", False) or slots <= 0
-            or PACK_CAPACITY - len(snapshot.inventory) - slots
+            or free_slots(snapshot) - slots
             >= MIN_TERMINAL_FREE_PACK_SLOTS - reserve_used)
+
+
+def at_reserve_floor(snapshot) -> bool:
+    """Exactly the terminal reserve is free: nothing is over the budget, and the reserve refuses
+    every new stack that may not use it (``permits``)."""
+    return free_slots(snapshot) == MIN_TERMINAL_FREE_PACK_SLOTS
+
+
+def refuses_new_stack(snapshot) -> bool:
+    """Whether the reserve refuses a one-slot acquisition that may not use it (``permits``)."""
+    return not permits(snapshot, 1)
 
 
 def home_take_fits(snapshot, item, quantity: int, *, policy, batch_slots: int | None = None) -> bool:
@@ -221,7 +238,7 @@ def identify_staff_take_room(policy, snapshot, item) -> bool:
     """
     if identify_floor_reserve_use(policy, snapshot, item):
         return home_take_fits(snapshot, item, 1, policy=policy)
-    return (PACK_CAPACITY - len(snapshot.inventory)
+    return (free_slots(snapshot)
             > max(HOME_BATCH_RESERVED_SLOTS, MIN_FREE_PACK_SLOTS))
 
 
@@ -251,7 +268,7 @@ def purchase_fits(snapshot, item, quantity: int, *, policy=None) -> bool:
 def below_floor(snapshot) -> bool:
     """Distinguish an actual reserve deficit from a refused additional slot."""
     return (snapshot.in_town
-            and PACK_CAPACITY - len(snapshot.inventory) < MIN_TERMINAL_FREE_PACK_SLOTS)
+            and free_slots(snapshot) < MIN_TERMINAL_FREE_PACK_SLOTS)
 
 
 def pile_slots(grid, snapshot=None) -> int:

@@ -859,17 +859,11 @@
       "halts": "final",
       "note": "owner 2026-11-13: stop by name with a crossbow and a torch / no lantern"
     },
-    "town_pack_headroom:early_key: town:blocked:pack-full-no-room": {
-      "kind": "requirement",
-      "halts": "final",
-      "note": "a required purchase / quest reward refused only by the pack",
-      "debt": "needs a rule to give up the purchase or the reward instead of stopping"
-    },
     "town_quest_reward:_no_room_key: town:blocked:pack-full-no-room": {
       "kind": "requirement",
       "halts": "final",
-      "note": "a required purchase / quest reward refused only by the pack",
-      "debt": "needs a rule to give up the purchase or the reward instead of stopping"
+      "note": "a quest reward held in town with no free pack slot and no room to make (a departure purchase the pack refuses is waived for the visit since 2026-11-30, town_pack_headroom.waive_pack_refused_leaf)",
+      "debt": "needs a rule to give up the reward instead of stopping"
     },
     "town_terminal:overweight_home_key: town:blocked:*": {
       "kind": "requirement",

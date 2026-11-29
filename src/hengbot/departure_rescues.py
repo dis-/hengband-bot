@@ -126,6 +126,23 @@ RESCUES: dict[str, Rescue] = {
 }
 
 SUPPLY_LEAVES_STORES = {"identify_staff_ready": (STORE_MAGIC, STORE_BLACK)}
+# The purchase category (PurchaseMatch.category) of each SUPPLY_LEAVES_STORES leaf.
+SUPPLY_LEAVES_CATEGORIES = {"identify_staff_ready": "identify-staff"}
+
+
+def leaf_of_category(policy: Any, board: Any, category: str) -> str | None:
+    """The departure leaf a purchase of ``category`` supplies, or None (the reverse of
+    ``_supplier_stores``: SUPPLY_LEAVES_CATEGORIES, else the readiness table's ledger kinds)."""
+    from hengbot.departure_readiness import readiness_table
+    from hengbot.town_terminal import SUPPLY_KIND_BY_CATEGORY
+    leaf = next((leaf for leaf, each in SUPPLY_LEAVES_CATEGORIES.items() if each == category), None)
+    if leaf is not None:
+        return leaf
+    kind = SUPPLY_KIND_BY_CATEGORY.get(category)
+    if kind is None:
+        return None
+    table = readiness_table(policy, board)
+    return next((leaf for leaf in table.leaves if kind in table.leaf_kinds(leaf)), None)
 
 
 def _attempted(policy: Any, leaf: str, action: str) -> bool:
@@ -186,7 +203,7 @@ def _supplier_stores(policy: Any, board: Any, leaf: str) -> list[int]:
     from hengbot.town_terminal import SUPPLY_KIND_BY_CATEGORY
     if leaf in SUPPLY_LEAVES_STORES:
         stores = list(SUPPLY_LEAVES_STORES[leaf])
-        categories = {store: "identify-staff" for store in stores}
+        categories = {store: SUPPLY_LEAVES_CATEGORIES[leaf] for store in stores}
         kinds: dict[int, str | None] = {store: None for store in stores}
     else:
         ledger = policy._supply_ledger(board, policy._planned_depth())
