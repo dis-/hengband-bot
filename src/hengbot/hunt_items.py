@@ -233,14 +233,23 @@ def _memory(policy, snapshot) -> dict:
     return memory
 
 
-def walk_key(policy, snapshot, hostiles, *, max_path_distance=None, reason=SEEK_REASON) -> str | None:
+def walk_key(policy, snapshot, hostiles, *, max_path_distance=None, reason=SEEK_REASON,
+             kill_drops_too=True) -> str | None:
     """The pickup of (or the room for, or the step toward) the nearest hunt pile the loot owner
     may take, else None: the shortest walk over the known floor and, on 50F+, over the cells the
     map does not hold (recall_wait_unknown_path, owner 2026-11-23 「見ていないマスも通って向かう」), within
     ``max_path_distance`` (None: any) and ``WALK_DECISIONS_MAX``.  The loot owner's block reasons
     (but a full pack) stop it; with a full pack only a pile of one item with a spare to give for
-    it is gone to."""
-    from hengbot import full_pack_exchange, recall_wait_unknown_path  # import cycle
+    it is gone to.
+
+    ``kill_drops_too``: with no hunt pile, the kept kill drops (kill_drops ``kept_piles``) are
+    walked to the same way, the pack not full (supervisor 2026-11-29): the planned exits that ask
+    this --
+    the explored dead end's stairs and Recall (explored_floor ``recall_key``, its ``exhausted``
+    end too) and the Recall of a return no emergency starts (ladder_objectives, whose ordinary
+    sweep reaches 12 and only for the supply triggers) -- take them first.  The calm recall wait
+    passes False: its ordinary loot walk right after takes every reachable item anyway."""
+    from hengbot import full_pack_exchange, kill_drops, recall_wait_unknown_path  # import cycle
     from hengbot.policy_constants import DEEP_FLOOR_DEPTH, PACK_CAPACITY
 
     if snapshot.in_town or policy._loot_block_reason(snapshot, hostiles, ignore_pack=True) is not None:
@@ -254,6 +263,11 @@ def walk_key(policy, snapshot, hostiles, *, max_path_distance=None, reason=SEEK_
     piles = {position for position in hunt_piles(policy, snapshot) & policy._loot_candidates(snapshot)
              if position not in memory["tried"]
              and (not full or full_pack_exchange.single(snapshot, position))}
+    if not piles and kill_drops_too and not full:
+        # The kept kill drops after the hunt piles (kill_drops, supervisor 2026-11-29); a full
+        # pack makes room only for a hunt pile (rule 4).
+        piles = {position for position in kill_drops.kept_piles(policy, snapshot)
+                 if position not in memory["tried"]}
     if not piles:
         return None
     here = snapshot.player.position

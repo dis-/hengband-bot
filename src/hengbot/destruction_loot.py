@@ -110,11 +110,27 @@ killed the player.  Measured against the motivation (n1-b life-419's 80F decisio
 13909122-13910138, 13 fetch scenes before the use: 0 pickups, so the bound costs none there), the
 bound would have ended 10 of the 13 scenes (9 on a new awake hostile, 4 on an unseen actor) and
 this one on its second decision.
+
+Supervisor 2026-11-29 (the kill drops, kill_drops; owner 2026-11-29 「…効率化のためにはどちらかを
+良くする改良が必要である。」, the killing side chosen): the drops of the bot's own kills that the loot
+owner keeps (kill_drops ``kept_piles``: policy ``_loot_candidates``, so the pick rules' junk and the
+corpses are not) join the valuables of step 3, nearest first, within the same bound and the same
+danger line (``worsened``, ``survivable``).  The measured sample (n1-c life-225 / n1-b life-423,
+the measurement's windows, the decision log's ``destruction`` field joined to the fates of the
+kill drops that are no corpse, chest, statue or junk): a use erased 57 / 80; 15 / 7 were asked
+here and declined "no-valuable" (a weapon, an armour, a book: kinds outside ``VALUABLE_TVALS``),
+the ones this answers; 14 / 23 were "worsened" and stay so (the danger line); 0 / 5 were
+"nothing-exposed" (no remembered pile in the circle when it was asked); the 11-08 leave's use
+(``loot`` False, an awake T1 sensing the player) erased 7 / 2 and is unchanged (a leave, not a
+use that waits); 16 / 39 were the immediate-survival uses that never ask this (the emergency
+ladder ``_emergency_item``, me_powers' *Destruction* before a Teleport Away, the flee rung
+ladder_combat, summon_response's leave: each with an awake hostile in view able to project at
+the player) and 5 / 4 had no use record.
 """
 
 from __future__ import annotations
 
-from hengbot import destruction_use, full_pack_exchange, hunt_items, loot_frontier
+from hengbot import destruction_use, full_pack_exchange, hunt_items, kill_drops, loot_frontier
 from hengbot.unwanted_kinds import UNWANTED_TVALS
 from hengbot.model import (
     Position, TVAL_AMULET, TVAL_POTION, TVAL_RING, TVAL_ROD, TVAL_SCROLL, TVAL_STAFF, TVAL_WAND,
@@ -402,7 +418,8 @@ def declined(policy, snapshot) -> str | None:
     """Record only (destruction_use ``use_report``): why ``key`` answered None on this board --
     "nothing-exposed", "bound" (``DECISIONS_MAX``), "withheld" (a hostile in view), "worsened"
     (the danger bound, ``worsened``), "no-valuable"
-    (no untried valuable pile in the circle), "no-way" (none reachable, no frontier toward them)
+    (no untried valuable pile or kept kill drop in the circle), "no-way" (none reachable, no
+    frontier toward them)
     -- else None."""
     memory = getattr(policy, MEMORY, None)
     if memory is None or memory.get("floor") != snapshot.floor_key:
@@ -533,7 +550,11 @@ def _fetch(policy, snapshot, centre=None, *, begin=False, hunt_only=False) -> st
     hunted = frozenset() if urgent(policy, snapshot) else hunt_items.hunt_piles(policy, snapshot)
     piles = untried & hunted
     if not piles and not hunt_only:
-        piles = {position for position in untried if _valuable(snapshot, position)}
+        # The kill drops the loot owner keeps join the valuables (kill_drops, supervisor
+        # 2026-11-29): the nearest of either is walked to first.
+        drops = kill_drops.kept_piles(policy, snapshot)
+        piles = {position for position in untried
+                 if _valuable(snapshot, position) or position in drops}
     if piles and _in_view(snapshot, awake_only=False) and not survivable(
             policy, snapshot, min(piles, key=lambda position: game_distance(here, position))):
         memory["withheld"] = True

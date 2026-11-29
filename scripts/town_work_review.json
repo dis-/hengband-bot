@@ -26707,5 +26707,27 @@
     "delegation": "selected child; no independent success",
     "context": "Pure: a worn or owned piece's move identity, read by the anti-magic watch and the loadout search's exclusion.",
     "evidence": "String helper of the anti-magic culprits (anti_magic_watch); no command or independent credit."
+  },
+  "kill_drops.py:kept_piles": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success",
+    "evidence": "Data/selector result; no independent command or effect credit. pure reader: kill_drops.kept_piles lists the floor's kill drops the loot owner's candidates hold; no key, no send seam (supervisor 2026-11-29)."
+  },
+  "kill_drops.py:_kill_line_name": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success",
+    "evidence": "Data/selector result; no independent command or effect credit. pure parser: the monster a kill line names; no key, no send seam (supervisor 2026-11-29)."
   }
 }

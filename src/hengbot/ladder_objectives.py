@@ -256,7 +256,8 @@ def key(policy, snapshot, *, strategic_hostiles, physical_hostiles, physical_adj
 
     # Supervisor 2026-11-28 (rule 3): a return no emergency starts walks to the hunt piles before
     # its Recall is read, at any distance (hunt_items ``walk_key``; a full pack makes room by its
-    # cheapest spare, rule 4).
+    # cheapest spare, rule 4).  Supervisor 2026-11-29: then the kept drops of the bot's own kills
+    # (kill_drops), the pack not full.
     if (not snapshot.in_town and not player.recalling and not policy._emergency_return_active
             and (policy._returning_to_town or policy._should_start_town_return(snapshot))
             and policy._last_return_trigger in HUNT_BEFORE_RECALL_TRIGGERS
