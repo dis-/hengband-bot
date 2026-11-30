@@ -298,8 +298,12 @@ class HomeMixin:
             # town:blocked:home-full-surplus-store-unreachable).
             exhausted = (state.get("home_relief_exhausted")
                          and relief_of(self) is None)
-            if ((relief.route == "home-relief" and sum(shed.values()) >= relief.excess
-                    and not exhausted)
+            # The halt's relief filed this state after every other owner gave no key
+            # (overweight_departure ``blocked_relief``): the weight is not handed back to them.
+            owners_spent = state.get(overweight_departure.OWNERS_SPENT, False)
+            if not owners_spent and (
+                    (relief.route == "home-relief" and sum(shed.values()) >= relief.excess
+                     and not exhausted)
                     # The owners still taking held items out of the pack go
                     # first (_weight_relief_selection); the need router files
                     # this state again if a sale is still needed after them.
@@ -3784,13 +3788,16 @@ class HomeMixin:
         if limit is None:
             return True
         current_weight = self._inventory_weight(snapshot)
-        if current_weight > limit:
-            # This purchase cannot create an overload which already exists.
-            # The town shedding owner, not an unrelated shop, owns recovery.
-            return True
         added_weight = max(0, item.weight) * max(
             1, item.count if quantity is None else quantity
         )
+        if current_weight > limit:
+            # This addition cannot create an overload which already exists, and the town's
+            # shedding owns recovery; but the load after it must still depart by the relief's
+            # ladder (overweight_departure ``addition_departs``, the one weight answer of an
+            # acquisition).  It admitted any weight before (n1-a life-546 2026-12-01, the halt
+            # of 190.1 lb on a 180.0 lb limit).
+            return overweight_departure.addition_departs(self, snapshot, added_weight)
         return current_weight + added_weight <= limit
 
     def _weight_deposit_candidates(

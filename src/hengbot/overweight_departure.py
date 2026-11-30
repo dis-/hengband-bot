@@ -151,6 +151,9 @@ def release_home_route_terminal(policy: Any) -> None:
 SPENT_ROUTES = frozenset({"retained-only", "home-unreachable"})
 # The routes the relief's sale answers itself (it gives way inside when nothing legal is left).
 SALE_ROUTES = frozenset({"sell-or-destroy"})
+# The relief state's mark (``_overweight_surplus_disposal``) that the halt's relief filed it after
+# every other owner gave no key: the sale does not hand the weight back to an owner-pending route.
+OWNERS_SPENT = "owners_spent"
 # The relief routes that are Home's (a deposit, Home's own relief).  Once Home's route for the
 # weight is spent (``HOME_ROUTE_TERMINAL``: Home cannot take the weight this visit) the relief
 # reads its order without Home: the surplus sale, else nothing legal is left.  n1-a life-546
@@ -159,8 +162,22 @@ SALE_ROUTES = frozenset({"sell-or-destroy"})
 HOME_ROUTES = frozenset({"deposit", "home-relief"})
 
 
+def home_deposit_composes(policy: Any, board: Any) -> bool:
+    """Whether Home's page composes a deposit on ``board``: the deposit composer's own answer
+    (policy_home ``_find_home_deposit``), which the relief's sale reads too.
+
+    The relief's route reads Home's room and passes (``_weight_relief_selection``), not the
+    composer, which offers nothing while a full-Home relief holds Home (``relief_of``), even
+    one waiting for its own town.  n1-a life-546 2026-12-01 03:38: the route named a deposit of
+    the spare 30.0 lb lance (190.1 lb of a 180.0 lb limit, 215.9 lb tolerated), the Home page
+    composed none under the cap tidy of town 2 (policy:none-store-exit twice), and the town end
+    stopped town:blocked:survival:inventory_weight_ready.
+    """
+    return policy._find_home_deposit(board) is not None
+
+
 def relief_spent_key(policy: Any, snapshot: Any, cause: str = "town-end-relief-spent", *,
-                     home_spent: bool = False) -> str | None:
+                     home_spent: bool = False, owners_spent: bool = False) -> str | None:
     """The weight's answer once Home and the purchase deposit gave the town nothing: the town
     end's last rescue of ``inventory_weight_ready`` (departure_rescues ``overweight-give-way``)
     and Home's spent route (town_terminal ``overweight_home_key``).
@@ -174,14 +191,20 @@ def relief_spent_key(policy: Any, snapshot: Any, cause: str = "town-end-relief-s
     (``home_spent``), which read the relief's order without Home (the sale, else spent).  None
     also when the load is within the limit or the waiver was given (the caller reads the leaf
     again); else the relief's key.
+
+    Home's routes are spent too when Home's page composes no deposit (``home_deposit_composes``).
+    ``owners_spent`` (the halt, ``blocked_relief``): every other owner had its turn and gave no
+    key, so any route left to one (Home's, ``owner-pending``) reads the order without it.
     """
     if not snapshot.in_town or not policy._inventory_overweight(snapshot):
         return None
     relief = policy._weight_relief_selection(snapshot)
     route = relief.route
-    if home_spent and route in HOME_ROUTES:
-        # Home cannot take the weight this visit: the relief's own order without Home -- the
-        # sale when the surplus clears the excess, else nothing legal is left.
+    if (route in HOME_ROUTES
+            and (home_spent or owners_spent or not home_deposit_composes(policy, snapshot))) or (
+            owners_spent and route not in SALE_ROUTES | SPENT_ROUTES):
+        # Home (or the owner the route names) cannot take the weight: the relief's own order
+        # without it -- the sale when the surplus clears the excess, else nothing legal is left.
         route = ("sell-or-destroy"
                  if sum(entry[2].weight * entry[3] for entry in relief.surplus) >= relief.excess
                  else "home-unreachable")
@@ -191,6 +214,9 @@ def relief_spent_key(policy: Any, snapshot: Any, cause: str = "town-end-relief-s
         return None
     if policy._overweight_surplus_disposal is None:
         policy._overweight_surplus_disposal = {"town": policy._effective_town_id(snapshot)}
+    if owners_spent:
+        # The sale does not hand the weight back to an owner that already gave no key.
+        policy._overweight_surplus_disposal[OWNERS_SPENT] = True
     return policy._town_producer_entry(
         "_overweight_surplus_sale_key", lambda: policy._overweight_surplus_sale_key(snapshot),
         family="shop-sell")
@@ -220,6 +246,22 @@ WEIGHT_HALTS = frozenset({HOME_ROUTE_TERMINAL, RETAINED_ONLY}) | MECHANISM_HALTS
 # satisfies (policy_town ``_town_departure_unsatisfiable``), whose weight is the relief's.
 RELIEF_CAUSES = {HOME_ROUTE_TERMINAL: "home-route-spent",
                  "departure-unsatisfiable": "departure-unsatisfiable"}
+# The departure leaf of the weight (departure_leaf_classes): the town end names its stop
+# ``survival:<leaf>`` or ``unmet:<leaf>`` (town_terminal ``town_end_stop_reason``), a weight halt
+# that is answered by the same chain.  n1-a life-546 2026-12-01 03:38:54 stopped under
+# town:blocked:survival:inventory_weight_ready at 190.1 lb of a 180.0 lb limit (no speed lost):
+# the chain answered only the two causes above.
+WEIGHT_LEAF = "inventory_weight_ready"
+LEAF_CAUSE = "town-end-weight-leaf"
+
+
+def relief_cause(reason: str | None) -> str | None:
+    """The cause the relief chain records for the halt ``reason``, or None: not the weight's."""
+    if reason in RELIEF_CAUSES:
+        return RELIEF_CAUSES[reason]
+    if reason is not None and reason.rpartition(":")[2] == WEIGHT_LEAF:
+        return LEAF_CAUSE
+    return None
 # ``blocked_relief`` left the halt to ``_town_blocked_key`` (no key of its own).
 UNANSWERED = object()
 
@@ -227,7 +269,7 @@ UNANSWERED = object()
 def name_halt(policy: Any, reason: str) -> None:
     """Name the weight halt ``reason`` (one of ``WEIGHT_HALTS``) for ``_town_blocked_key``, which
     raises it only after ``blocked_relief`` (the need router names Home's terminal and goes on)."""
-    if reason not in WEIGHT_HALTS:
+    if reason not in WEIGHT_HALTS and relief_cause(reason) is None:
         raise ValueError(f"not a weight halt: {reason}")
     policy._town_blocked_reason = reason
 
@@ -241,31 +283,53 @@ def halt_or_relief(policy: Any, board: Any, cause: str) -> str | None:
 
 
 def blocked_relief(policy: Any, board: Any):
-    """The relief chain in its one order, before ``_town_blocked_key`` names a stop.
+    """The relief ladder in its one order, before ``_town_blocked_key`` names a stop.
 
-    Asked for the halts of ``RELIEF_CAUSES`` while the load is over the limit (else
-    ``UNANSWERED``): the weight's answer (``relief_spent_key``: sell the surplus, give way at the
-    tolerated weight, shed reserved quantities, give way with ``force`` when nothing is left), then
-    the visit's departure once the waiver ended Home's terminal (the deposit is retried on a later
-    visit).  A relief key ends the departure minimum's halt with it (the relief owns the weight
-    now).  A route the answer leaves to another owner (a deposit, Home's relief, an owner still
-    taking items) names ``RETAINED_ONLY`` with its record when every carried item is retained or
-    owned, and the halt is ``_town_blocked_key``'s (``UNANSWERED``).
+    Asked for every weight halt the chain relieves (``relief_cause``: Home's spent route, the
+    departure minimum, the town end's weight leaf) while the load is over the limit (else
+    ``UNANSWERED``).  Every other town owner has had its turn on this board and given no key, so
+    the ladder reads the routes left to them as spent (``owners_spent``):
+
+    1. the weight's answer (``relief_spent_key``): the surplus sale, the give-way at the tolerated
+       weight, the shedding of reserved quantities and the forced give-way with nothing to shed;
+    2. the give-way of the load it leaves (``give_way``: tolerated, or ``force`` when nothing is
+       left to shed, the 2026-11-27 rule), then the visit's departure (the departure minimum's
+       other causes stay its own halt).
+
+    The halt is named only past both: a load the sale could still shed on a later board (the
+    sale composes nothing now: the hit points, a hostile, an owner holding the items), recorded
+    as ``RETAINED_ONLY`` when every carried item is retained or owned.
     """
     reason = policy._town_blocked_reason
-    if reason not in RELIEF_CAUSES or not policy._inventory_overweight(board):
+    cause = relief_cause(reason)
+    if cause is None or not policy._inventory_overweight(board):
         return UNANSWERED
-    cause = RELIEF_CAUSES[reason]
-    key = relief_spent_key(policy, board, cause, home_spent=reason == HOME_ROUTE_TERMINAL)
+    key = relief_spent_key(policy, board, cause, home_spent=reason == HOME_ROUTE_TERMINAL,
+                           owners_spent=True)
     if key is not None:
         if reason != HOME_ROUTE_TERMINAL:
             policy._town_blocked_reason = None
         return key
+    if (policy._inventory_overweight(board)
+            and not give_way(policy, board, cause, force=not sheddable(policy, board))):
+        if record_retained_only(policy, board):
+            name_halt(policy, RETAINED_ONLY)
+        return UNANSWERED
+    # The weight is settled (relieved or waived; the waiver ended Home's terminal): the town
+    # end's weight leaf is no halt any more, and the visit departs.  The departure minimum's
+    # other causes, if any, are its own halt.
+    if relief_cause(policy._town_blocked_reason) == LEAF_CAUSE:
+        policy._town_blocked_reason = None
     if policy._town_blocked_reason is None:
         return policy.force_visit_departure(board, cause)
-    if policy._inventory_overweight(board) and record_retained_only(policy, board):
-        name_halt(policy, RETAINED_ONLY)
     return UNANSWERED
+
+
+def sheddable(policy: Any, board: Any) -> bool:
+    """Whether the relief can still shed weight from ``board``: an unreserved surplus row, or a
+    reserved quantity ``shed_candidates`` may shed."""
+    relief = policy._weight_relief_selection(board)
+    return bool(relief.surplus or shed_candidates(policy, board, list(relief.surplus)))
 
 
 def record_retained_only(policy: Any, board: Any) -> bool:
@@ -345,6 +409,27 @@ def shed_candidates(policy: Any, snapshot: Any, chosen: list, *, extra: int = 0)
         shed.append((value * count, policy._item_signature(item), item, count, stores))
         need -= item.weight * count
     return shed
+
+
+def addition_departs(policy: Any, snapshot: Any, added: int) -> bool:
+    """The one weight answer of a town acquisition (a purchase, a Home take, the mining kit):
+    whether the load after adding ``added`` tenths of a pound departs by the relief's ladder.
+
+    It departs when it is within the tolerated weight (``tolerated_weight``: no speed lost), or
+    when the relief can shed what lies above it (``swap_departs``).  The pack's composers ask it
+    through their admissions (town_pack_budget ``purchase_fits`` / ``home_take_fits``) and
+    ``_can_add_item_without_overweight``, so no planner adds weight the ladder cannot leave town
+    with (scripts/weight_halt_lint.py).
+    """
+    if added <= 0 or not getattr(snapshot, "in_town", False):
+        return True
+    raw = policy._inventory_weight_limit(snapshot)
+    if raw is None:
+        return True
+    load = policy._inventory_weight(snapshot) + added
+    if load <= tolerated_weight(raw):
+        return True
+    return swap_departs(policy, snapshot, load, [])
 
 
 def swap_departs(policy: Any, snapshot: Any, load: int, chosen: list) -> bool:

@@ -46,5 +46,53 @@ def f(self, snapshot):
         self.assertIn("nowhere.py:f", found[0])
 
 
+
+class WeightLadderLintTest(unittest.TestCase):
+    """(i) acquisitions ask the one weight answer; (ii) the halt is the ladder's last step
+    (n1-a life-546 2026-12-01 03:38:54)."""
+
+    def test_the_bot_passes_the_ladder_checks(self):
+        self.assertEqual(weight_halt_lint.ladder_findings(), [])
+
+    def test_a_new_acquisition_path_is_rejected(self):
+        mutant = '''
+def take(policy, snapshot, item):
+    if not home_take_fits(snapshot, item, 1, policy=None):
+        return None
+    if purchase_fits(snapshot, item, 1):
+        return reserved_item_command(policy, snapshot, "buy", item, "shop-buy")
+    return reserved_item_command(policy, snapshot, kind, item)
+'''
+        found = weight_halt_lint.acquisition_sites(mutant, "policy_shop.py")
+        self.assertEqual(len(found), 4, found)
+        self.assertIn("without policy=", found[0])
+        self.assertTrue(any("'buy' key outside" in line for line in found))
+        self.assertTrue(any("non-literal kind" in line for line in found))
+
+    def test_a_halt_before_the_give_way_is_rejected(self):
+        import ast
+        raiser = ast.parse('''
+def _town_blocked_key(self, snapshot):
+    self.last_reason = f"town:blocked:{self._town_blocked_reason}"
+    relieved = overweight_departure.blocked_relief(self, snapshot)
+''').body[0]
+        ladder = ast.parse('''
+def blocked_relief(policy, board):
+    cause = relief_cause(policy._town_blocked_reason)
+    if cause is None or not policy._inventory_overweight(board):
+        return UNANSWERED
+    key = relief_spent_key(policy, board, cause)
+    if key is None:
+        return UNANSWERED
+    if not give_way(policy, board, cause):
+        return UNANSWERED
+    return key
+''').body[0]
+        found = weight_halt_lint.halt_findings(raiser, ladder)
+        self.assertEqual(len(found), 2, found)
+        self.assertIn("must ask overweight_departure.blocked_relief", found[0])
+        self.assertIn("line 8: names the halt before the give-way", found[1])
+
+
 if __name__ == "__main__":
     unittest.main()

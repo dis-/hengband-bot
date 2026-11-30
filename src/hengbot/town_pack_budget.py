@@ -130,12 +130,25 @@ def home_take_fits(snapshot, item, quantity: int, *, policy, batch_slots: int | 
     ``_queue_home_catalogue_shortages``), instead of ``item``'s own.
     """
     from hengbot import item_fate
+    if not weight_departs(policy, snapshot, item, quantity):
+        return False
     slots = incoming_slots(snapshot, item, quantity) if batch_slots is None else batch_slots
     if item_fate.relief_round_trip(policy, item):
         return permits(snapshot, slots, reserve_used=MIN_TERMINAL_FREE_PACK_SLOTS)
     return permits(snapshot, slots,
                    reserve_used=max(int(used_at_once(item)), reserve_swap_slot(item),
                                     leaf_reserve_use(policy, snapshot, item)))
+
+
+def weight_departs(policy, snapshot, item, quantity: int) -> bool:
+    """The acquisition's weight (``quantity`` of ``item``) through the one weight answer
+    (overweight_departure ``addition_departs``): the load after it still departs by the relief's
+    ladder.  Every purchase and Home take admission asks it (scripts/weight_halt_lint.py)."""
+    from hengbot import overweight_departure
+    if policy is None:
+        return True
+    return overweight_departure.addition_departs(
+        policy, snapshot, max(0, getattr(item, "weight", 0) or 0) * max(1, quantity))
 
 
 def round_trip_fits(snapshot, item, quantity: int) -> bool:
@@ -259,10 +272,11 @@ def purchase_reserve_use(snapshot, item) -> int:
 
 def purchase_fits(snapshot, item, quantity: int, *, policy=None) -> bool:
     """The pack admission of a store purchase: the reserve, less ``purchase_reserve_use`` (or,
-    with ``policy``, ``leaf_reserve_use``)."""
-    return permits(snapshot, incoming_slots(snapshot, item, quantity),
-                   reserve_used=max(purchase_reserve_use(snapshot, item),
-                                    leaf_reserve_use(policy, snapshot, item)))
+    with ``policy``, ``leaf_reserve_use``), and with ``policy`` the weight (``weight_departs``)."""
+    return (weight_departs(policy, snapshot, item, quantity)
+            and permits(snapshot, incoming_slots(snapshot, item, quantity),
+                        reserve_used=max(purchase_reserve_use(snapshot, item),
+                                         leaf_reserve_use(policy, snapshot, item))))
 
 
 def below_floor(snapshot) -> bool:
