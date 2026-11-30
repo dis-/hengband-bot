@@ -19518,6 +19518,17 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
   },
+  "town_blocked_carry.py:carry": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. The choose_key exit's filter (2026-11-30, n1-c life-227 and n1-a life-546): a town:blocked:* reason that is no final stop keeps a step off an entrance under town:entrance-step-off:<reason> and loses any other step, wait or rest (no key, cli halts); it composes no key and makes no offer.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
   "me_inn_refill.py:entry_key": {
     "classification": "producer",
     "rows": [

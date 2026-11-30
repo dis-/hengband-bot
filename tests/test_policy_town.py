@@ -19,6 +19,7 @@ import sys
 import textwrap
 
 import unittest
+from hengbot import town_blocked_carry
 from hengbot import threat_tiers
 
 from collections import Counter, deque
@@ -6363,8 +6364,13 @@ class TownAndFundraisingPolicyTest(shop_fixture._TownShopFixtureBase):
             keys,
             "fresh restart must not post recall while home-scan-incomplete has no result",
         )
+        # The Home cannot serve the equipment work: no equipment block (2026-11-30, n1-a
+        # life-546); the town end names its halt (a final stop, or a blocked reason with no key:
+        # town_blocked_carry).
+        self.assertFalse(any(reason.startswith("town:blocked:equipment-") for reason in reasons))
         self.assertTrue(
-            any(reason.startswith("town:blocked:equipment-") for reason in reasons),
+            any(town_blocked_carry.is_halt(reason) or town_blocked_carry.halted(reason, key)
+                for key, reason in zip(keys, reasons) if reason.startswith("town:blocked:")),
             reasons[-10:],
         )
         self.assertIn("livelock:exhausted", reasons)
@@ -14193,16 +14199,13 @@ class NoSafeRecallDestinationTest(unittest.TestCase):
                         self.assertEqual(policy._fundraising_mode, "prepare")
                         break
 
-                    self.assertEqual(key, WAIT_KEY)
-                    self.assertEqual(
-                        policy.last_reason,
-                        (
-                            f"town:blocked:{terminal}"
-                            if decision < budget
-                            else "town:blocked:owner-retired"
-                        ),
-                    )
+                    # A town:blocked:* reason carries only its halt (town_blocked_carry,
+                    # 2026-11-30): no key, the driver stops at once instead of waiting.
+                    self.assertIsNone(key)
+                    self.assertEqual(policy.last_reason, f"town:blocked:{terminal}")
+                    self.assertTrue(town_blocked_carry.halted(policy.last_reason, key))
                     self.assertEqual(policy._town_blocked_reason, terminal)
+                    break
 
     def test_no_town_work_latches_visible_terminal(self):
         policy, snapshot = self._fixture()
@@ -14658,9 +14661,7 @@ class NoSafeRecallDestinationTest(unittest.TestCase):
                     "town:entrance-wait-refused:livelock:exhausted",
                 )
 
-    def test_entrance_guard_preserves_visible_terminal_and_blocked_fuse(self):
-        from hengbot.cli import _advance_town_blocked_streak
-
+    def test_entrance_guard_preserves_visible_terminal_and_blocked_step_off(self):
         policy, snapshot = self._fixture()
         origin = snapshot.player.position
         entrance = replace(snapshot.grids[origin], store_number=STORE_HOME)
@@ -14690,10 +14691,12 @@ class NoSafeRecallDestinationTest(unittest.TestCase):
             self.assertEqual(
                 policy.choose_key(replace(guarded, turn=guarded.turn + 1)), "4"
             )
+        # The step off the entrance goes on under the step-off's name (town_blocked_carry,
+        # 2026-11-30); the blocked reason's next wait off the entrance is its halt.
         self.assertEqual(
-            policy.last_reason, "town:blocked:no-safe-recall-destination"
+            policy.last_reason,
+            "town:entrance-step-off:town:blocked:no-safe-recall-destination",
         )
-        self.assertEqual(_advance_town_blocked_streak(7, policy.last_reason), 8)
 
     def test_remembered_store_position_covers_missing_current_grid(self):
         policy, snapshot = self._fixture()

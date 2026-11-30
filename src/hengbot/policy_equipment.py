@@ -2960,6 +2960,26 @@ class EquipmentMixin:
         """Equipment deposit tombstone, independent of the shared Home latch."""
         return getattr(self, "_equipment_home_deposit_tombstone", None) is not None
 
+    def _equipment_home_work_deferred(self) -> bool:
+        """Whether this visit's equipment work has no Home left: it waits for the next visit.
+
+        The one answer every equipment route to the Home reads (the catalogue acquisition, its
+        holder, the catalogue-only scan, the terminal blocker): the visit closed the transaction
+        (``_equipment_transaction_visit_closure``: deposit-missing, retain-reserved, a refused
+        slot, a full Home) or the Home's pass bound refuses equipment work.  Neither is undone in
+        this visit (the closure is cleared on the next one), so the work composes nothing at the
+        Home: its routes yield, and the town end reads the optional equipment leaf
+        (departure_leaf_classes OPTIONAL ``equipment_departure_ready``: the worn loadout departs).
+        n1-a life-546 2026-11-30 11:31: the shovel's deposit-missing closed the transaction, the
+        crowded-pack catalogue acquisition still walked into the Home twice (Home's passes 1 -> 2,
+        then the third pass blocked it), and the town end waited under
+        town:blocked:equipment-home-unavailable until loop-detected.
+        """
+        closure = getattr(self, "_equipment_transaction_visit_closure", None)
+        return bool(
+            (closure is not None and closure.get("epoch") == self._town_visit_epoch)
+            or self._town_store_blocked_under_applicable_bound(STORE_HOME, need="equipment-work"))
+
     def _equipment_home_deposit_unavailable(
         self, snapshot, plan, *, block_home_route: bool = False,
     ) -> bool:

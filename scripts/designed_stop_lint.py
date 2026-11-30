@@ -12,7 +12,9 @@ A *stop reason* is a decision reason the driver halts on (``cli._policy_final_st
   ``POLICY_FINAL_STOP_PREFIXES`` or the ``ownership:`` prefixes cli tests beside them
   (``OWNERSHIP_STOP_PREFIXES``, checked against cli.py's text);
 * ``livelock:exhausted`` (cli stops at once: ``livelock-exhausted``);
-* any ``town:blocked:*`` (cli stops after ``TOWN_BLOCKED_STOP_LIMIT`` of them in one visit), and the
+* any ``town:blocked:*`` (since 2026-11-30 it carries no key unless it steps off an entrance, and
+  cli stops at once: town_blocked_carry; before, cli stopped after ``TOWN_BLOCKED_STOP_LIMIT`` of
+  them in one visit), and the
   other ``<family>:blocked:*`` / ``stop:*`` reasons (``quest:blocked:*`` holds end in the loop
   guard or in a final stop).
 
@@ -41,6 +43,11 @@ Ratchet (2026-11-30, the town stops recur in the same classes): the number of si
 ``requirement``, and separately the number of sites whose reason starts with ``town:blocked``
 (any kind), may not rise over ``designed_stop_lint_baseline.json``.  ``--write-baseline`` rewrites
 it and refuses to raise either count unless ``--allow-increase "<reason>"`` is given.
+
+Carry seam (2026-11-30, the third stop of one shape in two days: a town:blocked:* reason on a step or
+a wait the next decision repeated until loop-detected): ``HengbotPolicy.choose_key`` must hand its
+key to ``town_blocked_carry.carry`` as its last write of the key, so a town:blocked:* reason
+carries only the halt (no key: cli stops at once) or the step off an entrance.
 
 An empty key (``None`` from ``choose_key``, cli's ``no-key-exhausted``) is not inventoried: every
 producer returns ``None`` for "not mine", so the halting empty key has no source site.
@@ -276,6 +283,44 @@ def cli_prefixes_drift(cli_source: str) -> list[str]:
             if repr(prefix).strip("'") not in cli_source]
 
 
+# The one seam where a town:blocked:* reason gets its key (town_blocked_carry, 2026-11-30): the
+# public decision's exit hands every key to ``town_blocked_carry.carry``, which lets a
+# town:blocked:* reason carry only the halt (or the step off an entrance), and no later line of
+# ``choose_key`` writes the key again.
+CARRY_SEAM = ('policy', 'HengbotPolicy', 'choose_key', 'town_blocked_carry', 'carry')
+
+
+def carry_seam_failures(sources: dict[str, str]) -> list[str]:
+    """``choose_key`` passes its key through ``town_blocked_carry.carry`` last."""
+    module, owner, function, carrier, name = CARRY_SEAM
+    tree = ast.parse(sources.get(module, ''))
+    method = next((node for cls in tree.body if isinstance(cls, ast.ClassDef) and cls.name == owner
+                   for node in cls.body
+                   if isinstance(node, ast.FunctionDef) and node.name == function), None)
+    if method is None:
+        return [f'{module}.{owner}.{function} not found: re-read the town:blocked carry seam']
+    seam = None
+    writes = []
+    for node in ast.walk(method):
+        if not isinstance(node, (ast.Assign, ast.AugAssign, ast.AnnAssign)):
+            continue
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+        if not any(isinstance(target, ast.Name) and target.id == 'key' for target in targets):
+            continue
+        value = node.value
+        if (isinstance(value, ast.Call) and isinstance(value.func, ast.Attribute)
+                and value.func.attr == name and isinstance(value.func.value, ast.Name)
+                and value.func.value.id == carrier):
+            seam = node.lineno
+        writes.append(node.lineno)
+    if seam is None:
+        return [f'{owner}.{function} does not hand its key to {carrier}.{name} (a town:blocked:* '
+                'reason may carry only the halt, MAINTAINABILITY.md 2)']
+    later = [line for line in writes if line > seam]
+    return [f'{owner}.{function} writes the key again after {carrier}.{name} (line {line}): the '
+            'town:blocked carry seam must be the last write' for line in later]
+
+
 def ratchet_counts(sites: dict[str, tuple], entries: dict[str, dict]) -> dict[str, int]:
     """The two ratcheted counts: requirement sites, and town:blocked sites of any kind."""
     return {
@@ -342,6 +387,7 @@ def main(argv: list[str] | None = None) -> int:
         entries = load_list()
     failures, stale = check(sites, entries)
     failures += cli_prefixes_drift(sources.get('cli', ''))
+    failures += carry_seam_failures(sources)
     counts = ratchet_counts(sites, entries)
     if '--write-baseline' in argv:
         return write_baseline(counts, argv)

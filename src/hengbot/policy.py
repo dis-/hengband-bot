@@ -15,7 +15,7 @@ from hengbot.item_reservation import (
 )
 from hengbot.town_work import town_work_decision
 from hengbot.town_pack_budget import explicit_pickup_cells_now, floor_step_fits, identify_staff_take_room, note_reserve_swap, permits
-from hengbot import t1_spell_range, town_visit_plan
+from hengbot import t1_spell_range, town_blocked_carry, town_visit_plan
 from hengbot import cross_rules, deep_admission, deep_climb, deep_fall_guard, dive_floor, escape_count, fallback_depth_floor, fled_floor_stairs, material_threat, walk_vetoes
 from hengbot import ladder_above_emergency, ladder_combat, ladder_descent, ladder_emergency, ladder_floor_avoidance, ladder_global_map, ladder_idle, ladder_light, ladder_objectives, ladder_opening, ladder_plan_above_survival, ladder_plan_approved_quest, ladder_pre_combat, ladder_rest, ladder_safe_now, ladder_summoner_shots, warning_cell_record
 from hengbot.dungeon_ladder import PASS
@@ -3371,6 +3371,8 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             self._town_blocked_reason = deadline_stop.removeprefix("town:blocked:")
             self.last_reason = deadline_stop
             key = WAIT_KEY
+        # A town:blocked:* reason carries only the halt (or the step off an entrance).
+        key = town_blocked_carry.carry(self, snapshot, key)
         town_advance_hold(self, snapshot, key)
         town_visit_plan.note_decision(self, snapshot, key)
         self._town_progress_note_command(key)
@@ -4201,8 +4203,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         visit = self._store_visit
         request = self._home_visit.request
         if (
-            self._town_store_blocked_under_applicable_bound(STORE_HOME, need="equipment-work")
-            or self._equipment_transaction_visit_closure is not None
+            self._equipment_home_work_deferred()
             or self._equipment_home_full_refused_this_visit()
             or relief_of(self) is not None
             or self._home_full_retry_deposits is not None
@@ -4232,6 +4233,12 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
     def _home_catalogue_work_key(self, snapshot: Snapshot) -> str | None:
         """Start or advance catalogue work before a later Home errand."""
         holder = town_home_catalogue_work_holder(self)
+        if holder is not None and self._equipment_home_work_deferred():
+            # The visit closed the equipment work after the acquisition began: the catalogue
+            # serves nothing at the Home this visit (_equipment_home_work_deferred).
+            self._release_claim_goal("catalogue-equipment-deferred",
+                                     owners=(holder.owner.value,))
+            return None
         if holder is None and snapshot.store is not None:
             return None
         if holder is None and not self._equipment_catalogue_only(snapshot):
@@ -5091,6 +5098,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                 and self._equipment_transaction_session.current_action is not None
                 and self._equipment_transaction_session.required_context == "outside_home"
             )
+            and not self._equipment_home_work_deferred()
             and not self._defer_town_errand("equipment-txn", "acquire-home-catalog")
         ):
             here = snapshot.grid_at(snapshot.player.position)
@@ -10871,12 +10879,11 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         no_target = preparation is not None and any(
             blocker_leaves_no_target(blocker) for blocker in preparation.blockers
         )
-        if (
-            not no_target
-            and self._town_store_blocked_under_applicable_bound(STORE_HOME, need="equipment-work")
-            and (preparation is None or preparation.result is None)
-        ):
-            return "equipment-home-unavailable"
+        # Equipment work the Home cannot serve this visit is no block (MAINTAINABILITY.md rule 2):
+        # it waits for the next visit (_equipment_home_work_deferred) and the town end reads its
+        # optional leaf (the worn loadout departs).  n1-a life-546 2026-11-30 11:31: the Home's
+        # passes were spent and the town end waited under town:blocked:equipment-home-unavailable
+        # 23 times until loop-detected.
         # The required-store evaluation also runs the town terminal
         # transitions (a stock-out installs its restock wait), so it runs
         # before the calibration return exactly as it did before R1.

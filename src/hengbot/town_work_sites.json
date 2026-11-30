@@ -20374,6 +20374,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "town_blocked_carry.py:carry": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "town_end_mining.py:home_kit_route_key": {
     "classification": "producer",
     "rows": [

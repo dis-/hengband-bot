@@ -377,6 +377,7 @@ def key(policy, snapshot, *, strategic_hostiles, physical_hostiles, physical_adj
             and policy._equipment_transaction_session.current_action is not None
             and policy._equipment_transaction_session.required_context == "outside_home"
         )
+        and not policy._equipment_home_work_deferred()
         and not policy._defer_town_errand("equipment-txn", "acquire-home-catalog")
         and policy._ensure_home_visit_request(snapshot)
     ):

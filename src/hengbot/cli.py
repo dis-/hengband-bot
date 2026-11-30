@@ -21,6 +21,7 @@ from hengbot import angband_finale
 from hengbot import angband_finale_battle
 from hengbot import __version__ as HENGBOT_VERSION
 from hengbot import deep_climb, dive_floor, means_spent_loop, spare_gear, torch_release
+from hengbot import town_blocked_carry
 
 _CONTROL_OWNER_HANDLES: dict[int, object] = {}
 _TOWN_IDLE_D0_SESSION_ID = uuid.uuid4().hex
@@ -5151,6 +5152,11 @@ def _run_follow(
                             print(_policy_final_stop_banner(policy.last_reason), flush=True)
                             return incident_stop(
                                 _policy_final_stop_kind(policy.last_reason), snapshot)
+                        if town_blocked_carry.halted(policy.last_reason, key):
+                            # A town:blocked:* reason carries only its halt (town_blocked_carry).
+                            print(f"<{policy.last_reason}> {town_blocked_carry.STOP_MESSAGE}; "
+                                  "stopping the bot for investigation", flush=True)
+                            return incident_stop(policy.last_reason, snapshot)
                         no_key_streak = (
                             getattr(policy, "_cli_no_key_streak", 0) + 1
                         )
