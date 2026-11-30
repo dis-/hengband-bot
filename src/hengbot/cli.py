@@ -51,6 +51,7 @@ from hengbot.wait_telemetry import WaitTelemetry
 from hengbot.home_entry_capture import HomeEntryCapture
 from hengbot import amberite_curse, anti_magic_watch, approach_answer, conquest_budget, cross_rules, deep_teleport, destruction_use, equipment_visit_journal, home_ledger, pingpong_guard, purchase_source_journal, quest_attempt_ledger, safety_watch, quest_plan_record, map_memory_record
 from hengbot import recall_wait_reach
+from hengbot import life_records
 from hengbot import stationary_bounds
 from hengbot import tunnel_feasibility
 from hengbot import ranged_progress
@@ -2174,6 +2175,7 @@ def _write_decision(
         economy_ledger.observe(snapshot, key, reason)
     if path is None:
         return
+    facts = None
     try:
         rotate_log(
             path,
@@ -2497,6 +2499,39 @@ def _write_decision(
             file.write("\n")
     except OSError as exc:
         print(f"failed to write decision log: {exc}", file=sys.stderr)
+    if policy is not None:
+        _record_life(policy, snapshot, key, reason, facts)
+
+
+def _record_life(policy, snapshot, key: str, reason: str, facts: dict | None) -> None:
+    """The life's records (life_records, record only): count this decision and, every game save
+    period, write them with the heartbeat's ``current`` read as an observer."""
+    try:
+        now = time.time()
+        if life_records.observe(policy, snapshot, key, reason, facts, now,
+                                DUMP_INTERVAL_SECONDS):
+            with _PolicyObserverScope(policy):
+                current = life_records.current(policy, snapshot, now)
+            life_records.flush(policy, current)
+    except Exception as exc:  # noqa: BLE001 -- a record never stops the decision writer
+        print(f"failed to write life records: {type(exc).__name__}: {exc}", file=sys.stderr)
+
+
+def _record_life_end(policy, snapshot, outcome: str) -> None:
+    """The life's terminal record (life_records.write_end, record only)."""
+    try:
+        life_records.write_end(policy, snapshot, outcome, time.time())
+    except Exception as exc:  # noqa: BLE001 -- a record never changes the stop
+        print(f"failed to write life end: {type(exc).__name__}: {exc}", file=sys.stderr)
+
+
+def _record_life_exit(policy) -> None:
+    """The process ends: the life's records count the exit and are written (record only)."""
+    try:
+        life_records.at_exit(policy, getattr(policy, "last_reason", None), time.time())
+    except Exception as exc:  # noqa: BLE001 -- a record never changes the exit
+        print(f"failed to write life records at exit: {type(exc).__name__}: {exc}",
+              file=sys.stderr)
 
 
 def _report_state_stream_rollover(policy) -> None:
@@ -4192,6 +4227,10 @@ def _configure_policy_output_paths(policy, args) -> HomeEntryCapture | None:
     policy._anti_magic_watch_record_path = args.decision_log.with_name(
         anti_magic_watch.FILE_NAME
     )
+    # The life's summary, last decisions and terminal record (life_records, record only,
+    # 2026-12-01); a new process reloads the summary.
+    policy._life_summary_path = args.decision_log.with_name(life_records.SUMMARY_FILE)
+    life_records.restore(policy)
     # The town end's open mining cycle, for a restart during the cycle.
     policy._town_end_mining_path = args.decision_log.with_name(
         "town-end-mining.json"
@@ -4616,6 +4655,8 @@ def main(argv: list[str] | None = None) -> int:
                 args.decision_log, [getattr(policy, "last_reason", "unknown")],
             )
         raise
+    finally:
+        _record_life_exit(policy)
 
 
 def _run_follow(
@@ -4729,6 +4770,8 @@ def _run_follow(
 
     def incident_stop(kind: str, snapshot) -> int:
         finish_pending_batch()
+        if kind == "player-death":
+            _record_life_end(policy, snapshot, "death")
         # The run ends here: the capture may share the visit's final journal.
         recorder.town_arrival.close_journal()
         _freeze_incident_safely(
