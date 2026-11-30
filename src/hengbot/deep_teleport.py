@@ -432,10 +432,15 @@ def stuck_key(policy, snapshot, *, recall: bool = True) -> str | None:
     walk to a goal, else Stone to Mud toward one, else Recall (not with ``recall`` False: the
     99F/100F battle's floors, angband_finale_battle ``keeps_scrolls``); None on a goal (the
     floor's own ladder goes on) or with no means left."""
-    from hengbot import retreat_enclosure
+    from hengbot import deep_t1_verdict, retreat_enclosure  # import cycle
 
     if snapshot.player.recalling:
         return None
+    # A walk committed for a known T1 (an approach to *Destruction*, a begun fetch) with a step is
+    # walked, not the stuck escape's (deep_t1_verdict ``committed_walk_key``, 2026-12-01).
+    committed = deep_t1_verdict.committed_walk_key(policy, snapshot)
+    if committed is not None:
+        return committed
     here = snapshot.player.position
     memory = getattr(policy, STUCK_MEMORY, None)
     reached = memory[1] if memory is not None and memory[0] == snapshot.floor_key else frozenset()

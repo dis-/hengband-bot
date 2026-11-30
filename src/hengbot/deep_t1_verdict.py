@@ -149,10 +149,40 @@ def _committed(policy, snapshot, found: Verdict) -> Verdict:
 
 
 def loot_first(policy, snapshot) -> bool:
-    """Whether destruction_use ``loot_then_use`` may fetch items before the use: not while a T1
-    that can act is known (``DESTROY`` or ``LEAVE``)."""
+    """Whether any fetch or loot walk may come before the use or the walk to it (destruction_use
+    ``loot_then_use``, destruction_loot ``continue_fetch``, threat_tiers' loot walk first): not
+    while a T1 that can act is known (``DESTROY`` or ``LEAVE``), nor while an approach to a
+    *Destruction* is committed on the floor visit (threat_tiers ``approach_committed``: the
+    order (b) before any loot, and (d) loot only with no approach under way; coordinator
+    2026-12-01, n1-b life-424 77F: at the use cell (41,21) the fetch toward a frontier 20 cells
+    off stepped '8' to (40,21), out of reach, where the approach stepped '2' back, 59 + 35
+    decisions until the loop detector)."""
     found = verdict(policy, snapshot)
-    return found is None or found.kind not in (DESTROY, LEAVE)
+    if found is not None and found.kind in (DESTROY, LEAVE):
+        return False
+    return not threat_tiers.approach_committed(policy, snapshot)
+
+
+def committed_walk_key(policy, snapshot) -> str | None:
+    """The step of the walk the floor visit committed to for a known T1, else None: the begun
+    fetch of destruction_loot (only where ``loot_first`` lets it go on), else the committed
+    approach to a *Destruction* (threat_tiers ``remembered_approach_key``).  None under the
+    ``LEAVE`` and ``INSTANT_DEATH`` verdicts.  Asked by deep_teleport ``stuck_key`` first: the
+    stuck escape's walk is not taken while a committed walk has a step (n1-b life-424: the
+    navigation livelock's valve and the ping-pong guard answered stuck:deep-walk between the
+    approach's and the fetch's steps)."""
+    from hengbot import destruction_loot  # import cycle
+
+    found = verdict(policy, snapshot)
+    if found is None or found.kind in (LEAVE, INSTANT_DEATH):
+        return None
+    if destruction_loot.fetch_committed(policy, snapshot):
+        fetched = destruction_loot.continue_fetch(policy, snapshot)
+        if fetched is not None:
+            return fetched
+    if threat_tiers.approach_committed(policy, snapshot):
+        return threat_tiers.remembered_approach_key(policy, snapshot)
+    return None
 
 
 def key(policy, snapshot) -> str | None:

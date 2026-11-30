@@ -554,11 +554,15 @@ def continue_fetch(policy, snapshot) -> str | None:
     the commitment is dropped and None.  Before Q3 it also ended once no hostile the use leaves
     was shown (n1-c life-216 1117) or remembered by the approach (n1-b life-411 1118), and the
     ordinary loot walk took the board over (n1-b life-411 1119, loot_walk)."""
-    from hengbot import loot_walk  # import cycle
+    from hengbot import deep_t1_verdict, loot_walk  # import cycle
 
     if not fetch_committed(policy, snapshot):
         return None
     memory = getattr(policy, MEMORY)
+    # 50F+: the one verdict's order (deep_t1_verdict ``loot_first``, coordinator 2026-12-01).
+    if not deep_t1_verdict.loot_first(policy, snapshot):
+        memory["fetch"] = None
+        return None
     if (memory["decisions"] >= DECISIONS_MAX
             or worsened(policy, snapshot)
             or not destruction_use.approach_gates(policy, snapshot)
