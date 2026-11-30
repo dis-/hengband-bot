@@ -1,0 +1,8 @@
+{
+  "deep_t1_verdict.py:_recall_wait_key": "asked only by deep_t1_verdict.key under the LEAVE verdict while Recall counts down: it is the verdict's own walk",
+  "destruction_loot.py:_committed": "reached only through destruction_loot.key, which destruction_use.loot_then_use asks only when deep_t1_verdict.loot_first allows (its place walk), and continue_fetch, which asks loot_first itself",
+  "destruction_loot.py:_fetch": "reached only through destruction_loot.key (behind loot_then_use's loot_first) and continue_fetch (which asks loot_first)",
+  "destruction_loot.py:_new_place": "reached only through destruction_loot.key, behind destruction_use.loot_then_use's deep_t1_verdict.loot_first",
+  "full_pack_exchange.py:key": "the pile walks of the loot owners: destruction_loot._fetch (behind loot_first) and the seek-loot / recall-wait pickups of the objectives layer, below deep_t1_verdict.key in the ladder (safe-now): they answer only where the verdict has no walk of its own",
+  "policy_navigation.py:_descent_step": "seek-downstairs / approach-descent of the descent layer (ladder_descent), below deep_t1_verdict.key (safe-now): it answers only where the verdict has no committed walk with a step and no leave; finale_descent (99F/100F) and the town are out of the verdict's scope"
+}

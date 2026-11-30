@@ -717,6 +717,13 @@ class NavigationMixin:
             ):
                 candidates.append(neighbor)
         self._osc_positions.clear()
+        # 50F+ with a verdict on a known T1 (deep_t1_verdict): the committed walk, or the leave's
+        # stuck escape, answers instead of a third direction (coordinator 2026-12-01, n1-b life-424
+        # 66F 7611809: the break stepped '7' between the approach and the stuck walk).
+        from hengbot import deep_t1_verdict  # import cycle
+        committed = deep_t1_verdict.oscillation_key(self, snapshot)
+        if committed is not None:
+            return committed
         if candidates:
             step = min(
                 candidates,

@@ -921,6 +921,16 @@ def approach_owns(policy, snapshot, strong) -> bool:
             or destruction_use.walk_step(policy, snapshot, subject) is not None)
 
 
+def _verdict_leaves(policy, snapshot) -> bool:
+    """The one 50F+ verdict leaves the floor (deep_t1_verdict ``LEAVE``, committed for the floor
+    visit): no approach walks against it (n1-b life-424 66F 7611637-7611809: the approach to
+    プラネター shown asleep and the leave's stuck walk alternated on two cells)."""
+    from hengbot import deep_t1_verdict  # import cycle
+
+    found = deep_t1_verdict.verdict(policy, snapshot)
+    return found is not None and found.kind == deep_t1_verdict.LEAVE
+
+
 def approach_pending(policy, snapshot) -> bool:
     """A sensed T1 the approach owns (``approach_owns``) where the tiers decide leaving: the
     floor is not left for it by a rung below the combat layer's (policy_combat
@@ -976,7 +986,10 @@ def approach_key(policy, snapshot, strong) -> str | None:
     if answer.key is not None:
         return answer.key
     # The walk goes to the monster the use asks about (``approach_subject``), not to the
-    # nearest target: within reach of another the use still declines.
+    # nearest target: within reach of another the use still declines.  Never against the one
+    # verdict's leave (the use above still answers: a leave is a walk, not a refusal to use).
+    if _verdict_leaves(policy, snapshot):
+        return None
     step = destruction_use.walk_step(policy, snapshot, approach_subject(policy, snapshot, targets))
     if step is None:
         return None
@@ -1096,6 +1109,9 @@ def remembered_approach_key(policy, snapshot) -> str | None:
         return answer.key
     # The same walk as ``approach_key``'s: to the monster the use asks about, at its last cell;
     # within its reach (the use declined) the memory is dropped and the rungs below answer.
+    # Never against the one verdict's leave (``approach_key``).
+    if _verdict_leaves(policy, snapshot):
+        return None
     step = destruction_use.walk_step(policy, snapshot, approach_subject(policy, snapshot, list(current)))
     if step is None:
         forget_approach(policy)
