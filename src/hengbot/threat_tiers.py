@@ -1400,10 +1400,14 @@ def facts(policy, snapshot) -> dict:
     if outside_design(snapshot):
         return {}
     try:
+        from hengbot import deep_t1_verdict  # import cycle
+        verdict = deep_t1_verdict.report(policy, snapshot)
         hostiles = engagement(policy, snapshot)
         if not hostiles:
-            return {}
+            return {"deep_t1": verdict} if verdict else {}
         result = assess(policy, snapshot, hostiles).as_dict()
+        if verdict:
+            result["deep_t1"] = verdict
         result["decided"] = decided_sides(policy, snapshot, hostiles)
         return result
     except Exception as exc:  # noqa: BLE001 -- telemetry must never stop the decision writer

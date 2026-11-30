@@ -36,7 +36,8 @@ DECLARED CONSTRUCTED:
 - the means-spent board empties the *Destruction* row; the bound board sets the failures in a row
   to ``FAILURES_PER_PLACE``; the 即死 board (tests/fixtures/escape-los-1114.jsonl.gz, n1-c life-207
   60F 7836533) carries a failed cast's fallback; the below-50F board turns deep_teleport
-  ``applies`` off.
+  ``applies`` off;
+- ``without_verdict``: deep_t1_verdict (coordinator 2026-12-01) is asked nowhere on that replay.
 """
 import tests  # noqa: F401 -- isolate live runtime files
 
@@ -50,7 +51,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest import mock
 
-from hengbot import deep_teleport, destruction_use, me_powers, return_start
+from hengbot import deep_t1_verdict, deep_teleport, destruction_use, me_powers, return_start
 from hengbot.baseitem_knowledge import load_baseitem_costs
 from hengbot.exploration_ledger import ExplorationLedger
 from hengbot.me_device_attacks import observe_lists
@@ -142,7 +143,15 @@ class DeepStuckOneAnswerRecordedTest(unittest.TestCase):
 
     # ------------------------------------------------------------ 1. the stuck boards
 
+    def without_verdict(self):
+        """DECLARED CONSTRUCTED: deep_t1_verdict (2026-12-01) asked nowhere on the replay, so the
+        stuck escape alone answers as on the live floor."""
+        patcher = mock.patch.object(deep_t1_verdict, "in_scope", lambda *args: False)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_the_stuck_board_melts_out_instead_of_recalling(self):
+        self.without_verdict()
         policy, decided, board = self.replay("stuck-2346")
         reason, key = decided[self.target("stuck-2346")]
         self.assertEqual(reason, deep_teleport.STUCK_MELT_REASON + deep_teleport.CAST_SUFFIX)
@@ -160,7 +169,20 @@ class DeepStuckOneAnswerRecordedTest(unittest.TestCase):
             self.assertTrue(policy._remembered_downstairs or policy._remembered_upstairs, name)
             self.assertTrue(getattr(policy, "_t1_spell_range_cells", None), name)
 
+    def test_the_stuck_board_under_the_leave_verdict(self):
+        # deep_t1_verdict (coordinator 2026-12-01): three awake クトゥルフの落とし子 (each 1088 >=
+        # HP 763) and no walk to a *Destruction* cell: LEAVE, answered by the same stuck_key.  On
+        # this replay the floor's walk and melt goals were spent on the boards before (its earlier
+        # leaves), so its Recall is read.
+        policy, decided, board = self.replay("stuck-2346")
+        reason, _key = decided[self.target("stuck-2346")]
+        self.assertEqual(deep_t1_verdict.report(policy, board)["kind"], deep_t1_verdict.LEAVE)
+        self.assertIn(reason, {deep_teleport.STUCK_WALK_REASON, deep_teleport.STUCK_RECALL_REASON,
+                               deep_teleport.STUCK_MELT_REASON + deep_teleport.CAST_SUFFIX})
+
     def test_below_50f_the_last_resort_is_unchanged(self):
+        self.without_verdict()
+
         def shallow(policy, board):
             patcher = mock.patch.object(deep_teleport, "applies", lambda *args: False)
             patcher.start()

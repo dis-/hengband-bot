@@ -27000,5 +27000,93 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success",
     "evidence": "Coordinator 2026-12-01 (MAINTAINABILITY.md 2, n1-a life-546): the sell stage's deadline closes the stage for the visit instead of stopping: on a shop page it settles the shop and returns LEAVE_STORE_KEY (town:sell-stage-closed); outside it returns town_terminal.town_end_key's key (the selected child). Called only from choose_key's exit in place of the stage-deadline stop."
+  },
+  "deep_t1_verdict.py:key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon only: deep_t1_verdict.applies holds (threat_tiers.leave_decided_here: dungeon, not town, store or arena, no approved quest plan, no quest-locked exit; not the 99F/100F finale floors) and t1_spell_range.known_t1s is non-empty only on 50F+.",
+    "evidence": "2026-12-01 one verdict on a known 50F+ T1 (coordinator): the safe-now rung answers DESTROY (destruction_use.loot_then_use with loot=False, else deep_teleport._walk_step toward a use cell, reason sensed-t1:approach-destruction) or LEAVE (the up staircase underfoot, deep_teleport.stuck_key with stairs_only, or the Recall countdown's wait); None otherwise; no independent progress.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "deep_t1_verdict.py:_recall_wait_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon only: deep_t1_verdict.applies holds (threat_tiers.leave_decided_here: dungeon, not town, store or arena, no approved quest plan, no quest-locked exit; not the 99F/100F finale floors) and t1_spell_range.known_t1s is non-empty only on 50F+.",
+    "evidence": "2026-12-01: under the LEAVE verdict while Word of Recall counts down, a step off a cell whose summed T1 casts reach the HP (deep-t1:recall-wait-walk), else one turn in place (deep-t1:recall-wait); no independent progress.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "deep_t1_verdict.py:verdict": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Dungeon only: deep_t1_verdict.applies holds (threat_tiers.leave_decided_here: dungeon, not town, store or arena, no approved quest plan, no quest-locked exit; not the 99F/100F finale floors) and t1_spell_range.known_t1s is non-empty only on 50F+.",
+    "evidence": "2026-12-01: the memoised verdict (instant-death / destroy / leave / carry-on) of a known 50F+ T1; returns a Verdict, no key.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "deep_t1_verdict.py:_verdict": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Dungeon only: deep_t1_verdict.applies holds (threat_tiers.leave_decided_here: dungeon, not town, store or arena, no approved quest plan, no quest-locked exit; not the 99F/100F finale floors) and t1_spell_range.known_t1s is non-empty only on 50F+.",
+    "evidence": "2026-12-01: computes deep_t1_verdict.verdict from t1_spell_range.known_t1s/can_act, instant_death and destruction_use's gates; returns a Verdict, no key.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "t1_spell_range.py:known_t1s": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Dungeon only: deep_t1_verdict.applies holds (threat_tiers.leave_decided_here: dungeon, not town, store or arena, no approved quest plan, no quest-locked exit; not the 99F/100F finale floors) and t1_spell_range.known_t1s is non-empty only on 50F+.",
+    "evidence": "2026-12-01: the shown and remembered 50F+ T1 monsters of the floor visit (a list of MonsterState); no key.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "threat_tiers.py:alone_t1": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Dungeon only: deep_t1_verdict.applies holds (threat_tiers.leave_decided_here: dungeon, not town, store or arena, no approved quest plan, no quest-locked exit; not the 99F/100F finale floors) and t1_spell_range.known_t1s is non-empty only on 50F+.",
+    "evidence": "A predicate: the monster alone cannot be won against (cannot_win of its tier reading); no key.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "deep_t1_verdict.py:in_scope": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Dungeon only: deep_t1_verdict.applies holds (threat_tiers.leave_decided_here: dungeon, not town, store or arena, no approved quest plan, no quest-locked exit; not the 99F/100F finale floors) and t1_spell_range.known_t1s is non-empty only on 50F+.",
+    "evidence": "2026-12-01: a predicate (threat_tiers.leave_decided_here and not angband_finale.on_finale_floor); no key.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "deep_t1_verdict.py:_committed": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Dungeon only: deep_t1_verdict.applies holds (threat_tiers.leave_decided_here: dungeon, not town, store or arena, no approved quest plan, no quest-locked exit; not the 99F/100F finale floors) and t1_spell_range.known_t1s is non-empty only on 50F+.",
+    "evidence": "2026-12-01: holds the floor visit's committed LEAVE against a DESTROY walk while the acting T1s and the HP are the same (deep_t1_verdict COMMIT); returns a Verdict, no key.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
   }
 }

@@ -19,19 +19,47 @@ The answer (coordinator 2026-11-30, under the owner's 2026-11-26 leave to change
 the 11-22 approach-pending is kept and narrowed only by this destination check):
 
 - the threats: on 50F+ (deep_admission ``DEEP_FLOOR_DEPTH``, the rows of the deep detection),
-  a hostile T1 on its own from contact (threat_tiers ``alone_t1``) that is shown awake, or that
-  was shown on this floor visit and is not shown now (``DEEP_T1``, monster_memory's store and
-  window; its state is unknown, so it is read as able to cast).  A monster shown asleep is read
-  as today (no change).
+  a hostile T1 on its own from contact (threat_tiers ``alone_t1``) that can act (``can_act``):
+  shown awake, or shown on this floor visit and not shown now (``DEEP_T1``, monster_memory's
+  store and window) when it was last shown awake or its sleep can no longer be assumed
+  (``_sleep_holds``, below).  A monster shown asleep casts nothing (monster-processor.cpp:198
+  ``awake_monster`` returns before any action while ``is_asleep``).
 - the sum: its action count against the player (policy ``_monster_actions``, one player turn),
   each action a cast (``cast_p95``: the p95 of one spell attempt's damage after the player's
   resistances, the spell chosen as make_attack_spell does).
-- the cells: every known cell within ``SPELL_RANGE`` of it (the game's distance) while the sum is
-  at least the current HP, but the cells from which *Destruction* reaches it
-  (destruction_use ``in_sure_radius`` 13 with the means in hand: the 11-10 removal stays
-  allowed), join the shared avoid set every walk prices as lethal (policy
-  ``_engagement_avoid_cells``): the explore takes another frontier, the approach walks only to a
-  use cell, and with none left the rungs below answer as for any unreachable goal.
+- the cells: a known cell is dangerous (``danger_at``) while the threats within
+  ``SPELL_RANGE`` of it (the game's distance) together (``combined``) reach the current HP,
+  leaving out a threat that
+  *Destruction* reaches from that cell (destruction_use ``in_sure_radius`` 13 with the means in
+  hand: the 11-10 removal stays allowed).  The dangerous cells join the shared avoid set every
+  walk prices as lethal (policy ``_engagement_avoid_cells``): the explore takes another
+  frontier, the approach walks only to a use cell, and with none left the rungs below answer as
+  for any unreachable goal.  No line of sight is asked: an awake monster moves, and its last
+  shown cell says nothing of its next line.
+- together (coordinator 2026-12-01, ``combined``): the worst one alone, every action a cast at
+  its p95 (``cast_sum``, the 2026-11-30 reading).  The recorded deaths of this class were one
+  monster casting on its actions (n1-c life-226: one wyrm, 544 x 2 = 1088 against HP 843; n1-b
+  life-423: one caster's rockets, 250 x 3 = 750 against HP 507).  Adding a second monster in any
+  form refuses the owner's 2026-11-14 approach (「破壊または近寄って破壊を試みる」) on n1-c life-207
+  60F 7824683, a dragon pit known by detection, 40 T1s none reaching HP 640 alone (worst 430):
+  the top two sum to 860, and the p95 of all forty with each action casting on the game's draw
+  (monster-processor.cpp:554 ``randint1(100) <= freq_spell``) is 2710.  Groups stay the threat
+  tiers' (the 2026-11-13 group T1, threat_tiers ``_sensed_strong``).
+
+When a sleep can no longer be assumed (coordinator 2026-12-01, on the game's sleep and wake rules,
+C:/hengband/src): a sleeping monster's counter falls only in process_monsters_mtimed
+(monster-status.cpp:114-170, once every 10 game turns), and only while the player is within
+MAX_MONSTER_SENSING (100) of it and either within its sensing radius (``aaf``, the race's
+``vision``, monster-status.cpp:122-126) or within MAX_PLAYER_SIGHT (20) with its grid in the
+player's view (CAVE_VIEW, monster-status.cpp:129-131; floor-info.cpp:200 ``has_los_at``).
+Elsewhere it is woken only by damage (monster-damage.cpp:123), the player's aggravation
+(monster-processor.cpp:371-375, never worn: ability_sources, the search wears no curse), a shriek
+or another aggravate_monsters (spells-sight.cpp:227-247, the stirring lines), or a spell that
+wakes it by name (monster-status.cpp:178 and the like).  How far its counter has fallen when it is
+first shown is not shown, so the first noticed noise may wake it: a T1 last shown asleep is read
+as asleep only while, on every board since, the player stood outside that region and no such
+line came (a line naming it, a shriek, a stirring).  A sleeper does not move, so its last shown
+cell holds.
 """
 from __future__ import annotations
 
@@ -88,6 +116,13 @@ def cast_sum(policy, snapshot, monster) -> int:
     return actions * cast_p95(policy, snapshot, monster)
 
 
+def combined(policy, snapshot, found) -> int:
+    """The danger of the threats ``found`` ((monster, cast_sum)) together before the player's next
+    action (coordinator 2026-12-01, the module's docstring): the worst one alone, every action a
+    cast at its p95 (``cast_sum``)."""
+    return max((total for _monster, total in found), default=0)
+
+
 def _remember_t1(policy, snapshot):
     from hengbot import threat_tiers  # import cycle
     if not _range_rule_applies(policy, snapshot):
@@ -104,50 +139,132 @@ def _t1_gone(policy, snapshot, monster) -> bool:
             or policy._player_can_see_empty_cell(snapshot, monster.position, race_id=monster.race_id))
 
 
-def threats(policy, snapshot) -> list:
-    """(monster, cast sum) of every threat whose sum reaches the current HP (the module's
-    docstring: shown awake T1s, and the remembered ones not shown)."""
+# The game's bounds of the sleep counter's fall (system/gamevalue.h:19-20).
+MAX_PLAYER_SIGHT = 20
+MAX_MONSTER_SENSING = 100
+
+
+def _noise_heard(snapshot, monster) -> bool:
+    """A line of this board that may have woken ``monster`` wherever it stands: one naming it
+    (a hit, a waking), or a shriek or stirring (aggravate_monsters wakes all within 40,
+    spells-sight.cpp:227)."""
+    from hengbot.quest_find_exit import SHRIEK_MARKS  # import cycle
+    return any(monster.name in message or any(mark in message for mark in SHRIEK_MARKS)
+               for message in snapshot.messages)
+
+
+def _sleep_holds(policy, snapshot, monster) -> bool:
+    """``monster``, remembered asleep at its last shown cell, cannot have woken on this board: the
+    game lowers its sleep only inside the region of the module's docstring, and no line of this
+    board may have woken it (``_noise_heard``)."""
+    from hengbot import line_of_fire, threat_tiers  # import cycle
+    if _noise_heard(snapshot, monster):
+        return False
+    distance = threat_tiers.sensing_distance(snapshot, monster)
+    if distance >= MAX_MONSTER_SENSING:
+        return True
+    knowledge = policy._monrace_knowledge.get(monster.race_id)
+    if knowledge is None or distance <= knowledge.vision:
+        return False
+    if distance > MAX_PLAYER_SIGHT:
+        return True
+    grid = snapshot.grid_at(monster.position)
+    in_view = (grid.in_view if grid is not None and grid.known
+               else line_of_fire.projectable(policy, snapshot, snapshot.player.position, monster.position))
+    return not in_view
+
+
+def _note_wakes(policy, snapshot) -> None:
+    """The remembered sleepers not shown whose sleep no longer holds are remembered awake (their
+    entry's ``asleep`` cleared; the turn they were last shown is kept)."""
+    entries = monster_memory.entries(policy, snapshot, DEEP_T1)
+    shown = monster_memory.shown_by_index(snapshot)
+    woken = {key: (replace(monster, asleep=False), turn)
+             for key, (monster, turn) in entries.items()
+             if monster.asleep and key[0] not in shown and not _sleep_holds(policy, snapshot, monster)}
+    if woken:
+        monster_memory.put(policy, snapshot, DEEP_T1, {**entries, **woken})
+
+
+def can_act(policy, snapshot, monster) -> bool:
+    """``monster`` (shown, or a ``DEEP_T1`` entry after ``_note_wakes``) may act against the
+    player before the player's next action: not shown or remembered asleep (the module's
+    docstring)."""
+    return not monster.asleep
+
+
+def known_t1s(policy, snapshot) -> list:
+    """Every 50F+ T1 known on this floor visit (the module's docstring): the shown ones, and the
+    remembered ones not shown at their last shown cell, each with its state (``can_act``)."""
     from hengbot import threat_tiers  # import cycle
     if not _range_rule_applies(policy, snapshot):
         return []
     shown = monster_memory.shown_by_index(snapshot)
-    candidates = [monster for monster in shown.values()
-                  if monster.hostile and not monster.asleep
-                  and threat_tiers.alone_t1(policy, snapshot, monster, contact=True)]
-    candidates += [monster for (index, _race), (monster, _turn)
-                   in monster_memory.entries(policy, snapshot, DEEP_T1).items() if index not in shown]
+    known = [monster for monster in shown.values()
+             if monster.hostile and threat_tiers.alone_t1(policy, snapshot, monster, contact=True)]
+    known += [monster for (index, _race), (monster, _turn)
+              in monster_memory.entries(policy, snapshot, DEEP_T1).items() if index not in shown]
+    return known
+
+
+def acting_t1s(policy, snapshot) -> list:
+    """The known T1s that can act (``known_t1s`` and ``can_act``): the one set the zone, the walk
+    to a use and the verdict of deep_t1_verdict read."""
+    return [monster for monster in known_t1s(policy, snapshot) if can_act(policy, snapshot, monster)]
+
+
+def threats(policy, snapshot) -> list:
+    """(monster, cast sum) of every T1 that can act (``acting_t1s``) whose casts hurt at all."""
     found = []
-    for monster in candidates:
+    for monster in acting_t1s(policy, snapshot):
         total = cast_sum(policy, snapshot, monster)
-        if total >= snapshot.player.hp:
+        if total > 0:
             found.append((monster, total))
     return found
 
 
-def zone(policy, snapshot) -> set:
-    """The known cells a walk keeps off (the module's docstring)."""
+def danger_at(policy, snapshot, cell, found=None, removable=None) -> int:
+    """The combined casts (``combined``) of the threats (``threats``) within ``SPELL_RANGE`` of
+    ``cell``, but those *Destruction* removes from it (the module's docstring).  The one danger
+    reading of a cell: the zone, and through it every walk, and deep_t1_verdict ask it."""
     from hengbot import destruction_use  # import cycle
+    if found is None:
+        found = threats(policy, snapshot)
+    if removable is None:
+        removable = destruction_use.means_in_hand(policy, snapshot)
+    return combined(policy, snapshot, [
+        (monster, total) for monster, total in found
+        if game_distance(monster.position, cell) <= SPELL_RANGE
+        and not (removable and destruction_use.in_sure_radius(snapshot, monster, centre=cell))])
+
+
+def zone(policy, snapshot) -> set:
+    """The known cells a walk keeps off: those whose ``danger_at`` reaches the HP (the player's
+    own cell left out: it is stood on, not walked to)."""
+    from hengbot import destruction_use  # import cycle
+    found = threats(policy, snapshot)
+    if not found:
+        return set()
     removable = destruction_use.means_in_hand(policy, snapshot)
     here = snapshot.player.position
-    cells = set()
-    for monster, _total in threats(policy, snapshot):
+    hp = snapshot.player.hp
+    near = set()
+    for monster, _total in found:
         origin = monster.position
         for y in range(origin.y - SPELL_RANGE, origin.y + SPELL_RANGE + 1):
             for x in range(origin.x - SPELL_RANGE, origin.x + SPELL_RANGE + 1):
                 cell = Position(y, x)
-                if (cell == here or cell not in snapshot.grids
-                        or game_distance(origin, cell) > SPELL_RANGE):
-                    continue
-                if removable and destruction_use.in_sure_radius(snapshot, monster, centre=cell):
-                    continue
-                cells.add(cell)
-    return cells
+                if (cell != here and cell in snapshot.grids
+                        and game_distance(origin, cell) <= SPELL_RANGE):
+                    near.add(cell)
+    return {cell for cell in near if danger_at(policy, snapshot, cell, found, removable) >= hp}
 
 
 def refresh_zone(policy, snapshot) -> None:
     """Every decision: remember the shown T1s, and put the zone in the shared avoid set in place
     of the last board's (another owner's cells stay)."""
     monster_memory.observe(policy, snapshot, DEEP_T1, _remember_t1, _t1_gone)
+    _note_wakes(policy, snapshot)
     previous = getattr(policy, CELLS, None) or set()
     if previous:
         policy._engagement_avoid_cells -= (

@@ -12,7 +12,7 @@ still states this order.
 """
 from __future__ import annotations
 
-from hengbot import area_mapping, consumable_policy, curse_cure, junk_destroy_now, magic_eater, me_powers, quest_target_search, sellable_artifacts, status_cure
+from hengbot import area_mapping, consumable_policy, curse_cure, deep_t1_verdict, junk_destroy_now, magic_eater, me_powers, quest_target_search, sellable_artifacts, status_cure
 from hengbot.dungeon_ladder import PASS
 
 
@@ -42,6 +42,11 @@ def key(policy, snapshot, *, strategic_hostiles, physical_hostiles):
     cure = curse_cure.key(policy, snapshot)
     if cure is not None:
         return cure
+    # Coordinator 2026-12-01: a T1 that can act known on a 50F+ floor -- the use or the walk to
+    # it, else the leave, before any floor work, fetch or explore (deep_t1_verdict).
+    deep_t1 = deep_t1_verdict.key(policy, snapshot)
+    if deep_t1 is not None:
+        return deep_t1
 
     mana_food_loot = policy._town_producer_entry("_mana_food_loot_key", lambda: policy._mana_food_loot_key(
         snapshot, strategic_hostiles

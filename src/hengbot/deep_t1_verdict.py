@@ -1,0 +1,209 @@
+"""One answer to "a T1 is known on this 50F+ floor: what now" (coordinator 2026-12-01).
+
+The Magic-Eater's deaths since 2026-11-20 (21 finished lives, 5 wins, 16 deaths) are 7 bursts at
+76-95F; the death levels (36-47) overlap the winners' level on first entering 80F (38-47), so no
+level gate separates them, the behaviour after a T1 is known does.  The three latest:
+
+- n1-c life-226 (Lv38, 84F, グレート・ヘル・ワイアーム): the all-detect showed 13 T1s, no known way
+  led within *Destruction*'s radius, the explore went on and took two breaths;
+- n1-c life-224 (Lv47, 95F, 巨大戦艦『グレート・シング』): about 38 decisions of fetching items
+  before the *Destruction* while the sleeper the player had come within 13 of (its vision 14)
+  woke unseen;
+- n1-b life-423 (Lv42, 90F, 4 rockets): *Destruction* failed, Recall was read, it died waiting.
+
+The rules were spread over threat_tiers (the sensed T1 leave and its approach), destruction_use
+(the use and its loot first), deep_recall_loot, t1_spell_range and deep_teleport.  ``verdict``
+answers once a decision, from one danger reading (t1_spell_range ``acting_t1s`` / ``danger_at``:
+which T1s can act, their casts within the spell range, summed against the HP), one of:
+
+(a) ``INSTANT_DEATH``: the summed p95 of the monsters with a line to the player reaches the HP
+    (instant_death, the 11-14 order): the emergency rungs above answer it; nothing here changes.
+(b) ``DESTROY``: the means are held (destruction_use ``approach_gates``) and a T1 that can act is
+    in the sure radius 13 with the use not refused, or the walk to a use cell exists
+    (destruction_use ``walk_step``, whose route keeps off the zone: no step into a cell whose
+    danger reaches the HP).  The use or the walk answers, before any floor work, fetch or explore
+    (``key``), and no item is fetched first (destruction_use ``loot_then_use`` asks
+    ``loot_first``).  Owner 2026-11-17 (no awake and no detection-range filter on what
+    *Destruction* removes) stands: the use's ``leaving`` is every acting T1.
+(c) ``LEAVE``: a T1 can act and no such use or walk exists: the floor is left by the deep ladder
+    (deep_teleport ``stuck_key``, owner 2026-11-15 「岩石溶解で掘る・だめなら帰還」: the walk to a known
+    staircase or frontier under the zone, Stone to Mud toward one, Recall last) and, while the Recall counts down, the wait stays put, or steps
+    off a dangerous cell, instead of exploring or fetching.
+    A leave chosen on the floor visit is held against a later walk to a use while the same T1s can
+    act and the HP has not fallen (``_committed``; a T1 come within reach of the use still gets it).
+(d) ``CARRY_ON``: the T1s known are all asleep (shown asleep, or remembered asleep while their
+    sleep holds, t1_spell_range ``_sleep_holds``): the ladder goes on as before (the 11-10 / 11-17
+    approach to a sleeping T1 included), and the verdict is asked again on every board.
+
+Not here (unchanged): the 99F/100F finale's floors (angband_finale ``on_finale_floor``), the
+quest floors and the floors the tiers do not decide leaving (threat_tiers
+``leave_decided_here``), the breeders, the RES_ALL and amberite rules, and the deep teleport rule
+itself.  No depth, level or HP gate.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from hengbot import angband_finale, deep_teleport, destruction_use, search_ban, t1_spell_range, threat_tiers
+from hengbot.item_reservation import decision_memo
+
+INSTANT_DEATH = "instant-death"
+DESTROY = "destroy"
+LEAVE = "leave"
+CARRY_ON = "carry-on"
+KINDS = (INSTANT_DEATH, DESTROY, LEAVE, CARRY_ON)
+PREFIX = "deep-t1:"
+WAIT_REASON = PREFIX + "recall-wait"
+WAIT_WALK_REASON = PREFIX + "recall-wait-walk"
+# (turn, kind, reason) of the last verdict asked, for the decision row.
+MEMORY = "_deep_t1_verdict"
+# (floor_key, kind, the acting T1s' keys, HP) of the floor visit's committed DESTROY or LEAVE
+# (``_committed``).
+COMMIT = "_deep_t1_commit"
+_busy = False
+
+
+@dataclass(frozen=True)
+class Verdict:
+    kind: str
+    reason: str
+    acting: tuple = ()
+    targets: tuple = ()
+
+
+def in_scope(policy, snapshot) -> bool:
+    """50F+ where the tiers act (deep_teleport ``applies``, the deep ladder's own reading) and
+    decide leaving, off the finale's floors."""
+    if not deep_teleport.applies(policy, snapshot):
+        return False
+    return (threat_tiers.leave_decided_here(policy, snapshot)
+            and not angband_finale.on_finale_floor(snapshot))
+
+
+def verdict(policy, snapshot) -> Verdict | None:
+    """The one verdict of this board (the module's docstring), None where it does not apply or
+    no T1 is known."""
+    global _busy
+    if _busy:
+        return None
+    _busy = True
+    try:
+        found = decision_memo(policy, "deep_t1_verdict", snapshot, None,
+                              lambda: _verdict(policy, snapshot))
+    finally:
+        _busy = False
+    if found is not None:
+        setattr(policy, MEMORY, (snapshot.turn, found.kind, found.reason))
+    return found
+
+
+def _verdict(policy, snapshot) -> Verdict | None:
+    if not in_scope(policy, snapshot):
+        return None
+    known = t1_spell_range.known_t1s(policy, snapshot)
+    if not known:
+        return None
+    if threat_tiers.instant_death(policy, snapshot).holds:
+        return Verdict(INSTANT_DEATH, PREFIX + INSTANT_DEATH)
+    acting = tuple(monster for monster in known if t1_spell_range.can_act(policy, snapshot, monster))
+    if not acting:
+        return Verdict(CARRY_ON, PREFIX + "asleep")
+    walk_spared = destruction_use.walk_spared_race(policy, snapshot)
+    targets = tuple(monster for monster in acting
+                    if not destruction_use.spares(policy, snapshot, monster)
+                    and monster.race_id != walk_spared)
+    if targets and destruction_use.approach_gates(policy, snapshot):
+        if (any(destruction_use.in_sure_radius(snapshot, monster) for monster in targets)
+                and destruction_use.usable(policy, snapshot, leaving=list(targets))):
+            return _committed(policy, snapshot, Verdict(DESTROY, PREFIX + "destroy-in-reach", acting, targets))
+        if deep_teleport._walk_step(policy, snapshot, list(targets)) is not None:
+            return _committed(policy, snapshot, Verdict(DESTROY, PREFIX + "destroy-walk", acting, targets))
+    return _committed(policy, snapshot, Verdict(LEAVE, PREFIX + (
+        "leave-no-means" if not targets or not destruction_use.approach_gates(policy, snapshot)
+        else "leave-no-safe-approach"), acting, targets))
+
+
+def _acting_keys(found: Verdict) -> frozenset:
+    return frozenset((monster.index, monster.race_id) for monster in found.acting)
+
+
+def _committed(policy, snapshot, found: Verdict) -> Verdict:
+    """``found`` held to the floor visit's committed plan (``COMMIT``): once the leave is chosen it
+    is not given up for the walk to a use while the T1s that can act are the same and the HP is
+    not under the HP the leave was chosen at (a T1 come within reach of a use moved: the use
+    answers) (coordinator 2026-12-01: n1-c life-224 95F,
+    9050725-9050878, the verdict flipped between the walk away and the walk toward on boards whose
+    facts were the same).  A use is always given up for the leave: the leave comes only when the
+    use has no step left (``_verdict``).  Asked once a decision (``verdict``'s memo)."""
+    keys = _acting_keys(found)
+    memory = getattr(policy, COMMIT, None)
+    if memory is not None and memory[0] != snapshot.floor_key:
+        memory = None
+    hp = snapshot.player.hp
+    if (memory is not None and memory[1] == LEAVE and found.reason == PREFIX + "destroy-walk"
+            and memory[2] == keys and hp >= memory[3]):
+        return Verdict(LEAVE, PREFIX + "leave-held", found.acting, found.targets)
+    if memory is None or memory[1] != found.kind or memory[2] != keys:
+        setattr(policy, COMMIT, (snapshot.floor_key, found.kind, keys, hp))
+    return found
+
+
+def loot_first(policy, snapshot) -> bool:
+    """Whether destruction_use ``loot_then_use`` may fetch items before the use: not while a T1
+    that can act is known (``DESTROY`` or ``LEAVE``)."""
+    found = verdict(policy, snapshot)
+    return found is None or found.kind not in (DESTROY, LEAVE)
+
+
+def key(policy, snapshot) -> str | None:
+    """The safe-now layer's rung (dungeon_ladder): the ``DESTROY`` use or walk, the ``LEAVE``
+    ladder, else None and the layers below answer."""
+    found = verdict(policy, snapshot)
+    if found is None:
+        return None
+    if found.kind == DESTROY:
+        answer = destruction_use.loot_then_use(policy, snapshot, list(found.targets), loot=False)
+        if answer.key is not None:
+            return answer.key
+        step = deep_teleport._walk_step(policy, snapshot, list(found.targets))
+        if step is not None:
+            policy.last_reason = threat_tiers.APPROACH_REASON
+            return policy._step_toward(snapshot, step)
+        return None
+    if found.kind != LEAVE:
+        return None
+    if snapshot.player.recalling:
+        return _recall_wait_key(policy, snapshot)
+    stairs = policy._escape_by_stairs(snapshot)
+    if stairs is not None:
+        policy.last_reason = threat_tiers.SENSED_LEAVE_PREFIX + "stairs"
+        return stairs
+    return deep_teleport.stuck_key(policy, snapshot)
+
+
+def _recall_wait_key(policy, snapshot) -> str | None:
+    """The Recall's countdown under ``LEAVE``: off a cell whose danger reaches the HP, the step to
+    the nearest one whose does not; else one turn in place (no explore, no fetch)."""
+    hp = snapshot.player.hp
+    found = t1_spell_range.threats(policy, snapshot)
+    here = snapshot.player.position
+    if t1_spell_range.danger_at(policy, snapshot, here, found) >= hp:
+        zone = t1_spell_range.zone(policy, snapshot)
+        step = policy._nearest_goal_step(
+            snapshot, lambda grid: grid.passable and grid.position not in zone
+            and grid.position != here
+            and t1_spell_range.danger_at(policy, snapshot, grid.position, found) < hp)
+        if step is not None:
+            policy.last_reason = WAIT_WALK_REASON
+            return policy._step_toward(snapshot, step)
+    policy.last_reason = WAIT_REASON
+    return search_ban.wait_key(snapshot)
+
+
+def report(policy, snapshot) -> dict:
+    """The decision row's view of this board's verdict ({} when none was asked)."""
+    memory = getattr(policy, MEMORY, None)
+    if memory is None or memory[0] != snapshot.turn:
+        return {}
+    return {"kind": memory[1], "reason": memory[2]}
+
