@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from collections import deque
 from pathlib import Path
@@ -106,6 +107,40 @@ def kill_lines(messages) -> int:
     return total
 
 
+# The Staff of *Destruction* ledger of the life (owner 2026-12-01 「破壊の杖を何本失ったか数えて」):
+# the game's lines naming the staff -- bought (store-purchase.cpp 「…を $Nで購入しました。」), picked
+# up, destroyed in the pack by fire or acid (inventory-damage.cpp:66 「…が壊れてしまった！」),
+# sold (「…を $Nで売却しました。」), stolen (monster-eating.cpp:145 「…を盗まれた！」).  A line counts
+# the staves it names (「N本の」, a stack's 「一個」 one).  Each count is per line, as the game
+# prints it; n1-a life-546's ledger was counted from these lines by hand.
+STAFF_NAMES = ("*破壊*の杖", "Staff of *Destruction*", "Staves of *Destruction*")
+STAFF_COUNTS = ("bought", "bought_gold", "picked", "destroyed", "sold", "sold_gold", "stolen")
+_STAFF_LINES = (("bought", ("購入しました", "You bought")), ("sold", ("売却しました", "You sold")),
+                ("destroyed", ("壊れてしまった", "destroyed!")), ("stolen", ("盗まれた", "stolen!")),
+                ("picked", ("を拾った",)))
+_GOLD = re.compile(r"\$\s?(\d+)")
+_UNITS = re.compile(r"(\d+)本の")
+_STACK = re.compile(r"\((\d+)x ")
+
+
+def count_staff_lines(table: dict, messages) -> None:
+    """Add the staff lines of ``messages`` (one board's) to ``table`` (``STAFF_COUNTS``)."""
+    for message in messages:
+        if not any(name in message for name in STAFF_NAMES):
+            continue
+        for name, marks in _STAFF_LINES:
+            if any(mark in message for mark in marks):
+                units = _UNITS.search(message)
+                if name == "destroyed":
+                    # 「全部」 the whole stack (its 「(Nx …)」), else one (「一個」, 「何個か」 at least one).
+                    units = _STACK.search(message) if ("全部" in message or "All of" in message) else None
+                table[name] += int(units.group(1)) if units else 1
+                gold = _GOLD.search(message)
+                if gold and name in ("bought", "sold"):
+                    table[name + "_gold"] += int(gold.group(1))
+                break
+
+
 def _iso(now: float) -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime(now))
 
@@ -119,6 +154,7 @@ class LifeSummary:
         self.recall_reads = {"up": {}, "down": {}}
         self.town_visits = 0
         self.destruction = {"uses": 0, "landed": 0, "failed": 0, "unsettled": 0}
+        self.staff = {name: 0 for name in STAFF_COUNTS}
         self.process_starts = 0
         self.exits: dict = {}
         self.last_exit: dict | None = None
@@ -137,7 +173,8 @@ class LifeSummary:
     def as_record(self) -> dict:
         return {"version": VERSION, "bands": self.bands, "first_entry": self.first_entry,
                 "recall_reads": self.recall_reads, "town_visits": self.town_visits,
-                "destruction": self.destruction, "process_starts": self.process_starts,
+                "destruction": self.destruction, "destruction_staff": self.staff,
+                "process_starts": self.process_starts,
                 "exits": self.exits, "last_exit": self.last_exit, "ended": self.ended,
                 "current": self.current}
 
@@ -154,6 +191,8 @@ class LifeSummary:
             life.recall_reads[side] = dict((stored.get("recall_reads") or {}).get(side) or {})
         life.town_visits = int(stored.get("town_visits", 0))
         life.destruction.update(stored.get("destruction") or {})
+        life.staff.update({key: int(value) for key, value in
+                           (stored.get("destruction_staff") or {}).items() if key in life.staff})
         life.process_starts = int(stored.get("process_starts", 0))
         life.exits = dict(stored.get("exits") or {})
         life.last_exit = stored.get("last_exit")
@@ -203,6 +242,7 @@ class LifeSummary:
                 "speed_permanent": permanent_player_speed(snapshot)}
         if fresh:
             self._settle_destruction(policy, snapshot)
+            count_staff_lines(self.staff, messages)
         self.last = {"band": band, "turn": snapshot.turn, "wall": now, "exp": player.exp,
                      "floor": snapshot.floor_key, "in_town": snapshot.in_town,
                      "recalling": player.recalling, "reason": str(reason)[:REASON_CHARS]}

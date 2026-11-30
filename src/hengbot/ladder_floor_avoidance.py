@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from hengbot import (
     anaguma,
+    destruction_staff_guard,
     destruction_use,
     finale_descent,
     immobile_ranged_kill,
@@ -52,6 +53,11 @@ def key(policy, snapshot, *, strategic_hostiles, strategic_adjacent, physical_ho
             policy, snapshot, strategic_hostiles, strategic_adjacent, physical_hostiles)
         if resist is not None:
             return resist
+        # Owner 2026-12-01 「破壊の杖を守るような動き」: the opposition that keeps the carried
+        # Staff of *Destruction* out of the next fire or acid hit.
+        staff_guard = destruction_staff_guard.oppose_key(policy, snapshot)
+        if staff_guard is not None:
+            return staff_guard
         # Owner 2026-11-08 「感知で見えたら備える」: a known breath or ball that kills from full HP.
         one_shot = oneshot_breath.key(policy, snapshot)
         if one_shot is not None:
