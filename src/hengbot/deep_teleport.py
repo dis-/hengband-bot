@@ -302,8 +302,12 @@ def _walk_step(policy, snapshot, targets):
 
 def _walk_key(policy, snapshot, targets) -> str | None:
     """A step of ``_walk_step``, else None."""
-    from hengbot import threat_tiers  # noqa: F401 -- import cycle
+    from hengbot import deep_t1_verdict, threat_tiers  # import cycle
 
+    # Not against the one verdict's leave (deep_t1_verdict, coordinator 2026-12-01).
+    found = deep_t1_verdict.verdict(policy, snapshot)
+    if found is not None and found.kind == deep_t1_verdict.LEAVE:
+        return None
     step = _walk_step(policy, snapshot, targets)
     if step is None:
         return None

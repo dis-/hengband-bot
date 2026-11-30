@@ -28,7 +28,8 @@ DECLARED CONSTRUCTED:
 * ``replay`` with ``held_sleeper=False``: the prefix is decided without the held sleeper
   (destruction_use ``unsensed_sleeper`` False), so the boards after 9050725 are the ones live saw
   (with it the use is made on 9050725 and the later boards are no longer live's);
-* ``fetch_rules_asked``: deep_t1_verdict's refusal of the fetch let through (2026-12-01);
+* ``fetch_rules_asked``: deep_t1_verdict's refusal of the fetch let through, and the approach let
+  walk under a committed leave (2026-12-01);
 * the ``test_c`` cases set the danger bound's baseline (``MEMORY`` "baseline") on the board they
   ask, so that one signal alone differs.
 """
@@ -44,7 +45,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest import mock
 
-from hengbot import deep_t1_verdict, destruction_loot, destruction_use, haste_read, hunt_target
+from hengbot import deep_t1_verdict, destruction_loot, destruction_use, haste_read, hunt_target, threat_tiers
 from hengbot.model import Position, game_distance, parse_snapshot
 from hengbot.monrace_knowledge import load_monrace_knowledge
 from tests.support.recorded import EDIT, _policy
@@ -117,6 +118,11 @@ class N1c224LootDanger1128RecordedTest(unittest.TestCase):
         asked on this floor, so that its own rules are what these tests ask (with the verdict the
         T1s that can act refuse every fetch first: tests/test_deep_t1_verdict_1201_recorded)."""
         patcher = mock.patch.object(deep_t1_verdict, "loot_first", lambda *args: True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        # And the approach walks as live did under a committed leave (2026-12-01, n1-b life-424
+        # 66F: no approach walks against the verdict's leave, threat_tiers ``_verdict_leaves``).
+        patcher = mock.patch.object(threat_tiers, "_verdict_leaves", lambda *args: False)
         patcher.start()
         self.addCleanup(patcher.stop)
 

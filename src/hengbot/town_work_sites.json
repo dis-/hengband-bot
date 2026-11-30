@@ -2326,6 +2326,13 @@
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "deep_t1_verdict.py:oscillation_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "deep_t1_verdict.py:verdict": {
     "classification": "data",
     "rows": [

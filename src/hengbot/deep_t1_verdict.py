@@ -57,7 +57,7 @@ WAIT_REASON = PREFIX + "recall-wait"
 WAIT_WALK_REASON = PREFIX + "recall-wait-walk"
 # (turn, kind, reason) of the last verdict asked, for the decision row.
 MEMORY = "_deep_t1_verdict"
-# (floor_key, kind, the acting T1s' keys, HP) of the floor visit's committed DESTROY or LEAVE
+# (floor_key, kind, the known T1s' keys, HP) of the floor visit's committed verdict
 # (``_committed``).
 COMMIT = "_deep_t1_commit"
 _busy = False
@@ -107,7 +107,7 @@ def _verdict(policy, snapshot) -> Verdict | None:
         return Verdict(INSTANT_DEATH, PREFIX + INSTANT_DEATH)
     acting = tuple(monster for monster in known if t1_spell_range.can_act(policy, snapshot, monster))
     if not acting:
-        return Verdict(CARRY_ON, PREFIX + "asleep")
+        return _committed(policy, snapshot, Verdict(CARRY_ON, PREFIX + "asleep"))
     walk_spared = destruction_use.walk_spared_race(policy, snapshot)
     targets = tuple(monster for monster in acting
                     if not destruction_use.spares(policy, snapshot, monster)
@@ -123,28 +123,59 @@ def _verdict(policy, snapshot) -> Verdict | None:
         else "leave-no-safe-approach"), acting, targets))
 
 
-def _acting_keys(found: Verdict) -> frozenset:
-    return frozenset((monster.index, monster.race_id) for monster in found.acting)
+def _facts(policy, snapshot) -> frozenset:
+    """The known T1s of the floor visit by identity (t1_spell_range ``known_t1s``: the shown ones
+    and the remembered ones at their last shown cell), whatever the telepathy shows now: a T1
+    passing out of the telepathy's range one step away is no change of facts (coordinator
+    2026-12-01, n1-b life-424 66F)."""
+    return frozenset((monster.index, monster.race_id)
+                     for monster in t1_spell_range.known_t1s(policy, snapshot))
+
+
+def _evidence(policy, snapshot) -> bool:
+    """This board says something new of a known T1: one is shown awake, or a line may have woken
+    one (t1_spell_range ``_noise_heard``: its name, a shriek, a stirring)."""
+    shown = {(monster.index, monster.race_id): monster
+             for monster in (*snapshot.visible_monsters, *snapshot.detected_monsters)}
+    for monster in t1_spell_range.known_t1s(policy, snapshot):
+        now = shown.get((monster.index, monster.race_id))
+        if now is not None and not now.asleep:
+            return True
+        if t1_spell_range._noise_heard(snapshot, monster):
+            return True
+    return False
 
 
 def _committed(policy, snapshot, found: Verdict) -> Verdict:
-    """``found`` held to the floor visit's committed plan (``COMMIT``): once the leave is chosen it
-    is not given up for the walk to a use while the T1s that can act are the same and the HP is
-    not under the HP the leave was chosen at (a T1 come within reach of a use moved: the use
-    answers) (coordinator 2026-12-01: n1-c life-224 95F,
-    9050725-9050878, the verdict flipped between the walk away and the walk toward on boards whose
-    facts were the same).  A use is always given up for the leave: the leave comes only when the
-    use has no step left (``_verdict``).  Asked once a decision (``verdict``'s memo)."""
-    keys = _acting_keys(found)
+    """``found`` held to the floor visit's committed plan (``COMMIT``: the kind, the known T1s by
+    identity, the HP it was chosen at).  The plan changes only when the facts do: another known T1
+    (``_facts``), a board that says something new of one (``_evidence``), the HP under the
+    committed HP, or the committed walk without a step.
+
+    - a committed ``LEAVE`` is not given up for the walk to a use or for ``CARRY_ON`` (n1-c
+      life-224 95F 9050725-9050878: the walk away and the walk toward flipped 5 times); a T1 come
+      within reach of a use not refused (``destroy-in-reach``) is used on;
+    - a committed ``CARRY_ON`` with an approach under way (threat_tiers ``approach_committed``) is
+      not given up for ``LEAVE`` or ``DESTROY`` (n1-b life-424 66F 7611637-7611809: プラネター shown
+      asleep at (33,121) read CARRY_ON and the approach stepped north; one step south it was out
+      of the telepathy, remembered inside its sensing radius, read awake, and the leave's stuck
+      walk stepped back, 20 times until the oscillation guard);
+    - a ``DESTROY`` is given up for the leave only with no step left (``_verdict``).
+    Asked once a decision (``verdict``'s memo)."""
+    facts = _facts(policy, snapshot)
     memory = getattr(policy, COMMIT, None)
     if memory is not None and memory[0] != snapshot.floor_key:
         memory = None
     hp = snapshot.player.hp
-    if (memory is not None and memory[1] == LEAVE and found.reason == PREFIX + "destroy-walk"
-            and memory[2] == keys and hp >= memory[3]):
-        return Verdict(LEAVE, PREFIX + "leave-held", found.acting, found.targets)
-    if memory is None or memory[1] != found.kind or memory[2] != keys:
-        setattr(policy, COMMIT, (snapshot.floor_key, found.kind, keys, hp))
+    if (memory is not None and memory[1] != found.kind and memory[2] == facts
+            and hp >= memory[3] and not _evidence(policy, snapshot)):
+        if memory[1] == LEAVE and found.reason != PREFIX + "destroy-in-reach":
+            return Verdict(LEAVE, PREFIX + "leave-held", found.acting, found.targets)
+        if (memory[1] == CARRY_ON and found.kind in (LEAVE, DESTROY)
+                and threat_tiers.approach_committed(policy, snapshot)):
+            return Verdict(CARRY_ON, PREFIX + "approach-held", found.acting, found.targets)
+    if memory is None or memory[1] != found.kind or memory[2] != facts:
+        setattr(policy, COMMIT, (snapshot.floor_key, found.kind, facts, hp))
     return found
 
 
@@ -185,6 +216,18 @@ def committed_walk_key(policy, snapshot) -> str | None:
     return None
 
 
+def oscillation_key(policy, snapshot) -> str | None:
+    """The oscillation breaker's answer at 50F+ (policy_navigation ``_break_positional_oscillation``)
+    while a verdict holds: the committed walk (``committed_walk_key``), else under ``LEAVE`` the
+    stuck escape (deep_teleport ``stuck_key``); None and the breaker steps as before."""
+    found = verdict(policy, snapshot)
+    if found is None or found.kind == INSTANT_DEATH:
+        return None
+    if found.kind == LEAVE:
+        return None if snapshot.player.recalling else deep_teleport.stuck_key(policy, snapshot)
+    return committed_walk_key(policy, snapshot)
+
+
 def key(policy, snapshot) -> str | None:
     """The safe-now layer's rung (dungeon_ladder): the ``DESTROY`` use or walk, the ``LEAVE``
     ladder, else None and the layers below answer."""
@@ -199,7 +242,11 @@ def key(policy, snapshot) -> str | None:
         if step is not None:
             policy.last_reason = threat_tiers.APPROACH_REASON
             return policy._step_toward(snapshot, step)
-        return None
+        return committed_walk_key(policy, snapshot)
+    if found.kind == CARRY_ON:
+        # The approach under way, before the floor work, the loot, the descent and the explore
+        # below (n1-b life-424 66F: seek-downstairs and the approach alternated).
+        return committed_walk_key(policy, snapshot)
     if found.kind != LEAVE:
         return None
     if snapshot.player.recalling:
