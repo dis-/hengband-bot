@@ -170,8 +170,12 @@ class WeightHaltSingleEntryRecordedTest(unittest.TestCase):
         self.assertFalse(policy._inventory_overweight(board))
 
     def test_revert_departure_minimum_without_the_answer_stays_overweight(self):
+        # Since 2026-12-01 the ladder's last step (``blocked_relief``'s own give-way) also answers
+        # when ``relief_spent_key`` gives nothing (n1-a life-546 03:38:54), so the revert takes the
+        # whole ladder out.
         policy, board = self.departure_minimum_halt(mock.patch.object(
-            overweight_departure, "relief_spent_key", lambda *_a, **_k: None))
+            overweight_departure, "blocked_relief",
+            lambda *_a, **_k: overweight_departure.UNANSWERED))
         self.assertIsNone(overweight_departure.waiver(policy, board))
         self.assertTrue(policy._inventory_overweight(board))
 

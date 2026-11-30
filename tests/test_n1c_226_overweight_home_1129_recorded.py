@@ -112,7 +112,9 @@ class OverweightHome226RecordedTest(unittest.TestCase):
 
     def test_revert_stops_as_recorded(self):
         policy = self.restored()
-        with mock.patch.object(overweight_departure, "relief_spent_key", lambda *_a, **_k: None):
+        # Since 2026-12-01 the ladder's last step (``blocked_relief``'s own give-way) answers when
+        # ``relief_spent_key`` gives nothing (n1-a life-546 03:38:54): the revert takes it out too.
+        with mock.patch.object(overweight_departure, "relief_spent_key", lambda *_a, **_k: None),                 mock.patch.object(overweight_departure, "give_way", lambda *_a, **_k: False):
             _key, reason, _ = decide(policy, self.board)
         self.assertEqual(reason, STOP_REASON)
 

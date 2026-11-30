@@ -27099,5 +27099,60 @@
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "overweight_departure.py:addition_departs": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "The weight relief ladder's one weight answer (n1-a life-546 2026-12-01).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "Existing Home inventory, sale, consumption and route effect observers.",
+    "delegation": "Selected child owns admission and observed effects; no independent success.",
+    "evidence": "Pure read: whether the load after an acquisition departs by the relief ladder (tolerated weight or swap_departs); no command."
+  },
+  "overweight_departure.py:relief_cause": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "The weight relief ladder's one weight answer (n1-a life-546 2026-12-01).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "Existing Home inventory, sale, consumption and route effect observers.",
+    "delegation": "Selected child owns admission and observed effects; no independent success.",
+    "evidence": "Pure read: the relief cause of a blocked reason (RELIEF_CAUSES or the town end weight leaf); no command."
+  },
+  "overweight_departure.py:swap_departs": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "The weight relief ladder's one weight answer (n1-a life-546 2026-12-01).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "Existing Home inventory, sale, consumption and route effect observers.",
+    "delegation": "Selected child owns admission and observed effects; no independent success.",
+    "evidence": "Pure read: whether a load departs once shed_candidates sheds what it may; no command."
+  },
+  "policy_home.py:HomeMixin._can_add_item_without_overweight": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "The weight relief ladder's one weight answer (n1-a life-546 2026-12-01).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "Existing Home inventory, sale, consumption and route effect observers.",
+    "delegation": "Selected child owns admission and observed effects; no independent success.",
+    "evidence": "Pure read: the weight admission of an addition (within the limit, or addition_departs when already over); no command."
+  },
+  "town_pack_budget.py:weight_departs": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "The weight relief ladder's one weight answer (n1-a life-546 2026-12-01).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "Existing Home inventory, sale, consumption and route effect observers.",
+    "delegation": "Selected child owns admission and observed effects; no independent success.",
+    "evidence": "Pure read: an acquisition weight through overweight_departure.addition_departs; no command."
   }
 }
