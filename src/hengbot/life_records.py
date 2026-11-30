@@ -1,0 +1,406 @@
+"""The life's own records: a rolling summary, the last decisions and the terminal record.
+
+Record only: nothing here is read on the decision path, and no key depends on it.
+
+Why (supervisor 2026-12-01, the owner's request to raise the Magic-Eater's win rate and time
+efficiency): a measurement of 21 finished lives could not answer the questions that decide the next
+fixes from what is kept.  The decision log rotates at 134 MB x 8 and holds about 2.5 hours; the
+soak runner's heartbeats (linux_soak.py ``log("heartbeat")``) carry only the level, depth, dungeon
+and game turn.  Unknown were: the HP of the winners on first entering 80F, which gate row held a
+character at 49F or at 95F for 16 hours, the last decisions before a death, the round trips and the
+dive lengths per depth band.
+
+Three files beside the decision log (the life's ``jsonlog/``):
+
+- ``life-summary.json`` (``SUMMARY_FILE``): per depth band (``BANDS``) the decisions, game turns,
+  wall-clock seconds, floor arrivals, experience gained and kill lines; the first entry into each
+  band (time, level, HP, permanent speed); the Word of Recall reads by the reason of the decision
+  that read them; the town visits; the *Destruction* uses and how they ended; the process starts
+  and exits.  Its ``current`` block is the heartbeat's enrichment: HP, speeds, gold, the unmet rows
+  of the next floor's depth gate, the alternate dungeon and its lease, and the finale's unmet rows.
+  Rewritten atomically every ``interval`` seconds of decisions (cli passes the game save's period,
+  ``DUMP_INTERVAL_SECONDS``) and at exit; a new process reloads it (``restore``).
+- ``last-decisions.jsonl`` (``RING_FILE``): the last ``RING_ROWS`` decisions in a compact row,
+  rewritten at the same moments, so they outlive the big log's rotation and a killed process.
+- ``life-end.json`` (``END_FILE``): written once, on the death (cli ``incident_stop``
+  ``player-death``) or the victory (the game's message, monster-death.cpp:314), with the last
+  ``END_TIMELINE_ROWS`` decisions' HP and a copy of the summary.
+
+Every update is O(1) per decision (counters and a bounded ring); every table is bounded
+(``REASON_CAP`` reasons per table, six bands, ``RING_ROWS`` rows).
+"""
+from __future__ import annotations
+
+import json
+import os
+import time
+from collections import deque
+from pathlib import Path
+
+from hengbot.game_messages import KILL_LINES, KILL_LINES_EN
+
+PATH = "_life_summary_path"   # policy attribute: life-summary.json (cli: beside the decision log)
+STATE = "_life_summary"       # policy attribute: the LifeSummary
+
+SUMMARY_FILE = "life-summary.json"
+RING_FILE = "last-decisions.jsonl"
+END_FILE = "life-end.json"
+VERSION = 1
+
+# The depth bands of the 2026-12-01 measurement (.scratch-me-winrate-1201 lives.py ``band``):
+# (deepest level of the band, name); a board in town or on the surface is "town".
+TOWN = "town"
+BANDS = ((29, "1-29"), (49, "30-49"), (79, "50-79"), (98, "80-98"), (None, "99-100"))
+BAND_NAMES = (TOWN,) + tuple(name for _deepest, name in BANDS)
+
+# The supervisor's order 2026-12-01: the last 300 decisions survive the rotation, the terminal
+# record carries the last 50.
+RING_ROWS = 300
+END_TIMELINE_ROWS = 50
+# linux_soak.py counts a gap of over 300 s between its ticks as a suspended runner, not as bot
+# time; a longer gap between two decisions is not counted as wall-clock time either.
+WALL_GAP_CAP_SECONDS = 300
+# The reason tables (recall reads, exits) keep this many names; the rest are counted as OTHER.
+REASON_CAP = 64
+OTHER = "(other)"
+KEY_CHARS = 40
+REASON_CHARS = 120
+# The death's last messages kept in life-end.json.
+END_MESSAGES = 12
+# monster-death.cpp:314 (the final quest's kill): msg_print(_("あなたはゲームをコンプリートしました。",
+# "You have won the game!")).
+WIN_MESSAGES = ("あなたはゲームをコンプリートしました。", "You have won the game!")
+
+
+def band_of(snapshot) -> str:
+    """The depth band of ``snapshot``: TOWN on a town or surface board, else by the level."""
+    depth = snapshot.dungeon_level
+    if snapshot.in_town or depth <= 0:
+        return TOWN
+    for deepest, name in BANDS:
+        if deepest is None or depth <= deepest:
+            return name
+    return BANDS[-1][1]
+
+
+def _band_row() -> dict:
+    return {"decisions": 0, "game_turns": 0, "wall_seconds": 0.0, "arrivals": 0,
+            "exp": 0, "kills": 0}
+
+
+def _count(table: dict, name: str, times: int = 1) -> None:
+    if name not in table and len(table) >= REASON_CAP:
+        name = OTHER
+    table[name] = table.get(name, 0) + times
+
+
+def kill_lines(messages) -> int:
+    """The kill lines among ``messages`` (game_messages: the player's kill and the died message),
+    a repeated line's ``<xN>`` counted N times."""
+    from hengbot.q2_kill_credit import _killed  # the one parser of a kill line
+    total = 0
+    for message in messages:
+        killed = _killed(message)
+        if killed is not None:
+            total += killed[1]
+    return total
+
+
+def _iso(now: float) -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime(now))
+
+
+class LifeSummary:
+    """The counters of one life (persisted) and the last board's facts (this process only)."""
+
+    def __init__(self) -> None:
+        self.bands = {name: _band_row() for name in BAND_NAMES}
+        self.first_entry: dict = {}
+        self.recall_reads = {"up": {}, "down": {}}
+        self.town_visits = 0
+        self.destruction = {"uses": 0, "landed": 0, "failed": 0, "unsettled": 0}
+        self.process_starts = 0
+        self.exits: dict = {}
+        self.last_exit: dict | None = None
+        self.ended: dict | None = None
+        self.current: dict = {}
+        self.ring: deque = deque(maxlen=RING_ROWS)
+        # This process only.
+        self.last: dict | None = None
+        self.last_board: tuple | None = None
+        self.last_messages: tuple = ()
+        self.outstanding: tuple | None = None
+        self.seen_pending: tuple | None = None
+        self.next_flush = 0.0
+
+    # -- the persisted part -------------------------------------------------------------------
+    def as_record(self) -> dict:
+        return {"version": VERSION, "bands": self.bands, "first_entry": self.first_entry,
+                "recall_reads": self.recall_reads, "town_visits": self.town_visits,
+                "destruction": self.destruction, "process_starts": self.process_starts,
+                "exits": self.exits, "last_exit": self.last_exit, "ended": self.ended,
+                "current": self.current}
+
+    @classmethod
+    def from_record(cls, stored: dict) -> "LifeSummary":
+        life = cls()
+        if int(stored.get("version", 0)) != VERSION:
+            return life
+        for name, row in (stored.get("bands") or {}).items():
+            if name in life.bands:
+                life.bands[name].update({key: row[key] for key in life.bands[name] if key in row})
+        life.first_entry = dict(stored.get("first_entry") or {})
+        for side in life.recall_reads:
+            life.recall_reads[side] = dict((stored.get("recall_reads") or {}).get(side) or {})
+        life.town_visits = int(stored.get("town_visits", 0))
+        life.destruction.update(stored.get("destruction") or {})
+        life.process_starts = int(stored.get("process_starts", 0))
+        life.exits = dict(stored.get("exits") or {})
+        life.last_exit = stored.get("last_exit")
+        life.ended = stored.get("ended")
+        life.current = dict(stored.get("current") or {})
+        return life
+
+    # -- one decision -------------------------------------------------------------------------
+    def note(self, policy, snapshot, key: str, reason: str, facts: dict | None, now: float) -> None:
+        band = band_of(snapshot)
+        here = self.bands[band]
+        player = snapshot.player
+        messages = tuple(snapshot.messages)
+        board = (snapshot.turn, snapshot.floor_key, messages)
+        # The same board decided again (a repeated decision on one board) counts its lines once.
+        fresh = board != self.last_board
+        self.last_board = board
+        if messages:
+            self.last_messages = messages
+        here["decisions"] += 1
+        last = self.last
+        if last is not None:
+            before = self.bands[last["band"]]
+            turns = snapshot.turn - last["turn"]
+            if turns > 0:
+                before["game_turns"] += turns
+            wall = now - last["wall"]
+            if 0 < wall <= WALL_GAP_CAP_SECONDS:
+                before["wall_seconds"] = round(before["wall_seconds"] + wall, 3)
+            gained = player.exp - last["exp"]
+            if gained > 0:
+                before["exp"] += gained
+            if snapshot.floor_key != last["floor"]:
+                if band != TOWN:
+                    here["arrivals"] += 1
+                elif not last["in_town"] and snapshot.in_town:
+                    self.town_visits += 1
+            if player.recalling and not last["recalling"]:
+                _count(self.recall_reads["down" if last["in_town"] else "up"], last["reason"])
+        if fresh:
+            here["kills"] += kill_lines(messages)
+        if band not in self.first_entry:
+            from hengbot.speed_valuation import permanent_player_speed
+            self.first_entry[band] = {
+                "time": _iso(now), "turn": snapshot.turn, "level": player.level,
+                "hp": player.hp, "max_hp": player.max_hp,
+                "speed_permanent": permanent_player_speed(snapshot)}
+        if fresh:
+            self._settle_destruction(policy, snapshot)
+        self.last = {"band": band, "turn": snapshot.turn, "wall": now, "exp": player.exp,
+                     "floor": snapshot.floor_key, "in_town": snapshot.in_town,
+                     "recalling": player.recalling, "reason": str(reason)[:REASON_CHARS]}
+        self.ring.append(_ring_row(snapshot, key, reason, facts, now))
+
+    def _settle_destruction(self, policy, snapshot) -> None:
+        """Count a *Destruction* use (destruction_use's ``Memory.pending``, set by the decision
+        that used it) and how it ended on the next board, as destruction_use.observe reads it:
+        the flash (``FLASH``) landed it, a later turn on the same floor without it failed it."""
+        from hengbot import destruction_use
+        outstanding = self.outstanding
+        if outstanding is not None:
+            floor, turn = outstanding[0], outstanding[1]
+            if snapshot.floor_key != floor:
+                self.destruction["unsettled"] += 1
+                self.outstanding = None
+            elif any(message in destruction_use.FLASH for message in snapshot.messages):
+                self.destruction["landed"] += 1
+                self.outstanding = None
+            elif snapshot.turn != turn:
+                self.destruction["failed"] += 1
+                self.outstanding = None
+
+    def note_use(self, policy) -> None:
+        """After the decision: a new ``Memory.pending`` is a use this decision made."""
+        from hengbot import destruction_use
+        pending = getattr(getattr(policy, destruction_use.MEMORY, None), "pending", None)
+        if pending is not None and pending != self.seen_pending:
+            self.destruction["uses"] += 1
+            self.outstanding = pending
+        self.seen_pending = pending
+
+
+def _ring_row(snapshot, key: str, reason: str, facts: dict | None, now: float) -> dict:
+    player = snapshot.player
+    row = {"w": int(now), "t": snapshot.turn, "f": list(snapshot.floor_key),
+           "p": [player.position.y, player.position.x], "hp": player.hp, "mhp": player.max_hp,
+           "r": str(reason)[:REASON_CHARS], "k": str(key)[:KEY_CHARS],
+           "v": sum(1 for monster in snapshot.visible_monsters if monster.hostile),
+           "s": len(snapshot.detected_monsters)}
+    tiers = (facts or {}).get("threat_tiers") or {}
+    if tiers.get("tier") is not None:
+        row["tier"] = tiers["tier"]
+    if tiers.get("instant_death"):
+        row["id"] = True
+    return row
+
+
+# -- the policy's entry points (cli) ------------------------------------------------------------
+
+def state(policy) -> LifeSummary | None:
+    return getattr(policy, STATE, None)
+
+
+def observe(policy, snapshot, key: str, reason: str, facts: dict | None, now: float,
+            interval: float) -> bool:
+    """One written decision.  True when the records are due to be written (every ``interval``
+    seconds); the caller then computes ``current`` and calls ``flush``."""
+    if getattr(policy, PATH, None) is None:
+        return False
+    life = state(policy)
+    if life is None:
+        life = LifeSummary()
+        setattr(policy, STATE, life)
+    life.note(policy, snapshot, key, reason, facts, now)
+    life.note_use(policy)
+    if life.ended is None and any(message in WIN_MESSAGES for message in snapshot.messages):
+        write_end(policy, snapshot, "winner", now)
+    if now >= life.next_flush:
+        life.next_flush = now + max(1.0, float(interval))
+        return True
+    return False
+
+
+def current(policy, snapshot, now: float) -> dict:
+    """The heartbeat's enrichment on ``snapshot``, read from the answers the decisions use:
+    the next floor's unmet depth-gate rows (``_missing_required_abilities``, the stairs' and the
+    no-depth-progress count's answer through ``_descent_ability_refused``), the alternate dungeon
+    and its lease (alternate_lease), and the finale's unmet rows (angband_finale's readiness of
+    the last town board, ``Memory.report``) once the preparation has started (``preparing``).
+    cli calls it inside its observer scope."""
+    from hengbot import alternate_lease, angband_finale
+    from hengbot.speed_valuation import permanent_player_speed
+    player = snapshot.player
+    if snapshot.in_town or snapshot.dungeon_level <= 0:
+        next_depth = int(snapshot.recall_depth or 0) + 1
+    else:
+        next_depth = snapshot.dungeon_level + 1
+    block = {"time": _iso(now), "turn": snapshot.turn, "level": player.level,
+             "hp": player.hp, "max_hp": player.max_hp, "speed": player.speed,
+             "speed_permanent": permanent_player_speed(snapshot), "gold": player.gold,
+             "dungeon": snapshot.floor_key[0], "depth": snapshot.dungeon_level,
+             "next_gate": {"depth": next_depth,
+                           "unmet": sorted(policy._missing_required_abilities(snapshot, next_depth))}}
+    alternate = getattr(policy, "_alternate_dungeon", None)
+    if alternate is not None:
+        reason = getattr(policy, "_alternate_dungeon_reason", None)
+        leased = reason in alternate_lease.LEASED_REASONS
+        block["alternate"] = {
+            "dungeon": alternate, "reason": reason,
+            "lease": alternate_lease.length(getattr(policy, "_alternate_lease", 0)) if leased else None,
+            "dives": int(getattr(policy, "_alternate_dives", 0) or 0) if leased else None}
+    if angband_finale.preparing(snapshot):
+        block["finale_unmet"] = finale_unmet(policy)
+    return block
+
+
+def finale_unmet(policy) -> list:
+    """The unmet rows of the finale's readiness on the last town board (short strings)."""
+    from hengbot import angband_finale
+    report = getattr(getattr(policy, angband_finale.MEMORY, None), "report", None) or {}
+    rows = []
+    for side in ("owned", "carried"):
+        for name, row in (report.get(side) or {}).items():
+            if not row.get("ready"):
+                rows.append(f"{side}:{name} {row.get('measured')}/{row.get('required')}")
+    for side in ("equipment_owned", "equipment_worn"):
+        for name in (report.get(side) or {}).get("missing") or ():
+            rows.append(f"{side}:{name}")
+    return rows
+
+
+def _atomic_write(path: Path, text: str) -> None:
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(text, encoding="utf-8")
+    os.replace(temporary, path)
+
+
+def flush(policy, current_block: dict | None = None) -> None:
+    """Write life-summary.json and last-decisions.jsonl (atomically)."""
+    path = getattr(policy, PATH, None)
+    life = state(policy)
+    if path is None or life is None:
+        return
+    if current_block is not None:
+        life.current = current_block
+    path = Path(path)
+    _atomic_write(path, json.dumps(life.as_record(), ensure_ascii=False) + "\n")
+    _atomic_write(path.with_name(RING_FILE),
+                  "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in life.ring))
+
+
+def write_end(policy, snapshot, outcome: str, now: float) -> None:
+    """The terminal record (once a life): ``outcome`` (death or winner) and its board."""
+    path = getattr(policy, PATH, None)
+    life = state(policy)
+    if path is None or life is None or life.ended is not None:
+        return
+    player = snapshot.player if snapshot is not None else None
+    life.ended = {"outcome": outcome, "time": _iso(now),
+                  "turn": getattr(snapshot, "turn", None)}
+    timeline = [{name: row[name] for name in ("t", "hp", "mhp", "r", "k", "v", "s", "tier", "id")
+                 if name in row} for row in list(life.ring)[-END_TIMELINE_ROWS:]]
+    messages = tuple(getattr(snapshot, "messages", ()) or ()) or life.last_messages
+    record = {"outcome": outcome, "time": _iso(now),
+              "level": getattr(player, "level", None),
+              "hp": getattr(player, "hp", None), "max_hp": getattr(player, "max_hp", None),
+              "dungeon": snapshot.floor_key[0] if snapshot is not None else None,
+              "depth": snapshot.dungeon_level if snapshot is not None else None,
+              "turn": getattr(snapshot, "turn", None),
+              # The game names no killer on the board: the death board's last messages.
+              "last_messages": list(messages[-END_MESSAGES:]),
+              "timeline": timeline, "summary": life.as_record()}
+    _atomic_write(Path(path).with_name(END_FILE), json.dumps(record, ensure_ascii=False) + "\n")
+    flush(policy)
+
+
+def restore(policy) -> None:
+    """A new process: reload the life's summary and its last decisions, and count the start."""
+    path = getattr(policy, PATH, None)
+    if path is None:
+        return
+    path = Path(path)
+    life = None
+    try:
+        life = LifeSummary.from_record(json.loads(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError, TypeError, AttributeError, KeyError):
+        life = LifeSummary()
+    try:
+        lines = path.with_name(RING_FILE).read_text(encoding="utf-8").splitlines()
+        for line in lines[-RING_ROWS:]:
+            try:
+                life.ring.append(json.loads(line))
+            except ValueError:
+                continue
+    except OSError:
+        pass
+    life.process_starts += 1
+    setattr(policy, STATE, life)
+
+
+def at_exit(policy, reason: str | None, now: float) -> None:
+    """The process ends: count its exit (the last decision's reason) and write the records."""
+    life = state(policy)
+    if life is None or getattr(policy, PATH, None) is None:
+        return
+    name = str(reason or "unknown")[:REASON_CHARS]
+    _count(life.exits, name)
+    life.last_exit = {"time": _iso(now), "reason": name,
+                      "turn": (life.last or {}).get("turn")}
+    flush(policy)

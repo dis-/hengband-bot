@@ -93,6 +93,10 @@ REGISTRY = (
     S("_anti_magic_watch", "anti_magic_watch", LIFE,
       "anti_magic_watch: the anti-magic culprits the barrier message revealed, the worn set at the "
       "last barrier and at the last cast that passed a game turn (2026-11-29)"),
+    # life_records
+    S("_life_summary", "life_records", LIFE,
+      "life_records: the life's rolling summary per depth band, the last decisions and the "
+      "heartbeat's current block, record only (2026-12-01, the Magic-Eater win-rate measurement)"),
     S("_anti_magic_watch_record", "anti_magic_watch", LIFE,
       "anti_magic_watch: the watch last written to its restart record (write cache)"),
     # conquest_budget
@@ -243,6 +247,8 @@ REGISTRY = (
       "The conquest targets' budget's restart record (conquest_budget);"),
     S("_anti_magic_watch_record_path", "cli", LIFE,
       "The anti-magic watch's restart record (anti_magic_watch);"),
+    S("_life_summary_path", "cli", LIFE,
+      "The life's records (life_records): life-summary.json beside the decision log;"),
     S("_breeder_floor_record_path", "cli", LIFE,
       "The latch's restart record (breeder_floor_record);"),
     S("_character_calibration_path", "cli", LIFE,
@@ -2525,6 +2531,13 @@ RESTART = {
     "_conquest_ledger_record_path": Restart(PERSISTED, "cli",
                                             "configuration, not state: cli points it beside the "
                                             "decision log again at start"),
+    # life_records: the life's summary (a life has its own decision log directory); the last
+    # board's facts in it (the previous turn, wall time, pending use) start again in a new process.
+    "_life_summary": Restart(PERSISTED, "life_records",
+                             "life-summary.json and last-decisions.jsonl, reloaded at start"),
+    "_life_summary_path": Restart(PERSISTED, "cli",
+                                  "configuration, not state: cli points it beside the "
+                                  "decision log again at start"),
     # warning_cell_record.
     "_warning_refused_cells": Restart(PERSISTED, "warning_cell_record",
                                       "same dungeon floor, same or later game turn"),
