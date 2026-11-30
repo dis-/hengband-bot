@@ -86,7 +86,8 @@ from dataclasses import dataclass, field
 from typing import NamedTuple
 
 from hengbot import return_start
-from hengbot import destruction_use, line_of_fire, me_ranged_first, once_quest_recall, return_yield
+from hengbot import (destruction_use, line_of_fire, me_ranged_first, once_quest_recall, ranged_progress,
+                     return_yield)
 from hengbot.model import Position
 from hengbot.policy_constants import RANGED_MAX_DISTANCE, ExplorationPathOutcome
 
@@ -292,7 +293,10 @@ def _count(memory: Memory, summon: Summon, here: Position, in_fire: bool) -> Non
 def _awake_in_reach(policy, snapshot, wanted) -> list:
     """The awake hostiles ``wanted`` picks in ranged reach and not beside the player, nearest first.
     A plan's summoner the walk and the blows out-damage is walked to, not shot (owner 2026-11-26
-    「期待値の高い方（殴る）」, quest_summoner_light ``walks_to``)."""
+    「期待値の高い方（殴る）」, quest_summoner_light ``walks_to``).  A never-moving one the shots
+    cannot kill before it regenerates or the rounds run out is not shot (ranged_progress
+    ``finishable``): the ladder below answers it as a summoner that is not killed (n1-a life-546,
+    Angband 58F, 2026-11-30)."""
     from hengbot import quest_summoner_light
 
     here = snapshot.player.position
@@ -300,7 +304,8 @@ def _awake_in_reach(policy, snapshot, wanted) -> list:
         (monster for monster in snapshot.visible_monsters
          if monster.hostile and not monster.asleep and wanted(monster)
          and 2 <= here.distance_to(monster.position) <= RANGED_MAX_DISTANCE
-         and not quest_summoner_light.walks_to(policy, snapshot, monster)),
+         and not quest_summoner_light.walks_to(policy, snapshot, monster)
+         and ranged_progress.finishable(policy, snapshot, monster)),
         key=lambda monster: monster.distance)
 
 

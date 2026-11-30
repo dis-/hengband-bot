@@ -15,6 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from hengbot import ability_sources
+from hengbot import ranged_progress
 from hengbot import (
     attack_expectation, me_powers, quest25_battle_record, quest25_geometry as geo, quest25_plan,
     quest_exposure, quest_plan_base, quest_room_light, summon_response,
@@ -65,8 +66,8 @@ RESTOCK_RECALL_REASON = f"{REASON}:restock-recall"
 # distances the hit chance is weighed at -- are items of QUEST_25.jsonc
 # ``engagement_plan.revised_plan_values``, each quoting its owner decision there; ``_Ctx.values``
 # reads them (quest25_plan).
-# The game's lines that a shot found its mark (combat/shoot.cpp exec_shoot).
-_HIT_LINES = ("に命中した。", "が敵を捕捉した。", "finds a mark.")
+# The game's lines that a shot found its mark (combat/shoot.cpp exec_shoot): ranged_progress's.
+_HIT_LINES = ranged_progress.HIT_LINES
 _HIT_LINES_EN = (" hits ",)
 # The pain line of a monster a shot or a ball hurt (monster-pain-describer.cpp, every table):
 # deal_effect_damage_from_player and exec_shoot print it whenever the monster is within
