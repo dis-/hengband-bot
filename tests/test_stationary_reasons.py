@@ -45,7 +45,9 @@ OLD_STATIONARY_EXEMPT_REASONS = frozenset({
 # Exact (EXEMPT) rows added since ae4da7673c, each with its own bound: the short blindness wait
 # (status_cure.SHORT_BLIND_MAX_GAME_TURNS) and the (b)-1 waits of stationary_bounds (owner
 # 2026-11-23 「上限を付けて見張りから外す」).
-ADDED_EXEMPT_REASONS = frozenset({'blind:short-wait'}) | frozenset(
+# 'unseen:area-wait': the wait while a continuing unseen attack's area holds every way on
+# (unseen_area_seal, n1-c life-227, 2026-11-30).
+ADDED_EXEMPT_REASONS = frozenset({'blind:short-wait', 'unseen:area-wait'}) | frozenset(
     row.reason for row in stationary_bounds.BOUNDS)
 # HOLD rows added since: deep_fall_guard's recall wait, the income run's bounded wall search
 # (n1-a life-537, policy_fundraising ``_secret_wall_exit``).

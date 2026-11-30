@@ -15,7 +15,7 @@ from hengbot.item_reservation import (
 )
 from hengbot.town_work import town_work_decision
 from hengbot.town_pack_budget import explicit_pickup_cells_now, floor_step_fits, identify_staff_take_room, note_reserve_swap, permits
-from hengbot import t1_spell_range, town_blocked_carry, town_visit_plan
+from hengbot import t1_spell_range, town_blocked_carry, town_visit_plan, unseen_area_seal
 from hengbot import cross_rules, deep_admission, deep_climb, deep_fall_guard, dive_floor, escape_count, fallback_depth_floor, fled_floor_stairs, material_threat, walk_vetoes
 from hengbot import ladder_above_emergency, ladder_combat, ladder_descent, ladder_emergency, ladder_floor_avoidance, ladder_global_map, ladder_idle, ladder_light, ladder_objectives, ladder_opening, ladder_plan_above_survival, ladder_plan_approved_quest, ladder_pre_combat, ladder_rest, ladder_safe_now, ladder_summoner_shots, warning_cell_record
 from hengbot.dungeon_ladder import PASS
@@ -8257,6 +8257,11 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             # No town owner answered: the visit takes its declared end
             # instead of a least-visited wander (owner 2026-11-02).
             return town_end_key(self, snapshot)
+        # A continuing unseen attack's area that holds every way on is waited out, not paced
+        # nor dug out of: it lifts with its quiet window (unseen_area_seal, n1-c life-227).
+        area_wait = unseen_area_seal.key(self, snapshot)
+        if area_wait is not None:
+            return area_wait
         melt = sealed_pocket.key(self, snapshot)
         if melt is not None:
             return melt
