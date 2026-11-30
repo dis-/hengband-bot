@@ -1941,7 +1941,7 @@ class NavigationMixin:
             )
             for dy, dx in NEIGHBOR_OFFSETS:
                 neighbor = Position(position.y + dy, position.x + dx)
-                if neighbor in parent or neighbor in walk_veto:
+                if neighbor in parent:
                     continue
                 grid = snapshot.grids.get(neighbor)
                 walkable = neighbor in walkable_here
@@ -1958,7 +1958,13 @@ class NavigationMixin:
                 if self._in_unseen_attack_area(snapshot, neighbor) or neighbor in danger:
                     # Both areas lift (the attack ends, the window passes, the
                     # monster leaves or is killed): a route they cut writes no goal off.
+                    # Asked before the walk veto, which holds the unseen area too while the
+                    # player is outside it (``_unseen_attack_area_veto``): read there first, the
+                    # cut wrote one frontier off "no-route" a board (n1-c life-227, Castle 29F,
+                    # 2026-11-30: (27,20), (29,17), (26,21), (28,20), (27,21) past a tunnel's mouth).
                     unseen_veto = True
+                    continue
+                if neighbor in walk_veto:
                     continue
                 parent[neighbor] = position
                 queue.append(neighbor)

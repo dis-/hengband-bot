@@ -798,6 +798,11 @@ _stationary(EXEMPT, "FUNDRAISING_UPSTAIRS_DOOR_ATTEMPT_LIMIT per door (D19)",
 _stationary(EXEMPT, "MINING_STALL_LIMIT per target, MINING_SWEEP_HARD_LIMIT per floor (D31)",
             "fundraise:seek-treasure:open-door")
 _stationary(EXEMPT, "waiting at a choke for an unseen attacker", "unseen:choke-wait")
+# Waiting where a continuing unseen attack's area holds every way on from the player's side
+# (unseen_area_seal): the area lifts UNSEEN_LOOT_QUIET_TURNS after the last hit, a new hit re-arms
+# the unseen retreat, and a hostile in view goes to the ladders above (n1-c life-227, 2026-11-30).
+_stationary(EXEMPT, "UNSEEN_LOOT_QUIET_TURNS after the last unseen hit (unseen_area_seal)",
+            "unseen:area-wait")
 # Waiting out a short light/darkness blindness at high HP with nothing adjacent to strike (owner
 # 2026-11-10 G1 「隣の敵は殴り、いなければ治るまで待つ」, status_cure.short_blind_key).  Each onset ends
 # within status_cure.SHORT_BLIND_MAX_GAME_TURNS (3-7 ticks, effect-player-resist-hurt.cpp), and sight,

@@ -26900,5 +26900,16 @@
     "observer": "Existing Home inventory, sale, consumption and route effect observers.",
     "delegation": "Selected child owns admission and observed effects; no independent success.",
     "evidence": "Pure read: the pack admission of a store purchase (permits with purchase_reserve_use and leaf_reserve_use); refuses or admits a purchase the composer builds elsewhere; no command or independent progress."
+  },
+  "unseen_area_seal.py:key": {
+    "classification": "action",
+    "rows": [
+      "positioning"
+    ],
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "Existing positioning and retreat observations.",
+    "context": "Dungeon idle fallback only (_town_idle_key returns town_end_key in town first; seals refuses in town); never reached in town.",
+    "evidence": "dungeon-only: n1-c life-227 Castle 29F (2026-11-30), a continuing unseen attack's area (the half plane behind the last unseen hit, for UNSEEN_LOOT_QUIET_TURNS) covered the only way out of an Anaguma tunnel and the idle wander walked the pocket until the loop guard; while that area holds every way on to a frontier or known down stair the idle fallback waits ('5', unseen:area-wait) before its other answers; returns the key or None.",
+    "delegation": "No independent success; the wait ends with the quiet window, the unseen retreat or the ladders above."
   }
 }
