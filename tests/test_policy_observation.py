@@ -1236,7 +1236,10 @@ class GuardianBounceRoundTripBoundTest(unittest.TestCase):
         # progress leash judges the Angband dives only, as it did before, so
         # the conquest dive cannot complete NO_DEPTH_PROGRESS_DIVE_LIMIT and
         # demote the conquest (a shallow Forest landing would be available).
-        landings = {**self.SHALLOWER, self.ORC_CAVE: 15, self.FOREST: 12}
+        # Angband lands at 40, not the world's 50: the kit (ABILITIES) covers the bands to 49F, and
+        # since 2026-11-30 a dive whose next floor the depth gate refuses (51F's telepathy and
+        # *Destruction* means) is not counted (policy_observation ``_dive_next_floor_allowed``).
+        landings = {**self.SHALLOWER, DUNGEON_ANGBAND: 40, self.ORC_CAVE: 15, self.FOREST: 12}
         policy = self._policy(landings)
         self.assertEqual(NO_DEPTH_PROGRESS_DIVE_LIMIT, 5)
         self._town(policy, DUNGEON_ANGBAND, landings, angband_unlocked=True)

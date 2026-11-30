@@ -223,7 +223,10 @@ class AngbandAlternateTest(N1c214Dives):
                   _alternate_lease=alternate_lease.FIRST_LEASE, _alternate_dives=0)
         arrival = self.dive("d65")
         self.assertTrue(alternate_lease.diverts(self.policy, arrival))
-        self.assertEqual(self.policy._no_depth_progress_dives, 92)
+        # 91 as recorded: 50F's *Destruction* means is missing on every board of d65, so since
+        # 2026-11-30 the dive is not counted (policy_observation ``_dive_next_floor_allowed``; 92
+        # before).
+        self.assertEqual(self.policy._no_depth_progress_dives, 91)
         self.assertEqual((self.policy._alternate_dungeon, self.policy._alternate_dives),
                          (DUNGEON_ANGBAND, 1))
 

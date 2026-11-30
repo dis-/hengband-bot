@@ -86,6 +86,9 @@ REGISTRY = (
       "finished dives of the leased switch so far"),
     S("_alternate_lease", "alternate_lease", LIFE,
       "dives the over-extension switch lasts (alternate_lease)"),
+    S("_alternate_lease_gated", "alternate_lease", LIFE,
+      "alternate_lease: whether the depth gate may have made the leased switch (2026-11-30; "
+      "None: unknown, a lease made before; False: made by dives the gate let down)"),
     # anti_magic_watch
     S("_anti_magic_watch", "anti_magic_watch", LIFE,
       "anti_magic_watch: the anti-magic culprits the barrier message revealed, the worn set at the "
@@ -1598,6 +1601,9 @@ REGISTRY = (
       "Whether the current dive's return began on a blocked guardian floor (restored checkpoints read False through getattr: not counted)."),
     S("_dive_kept_loot", "policy_observation", LIFE,
       "the last judged dive's kept acquisitions (dive_haul)"),
+    S("_dive_next_floor_allowed", "policy_observation", VISIT,
+      "Whether the depth gate let the worn kit onto the floor below the dive's landing on a board "
+      "of the current dive (2026-11-30; restored checkpoints read True through getattr: counted)."),
     S("_dive_start_recall_depth", "policy_observation", VISIT,
       "policy_observation: dive start recall depth (no comment at its definition)"),
     S("_emergency_recall_sanctioned", "policy_observation", LIFE,
@@ -2485,6 +2491,12 @@ RESTART = {
     "_alternate_dive_floor": Restart(PERSISTED, "alternate_dungeon_record",
                                      "DIVE_FLOOR_FIELD; same or later game turn"),
     "_alternate_dungeon_record": Restart(MAY_BE_LOST, "alternate_dungeon_record", _CACHE),
+    # policy_observation (2026-11-30): a new process judges no dive it did not see start
+    # (``_dive_dungeon`` is lost with it); a restored checkpoint reads True (counted as before).
+    "_dive_next_floor_allowed": Restart(MAY_BE_LOST, "policy_observation",
+                                        "lost: no dive is judged before the next one starts"),
+    "_alternate_lease_gated": Restart(PERSISTED, "alternate_dungeon_record",
+                                      "GATED_FIELD; same or later game turn"),
     # conquest_budget: the life's budget (a life has its own decision log directory).
     "_conquest_ledger": Restart(PERSISTED, "conquest_budget", "same or later game turn"),
     "_conquest_ledger_record": Restart(MAY_BE_LOST, "conquest_budget", _CACHE),
