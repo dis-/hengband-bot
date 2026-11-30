@@ -378,6 +378,8 @@ def normalize_policy_state(restored, *, restart=False):
     restored.__dict__.setdefault("_floor_unjudged_escapes", 0)
     restored.__dict__.setdefault("_alternate_lease", 0)
     restored.__dict__.setdefault("_alternate_dives", 0)
+    # alternate_lease.GATED postdates them (2026-11-30): None, unknown, as an older record reads.
+    restored.__dict__.setdefault("_alternate_lease_gated", None)
     restored.__dict__.setdefault("_escape_cause_board", {})
     # The town end's mining cycle (town_end_mining) postdates version 5.
     restored.__dict__.setdefault("_town_end_mining_cycle", None)

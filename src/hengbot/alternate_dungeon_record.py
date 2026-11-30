@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from hengbot import alternate_lease
 from hengbot.model import DUNGEON_ANGBAND
 
 
@@ -43,12 +44,17 @@ LEASE_FIELDS = ("_alternate_lease", "_alternate_dives", "_overextend_ceiling")
 # The dive to the fallback floor's (dungeon, target depth) (dive_floor, owner 2026-11-15);
 # absent from older records.
 DIVE_FLOOR_FIELD = "_alternate_dive_floor"
+# Whether the depth gate may have made the leased switch (alternate_lease ``GATED``, 2026-11-30):
+# false, or absent from older records (None: unknown).
+GATED_FIELD = "_alternate_lease_gated"
 
 
 def _carried(policy) -> dict:
     carried = {name: getattr(policy, name, None) for name in FIELDS}
     dived = getattr(policy, DIVE_FLOOR_FIELD, None)
     carried[DIVE_FLOOR_FIELD] = None if not dived else [int(dived[0]), int(dived[1])]
+    gated = getattr(policy, GATED_FIELD, None)
+    carried[GATED_FIELD] = None if gated is None else bool(gated)
     return carried
 
 
@@ -70,6 +76,8 @@ def restore(policy, snapshot) -> None:
                     for name in FIELDS[2:]}
         dived = state.get(DIVE_FLOOR_FIELD)
         dived = None if not dived else (int(dived[0]), int(dived[1]))
+        gated = state.get(GATED_FIELD)
+        gated = None if gated is None else bool(gated)
     except (OSError, ValueError, KeyError, TypeError):
         return
     if snapshot.turn < turn:
@@ -83,9 +91,13 @@ def restore(policy, snapshot) -> None:
         return
     policy._alternate_dungeon = alternate
     policy._alternate_dungeon_reason = reason
+    # A lease written above the cap (the doubling before 2026-11-30) is read as the cap.
+    counters["_alternate_lease"] = (alternate_lease.length(counters["_alternate_lease"])
+                                    if counters["_alternate_lease"] > 0 else 0)
     for name, value in counters.items():
         setattr(policy, name, value)
     setattr(policy, DIVE_FLOOR_FIELD, dived)
+    setattr(policy, GATED_FIELD, gated)
     if alternate is not None:
         # The switch demoted the conquest latch when it was made.
         policy._conquest_committed = None

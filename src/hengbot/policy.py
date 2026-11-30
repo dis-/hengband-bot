@@ -1472,6 +1472,9 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         # Whether the current dive's return began on a blocked guardian floor
         # (restored checkpoints read False through getattr: not counted).
         self._dive_guardian_return = False
+        # Whether the depth gate let the worn kit onto the floor below the dive's landing on a
+        # board of the current dive (the no-depth-progress count, coordinator 2026-11-30).
+        self._dive_next_floor_allowed = True
         # Loot is useful, but it is not dungeon progression.  Keep a separate
         # leash for repeated Recall expeditions that never raise that dungeon's
         # saved landing depth; otherwise a few trivial pickups can keep the bot
@@ -1479,6 +1482,8 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         self._no_depth_progress_dives = 0
         self._alternate_lease = 0  # dives the over-extension switch lasts (alternate_lease)
         self._alternate_dives = 0  # finished dives of the leased switch so far
+        # Whether the depth gate may have made the leased switch (alternate_lease.GATED).
+        self._alternate_lease_gated: bool | None = False
         self._last_overextended_depth = 0  # recall depth we could not loot at
         self._alternate_dungeon: int | None = None  # switched-to level-fit dungeon
         # Display-only (spectator, #47): why _alternate_dungeon was switched to.
@@ -16378,7 +16383,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         # mandatory resistances the character lacks — confusion / poison / chaos /
         # nether etc. at depth are lethal without the resistance. Applies to the
         # in-dungeon stairs, at the floor this stair lands on.
-        if self._missing_required_abilities(snapshot, destination):
+        if self._descent_ability_refused(snapshot, destination):
             return False
         # _descent_is_blocked asked for the next floor; a shaft lands below it.
         if (destination > snapshot.dungeon_level + 1

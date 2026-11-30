@@ -24,6 +24,7 @@ from tempfile import TemporaryDirectory
 
 from hengbot import alternate_dungeon_record, alternate_lease, dive_floor, fallback_depth_floor
 from hengbot.model import DUNGEON_ANGBAND, DUNGEON_CHAMELEON_CAVE, parse_snapshot
+from hengbot.policy_constants import NO_DEPTH_PROGRESS_DIVE_LIMIT
 from tests.test_n1c_214_overextend_1115_recorded import N1c214Dives
 
 MOUNTAIN, CASTLE = dive_floor.DUNGEON_MOUNTAIN, dive_floor.DUNGEON_CASTLE
@@ -108,9 +109,16 @@ class DiveFloorTest(N1c214Dives):
         self.assertTrue(self.policy._is_descent_target(board, stair))
 
     def test_the_no_depth_progress_valve_dives_the_mountain_too(self):
-        # 16:50-16:52: five Angband dives without depth progress (the count from 0).
-        for name in ["d94", "d95", "d96", "d97", "d98"]:
-            arrival = self.dive(name)
+        # 16:50-16:52: five Angband 49F dives without depth progress (the count from 0).  50F's
+        # *Destruction* means is missing on their boards, so since 2026-11-30 none of them counts
+        # (policy_observation ``_dive_next_floor_allowed``: the stairs never took the character
+        # down; before, they made the count 5 and the switch).
+        for name in ["d94", "d95", "d96", "d97"]:
+            self.dive(name)
+        self.assertEqual(self.policy._no_depth_progress_dives, 0)
+        # DECLARED: the count at the limit, as five dives the depth gate let down would leave it.
+        self.policy._no_depth_progress_dives = NO_DEPTH_PROGRESS_DIVE_LIMIT
+        arrival = self.dive("d98")
         self.assertEqual(self.policy._target_empty_dives, 2)
         self.assert_dived_to_the_mountain(arrival, reason="no_depth_progress")
 

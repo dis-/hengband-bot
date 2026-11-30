@@ -496,6 +496,17 @@ class ObservationMixin:
                 # Set by _should_start_town_return when THIS dive's return
                 # starts on a guardian floor the kit cannot pass.
                 self._dive_guardian_return = False
+                self._dive_next_floor_allowed = False
+            # Coordinator 2026-11-30 (n1-b life-424, Angband 30F without resist_chaos): whether
+            # the stairs' depth gate let the worn kit onto the floor below the dive's landing on
+            # any board of the dive (``_descent_ability_refused``, the one answer the stairs read).
+            # Read on the dive's boards, not the town arrival's: a digger in the hands at the
+            # arrival (its first dive of 14:55-15:03) is no answer about the dive.
+            if (snapshot.floor_key[0] == self._dive_dungeon
+                    and not getattr(self, "_dive_next_floor_allowed", True)
+                    and not self._descent_ability_refused(
+                        snapshot, (self._dive_start_recall_depth or 0) + 1)):
+                self._dive_next_floor_allowed = True
             # Owner 2026-11-15: what entered the pack, judged at the dive's end by what is kept.
             dive_haul.board(self, snapshot)
             # The escape the previous decision took.  A Magic-Eater menu label (the absorbed
@@ -576,7 +587,11 @@ class ObservationMixin:
                 # The unsafe-recall fallback's Castle is explored in its band,
                 # not dived for depth (dive_floor, owner 2026-11-17); a dive
                 # landing at or below the Angband cap is at its ceiling too
-                # (angband_cap, owner 2026-11-19).
+                # (angband_cap, owner 2026-11-19).  Nor is a dive on whose every board the
+                # depth-requirement gate refused the next floor to the worn kit: the stairs' own
+                # answer (``_dive_next_floor_allowed``, coordinator 2026-11-30, n1-b life-424's
+                # Angband 30F without resist_chaos); the count is left as it is, neither raised
+                # nor reset.  A checkpoint from before reads True (counted as before).
                 can_descend_further = (
                     self._dive_dungeon != dive_floor.climb_dungeon(self)
                     and not angband_cap.capped_at(self._dive_dungeon, start_depth + 1, self)
@@ -586,6 +601,7 @@ class ObservationMixin:
                     and not self._guardian_floor_blocked(
                         snapshot, self._dive_dungeon, start_depth + 1
                     )
+                    and getattr(self, "_dive_next_floor_allowed", True)
                 )
                 if end_depth > start_depth:
                     self._no_depth_progress_dives = 0
@@ -1598,6 +1614,19 @@ class ObservationMixin:
             # supervisor 2026-11-27).
             missing.discard(speed_row[0])
         return frozenset(missing)
+
+    def _descent_ability_refused(self, snapshot: Snapshot, destination: int) -> bool:
+        """The depth-requirement gate refuses the floor ``destination`` to the worn kit.
+
+        The one answer to "may this character descend onto ``destination`` by its abilities":
+        the stairs' gate (``_is_descent_target``), the no-depth-progress count
+        (``can_descend_further`` in ``_observe``) and the lease's reason check
+        (``alternate_lease.settle``) read it.  Coordinator 2026-11-30: n1-b life-424 lacked
+        resist_chaos for Angband 31F, so the stairs refused 31F, but the count asked only the
+        dungeon's bottom, the cap and the guardian floor and counted its five Angband 30F dives as
+        dives that could have descended; the Orc cave 23F lease that followed took 16.4 of 18.1 h
+        at 25.8k exp/h (Angband 30F: 74.9k exp/h)."""
+        return bool(self._missing_required_abilities(snapshot, destination))
 
     def _refresh_warning_avoidance(
         self, snapshot: Snapshot, *, released_cells: set | None = None,

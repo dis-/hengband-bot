@@ -15,8 +15,22 @@ recall is open, held as the target (reason ``deepest_destination``, no lease of 
 the next switch or conquest.  A conquest target whose landing may be taken keeps its priority.
 
 - A switch from the original destination starts a lease of 5 dives, the next one after a lease
-  ended 10, then 20 (doubling); a step down from one leased alternate to another keeps the
-  lease and counts again from 0.  A new conquest forgets the lease (the switch ends anyway).
+  ended 10, then 20, and every later one 20 (``LEASE_CAP``); a step down from one leased
+  alternate to another keeps the lease and counts again from 0.  A new conquest forgets the
+  lease (the switch ends anyway).
+- Coordinator 2026-11-30: the owner's C3 names 5, 10 and 20 and nothing after them; the doubling
+  went on to 40 and 80 (40 dives are about 11-12 h, 80 about 22-25 h).  n1-b life-424 spent 16.4
+  of 18.1 h of 2026-11-30 on a lease of 40 at the Orc cave 23F (25.8k exp/h; its Angband 30F
+  hours gave 74.9k exp/h).  A lease read above the cap (a record written before, the live 40) is
+  read as the cap (``length``); the dives already counted stay counted.
+- Coordinator 2026-11-30: a ``no_depth_progress`` lease made before the no-depth-progress count
+  stopped counting the dives the depth gate held (``GATED`` None: a record or checkpoint from
+  before) may have been made by that gate alone (n1-b life-424, Angband 30F without resist_chaos).
+  On a town board, once the worn kit meets the floor below its blocked landing
+  (``_descent_ability_refused``, the stairs' own answer), its reason is gone and it ends (``end``)
+  before its dives are done.  A lease made since (``GATED`` False) was made by dives the gate let
+  down, so no ability was its reason and it runs its dives.  The ``over_extended_dives`` lease is
+  not checked this way.
 - Only finished normal dives of the alternate count (``dive_ended``).
 - The lease and its dives are carried across restarts by ``alternate_dungeon_record``.
 
@@ -41,8 +55,16 @@ from hengbot import angband_hold, dive_floor, fallback_depth_floor, random_quest
 from hengbot.dungeon_knowledge import exploration_destination_allowed
 from hengbot.model import DUNGEON_ANGBAND, DUNGEON_CHAMELEON_CAVE, DUNGEON_YEEK_CAVE
 
-LEASED_REASONS = frozenset({"over_extended_dives", "no_depth_progress"})
+NO_DEPTH_PROGRESS_REASON = "no_depth_progress"
+LEASED_REASONS = frozenset({"over_extended_dives", NO_DEPTH_PROGRESS_REASON})
 FIRST_LEASE = 5
+# Owner 2026-11-11 C3 (verbatim): 「切り替え先に5回潜ったら、一度本来の行き先へ戻す。そこでまた厳しけ
+# れば、次は10回、その次は20回と切り替えの期間を延ばす。」 -- 20 is the longest lease the owner named;
+# the doubling past it (40, 80, ...) was the implementation's (coordinator 2026-11-30).
+LEASE_CAP = 20
+# Whether the depth gate may have made the leased switch (None: unknown, a lease made before
+# 2026-11-30; False: made by dives the gate let down, policy_observation ``_dive_next_floor_allowed``).
+GATED = "_alternate_lease_gated"
 DEEPEST_REASON = "deepest_destination"
 
 
@@ -66,15 +88,22 @@ def diverts(policy, snapshot) -> bool:
         alternate == DUNGEON_ANGBAND and snapshot.angband_recall_unlocked and not _leased(policy))
 
 
+def length(lease) -> int:
+    """The dives a lease of ``lease`` lasts: ``FIRST_LEASE`` when none is set, never above
+    ``LEASE_CAP`` (a lease written before the cap, as the live 40, is read as 20)."""
+    return min(int(lease or 0) or FIRST_LEASE, LEASE_CAP)
+
+
 def switched(policy, previous_alternate, previous_reason) -> None:
     """The valve just set a leased alternate: its lease and a fresh dive count."""
     lease = getattr(policy, "_alternate_lease", 0) or 0
     if previous_alternate is not None and previous_reason in LEASED_REASONS:
-        lease = lease or FIRST_LEASE       # a step down keeps the running lease
+        lease = length(lease)       # a step down keeps the running lease
     else:
-        lease = FIRST_LEASE if lease <= 0 else lease * 2
+        lease = FIRST_LEASE if lease <= 0 else length(lease * 2)
     policy._alternate_lease = lease
     policy._alternate_dives = 0
+    setattr(policy, GATED, False)
 
 
 def dive_ended(policy, dungeon_id, normal_dive: bool) -> None:
@@ -85,6 +114,7 @@ def dive_ended(policy, dungeon_id, normal_dive: bool) -> None:
 def forget(policy) -> None:
     policy._alternate_lease = 0
     policy._alternate_dives = 0
+    setattr(policy, GATED, False)
 
 
 def deepest_destination(policy, snapshot) -> int | None:
@@ -163,15 +193,32 @@ def challenge(policy, snapshot) -> bool:
 
 
 def settle(policy, snapshot) -> bool:
-    """On a town board: end a lease whose dives are done.  True when it ended."""
+    """On a town board: end a lease whose dives are done, or a ``no_depth_progress`` lease whose
+    reason the worn kit now answers (``reason_answered``).  True when it ended."""
     if not snapshot.in_town or not _leased(policy):
         return False
-    lease = getattr(policy, "_alternate_lease", 0) or FIRST_LEASE
+    lease = length(getattr(policy, "_alternate_lease", 0))
     policy._alternate_lease = lease
-    if getattr(policy, "_alternate_dives", 0) < lease:
+    if getattr(policy, "_alternate_dives", 0) < lease and not reason_answered(policy, snapshot):
         return False
     end(policy, snapshot)
     return True
+
+
+def reason_answered(policy, snapshot) -> bool:
+    """A ``no_depth_progress`` lease the depth gate may have made (``GATED`` None) whose blocked
+    landing's next floor (``_last_overextended_depth`` + 1: the original destination's recall depth
+    + 1) the worn kit may enter now (coordinator 2026-11-30).
+
+    This narrows the owner's 2026-11-18 「潜りすぎの期限の間は鉄獄に挑まない」 for this one reason only
+    (the owner's 2026-11-26 permission to change earlier in-game instructions); the
+    ``over_extended_dives`` lease runs its dives."""
+    if getattr(policy, "_alternate_dungeon_reason", None) != NO_DEPTH_PROGRESS_REASON:
+        return False
+    if getattr(policy, GATED, None) is not None:
+        return False  # made by dives the gate let down: no ability was its reason
+    blocked = getattr(policy, "_last_overextended_depth", 0) or 0
+    return blocked > 0 and not policy._descent_ability_refused(snapshot, blocked + 1)
 
 
 def end(policy, snapshot) -> None:
@@ -181,6 +228,7 @@ def end(policy, snapshot) -> None:
     policy._alternate_dungeon = None
     policy._alternate_dungeon_reason = None
     policy._alternate_dives = 0
+    setattr(policy, GATED, False)
     policy._target_empty_dives = 0
     policy._guardian_bounce_dives = 0
     policy._no_depth_progress_dives = 0
