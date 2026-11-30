@@ -29,6 +29,11 @@ capabilities those rules already have (``casts_realm_spells``, realm_spells).
   (racial/racial-switcher.cpp:208 cmd_limit_cast).  The study ``G`` (:372-383), the race powers,
   scrolls and devices are not (equipment_rules ``search_banned_flags``, item_fate
   ``anti-magic``, realm_spells ``anti_magic_worn``).
+* ``keeps_device_staves``: the classes that use a staff as the carried item (coordinator
+  2026-12-01, owner 「破壊の杖を守るような動きを入れる」): every class but the Magic-Eater, which
+  absorbs it (its own rules: me_device_policy, the capped staff destroyed by home_fate), and the
+  Berserker, which cannot use a device (destruction_means ``device_success`` 0).  Its Staff of
+  *Destruction* is never sold, destroyed or dropped (never_dispose ``kept_staff``).
 * ``class_row``: a strategy's ``*_by_class`` row for the class, the Warrior's row for a
   class played as the Warrior when the file names no row of its own (strategy/quests).
 """
@@ -67,6 +72,11 @@ def refused_by_anti_magic(class_id: Any) -> bool:
     """A worn NO_MAGIC refuses this class's ``m`` as the bot plays it (a realm caster's spells,
     the Magic-Eater's absorbed powers)."""
     return casts_realm_spells(class_id) or class_id == PLAYER_CLASS_MAGIC_EATER
+
+
+def keeps_device_staves(class_id: Any) -> bool:
+    """The class uses a staff as the carried item (not absorbed, not unusable)."""
+    return class_id not in (PLAYER_CLASS_MAGIC_EATER, PLAYER_CLASS_BERSERKER)
 
 
 def class_row(rows: Mapping[str, Any] | None, class_id: Any, default: Any = None) -> Any:

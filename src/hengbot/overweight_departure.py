@@ -377,6 +377,7 @@ def shed_candidates(policy: Any, snapshot: Any, chosen: list, *, extra: int = 0)
     """
     from hengbot import realm_spell_book, store_settlement
     from hengbot.baseitem_knowledge import item_base_cost
+    from hengbot.never_dispose import disposal_refused
     from hengbot.model import (STORE_ALCHEMIST, STORE_ARMOURY, STORE_BLACK, STORE_GENERAL,
                                STORE_MAGIC, STORE_TEMPLE, STORE_WEAPON)
     from hengbot.store_sale import known_sale_value
@@ -389,6 +390,10 @@ def shed_candidates(policy: Any, snapshot: Any, chosen: list, *, extra: int = 0)
     rows = []
     for item in snapshot.inventory:
         if item.slot in taken or item.weight <= 0 or item.count <= 0 or item.is_artifact:
+            continue
+        if disposal_refused(snapshot, item):
+            # The reservation refuses its sale and destroy (never_dispose; owner 2026-12-01
+            # 「破壊の杖を守るような動き」): a shed row for it would be composed and refused.
             continue
         value = max(0, known_sale_value(item, item_base_cost(item, policy._baseitem_costs)) or 0)
         spare = item.count - realm_spell_book.retained_count(policy, snapshot, item)

@@ -526,6 +526,11 @@ _rows(NOT_ESCAPE, ("blind_strike", "policy_combat", "policy_quest", "speed_dose"
 _rows(NOT_ESCAPE, ("heroism_potion", "combat_answer"),
       "owner 2026-11-11 「恐怖になった時と強敵の前」 (a drink, neither an escape nor an attack)",
       "heroism:afraid", "heroism:fear-caster")
+# Owner 2026-12-01 「破壊の杖を守るような動き」: the opposition drunk so the carried Staff of
+# *Destruction* is not rolled by fire or acid (destruction_staff_guard).  A drink.
+_rows(NOT_ESCAPE, "destruction_staff_guard",
+      "owner 2026-12-01 「破壊の杖を守るような動き」 (a drink, neither an escape nor an attack)",
+      "staff-guard:oppose")
 # The word rule's oddities, kept so that no decision changes (registry report): no attack is
 # sent, but a word of the old list is in the reason ("shot" in oneshot, "melee", "kill", "fire").
 _RULE_WORDS = "word rule: no attack is sent, the old word guess read one (kept; registry report)"

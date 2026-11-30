@@ -27165,5 +27165,38 @@
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "destruction_staff_guard.py:oppose_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "context": "Dungeon-only: ladder_floor_avoidance asks destruction_staff_guard only when not in town; applies also refuses town, stores, the arena, the surface and an approved quest plan's floor.",
+    "evidence": "Owner 2026-12-01 「破壊の杖を守るような動き」: while a charged Staff of *Destruction* is carried and fire or acid can reach the player, the opposition drink (reason staff-guard:oppose); None otherwise."
+  },
+  "destruction_staff_guard.py:_drink": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "context": "Dungeon-only: ladder_floor_avoidance asks destruction_staff_guard only when not in town; applies also refuses town, stores, the arena, the surface and an approved quest plan's floor.",
+    "evidence": "Selects the carried Resist Heat or Resistance potion that oppose_key quaffs; read only by oppose_key."
+  },
+  "destruction_staff_guard.py:threatened": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "context": "Dungeon-only: ladder_floor_avoidance asks destruction_staff_guard only when not in town; applies also refuses town, stores, the arena, the surface and an approved quest plan's floor.",
+    "evidence": "Pure reading: the fire/acid elements a shown awake hostile or an unseen caster's line brings this board; read only by oppose_key."
   }
 }

@@ -129,7 +129,9 @@ LADDER = (
         # room lit before the summons rules answer the unseen cast (quest_summoner_light).
         *D("quest_summoner_light.light_key", exempt=ANSWERS_DANGER),
         *D("summon_response.key", "destruction_use.sight_trigger_key", "resist_potion.ladder_key",
-           "oneshot_breath.key", exempt=ANSWERS_DANGER),
+           exempt=ANSWERS_DANGER),
+        # Owner 2026-12-01 「破壊の杖を守るような動き」: below the 11-05 drink and the tiers' leave.
+        *D("destruction_staff_guard.oppose_key", "oneshot_breath.key", exempt=ANSWERS_DANGER),
         *D("immobile_ranged_kill.key", exempt=NOT_DECIDED),
         *E("_immobile_summoner_key", exempt=NOT_DECIDED),
         *D("immobile_threat_memory.step_out_key", exempt=NOT_DECIDED),

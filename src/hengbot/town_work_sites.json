@@ -2793,6 +2793,34 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "destruction_staff_guard.py:_drink": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "destruction_staff_guard.py:exposed": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "destruction_staff_guard.py:oppose_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "destruction_staff_guard.py:threatened": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "destruction_use.py:_absorbed_key": {
     "classification": "data",
     "rows": [
