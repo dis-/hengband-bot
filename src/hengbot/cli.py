@@ -53,6 +53,7 @@ from hengbot import amberite_curse, anti_magic_watch, approach_answer, conquest_
 from hengbot import recall_wait_reach
 from hengbot import stationary_bounds
 from hengbot import tunnel_feasibility
+from hengbot import ranged_progress
 from hengbot import strategy_profile
 from hengbot import plan_generic_gate
 from hengbot.loop_detection import LOOP_MAX_DISTINCT, LOOP_WINDOW
@@ -935,6 +936,14 @@ def _cell_loop_guard_applies(
         # life-411 (Angband 99F, 2026-11-21 13:18) melted twelve walls from (11,169) and
         # twelve from (4,192), each use a wall, and the window stopped it as confined.  A use
         # that melts nothing names no wall and still counts.
+        return False
+    if (previous_position == snapshot.player.position and reasons.strikes(reason)
+            and ranged_progress.shot_landed(snapshot)):
+        # The attack goes on from this cell and the board reports that the previous shot hit
+        # (ranged_progress ``shot_landed``): the target lost HP and a round was spent, no loop.
+        # n1-a life-546 (Angband 58F, 2026-11-30 23:32): 37 bolts at a never-moving unique, the
+        # health bar from 10 stars to 2, stopped as confined.  A volley that hits nothing (bolts
+        # on glass, n1-c life-216 2026-11-18) names no hit and still counts.
         return False
     return (
         not snapshot.in_town

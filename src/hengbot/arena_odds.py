@@ -54,7 +54,7 @@ import re
 import numpy as np
 
 from hengbot import ability_sources
-from hengbot import arena_fight_chain, attack_expectation, me_capability, me_device_attacks, resist_alternatives
+from hengbot import arena_fight_chain, attack_expectation, me_capability, me_device_attacks, ranged_progress, resist_alternatives
 from hengbot.magic_eater_devices import PLAYER_CLASS_MAGIC_EATER
 from hengbot.model import SV_STAFF_SPEED, MonsterState, Position
 from hengbot.monrace_knowledge import SUMMON_ABILITIES
@@ -74,8 +74,6 @@ KILL_TIME_SIGMAS = 3
 APPROACH_ACTIONS = 4  # generate_challenge_arena: the opponent stands 5 cells away
 LONGEST_FIGHT_ACTIONS = 400  # beyond it regeneration and charges decide: not modelled
 LAUNCHER_HIT_MARGIN = 0.75  # the shot's hit chance is not on the board
-# regen_monster: maxhp / 100 every 10 player turns at normal speed, doubled with REGENERATE.
-REGEN_PER_ACTION = 0.001
 # Owner 2026-11-05: 「成功率80%を超えている」, the displayed row (me_capability): the owner's
 # one rate (policy_constants.RELIABLE_MIN_SUCCESS_PERCENT), passed only above it (「超えている」).
 HEALING_MIN_SUCCESS = RELIABLE_MIN_SUCCESS_PERCENT
@@ -280,7 +278,8 @@ def judge(policy, snapshot, race_id: int) -> Odds:
         return Odds(None, refused, **shown)
     arena_race, selection = _selection(knowledge)
     ratio = speed_energy(knowledge.speed) / max(1, speed_energy(snapshot.player.speed))
-    regen = knowledge.max_hp * REGEN_PER_ACTION * (2 if "REGENERATE" in knowledge.flags else 1)
+    # One player action at normal speed is 10 game turns (ranged_progress: regenerate_monsters).
+    regen = ranged_progress.regeneration_per_10_game_turns(knowledge.max_hp, knowledge.flags)
     # The player's unseen blow hits at half the chance, and melee blinded strikes only a
     # remembered cell: the whole fight is counted at the blind margin when it can happen.
     margin = DAMAGE_MARGIN * (BLIND_MARGIN if open_to_blindness(snapshot, knowledge) else 1.0)

@@ -13702,6 +13702,28 @@
     "delegation": "row-specific selected operation; shared child rows remain shadow",
     "evidence": "A step, shot, blow, potion or scroll of a KILL_ALL room sweep; no independent progress."
   },
+  "ranged_progress.py:finishable": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Dungeon-only: policy._choose_key asks summon_response.key only when not in town.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success",
+    "evidence": "Data/selector result; no independent command or effect credit: whether the carried rounds or an attack device can kill a never-moving target before it regenerates."
+  },
+  "ranged_progress.py:_launcher_kills": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Dungeon-only: policy._choose_key asks summon_response.key only when not in town.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success",
+    "evidence": "Data/selector result; no independent command or effect credit: whether the worn launcher's rounds out-damage a never-moving target's HP and its regeneration while they are fired."
+  },
   "summon_response.py:_awake_in_reach": {
     "classification": "data",
     "rows": [

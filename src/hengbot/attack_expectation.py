@@ -545,6 +545,15 @@ def shot_landing(launcher, ammo, per_turn: float) -> float:
     return float(shown.group(1)) if shown else per_turn
 
 
+def shots_per_action(launcher, ammo) -> float:
+    """The shots ``ammo`` fires per player action (100 energy): the name's per-turn figure over its
+    per-shot one (flavor-describer.cpp: per turn = per shot x num_fire x 100 / bow energy), else
+    one shot (``_shot_per_turn`` takes the bow's energy as that one shot's)."""
+    per_turn = _shot_per_turn(launcher, ammo)
+    per_shot = shot_landing(launcher, ammo, per_turn)
+    return per_turn / per_shot if per_shot > 0 else 1.0
+
+
 def _proficiency_term(launcher) -> int:
     """shoot.cpp:500-507's ``weapon_exp`` term (C division truncates toward zero)."""
     if launcher.weapon_proficiency_rank is None:

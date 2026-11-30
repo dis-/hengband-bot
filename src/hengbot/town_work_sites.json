@@ -18336,6 +18336,27 @@
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "ranged_progress.py:_launcher_kills": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "ranged_progress.py:finishable": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "ranged_progress.py:regeneration_per_10_game_turns": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "realm_spell_book.py:_home_count": {
     "classification": "data",
     "rows": [
