@@ -31,6 +31,7 @@ _ENGAGEMENT_FIELDS = (
     "_breeder_engagement_race",
     "_breeder_engagement_killed",
     "_breeder_attack_sent",
+    "_breeder_engagement_kills",
 )
 
 
@@ -57,10 +58,10 @@ def _restore(policy, snapshot, path) -> None:
         latched = bool(carried["breakthrough"])
         engagement = carried["engagement"]
         if engagement is not None:
-            # A record written before the race field counts every breeder.
-            count, start_turn, actions, last_turn, race, killed, sent = (
+            # A record written before the race (or the kills) field counts every breeder.
+            count, start_turn, actions, last_turn, race, killed, sent, kills = (
                 None if value is None else int(value)
-                for value in (*engagement, None, None)[:len(_ENGAGEMENT_FIELDS)]
+                for value in (*engagement, *(None,) * len(_ENGAGEMENT_FIELDS))[:len(_ENGAGEMENT_FIELDS)]
             )
             actions = actions or 0
     except (OSError, ValueError, KeyError, TypeError):
@@ -79,6 +80,7 @@ def _restore(policy, snapshot, path) -> None:
         policy._breeder_engagement_race = race
         policy._breeder_engagement_killed = bool(killed)
         policy._breeder_attack_sent = bool(sent)
+        policy._breeder_engagement_kills = kills or 0
 
 
 def carry(policy, snapshot, first_board: bool) -> None:

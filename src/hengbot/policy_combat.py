@@ -1078,7 +1078,7 @@ class CombatMixin:
                 monster.hostile
                 and not (ignoring_immobile_breeders and monster.can_multiply)
                 and not (
-                    self._breeder_breakthrough_floor == snapshot.floor_key
+                    breeder_stalemate.unfinishable(self, snapshot)
                     and self._is_weak_breeder(snapshot, monster)
                     # A floor being abandoned offers no walk past them: until
                     # the leave happens its quest logic still fights them.
@@ -1626,7 +1626,7 @@ class CombatMixin:
             monster
             for monster in self._sighted_or_detected_hostiles(snapshot)
             if not (
-                self._breeder_breakthrough_floor == snapshot.floor_key
+                breeder_stalemate.unfinishable(self, snapshot)
                 and self._is_weak_breeder(snapshot, monster)
             )
         ]
@@ -2098,7 +2098,7 @@ class CombatMixin:
         breeder_floor_record.record(self, snapshot)
         breeders = (
             perceived_breeders
-            if self._breeder_breakthrough_floor != snapshot.floor_key
+            if not breeder_stalemate.unfinishable(self, snapshot)
             else []
         )
         productive_choke = self._productive_choke_hold(snapshot)
@@ -4671,7 +4671,7 @@ class CombatMixin:
         loop guard stopped it (Forest 20F, 2026-08-03 16:16), so once the
         latch names this floor the breakthrough owns the decision.
         """
-        if self._breeder_breakthrough_floor != snapshot.floor_key:
+        if not breeder_stalemate.unfinishable(self, snapshot):
             return None
         # Owner 2026-11-02: the floor's quest type decides between leaving
         # (kill-all) and pursuing the target clear of the swarm (breeder_quest).

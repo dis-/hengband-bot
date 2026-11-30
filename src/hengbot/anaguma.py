@@ -64,6 +64,14 @@ count as floor) divided by its moves per player move (core/speed-table.cpp extra
 ``speed_energy``); the dig time is the walk plus, per cell, one step and 1/p uses (p the device
 success, attack_expectation.device_use_success, item level 10, BaseitemDefinitions id 273).
 
+A floor whose breeder fight cannot be finished (``breeder_stalemate.unfinishable``, the breakthrough
+latch) gets no pocket, and a plan held there is released: the breakthrough's exits below (Recall,
+the up stairs) own the floor.  The pocket's hold renews its contact on any monster on the mouth, so
+a breeder stream kept a pocket for another pack held for good: n1-c life-227 (dungeon 12 29F,
+2026-11-30 12:20-12:55) held a pocket dug for small aqua illusions (race 1151) and killed
+グレムリン (race 153, MULTIPLY) on its mouth about 3300 times, 35 minutes after the window had
+latched the floor (turn 2973294), until the floor-dwell guard stopped the bot.
+
 The existing escape criteria release the plan (``_should_flee``).  On the pocket a walk out is
 never the escape: *Destruction* (destruction_use) and then the escape scroll; with neither the
 plan ends and the ladder below answers.
@@ -75,7 +83,8 @@ from collections import deque
 from dataclasses import dataclass, field
 
 from hengbot import (
-    anaguma_geometry as geo, area_mapping, attack_expectation, breeder_area_attack, combat_answer,
+    anaguma_geometry as geo, area_mapping, attack_expectation, breeder_area_attack, breeder_stalemate,
+    combat_answer,
     destruction_use, me_absorbed_substitutes, me_capability, me_device_attacks, sealed_pocket,
 )
 from hengbot.item_reservation import reserved_item_command
@@ -160,6 +169,7 @@ def plan(policy) -> Plan | None:
 
 STAYED_OUT = "pack-stays-out"
 RUNNERS = "runners"
+BREEDER_UNFINISHABLE = "breeder-unfinishable"
 
 
 def _release(policy, why: str) -> None:
@@ -859,6 +869,11 @@ def _decide(policy, snapshot: Snapshot, hostiles) -> str | None:
     if policy._escape_state.owner is not None:
         if current is not None:
             _release(policy, "escape-owner")
+        return None
+    if breeder_stalemate.unfinishable(policy, snapshot):
+        if current is not None:
+            _release(policy, BREEDER_UNFINISHABLE)
+        policy._anaguma_veto = BREEDER_UNFINISHABLE
         return None
     if _latched(policy, "wall-passer", snapshot.floor_key, wall_passer(policy, snapshot), snapshot.turn):
         if current is not None:

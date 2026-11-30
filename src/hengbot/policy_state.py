@@ -337,6 +337,7 @@ def normalize_policy_state(restored, *, restart=False):
     restored.__dict__.setdefault("_breeder_engagement_last_turn", None)
     restored.__dict__.setdefault("_breeder_engagement_race", None)
     restored.__dict__.setdefault("_breeder_engagement_killed", False)
+    restored.__dict__.setdefault("_breeder_engagement_kills", 0)
     restored.__dict__.setdefault("_breeder_attack_sent", False)
     restored.__dict__.setdefault("_breeder_last_board", None)
     # The threat tiers' decided side (owner 2026-11-08 「境に余裕を持たせる」, threat_tiers.decided):
