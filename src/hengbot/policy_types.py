@@ -471,6 +471,11 @@ class TownVisitLedger:
     # holds until the purse grows or the shelf can have turned over, not on a message.
     observed_without_operation: dict[int, tuple[object, int]] = field(default_factory=dict)
     observed_settled: dict[int, tuple[int, int]] = field(default_factory=dict)
+    # The shops a page left without an operation settled for one purpose ((store, purpose) ->
+    # ((gold, pack), turn, reason)), and the wares settled for one purpose at every shop
+    # ((purpose, sale identity) -> reason): store_settlement, the one writer and reader.
+    settled_purposes: dict[tuple[int, str], tuple[tuple, int, str]] = field(default_factory=dict)
+    settled_items: dict[tuple[str, tuple], str] = field(default_factory=dict)
     # Whether the previous board was an open Home page: the next Home page after another board is
     # an entry, counted in ``observed_without_operation`` at its (gold, pack, Home listing)
     # (policy_shop ``_note_home_entry``).
@@ -495,6 +500,8 @@ class TownVisitLedger:
         self.__dict__.setdefault("allowance_passes", Counter())
         self.__dict__.setdefault("observed_without_operation", {})
         self.__dict__.setdefault("observed_settled", {})
+        self.__dict__.setdefault("settled_purposes", {})
+        self.__dict__.setdefault("settled_items", {})
         self.__dict__.setdefault("home_page_open", False)
 
 

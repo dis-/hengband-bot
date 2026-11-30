@@ -5,7 +5,7 @@ from hengbot.town_pack_budget import identify_staff_take_room, incoming_slots, p
 from hengbot.item_identity import display_signature, sale_identity, sale_identity_of_signature
 from hengbot.item_identity import same_memory
 from hengbot import angband_finale, food_supply
-from hengbot import home_take_admission, sale_progress
+from hengbot import home_take_admission, sale_progress, store_settlement
 from hengbot.shop_purchase_dispatch import next_purchase_key
 from hengbot.equipment_route_handoff import equipment_route_key, refuses_route
 from hengbot.town_pack_headroom import acquisition_waits
@@ -4731,10 +4731,15 @@ class ShopMixin(InStoreMixin):
             return LEAVE_STORE_KEY
         item = current
         if not item_available(self, snapshot, item, "shop-sell", "sell"):
+            # The ware's refusal at every shop this visit (store_settlement, class C6).
+            store_settlement.settle_item(self, store_settlement.SELL,
+                                         self._sale_item_identity(item), "sale-item-refused")
             self.last_reason = rejected_reason
             self._offer_store_sale_leave(snapshot)
             return LEAVE_STORE_KEY
         if self._sale_retains_digging_tool(snapshot, item):
+            store_settlement.settle_item(self, store_settlement.SELL,
+                                         self._sale_item_identity(item), "sale-retains-digging-tool")
             self._batch_sell_pending = None
             self.last_reason = "shop:retain-standing-digging-tool"
             self._offer_store_sale_leave(snapshot)
@@ -6384,6 +6389,10 @@ class ShopMixin(InStoreMixin):
             # life-424 2026-11-29 21:14-21:22, the Temple and the Alchemist 547 rounds).  The
             # Home too (``_note_home_entry``).
             reason = "observed-without-operation"
+        elif store_settlement.settled(self, snapshot, store_type, store_settlement.purpose_of(requester)):
+            # A page left without an operation for this purpose at this gold and pack, the
+            # town plan's stop too (class C6, n1-a life-546 2026-12-01: the Weaponsmith).
+            reason = f"settled-for-{store_settlement.purpose_of(requester)}"
         elif store_type == STORE_HOME or router_plan_stop:
             return False
         elif store_type in self._town_visit_ledger.nonhome_attempted_without_effect:

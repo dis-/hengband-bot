@@ -36,7 +36,7 @@ from hengbot.policy_constants import (
 from hengbot.departure_readiness import readiness_table
 from hengbot.item_identity import sale_identity_of_signature
 from hengbot.departure_rescues import rescue_key
-from hengbot import sale_progress
+from hengbot import sale_progress, store_settlement
 from hengbot.home_visit import HomeVisitKind
 from hengbot.town_pack_budget import permits
 from hengbot.quest_entry_requirements import allows_overweight_travel
@@ -1648,6 +1648,12 @@ def _commit_store_sale(policy: Any, board: Any, terminal: TerminalRef,
                         admission: Admission) -> str:
     item = store_sale_target(policy, board)
     material = gather_store_sale(policy, board)
+    if material.target_present and (not material.available or material.retained):
+        # The refusal is the ware's (reserved or retained), not this shop's: no shop buys it
+        # this visit (store_settlement, class C6; n1-a life-546 2026-12-01 00:53, 6 of 69
+        # crossbow bolts the full Home's parked deposit owns, six rounds at the Weaponsmith).
+        store_settlement.settle_item(policy, store_settlement.SELL,
+                                     policy._sale_item_identity(item), "sale-item-refused")
     if not material.target_present:
         sale_progress.end(policy, stuck=True)
     elif material.available and material.retained:
