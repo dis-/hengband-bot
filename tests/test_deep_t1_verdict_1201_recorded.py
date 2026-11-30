@@ -10,8 +10,10 @@ the recorded tests' own replays (their fixtures and declared constructions):
 * n1-c life-224 95F (tests/test_n1c_224_loot_danger_1128_recorded, ``held_sleeper=False``): live
   began fetching the items out of the circle on 9050827 ('destruction-loot:fetch' '1') and walked
   them for 37 decisions while the unseen 巨大戦艦『グレート・シング』 (vision 14, approached to 13: its
-  sleep no longer assumed) woke; on 9050827 the verdict is ``DESTROY`` and no fetch is answered
-  (destruction_use ``loot_then_use`` asks ``loot_first``).
+  sleep no longer assumed) woke; on 9050827 no fetch is answered (destruction_use
+  ``loot_then_use`` asks ``loot_first``).  Over 9050725-9050878 the verdict switched between
+  the walk away and the walk toward 5 times on boards with the same T1s; the floor visit's
+  commitment (``_committed``) holds the leave there.
 * n1-b life-423 90F (tests/test_n1b_423_echizen_death_1129_recorded): せっかくだから『コンバット越前』
   sensed awake 16 off on 8970685 (each rocket 250, two actions 500 < HP 757 off the 即死 board):
   ``LEAVE`` (no use cell is walked to through its range); the death board (8970693) is
@@ -35,6 +37,9 @@ from tests import test_n1c_226_death_1130_recorded as death_226
 
 FETCH_BOARD_224 = 9050827
 LEAVE_BOARD_423 = 8970685
+# n1-c life-224's boards where the verdict alternated before the commitment (9050725-9050878).
+ALTERNATION_START, ALTERNATION_END = 9050725, 9050878
+REPLAY_TO = 9050886  # the first board decided after the range
 LOOT_PREFIX = destruction_loot.FETCH_REASON.split(":")[0] + ":"
 
 
@@ -99,7 +104,9 @@ class DeepT1VerdictRecordedTest(unittest.TestCase):
     def test_224_no_fetch_before_the_use(self):
         helper, policy, raw = self.fetch_224()
         board, key, reason = _quiet(lambda: helper.decide(policy, raw))
-        self.assertEqual(deep_t1_verdict.report(policy, board)["kind"], deep_t1_verdict.DESTROY)
+        # The floor visit's committed leave (from 9050725) or the use: no fetch either way.
+        self.assertIn(deep_t1_verdict.report(policy, board)["kind"],
+                      (deep_t1_verdict.DESTROY, deep_t1_verdict.LEAVE))
         self.assertFalse(deep_t1_verdict.loot_first(policy, board))
         self.assertFalse(reason.startswith(LOOT_PREFIX), reason)
         self.assertTrue(reason == threat_tiers.APPROACH_REASON or "destruction" in reason, reason)
@@ -109,6 +116,39 @@ class DeepT1VerdictRecordedTest(unittest.TestCase):
         with mock.patch.object(deep_t1_verdict, "loot_first", lambda *args: True):
             _board, _key, reason = _quiet(lambda: helper.decide(policy, raw))
         self.assertTrue(reason.startswith(LOOT_PREFIX), reason)
+
+    def alternation_224(self, *, committed=True):
+        """The DESTROY/LEAVE switches of the verdicts asked on 9050725-9050878 (live prefix, no
+        held sleeper) and the kinds."""
+        real, seen = deep_t1_verdict.verdict, {}
+
+        def recorded(policy, snapshot):
+            found = real(policy, snapshot)
+            if found is not None:
+                seen[snapshot.turn] = found.kind
+            return found
+        patchers = [mock.patch.object(deep_t1_verdict, "verdict", recorded)]
+        if not committed:
+            patchers.append(mock.patch.object(deep_t1_verdict, "_committed", lambda p, s, found: found))
+        for patcher in patchers:
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        helper = self.helper(death_224.N1c224LootDanger1128RecordedTest,
+                             "test_a_the_awake_pack_makes_the_use_where_it_is_due")
+        _quiet(lambda: helper.replay(REPLAY_TO, held_sleeper=False))
+        kinds = [kind for turn, kind in sorted(seen.items())
+                 if ALTERNATION_START <= turn <= ALTERNATION_END
+                 and kind in (deep_t1_verdict.DESTROY, deep_t1_verdict.LEAVE)]
+        return sum(1 for before, after in zip(kinds, kinds[1:]) if before != after), kinds
+
+    def test_224_the_verdict_does_not_alternate(self):
+        switches, kinds = self.alternation_224()
+        self.assertGreaterEqual(len(kinds), 40)
+        self.assertLessEqual(switches, 1)
+
+    def test_224_revert_alternates(self):
+        switches, _kinds = self.alternation_224(committed=False)
+        self.assertGreaterEqual(switches, 4)
 
     # ------------------------------------------------------------ 423
 

@@ -27,15 +27,24 @@ the 11-22 approach-pending is kept and narrowed only by this destination check):
 - the sum: its action count against the player (policy ``_monster_actions``, one player turn),
   each action a cast (``cast_p95``: the p95 of one spell attempt's damage after the player's
   resistances, the spell chosen as make_attack_spell does).
-- the cells: a known cell is dangerous (``danger_at``) while the sums of the threats within
-  ``SPELL_RANGE`` of it (the game's distance) reach the current HP, leaving out a threat that
+- the cells: a known cell is dangerous (``danger_at``) while the threats within
+  ``SPELL_RANGE`` of it (the game's distance) together (``combined``) reach the current HP,
+  leaving out a threat that
   *Destruction* reaches from that cell (destruction_use ``in_sure_radius`` 13 with the means in
   hand: the 11-10 removal stays allowed).  The dangerous cells join the shared avoid set every
   walk prices as lethal (policy ``_engagement_avoid_cells``): the explore takes another
   frontier, the approach walks only to a use cell, and with none left the rungs below answer as
-  for any unreachable goal.  One threat whose own sum reaches the HP makes the 2026-11-30 band;
-  two that reach it only together make it as well (coordinator 2026-12-01).  No line of sight is
-  asked: an awake monster moves, and its last shown cell says nothing of its next line.
+  for any unreachable goal.  No line of sight is asked: an awake monster moves, and its last
+  shown cell says nothing of its next line.
+- together (coordinator 2026-12-01, ``combined``): the worst one alone, every action a cast at
+  its p95 (``cast_sum``, the 2026-11-30 reading).  The recorded deaths of this class were one
+  monster casting on its actions (n1-c life-226: one wyrm, 544 x 2 = 1088 against HP 843; n1-b
+  life-423: one caster's rockets, 250 x 3 = 750 against HP 507).  Adding a second monster in any
+  form refuses the owner's 2026-11-14 approach (「破壊または近寄って破壊を試みる」) on n1-c life-207
+  60F 7824683, a dragon pit known by detection, 40 T1s none reaching HP 640 alone (worst 430):
+  the top two sum to 860, and the p95 of all forty with each action casting on the game's draw
+  (monster-processor.cpp:554 ``randint1(100) <= freq_spell``) is 2710.  Groups stay the threat
+  tiers' (the 2026-11-13 group T1, threat_tiers ``_sensed_strong``).
 
 When a sleep can no longer be assumed (coordinator 2026-12-01, on the game's sleep and wake rules,
 C:/hengband/src): a sleeping monster's counter falls only in process_monsters_mtimed
@@ -105,6 +114,13 @@ def cast_sum(policy, snapshot, monster) -> int:
     """Every action ``monster`` takes before the player's next one, each a cast at its p95."""
     actions = policy._monster_actions(adjusted_speed(monster), snapshot.player.speed, 1)
     return actions * cast_p95(policy, snapshot, monster)
+
+
+def combined(policy, snapshot, found) -> int:
+    """The danger of the threats ``found`` ((monster, cast_sum)) together before the player's next
+    action (coordinator 2026-12-01, the module's docstring): the worst one alone, every action a
+    cast at its p95 (``cast_sum``)."""
+    return max((total for _monster, total in found), default=0)
 
 
 def _remember_t1(policy, snapshot):
@@ -208,17 +224,18 @@ def threats(policy, snapshot) -> list:
 
 
 def danger_at(policy, snapshot, cell, found=None, removable=None) -> int:
-    """The summed casts of the threats (``threats``) within ``SPELL_RANGE`` of ``cell``, but
-    those *Destruction* removes from it (the module's docstring).  The one danger reading of a
-    cell: the zone, and through it every walk, and deep_t1_verdict ask it."""
+    """The combined casts (``combined``) of the threats (``threats``) within ``SPELL_RANGE`` of
+    ``cell``, but those *Destruction* removes from it (the module's docstring).  The one danger
+    reading of a cell: the zone, and through it every walk, and deep_t1_verdict ask it."""
     from hengbot import destruction_use  # import cycle
     if found is None:
         found = threats(policy, snapshot)
     if removable is None:
         removable = destruction_use.means_in_hand(policy, snapshot)
-    return sum(total for monster, total in found
-               if game_distance(monster.position, cell) <= SPELL_RANGE
-               and not (removable and destruction_use.in_sure_radius(snapshot, monster, centre=cell)))
+    return combined(policy, snapshot, [
+        (monster, total) for monster, total in found
+        if game_distance(monster.position, cell) <= SPELL_RANGE
+        and not (removable and destruction_use.in_sure_radius(snapshot, monster, centre=cell))])
 
 
 def zone(policy, snapshot) -> set:

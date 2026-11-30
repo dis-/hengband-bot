@@ -29,6 +29,8 @@ which T1s can act, their casts within the spell range, summed against the HP), o
     (deep_teleport ``stuck_key``, owner 2026-11-15 「岩石溶解で掘る・だめなら帰還」: the walk to a known
     staircase or frontier under the zone, Stone to Mud toward one, Recall last) and, while the Recall counts down, the wait stays put, or steps
     off a dangerous cell, instead of exploring or fetching.
+    A leave chosen on the floor visit is held against a later walk to a use while the same T1s can
+    act and the HP has not fallen (``_committed``; a T1 come within reach of the use still gets it).
 (d) ``CARRY_ON``: the T1s known are all asleep (shown asleep, or remembered asleep while their
     sleep holds, t1_spell_range ``_sleep_holds``): the ladder goes on as before (the 11-10 / 11-17
     approach to a sleeping T1 included), and the verdict is asked again on every board.
@@ -55,6 +57,9 @@ WAIT_REASON = PREFIX + "recall-wait"
 WAIT_WALK_REASON = PREFIX + "recall-wait-walk"
 # (turn, kind, reason) of the last verdict asked, for the decision row.
 MEMORY = "_deep_t1_verdict"
+# (floor_key, kind, the acting T1s' keys, HP) of the floor visit's committed DESTROY or LEAVE
+# (``_committed``).
+COMMIT = "_deep_t1_commit"
 _busy = False
 
 
@@ -110,11 +115,37 @@ def _verdict(policy, snapshot) -> Verdict | None:
     if targets and destruction_use.approach_gates(policy, snapshot):
         if (any(destruction_use.in_sure_radius(snapshot, monster) for monster in targets)
                 and destruction_use.usable(policy, snapshot, leaving=list(targets))):
-            return Verdict(DESTROY, PREFIX + "destroy-in-reach", acting, targets)
+            return _committed(policy, snapshot, Verdict(DESTROY, PREFIX + "destroy-in-reach", acting, targets))
         if deep_teleport._walk_step(policy, snapshot, list(targets)) is not None:
-            return Verdict(DESTROY, PREFIX + "destroy-walk", acting, targets)
-    return Verdict(LEAVE, PREFIX + ("leave-no-means" if not targets or not destruction_use.approach_gates(
-        policy, snapshot) else "leave-no-safe-approach"), acting, targets)
+            return _committed(policy, snapshot, Verdict(DESTROY, PREFIX + "destroy-walk", acting, targets))
+    return _committed(policy, snapshot, Verdict(LEAVE, PREFIX + (
+        "leave-no-means" if not targets or not destruction_use.approach_gates(policy, snapshot)
+        else "leave-no-safe-approach"), acting, targets))
+
+
+def _acting_keys(found: Verdict) -> frozenset:
+    return frozenset((monster.index, monster.race_id) for monster in found.acting)
+
+
+def _committed(policy, snapshot, found: Verdict) -> Verdict:
+    """``found`` held to the floor visit's committed plan (``COMMIT``): once the leave is chosen it
+    is not given up for the walk to a use while the T1s that can act are the same and the HP is
+    not under the HP the leave was chosen at (a T1 come within reach of a use moved: the use
+    answers) (coordinator 2026-12-01: n1-c life-224 95F,
+    9050725-9050878, the verdict flipped between the walk away and the walk toward on boards whose
+    facts were the same).  A use is always given up for the leave: the leave comes only when the
+    use has no step left (``_verdict``).  Asked once a decision (``verdict``'s memo)."""
+    keys = _acting_keys(found)
+    memory = getattr(policy, COMMIT, None)
+    if memory is not None and memory[0] != snapshot.floor_key:
+        memory = None
+    hp = snapshot.player.hp
+    if (memory is not None and memory[1] == LEAVE and found.reason == PREFIX + "destroy-walk"
+            and memory[2] == keys and hp >= memory[3]):
+        return Verdict(LEAVE, PREFIX + "leave-held", found.acting, found.targets)
+    if memory is None or memory[1] != found.kind or memory[2] != keys:
+        setattr(policy, COMMIT, (snapshot.floor_key, found.kind, keys, hp))
+    return found
 
 
 def loot_first(policy, snapshot) -> bool:

@@ -14,8 +14,7 @@ has not listed.
 
 * 1651, 7824683 (16:51:24, the live emergency:teleport): ヘル・ワイアーム and others known only by
   detection, the 即死 test's next-action p95 at or over HP 640, none with a line of fire (the sum
-  of those with one: 0) -- no Teleportation; since 2026-12-01 their summed casts keep the walk
-  toward *Destruction* off every use cell, so Recall is read in its place.
+  of those with one: 0) -- the walk toward *Destruction* instead of Teleportation.
 * 1654, 7836462 (16:54:01, the live emergency:teleport): テレサ beside the player; the sum of the
   monsters with a line of fire, 528, is under HP 542 -- *Destruction* instead.
 * 1654, 7836533 (16:54:03, the live emergency:teleport): three ティンダロスの猟犬 and a 黒衣の高位修行僧
@@ -34,7 +33,7 @@ from pathlib import Path
 import unittest
 from unittest import mock
 
-from hengbot import deep_teleport, instant_death, t1_spell_range, threat_tiers
+from hengbot import deep_teleport, instant_death, threat_tiers
 from hengbot.baseitem_knowledge import load_baseitem_costs
 from hengbot.me_device_attacks import observe_lists
 from hengbot.model import parse_snapshot
@@ -87,17 +86,7 @@ class DeepTeleportRecordedTest(unittest.TestCase):
         self.assertFalse([m for m in snapshot.visible_monsters if m.hostile])
         self.assertEqual(deep_teleport.fire_p95(policy, snapshot), 0)
         self.assertFalse(deep_teleport.allows(policy, snapshot))
-        # Coordinator 2026-12-01 (t1_spell_range ``danger_at``): the detected T1s that can act are
-        # summed.  None reaches HP 640 alone (ヘル・ワイアーム 430, グレート・イクリプス・ドレイク 400,
-        # デイドラ・ブルー・ドラゴン 221), together they do: the walk toward *Destruction* keeps off
-        # those cells and, with no use cell left outside them, the teleport's place is Recall
-        # (before: the walk, 2026-11-14 「近寄って破壊を試みる」).
-        found = t1_spell_range.threats(policy, snapshot)
-        self.assertTrue(found)
-        self.assertTrue(all(total < snapshot.player.hp for _monster, total in found))
-        self.assertGreaterEqual(sum(total for _monster, total in found), snapshot.player.hp)
-        self.assertTrue(t1_spell_range.zone(policy, snapshot))
-        self.assertEqual(reason, deep_teleport.RECALL_REASON)
+        self.assertEqual(reason, threat_tiers.APPROACH_REASON)
 
     def test_a_beside_monster_under_the_hp_is_destroyed(self):
         policy, snapshot, reason = self.decide("1654", 7836462)

@@ -24,8 +24,8 @@ Recorded:
 DECLARED CONSTRUCTED:
 * ``test_a_shriek_wakes_the_far_sleeper`` adds a stirring line (spells-sight.cpp:247) to the
   board 4952401 it asks;
-* ``test_two_t1s_that_reach_the_hp_only_together`` raises the HP of the asked board (87F
-  5911904) between one Cthulhu spawn's cast sum and two.
+* ``test_t1s_under_the_hp_alone_make_no_band_together`` raises the HP of the asked board (87F
+  5911904) just over one Cthulhu spawn's cast sum.
 """
 import tests  # noqa: F401 -- isolate live runtime files
 
@@ -123,28 +123,19 @@ class DeepT1CanActRecordedTest(unittest.TestCase):
         self.assertGreaterEqual(len(t1_spell_range.zone(policy, board)), 200)
         self.assertEqual(decided[helper.target("stuck-0002")][0], "stuck:deep-recall")
 
-    def test_two_t1s_that_reach_the_hp_only_together(self):
+    def test_t1s_under_the_hp_alone_make_no_band_together(self):
         helper = stuck_1201.DeepStuckOneAnswerRecordedTest("test_the_record")
         self.addCleanup(helper.doCleanups)
         policy, _decided, board = helper.replay("stuck-2346")
         found = t1_spell_range.threats(policy, board)
         self.assertEqual(len(found), 3)
         single = max(total for _monster, total in found)
-        # DECLARED CONSTRUCTED: an HP one spawn's sum does not reach and two do.
-        raised = replace(board, player=replace(board.player, hp=single + 1))
         with mock.patch.object(destruction_use, "means_in_hand", lambda *args: False):
-            zone = t1_spell_range.zone(policy, raised)
-            for cell in list(zone)[:50]:
-                near = [monster for monster, _total in found
-                        if game_distance(monster.position, cell) <= t1_spell_range.SPELL_RANGE]
-                self.assertGreaterEqual(len(near), 2, cell)
-            singles = [cell for cell in raised.grids
-                       if cell != raised.player.position
-                       and sum(game_distance(monster.position, cell) <= t1_spell_range.SPELL_RANGE
-                               for monster, _total in found) == 1]
-            self.assertTrue(singles)
-            self.assertFalse(any(cell in zone for cell in singles))
-
+            self.assertTrue(t1_spell_range.zone(policy, board))
+            # DECLARED CONSTRUCTED: an HP no one spawn's casts reach (three of them would).
+            raised = replace(board, player=replace(board.player, hp=single + 1))
+            # The worst one alone (``combined``, coordinator 2026-12-01): no band.
+            self.assertEqual(t1_spell_range.zone(policy, raised), set())
 
 if __name__ == "__main__":
     unittest.main()

@@ -360,6 +360,8 @@ REGISTRY = (
     S("_t1_spell_range_cells", "t1_spell_range", DECISION,
       "This board's cells within the spell range of a T1 whose casts reach the HP, in the shared avoid set (n1-c life-226, coordinator 2026-11-30)."),
     # deep_t1_verdict
+    S("_deep_t1_commit", "deep_t1_verdict", FLOOR,
+      "(floor_key, kind, acting T1 keys, HP) of the floor visit's committed DESTROY or LEAVE verdict (coordinator 2026-12-01, n1-c life-224)."),
     S("_deep_t1_verdict", "deep_t1_verdict", DECISION,
       "(turn, kind, reason) of this board's verdict on a known 50F+ T1, for the decision row (coordinator 2026-12-01)."),
     # deep_fall_guard
@@ -2622,6 +2624,8 @@ RESTART = {
                              "a new process remembers them from the next board that shows them"),
     "_t1_spell_range_cells": Restart(REBUILT, "t1_spell_range",
                                      "rebuilt from the board and the memory every decision"),
+    "_deep_t1_commit": Restart(MAY_BE_LOST, "deep_t1_verdict",
+                               "lost: a new process commits the floor's next DESTROY or LEAVE afresh"),
     "_deep_t1_verdict": Restart(REBUILT, "deep_t1_verdict",
                                 "asked again on every decision"),
     # policy_home._carry_town_visit_purchases_across_restart.
