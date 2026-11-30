@@ -149,6 +149,9 @@ READERS = {
         "an awake visible hostile that can attack the player from where it stands",
     ("threat_escape", "out_of_reach", "projectable"):
         "a monster from which no line projects to the player (out of reach)",
+    ("t1_spell_range", "_sleep_holds", "projectable"):
+        "a remembered sleeper's grid the board does not show: the game's view (CAVE_VIEW) of it, "
+        "read with unknown grids open (a sleep is held only where no view can reach)",
     ("threat_tiers", "_seen_and_projectable", "projectable"):
         "a seen T1 with a line to the player: the in-view rules answer it, not the approach",
     # straight_line: the board's line of sight, a known glass grid stopping it.
