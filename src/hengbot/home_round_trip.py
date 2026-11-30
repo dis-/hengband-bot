@@ -26,6 +26,10 @@ from hengbot.item_identity import memory_identity_of_signature
 # visit}, with the visit epoch.
 TRANSFERS = "_home_round_trips"
 
+# The weight relief's hold reason for a stack this visit took out (policy_home
+# ``_weight_deposit_holds``): the relief's route and the Home page read the same refusal.
+HOLD = "home-round-trip"
+
 WITHDRAW = "withdraw"
 DEPOSIT = "deposit"
 OPPOSITE = {WITHDRAW: DEPOSIT, DEPOSIT: WITHDRAW}
@@ -50,9 +54,26 @@ def reverses(policy: Any, signature: Any, direction: str) -> bool:
     return OPPOSITE[direction] in _transfers(policy).get(memory_identity_of_signature(signature), ())
 
 
-def deposit_refused(policy: Any, item: Any) -> bool:
-    """The pack stack ``item`` came out of the Home this visit: it is not put back."""
-    return reverses(policy, policy._item_signature(item), DEPOSIT)
+def deposit_refused(policy: Any, item: Any, board: Any = None) -> bool:
+    """The pack stack ``item`` came out of the Home this visit: it is not put back, unless the
+    take's purpose is moot on ``board`` (``purpose_moot``)."""
+    return (reverses(policy, policy._item_signature(item), DEPOSIT)
+            and not purpose_moot(policy, board, item))
+
+
+def purpose_moot(policy: Any, board: Any, item: Any) -> bool:
+    """Whether the purpose a stack was taken out for this visit is gone on ``board``.
+
+    A digger is taken out only for the mining kit (town_pack_budget ``mining_kit_reserve_use``)
+    or a quest's wall breach: once no digging mining set is open (``DIGGING_MINING_MODES``: the
+    set ended in town, the run will not happen) and no reservation keeps it, putting it back is
+    no round trip but the abandoned kit going home (MAINTAINABILITY.md rules 2, 3).  Any other
+    stack keeps the visit's refusal.
+    """
+    from hengbot.town_pack_budget import DIGGING_MINING_MODES
+    return (board is not None and bool(getattr(item, "is_digging_tool", False))
+            and policy._fundraising_mode not in DIGGING_MINING_MODES
+            and policy._retention_reservation(board, item) <= 0)
 
 
 def take_refused(policy: Any, item: Any) -> bool:

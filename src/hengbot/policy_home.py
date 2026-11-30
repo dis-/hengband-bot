@@ -3905,6 +3905,11 @@ class HomeMixin:
                 # (_weight_relief_selection's ``retained``).
                 return ("equipment-transaction"
                         if self._equipment_transaction_owns_item(item) else "reserved")
+            if home_round_trip.deposit_refused(self, item, snapshot):
+                # A stack this visit took out of the Home is not put back (home_round_trip):
+                # the relief's route and the Home page's deposit read the same refusal here,
+                # never a pack re-weighed without it (``_find_home_deposit``).
+                return home_round_trip.HOLD
             if self._junk_class(snapshot, item) is not None:
                 return "junk"
             if (self._identification_flow_owns(item)
@@ -6029,15 +6034,23 @@ class HomeMixin:
         """The next Home deposit; a stack this visit took out of the Home is not offered.
 
         home_round_trip: every deposit selector below reads the pack without the stacks a
-        queued take brought out this visit, so their owners are settled for the visit.
+        queued take brought out this visit, so their owners are settled for the visit.  The
+        weight deposit reads the whole pack (the weight the departure leaf and the relief read):
+        its candidates hold the refused stacks themselves (``_weight_deposit_holds``).  n1-a
+        life-546 2026-11-30 08:51: the shovel taken this visit took the pack to 178.1 of 175.0 lb;
+        the page re-weighed the pack without it (166.1 lb, not over), offered no deposit for the
+        relief's 16 spare arrows, and the visit stopped
+        town:blocked:survival:inventory_weight_ready.
         """
+        weight_board = snapshot
         kept = [item for item in snapshot.inventory
-                if not home_round_trip.deposit_refused(self, item)]
+                if not home_round_trip.deposit_refused(self, item, snapshot)]
         if len(kept) < len(snapshot.inventory):
             snapshot = replace(snapshot, inventory=kept)
-        return self._find_home_deposit_on(snapshot)
+        return self._find_home_deposit_on(snapshot, weight_board)
 
-    def _find_home_deposit_on(self, snapshot: Snapshot) -> InventoryItem | None:
+    def _find_home_deposit_on(self, snapshot: Snapshot,
+                              weight_board: Snapshot | None = None) -> InventoryItem | None:
         if relief_of(self) is not None:
             return None
         retry = getattr(self, "_home_full_retry_deposits", None)
@@ -6051,7 +6064,7 @@ class HomeMixin:
                 and self._home_deposit_quantity(snapshot, item) > 0)
         if self._home_deposit_abandoned:
             return None
-        overweight = self._overweight_home_deposit(snapshot)
+        overweight = self._overweight_home_deposit(weight_board or snapshot)
         if overweight is not None:
             return overweight
         # Equipment first (owner 2026-10-31), then devices (2026-11-01): a

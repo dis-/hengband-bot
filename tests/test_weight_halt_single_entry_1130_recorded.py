@@ -132,7 +132,10 @@ class WeightHaltSingleEntryRecordedTest(unittest.TestCase):
         for name in STOPS:
             with self.subTest(name):
                 policy, board = self.restored(name)
-                self.assertTrue(policy._inventory_overweight(board))
+                # The board's load is over the limit (a waiver the relief gave earlier on the
+                # replay may already answer it: n1-a 546 2026-11-30, Home's spent route).
+                self.assertGreater(policy._inventory_weight(board),
+                                   policy._inventory_weight_limit(board))
                 with held_off(name):
                     key, reason = decide(policy, board)
                 self.assertFalse(weight_halt(reason), reason)

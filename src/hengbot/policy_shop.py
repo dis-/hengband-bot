@@ -2129,6 +2129,14 @@ class ShopMixin(InStoreMixin):
                 "wrapper-required-current-shelf",
                 wrapper_fallthrough="required-current-shelf",
             )
+        if self._home_digger_untakeable(snapshot, item):
+            self._home_procurement_probe = None
+            self._home_procurement_fallthrough = "home-digger-untakeable"
+            return self._record_home_gate(
+                snapshot, item, ProcurementHomeGate.ALLOW_PURCHASE,
+                "wrapper-home-digger-untakeable",
+                wrapper_fallthrough="home-digger-untakeable",
+            )
         evaluated = self._evaluate_purchase_home_gate(snapshot, item)
         item_class = self._procurement_class(item)
         self._home_procurement_fallthrough_equivalence = (
@@ -2312,6 +2320,19 @@ class ShopMixin(InStoreMixin):
         self._home_procurement_probe = None
         self._home_procurement_fallthrough = "fresh-catalogue-absence"
         return self._record_home_gate(snapshot, item, ProcurementHomeGate.ALLOW_PURCHASE, "wrapper-fresh-catalogue-absence", wrapper_fallthrough="fresh-catalogue-absence")
+
+    def _home_digger_untakeable(self, snapshot: Snapshot, item: StoreItem) -> bool:
+        """Whether the digger ``item`` is bought without asking Home first: no Home digger is one
+        this visit's composer takes (policy_home ``_has_withdrawable_digging_tool`` /
+        ``_home_digger_takeable``: the pack's reserve, the take's admission and the weight), the
+        one answer the mining kit's other filers and the town end read.
+
+        n1-a life-546 2026-11-30 08:51: Home's 12.0 lb shovel, refused by that answer (166.1 + 12.0
+        of a 175.0 lb limit), was queued by this gate for the General Store's digger and taken
+        anyway; the load stopped the visit town:blocked:survival:inventory_weight_ready.
+        """
+        return (item.is_digging_tool and self._home_knowledge_current
+                and not self._has_withdrawable_digging_tool(snapshot))
 
     def _is_required_identify_staff_purchase(
         self, snapshot: Snapshot, item: StoreItem

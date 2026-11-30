@@ -151,9 +151,16 @@ def release_home_route_terminal(policy: Any) -> None:
 SPENT_ROUTES = frozenset({"retained-only", "home-unreachable"})
 # The routes the relief's sale answers itself (it gives way inside when nothing legal is left).
 SALE_ROUTES = frozenset({"sell-or-destroy"})
+# The relief routes that are Home's (a deposit, Home's own relief).  Once Home's route for the
+# weight is spent (``HOME_ROUTE_TERMINAL``: Home cannot take the weight this visit) the relief
+# reads its order without Home: the surplus sale, else nothing legal is left.  n1-a life-546
+# 2026-11-30 08:51: the route named a deposit of 16 spare arrows into a Home that composed none,
+# so the load of 178.1 lb (175.0 lb limit, 209.9 lb tolerated) was never relieved.
+HOME_ROUTES = frozenset({"deposit", "home-relief"})
 
 
-def relief_spent_key(policy: Any, snapshot: Any, cause: str = "town-end-relief-spent") -> str | None:
+def relief_spent_key(policy: Any, snapshot: Any, cause: str = "town-end-relief-spent", *,
+                     home_spent: bool = False) -> str | None:
     """The weight's answer once Home and the purchase deposit gave the town nothing: the town
     end's last rescue of ``inventory_weight_ready`` (departure_rescues ``overweight-give-way``)
     and Home's spent route (town_terminal ``overweight_home_key``).
@@ -163,12 +170,21 @@ def relief_spent_key(policy: Any, snapshot: Any, cause: str = "town-end-relief-s
     at once when the load is tolerated (``give_way``); a heavier load goes to the same sale, which
     sheds reserved quantities (``shed_candidates``) or, with nothing to shed, gives way with
     ``force``.  Another route (a deposit, Home's relief, an owner still taking items) is that
-    owner's: None.  None also when the load is within the limit or the waiver was given (the
-    caller reads the leaf again); else the relief's key.
+    owner's: None -- except Home's routes (``HOME_ROUTES``) once Home's route is spent
+    (``home_spent``), which read the relief's order without Home (the sale, else spent).  None
+    also when the load is within the limit or the waiver was given (the caller reads the leaf
+    again); else the relief's key.
     """
     if not snapshot.in_town or not policy._inventory_overweight(snapshot):
         return None
-    route = policy._weight_relief_selection(snapshot).route
+    relief = policy._weight_relief_selection(snapshot)
+    route = relief.route
+    if home_spent and route in HOME_ROUTES:
+        # Home cannot take the weight this visit: the relief's own order without Home -- the
+        # sale when the surplus clears the excess, else nothing legal is left.
+        route = ("sell-or-destroy"
+                 if sum(entry[2].weight * entry[3] for entry in relief.surplus) >= relief.excess
+                 else "home-unreachable")
     if route not in SALE_ROUTES | SPENT_ROUTES:
         return None
     if route in SPENT_ROUTES and give_way(policy, snapshot, cause):
@@ -240,7 +256,7 @@ def blocked_relief(policy: Any, board: Any):
     if reason not in RELIEF_CAUSES or not policy._inventory_overweight(board):
         return UNANSWERED
     cause = RELIEF_CAUSES[reason]
-    key = relief_spent_key(policy, board, cause)
+    key = relief_spent_key(policy, board, cause, home_spent=reason == HOME_ROUTE_TERMINAL)
     if key is not None:
         if reason != HOME_ROUTE_TERMINAL:
             policy._town_blocked_reason = None
