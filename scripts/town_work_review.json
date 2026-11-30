@@ -26955,5 +26955,50 @@
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
+  },
+  "store_settlement.py:settled": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success",
+    "evidence": "Data/selector result; no independent command or effect credit. pure predicate (class C6, 2026-12-01): whether a shop is settled for a purpose at the board's gold and pack (the visit ledger's settlements); returns a bool, never a key."
+  },
+  "store_settlement.py:purpose_of": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success",
+    "evidence": "Data/selector result; no independent command or effect credit. pure lookup: the purpose (sell/buy) of a walk's requester; returns a name, never a key."
+  },
+  "store_settlement.py:open_sale_stores": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success",
+    "evidence": "Data/selector result; no independent command or effect credit. pure selector: the buyers of a ware a sale may still walk to this visit (not full, not settled); returns store numbers, never a key."
+  },
+  "stage_closure.py:close_key": {
+    "classification": "adapter",
+    "rows": [
+      "store-exit",
+      "departure"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success",
+    "evidence": "Coordinator 2026-12-01 (MAINTAINABILITY.md 2, n1-a life-546): the sell stage's deadline closes the stage for the visit instead of stopping: on a shop page it settles the shop and returns LEAVE_STORE_KEY (town:sell-stage-closed); outside it returns town_terminal.town_end_key's key (the selected child). Called only from choose_key's exit in place of the stage-deadline stop."
   }
 }

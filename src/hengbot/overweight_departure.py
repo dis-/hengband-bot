@@ -311,7 +311,7 @@ def shed_candidates(policy: Any, snapshot: Any, chosen: list, *, extra: int = 0)
     value per tenth of a pound, cheapest first; the counts stop at the tolerated weight.
     ``extra`` is weight a planned change adds to the board's load (``swap_departs``).
     """
-    from hengbot import realm_spell_book
+    from hengbot import realm_spell_book, store_settlement
     from hengbot.baseitem_knowledge import item_base_cost
     from hengbot.model import (STORE_ALCHEMIST, STORE_ARMOURY, STORE_BLACK, STORE_GENERAL,
                                STORE_MAGIC, STORE_TEMPLE, STORE_WEAPON)
@@ -337,10 +337,11 @@ def shed_candidates(policy: Any, snapshot: Any, chosen: list, *, extra: int = 0)
         count = min(spare, -(-need // item.weight))
         if not policy._carried_disposal_preserves_departure(snapshot, item, count):
             continue
-        stores = tuple(store for store in (STORE_ALCHEMIST, STORE_MAGIC, STORE_WEAPON,
-                       STORE_ARMOURY, STORE_GENERAL, STORE_TEMPLE, 8, STORE_BLACK)
-                       if policy._store_accepts_sale(store, item)
-                       and store not in policy._store_sale_refused)
+        # The buyers a sale may still walk to this visit (store_settlement, class C6).
+        stores = store_settlement.open_sale_stores(policy, snapshot, item, tuple(
+            store for store in (STORE_ALCHEMIST, STORE_MAGIC, STORE_WEAPON,
+                                STORE_ARMOURY, STORE_GENERAL, STORE_TEMPLE, 8, STORE_BLACK)
+            if policy._store_accepts_sale(store, item)))
         shed.append((value * count, policy._item_signature(item), item, count, stores))
         need -= item.weight * count
     return shed

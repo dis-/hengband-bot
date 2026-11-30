@@ -123,6 +123,47 @@ class TreeTest(unittest.TestCase):
                 self.assertEqual(code, 0, out)
 
 
+class StoreSettlementClassTest(unittest.TestCase):
+    """The class C6 check (2026-12-01, n1-a life-546): a new reason that leaves a store page
+    without being classified, an unwired reader, or a settlement touched outside its owner fails."""
+
+    @classmethod
+    def setUpClass(cls):
+        from hengbot.store_settlement import classified
+        cls.classified = staticmethod(classified)
+        cls.sources = store_attempt_ledger_lint.tree_sources()
+
+    def check(self, sources):
+        return store_attempt_ledger_lint.class_findings(sources, self.classified)
+
+    def test_the_tree_passes(self):
+        self.assertEqual(self.check(self.sources), [])
+
+    def test_a_new_leave_reason_fails(self):
+        mutant = ('def leave(self, snapshot):\n'
+                  '    self.last_reason = "shop:new-refusal-leave"\n'
+                  '    return LEAVE_STORE_KEY\n'
+                  'def sell(self, snapshot, item):\n'
+                  '    return self._store_sell_key(snapshot, item, "x",'
+                  ' rejected_reason="shop:another-refusal")\n')
+        problems = self.check({**self.sources, 'mutant.py': mutant})
+        self.assertEqual(len(problems), 2, problems)
+        self.assertIn('shop:new-refusal-leave', problems[0])
+        self.assertIn('shop:another-refusal', problems[1])
+
+    def test_an_unwired_reader_fails(self):
+        source = self.sources['policy_home.py'].replace(
+            'store_settlement.open_sale_stores(', 'store_settlement_open_sale_stores_removed(')
+        problems = self.check({**self.sources, 'policy_home.py': source})
+        self.assertTrue(any('_overweight_surplus_sale_key does not call open_sale_stores' in p
+                            for p in problems), problems)
+
+    def test_a_settlement_touched_outside_its_owner_fails(self):
+        mutant = 'def forget(policy):\n    policy._town_visit_ledger.settled_purposes.clear()\n'
+        problems = self.check({**self.sources, 'mutant.py': mutant})
+        self.assertEqual(len(problems), 1, problems)
+
+
 class DesignedStopRatchetTest(unittest.TestCase):
     SITES = {
         'm:f: town:blocked:x': ('m', 1, 'town-fuse'),

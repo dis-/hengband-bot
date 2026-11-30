@@ -19518,6 +19518,14 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "stage_closure.py:close_key": {
+    "classification": "adapter",
+    "rows": [
+      "store-exit",
+      "departure"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "stationary_bounds.py:bound": {
     "classification": "data",
     "rows": [
@@ -19702,6 +19710,27 @@
     "delegation": "selected child; no independent success"
   },
   "stone_to_mud_carry.py:stone_to_mud_kept": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "store_settlement.py:open_sale_stores": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "store_settlement.py:purpose_of": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "store_settlement.py:settled": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"

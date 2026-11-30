@@ -22,7 +22,7 @@ from hengbot.town_hold import claim_family_of as town_claim_family_of
 from hengbot.town_hold import open_execution_delegation as town_open_execution_delegation
 from hengbot.town_hold import terminal_goal as claim_terminal
 from hengbot.ammo_carry import is_plain_store_ammo
-from hengbot import home_identification, home_pass_charge, home_round_trip, home_take_admission, me_deep_launcher, pack_carry, sale_progress
+from hengbot import home_identification, home_pass_charge, home_round_trip, home_take_admission, me_deep_launcher, pack_carry, sale_progress, store_settlement
 from hengbot.home_full_relief import (
     DESTROY_FIELDS, SALE_DESTROY_FIELDS, SKIP_FIELDS, HomeFullRelief, ReliefAttribute, relief_of,
 )
@@ -351,6 +351,15 @@ class HomeMixin:
             overweight_departure.give_way(self, snapshot, "nothing-to-shed", force=True)
             return None
         _, signature, item, count, stores = chosen
+        open_stores = store_settlement.open_sale_stores(self, snapshot, item, stores)
+        if stores and not open_stores:
+            # Every buyer of the ware refused it this visit (store_settlement, class C6): as with
+            # no walk to a buyer below, a load that costs no speed departs, else the ware is
+            # destroyed.  n1-a life-546 2026-12-01 00:53: six rounds at the Weaponsmith for bolts
+            # the full Home's parked deposit owns, 176.8 lb of a 175.0 lb limit.
+            if overweight_departure.give_way(self, snapshot, "sale-stores-settled"):
+                return None
+        stores = open_stores
         if pending is None:
             if self._overweight_surplus_rebought(snapshot, item):
                 return overweight_departure.halt_or_relief(

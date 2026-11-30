@@ -15,7 +15,7 @@ from hengbot.item_reservation import (
 )
 from hengbot.town_work import town_work_decision
 from hengbot.town_pack_budget import explicit_pickup_cells_now, floor_step_fits, identify_staff_take_room, note_reserve_swap, permits
-from hengbot import t1_spell_range, town_blocked_carry, town_visit_plan, unseen_area_seal
+from hengbot import stage_closure, store_settlement, t1_spell_range, town_blocked_carry, town_visit_plan, unseen_area_seal
 from hengbot import cross_rules, deep_admission, deep_climb, deep_fall_guard, dive_floor, escape_count, fallback_depth_floor, fled_floor_stairs, material_threat, walk_vetoes
 from hengbot import ladder_above_emergency, ladder_combat, ladder_descent, ladder_emergency, ladder_floor_avoidance, ladder_global_map, ladder_idle, ladder_light, ladder_objectives, ladder_opening, ladder_plan_above_survival, ladder_plan_approved_quest, ladder_pre_combat, ladder_rest, ladder_safe_now, ladder_summoner_shots, warning_cell_record
 from hengbot.dungeon_ladder import PASS
@@ -3370,9 +3370,16 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             # for that take, and the loop made the owner-retired-burst.
             self._store_entrance_step_off = None
         self._release_observed_store_exit(snapshot)
+        # A shop page left without an operation settles the shop for that purpose (class C6).
+        store_settlement.note_decision(self, snapshot, key)
         town_visit_plan.note_observed_progress(self, snapshot)
         deadline_stop = town_visit_plan.stage_deadline_stop(self, snapshot, key)
-        if deadline_stop is not None:
+        closed_key = (None if deadline_stop is None
+                      else stage_closure.close_key(self, snapshot, deadline_stop))
+        if closed_key is not None:
+            # A stage no departure condition needs closes for the visit (MAINTAINABILITY.md 2).
+            key = closed_key
+        elif deadline_stop is not None:
             # Owner 2026-11-12/13: the visit's stage spent its deadline (town
             # rebuild stage 3-5, in place of the owner-retired burst).
             self._town_blocked_reason = deadline_stop.removeprefix("town:blocked:")
