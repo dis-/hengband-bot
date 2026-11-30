@@ -51,7 +51,10 @@ refused by the game, and on a random quest floor only the target itself is no su
 
 A use that printed no flash (a failure, the empty staff) or a key the game did
 not take leaves the next ask to what the rung reads today: speed_dose's rule for
-a failed cast on the survival rungs, with no retry number of its own.
+a failed cast on the survival rungs, with no retry number of its own.  But one:
+deep_teleport's Recall in place of a refused 50F+ teleport off the 即死 board asks
+the use again after a failed cast (``retry_key``, 2026-12-01: a failed cast is no
+spent means), up to me_powers ``FAILURES_PER_PLACE`` failures in a row.
 
 The flash on a board (``observe``) ends the emergency without a town return:
 ``emergency:destruction`` is deliberately no member of EMERGENCY_ESCAPE_REASONS,
@@ -96,6 +99,9 @@ POWERED_RADIUS = 18
 POWERED_WORST_RADIUS = 22
 POWERED_SUFFIX = ":powered"
 FLASH = ("燃えるような閃光が発生した！", "There is a searing blast of light!")
+# The game's answer to a use that failed (the turn spent, the charge kept): the staff, the rod
+# and the absorbed power (deep_fall_guard ``FAILED``, the one list).  Not the empty staff.
+CAST_FAILED = deep_fall_guard.FAILED
 MEMORY = "_destruction_use_memory"
 # The races used on at first sight: (the reason's suffix, the test of a monster).
 # (An Amberite without resist curse is no sight trigger: the tiers read it T1, owner 2026-11-17
@@ -157,6 +163,9 @@ class Memory:
     # (``use_report``: the reason, the asking rung, the hostiles it leaves and the floor items'
     # answer, owner 2026-11-23 loot yield).  A class default: restored checkpoints predate it.
     note: tuple | None = None
+    # (floor, count): the failed casts (``CAST_FAILED``) in a row settled on this floor, the last
+    # settled use one of them (``retry_key``).  A class default: restored checkpoints predate it.
+    failed_casts: tuple | None = None
 
 
 def _memory(policy) -> Memory:
@@ -1039,6 +1048,41 @@ def used_now(policy, snapshot) -> bool:
             and memory.pending[:2] == (snapshot.floor_key, snapshot.turn))
 
 
+def retry_key(policy, snapshot, *, leaving, suffix="") -> str | None:
+    """The use again, leaving ``leaving``, on the decision whose ask falls back after a failed
+    use (``CAST_FAILED``: the board that showed it, or a later one when no rung asked there), in
+    place of the asking rung's fallback; else None and the fallback stands.
+
+    Owner 2026-11-14 「敵への対処以前に手段が尽きた時点で帰還させる。」 leaves the floor when the
+    means are spent, not when one cast failed: n1-c life-227 (Angband 69-90F, 2026-11-30 23:19 -
+    2026-12-01 00:12) read Recall in deep_teleport's place on 8 of 10 such boards right after
+    「呪文をうまく唱えられなかった！」 (about 7% failure, the charge kept), with the use's scene still
+    holding.  Asked by deep_teleport ``_substitute`` off the 即死 board only: on the 即死 board the
+    teleport is read first as before (owner 2026-11-14, 2026-11-16 「即死ならテレポートを先」), and
+    every other rung keeps the fallback (the module docstring).
+
+    The use's own gates decide whether the means is still worth using: a charge and a reliable
+    success (``_absorbed_key``: the displayed rate, the stun's penalty, me_capability
+    ``RELIABLE_MIN_SUCCESS``; a carried staff ``staff_reliable``); the means spent leaves it to
+    ``means_spent_recall_key`` as before.  The failures in a row on the floor are bounded by
+    me_powers ``FAILURES_PER_PLACE`` (owner 2026-10-31 「最大5回まで同じ場所で試す」), so a cast
+    that keeps failing ends in the rung's Recall."""
+    memory = getattr(policy, MEMORY, None)
+    failed = getattr(memory, "failed_casts", None)
+    here = (snapshot.floor_key, snapshot.turn)
+    if (failed is None or failed[0] != snapshot.floor_key
+            or failed[1] >= me_powers.FAILURES_PER_PLACE
+            or (getattr(memory, "fell_back", None) != here
+                and memory.fallback != snapshot.floor_key)):
+        return None
+    # The failure's fallback (``_falls_back``) is this decision's, asked or not yet.
+    memory.fell_back = memory.fallback = None
+    used = key(policy, snapshot, leaving=leaving, suffix=suffix)
+    if used is None:
+        memory.fell_back = here  # the rest of the decision keeps the rung's own read
+    return used
+
+
 def usable(policy, snapshot, *, leaving=None) -> bool:
     """Whether ``key`` (with the same ``leaving``) would use the means on this board (no state
     is changed)."""
@@ -1122,6 +1166,7 @@ def observe(policy, snapshot) -> None:
         memory.pending = None
     elif any(message in FLASH for message in snapshot.messages):
         memory.pending = None
+        memory.failed_casts = None
         sure, worst = ((POWERED_RADIUS, POWERED_WORST_RADIUS) if getattr(memory, "powerful", False)
                        else (GUARANTEED_RADIUS, WORST_RADIUS))
         escape_count.destroyed(policy, snapshot, position, sure)
@@ -1138,6 +1183,12 @@ def observe(policy, snapshot) -> None:
     elif snapshot.turn != turn:
         memory.pending = None
         memory.fallback = floor
+        failed = getattr(memory, "failed_casts", None)
+        if any(message in CAST_FAILED for message in snapshot.messages):
+            count = failed[1] if failed is not None and failed[0] == floor else 0
+            memory.failed_casts = (floor, count + 1)
+        else:
+            memory.failed_casts = None  # not a failed cast (the empty staff, say): no retry
 
 
 def _note_breeders(policy, memory, floor) -> None:

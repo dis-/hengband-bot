@@ -329,6 +329,8 @@ REGISTRY = (
     # deep_teleport
     S("_deep_stuck_reached", "deep_teleport", FLOOR,
       "(floor_key, frozenset of the goals reached)"),
+    S("_deep_livelock_valve", "deep_teleport", FLOOR,
+      "(floor_key, spent) of the navigation livelock handed to stuck_key on this floor (2026-12-01)"),
     S("_deep_teleport_landing", "deep_teleport", LIFE,
       "deep_teleport: deep teleport landing (no comment at its definition)", destruction=True),
     S("_deep_teleport_no_means", "deep_teleport", LIFE,
@@ -2060,6 +2062,10 @@ REGISTRY = (
     # return_start
     S("_last_return_trigger", "return_start", LIFE,
       "why the last town return began"),
+    S("_return_trigger_decision", "return_start", LIFE,
+      "the decision sequence set_trigger last recorded a trigger on (2026-12-01)"),
+    S("_return_trigger_unnamed", "return_start", DECISION,
+      "the decision sequence a return began on with no trigger: settle names it (2026-12-01)"),
     # sealed_loot
     S("_sealed_loot_mapped", "sealed_loot", FLOOR,
       "(floor_key, loot grids an enclosure was mapped for) of this floor visit (owner 2026-11-18)"),
@@ -2283,6 +2289,7 @@ RESET_BY = {
     )),
     "_nav_stall_count": Reset((
         "deep_detection_rod.key",
+        "deep_teleport.livelock_key",
         "destruction_use._restart_progress_marks",
         "locked_doors.pick_key",
         "policy._update_navigation_progress",
@@ -2476,6 +2483,15 @@ RESTART = {
     # (supervisor 2026-11-28, the n1-c life-224 danger bound) live in the policy only.
     "_destruction_loot_memory": Restart(MAY_BE_LOST, "destruction_loot",
                                         "lost: a new process begins the scene again on its board"),
+    # 2026-12-01 one answer for a 50F+ floor the player cannot move on from (deep_teleport
+    # ``livelock_key``) and the trigger of a return begun with none (return_start ``settle``).
+    "_deep_livelock_valve": Restart(MAY_BE_LOST, "deep_teleport",
+                                    "lost: a new process hands the floor's next livelock to "
+                                    "stuck_key once more, bounded by the valve's steps"),
+    "_return_trigger_decision": Restart(MAY_BE_LOST, "return_start",
+                                        "lost: a decision sequence; a new process starts its own"),
+    "_return_trigger_unnamed": Restart(MAY_BE_LOST, "return_start",
+                                       "lost: named at the end of the decision it was set on"),
     # town_visit.FloorHolds: the worn kit the armed recall read was authorised with.  A new process
     # has none, and the canceller then keeps its loadout leaf (``_recall_worn_changed_since_read``).
     "_town_recall_read_worn": Restart(MAY_BE_LOST, "town_visit",

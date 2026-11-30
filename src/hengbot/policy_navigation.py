@@ -784,6 +784,17 @@ class NavigationMixin:
             return destroyed
         if not quest_locked and self._nav_escape_steps < NAV_ESCAPE_STEP_LIMIT:
             self._nav_escape_steps += 1
+            if deep_teleport.movement_refused(self, snapshot):
+                # 50F+ off the 即死 board: the stuck escape's one answer (walk to a known
+                # stair, Stone to Mud, Recall last) before the Recall below; it hands over
+                # once per floor visit and within this escape's steps (deep_teleport
+                # ``livelock_key``).
+                deep = deep_teleport.livelock_key(
+                    self, snapshot, last=self._nav_escape_steps >= NAV_ESCAPE_STEP_LIMIT)
+                if deep is not None:
+                    return deep
+                if not self._nav_exhausted:
+                    return None  # on its goal: the floor's own ladder goes on
             if (
                 not player.blind
                 and not player.confused

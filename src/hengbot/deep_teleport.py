@@ -76,6 +76,12 @@ explore, the stairs) takes over, and that goal is not walked to again on the flo
 wall the beam left me_powers.FAILURES_PER_PLACE times is no route (retreat_enclosure
 ``meltable``), so a dig that does not get out ends in Recall.  No new number.
 
+One answer (2026-12-01, MAINTAINABILITY 3): the two other last resorts of a floor the player
+cannot move on from, the idle ladder's last Recall (policy ``_town_idle_key``) and the
+navigation livelock's valve (``livelock_key``), ask ``stuck_key`` too on a
+``movement_refused`` floor.  n1-c life-227 (Angband 77-90F, 2026-11-30 23:26 - 2026-12-01
+00:20) read Recall there 14 times at full HP with no hostile in view, stairs known.
+
 The landing in fire.  Owner 2026-11-14 (n1-c life-207, 金鉱80F, a small cave floor: five
 Teleportation scrolls each landed within the ストーム・ワイアーム's line of fire, spells-teleport.cpp
 teleport_player_aux picking among the farther half of the floor's few cells), verbatim
@@ -112,6 +118,9 @@ CAST_SUFFIX = ":absorbed-power"  # me_absorbed_substitutes.CAST_SUFFIX (import c
 # The stuck escape's steps on the way to a goal: the stuck count holds (policy_observation).
 STUCK_HELD_REASONS = frozenset({STUCK_WALK_REASON, STUCK_MELT_REASON, STUCK_MELT_REASON + CAST_SUFFIX})
 STUCK_MEMORY = "_deep_stuck_reached"  # (floor_key, frozenset of the goals reached)
+# (floor_key, spent): this floor's navigation livelock was handed to ``stuck_key``
+# (``livelock_key``); spent: a later trip of the floor reads Recall.
+VALVE_MEMORY = "_deep_livelock_valve"
 NO_MEANS_BRANCH = "deep-teleport:no-means-fight"
 NO_MEANS_NOTE = "_deep_teleport_no_means"    # the turn the finders held the teleport back on
 _NO_MEANS_BUSY = "_deep_teleport_no_means_busy"  # the predicate is being computed (re-entry)
@@ -447,6 +456,43 @@ def stuck_key(policy, snapshot, *, recall: bool = True) -> str | None:
     return _recall_key(policy, snapshot, STUCK_RECALL_REASON) if recall else None
 
 
+def livelock_key(policy, snapshot, *, last: bool) -> str | None:
+    """The navigation livelock's valve (policy_navigation ``_navigation_livelock_key``) on a
+    ``movement_refused`` floor: ``stuck_key`` without its Recall, else None and the valve reads
+    Recall as below 50F.  One answer for "I cannot move on" (MAINTAINABILITY 3): the valve read
+    Recall at once while the stuck escape walked to a known stair or melted toward one.
+
+    It still ends: one hand-over per floor visit (``VALVE_MEMORY``).  The trip whose previous
+    decision was the stuck escape's own step (``STUCK_HELD_REASONS``: it is the oscillation),
+    the valve's last escape step (``last``: NAV_ESCAPE_STEP_LIMIT), and a ``stuck_key`` with no
+    walk or melt answer None (the Recall).  On a goal the floor's own ladder goes on: the
+    livelock's counts restart, and the floor's next trip reads Recall."""
+    floor = snapshot.floor_key
+    memory = getattr(policy, VALVE_MEMORY, None)
+    if memory is not None and memory[0] != floor:
+        memory = None
+    if memory is not None and memory[1]:
+        return None
+    if memory is None and getattr(policy, "_decision_entry_reason", None) in STUCK_HELD_REASONS:
+        setattr(policy, VALVE_MEMORY, (floor, True))
+        return None
+    if last:
+        setattr(policy, VALVE_MEMORY, (floor, True))
+        return None
+    setattr(policy, VALVE_MEMORY, (floor, False))
+    key = stuck_key(policy, snapshot, recall=False)
+    if key is not None:
+        return key
+    setattr(policy, VALVE_MEMORY, (floor, True))
+    reached = getattr(policy, STUCK_MEMORY, None)
+    if (reached is not None and reached[0] == floor and snapshot.player.position in reached[1]
+            and not snapshot.player.recalling):
+        policy._nav_exhausted = False
+        policy._nav_stall_count = 0
+        policy._nav_escape_steps = 0
+    return None
+
+
 def substitute(policy, snapshot, *, teleportation: bool = True) -> str | None:
     """The key in place of a self-teleport ``allows`` refuses here, else None (read it).
     ``teleportation``: the teleport is a Teleportation (not Phase Door); one let through is
@@ -478,6 +524,11 @@ def _substitute(policy, snapshot) -> str | None:
         used = destruction_use.key(policy, snapshot, leaving=targets, suffix=DESTRUCTION_SUFFIX)
         if used is not None:
             return used
+    # A failed cast is no spent means: the use again while its scene holds (destruction_use
+    # ``retry_key``), before the Recall below.
+    retried = destruction_use.retry_key(policy, snapshot, leaving=targets, suffix=DESTRUCTION_SUFFIX)
+    if retried is not None:
+        return retried
     approach = threat_tiers.approach_key(policy, snapshot, targets)
     if approach is not None:
         return approach
