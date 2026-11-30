@@ -16,7 +16,7 @@ chosen here, at this point of the decision, back to ``_decide``.
 """
 from __future__ import annotations
 
-from hengbot import disenchant_avoid, speed_dose, zul_trip
+from hengbot import breeder_stalemate, disenchant_avoid, speed_dose, zul_trip
 from hengbot.dungeon_ladder import PASS
 from hengbot.policy_constants import WAIT_KEY
 
@@ -98,7 +98,7 @@ def key(
 
     if (
         policy._choke_plan_active(snapshot)
-        and policy._breeder_breakthrough_floor == snapshot.floor_key
+        and breeder_stalemate.unfinishable(policy, snapshot)
     ):
         policy._release_choke_plan("breeder-breakthrough")
     breakthrough = policy._town_producer_entry("_breeder_breakthrough_key", lambda: policy._breeder_breakthrough_key(
@@ -121,7 +121,7 @@ def key(
     ])
     if (
         breeders
-        and policy._breeder_breakthrough_floor != snapshot.floor_key
+        and not breeder_stalemate.unfinishable(policy, snapshot)
     ):
         breeder_adjacent = [
             monster for monster in strategic_adjacent if monster.can_multiply
@@ -168,7 +168,7 @@ def key(
 
     if (
         policy._fundraising_mode in {"mine", "scavenge"}
-        and policy._breeder_breakthrough_floor == snapshot.floor_key
+        and breeder_stalemate.unfinishable(policy, snapshot)
     ):
         combat_equip = policy._town_producer_entry("_fundraising_combat_equipment_key", lambda: policy._fundraising_combat_equipment_key(
             snapshot, physical_hostiles

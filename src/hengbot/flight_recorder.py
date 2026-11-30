@@ -194,6 +194,7 @@ def policy_state(policy, snapshot=None) -> dict[str, Any]:
         "_breeder_engagement_actions",
         "_breeder_engagement_race",
         "_breeder_engagement_killed",
+        "_breeder_engagement_kills",
         "_breeder_attack_sent",
         # The anticipatory detected-threat episode: its hold and the covered
         # cell a started retreat committed to.  Their omission is why the

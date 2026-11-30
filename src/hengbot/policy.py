@@ -2120,6 +2120,8 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         self._breeder_engagement_last_turn: int | None = None
         self._breeder_engagement_race: int | None = None
         self._breeder_engagement_killed = False
+        # Kill lines of breeders in the window (breeder_stalemate, supervisor 2026-11-30).
+        self._breeder_engagement_kills = 0
         self._breeder_attack_sent = False
         self._breeder_last_board = None
         self._choke_engagement_plan: ChokeEngagementPlan | None = None

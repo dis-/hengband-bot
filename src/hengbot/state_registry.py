@@ -221,6 +221,8 @@ REGISTRY = (
       "breeder_stalemate: breeder engagement actions (no comment at its definition)"),
     S("_breeder_engagement_killed", "breeder_stalemate", FLOOR,
       "breeder_stalemate: breeder engagement killed (no comment at its definition)"),
+    S("_breeder_engagement_kills", "breeder_stalemate", FLOOR,
+      "Kill lines of breeders in the engagement window (breeder_stalemate, supervisor 2026-11-30)."),
     S("_breeder_engagement_last_turn", "breeder_stalemate", FLOOR,
       "breeder_stalemate: breeder engagement last turn (no comment at its definition)"),
     S("_breeder_engagement_race", "breeder_stalemate", FLOOR,

@@ -86,6 +86,23 @@ attacked when the board after it shows a breeder hurt or killed (the attack read
 when the decision that sent it chose an attack (its reason's ``attack`` in the registry
 hengbot.reasons, not a hold, an approach or a repositioning) with a breeder in view: a missed
 shot is an attack too.
+
+Kills that outnumber the window (supervisor 2026-11-30, n1-c life-227): a completed window that
+ends with no breeder perceived but killed more breeders than it perceived at its start opens the
+next window at zero instead of ending the engagement.  The population refilled while it was
+attacked (the owner's 11-03 「1体倒しても増えて元に戻るなら逃げます」); what the board shows at the
+window's last action is only whether one stands in view at that instant.  At a choke a breeder
+steps onto the mouth and dies on the next action, so every other board shows none: life-227
+(dungeon 12 29F, Lv33 Magic-Eater) killed グレムリン (race 153, MULTIPLY) at its pocket's mouth
+on 1673 of about 6000 decisions, and 62 of the last 126 player-turn boards showed no breeder.
+A window opened at zero can never show a reduction, so it latches after its 100 attacks: 100 more
+attacks on breeders mean the supply did not end.  A population really put down leaves nothing to
+attack and the window never completes.  A kill is the kill line above, of the window's race, or of
+any breeder race perceived so far on a floor without a plan.
+
+``unfinishable`` is the one answer to "this floor's breeder fight cannot be finished": the latch
+this module's ``flee_due`` sets.  Its readers: the breakthrough exits (policy_combat), the
+pre-combat layer and the Anaguma pocket (anaguma), which stands above them in the ladder.
 """
 from __future__ import annotations
 
@@ -122,7 +139,15 @@ def forget(policy) -> None:
     policy._breeder_engagement_last_turn = None
     policy._breeder_engagement_race = None
     policy._breeder_engagement_killed = False
+    policy._breeder_engagement_kills = 0
     policy._breeder_attack_sent = False
+
+
+def unfinishable(policy, snapshot) -> bool:
+    """This floor's breeder fight cannot be finished: a window ended without a reduction and
+    latched the floor (``flee_due``, owner 2026-11-02 「20ターンで数が減らせないなら逃走を選択する」).
+    Every rung that would keep fighting or holding for this floor's breeders reads this."""
+    return policy._breeder_breakthrough_floor == snapshot.floor_key
 
 
 def is_attack_reason(reason: str | None) -> bool:
@@ -193,17 +218,28 @@ def _attacked_race(policy, snapshot, breeders: list,
 
 def shows_kill(snapshot, name: str) -> bool:
     """This board prints the game's kill line for a monster called ``name``."""
-    return any(
+    return kill_count(snapshot, name) > 0
+
+
+def kill_count(snapshot, name: str) -> int:
+    """How many of this board's messages are the game's kill line for a monster called ``name``."""
+    return sum(
         message_text(message).removeprefix(_KILL_LINE_PREFIX) == name + line
         for message in snapshot.messages for line in _KILL_LINES
     )
 
 
 def _note_kill(policy, snapshot) -> None:
-    """Remember a kill line of the window's race on this board."""
-    name = policy._breeder_last_board.names.get(policy._breeder_engagement_race)
+    """Remember the kill lines of the window's race on this board (of every breeder race
+    perceived so far on a window without a race)."""
+    names = policy._breeder_last_board.names
+    race = policy._breeder_engagement_race
+    name = names.get(race)
     if name and shows_kill(snapshot, name):
         policy._breeder_engagement_killed = True
+    counted = [name] if race is not None else list(names.values())
+    policy._breeder_engagement_kills = getattr(policy, "_breeder_engagement_kills", 0) + sum(
+        kill_count(snapshot, each) for each in counted if each)
 
 
 def _window_kept(policy, count: int) -> bool:
@@ -218,6 +254,7 @@ def _window_kept(policy, count: int) -> bool:
 def _open_window(policy, snapshot, count: int, race: int | None = None) -> None:
     policy._breeder_engagement_race = race
     policy._breeder_engagement_killed = False
+    policy._breeder_engagement_kills = 0
     policy._breeder_engagement_start_count = count
     policy._breeder_engagement_start_turn = snapshot.turn
     policy._breeder_engagement_actions = 0
@@ -249,9 +286,9 @@ def _flee_due(policy, snapshot, breeders: list, sent: bool) -> bool:
             return False
         if planned:
             _open_window(policy, snapshot, attacked[1], attacked[0])
-            _note_kill(policy, snapshot)
         else:
             _open_window(policy, snapshot, attacked[2])
+        _note_kill(policy, snapshot)
         return False
     race = policy._breeder_engagement_race
     if race is not None:
@@ -270,6 +307,8 @@ def _flee_due(policy, snapshot, breeders: list, sent: bool) -> bool:
         return True
     if breeders:
         _open_window(policy, snapshot, count, race)
+    elif policy._breeder_engagement_kills > policy._breeder_engagement_start_count:
+        _open_window(policy, snapshot, 0, race)   # refilled while attacked: none in view now only
     else:
         forget(policy)
     return False
