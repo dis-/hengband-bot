@@ -2305,6 +2305,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "deep_t1_verdict.py:approach_commit": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "deep_t1_verdict.py:committed_walk_key": {
     "classification": "producer",
     "rows": [
@@ -20284,6 +20291,13 @@
     "delegation": "selected child; no independent success"
   },
   "threat_tiers.py:_held_reading": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "threat_tiers.py:_known_subject": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"

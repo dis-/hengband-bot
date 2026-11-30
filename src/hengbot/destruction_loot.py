@@ -401,7 +401,12 @@ def _hunt_key(policy, snapshot, memory, leaving, *, hunt_only) -> str | None:
     (``holds``); within ``HUNT_DECISIONS_MAX``.  None: no hunt pile asks (the 即死 board, none
     exposed, the bound spent, or the walk not survivable: the use or the ordinary fetch as
     before)."""
-    if urgent(policy, snapshot) or memory["hunt_decisions"] >= HUNT_DECISIONS_MAX:
+    # A fetch begun here is walked on by ``continue_fetch`` within ``DECISIONS_MAX`` only: past it
+    # the begun fetch would take one step and be dropped on the next board, where the approach or
+    # the descent walks back (n1-b life-424 77F 2026-12-01: fetch-frontier '7'/'8' from the use
+    # cell (41,21), the walk back the next board, until the loop detector).
+    if (urgent(policy, snapshot) or memory["hunt_decisions"] >= HUNT_DECISIONS_MAX
+            or memory["decisions"] >= DECISIONS_MAX):
         return None
     if not _hunt_exposed(policy, snapshot, memory):
         return None
