@@ -91,6 +91,21 @@ class DesignedStopLintTest(unittest.TestCase):
         failures, _stale = lint.check(sites, lint.load_list())
         self.assertEqual(failures, [])
 
+    def test_choose_key_hands_its_key_to_the_blocked_carry_last(self):
+        """A town:blocked:* reason carries only the halt (town_blocked_carry, 2026-11-30)."""
+        def policy(body):
+            return {'policy': 'class HengbotPolicy:\n    def choose_key(self, snapshot):\n'
+                              + ''.join(f'        {line}\n' for line in body) + '        return key\n'}
+        self.assertEqual(lint.carry_seam_failures(policy([
+            'key = self._choose_key(snapshot)',
+            'key = town_blocked_carry.carry(self, snapshot, key)'])), [])
+        self.assertEqual(len(lint.carry_seam_failures(policy(['key = self._choose_key(snapshot)']))), 1)
+        later = lint.carry_seam_failures(policy([
+            'key = town_blocked_carry.carry(self, snapshot, key)', 'key = "5"']))
+        self.assertEqual(len(later), 1)
+        self.assertIn('writes the key again', later[0])
+        self.assertEqual(lint.carry_seam_failures(lint.repository_sources()), [])
+
 
 if __name__ == '__main__':
     unittest.main()

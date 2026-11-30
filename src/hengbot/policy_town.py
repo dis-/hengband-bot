@@ -6782,7 +6782,9 @@ class TownMixin:
         been cut: own the route to the dungeon entrance until the character is
         out of town.  Treating that case like an unrecoverable block used to
         issue WAIT forever outside a store, so the CLI could only stop the bot.
-        Other blocked reasons remain visible terminal waits.
+        The wait or step another blocked reason returns here reaches the
+        choose_key exit, where town_blocked_carry keeps only the step off an
+        entrance and turns the rest into the block's halt (no key, 2026-11-30).
         """
         # MAINTAINABILITY.md rule 2: a weight halt is no stop while the weight's relief answers
         # (overweight_departure ``blocked_relief``: sell, shed, or depart at no speed lost; the

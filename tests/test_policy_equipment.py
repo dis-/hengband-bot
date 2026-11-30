@@ -2566,7 +2566,10 @@ class GlobalEquipmentOptimizationOwnershipTest(unittest.TestCase):
                 policy._equipment_departure_ready(snapshot, destination_depth=20)
             )
 
-    def test_blocked_home_refuses_departure_and_names_visible_exit(self):
+    def test_blocked_home_defers_the_equipment_work_without_a_town_block(self):
+        """Equipment work the Home cannot serve waits for the next visit (2026-11-30, n1-a
+        life-546): no town:blocked:equipment-home-unavailable; the town end reads the optional
+        equipment leaf, which stays unmet here."""
         policy = HengbotPolicy()
         policy._town_visit_ledger.blocked_stores.add(STORE_HOME)
         blocked = SimpleNamespace(
@@ -2582,10 +2585,8 @@ class GlobalEquipmentOptimizationOwnershipTest(unittest.TestCase):
             policy, "_activate_loadout_depth_fallback", return_value=None, create=True
         ), patch.object(policy, "_next_required_store_type", return_value=None):
             self.assertFalse(policy._equipment_departure_ready(self._town()))
-            self.assertEqual(
-                policy._terminal_equipment_blocker(self._town()),
-                "equipment-home-unavailable",
-            )
+            self.assertTrue(policy._equipment_home_work_deferred())
+            self.assertIsNone(policy._terminal_equipment_blocker(self._town()))
 
     def test_pending_home_equipment_work_blocks_when_home_is_available(self):
         policy = HengbotPolicy()

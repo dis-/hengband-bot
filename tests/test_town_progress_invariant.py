@@ -8,6 +8,7 @@ from unittest.mock import patch
 import json
 import unittest
 
+from hengbot import town_blocked_carry
 from hengbot.model import (
     STORE_ALCHEMIST,
     STORE_HOME,
@@ -411,7 +412,12 @@ class TownProgressInvariantTest(unittest.TestCase):
                     policy._store_visit is None
                     or not policy._store_visit.operation_posted
                 )
-                self.assertEqual(policy.last_reason, reason)
+                # A blocked reason's step off the entrance goes on under the step-off's name
+                # (town_blocked_carry, 2026-11-30).
+                stepped = (reason.startswith("town:blocked:")
+                           and key in town_blocked_carry.MOVEMENT_KEYS)
+                self.assertEqual(policy.last_reason,
+                                 f"town:entrance-step-off:{reason}" if stepped else reason)
 
     def test_closed_key_axis_rejects_known_and_novel_noop_macros(self):
         for terminal_key in (RESTOCK_WAIT_MACRO, "l", "s", "\x1b\x1b"):
