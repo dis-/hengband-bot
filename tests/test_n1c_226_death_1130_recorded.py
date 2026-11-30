@@ -40,7 +40,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from hengbot import monster_memory, t1_spell_range
+from hengbot import deep_t1_verdict, deep_teleport, monster_memory, t1_spell_range
 from hengbot.model import Position, game_distance, parse_snapshot
 from hengbot.monrace_knowledge import load_monrace_knowledge
 from hengbot.policy_constants import DIRECTION_KEYS
@@ -124,16 +124,20 @@ class N1c226Death1130RecordedTest(unittest.TestCase):
         cell = _step_cell(board, key)
         self.assertIsNotNone(cell)
         self.assertGreater(game_distance(wyrm.position, cell), t1_spell_range.SPELL_RANGE)
-        self.assertEqual(policy.last_reason, "explore")
+        # The one verdict (deep_t1_verdict, coordinator 2026-12-01): T1s that can act are known and
+        # no walk reaches a *Destruction* cell, so the floor is left by the deep ladder's walk.
+        self.assertEqual(policy.last_reason, deep_teleport.STUCK_WALK_REASON)
+        self.assertEqual(deep_t1_verdict.report(policy, board)["kind"], deep_t1_verdict.LEAVE)
 
     def test_the_detected_t1s_are_remembered_and_the_explore_keeps_off_them(self):
         policy, board, decided = self.replay(DEATH_BOARD)
-        self.assertEqual(decided[DETECTED][:2], self.live[DETECTED])
+        # Live dosed haste here and explored; the verdict leaves (deep_t1_verdict LEAVE).
+        self.assertEqual(decided[DETECTED][0], deep_teleport.STUCK_WALK_REASON)
         remembered = monster_memory.entries(policy, board, monster_memory.DEEP_T1)
         self.assertIn((WYRM_INDEX, WYRM_RACE), remembered)
         self.assertEqual(remembered[(WYRM_INDEX, WYRM_RACE)][0].position, WYRM_CELL)
         walks = [(turn, cell, zone) for turn, (reason, _key, cell, zone) in decided.items()
-                 if turn > DETECTED and reason == "explore"]
+                 if turn > DETECTED and reason in ("explore", deep_teleport.STUCK_WALK_REASON)]
         self.assertGreaterEqual(len(walks), 15)
         for turn, cell, zone in walks:
             # The remembered wyrm's range (its known cells; the corridor west was unknown) is avoided.

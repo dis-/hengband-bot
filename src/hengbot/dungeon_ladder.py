@@ -234,6 +234,8 @@ LADDER = (
         # or drain-HP curse left without a means (curse_cure; the removal is asked at the
         # choose_key exit before a rest or a wait, owner 2026-11-15 Q4).
         *D("curse_cure.key", exempt=NO_ATTACKER),
+        # Coordinator 2026-12-01: the one verdict on a known 50F+ T1 that can act (deep_t1_verdict).
+        *D("deep_t1_verdict.key"),
         *E("_mana_food_loot_key"),
         *D("me_powers.power_key:FLOOR", "area_mapping.after_destruction_key",
            "area_mapping.picked_up_scroll_key", "quest_target_search.detection_key",

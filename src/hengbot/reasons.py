@@ -362,6 +362,9 @@ _rows(EXCLUDED, "deep_teleport", "a town return already: Recall in place of a 50
 _rows(WALK, "deep_teleport", "a search turn in place of a 50F+ self-teleport off the instant-death "
       "board with no Recall to read that reached the substitute past the finders: nothing is read",
       "deep-teleport:hold")
+_rows(WALK, "deep_t1_verdict", "the Recall's countdown under the leave verdict on a known 50F+ T1 that can "
+      "act (coordinator 2026-12-01): one turn in place, or a walk off a cell whose summed casts reach the HP; "
+      "no relocation is read", "deep-t1:recall-wait", "deep-t1:recall-wait-walk")
 _rows(NOT_ESCAPE, "deep_teleport", "the decision record's branch name, not a decision's reason: 50F+ off the "
       "instant-death board with no Recall and no *Destruction* answer, no self-teleport is offered and the "
       "ladder acts as without one (owner 2026-11-14)", "deep-teleport:no-means-fight")

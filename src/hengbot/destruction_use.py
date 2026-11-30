@@ -1008,20 +1008,24 @@ def loot_then_use(policy, snapshot, leaving, *, loot=True, use=True, suffix="") 
     items alone (the remembered approach with no target shown).  A hunt pile no way reaches holds
     the use (destruction_loot ``holds``): neither key, and the caller answers without the use.
     The answer says which it was, for the callers' own bookkeeping after a use."""
-    from hengbot import destruction_loot  # import cycle
+    from hengbot import deep_t1_verdict, destruction_loot  # import cycle
 
-    # Owner 2026-11-23 「見える敵がいなければ拾いを先に」: the wait of deep_teleport's Recall picks
-    # the reachable items before the clean place, the fetch, the use and the approach's step
-    # (deep_recall_loot).  No use: the callers' bookkeeping reads it as a walk.
-    if (wait_loot := deep_recall_loot.key(policy, snapshot)) is not None:
-        return LootThenUse(wait_loot, False)
-    if (kept := destruction_loot.key(policy, snapshot, leaving, hunt_only=not loot)) is not None:
-        return LootThenUse(kept, False)
-    if destruction_loot.holds(policy, snapshot):
-        return LootThenUse(None, False)
-    # Supervisor 2026-11-28 (drop_hunt): a hunt target in view in the circle holds the use.
-    if use and drop_hunt.holds_use(policy, snapshot, leaving, loot=loot):
-        return LootThenUse(None, False)
+    # Coordinator 2026-12-01 (deep_t1_verdict): with a 50F+ T1 that can act known, nothing is
+    # fetched before the use (n1-c life-224: about 38 decisions of fetching while the sleeper it
+    # had come within the sensing radius of woke unseen).  Else as below.
+    if deep_t1_verdict.loot_first(policy, snapshot):
+        # Owner 2026-11-23 「見える敵がいなければ拾いを先に」: the wait of deep_teleport's Recall
+        # picks the reachable items before the clean place, the fetch, the use and the approach's
+        # step (deep_recall_loot).  No use: the callers' bookkeeping reads it as a walk.
+        if (wait_loot := deep_recall_loot.key(policy, snapshot)) is not None:
+            return LootThenUse(wait_loot, False)
+        if (kept := destruction_loot.key(policy, snapshot, leaving, hunt_only=not loot)) is not None:
+            return LootThenUse(kept, False)
+        if destruction_loot.holds(policy, snapshot):
+            return LootThenUse(None, False)
+        # Supervisor 2026-11-28 (drop_hunt): a hunt target in view in the circle holds the use.
+        if use and drop_hunt.holds_use(policy, snapshot, leaving, loot=loot):
+            return LootThenUse(None, False)
     if use and (used := key(policy, snapshot, leaving=leaving, suffix=suffix)) is not None:
         record = use_report(policy)
         if record is not None:

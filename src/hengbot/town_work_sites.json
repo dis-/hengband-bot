@@ -2284,6 +2284,41 @@
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "deep_t1_verdict.py:_recall_wait_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "deep_t1_verdict.py:_verdict": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "deep_t1_verdict.py:in_scope": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "deep_t1_verdict.py:key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "deep_t1_verdict.py:verdict": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "deep_teleport.py:_recall_key": {
     "classification": "producer",
     "rows": [
@@ -7870,6 +7905,13 @@
     "delegation": "selected child; no independent success"
   },
   "monster_memory.py:remembered": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "monster_memory.py:shown_by_index": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -19912,6 +19954,20 @@
     ],
     "delegation": "No independent success; the emergency ladder selects the command."
   },
+  "t1_spell_range.py:can_act": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "t1_spell_range.py:known_t1s": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "teleport_away_carry.py:_rank": {
     "classification": "data",
     "rows": [
@@ -20179,6 +20235,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "threat_tiers.py:alone_t1": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "threat_tiers.py:approach_key": {
     "classification": "producer",
     "rows": [
@@ -20201,6 +20264,13 @@
     "delegation": "selected child; no independent success"
   },
   "threat_tiers.py:assess": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "threat_tiers.py:cannot_win": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"

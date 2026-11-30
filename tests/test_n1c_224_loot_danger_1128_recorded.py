@@ -28,6 +28,7 @@ DECLARED CONSTRUCTED:
 * ``replay`` with ``held_sleeper=False``: the prefix is decided without the held sleeper
   (destruction_use ``unsensed_sleeper`` False), so the boards after 9050725 are the ones live saw
   (with it the use is made on 9050725 and the later boards are no longer live's);
+* ``fetch_rules_asked``: deep_t1_verdict's refusal of the fetch let through (2026-12-01);
 * the ``test_c`` cases set the danger bound's baseline (``MEMORY`` "baseline") on the board they
   ask, so that one signal alone differs.
 """
@@ -43,7 +44,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest import mock
 
-from hengbot import destruction_loot, destruction_use, haste_read, hunt_target
+from hengbot import deep_t1_verdict, destruction_loot, destruction_use, haste_read, hunt_target
 from hengbot.model import Position, game_distance, parse_snapshot
 from hengbot.monrace_knowledge import load_monrace_knowledge
 from tests.support.recorded import EDIT, _policy
@@ -111,10 +112,19 @@ class N1c224LootDanger1128RecordedTest(unittest.TestCase):
             key = policy.choose_key(board)
         return board, key, policy.last_reason
 
+    def fetch_rules_asked(self):
+        """DECLARED CONSTRUCTED: deep_t1_verdict (coordinator 2026-12-01) lets destruction_loot be
+        asked on this floor, so that its own rules are what these tests ask (with the verdict the
+        T1s that can act refuse every fetch first: tests/test_deep_t1_verdict_1201_recorded)."""
+        patcher = mock.patch.object(deep_t1_verdict, "loot_first", lambda *args: True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_a_the_awake_pack_makes_the_use_where_it_is_due(self):
         # Supervisor 2026-11-29 (destruction_loot ``target_closes``): the use on the awake sensed
         # hound pack is made on the board it is due, with no fetch to begin (live walked 37
         # decisions there; the next test asks the danger line of that walk).
+        self.fetch_rules_asked()
         policy, raw, decided = self.replay(9050827, held_sleeper=False)
         board, key, reason = self.decide(policy, raw)
         self.assertEqual(self.live[9050827], (destruction_loot.FETCH_REASON, "1"))
@@ -128,6 +138,7 @@ class N1c224LootDanger1128RecordedTest(unittest.TestCase):
     def test_a_a_hostile_waking_ends_the_fetch_before_the_destruction(self):
         # DECLARED CONSTRUCTED (module docstring): the walk the awake-target rule now refuses
         # (``test_a_the_awake_pack_...``), let through so that the danger line alone is asked.
+        self.fetch_rules_asked()
         patcher = mock.patch.object(destruction_loot, "target_closes", return_value=False)
         patcher.start()
         self.addCleanup(patcher.stop)
