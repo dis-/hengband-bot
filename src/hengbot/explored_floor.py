@@ -146,6 +146,30 @@ def explored(policy, snapshot, *, exhausted: bool) -> bool:
     return exhausted or stalled(policy, snapshot)
 
 
+def spent(policy, snapshot) -> bool:
+    """The explore's walk has stopped opening ground on this floor, at any depth: the ladder below
+    the explore (the "nothing left" end: the secret walls, the stairs, the stuck escape) answers
+    instead of another walk.  The same ``explored`` window as the dead-end floor's Recall (a full
+    WINDOW of explore decisions, the known map grown by less than GROWTH_RATIO), the floor's map,
+    not its feeling or a count of decisions (owner 2026-11-11 C6 (1)); a remembered item the walk
+    reaches holds the floor, as it holds the Recall above (the loot owner takes it).  Ordinary
+    floors only: a quest's floor keeps its own ends.
+
+    n1-b life-424 (Orc cave 23F, the dungeon's last floor, 2026-11-30 20:26:56-21:02:53): the
+    explore's "nothing left" never came.  The window was stalled from 20:40:53 (decision 2,250 of
+    5,037 explore decisions), the known map 11,000-11,124 cells, while 1,099-1,250 frontiers stayed
+    open: the cave's dark floor and the *Destruction* circles (destruction_use.forget_circle
+    forgets their write-offs) re-armed them faster than the visits wrote them off (151 in 36
+    minutes).  9 steps in 10 went onto cells already visited, until the server's floor-dwell
+    watcher stopped the bot.  Below 50F only the exhausted explore ended such a floor (``dead_end``
+    is 50F and deeper)."""
+    if snapshot.in_town or snapshot.floor_key[2] != 0:
+        return False
+    if not explored(policy, snapshot, exhausted=False):
+        return False
+    return not _reachable_loot(policy, snapshot)
+
+
 def _reachable_loot(policy, snapshot) -> bool:
     """A loot candidate the walk reaches (sealed_loot's reach: the known floor joined to the
     player)."""

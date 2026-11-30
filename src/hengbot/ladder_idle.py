@@ -193,9 +193,12 @@ def key(policy, snapshot, *, strategic_hostiles, physical_hostiles, here):
         explored = explored_floor.recall_key(policy, snapshot, exhausted=False)
         if explored is not None:
             return explored
-        policy.last_reason = "explore"
-        policy._declare_explore_goal()
-        return policy._town_producer_entry("_step_toward", lambda: policy._step_toward(snapshot, step), family="explore")
+        # A walk that has stopped opening ground ends as the walk with nothing left does: the
+        # rungs below (explored_floor.spent, n1-b life-424's Orc cave 23F).
+        if forgetting_maze or not explored_floor.spent(policy, snapshot):
+            policy.last_reason = "explore"
+            policy._declare_explore_goal()
+            return policy._town_producer_entry("_step_toward", lambda: policy._step_toward(snapshot, step), family="explore")
     # Exploration outside an avoided immobile summoner's zone is spent:
     # leave by that owner's exits (its zone stays out of every route).
     summoner_exit = policy._town_producer_entry(
