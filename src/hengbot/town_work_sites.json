@@ -2354,6 +2354,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "deep_teleport.py:livelock_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "deep_teleport.py:no_means.compute": {
     "classification": "data",
     "rows": [
@@ -2893,6 +2900,13 @@
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
   "destruction_use.py:reach_subject": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "destruction_use.py:retry_key": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"

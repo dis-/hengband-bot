@@ -3394,6 +3394,8 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         pingpong_guard.note_emitted(self, snapshot, key)
         # The stun a list this key shows is printed under (n1-b life-413, me_power_success).
         me_power_success.note_decided(self, snapshot)
+        # A return begun on this decision with no trigger is named by its reason (return_start).
+        return_start.settle(self)
         cross_rules.end(self, snapshot, key)
         return key
 
@@ -8328,6 +8330,14 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             if teleport is not None:
                 self._stuck_escape_streak = 0
                 return teleport
+            # 50F+ off the 即死 board the stuck escape's one answer (owner 2026-11-15
+            # 「岩石溶解で掘る・だめなら帰還」, deep_teleport.stuck_key): the walk to a known
+            # stair, Stone to Mud, Recall last.  On its goal it answers None and the Recall
+            # below is read, as before.
+            if deep_teleport.movement_refused(self, snapshot):
+                deep = deep_teleport.stuck_key(self, snapshot)
+                if deep is not None:
+                    return deep
             # The Zul trip's ambush leaves by the map edge (zul_trip.holds_surface_recall).
             recall = None if zul_trip.holds_surface_recall(self, snapshot) else self._find_recall_scroll(snapshot)
             if recall is not None and self._can_read_scrolls(snapshot):

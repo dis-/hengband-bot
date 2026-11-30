@@ -1126,6 +1126,8 @@ class ObservationMixin:
             self._nav_stall_count = 0
             self._nav_exhausted = False
             self._nav_escape_steps = 0
+            # The 50F+ valve's one hand-over is per floor visit too (deep_teleport.livelock_key).
+            setattr(self, deep_teleport.VALVE_MEMORY, None)
             self._nav_known_high = 0
             self._nav_progress_marker = None
             self._oscillation_outcome_marker = None
