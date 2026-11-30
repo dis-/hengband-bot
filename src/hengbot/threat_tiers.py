@@ -1026,13 +1026,28 @@ def forget_approach(policy) -> None:
     setattr(policy, APPROACH_MEMORY, None)
 
 
+def approach_committed(policy, snapshot) -> bool:
+    """An approach to a *Destruction* is under way on this floor visit (``APPROACH_MEMORY``,
+    within its window and gates, the reading ``remembered_approach_key`` starts with); no state
+    is changed."""
+    from hengbot.monster_memory import UNSEEN_GAME_TURNS
+
+    memory = getattr(policy, APPROACH_MEMORY, None)
+    return (memory is not None and memory[0] == snapshot.floor_key
+            and snapshot.turn - memory[1] <= UNSEEN_GAME_TURNS
+            and destruction_use.approach_gates(policy, snapshot))
+
+
 def _loot_walk_first(policy, snapshot) -> str | None:
     """The begun loot walk's answer in place of the approach's step (loot_walk
     ``approach_yield_key``), asked only where the approach has a step: a board it leaves to the
     rungs below is not counted in destruction_loot's bound.  The approach's memory is noted
-    first, as for its own step: it goes on once the loot walk ends."""
-    from hengbot import loot_walk  # import cycle
+    first, as for its own step: it goes on once the loot walk ends.  Not on 50F+ where the one
+    verdict puts the approach before any loot (deep_t1_verdict ``loot_first``, 2026-12-01)."""
+    from hengbot import deep_t1_verdict, loot_walk  # import cycle
 
+    if not deep_t1_verdict.loot_first(policy, snapshot):
+        return None
     return loot_walk.approach_yield_key(policy, snapshot)
 
 
