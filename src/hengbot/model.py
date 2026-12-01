@@ -445,6 +445,11 @@ STORE_FULL_SALE_MESSAGES = frozenset({
     "I have not the room in my store to keep it.",
 })
 STORE_HOME = 7
+# The Bookstore and the Museum (system/enums/store-sale-type.h BOOK = 8, MUSEUM = 9): a town's
+# map names them by their terrain (lib/edit/TerrainDefinitions.jsonc BOOKSTORE symbol '9',
+# MUSEUM '0'), so a grid's store_number can be either.
+STORE_BOOK = 8
+STORE_MUSEUM = 9
 
 DUNGEON_ANGBAND = 1
 DUNGEON_YEEK_CAVE = 2

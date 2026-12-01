@@ -378,7 +378,7 @@ def shed_candidates(policy: Any, snapshot: Any, chosen: list, *, extra: int = 0)
     from hengbot import realm_spell_book, store_settlement
     from hengbot.baseitem_knowledge import item_base_cost
     from hengbot.never_dispose import disposal_refused
-    from hengbot.model import (STORE_ALCHEMIST, STORE_ARMOURY, STORE_BLACK, STORE_GENERAL,
+    from hengbot.model import (STORE_ALCHEMIST, STORE_ARMOURY, STORE_BLACK, STORE_BOOK, STORE_GENERAL,
                                STORE_MAGIC, STORE_TEMPLE, STORE_WEAPON)
     from hengbot.store_sale import known_sale_value
     raw = policy._inventory_weight_limit(snapshot)
@@ -409,7 +409,7 @@ def shed_candidates(policy: Any, snapshot: Any, chosen: list, *, extra: int = 0)
         # The buyers a sale may still walk to this visit (store_settlement, class C6).
         stores = store_settlement.open_sale_stores(policy, snapshot, item, tuple(
             store for store in (STORE_ALCHEMIST, STORE_MAGIC, STORE_WEAPON,
-                                STORE_ARMOURY, STORE_GENERAL, STORE_TEMPLE, 8, STORE_BLACK)
+                                STORE_ARMOURY, STORE_GENERAL, STORE_TEMPLE, STORE_BOOK, STORE_BLACK)
             if policy._store_accepts_sale(store, item)))
         shed.append((value * count, policy._item_signature(item), item, count, stores))
         need -= item.weight * count

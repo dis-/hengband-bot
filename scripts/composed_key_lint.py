@@ -21,6 +21,12 @@ move).  Each such composer is listed in ``observed_input`` so the set is known; 
 
 A new composer: list it in ``hengbot/observed_input.py`` (and say what the suffix answers).
 
+It also fails on a subscript of ``TOWN_TRAVEL_STORE_SYMBOLS`` (the native travel command's
+store selector keys) outside its one reader ``policy_constants.town_travel_store_symbol``: a
+store number the game's travel cannot select (the Museum, an unknown number) answers None
+there and the caller walks, where a raw index raised IndexError (n1-a life-546 2026-12-01
+14:33:51, the weight relief's travel to the Bookstore, store 8).
+
     python scripts/composed_key_lint.py      # exit 1 on a finding
 """
 
@@ -137,6 +143,46 @@ def _counted(found, listed, label, table) -> list[str]:
     return lines
 
 
+TRAVEL_SYMBOLS = "TOWN_TRAVEL_STORE_SYMBOLS"
+TRAVEL_SYMBOL_READER = ("policy_constants", "town_travel_store_symbol")
+
+
+class _TravelSymbolReads(ast.NodeVisitor):
+    def __init__(self) -> None:
+        self.stack: list[str] = []
+        self.reads: list[tuple[str, int]] = []
+
+    def visit_FunctionDef(self, node) -> None:
+        self.stack.append(node.name)
+        self.generic_visit(node)
+        self.stack.pop()
+
+    visit_AsyncFunctionDef = visit_FunctionDef
+
+    def visit_Subscript(self, node) -> None:
+        value = node.value
+        name = (value.id if isinstance(value, ast.Name)
+                else value.attr if isinstance(value, ast.Attribute) else None)
+        if name == TRAVEL_SYMBOLS:
+            self.reads.append((self.stack[-1] if self.stack else "<module>", node.lineno))
+        self.generic_visit(node)
+
+
+def travel_symbol_findings(sources: Mapping[str, str]) -> list[str]:
+    """A ``TOWN_TRAVEL_STORE_SYMBOLS[...]`` read outside ``town_travel_store_symbol``."""
+    lines = []
+    for module, text in sorted(sources.items()):
+        visitor = _TravelSymbolReads()
+        visitor.visit(ast.parse(text, filename=f"{module}.py"))
+        for function, line in visitor.reads:
+            if (module, function) != TRAVEL_SYMBOL_READER:
+                lines.append(f"{module}.py:{line} ({function}) indexes {TRAVEL_SYMBOLS}: "
+                             "ask policy_constants.town_travel_store_symbol (or "
+                             "town_travel_store_key), which answers None for a store the "
+                             "travel cannot select")
+    return lines
+
+
 def findings(sources: Mapping[str, str], suffix_sites: Mapping, append_sites: Mapping) -> list[str]:
     suffix, append, target = sites(sources)
     lines = _counted(suffix, suffix_sites, f"{COMPOSER}(suffix=) call(s)", "COMPOSED_SUFFIX_SITES")
@@ -190,6 +236,7 @@ def main() -> int:
     lines = findings(sources, COMPOSED_SUFFIX_SITES, COMPOSED_APPEND_SITES)
     lines += gate_findings(compile_observed_input, AIMED_ITEM_COMMANDS,
                            (ScreenKind.COMMAND, None))
+    lines += travel_symbol_findings(sources)
     for line in lines:
         print(line)
     print(f"composed_key_lint: {len(lines)} finding(s)")
