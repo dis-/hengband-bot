@@ -2812,6 +2812,17 @@ def town_end_key(policy: Any, board: Any) -> str:
             lambda: policy._town_restore_weapon_key(board), board=board)
         if hands is not None:
             return hands
+    if end.kind not in FORCED_KINDS and "depth_abilities" in end.conditions:
+        # An abandoned swap's carried piece is worn before anything else (equipment_capacity
+        # ``abort_rewear_key``).
+        from hengbot import equipment_capacity
+        if board.store is not None and equipment_capacity.lost_ability_rewear(
+                policy, board, on_store_page=True):
+            policy.last_reason = "equipment-transaction:abort-rewear-leave-store"
+            return LEAVE_STORE_KEY
+        rewear = equipment_capacity.abort_rewear_key(policy, board)
+        if rewear is not None:
+            return rewear
     if (end.kind not in FORCED_KINDS and "depth_abilities" in end.conditions
             and policy._equipment_survival_room(board)):
         # A carried or Home piece gives the missing depth ability (policy

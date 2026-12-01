@@ -102,6 +102,29 @@ def _main_takeoff_shifts_sub_hand(
     )
 
 
+def _depth_flags() -> frozenset[int]:
+    """The object flags of the depth table's abilities (ability_sources ``_depth_abilities``)."""
+    from hengbot.ability_sources import _depth_abilities, ability_flags
+    return frozenset(ability_flags(_depth_abilities()))
+
+
+def _protected(item: OwnedEquipment | None, slot: str | None = None) -> bool:
+    """Shelving ``item`` (worn in ``slot``, or carried) may cost the character a depth ability:
+    it gives a depth-table ability (its known flags).  A hand's piece without one keeps the
+    deposit-first order of a full pack (owner 2026-11-04 「自宅の中だけ割ってよい」): a weapon
+    swap at 21 of 23 slots has no other order.
+
+    Such a piece leaves only after its replacement is worn (``plan_equipment_transactions``):
+    n1-a life-546 2026-12-02 03:01 (build bot-34ac38f76), the swap to the 尊厳の宝冠 {r毒}
+    deposited the carried 反射のドラゴン・シールド {r毒} first; the swap was dropped after the crown's
+    withdrawal, the next plan shelved the crown for the shield, and the visit ended on
+    livelock-exhausted without resist_pois."""
+    if item is None:
+        return False
+    flags = frozenset(getattr(item.item, "known_flags", ()) or ())
+    return bool(flags & _depth_flags())
+
+
 def _one_for_one_home_swap(group: list[EquipmentTransaction]) -> bool:
     """Take off, shelve, take and wear, in that order: the pack ends where it began."""
     return [action.kind for action in group] == ["takeoff", "deposit", "withdraw", "equip"]
@@ -121,11 +144,25 @@ def plan_equipment_transactions(
     home_deposit_available: bool = True,
     home_swap_reserve: int = 0,
     curse_pinned_item_ids: frozenset[str] = frozenset(),
+    physical_capacity: int = 23,
+    guard_worn_depth: bool = False,
 ) -> EquipmentTransactionPlan:
     """Build a batched, fail-closed Home/equipment transaction plan.
 
     ``curse_pinned_item_ids``: worn items the player saw cursed though the
     board's ``is_cursed`` is unset (unidentified); they block like known ones.
+
+    Order (supervisor 2026-12-02, equip-atomic-1201): a carried piece whose
+    shelving may cost a depth ability (``_protected``) is deposited last, after
+    the replacements are withdrawn and worn.  With ``guard_worn_depth`` (a swap
+    that recovers a missing depth ability: equipment_capacity's survival room)
+    a worn one is never taken off and shelved before its replacement is in the
+    pack either (no deposit-first batch for it); such a batch may fill the pack
+    up to ``physical_capacity`` (the pack's own slots: the batch ends on the
+    count it began with, so the departure's reserve is free again before the
+    walk out).  A healthy kit keeps the deposit-first batch of a full pack
+    (owner 2026-11-04 「自宅の中だけ割ってよい」; its abandonment wears the piece
+    again when the Home refuses it).
     """
     catalog = {item.id: item for item in items}
     current_slots = _slots(current)
@@ -182,7 +219,7 @@ def plan_equipment_transactions(
         if item is not None and (item.item.is_cursed or item_id in curse_pinned_item_ids):
             blockers.append(f"cursed-equipped:{item_id}")
 
-    prepare_deposits = sorted(
+    carried_deposits = sorted(
         (
             item
             for item in catalog.values()
@@ -191,6 +228,19 @@ def plan_equipment_transactions(
             and item.id not in preserve_pack_item_ids
         ),
         key=lambda item: item.id,
+    )
+    prepare_deposits = [item for item in carried_deposits if not _protected(item)]
+    # A carried piece of a depth ability goes to the Home after the swap's wears.
+    deferred_deposits = tuple(
+        EquipmentTransaction(
+            PHASE_HOME_FINALIZE,
+            "deposit",
+            item.id,
+            item_identity=equipment_identity(item.item),
+            move_identity=equipment_move_identity(item.item),
+        )
+        for item in carried_deposits
+        if _protected(item)
     )
     actions: list[EquipmentTransaction] = []
     actions.extend(
@@ -303,6 +353,7 @@ def plan_equipment_transactions(
         for item in displaced
         if equipment_identity(item.item) not in retain_item_identities
     )
+    actions.extend(deferred_deposits)
     if peak_pack_items > pack_capacity:
         # Keep the all-at-once plan above when it fits. Otherwise build one
         # capacity-safe batch from complete slot changes; each rebuilt batch
@@ -316,6 +367,7 @@ def plan_equipment_transactions(
             if action.phase == PHASE_HOME_PREPARE and action.kind == "deposit":
                 staged.append(action)
                 pack -= deposit_credit
+        emitted_deferred = set(deferred_deposits)
         original = {
             (action.kind, action.target_slot or action.item_id): action
             for action in actions
@@ -334,6 +386,7 @@ def plan_equipment_transactions(
             action.item_id: action for action in actions
             if action.phase == PHASE_HOME_FINALIZE
             and action.item_identity not in retain_item_identities
+            and action not in emitted_deferred
         }
         for slot in changed:
             if slot in completed_slots:
@@ -391,8 +444,13 @@ def plan_equipment_transactions(
             in_place.extend(deposit for _item_id, deposit in deposits)
             # Fallback when that does not fit and Home has room: store each
             # displaced occupant before fetching the replacement.
+            # A batch that may cost a depth ability keeps the slot worn until its
+            # replacement is in the pack (``_protected``): no deposit-first order for it.
+            guarded = guard_worn_depth and (
+                _protected(old, slot) or _protected(target, slot)
+                or any(_protected(item, takeoff_slot) for takeoff_slot, item in takeoff_items))
             deposit_first = []
-            if home_deposit_available and deposits:
+            if home_deposit_available and deposits and not guarded:
                 for item, action in takeoff_actions:
                     deposit_first.append(action)
                     if item.id in deposit_by_item:
@@ -418,6 +476,10 @@ def plan_equipment_transactions(
                 if peak <= pack_capacity:
                     group, group_peak, next_pack = candidate_group, peak, count
                     break
+                if (candidate_group is in_place and guarded and count <= pack
+                        and peak <= physical_capacity):
+                    group, group_peak, next_pack = candidate_group, peak, count
+                    break
                 # Owner 2026-11-04 「自宅の中だけ割ってよい」: one such sequence at a
                 # time, and only when it ends on the count it began with.
                 if (candidate_group is deposit_first and not reserve_swap and count == pack
@@ -441,6 +503,7 @@ def plan_equipment_transactions(
                 completed_slots.add(source_slot)
 
         if any(action.kind in {"takeoff", "equip", "reposition"} for action in staged):
+            staged.extend(deferred_deposits)
             return EquipmentTransactionPlan(tuple(staged), tuple(blockers), staged_peak, reserve_swap)
         blockers.append(f"pack-space-required:{minimum_shortfall or 1}")
     return EquipmentTransactionPlan(

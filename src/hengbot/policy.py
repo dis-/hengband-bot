@@ -3852,6 +3852,9 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             if survival_preemption.preempts(self, rung_name, board):
                 return None
             return call()
+        if home_cap.holds_home(self, rung_name, board):
+            # The Home's one gate: the visit's equipment work owns it (home_cap).
+            return None
         family = town_rung_family(rung_name, family)
         # The rung's terminal admission precedes every hold (town_terminal,
         # design 3.6).
@@ -6328,7 +6331,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                 family="equipment-txn")) is not None:
                 key = rearm
             elif (
-                self._home_atomic_deposit_pending is None and self._equipment_transaction_session is None and (not self._town_space_deposit_actionable(snapshot)) and getattr(self, '_queue_home_catalogue_shortages', lambda _snapshot: False)(snapshot)
+                self._home_atomic_deposit_pending is None and not home_cap.equipment_work_open(self) and (not self._town_space_deposit_actionable(snapshot)) and getattr(self, '_queue_home_catalogue_shortages', lambda _snapshot: False)(snapshot)
             ):
                 # This is the single live catalogue-shortage owner.  Purchase
                 # gates may route here first, but no shop shelf is required.
@@ -6462,7 +6465,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             ):
                 key = open_page_deposit
             elif (
-                self._home_atomic_deposit_pending is None and self._equipment_transaction_session is None and (not self._town_space_deposit_actionable(snapshot)) and self._queue_home_catalogue_shortages(snapshot, departure_blocking_only=True)
+                self._home_atomic_deposit_pending is None and not home_cap.equipment_work_open(self) and (not self._town_space_deposit_actionable(snapshot)) and self._queue_home_catalogue_shortages(snapshot, departure_blocking_only=True)
             ):
                 # Issue #64: the closing Home terminals below must not leave
                 # a departure-blocking shortage (the fundraising kit) that

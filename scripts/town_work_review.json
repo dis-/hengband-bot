@@ -27416,5 +27416,16 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow",
     "evidence": "The room sweep's leave of its floor (quest_give_up.leave_key) and the wait while that Recall counts down; no independent progress."
+  },
+  "equipment_capacity.py:abort_rewear_key": {
+    "classification": "producer",
+    "rows": [
+      "equipment-transaction"
+    ],
+    "context": "Town end (town_terminal.town_end_key) before a survival:depth_abilities stop; outside a store.",
+    "evidence": "Supervisor 2026-12-02 (equip-atomic-1201): the closing step of a swap that ended without its wear wears a carried piece of a missing depth ability (lost_ability_rewear) through slot_lending.wield_back; no other key.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
   }
 }
