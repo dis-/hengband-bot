@@ -25,7 +25,8 @@ DECLARED CONSTRUCTED:
 * the floor is replayed from a fresh production policy primed with its first board (partial
   state), each decision completed with the live key: the boards are live's, so the window shows
   the answer on each board, not the walk it would have made;
-* the revert check takes the approach's commitment away (``approach_commit`` read as none).
+* the revert check takes the approach's commitment away (``approach_commit`` read as none), with
+  the verdict's leave held as it was then (the 2026-12-01 18:46 floor-visit leave reverted too).
 """
 import tests  # noqa: F401 -- isolate live runtime files
 
@@ -44,6 +45,7 @@ from hengbot.model import Position, parse_snapshot
 from hengbot.monrace_knowledge import load_monrace_knowledge
 from hengbot.policy_constants import DIRECTION_KEYS
 from tests.support.recorded import EDIT, _policy
+from tests.test_n1a_546_76f_cycle_1201_recorded import revert as cycle_revert
 
 FIXTURE = Path(__file__).with_name("fixtures") / "deep-t1-rungs3-1201"
 WINDOW = (8702583, 8702986)
@@ -126,8 +128,13 @@ class DeepT1Rungs31201RecordedTest(unittest.TestCase):
                 self.assertNotIn(cell, aims.get(target, set()), (cell, target))
 
     def test_revert_walks_back(self):
-        with mock.patch.object(deep_t1_verdict, "approach_commit", lambda *args: None), \
-                mock.patch.object(deep_t1_verdict, "set_approach_commit", lambda *args: None):
+        # The verdict's leave as it held then (test_n1a_546_76f_cycle_1201_recorded ``revert``): the
+        # floor-visit leave of 2026-12-01 18:46 also ends this walk back, by another rule.
+        with contextlib.ExitStack() as stack:
+            for patch in (*cycle_revert(),
+                          mock.patch.object(deep_t1_verdict, "approach_commit", lambda *args: None),
+                          mock.patch.object(deep_t1_verdict, "set_approach_commit", lambda *args: None)):
+                stack.enter_context(patch)
             aims = self.aims(self.replay())
         self.assertIn(B, aims.get(A, set()))
         self.assertIn(A, aims.get(B, set()))
