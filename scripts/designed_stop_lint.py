@@ -347,11 +347,11 @@ def carry_seam_failures(sources: dict[str, str]) -> list[str]:
 ROUTE_STEP_CALL = re.compile(r'approach_step$')
 # '<module>:<function>' -> why the work behind that route is essential to leaving town (its None
 # may stop the town).  Every other route's None closes its work.
-ROUTE_NONE_ESSENTIAL: dict[str, str] = {
-    'policy_shop:ShopMixin._released_restock_store_key': (
-        'the restock of a departure food shortage (_food_ready): food is a must-have leaf of the '
-        'departure, and this route runs after the Home pass and the restock wait'),
-}
+# Empty since 2026-12-01: the food restock's None (policy_shop ``_released_restock_store_key``)
+# goes on with one trip's food carried and otherwise hands the shortage to the town end's
+# survival leaf (n1-a life-546 20:44:06, town:blocked:restock-store-unreachable with 10.5 of 11
+# rations).
+ROUTE_NONE_ESSENTIAL: dict[str, str] = {}
 
 
 # Equipment-terminal class check (module docstring).  The reasons of the equipment transaction's

@@ -148,6 +148,9 @@ class HomeMixin:
 
     def test_the_repository_routes_close_their_work(self):
         self.assertEqual(lint.route_none_failures(lint.repository_sources()), ([], []))
+        # No route's None may stop the town: the last exception (the food restock) closed its
+        # work on 2026-12-01 (n1-a life-546 20:44:06, town:blocked:restock-store-unreachable).
+        self.assertEqual(lint.ROUTE_NONE_ESSENTIAL, {})
 
     def test_an_equipment_terminal_never_halts_unlisted(self):
         """Equipment-terminal class check (n1-a life-546 2026-12-01 17:37:31): the swap's repeated

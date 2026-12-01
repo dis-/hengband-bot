@@ -71,9 +71,15 @@ def decide(policy, board):
     return key, policy.last_reason, out.getvalue()
 
 
+@contextlib.contextmanager
 def stacking_held_off():
-    return mock.patch.object(town_pack_budget, "_CONSUMABLE_SIMILARITY_FIELDS",
-                             town_pack_budget._SIMILARITY_FIELDS)
+    """The pack's stack estimate as recorded: fully_known compared, and (before 2026-12-01's
+    town_pack_budget.inscriptions_pile) the inscriptions compared strictly."""
+    with mock.patch.object(town_pack_budget, "_CONSUMABLE_SIMILARITY_FIELDS",
+                           town_pack_budget._SIMILARITY_FIELDS),             mock.patch.object(town_pack_budget, "inscriptions_pile",
+                              lambda first, second: (first.inscription or "")
+                              == (second.inscription or "")):
+        yield
 
 
 class FoodReady545RecordedTest(unittest.TestCase):

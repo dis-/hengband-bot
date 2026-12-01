@@ -209,7 +209,11 @@ class TownPackBudgetTest(executor_harness.ProductionHarness):
         board = parse_snapshot(self.records[0]["states"][-1])
         item = board.inventory[0]
         self.assertEqual(incoming_slots(board, item, 1), 0)
-        self.assertEqual(incoming_slots(board, replace(item, inscription="other"), 1), 1)
+        # Two different inscriptions never pile; an uninscribed stack joins an inscribed one
+        # (stack_force_notes, item-entity.cpp:1146-1152; 2026-12-01).
+        inscribed = replace(board, inventory=[replace(item, inscription="mine"), *board.inventory[1:]])
+        self.assertEqual(incoming_slots(inscribed, replace(item, inscription="other"), 1), 1)
+        self.assertEqual(incoming_slots(inscribed, replace(item, inscription=""), 1), 0)
         self.assertEqual(incoming_slots(board, replace(item, known=False), 1), 1)
 
     def test_consumable_merge_ignores_protocol_recharge_representation(self):
@@ -221,8 +225,10 @@ class TownPackBudgetTest(executor_harness.ProductionHarness):
         self.assertEqual(incoming_slots(four, incoming, 1), 0)
         self.assertIsNotNone(store_item_key(policy, four, "withdraw", incoming,
                                             "home-errand", quantity=1, address="a"))
-        # Different inscriptions still cannot share a pack slot.
-        self.assertEqual(incoming_slots(four, replace(incoming, inscription="other"), 1), 1)
+        # Two different inscriptions still cannot share a pack slot; an uninscribed one can.
+        inscribed = replace(four, inventory=[replace(carried, inscription="mine"), *four.inventory[1:]])
+        self.assertEqual(incoming_slots(inscribed, replace(incoming, inscription="other"), 1), 1)
+        self.assertEqual(incoming_slots(inscribed, replace(incoming, inscription=""), 1), 0)
 
     def test_four_free_slots_do_not_start_overflow_relief(self):
         policy, board, _ = self.attached(2)

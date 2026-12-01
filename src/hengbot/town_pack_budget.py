@@ -424,8 +424,23 @@ def incoming_slots(snapshot, item, quantity: int, stacks=None) -> int:
         and (consumable or carried.timeout == item.timeout)
         and all(getattr(carried, field, 0) == getattr(item, field, 0)
                 for field in fields)
+        and inscriptions_pile(carried, item)
         for carried in (snapshot.inventory if stacks is None else stacks)
     ))
+
+
+def inscriptions_pile(first, second) -> bool:
+    """Two stacks' player inscriptions let them pile: equal, or one of them uninscribed.
+
+    system/item/item-entity.cpp:1146-1152 is_similar_part: two different inscriptions never
+    pile; with stack_force_notes on (its default, game-option/option-types-table.cpp:189, and
+    lib/pref/pref-opt.prf:81 ``Y:stack_force_notes``) an uninscribed stack joins an inscribed
+    one.  n1-a life-546 2026-12-01 20:44: the General Store's Elvish Waybread would join the
+    carried 7 {@0}, but the estimate asked a new slot, the pack's 4-slot reserve refused it, the
+    store was entered twice with nothing bought, and the restock stopped the bot.
+    """
+    a, b = getattr(first, "inscription", "") or "", getattr(second, "inscription", "") or ""
+    return a == b or not a or not b
 
 
 # Food, potions and scrolls stack whatever their identification
@@ -436,7 +451,7 @@ _SIMILARITY_FIELDS = (
     "tval", "sval", "aware", "known", "fully_known", "pval", "fuel",
     "is_ego", "is_artifact", "is_cursed", "is_broken",
     "to_h", "to_d", "to_a", "ac", "damage_dice_num", "damage_dice_sides",
-    "known_flags", "inscription",
+    "known_flags",
 )
 # n1-a life-545 (2026-11-28 04:01, Amberite rogue): the store's Elvish Waybread (*identified*, as
 # every store ware) would join the carried, uninspected four, but fully_known differed, so the
