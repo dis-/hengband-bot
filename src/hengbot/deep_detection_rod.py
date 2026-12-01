@@ -49,6 +49,28 @@ stands on, is 50F or deeper):
   (a fainting character, nothing shed), the cell is given up: the step goes on undetected (the
   last resort, ``GIVE_UP_EVENT`` on stderr).
 
+The step gate (``step_key``, 2026-12-01): every walk of a 50F+ floor, whichever layer answers it,
+detects before the step it is about to take onto a cell not trap-detected, when a detection can be
+used now.  The rung above (``key``, objectives layer) is reached only where no rung above it answered,
+and the safe-now layer's deep_t1_verdict LEAVE walk (deep_teleport ``stuck_key``) and the survival
+layer's walks answer first: n1-c life-227 (Zombie Magic-Eater Lv48, HP 994, Angband 89F,
+2026-12-01) took 233 ``stuck:deep-walk`` decisions (turns 12956616-12957797) under LEAVE for a
+remembered 『ペロロジラ』, 103 of them steps onto a cell still CAVE_UNSAFE (``unsafe_rows``, the first
+at turn 12957196), with the absorbed Rod of Detection and 95 Detect Traps charges unused.  Its last
+step (17,58) -> (16,59) entered a hidden evil rune (grid/trap.cpp hit_trap TrapType::TY_CURSE, one
+of the 18 normal traps of FloorType::select_random_trap at any depth): 2 + 1d3 summons with
+PM_ALLOW_UNIQUE (『八岐大蛇』 and a パワー・ワイアーム), then at 89F 88% of the time
+(89 > randint1(100)) activate_ty_curse (spells-random.cpp: the mana portal, the space warp, the
+statue: mod_paralysis(randint1(3)) with free action unless randint1(125) < skill_sav), and it died
+paralysed.  policy_navigation ``_step_toward`` asks ``step_key`` beside its
+other pre-step gates (deep_fall_guard, the trap disarm, the warning search), so no mover bypasses it
+(scripts/step_gate_lint.py: the gate must ask it, and its census counts every raw direction key
+composed past the gate; the three allowed ones are policy ``_town_holder_wait_key`` (town),
+``_break_livelock`` (the rejected-move breakout) and policy_fundraising ``_mining_tunnel_key``).
+The game's own warning (TR_WARNING, object/warning.cpp process_warning) is answered n by the
+executor for every owner, and its cell is latched for every walk (trap_warning): it asks only
+12 times in 13 on a hidden trap (:522), and that is what the step gate covers.
+
 Nothing refuses 50F+ without the rod (not decided: the owner was not asked).
 
 Every monster shown (supervisor 2026-11-29, owner 「危険なモンスターを事前に破壊で排除できなかったこと
@@ -281,12 +303,65 @@ def _give_up(memory, snapshot, deadline) -> None:
           f"was not ready by turn {deadline}; stepping on undetected", file=sys.stderr)
 
 
+def _zap_key(policy, snapshot, rod, memory) -> str | None:
+    """The zap of the carried rod ``rod`` when one of its rods is ready, else None."""
+    from hengbot.item_reservation import reserved_item_command
+
+    if rod is None or _ready(rod) <= 0:
+        return None
+    zap = reserved_item_command(policy, snapshot, "rod", rod)
+    if zap is None:
+        return None
+    memory["pending"] = (snapshot.turn, snapshot.player.position)
+    memory["wait"], memory["given_up"] = None, False
+    policy.last_reason = ZAP_REASON
+    return zap
+
+
+def step_key(policy, snapshot, step) -> str | None:
+    """The trap detection in place of a 50F+ step onto ``step`` not trap-detected yet, else None
+    (the step is taken).  Asked by policy_navigation ``_step_toward``, the one walk every mover
+    composes, so no rung of any layer steps out of the detected area while a detection can be used
+    now (n1-c life-227, the module docstring's ``STEP_GATE``): the carried rod's zap, else the
+    absorbed powers (or a caster's spells) of me_powers' ``TRIGGER`` -- their own gates hold (the
+    hostile rule, the failures at the place).  A rod only recharging, a refused cast or no means:
+    None, the step (the wait for the recharge stays the objectives layer's ``key``).  Below the
+    low-HP walk line the step is left to the walk's own low-HP gate (policy ``_low_hp_walk_gate``:
+    the heal, the escape read), which answers walk keys only; the next walk detects.  Not on the
+    99F/100F battle's floors (angband_finale ``on_finale_floor``, as deep_t1_verdict leaves them to
+    their own plan): the battle's *Destruction* laps and sweep walks (owner 2026-11-20) keep their
+    order, and its circles are trap-free once destroyed (destroy_area clears CAVE_UNSAFE in its
+    radius, spell-kind/spells-floor.cpp:258-260)."""
+    from hengbot import angband_finale, me_powers
+
+    if (not _deep_floor(snapshot) or step == snapshot.player.position
+            or angband_finale.on_finale_floor(snapshot)):
+        return None
+    player = snapshot.player
+    if player.blind or player.confused or player.hallucinated:
+        return None
+    if policy._low_hp_walk_gate_active(snapshot)[1]:
+        return None
+    unsafe = _unsafe(snapshot, step)
+    if unsafe is None:
+        unsafe = not door_detect_cover.trap_covered(policy, (step.y, step.x))
+    if not unsafe:
+        return None
+    rod = carried(snapshot)
+    if rod is not None and me_powers.utility_device_permitted(policy, snapshot):
+        memory = _memory(policy, snapshot)
+        if memory["failed"].get(player.position, 0) < FAILURES_PER_PLACE:
+            zap = _zap_key(policy, snapshot, rod, memory)
+            if zap is not None:
+                return zap
+    return me_powers.power_key(policy, snapshot, me_powers.FLOOR, only=TRIGGER)
+
+
 def key(policy, snapshot) -> str | None:
     """On 50F+, before a step out of the trap-detected area: zap the carried rod, else leave an
     absorbed trap detection with a use to me_powers, else wait for the rod held (carried or
     absorbed) to recharge, at most its real recharge (``wait_deadline``)."""
     from hengbot import me_device_attacks, me_powers
-    from hengbot.item_reservation import reserved_item_command
 
     if not _deep_floor(snapshot):
         return None
@@ -307,13 +382,9 @@ def key(policy, snapshot) -> str | None:
     here = player.position
     if memory["failed"].get(here, 0) >= FAILURES_PER_PLACE:
         return None
-    if rod is not None and _ready(rod) > 0:
-        zap = reserved_item_command(policy, snapshot, "rod", rod)
-        if zap is not None:
-            memory["pending"] = (snapshot.turn, here)
-            memory["wait"], memory["given_up"] = None, False
-            policy.last_reason = ZAP_REASON
-            return zap
+    zap = _zap_key(policy, snapshot, rod, memory)
+    if zap is not None:
+        return zap
     if monsters and eaten and me_capability.charges(policy, snapshot, "rod", SV_ROD_DETECTION) > 0:
         # me_powers' "deep-monsters-undetected" casts it (safe-now layer), as the trap trigger.
         memory["wait"], memory["given_up"] = None, False

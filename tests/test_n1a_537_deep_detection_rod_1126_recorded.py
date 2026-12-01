@@ -155,9 +155,16 @@ class DeepDetectionRodRevertProofTest(unittest.TestCase):
     def test_without_the_rung_the_rod_holder_steps_onto_the_undetected_cell(self):
         directory, _decided, (policy, previous) = _replay(rod=True)
         self.addCleanup(directory.cleanup)
+        # Since 2026-12-01 (n1-c life-227) the walk itself asks deep_detection_rod.step_key: the
+        # rung and the step gate both off, the step is taken.
+        with mock.patch.object(deep_detection_rod, "key", lambda policy, snapshot: None), \
+                mock.patch.object(deep_detection_rod, "step_key", lambda *args: None):
+            key, reason = _decide(copy.deepcopy(policy), _with_rod(copy.deepcopy(BOARDS[LAST])), previous)
+        self.assertEqual((key, reason), ("3", "explore"))
+        # The rung alone off: the explore's step onto the undetected cell zaps the rod first.
         with mock.patch.object(deep_detection_rod, "key", lambda policy, snapshot: None):
             key, reason = _decide(policy, _with_rod(copy.deepcopy(BOARDS[LAST])), previous)
-        self.assertEqual((key, reason), ("3", "explore"))
+        self.assertEqual(reason, deep_detection_rod.ZAP_REASON)
 
 
 if __name__ == "__main__":
