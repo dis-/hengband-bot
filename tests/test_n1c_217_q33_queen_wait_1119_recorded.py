@@ -38,11 +38,17 @@ import json
 import unittest
 from pathlib import Path
 
-from hengbot import quest_alignment_split, quest_room_sweep, quest_wait_placement
+from hengbot import quest_alignment_split, quest_room_sweep, quest_sweep_end, quest_wait_placement
 from hengbot.model import parse_snapshot
 from hengbot.policy_constants import WAIT_KEY
 from hengbot.quest_plan_base import _navigator
 from tests.test_quest33_alignment_split import BOKRUG, DAGON, IT, QUEEN, QUEST, quest_dir, recorded
+
+# The stop the room sweep sent then (removed 2026-12-01: quest_sweep_end wakes or gives the quest up).
+NOTHING_COMES_REASON = "quest:blocked:sweep-nothing-comes"
+END_REASONS = frozenset({quest_sweep_end.WAKE_WALK_REASON, quest_sweep_end.WAKE_HOLD_REASON,
+                         quest_sweep_end.GIVE_UP_RECALL_REASON, quest_sweep_end.GIVE_UP_STAIRS_REASON,
+                         quest_sweep_end.GIVE_UP_WALK_REASON, quest_sweep_end.GIVE_UP_WAIT_REASON})
 
 FIXTURE = Path(__file__).with_name("fixtures") / "n1c-217-q33-queen-wait-1119.json.gz"
 QUEEN_STAND = (14, 47)
@@ -111,12 +117,14 @@ class N1c217Q33QueenWaitTest(unittest.TestCase):
         for stand in [(5, 10), (14, 10)]:
             self.assertIsNone(quest_wait_placement.choose(self.policy, self.board, self.navigator, self.plan, stand))
 
-    def test_the_round_ends_by_name_instead_of_looping(self):
+    def test_the_round_ends_in_the_sweeps_end_instead_of_looping(self):
+        """The pass with nothing to do once ended by name (NOTHING_COMES_REASON); since 2026-12-01 it
+        ends in quest_sweep_end: the sleepers woken, else the quest given up."""
         board, holds = self.board, []
         for _ in range(120):
             key = quest_room_sweep._advance(self.policy, board, self.navigator, self.plan)
             reason = self.policy.last_reason
-            if reason == quest_room_sweep.NOTHING_COMES_REASON:
+            if reason in END_REASONS:
                 break
             stop = self.stops[self.navigator.sweep_stage]
             if reason == quest_room_sweep.HOLD_REASON:
@@ -126,16 +134,17 @@ class N1c217Q33QueenWaitTest(unittest.TestCase):
                 self.assertEqual(reason, quest_room_sweep.WALK_REASON, key)
                 held = self.navigator.wait_goal
                 board = self.at(held[2].cell if held and held[2] is not None else tuple(stop["cell"]))
-        self.assertEqual(self.policy.last_reason, quest_room_sweep.NOTHING_COMES_REASON)
+        self.assertIn(self.policy.last_reason, END_REASONS)
         self.assertNotIn(QUEEN_STAND, [cell for _stand, cell in holds])  # the Queens do not come there
         waited = [cell for _stand, cell in holds]
         self.assertEqual(len(waited), len(set(waited)))  # no waiting cell twice
         self.assertLessEqual(len(holds), 6)
         stands = {stand for stand, _cell in holds}
         self.assertFalse({(5, 10), (14, 10)} & stands)
-        # Stopped, it stays stopped while nothing changes.
-        self.assertEqual(quest_room_sweep._advance(self.policy, board, self.navigator, self.plan), WAIT_KEY)
-        self.assertEqual(self.policy.last_reason, quest_room_sweep.NOTHING_COMES_REASON)
+        # Ended, it stays there while nothing changes: no walk of the stops again.
+        quest_room_sweep._advance(self.policy, board, self.navigator, self.plan)
+        self.assertIn(self.policy.last_reason, END_REASONS)
+        self.assertNotEqual(self.policy.last_reason, NOTHING_COMES_REASON)
 
 
 if __name__ == "__main__":

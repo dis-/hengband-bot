@@ -1174,8 +1174,16 @@ class ShopMixin(InStoreMixin):
             if step is not None:
                 self.last_reason = "shop:approach"
                 return self._shopping_approach_key(snapshot, step, "shop:travel")
-            self._town_blocked_reason = "restock-store-unreachable"
-            return self._town_blocked_key(snapshot)
+            if not self._food_adequate(snapshot):
+                # Below one trip's food with no walk to its supplier this visit: the town end's
+                # survival leaf answers (departure_leaf_classes TOP_UP below its line: the 1F
+                # mining cycle, and its named stop only when no cycle can start).
+                from hengbot.town_terminal import town_end_key
+                return town_end_key(self, snapshot)
+            # One trip's food is carried (food_supply.below_trip, 2026-11-28): the top-up's
+            # margin waits for the next visit and the released suppliers go on.  n1-a life-546
+            # 2026-12-01 20:44: 10.5 rations carried of an 11 target, the General Store settled
+            # for the visit, and the route's None halted the bot.
         step = self._shopping_approach_step(
             snapshot, router_plan_stop=True
         )

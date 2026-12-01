@@ -46,6 +46,9 @@ from hengbot.model import parse_snapshot
 from hengbot.quest_plan_base import _navigator
 from tests.test_quest33_alignment_split import BOKRUG, DAGON, GACHAPIN, IT, QUEEN, QUEST, quest_dir, recorded
 
+# The stop the room sweep sent then (removed 2026-12-01: quest_sweep_end wakes or gives the quest up).
+NOTHING_COMES_REASON = "quest:blocked:sweep-nothing-comes"
+
 FIXTURE = Path(__file__).with_name("fixtures") / "n1c-217-q33-open-path-1119.json.gz"
 KILLS = {IT: 3, DAGON: 3, BOKRUG: 3}
 WALL = (24, 56)
@@ -83,7 +86,7 @@ class N1c217Q33OpenPathTest(unittest.TestCase):
         reasons = [run["reason"] for run in self.case["runs"]]
         self.assertIn(quest_lure_approach.LURE_WALK_REASON, reasons)
         self.assertIn(quest_lure_approach.LURE_BACK_REASON, reasons)
-        self.assertEqual(reasons[-1], quest_room_sweep.NOTHING_COMES_REASON)
+        self.assertEqual(reasons[-1], NOTHING_COMES_REASON)
         self.assertTrue(any("木は燃えた" in message for run in self.case["runs"] for message in run["messages"]))
         snapshot, _navigator_ = self.board(self.case["last"])
         seen = [m for m in snapshot.visible_monsters if m.race_id == GACHAPIN]

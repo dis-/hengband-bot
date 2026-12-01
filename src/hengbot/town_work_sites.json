@@ -16931,6 +16931,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "quest_give_up.py:leave_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "quest_light_areas.py:_area": {
     "classification": "producer",
     "rows": [
@@ -18176,6 +18183,48 @@
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
   "quest_summoner_light.py:light_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "quest_sweep_end.py:_cell": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "quest_sweep_end.py:_hold": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "quest_sweep_end.py:give_up_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "quest_sweep_end.py:key": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "quest_sweep_end.py:sleepers": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "quest_sweep_end.py:wake_key": {
     "classification": "producer",
     "rows": [
       "survival"

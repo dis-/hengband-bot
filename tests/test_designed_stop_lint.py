@@ -148,6 +148,9 @@ class HomeMixin:
 
     def test_the_repository_routes_close_their_work(self):
         self.assertEqual(lint.route_none_failures(lint.repository_sources()), ([], []))
+        # No route's None may stop the town: the last exception (the food restock) closed its
+        # work on 2026-12-01 (n1-a life-546 20:44:06, town:blocked:restock-store-unreachable).
+        self.assertEqual(lint.ROUTE_NONE_ESSENTIAL, {})
 
     def test_an_equipment_terminal_never_halts_unlisted(self):
         """Equipment-terminal class check (n1-a life-546 2026-12-01 17:37:31): the swap's repeated
@@ -182,6 +185,46 @@ class HomeMixin:
         sites = lint.stop_sites(lint.repository_sources())
         self.assertEqual(lint.equipment_terminal_failures(sites), ([], []))
         self.assertNotIn('equipment-transaction:home-route-repeat-terminal', lint.FINAL_REASONS)
+
+
+    def test_a_quest_block_meaning_nothing_left_never_halts_unlisted(self):
+        """Quest give-up class check (n1-b life-424 2026-12-01 19:57:24): quest:blocked:sweep-nothing-comes
+        halted the bot with three Dagons asleep in a room the plan's walk may not enter.  A quest block
+        meaning "nothing left to do here" ends in leaving the quest, unless listed with its debt."""
+        sites = {
+            'mutant:_advance: quest:blocked:mutant-nothing-comes': ('mutant', 10, 'final'),
+            'mutant:_walk: quest:blocked:mutant-no-route': ('mutant', 20, 'blocked'),
+            'mutant:_patrol: quest:blocked:mutant-rounds': ('mutant', 30, 'blocked'),
+            # Not of the class: a mechanism of its own meaning.
+            'mutant:_door: quest:blocked:mutant-door-locked': ('mutant', 40, 'final'),
+            'mutant:_town: town:blocked:mutant-nothing-left': ('mutant', 50, 'town-fuse'),
+        }
+        failures, stale = lint.quest_give_up_failures(sites, final_reasons=frozenset(), debt={})
+        self.assertEqual(len(failures), 3, failures)
+        self.assertTrue(all('nothing left to do here' in failure for failure in failures))
+        self.assertEqual(stale, [])
+        # A final reason of that meaning halts wherever it is sent; the navigator's named one too.
+        failures, _stale = lint.quest_give_up_failures(
+            {'n:decide: quest:blocked:execute': ('n', 1, 'blocked')},
+            final_reasons=frozenset({'quest:blocked:sweep-nothing-left'}), debt={})
+        self.assertEqual(len(failures), 2, failures)
+        self.assertTrue(failures[1].startswith('POLICY_FINAL_STOP_REASONS: quest:blocked:sweep-nothing-left'))
+        # Listed with its debt: allowed; a listed reason no longer sent is stale (the list only shrinks).
+        failures, stale = lint.quest_give_up_failures(
+            sites, final_reasons=frozenset(),
+            debt={'quest:blocked:mutant-nothing-comes': 'why', 'quest:blocked:mutant-no-route': 'why',
+                  'quest:blocked:mutant-rounds': 'why', 'quest:blocked:gone-rounds': 'why'})
+        self.assertEqual(failures, [])
+        self.assertEqual(stale, ['quest:blocked:gone-rounds'])
+
+    def test_the_repository_quest_blocks_leave_or_are_listed(self):
+        sites = lint.stop_sites(lint.repository_sources())
+        self.assertEqual(lint.quest_give_up_failures(sites), ([], []))
+        # The room sweep's ends give the quest up (quest_sweep_end): neither stop is sent any more.
+        for reason in ('quest:blocked:sweep-nothing-comes', 'quest:blocked:sweep-nothing-left'):
+            self.assertNotIn(reason, lint.FINAL_REASONS)
+            self.assertNotIn(reason, lint.QUEST_GIVE_UP_DEBT)
+            self.assertFalse(any(key.endswith(': ' + reason) for key in sites), reason)
 
 
 if __name__ == '__main__':

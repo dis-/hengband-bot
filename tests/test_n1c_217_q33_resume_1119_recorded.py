@@ -36,11 +36,16 @@ from hengbot import (
     quest_detect_remaining,
     quest_lure_approach,
     quest_room_sweep,
+    quest_sweep_end,
     quest_sweep_record,
 )
 from hengbot.model import parse_snapshot
 from hengbot.quest_plan_base import _navigator
 from tests.test_quest33_alignment_split import BOKRUG, DAGON, IT, QUEST, quest_dir, recorded
+
+# The stop the room sweep sent then (removed 2026-12-01: quest_sweep_end wakes or gives the quest up).
+NOTHING_COMES_REASON = "quest:blocked:sweep-nothing-comes"
+NOTHING_LEFT_REASON = "quest:blocked:sweep-nothing-left"
 
 FIXTURE = Path(__file__).with_name("fixtures") / "n1c-217-q33-resume-1119.json.gz"
 DEAD = {IT: 3, DAGON: 3, BOKRUG: 3}
@@ -84,7 +89,7 @@ class N1c217Q33ResumeTest(unittest.TestCase):
     def test_the_restarted_run_never_began_the_lure(self):
         reasons = [run["reason"] for run in self.case["runs"]]
         self.assertNotIn(quest_lure_approach.LURE_WALK_REASON, reasons)
-        self.assertEqual(reasons[-2:], [quest_room_sweep.NOTHING_COMES_REASON, "loop-detected"])
+        self.assertEqual(reasons[-2:], [NOTHING_COMES_REASON, "loop-detected"])
         self.assertEqual(self.case["runs"][-2]["decisions"], 35)
 
     def test_without_a_record_the_dead_are_alive_and_the_sweep_walks(self):
@@ -127,12 +132,18 @@ class N1c217Q33ResumeTest(unittest.TestCase):
         quest_sweep_record.observe(policy, elsewhere)
         self.assertIsNone(getattr(policy, "_sweep_kills_restored", None))
 
-    def test_nothing_comes_is_a_final_stop(self):
+    def test_the_sweeps_ends_never_stop_the_bot(self):
+        """Since 2026-12-01 (n1-b life-424) the sweep whose stops have nothing to do wakes the sleepers it
+        may not walk up to, else gives the quest up (quest_sweep_end): neither old name is sent, and
+        none of the new reasons is a final stop."""
         policy, _board = self.process()
-        for reason in (quest_room_sweep.NOTHING_COMES_REASON, quest_room_sweep.NOTHING_LEFT_REASON):
+        for reason in (NOTHING_COMES_REASON, NOTHING_LEFT_REASON):
+            self.assertNotIn(reason, cli.POLICY_FINAL_STOP_REASONS)
+        for reason in (quest_sweep_end.WAKE_WALK_REASON, quest_sweep_end.WAKE_HOLD_REASON,
+                       quest_sweep_end.GIVE_UP_RECALL_REASON, quest_sweep_end.GIVE_UP_STAIRS_REASON,
+                       quest_sweep_end.GIVE_UP_WALK_REASON, quest_sweep_end.GIVE_UP_WAIT_REASON):
             policy.last_reason = reason
-            self.assertTrue(cli._policy_final_stop_required(policy))
-            self.assertIn("stopping the bot", cli._policy_final_stop_banner(reason))
+            self.assertFalse(cli._policy_final_stop_required(policy), reason)
 
 
 if __name__ == "__main__":

@@ -28,8 +28,7 @@ town goes on to Q31 after a failed Q34 as after a won one (01_Outpost_Full.jsonc
 
 from __future__ import annotations
 
-from hengbot import once_quest_recall, return_start
-from hengbot.policy_constants import UP_STAIRS_KEY
+from hengbot import quest_give_up
 
 # The contract's radius when the plan names none: the brass lantern's LITE_2
 # (lib/edit/BaseitemDefinitions.jsonc:12384).
@@ -38,8 +37,6 @@ OPENING_LIGHT_RADIUS = 2
 RECALL_REASON = "quest-strategy:opening-light-recall"
 STAIRS_REASON = "quest-strategy:opening-light:stairs-quest-fail"
 WALK_REASON = "quest-strategy:opening-light-seek-exit"
-# The return trigger the latch records (the unviable-quest return's own name).
-TRIGGER = "quest-unviable"
 
 
 def required_radius(plan: dict) -> int:
@@ -54,25 +51,7 @@ def met(snapshot, plan: dict) -> bool:
 
 
 def give_up_key(policy, snapshot) -> str | None:
-    """Give the quest floor up for an opening light the character cannot meet (module docstring)."""
-    policy._unviable_quest_floor = snapshot.floor_key
-    return_start.start(policy, TRIGGER)
-    recall = once_quest_recall.read_key(policy, snapshot, RECALL_REASON, deliberate=True)
-    if recall is not None:
-        return recall
-    if snapshot.player.recalling:
-        return None
-    here = snapshot.grid_at(snapshot.player.position)
-    if here is not None and _way_out(here):
-        policy.last_reason = STAIRS_REASON
-        return UP_STAIRS_KEY
-    step = policy._nearest_goal_step(snapshot, _way_out)
-    if step is None:
-        return None
-    policy.last_reason = WALK_REASON
-    return policy._step_toward(snapshot, step)
-
-
-def _way_out(grid) -> bool:
-    """A cell the quest floor is left by: its up stair (Q34's start stair [1,20]) or its exit."""
-    return bool(grid.has_up_stairs or grid.has_quest_exit)
+    """Give the quest floor up for an opening light the character cannot meet (module docstring;
+    the leave itself is quest_give_up's, shared with every plan that gives its floor up)."""
+    return quest_give_up.leave_key(policy, snapshot, recall_reason=RECALL_REASON,
+                                   stairs_reason=STAIRS_REASON, walk_reason=WALK_REASON)

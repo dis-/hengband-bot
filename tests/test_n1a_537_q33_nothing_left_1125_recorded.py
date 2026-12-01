@@ -55,6 +55,9 @@ from hengbot.latch_onset_capture import restore_checkpoint_bytes
 from hengbot.model import Position, parse_snapshot
 from hengbot.policy import HengbotPolicy
 
+# The stop the room sweep sent then (removed 2026-12-01: quest_sweep_end wakes or gives the quest up).
+NOTHING_LEFT_REASON = "quest:blocked:sweep-nothing-left"
+
 FIXTURE = Path(__file__).with_name("fixtures") / "n1a-537-q33-nothing-left-1125"
 POLICY = Path(__file__).with_name("fixtures") / "n1a-537-q33-shore-1125" / "policy.pkl.xz"
 CASE = json.loads(lzma.decompress((FIXTURE / "boards.json.xz").read_bytes()))
@@ -120,7 +123,7 @@ class TheRecordingTest(unittest.TestCase):
 
     def test_the_round_walked_past_the_spiders_and_stopped_by_name(self):
         reasons = [row["reason"] for row in CASE["recorded"]]
-        self.assertEqual(reasons[-1], quest_room_sweep.NOTHING_LEFT_REASON)
+        self.assertEqual(reasons[-1], NOTHING_LEFT_REASON)
         self.assertEqual(set(reasons[:-1]), {quest_room_sweep.WALK_REASON})
         shown = [raw for raw in CASE["boards"] if spiders(raw)]
         self.assertGreaterEqual(len(shown), 15)
@@ -139,7 +142,7 @@ class TheRoundTest(unittest.TestCase):
         for (snapshot, key, reason), row in zip(answers[:-1], CASE["recorded"][:-1]):
             self.assertEqual((key, reason), (row["key"], row["reason"]), row["sequence"])
         _snapshot, _key, reason = answers[-1]
-        self.assertNotEqual(reason, quest_room_sweep.NOTHING_LEFT_REASON)
+        self.assertNotEqual(reason, NOTHING_LEFT_REASON)
         self.assertTrue(reason.startswith(kill_all_patrol.REASON), reason)
 
     def test_the_patrol_walks_to_the_spider_the_telepathy_shows(self):
@@ -167,7 +170,7 @@ class UnreachedTest(unittest.TestCase):
         raw = copy.deepcopy(next(raw for raw in CASE["boards"] if raw["detected_monsters"]))
         raw["detected_monsters"][0]["y"], raw["detected_monsters"][0]["x"] = 42, 120   # off the map
         (_snapshot, key, reason), = drive(deciding, [raw])
-        self.assertNotEqual(reason, quest_room_sweep.NOTHING_LEFT_REASON)
+        self.assertNotEqual(reason, NOTHING_LEFT_REASON)
         self.assertEqual(reason, kill_all_patrol.WALK_REASON)
         self.assertIn(key, STEPS)
 
@@ -176,14 +179,14 @@ class RestartTest(unittest.TestCase):
 
     def test_the_restored_record_of_the_stop_is_the_patrols(self):
         recorded = CASE["restart_recorded"]
-        self.assertEqual((recorded["sequence"], recorded["reason"]), (1, quest_room_sweep.NOTHING_LEFT_REASON))
+        self.assertEqual((recorded["sequence"], recorded["reason"]), (1, NOTHING_LEFT_REASON))
         deciding, navigator = restored("restart-quest-plan.pkl.xz")
         plan = deciding.approved_quest_strategy(QUEST).engagement_plan["room_sweep"]
         self.assertEqual((navigator.sweep_stage, navigator.sweep_round, navigator.sweep_found_nothing),
                          (0, int(plan["max_rounds"]), False))
         (snapshot, key, reason), = drive(deciding, [CASE["restart_board"]])
         self.assertEqual(snapshot.player.position, Position(25, 73))
-        self.assertNotEqual(reason, quest_room_sweep.NOTHING_LEFT_REASON)
+        self.assertNotEqual(reason, NOTHING_LEFT_REASON)
         self.assertTrue(reason.startswith(kill_all_patrol.REASON), reason)
         self.assertIn(key, STEPS)
 

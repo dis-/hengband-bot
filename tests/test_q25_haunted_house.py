@@ -42,12 +42,18 @@ from hengbot.policy_constants import (
 from hengbot.quest_find_exit import HEAL_REASON, HOLD_REASON, MELEE_REASON, RECALL_REASON
 from hengbot.quest_knowledge import find_quest_definitions, load_quest_knowledge
 from hengbot.quest_room_sweep import (
-    APPROACH_REASON, CLOSE_REASON, COVER_REASON, EXIT_REASON, EXIT_WALK_REASON, LIGHT_REASON, NOTHING_LEFT_REASON, OPEN_REASON, RESTORE_REASON,
+    APPROACH_REASON, CLOSE_REASON, COVER_REASON, EXIT_REASON, EXIT_WALK_REASON, LIGHT_REASON, OPEN_REASON, RESTORE_REASON,
     TELEPORT_REASON, WALK_REASON, _note_last_seen, _sought_cells,
 )
 from hengbot.quest_strategies import load_quest_strategies
+from hengbot.quest_sweep_end import (
+    GIVE_UP_RECALL_REASON, GIVE_UP_STAIRS_REASON, GIVE_UP_WAIT_REASON, GIVE_UP_WALK_REASON,
+)
 from hengbot.trap_warning import SEARCH_REASON
 from tests.test_q14_heal_ccw_recorded import town_maps
+
+# The room sweep's leave of the floor (quest_sweep_end, 2026-12-01): its rounds' bound gives the quest up.
+GIVE_UP_REASONS = frozenset({GIVE_UP_RECALL_REASON, GIVE_UP_STAIRS_REASON, GIVE_UP_WALK_REASON, GIVE_UP_WAIT_REASON})
 
 # Moved to tests/support/q25_house.py; re-exported for importers.
 from tests.support.q25_house import (  # noqa: F401
@@ -159,7 +165,7 @@ class Q25WalkTest(unittest.TestCase):
                 opened.append(cell)
                 open_door(raw, cell)
                 continue
-            if policy.last_reason == NOTHING_LEFT_REASON or navigator_of(policy).sweep_round:
+            if policy.last_reason in GIVE_UP_REASONS or navigator_of(policy).sweep_round:
                 break
             self.assertEqual(policy.last_reason, WALK_REASON, position)
             delta = next(offset for offset, value in DIRECTION.items() if value == key)
@@ -190,15 +196,16 @@ class Q25WalkTest(unittest.TestCase):
         _set_stage(policy, raw, 0)
         navigator_of(policy).sweep_round = 99
         choose(policy, raw)
-        self.assertNotEqual(policy.last_reason, NOTHING_LEFT_REASON)
+        self.assertNotIn(policy.last_reason, GIVE_UP_REASONS)
 
     def test_rounds_end_by_name(self):
         raw = board((13, 2))
         policy = new_policy(raw)
         _set_stage(policy, raw, 0)
         navigator_of(policy).sweep_round = PLAN["max_rounds"]
-        key = choose(policy, raw)
-        self.assertEqual((key, policy.last_reason), (WAIT_KEY, NOTHING_LEFT_REASON))
+        choose(policy, raw)
+        # Since 2026-12-01 the rounds' bound gives the quest up (quest_sweep_end), not a stop by name.
+        self.assertIn(policy.last_reason, GIVE_UP_REASONS)
 
     def test_a_completed_quest_is_no_longer_this_plans(self):
         _, reason, _ = decide(board((13, 2), status=2))

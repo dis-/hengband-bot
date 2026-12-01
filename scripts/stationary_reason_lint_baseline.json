@@ -179,8 +179,6 @@
     "quest_opening_readiness.py:q34_readiness_rejection_key: unregistered wait 'livelock:exhausted'": 1,
     "quest_opening_readiness.py:q34_readiness_rejection_key: unregistered wait 'opening-q34:wait'": 1,
     "quest_plan_base.py:_rest: unregistered rest 'rest'": 1,
-    "quest_room_sweep.py:_advance: unregistered wait 'quest:blocked:sweep-nothing-comes'": 2,
-    "quest_room_sweep.py:_advance: unregistered wait 'quest:blocked:sweep-nothing-left'": 2,
     "quest_room_sweep.py:_advance: unregistered wait 'quest:blocked:sweep-split'": 1,
     "quest_summon_answer.py:_rest_key: unregistered rest 'quest-strategy:summoned-rest'": 1,
     "town_end_mining.py:start: unregistered wait 'town:end-mining-cycle'": 1,

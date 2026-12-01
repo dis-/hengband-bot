@@ -284,6 +284,11 @@ _rows(EXCLUDED, "quest_opening_light",
       "Q34's opening light unmet and its floor lantern gone or dry (n1-b life-421, 2026-11-28): the plan "
       "gives the floor up, reads Recall or takes the quest's exit stair; a plan's leave, no enemy prompted it",
       "quest-strategy:opening-light-recall", "quest-strategy:opening-light:stairs-quest-fail")
+_rows(EXCLUDED, "quest_sweep_end",
+      "a room sweep whose stops, hunt and wake have nothing left to do (n1-b life-424, 2026-12-01; owner "
+      "2026-11-17 「固定クエストの失敗処理（諦めて帰還）はそんなに手厚くしなくていい」): the plan gives the floor up, "
+      "reads Recall or takes the quest's exit stair; a plan's leave, no enemy prompted it",
+      "quest-strategy:sweep-give-up-recall", "quest-strategy:sweep-give-up:stairs-quest-fail")
 _rows(EXCLUDED, "quest25_battle", _RULE_PLAN, "quest25:teleport")
 _rows(EXCLUDED, "breeder_quest", _RULE_PLAN + " (Q2's breeder breakthrough)", "breeder-breakthrough:teleport")
 _RULE_FINALE = ("the 99F/100F battle's own leaves (owner 2026-11-20, verbatim: 「召喚または攻撃を受けてHPが800を"
@@ -845,6 +850,13 @@ _stationary(EXEMPT, "the Anaguma pocket's own bounds (anaguma.WAIT_GAME_TURNS, t
 # retreat veto's lifetime, UNSEEN_GAME_TURNS after they were last shown).
 _stationary(EXEMPT, "a quest hold ends with a wave or the completion routing",
             "quest-strategy:hold")
+# A room sweep's wait beside a sleeper it may not walk up to (quest_sweep_end.wake_key, n1-b life-424
+# 2026-12-01): bounded per sleeper by quest_sweep_end.WAKE_HOLD_TURNS, then the floor is given up; and the
+# wait while the Recall of that leave counts down.
+_stationary(EXEMPT, "quest_sweep_end.WAKE_HOLD_TURNS per sleeper, then the floor is given up",
+            "quest-strategy:sweep-wake-hold")
+_stationary(EXEMPT, "stationary_bounds.RECALL_MAX_GAME_TURNS (emitted only while the recall counts down)",
+            "quest-strategy:sweep-give-up-wait")
 # Resting on a quest search's cast stop until the detection spacing comes
 # (quest_target_search._redetect_wait): bounded by HUNT_REDETECT_GAME_TURNS from the latest cast,
 # then the rows cast and the stop is covered.
