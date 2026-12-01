@@ -236,9 +236,36 @@ def mining_kit_reserve_use(policy, snapshot, item) -> int:
 
 def leaf_reserve_use(policy, snapshot, item) -> int:
     """The reserve slots a take or purchase that answers a departure leaf or the open mining set's
-    kit may fill (``identify_floor_reserve_use``, ``mining_kit_reserve_use``)."""
+    kit may fill (``identify_floor_reserve_use``, ``mining_kit_reserve_use``,
+    ``depth_gap_reserve_use``)."""
     return max(identify_floor_reserve_use(policy, snapshot, item),
-               mining_kit_reserve_use(policy, snapshot, item))
+               mining_kit_reserve_use(policy, snapshot, item),
+               depth_gap_reserve_use(policy, snapshot, item))
+
+
+def depth_gap_reserve_use(policy, snapshot, item) -> int:
+    """The reserve a take of a piece the equipment swap wears to close a missing depth ability may
+    fill: all but the forced departure's last slot (equipment_capacity ``SURVIVAL_FREE_SLOTS``).
+
+    The same room the swap's plan was given (equipment_capacity ``survival_room``, policy
+    ``_equipment_survival_room``): the take is the plan's withdrawal of a piece it wears at once.
+    n1-a life-546 2026-12-02 01:55:05: the swap reached the Home page and its withdrawal of the
+    反射のドラゴン・シールド {r毒} was refused by this admission with 19 of 23 slots
+    (equipment-transaction:withdraw-reservation-refused), and the visit stopped on
+    town:blocked:survival:depth_abilities again."""
+    if policy is None or not getattr(item, "is_equipment", False):
+        return 0
+    session = getattr(policy, "_equipment_transaction_session", None)
+    action = getattr(session, "current_action", None)
+    if action is None or action.kind != "withdraw":
+        return 0
+    from hengbot.equipment_capacity import SURVIVAL_FREE_SLOTS
+    from hengbot.equipment_optimizer import equipment_identity, equipment_move_identity
+    names = (equipment_identity(item) == action.item_identity
+             or (action.move_identity and equipment_move_identity(item) == action.move_identity))
+    if not names or not policy._equipment_survival_room(snapshot):
+        return 0
+    return MIN_TERMINAL_FREE_PACK_SLOTS - SURVIVAL_FREE_SLOTS
 
 
 def identify_staff_take_room(policy, snapshot, item) -> bool:
