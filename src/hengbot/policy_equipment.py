@@ -1066,6 +1066,37 @@ class EquipmentMixin:
     def _prepare_equipment_optimization(
         self, snapshot: Snapshot, *, depth_override: int | None = None
     ) -> WarriorOptimizationPreparation | None:
+        """The loadout target of this decision (``_prepare_equipment_optimization_stages``),
+        planned with the pack's reserve open when the worn kit lacks a depth ability of the
+        departure (equipment_capacity ``survival_room``: the recovery of a missing ability is the
+        visit's first equipment work)."""
+        from hengbot.equipment_capacity import survival_room
+        with survival_room(self._equipment_survival_room(snapshot)):
+            return self._prepare_equipment_optimization_stages(
+                snapshot, depth_override=depth_override)
+
+    def _equipment_survival_room(self, snapshot: Snapshot) -> bool:
+        """The worn kit misses a depth ability of the departure's landing (the departure
+        minimum's ``depth_abilities``: deep_climb ``departure_gaps``) that a carried or Home piece
+        the loadout search may wear gives (ability_sources ``owned_unworn_sources``), in town.  A
+        gap no owned piece closes (the speed ceiling's row, a *Destruction* means) opens
+        nothing."""
+        if not snapshot.in_town and snapshot.store is None:
+            return False
+        try:
+            depth = self._equipment_departure_destination_depth(snapshot)
+        except (AttributeError, TypeError, ValueError):
+            return False
+        if not depth or depth < 1:
+            return False
+        worn = deep_climb.departure_gaps(self, snapshot, depth)
+        if not worn:
+            return False
+        return any(ability_sources.owned_unworn_sources(self, ability) for ability in worn)
+
+    def _prepare_equipment_optimization_stages(
+        self, snapshot: Snapshot, *, depth_override: int | None = None
+    ) -> WarriorOptimizationPreparation | None:
         """The loadout target of this decision, in stages (maintainability review 11-23 (a)-10).
 
         1. no search here: ``_equipment_optimization_unavailable`` (no class profile or out of
@@ -1798,7 +1829,10 @@ class EquipmentMixin:
             preparation = equipment_target.loadout_target(self)
             if (
                 preparation is not None
-                and self._equipment_optimization_pack_items != len(snapshot.inventory)
+                and (self._equipment_optimization_pack_items != len(snapshot.inventory)
+                     or (self._equipment_survival_room(snapshot) and preparation.blockers
+                         and all(blocker.startswith("pack-space-required:")
+                                 for blocker in preparation.blockers)))
                 and preparation.result is not None
                 and preparation.result.best is not None
                 and preparation.transaction is not None

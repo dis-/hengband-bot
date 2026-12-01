@@ -11138,6 +11138,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "policy_equipment.py:EquipmentMixin._prepare_equipment_optimization_stages": {
+    "classification": "data",
+    "rows": [
+      "equipment-optimization"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "policy_equipment.py:EquipmentMixin._prepare_equipment_transaction_command": {
     "classification": "producer",
     "rows": [
