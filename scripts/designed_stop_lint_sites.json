@@ -312,11 +312,6 @@
       "halts": "final",
       "note": "navigation / escape budget exhausted without progress (loop guard)"
     },
-    "policy:HengbotPolicy._choose_key: equipment-transaction:home-route-repeat-terminal": {
-      "kind": "mechanism",
-      "halts": "final",
-      "note": "a store / Home / pack operation failed on the screen"
-    },
     "policy:HengbotPolicy._choose_key: ownership:contract-conflict:fundraising:wrong-destination": {
       "kind": "mechanism",
       "halts": "final",
@@ -351,11 +346,6 @@
       "kind": "mechanism",
       "halts": "final",
       "note": "the town arbiter exhausted an owner visit budget without progress"
-    },
-    "policy_equipment:EquipmentMixin._abandon_blocked_equipment_transaction: equipment-transaction:home-route-repeat-terminal": {
-      "kind": "mechanism",
-      "halts": "final",
-      "note": "a store / Home / pack operation failed on the screen"
     },
     "policy_equipment:EquipmentMixin._abandon_blocked_equipment_transaction: equipment-transaction:restore-blocked-terminal": {
       "kind": "mechanism",

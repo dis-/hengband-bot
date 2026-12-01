@@ -418,12 +418,18 @@ FRUITLESS_DISENGAGE_LIMIT = 100
 # driver reports as loop-detected (owner 2026-11-23 (b)-1).
 UNPROFITABLE_UNIQUE_FRUITLESS_REASON = 'combat:avoid-unprofitable-unique-fruitless'
 
+# The equipment transaction's one named final stop: a piece the session took off is owed back and
+# neither the pack nor the known Home holds it (a worn slot left empty).  The repeated Home route
+# failure is no stop: it closes the visit's transaction (HOME_ROUTE_REPEAT_CLOSURE, 2026-12-01).
 EQUIPMENT_TRANSACTION_FINAL_STOP_REASONS = frozenset(
     {
         "equipment-transaction:restore-blocked-terminal",
-        "equipment-transaction:home-route-repeat-terminal",
     }
 )
+# The visit closure's reason (policy_equipment ``_close_equipment_route_repeat``) when the same
+# Home route failure of the transaction recurred on an unchanged board: the swap waits for the
+# next visit and the town plan goes on (n1-a life-546 2026-12-01 17:37:31).
+HOME_ROUTE_REPEAT_CLOSURE = "home-route-repeat"
 
 # Reasons on which the driver stops instead of deciding again.  It lives here,
 # not in cli.py, so a reader of recorded rows can name a

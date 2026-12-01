@@ -232,7 +232,6 @@
   "_equipment_transaction_restore_terminal": "policy_equipment|life|0|1|1eb3e1341be8",
   "_equipment_transaction_restoring": "policy|life|0|1|fdfd2e1d9713",
   "_equipment_transaction_route_abandonment": "policy_equipment|life|0|1|1ace4ee54614",
-  "_equipment_transaction_route_terminal": "policy_equipment|life|0|1|61edbfccabc9",
   "_equipment_transaction_route_terminal_pending": "policy_equipment|life|0|1|098278b5dbac",
   "_equipment_transaction_session": "policy_equipment|life|0|1|545d17549624",
   "_equipment_transaction_visit_closure": "policy_equipment|life|0|1|d1f5e75ad8fb",

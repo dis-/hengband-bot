@@ -1265,8 +1265,6 @@ REGISTRY = (
       "policy_equipment: equipment transaction restore terminal (no comment at its definition)"),
     S("_equipment_transaction_route_abandonment", "policy_equipment", LIFE,
       "policy_equipment: equipment transaction route abandonment (no comment at its definition)"),
-    S("_equipment_transaction_route_terminal", "policy_equipment", LIFE,
-      "policy_equipment: equipment transaction route terminal (no comment at its definition)"),
     S("_equipment_transaction_route_terminal_pending", "policy_equipment", LIFE,
       "policy_equipment: equipment transaction route terminal pending (no comment at its definition)"),
     S("_equipment_transaction_session", "policy_equipment", LIFE,

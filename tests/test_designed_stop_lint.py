@@ -149,6 +149,40 @@ class HomeMixin:
     def test_the_repository_routes_close_their_work(self):
         self.assertEqual(lint.route_none_failures(lint.repository_sources()), ([], []))
 
+    def test_an_equipment_terminal_never_halts_unlisted(self):
+        """Equipment-terminal class check (n1-a life-546 2026-12-01 17:37:31): the swap's repeated
+        Home route failure halted under equipment-transaction:home-route-repeat-terminal with
+        every slot worn."""
+        repeat = 'equipment-transaction:home-route-repeat-terminal'
+        restore = 'equipment-transaction:restore-blocked-terminal'
+        sites = {
+            f'policy_equipment:EquipmentMixin._abandon_blocked_equipment_transaction: {repeat}':
+                ('policy_equipment', 10, 'final'),
+            'policy:HengbotPolicy._choose_key: equipment-transaction:deposit-home-full-stop':
+                ('policy', 20, 'final'),
+        }
+        failures, stale = lint.equipment_terminal_failures(sites, final_reasons=frozenset(),
+                                                           halting={})
+        self.assertEqual(len(failures), 1, failures)
+        self.assertIn(repeat, failures[0])
+        self.assertEqual(stale, [])
+        # A reason registered as a final stop halts wherever it is sent.
+        failures, _stale = lint.equipment_terminal_failures(
+            {}, final_reasons=frozenset({repeat, 'livelock:exhausted'}), halting={})
+        self.assertEqual(len(failures), 1, failures)
+        self.assertTrue(failures[0].startswith(f'POLICY_FINAL_STOP_REASONS: {repeat}'))
+        # Listed with the invariant it protects: allowed; a listed reason no longer halting is stale.
+        failures, stale = lint.equipment_terminal_failures(
+            sites, final_reasons=frozenset({restore}),
+            halting={repeat: 'why', restore: 'why', 'equipment-transaction:gone-terminal': 'why'})
+        self.assertEqual(failures, [])
+        self.assertEqual(stale, ['equipment-transaction:gone-terminal'])
+
+    def test_the_repository_equipment_terminals_are_listed(self):
+        sites = lint.stop_sites(lint.repository_sources())
+        self.assertEqual(lint.equipment_terminal_failures(sites), ([], []))
+        self.assertNotIn('equipment-transaction:home-route-repeat-terminal', lint.FINAL_REASONS)
+
 
 if __name__ == '__main__':
     unittest.main()

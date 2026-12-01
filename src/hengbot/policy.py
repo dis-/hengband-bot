@@ -2587,7 +2587,6 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         # The town-visit epoch in which a session was abandoned on its own
         # failed action (_abandon_blocked_equipment_transaction).
         self._equipment_transaction_abandoned_epoch: int | None = None
-        self._equipment_transaction_route_terminal: str | None = None
         self._equipment_transaction_failed_items: set[str] = set()
         # A structurally actionless failed transaction may retire for the
         # remainder of this town visit.  Pin the confirmed worn identities as
@@ -5824,11 +5823,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                     self._equipment_transaction_restore_remainder = ()
                     equipment_target.invalidate_loadout_search(self)
                     if self._equipment_transaction_route_terminal_pending:
-                        self._equipment_transaction_route_terminal_pending = False
-                        self._equipment_transaction_route_terminal = (
-                            "equipment-transaction:home-route-repeat-terminal"
-                        )
-                        self._town_visit_ledger.blocked_stores.add(STORE_HOME)
+                        self._close_equipment_route_repeat(snapshot, None)
         if (getattr(self, '_crossarea_fundraising_enforced', False) and self.last_reason in {*()}):
             return WAIT_KEY
         self._observe(snapshot, observation=latest_snapshot)
@@ -7881,10 +7876,6 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                 self.last_reason = "equipment-transaction:deferred-wait"
                 return WAIT_KEY
             return key
-
-        if snapshot.in_town and self._equipment_transaction_route_terminal is not None:
-            self.last_reason = self._equipment_transaction_route_terminal
-            return LEAVE_STORE_KEY if snapshot.store is not None else WAIT_KEY
 
         if (
             snapshot.store is None

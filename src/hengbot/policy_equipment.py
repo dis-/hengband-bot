@@ -119,6 +119,7 @@ from hengbot.policy_types import (
 )
 from hengbot.policy_constants import (
     AMMO_CARRY_TARGET,
+    HOME_ROUTE_REPEAT_CLOSURE,
     DEEP_FLOOR_DEPTH,
     DESTRUCTION_GATE_LABEL,
     FUNDRAISING_START_GOLD,
@@ -2752,11 +2753,9 @@ class EquipmentMixin:
             if not restore_actions:
                 self._equipment_transaction_session = None
                 if self._equipment_transaction_route_terminal_pending:
-                    self._equipment_transaction_route_terminal_pending = False
-                    self._equipment_transaction_route_terminal = (
-                        "equipment-transaction:home-route-repeat-terminal"
-                    )
-                    self._town_visit_ledger.blocked_stores.add(STORE_HOME)
+                    if not missing:
+                        self._equipment_transaction_restoring = False
+                    self._close_equipment_route_repeat(snapshot, session)
                 if missing:
                     self._equipment_transaction_restore_terminal = (
                         "equipment-transaction:restore-blocked-terminal"
@@ -2775,11 +2774,35 @@ class EquipmentMixin:
             return
         self._equipment_transaction_session = None
         if self._equipment_transaction_route_terminal_pending:
-            self._equipment_transaction_route_terminal_pending = False
-            self._equipment_transaction_route_terminal = (
-                "equipment-transaction:home-route-repeat-terminal"
-            )
-            self._town_visit_ledger.blocked_stores.add(STORE_HOME)
+            self._close_equipment_route_repeat(snapshot, session)
+
+    def _close_equipment_route_repeat(
+        self, snapshot: Snapshot | None, session: EquipmentTransactionSession | None,
+    ) -> None:
+        """The same Home route failure recurred on an unchanged board: close the visit's transaction.
+
+        The repeat (``_equipment_transaction_route_terminal_pending``: the session's Home route was
+        unavailable twice with the same floor, store, gold, pack and worn kit) proves the route
+        does not come back this visit.  Nothing is half done here: the abandonment already rebuilt
+        the restoration of every piece the session took off (a piece still owed and unreachable is
+        the restore terminal's, ``equipment-transaction:restore-blocked-terminal``).  The swap is
+        optional work (departure_leaf_classes OPTIONAL ``equipment_departure_ready``: the worn kit
+        departs), so the visit closes it like the other unexecutable Home work
+        (``_equipment_transaction_visit_closure``, read by ``_equipment_home_work_deferred`` and the
+        optimizer's preparation, which then regenerates no plan this visit) and the town plan goes
+        on; the next visit plans again.  Owner 2026-11-30 「町の終わりで必須でない仕事ができなければ
+        止まらず出発」.  n1-a life-546 2026-12-01 17:37:31: the boot swap's deposit was refused by
+        the 240/240 Home, the full-Home relief then freed a slot, the optimizer planned the same
+        swap again, its Home route was unavailable twice, and the repeat was a named halt
+        (equipment-transaction:home-route-repeat-terminal) with every slot worn.
+        """
+        self._equipment_transaction_route_terminal_pending = False
+        self._equipment_transaction_visit_closure = {
+            "epoch": self._town_visit_epoch,
+            "reason": HOME_ROUTE_REPEAT_CLOSURE,
+            "target_loadout_id": None if session is None else session.target_loadout_id,
+            "turn": None if snapshot is None else snapshot.turn,
+        }
 
     def _equipment_transaction_deposit_owns_item(self, item: InventoryItem) -> bool:
         """Reserve every remaining deposit for its registered session owner."""
