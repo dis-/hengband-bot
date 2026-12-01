@@ -9723,13 +9723,18 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
 
     def _food_adequate(self, snapshot: Snapshot) -> bool:
         """The departure may leave without the food top-up: the carried nutrition covers one
-        planned trip at this character's digestion (food_supply ``below_trip``, the Zul trip's
-        extra included).  departure_leaf_classes TOP_UP reads it; ``_food_ready`` stays the
-        purchase target.  A mana eater's device charges keep the target."""
-        from hengbot import zul_trip
+        planned dive at this character's digestion (food_supply ``below_trip``).
+        departure_leaf_classes TOP_UP reads it; ``_food_ready`` stays the purchase target.  A
+        mana eater's device charges keep the target.
+
+        The Zul trip's extra food (zul_trip ``extra_food_items``) is the trip's own gate (its
+        ``town_key`` waits for ``_food_ready``, which counts it), not the dive's: a visit that
+        reaches the departure without the trip's food leaves on the ordinary dive and the trip
+        is asked again on the next visit.  n1-a life-546 2026-12-01 22:22:43: 15 Rations' worth
+        carried, one dive eats 10, the trip's 7 extra made the line 17, and the town end named
+        town:blocked:survival:food_ready with a full stomach (2026-11-28 two-tier rule)."""
         return (snapshot.player.food_type != FOOD_TYPE_MANA
-                and not food_supply.below_trip(snapshot.player, snapshot.inventory,
-                                               zul_trip.extra_food_items(self, snapshot)))
+                and not food_supply.below_trip(snapshot.player, snapshot.inventory))
 
     def _food_waived_for_departure(self, snapshot: Snapshot) -> bool:
         """A departure the town end committed (``_visit_departure_committed``) leaves with one

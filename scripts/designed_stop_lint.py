@@ -480,6 +480,82 @@ def quest_give_up_failures(sites: dict[str, tuple], final_reasons=None,
 # ==== end of the quest give-up class check ==========================================================
 
 
+# ==== Survival-halt class check (food-ready-halt-1201, 2026-12-01; a block of its own) ==============
+# n1-a life-546 (2026-12-01 22:22:43): town:blocked:survival:food_ready with a full stomach and 15
+# Rations' worth (a dive eats 10): the food leaf's adequacy counted the Zul trip's extra food.  A
+# town:blocked:survival:<leaf> halt is named only by the town end (town_terminal
+# ``town_end_stop_reason``), and only for a leaf the one answer of "may the dive leave without it"
+# (departure_leaf_classes ``departs_when_spent``: its TOP_UP adequacy lines and the MUST_HAVE
+# floors) refuses.  A finding: another function parks a ``survival:`` fragment in
+# ``_town_blocked_reason``; the town end's material stops asking ``departs_when_spent``; or a TOP_UP
+# adequacy line reads a trip's own extra target (``TRIP_TARGETS``).  Not a ratchet.
+SURVIVAL_STOP_NAMER = ('town_terminal', 'town_end_stop_reason')
+# Callables that size a special trip's own target (asked by the trip's own gate, never by the
+# dive's adequacy).
+TRIP_TARGETS = frozenset({'extra_food_items'})
+
+
+def _parks_survival(node) -> bool:
+    for value in ast.walk(node):
+        if isinstance(value, ast.Constant) and isinstance(value.value, str)                 and value.value.startswith('survival:'):
+            return True
+        if isinstance(value, ast.JoinedStr) and value.values and isinstance(
+                value.values[0], ast.Constant) and str(value.values[0].value).startswith('survival:'):
+            return True
+    return False
+
+
+def survival_halt_failures(sources: dict[str, str]) -> list[str]:
+    """Survival halts named outside the town end, or past the one adequacy answer."""
+    failures = []
+    for module in sorted(sources):
+        try:
+            tree = ast.parse(sources[module])
+        except SyntaxError:
+            continue
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Assign) and any(
+                    isinstance(target, ast.Attribute) and target.attr == '_town_blocked_reason'
+                    for target in node.targets) and _parks_survival(node.value):
+                failures.append(f'{module}.py:{node.lineno}: a survival halt is named outside '
+                                f'{".".join(SURVIVAL_STOP_NAMER)}: let the town end ask '
+                                'departure_leaf_classes.departs_when_spent (MAINTAINABILITY.md 2)')
+    terminal = sources.get(SURVIVAL_STOP_NAMER[0], '')
+    if 'departure_leaf_classes.departs_when_spent(' not in terminal:
+        failures.append('town_terminal.py: the town end no longer asks '
+                        'departure_leaf_classes.departs_when_spent before a survival halt')
+    if 'f"survival:{' not in terminal:
+        failures.append('town_terminal.py: town_end_stop_reason no longer names survival halts; '
+                        'update SURVIVAL_STOP_NAMER')
+    try:
+        top_up = ast.parse(sources.get('departure_leaf_classes', ''))
+    except SyntaxError:
+        top_up = None
+    adequacy = set()
+    for node in ast.walk(top_up) if top_up is not None else ():
+        if isinstance(node, ast.Call):
+            name = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, 'id', None)
+            if name:
+                adequacy.add(name)
+    for module in ('policy', 'policy_supply', 'departure_leaf_classes'):
+        try:
+            tree = ast.parse(sources.get(module, ''))
+        except SyntaxError:
+            continue
+        for node in ast.walk(tree):
+            if (isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+                    and node.name in adequacy | {'_food_adequate'}
+                    and node.name.endswith('_adequate')):
+                called = {getattr(call.func, 'attr', getattr(call.func, 'id', None))
+                          for call in ast.walk(node) if isinstance(call, ast.Call)}
+                for trip in sorted(called & TRIP_TARGETS):
+                    failures.append(f'{module}.py:{node.lineno}: the adequacy line {node.name} '
+                                    f'reads the trip target {trip}: the dive leaves without it '
+                                    '(the trip keeps its own gate)')
+    return failures
+# ==== end of the survival-halt class check ==========================================================
+
+
 def _called_name(call: ast.Call) -> str | None:
     func = call.func
     return func.attr if isinstance(func, ast.Attribute) else (
@@ -686,6 +762,8 @@ def main(argv: list[str] | None = None) -> int:
     failures += give_up_failures
     failures += [f'QUEST_GIVE_UP_DEBT entry no longer names a halting quest block (remove it): {reason}'
                  for reason in give_up_stale]
+    # Survival-halt class check (food-ready-halt-1201).
+    failures += survival_halt_failures(sources)
     counts = ratchet_counts(sites, entries)
     if '--write-baseline' in argv:
         return write_baseline(counts, argv)

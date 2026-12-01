@@ -226,6 +226,30 @@ class HomeMixin:
             self.assertNotIn(reason, lint.QUEST_GIVE_UP_DEBT)
             self.assertFalse(any(key.endswith(': ' + reason) for key in sites), reason)
 
+    def test_a_survival_halt_goes_through_the_one_adequacy_answer(self):
+        """Survival-halt class check (n1-a life-546 2026-12-01 22:22:43,
+        town:blocked:survival:food_ready with 15 Rations' worth and a dive eating 10)."""
+        sources = lint.repository_sources()
+        self.assertEqual(lint.survival_halt_failures(sources), [])
+        planted = dict(sources)
+        planted['policy'] = planted['policy'] + """
+
+def _food_adequate(self, snapshot):
+    return zul_trip.extra_food_items(self, snapshot) == 0
+"""
+        planted['policy_shop'] = planted['policy_shop'] + """
+
+def park(policy):
+    policy._town_blocked_reason = f"survival:{'food_ready'}"
+"""
+        failures = lint.survival_halt_failures(planted)
+        self.assertTrue(any('extra_food_items' in failure for failure in failures), failures)
+        self.assertTrue(any(failure.startswith('policy_shop.py') for failure in failures), failures)
+        planted = dict(sources)
+        planted['town_terminal'] = planted['town_terminal'].replace(
+            'departure_leaf_classes.departs_when_spent(', 'departs_when_spent_elsewhere(')
+        self.assertTrue(lint.survival_halt_failures(planted))
+
 
 if __name__ == '__main__':
     unittest.main()
