@@ -2812,6 +2812,29 @@ def town_end_key(policy: Any, board: Any) -> str:
             lambda: policy._town_restore_weapon_key(board), board=board)
         if hands is not None:
             return hands
+    if (end.kind not in FORCED_KINDS and "depth_abilities" in end.conditions
+            and policy._equipment_survival_room(board)):
+        # A carried or Home piece gives the missing depth ability (policy
+        # ``_equipment_survival_room``): the visit's swap fetches and wears it before any stop
+        # (n1-a life-546 2026-12-02 00:55 and 01:55, town:blocked:survival:depth_abilities with
+        # the 反射のドラゴン・シールド {r毒} and the 尊厳の宝冠 {r毒} at Home).
+        policy._prepare_equipment_optimization(board)
+        if policy._equipment_transaction_session is not None:
+            if board.store is not None and board.store.store_type == STORE_HOME:
+                swap = policy._town_producer_entry(
+                    "_equipment_transaction_home_key",
+                    lambda: policy._equipment_transaction_home_key(board),
+                    family="equipment-txn")
+            elif board.store is not None:
+                # The swap's walk starts outside: leave this store page first.
+                policy.last_reason = "equipment-transaction:depth-ability-leave-store"
+                swap = LEAVE_STORE_KEY
+            else:
+                swap = policy._town_producer_entry(
+                    "_equipment_transaction_town_key#2",
+                    lambda: policy._equipment_transaction_town_key(board), board=board)
+            if swap is not None:
+                return swap
     policy._town_blocked_reason = (
         town_end_stop_reason(material, end) if end.kind not in FORCED_KINDS
         else "departure-unsatisfiable")
