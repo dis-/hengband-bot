@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from itertools import chain
 from typing import Any, Iterator, Mapping
 
+from hengbot import hidden_race
 from hengbot.monrace_knowledge import MonraceKnowledge
 from hengbot.protocol import (
     BOARD_SNAPSHOT_TYPES,
@@ -1561,6 +1562,7 @@ def parse_snapshot(
         if grid.monster_index > 0
     }
     knowledge_by_id = monrace_knowledge or {}
+    depth = int(floor_data.get("level", 0))
     monsters: list[MonsterState] = []
     for monster_data in data.get("visible_monsters", []):
         index = int(monster_data["index"])
@@ -1587,7 +1589,9 @@ def parse_snapshot(
                 )
             )
             continue
-        race_id = int(monster_data.get("race_id", 0))
+        # A shadower is read as the worst race it can be here (hidden_race, n1-b life-424).
+        race_id = hidden_race.reading_race(
+            knowledge_by_id, int(monster_data.get("race_id", 0)), depth)
         knowledge = knowledge_by_id.get(race_id)
         if knowledge is None:
             raise MissingMonraceKnowledgeError(
@@ -1647,7 +1651,9 @@ def parse_snapshot(
                 )
             )
             continue
-        race_id = int(monster_data.get("race_id", 0))
+        # A shadower is read as the worst race it can be here (hidden_race, n1-b life-424).
+        race_id = hidden_race.reading_race(
+            knowledge_by_id, int(monster_data.get("race_id", 0)), depth)
         knowledge = knowledge_by_id.get(race_id)
         if knowledge is None:
             raise MissingMonraceKnowledgeError(

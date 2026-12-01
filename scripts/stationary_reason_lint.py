@@ -231,6 +231,49 @@ def findings(sources: dict[str, str] | None = None) -> list[str]:
     return out
 
 
+# ==== Quest-strategy wait class check (q34-final-source-1201, 2026-12-01; a block of its own) ========
+# n1-b life-425 (Q34, 2026-12-01 22:14): quest-strategy:final-source-cleared, a quest plan's wait under a
+# reason no stationary row knows, repeated 29 times on one cell until loop-detected, three times, and the
+# new character was replaced; every new life takes Q34.  The baseline above let it stand.  A quest plan's
+# wait or rest (a reason ``quest-strategy:*``) is a stationary row of reasons.py (with its bound or its
+# one-wait rule) or a ``BOUNDED_WAITS`` row; the ones found unregistered on 2026-12-01 are listed below
+# and the list only shrinks (an entry no longer found fails until removed).  Not a ratchet file: a new
+# unregistered quest-strategy wait fails outright.
+QUEST_STRATEGY_PREFIX = 'quest-strategy:'
+QUEST_STRATEGY_WAIT_DEBT = frozenset({
+    'quest-strategy:avoid-never-move', 'quest-strategy:opening-door-unreachable',
+    'quest-strategy:placement-sweep-repeat', 'quest-strategy:pull-cell-refused',
+    'quest-strategy:q2-blue-clear-confirmed', 'quest-strategy:q2-blue-recovery-complete',
+    'quest-strategy:q2-blue-recovery-complete-unroutable', 'quest-strategy:q2-final-patrol-round-complete',
+    'quest-strategy:q2-hold-residual-multiplier-vantage', 'quest-strategy:q2-residual-*-clear',
+    'quest-strategy:q2-rest-between-engagements', 'quest-strategy:recovery-complete',
+    'quest-strategy:summoned-rest', 'quest-strategy:survey-target-cleared',
+    'quest-strategy:throw-point-unreachable',
+})
+
+
+def quest_strategy_failures(sources: dict[str, str] | None = None,
+                            debt: frozenset | None = None) -> list[str]:
+    """Unregistered quest-strategy waits outside ``QUEST_STRATEGY_WAIT_DEBT``, and debt entries no
+    longer found (the block above)."""
+    debt = QUEST_STRATEGY_WAIT_DEBT if debt is None else debt
+    failures, used = [], set()
+    for module, line, _, kind, shapes in sites(sources):
+        for shape in sorted(shapes):
+            if not shape.startswith(QUEST_STRATEGY_PREFIX) or registered(shape):
+                continue
+            if shape in debt:
+                used.add(shape)
+                continue
+            failures.append(f'{module}.py:{line}: a quest plan {kind} under {shape!r} has no stationary row '
+                            '(reasons.py _stationary with its bound, or BOUNDED_WAITS): it repeats until '
+                            'loop-detected')
+    failures += [f'QUEST_STRATEGY_WAIT_DEBT entry no longer found (remove it): {shape}'
+                 for shape in sorted(debt - used)]
+    return failures
+# ==== end of the quest-strategy wait class check ===================================================
+
+
 def new_findings(sources: dict[str, str] | None = None) -> list[str]:
     """The findings beyond the recorded baseline (what fails the lint)."""
     import lint_baseline
@@ -249,7 +292,7 @@ def main(argv: list[str] | None = None) -> int:
                 'unresolved' if not shapes else 'UNREGISTERED')
             print(f'{module}.py:{line}\t{function}\t{kind}\t{",".join(sorted(shapes)) or "-"}\t{verdict}')
         return 0
-    broken = bounded_findings()
+    broken = bounded_findings() + quest_strategy_failures()
     for finding in broken:
         print(f'stationary-reason-lint: {finding}')
     code = lint_baseline.gate(

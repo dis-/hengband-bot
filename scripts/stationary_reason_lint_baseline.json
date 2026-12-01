@@ -103,7 +103,6 @@
     "policy_quest.py:QuestMixin._q2_phase_key: unregistered wait 'quest:blocked:q2-blue-recovery-unidentified-pile'": 1,
     "policy_quest.py:QuestMixin._q2_phase_key: unregistered wait 'quest:blocked:q2-residual-multiplier-vantage'": 1,
     "policy_quest.py:QuestMixin._quest_execute_key: unregistered wait 'quest-strategy:avoid-never-move'": 1,
-    "policy_quest.py:QuestMixin._quest_execute_key: unregistered wait 'quest-strategy:final-source-cleared'": 1,
     "policy_quest.py:QuestMixin._quest_execute_key: unregistered wait 'quest-strategy:opening-door-unreachable'": 1,
     "policy_quest.py:QuestMixin._quest_execute_key: unregistered wait 'quest-strategy:placement-sweep-repeat'": 1,
     "policy_quest.py:QuestMixin._quest_execute_key: unregistered wait 'quest-strategy:recovery-complete'": 1,

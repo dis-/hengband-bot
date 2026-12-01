@@ -111,3 +111,24 @@ class RevertProofTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class QuestStrategyWaitClassTest(unittest.TestCase):
+    """n1-b life-425 (Q34, 2026-12-01): an unregistered quest plan's wait repeated until loop-detected."""
+
+    def test_the_repository_passes(self):
+        self.assertEqual(lint.quest_strategy_failures(), [])
+        self.assertTrue(reasons.stationary("quest-strategy:final-source-cleared"))
+
+    def test_a_new_unregistered_quest_strategy_wait_fails(self):
+        sources = injected(NL.join((
+            "def mutant_hold(policy):",
+            "    policy.last_reason = 'quest-strategy:mutant-hold'",
+            "    return WAIT_KEY")))
+        failures = lint.quest_strategy_failures(sources)
+        self.assertEqual(len(failures), 1, failures)
+        self.assertIn("'quest-strategy:mutant-hold'", failures[0])
+
+    def test_a_debt_entry_no_longer_found_fails(self):
+        failures = lint.quest_strategy_failures(debt=lint.QUEST_STRATEGY_WAIT_DEBT | {"quest-strategy:gone"})
+        self.assertEqual(failures, ["QUEST_STRATEGY_WAIT_DEBT entry no longer found (remove it): quest-strategy:gone"])
