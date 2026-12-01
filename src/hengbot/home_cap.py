@@ -58,8 +58,6 @@ HOME_GATED_RUNGS = frozenset({
     "_open_home_deposit_key",         # the open page's deposits (loot, weight)
     "_town_space_deposit_key",        # the pack-space deposits
 })
-# The rungs of the Home's own deposits: they also free the pack a blocked swap waits for.
-_FREEING_RUNGS = frozenset({"_open_home_deposit_key", "_town_space_deposit_key"})
 # The Home rungs that do not wait, and why (tests/test_home_equipment_gate.py reads both lists).
 HOME_GATE_EXEMPT = {
     "home-atomic-withdraw": "the execution of a take its owner filed (a gated owner, or the swap)",
@@ -199,28 +197,23 @@ def equipment_work_open(policy: Any, snapshot: Any = None) -> bool:
 def holds_home(policy: Any, rung_name: str, board: Any = None) -> bool:
     """The town entry of ``rung_name`` waits for the visit's equipment work (the gate).
 
-    A full-Home relief that is not the cap tidy passes (it frees the entry a blocked deposit --
-    the swap's own too -- waits for); the Home's own deposits pass while no swap runs and the
-    target's swap is blocked (they free the pack it waits for).  A tidy that has taken nothing
-    yields (``yield_to_equipment``)."""
+    The cap tidy waits while the visit's equipment work is open (``equipment_work_open``; one that
+    has taken nothing yields, ``yield_to_equipment``); the Home's other owners wait while a swap
+    is in flight (a session installed), so a visit whose swap is only planned keeps its recorded
+    order (n1-a life-546 2026-11-30's closed-transaction guard).  A full-Home relief that is not
+    the cap tidy passes: it frees the entry a blocked deposit -- the swap's own too -- waits for."""
     if rung_name not in HOME_GATED_RUNGS:
         return False
-    relief = relief_of(policy)
-    if rung_name == "_home_full_relief_key" and relief is not None and not relief.cap:
-        return False
-    if not equipment_work_open(policy):
-        # The lent hands' term (the board's) holds only the tidy's beginning: the Home's other
-        # owners run while the weapon's return comes first (n1-b life-426 deposits before it).
-        return False
-    if rung_name in _FREEING_RUNGS and policy._equipment_transaction_session is None:
-        from hengbot import equipment_target
-        transaction = getattr(equipment_target.loadout_target(policy), "transaction", None)
-        if transaction is not None and not getattr(transaction, "executable", True):
+    if rung_name == "_home_full_relief_key":
+        relief = relief_of(policy)
+        if relief is not None and not relief.cap:
             return False
-    if (rung_name == "_home_full_relief_key" and relief is not None and not relief.carried
-            and not relief.withdrawn):
-        yield_to_equipment(policy)
-    return True
+        if not equipment_work_open(policy):
+            return False
+        if relief is not None and not relief.carried and not relief.withdrawn:
+            yield_to_equipment(policy)
+        return True
+    return policy._equipment_transaction_session is not None
 
 
 def begin(policy: Any, snapshot: Any) -> bool:

@@ -152,15 +152,16 @@ def plan_equipment_transactions(
     ``curse_pinned_item_ids``: worn items the player saw cursed though the
     board's ``is_cursed`` is unset (unidentified); they block like known ones.
 
-    Order (supervisor 2026-12-02, equip-atomic-1201): a carried piece whose
-    shelving may cost a depth ability (``_protected``) is deposited last, after
-    the replacements are withdrawn and worn.  With ``guard_worn_depth`` (a swap
-    that recovers a missing depth ability: equipment_capacity's survival room)
-    a worn one is never taken off and shelved before its replacement is in the
-    pack either (no deposit-first batch for it); such a batch may fill the pack
+    Order (supervisor 2026-12-02, equip-atomic-1201), with ``guard_worn_depth``
+    (a swap that recovers a missing depth ability: equipment_capacity's survival
+    room): a carried piece whose shelving may cost a depth ability
+    (``_protected``) is deposited last, after the replacements are withdrawn and
+    worn, and a worn one is never taken off and shelved before its replacement
+    is in the pack (no deposit-first batch for it); such a batch may fill the pack
     up to ``physical_capacity`` (the pack's own slots: the batch ends on the
     count it began with, so the departure's reserve is free again before the
-    walk out).  A healthy kit keeps the deposit-first batch of a full pack
+    walk out).  A healthy kit keeps the recorded orders: the carried deposits
+    first and the deposit-first batch of a full pack
     (owner 2026-11-04 「自宅の中だけ割ってよい」; its abandonment wears the piece
     again when the Home refuses it).
     """
@@ -229,7 +230,8 @@ def plan_equipment_transactions(
         ),
         key=lambda item: item.id,
     )
-    prepare_deposits = [item for item in carried_deposits if not _protected(item)]
+    prepare_deposits = [item for item in carried_deposits
+                         if not (guard_worn_depth and _protected(item))]
     # A carried piece of a depth ability goes to the Home after the swap's wears.
     deferred_deposits = tuple(
         EquipmentTransaction(
@@ -240,7 +242,7 @@ def plan_equipment_transactions(
             move_identity=equipment_move_identity(item.item),
         )
         for item in carried_deposits
-        if _protected(item)
+        if guard_worn_depth and _protected(item)
     )
     actions: list[EquipmentTransaction] = []
     actions.extend(
