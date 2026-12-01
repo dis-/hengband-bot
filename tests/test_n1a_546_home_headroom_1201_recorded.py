@@ -173,11 +173,14 @@ class HomeHeadroom546Test(unittest.TestCase):
         policy, board = copy.deepcopy(self.tour_policy), self.tour_board
         self.assertTrue(item_fate.home_take_blocked(board))
         home_cap._state(policy)["ended"] = None
-        self.assertTrue(quiet(lambda: home_cap.begin_for_full_home(policy, board, 1)))
-        relief = policy._home_full_relief
-        self.assertTrue(relief.cap)
-        self.assertEqual(relief.remaining, 40)
-        quiet(lambda: policy._home_full_relief_key(board))
+        # The tour board's boot swap is open equipment work, which the tidy waits for
+        # (home_cap.equipment_work_open, 2026-12-01 n1-a life-546 23:48): asked as if it were done.
+        with mock.patch.object(home_cap, "equipment_work_open", return_value=False):
+            self.assertTrue(quiet(lambda: home_cap.begin_for_full_home(policy, board, 1)))
+            relief = policy._home_full_relief
+            self.assertTrue(relief.cap)
+            self.assertEqual(relief.remaining, 40)
+            quiet(lambda: policy._home_full_relief_key(board))
         relief = policy._home_full_relief
         self.assertIsNotNone(relief, policy.last_reason)
         self.assertIsNotNone(relief.sale, policy.last_reason)
