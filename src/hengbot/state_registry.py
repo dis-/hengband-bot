@@ -337,6 +337,9 @@ REGISTRY = (
       "(floor_key, frozenset of the goals reached)"),
     S("_deep_livelock_valve", "deep_teleport", FLOOR,
       "(floor_key, spent) of the navigation livelock handed to stuck_key on this floor (2026-12-01)"),
+    # deep_turnback
+    S("_deep_turnback_steps", "deep_turnback", FLOOR,
+      "(floor_key, the last steps composed on a 50F+ floor in the verdict's scope) (2026-12-01)"),
     S("_deep_teleport_landing", "deep_teleport", LIFE,
       "deep_teleport: deep teleport landing (no comment at its definition)", destruction=True),
     S("_deep_teleport_no_means", "deep_teleport", LIFE,
@@ -2499,6 +2502,10 @@ RESTART = {
     "_deep_livelock_valve": Restart(MAY_BE_LOST, "deep_teleport",
                                     "lost: a new process hands the floor's next livelock to "
                                     "stuck_key once more, bounded by the valve's steps"),
+    # 2026-12-01 the turn-back guard's last steps (deep_turnback ``step_key``).
+    "_deep_turnback_steps": Restart(MAY_BE_LOST, "deep_turnback",
+                                    "lost: a new process notes the floor's steps again; a turn "
+                                    "back needs the full pattern after it"),
     "_return_trigger_decision": Restart(MAY_BE_LOST, "return_start",
                                         "lost: a decision sequence; a new process starts its own"),
     "_return_trigger_unnamed": Restart(MAY_BE_LOST, "return_start",

@@ -19,7 +19,9 @@ Covered (the module's replays): n1-c life-226 84F (test_n1c_226_death_1130_recor
 (test_deep_stuck_one_answer_1201_recorded), n1-b life-424 77F, 66F and 81F
 (test_deep_t1_rungs_1201_recorded, test_deep_t1_rungs2_1201_recorded,
 test_deep_t1_rungs3_1201_recorded), n1-c life-207 60F (test_deep_teleport_1114_recorded, its two
-roles) and n1-b life-416 80F (test_deep_recall_loot_1123_recorded).
+roles), n1-b life-416 80F (test_deep_recall_loot_1123_recorded) and n1-b life-424 90F
+(test_n1b_424_90f_loop_1201_recorded, the fourth stop: a held approach with no step; from the
+stop's stretch on, ``SKIPPED``).
 """
 import tests  # noqa: F401 -- isolate live runtime files
 
@@ -39,11 +41,17 @@ from tests import test_deep_t1_rungs3_1201_recorded as rungs3
 from tests import test_deep_t1_rungs_1201_recorded as rungs1
 from tests import test_deep_teleport_1114_recorded as teleport_1114
 from tests import test_n1b_423_echizen_death_1129_recorded as death_423
+from tests import test_n1b_424_90f_loop_1201_recorded as loop_424_90f
 from tests import test_n1c_224_loot_danger_1128_recorded as death_224
 from tests import test_n1c_226_death_1130_recorded as death_226
 
 OFFSETS = {key: offset for offset, key in DIRECTION_KEYS.items()}
 DEEP = 50
+# n1-b life-424 90F (test_n1b_424_90f_loop_1201_recorded) counts from the stop's stretch on: before
+# it, the leave's stuck walk alone (one reason) toured the frontiers and crossed (1,97)-(2,96) twice
+# each way over 140 game turns (11951068-11951205), as live did; that tour is the 50F+ leave walk
+# the deep-leave-walk-1201 work shortens, not two movers disagreeing.
+SKIPPED = (((1, 90, 0), 11950661, 11955700),)
 
 
 def _aim(cell, key):
@@ -64,7 +72,9 @@ class _Recorder:
 
     def choose_key(self, policy, snapshot):
         key = self.real(policy, snapshot)
-        if snapshot.dungeon_level >= DEEP and not snapshot.in_town:
+        if (snapshot.dungeon_level >= DEEP and not snapshot.in_town
+                and not any(snapshot.floor_key == floor and first <= snapshot.turn < last
+                            for floor, first, last in SKIPPED)):
             facts = (snapshot.floor_key, deep_t1_verdict._facts(policy, snapshot), frozenset(
                 (monster.index, monster.race_id) for monster in snapshot.visible_monsters if monster.hostile))
             self.rows.setdefault(id(policy), []).append(
@@ -103,7 +113,8 @@ class DeepNoAlternationPropertyTest(unittest.TestCase):
                      death_423.N1b423EchizenDeath1129RecordedTest,
                      stuck_1201.DeepStuckOneAnswerRecordedTest, rungs1.DeepT1Rungs1201RecordedTest,
                      rungs2.DeepT1Rungs21201RecordedTest, rungs3.DeepT1Rungs31201RecordedTest,
-                     teleport_1114.DeepTeleportRecordedTest, recall_loot.DeepRecallLoot1123RecordedTest):
+                     teleport_1114.DeepTeleportRecordedTest, recall_loot.DeepRecallLoot1123RecordedTest,
+                     loop_424_90f.N1b42490fLoop1201RecordedTest):
             case.setUpClass()
 
     def run_replays(self):
@@ -137,6 +148,7 @@ class DeepNoAlternationPropertyTest(unittest.TestCase):
                 teleport.decide(role, boards[-1]["turn"])
             helper(recall_loot.DeepRecallLoot1123RecordedTest,
                    "test_the_wait_picks_the_item_before_the_destruction").replay()
+            helper(loop_424_90f.N1b42490fLoop1201RecordedTest, "test_the_record").replay(loop_424_90f.STOP)
         return recorder.rows
 
     def test_no_walk_back_and_forth_under_the_same_facts(self):

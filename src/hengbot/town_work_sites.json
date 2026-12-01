@@ -2473,6 +2473,13 @@
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "deep_turnback.py:step_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "departure_leaf_classes.py:adequate_top_ups": {
     "classification": "data",
     "rows": [
