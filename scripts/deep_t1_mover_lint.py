@@ -13,6 +13,9 @@ walks, the loot walks and the oscillation breaker.  Each mover must either ask t
 (call one of ``READERS``) or be listed in scripts/deep_t1_movers.json with the reason it is
 answered for (the ladder layer below deep_t1_verdict.key, the order of the rung above it ...).
 A new mover with neither fails; a listed function that is no mover any more fails (stale).
+Every step they take goes through policy_navigation ``_step_toward``, which must ask the
+turn-back guard (deep_turnback ``step_key``: no second A->B->A between two movers while nothing
+changes); the watched reasons are that guard's ``WATCHED_PREFIXES``.
 And every function that waits on its cell (search_ban ``wait_key``, the search / hold / rest
 keys) under one of these reasons must wait under a reason the loop guard holds by design
 (reasons ``stationary``): a new waiting reason without its row fails (n1-c life-227 75F,
@@ -30,9 +33,15 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src" / "hengbot"
 LISTED = Path(__file__).with_name("deep_t1_movers.json")
-# The reasons whose walks are watched (a literal, or a module constant, resolved to its value).
-WATCHED_PREFIXES = ("sensed-t1:", "destruction-loot:", "stuck:deep", "seek-downstairs",
-                    "approach-descent", "nav:break-oscillation", "seek-loot", "deep-t1:")
+# The reasons whose walks are watched (a literal, or a module constant, resolved to its value):
+# the turn-back guard's own tuple (src/hengbot/deep_turnback.py ``WATCHED_PREFIXES``), one list.
+GUARD = SOURCE / "deep_turnback.py"
+WATCHED_PREFIXES = next(
+    ast.literal_eval(statement.value) for statement in ast.parse(GUARD.read_text(encoding="utf-8")).body
+    if isinstance(statement, ast.Assign) and any(
+        isinstance(target, ast.Name) and target.id == "WATCHED_PREFIXES" for target in statement.targets))
+# The one walk every mover composes (scripts/step_gate_lint.py) and the guard it must ask.
+WALK = (SOURCE / "policy_navigation.py", "_step_toward")
 # The calls that read the one verdict (deep_t1_verdict and its readers in threat_tiers).
 READERS = frozenset({"verdict", "loot_first", "committed_walk_key", "_verdict_leaves",
                      "approach_owns", "approach_committed", "oscillation_key"})
@@ -173,10 +182,25 @@ def waiters() -> dict[str, set]:
     return found
 
 
+def guarded() -> bool:
+    """policy_navigation ``_step_toward`` asks deep_turnback ``step_key``: every mover above goes
+    through the turn-back guard (n1-b life-424 90F, 2026-12-01)."""
+    path, name = WALK
+    for function in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(function, ast.FunctionDef) and function.name == name:
+            return any(isinstance(sub, ast.Call) and isinstance(sub.func, ast.Attribute)
+                       and sub.func.attr == "step_key" and isinstance(sub.func.value, ast.Name)
+                       and sub.func.value.id == "deep_turnback" for sub in ast.walk(function))
+    return False
+
+
 def main() -> int:
     listed = json.loads(LISTED.read_text(encoding="utf-8"))
     found = movers()
     problems = []
+    if not guarded():
+        problems.append(f"{WALK[0].name}:{WALK[1]}: does not ask deep_turnback.step_key, so the movers "
+                        "below are not under the turn-back guard")
     for site, reads in sorted(found.items()):
         if not reads and site not in listed:
             problems.append(f"{site}: walks for a T1, a fetch or the stairs without asking "

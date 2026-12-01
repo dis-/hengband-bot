@@ -159,7 +159,11 @@ def _committed(policy, snapshot, found: Verdict) -> Verdict:
       not given up for ``LEAVE`` or ``DESTROY`` (n1-b life-424 66F 7611637-7611809: プラネター shown
       asleep at (33,121) read CARRY_ON and the approach stepped north; one step south it was out
       of the telepathy, remembered inside its sensing radius, read awake, and the leave's stuck
-      walk stepped back, 20 times until the oscillation guard);
+      walk stepped back, 20 times until the oscillation guard); only while that approach has a
+      step on this board (threat_tiers ``approach_has_step``): held without one, the rungs below
+      answered the board and stepped back to where the T1 is shown asleep (n1-b life-424 90F
+      2026-12-01 13:40:04, (26,136) <-> (27,135), 40 decisions), so the leave answers and is
+      committed, and ``leave-held`` keeps it on the cell the approach came from;
     - a ``DESTROY`` is given up for the leave only with no step left (``_verdict``).
     Asked once a decision (``verdict``'s memo)."""
     facts = _facts(policy, snapshot)
@@ -172,7 +176,7 @@ def _committed(policy, snapshot, found: Verdict) -> Verdict:
         if memory[1] == LEAVE and found.reason != PREFIX + "destroy-in-reach":
             return Verdict(LEAVE, PREFIX + "leave-held", found.acting, found.targets)
         if (memory[1] == CARRY_ON and found.kind in (LEAVE, DESTROY)
-                and threat_tiers.approach_committed(policy, snapshot)):
+                and threat_tiers.approach_has_step(policy, snapshot)):
             return Verdict(CARRY_ON, PREFIX + "approach-held", found.acting, found.targets)
     if memory is None or memory[1] != found.kind or memory[2] != facts:
         setattr(policy, COMMIT, (snapshot.floor_key, found.kind, facts, hp,

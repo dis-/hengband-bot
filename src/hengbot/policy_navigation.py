@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections import Counter, deque
 from heapq import heappop, heappush
 from itertools import count
-from hengbot import deep_detection_rod, deep_fall_guard, destruction_means, loot_memory, finale_descent, means_spent_loop, mining_loadout, return_start
+from hengbot import deep_detection_rod, deep_fall_guard, deep_turnback, destruction_means, loot_memory, finale_descent, means_spent_loop, mining_loadout, return_start
 from hengbot import area_mapping, cross_rules, dive_floor, door_detect_cover, walk_vetoes, dungeon_shop, combat_answer, dark_recall, deep_teleport, fled_floor_stairs, immobile_threat_memory, left_cells, locked_doors, loot_frontier, mapped_area, me_powers, quest_find_exit, sealed_pocket, trap_warning, tunnel_feasibility, unseen_strike
 from hengbot.town_hold import (
     ENTRANCE_OWNERS as CLAIM_ENTRANCE_OWNERS,
@@ -2260,6 +2260,11 @@ class NavigationMixin:
         detection = deep_detection_rod.step_key(self, snapshot, step)
         if detection is not None:
             return detection
+        # 50F+: no second turn back between two movers while nothing changes (deep_turnback; the
+        # n1-b life-424 loop-detected stops of 2026-12-01).
+        turnback = deep_turnback.step_key(self, snapshot, step)
+        if turnback is not None:
+            return turnback
         if grid is not None and grid.trap:
             # Class 16 aims an absorbed disarming power at the trap (me_powers).
             power = me_powers.power_key(self, snapshot, me_powers.TRAP, step)

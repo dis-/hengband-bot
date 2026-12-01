@@ -27264,5 +27264,16 @@
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
+  },
+  "deep_turnback.py:step_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "context": "policy_navigation._step_toward's pre-step guard on a 50F+ dungeon floor in deep_t1_verdict's scope (deep_t1_verdict.in_scope: deep_teleport.applies, not town, store or arena) with a T1 known; never reached in town.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow",
+    "evidence": "Coordinator 2026-12-01 (n1-b life-424 90F 13:40:04 loop-detected, the fourth two-cell stop of the day): the fourth step of A->B->A->B between two movers under the same facts is refused; Recall (stuck:deep-recall, deep_teleport._recall_key) else a wait in place (deep-turnback:hold); None otherwise (the step is taken and noted)."
   }
 }

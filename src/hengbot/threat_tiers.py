@@ -1098,6 +1098,39 @@ def approach_committed(policy, snapshot) -> bool:
             and destruction_use.approach_gates(policy, snapshot))
 
 
+def approach_has_step(policy, snapshot) -> bool:
+    """The committed approach (``approach_committed``) has a step on this board: a known way to a
+    use cell for its committed subject (deep_t1_verdict ``approach_commit``, looked up as
+    ``_known_subject`` does), else for the subject the use asks about among its targets (shown,
+    else at their last cell).  No approach state is changed: deep_t1_verdict ``_committed`` asks
+    it before it holds a committed ``CARRY_ON`` against the leave.
+
+    n1-b life-424 (Angband 90F, 2026-12-01 13:40:04, loop-detected): at (26,136) the T1 (race
+    1191) was shown asleep (``CARRY_ON``) and the approach stepped '1' to (27,135); there it was
+    not shown, its sleep could no longer be assumed, the raw verdict was ``LEAVE``
+    (leave-no-safe-approach: the zone refused every step), and the committed ``CARRY_ON`` was held
+    (approach-held) although ``remembered_approach_key`` had no step: the rungs below stepped back
+    ('9' explore / stuck:deep-walk), 40 decisions until the loop detector."""
+    from hengbot import deep_t1_verdict  # import cycle
+
+    if not approach_committed(policy, snapshot):
+        return False
+    shown = {(monster.index, monster.race_id): monster
+             for monster in (*snapshot.visible_monsters, *snapshot.detected_monsters)}
+    current = [shown.get((monster.index, monster.race_id), monster)
+               for monster in getattr(policy, APPROACH_MEMORY)[2]]
+    leaving = destruction_leaving(policy, snapshot, current)
+    if not leaving:
+        return False
+    committed = deep_t1_verdict.approach_commit(policy, snapshot)
+    subject = (_known_subject(policy, snapshot, committed[0], leaving)
+               if committed is not None and committed[0] is not None else None)
+    if subject is None:
+        subject = destruction_use.reach_subject(
+            policy, snapshot, leaving, destruction_use.walk_spared_race(policy, snapshot))
+    return destruction_use.walk_step(policy, snapshot, subject) is not None
+
+
 def _loot_walk_first(policy, snapshot) -> str | None:
     """The begun loot walk's answer in place of the approach's step (loot_walk
     ``approach_yield_key``), asked only where the approach has a step: a board it leaves to the

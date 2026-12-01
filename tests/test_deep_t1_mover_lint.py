@@ -51,6 +51,17 @@ class DeepT1MoverLintTest(unittest.TestCase):
                 found = lint.movers()
         self.assertEqual(found, {"new_mover.py:walk": False, "new_mover.py:asks": True})
 
+    def test_the_walk_without_the_turnback_guard_fails(self):
+        self.assertTrue(lint.guarded())
+        with TemporaryDirectory() as directory:
+            path = Path(directory, "policy_navigation.py")
+            path.write_text("def _step_toward(self, snapshot, step):\n"
+                            "    return deep_detection_rod.step_key(self, snapshot, step)\n",
+                            encoding="utf-8")
+            with mock.patch.object(lint, "WALK", (path, "_step_toward")):
+                self.assertFalse(lint.guarded())
+                self.assertEqual(lint.main(), 1)
+
     def test_a_new_wait_without_its_stationary_row_fails(self):
         with TemporaryDirectory() as directory:
             Path(directory, "new_mover.py").write_text(NEW_MOVER, encoding="utf-8")

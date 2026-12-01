@@ -43,6 +43,7 @@ VISIT_MEMORIES = (
     # reached when stuck, n1-b life-397's 60F).
     ("_deep_stuck_reached", None, "deep_teleport"),
     ("_deep_t1_commit", None, "deep_t1_verdict"),
+    ("_deep_turnback_steps", None, "deep_turnback"),
     ("_anaguma_retry", None, "anaguma"),
     ("_anaguma_refused", None, "anaguma"),
     ("_hazard_crossing", None, "damaging_ground"),
