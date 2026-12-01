@@ -28,8 +28,9 @@ import lzma
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest import mock
 
-from hengbot import food_supply, zul_trip
+from hengbot import food_supply, home_cap, zul_trip
 from hengbot.policy import staged_prompt_chain_matches
 from replay_town_arrival import cli_driver
 from support.town_arrival_fixture import load
@@ -49,11 +50,23 @@ def post(policy, key):
             policy.commit_staged_prompt_chain({"outcome": "released", "posted": key})
 
 
+_BEGIN = home_cap.begin
+
+
+def _session_bound_begin(policy, snapshot):
+    """home_cap.begin as recorded: only a session in flight held the tidy off."""
+    return policy._equipment_transaction_session is None and _BEGIN(policy, snapshot)
+
+
 class FoodReadyHalt546Test(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.rows = []
-        with TemporaryDirectory() as scratch:
+        # DECLARED CONSTRUCTED: the tidy's wait for open equipment work (2026-12-01, n1-a life-546
+        # 23:48, home_cap.equipment_work_open) is held to the rule the visit was recorded with.
+        with TemporaryDirectory() as scratch, mock.patch.object(
+                home_cap, "equipment_work_open", return_value=False), mock.patch.object(
+                home_cap, "begin", _session_bound_begin):
             driver = cli_driver(Path(scratch))
             policy, _journal, steps = load(FIXTURE, Path(scratch), driver=driver)
             for index, (recorded, supply) in enumerate(steps[:STOP_STEP + 1]):

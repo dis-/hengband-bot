@@ -140,11 +140,37 @@ def hands_lent(policy, snapshot) -> bool:
         return False
     if not _digger_in_hand(snapshot):
         return False
+    epoch = getattr(policy, "_town_visit_epoch", None)
+    if epoch is not None and getattr(policy, RECLAIM_STATE, None) == epoch:
+        # The town end took the hands back for this visit (``reclaim_at_town_end``).
+        return False
     mode = getattr(policy, "_fundraising_mode", None)
     if mode in LENDING_MODES:
         return True
     # A scavenging set does not dig: its departure is no mining walk-in.
     return mode is None and getattr(policy, RETURN_STATE, False) is True
+
+
+# The town visit epoch whose town end took the lent hands back (state_registry row).
+RECLAIM_STATE = "_mining_hands_reclaimed"
+
+
+def reclaim_at_town_end(policy, snapshot) -> bool:
+    """The town end would stop on the combat hands while a mining set holds them: take them back.
+
+    The town end is reached only when no owner answered, the mining walk-in included: a set in
+    "prepare" whose kit is not carried (its fallback exhausted, ``fundraise:fallback-exhausted-
+    plan``) still lent the hands, the town re-arm declined (``hands_lent``), and the departure
+    minimum's combat_weapon_ready (departure_leaf_classes MUST_HAVE, its rescue the re-arm) named
+    the survival halt with the weapon in the pack.  n1-b life-426 2026-12-01 23:29:22 (Klackon
+    Magic-Eater Lv5): シャベル in both hands, ショート・ソード in the pack, Treasure Detection 0
+    of 5, town:blocked:survival:combat_weapon_ready.  The lending ends for this visit and the
+    re-arm answers; a mining cycle the town end starts wields its digger again on 1F
+    (``_wield_digging_tool_key``).  True when the hands were lent and are taken back now."""
+    if not hands_lent(policy, snapshot):
+        return False
+    setattr(policy, RECLAIM_STATE, getattr(policy, "_town_visit_epoch", None))
+    return True
 
 
 def departure_asks_weapon(policy, snapshot) -> bool:

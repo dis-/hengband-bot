@@ -131,6 +131,29 @@ def shed_rank(policy: Any, snapshot: Any, item: Any) -> int:
     return SHED_ORDER.index(fate) if fate in SHED_ORDER else len(SHED_ORDER)
 
 
+def equipment_work_open(policy: Any) -> bool:
+    """The visit's equipment work still owns the Home: the tidy waits for it.
+
+    The equipment transaction is one plan over several sessions (deposits, then withdrawals and
+    wears); between them no session is installed, and a tidy begun there takes Home wares out
+    and destroys or sells them, so the plan's Home addresses shift and its withdrawals end as
+    home:atomic-withdraw-target-unobserved.  n1-a life-546 2026-12-01 23:47-23:48 (build
+    ce70b04e7): the arrival's tidy took a 薙刀 {並} out while the swap to the (聖戦者)カオス・ブレード
+    and the 尊厳の宝冠 {r毒} deposited the 反射のドラゴン・シールド {r毒}; the withdrawals never
+    came and the visit stopped on town:blocked:depth-gate:destination-79:missing-destruction,
+    resist_pois.  Open work: a session in flight, or the visit's target holds a transaction not yet
+    applied and the visit has not closed it (``_equipment_transaction_visit_closure``)."""
+    if policy._equipment_transaction_session is not None:
+        return True
+    from hengbot import equipment_target
+    preparation = equipment_target.loadout_target(policy)
+    transaction = getattr(preparation, "transaction", None)
+    closure = getattr(policy, "_equipment_transaction_visit_closure", None)
+    return bool(transaction is not None and getattr(transaction, "actions", ())
+                and not policy._optimization_already_applied(preparation)
+                and not (closure is not None and closure.get("epoch") == policy._town_visit_epoch))
+
+
 def begin(policy: Any, snapshot: Any) -> bool:
     """Begin the cap tidy when the Home stands over its cap; True when it began."""
     count = stock_count(policy, snapshot)
@@ -144,7 +167,7 @@ def begin(policy: Any, snapshot: Any) -> bool:
             or policy._home_errand.active
             or policy._home_pending_item is not None
             or policy._home_pending_batch
-            or policy._equipment_transaction_session is not None
+            or equipment_work_open(policy)
             or policy._physical_hostiles(snapshot)
             or policy._inventory_overweight(snapshot)
             or not town_pack_budget.permits(snapshot, 1, reserve_used=MIN_TERMINAL_FREE_PACK_SLOTS)
@@ -206,6 +229,22 @@ def drain(policy: Any, snapshot: Any, relief: Any) -> bool:
     return False
 
 
+def yield_to_equipment(policy: Any) -> None:
+    """Drop a tidy that has taken nothing yet, for the visit's equipment work
+    (``equipment_work_open``): its filed take is withdrawn and the visit is not marked ended, so
+    the tidy begins again once the equipment work is done."""
+    relief = relief_of(policy)
+    if (relief is not None and relief.sale is not None
+            and same_memory(policy._home_pending_item, relief.sale[0])):
+        policy._home_pending_item = None
+        policy._home_pending_quantity = None
+    policy._home_full_relief = None
+    request = policy._home_errand.request
+    if (policy._home_errand.active and request is not None
+            and request.purpose in RELIEF_PURPOSES):
+        policy._home_errand.finish()
+
+
 def end(policy: Any) -> None:
     """End the cap tidy for this town visit."""
     relief = relief_of(policy)
@@ -249,7 +288,7 @@ def census_wanted(policy: Any, snapshot: Any) -> bool:
                 and not policy._home_errand.active
                 and policy._home_pending_item is None
                 and not policy._home_pending_batch
-                and policy._equipment_transaction_session is None
+                and not equipment_work_open(policy)
                 and getattr(policy, "_home_full_retry_deposits", None) is None
                 and policy._find_home_deposit(snapshot) is None)
 

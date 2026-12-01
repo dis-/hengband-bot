@@ -1149,6 +1149,13 @@ class HomeMixin:
         if not self._home_full_relief_begins(snapshot):
             return None
         relief = relief_of(self)
+        if (relief is not None and relief.cap and not relief.carried and not relief.withdrawn
+                and home_cap.equipment_work_open(self)):
+            # The tidy began on a board before the visit's equipment target was read: it yields
+            # before its first take and may begin again once the equipment work is done
+            # (home_cap ``yield_to_equipment``).
+            home_cap.yield_to_equipment(self)
+            return None
         if self._home_full_relief_waits(snapshot, relief):
             return None
         sale = relief.sale
