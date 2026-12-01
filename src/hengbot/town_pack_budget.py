@@ -404,11 +404,13 @@ def native_travel_fits(snapshot) -> bool:
                                      for grid in snapshot.grids.values())))
 
 
-def incoming_slots(snapshot, item, quantity: int) -> int:
+def incoming_slots(snapshot, item, quantity: int, stacks=None) -> int:
     """Conservative carry estimate using the shared exported similarity fields.
 
     Partial wand transfers can change per-stack charges. Unknown objects
-    cannot prove similarity. Leave those one slot.
+    cannot prove similarity. Leave those one slot.  ``stacks`` are the entries
+    the item would join (default the pack; the Home census for a deposit,
+    home_cap ``deposit_needs_entry``).
     """
     if not item.known or not item.aware or (
             item.tval == TVAL_WAND and quantity < item.count):
@@ -422,7 +424,7 @@ def incoming_slots(snapshot, item, quantity: int) -> int:
         and (consumable or carried.timeout == item.timeout)
         and all(getattr(carried, field, 0) == getattr(item, field, 0)
                 for field in fields)
-        for carried in snapshot.inventory
+        for carried in (snapshot.inventory if stacks is None else stacks)
     ))
 
 

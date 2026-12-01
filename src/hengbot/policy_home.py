@@ -454,9 +454,24 @@ class HomeMixin:
                 and isinstance(store.stock_num, int) and isinstance(store.capacity, int)
                 and store.capacity > 0 and store.stock_num >= store.capacity):
             return True
+        fact = self._home_capacity_fact()
+        return bool(fact and fact[0] >= fact[1])
+
+    def _home_capacity_fact(self) -> tuple[int, int] | None:
+        """The last Home page's (stock, capacity) of this town visit, in whichever town.
+
+        Every town's Home is the one Home: the game keeps the Home and the Museum in the
+        Outpost's stores for all towns (store/cmd-store.cpp:43,52 decide_store_town_index).
+        Until 2026-12-01 the readers matched the town the page was seen in, so after an inn
+        trip the full Home read as having room: n1-a life-546 2026-12-01 17:37, the second
+        town of the Black Market tour started a boot swap whose deposit the 240/240 Home
+        refused after the boots were off.  The fact is cleared at each new town visit
+        (policy_observation).
+        """
         fact = getattr(self, "_home_capacity_observation", None)
-        return bool(fact and fact[1] > 0 and fact[0] >= fact[1]
-                    and fact[2] == self._effective_town_id(snapshot))
+        if not fact or fact[1] <= 0:
+            return None
+        return fact[0], fact[1]
 
     def _begin_home_cap_tidy(self, snapshot: Snapshot) -> bool:
         """Begin the cap tidy over a Home past its cap (home_cap.begin); True when it began."""
@@ -1228,8 +1243,11 @@ class HomeMixin:
         if relief_of(self) is None and self._home_is_full(snapshot):
             first = self._find_home_deposit(snapshot)
             if first is not None:
+                # Only the deposits that take a new entry need room: one that joins a Home
+                # stack is accepted by a full Home (home_cap.deposit_needs_entry).
                 entries = tuple((self._item_signature(item), item.count, count)
-                                for item, count in self._home_deposit_batch(snapshot, first))
+                                for item, count in self._home_deposit_batch(snapshot, first)
+                                if home_cap.deposit_needs_entry(self, snapshot, item, count))
             elif self._inventory_overweight(snapshot):
                 # Refused deposits can disappear from the ordinary finder.
                 # Their names are failed-transfer evidence, not a prohibition
@@ -1239,7 +1257,10 @@ class HomeMixin:
                     if item.weight > 0 and (count := self._retention_surplus(snapshot, item)) > 0)
             else:
                 entries = ()
-            if entries or self._inventory_overweight(snapshot):
+            if (entries and not self._inventory_overweight(snapshot)
+                    and home_cap.begin_for_full_home(self, snapshot, len(entries))):
+                pass  # The cap tidy makes the head-room; the deposits follow it.
+            elif entries or self._inventory_overweight(snapshot):
                 self._begin_home_full_relief(snapshot, entries)
         if relief_of(self) is None:
             # Owner 2026-11-19 「200件（空き40）」: a Home past its cap is tidied first.
@@ -1899,6 +1920,22 @@ class HomeMixin:
             if (not relief.cap or (home_cap.sheds(self, snapshot, item)
                                    and self._can_add_item_without_overweight(snapshot, item)))
             and (result := self._home_full_sale_candidate(probes[id(item)], item))]
+        if relief.cap and pack_bound and not junk and not cap_identify and not candidates:
+            # A pack at the reserve floor carries the tidy's ware only on its way to the next
+            # store (town_pack_budget.round_trip_fits), as the relief's round trip below: the
+            # tidy began with one free pack slot (home_cap.begin) and takes one ware a batch
+            # (home_cap.batch_grows).  n1-a life-546 2026-12-01: 19 of 23 slots carried on
+            # every town board of 13:19-17:37, so the tidy never took a ware.
+            # Its weight is carried only to the next store: the tolerated load (no speed lost,
+            # overweight_departure.addition_departs) admits it, as every round trip's take.
+            candidates = [
+                (result, item) for item in shelf_stock
+                if home_cap.sheds(self, snapshot, item)
+                and overweight_departure.addition_departs(
+                    self, snapshot, max(0, item.weight) * max(1, item.count))
+                and round_trip_fits(snapshot, item, item.count)
+                and (result := self._home_full_sale_candidate(snapshot, item))]
+            round_trip = bool(candidates)
         if junk:
             discard, unidentified = junk, []
         elif relief.cap:
@@ -4064,15 +4101,14 @@ class HomeMixin:
         # A free Home slot is an observation (page or capacity fact), never
         # the absence of a "full" fact.
         store = snapshot.store
-        fact = getattr(self, "_home_capacity_observation", None)
         if (store is not None and store.store_type == STORE_HOME
                 and isinstance(store.stock_num, int)
                 and isinstance(store.capacity, int) and store.capacity > 0):
             home_capacity_known = True
             home_room = home and store.stock_num < store.capacity
         else:
-            home_capacity_known = bool(fact and fact[1] > 0
-                                       and fact[2] == self._effective_town_id(snapshot))
+            fact = self._home_capacity_fact()
+            home_capacity_known = fact is not None
             home_room = bool(home and home_capacity_known and fact[0] < fact[1])
         surplus = tuple(self._overweight_surplus_candidates(snapshot))
         shed = {item.slot for item in deposits} | {entry[2].slot for entry in surplus}

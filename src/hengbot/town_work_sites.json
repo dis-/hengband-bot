@@ -5343,6 +5343,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "item_fate.py:settled_at_home": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "item_fate.py:weight_relief_order": {
     "classification": "data",
     "rows": [

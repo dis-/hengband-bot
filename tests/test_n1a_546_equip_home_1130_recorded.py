@@ -49,6 +49,7 @@ from hengbot.policy_constants import (
     DIRECTION_KEYS, POLICY_FINAL_STOP_PREFIXES, POLICY_FINAL_STOP_REASONS, WAIT_KEY,
 )
 from replay_town_arrival import cli_driver
+from support.home_headroom_1201 import before_head_room
 from support.town_arrival_fixture import load
 
 FIXTURE = Path(__file__).with_name("fixtures") / "n1a-546-equip-home-1130"
@@ -82,7 +83,9 @@ def post(policy, key):
 def replay():
     """[(row, recorded, board, key, reason)], each row posting what the live CLI sent."""
     rows = []
-    with TemporaryDirectory() as scratch:
+    # DECLARED CONSTRUCTED: replayed under the Home rules it was recorded with (the 2026-12-01
+    # head-room fix changes this full-Home visit, tests/support/home_headroom_1201.py).
+    with TemporaryDirectory() as scratch, before_head_room():
         driver = cli_driver(Path(scratch))
         policy, _journal, steps = load(FIXTURE, Path(scratch), driver=driver)
         for index, (recorded, supply) in enumerate(steps):

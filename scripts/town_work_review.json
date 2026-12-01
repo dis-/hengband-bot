@@ -22071,6 +22071,17 @@
     "delegation": "selected child; no independent success",
     "evidence": "Data/selector result; no independent command or effect credit: the monsters in view that summoned at the player on this board, nearest first."
   },
+  "item_fate.py:settled_at_home": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Read by item_fate.fate for a Home stack (the ledger record, the cap tidy's sheds) in town.",
+    "evidence": "The fate of a Home chest or of sensed-average gear: sell with a price, else destroy (owner 2026-11-22 「売値が付けば売る」); no command or independent credit.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
   "item_fate.py:fate": {
     "classification": "data",
     "rows": [

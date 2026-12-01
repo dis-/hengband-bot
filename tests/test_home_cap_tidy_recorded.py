@@ -314,14 +314,22 @@ class HomeCapTidyRecordedTest(unittest.TestCase):
         # One census per visit.
         self.assertFalse(home_cap.census_wanted(policy, board))
 
-    def test_no_tidy_while_the_pack_keeps_its_reserve(self):
+    def test_the_tidy_needs_one_free_pack_slot_not_the_reserve(self):
+        """2026-12-01 (n1-a life-546: 19 of 23 slots on every town board, one tidy take in 4.5
+        hours): a pack at its reserve floor takes the tidy's ware to the next store (the round
+        trip); only a full pack keeps the tidy from beginning."""
         policy, board = self.policy, self.arrival
         filler = board.inventory[0]
-        full = replace(board, inventory=(*board.inventory, *(
-            replace(filler, slot=chr(ord("a") + index))
-            for index in range(len(board.inventory), 23 - 4))))
-        self.assertFalse(town_pack_budget.permits(full, 1))
-        self.assertFalse(policy._begin_home_cap_tidy(full))
+
+        def packed(slots):
+            return replace(board, inventory=(*board.inventory, *(
+                replace(filler, slot=chr(ord("a") + index))
+                for index in range(len(board.inventory), slots))))
+
+        reserve = packed(23 - 4)
+        self.assertFalse(town_pack_budget.permits(reserve, 1))
+        self.assertTrue(copy.deepcopy(policy)._begin_home_cap_tidy(reserve))
+        self.assertFalse(copy.deepcopy(policy)._begin_home_cap_tidy(packed(23)))
         self.assertTrue(policy._begin_home_cap_tidy(board))
 
 

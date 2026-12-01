@@ -19,7 +19,7 @@ from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from hengbot import home_ledger, item_fate
+from hengbot import home_cap, home_ledger, item_fate
 from support.town_arrival_fixture import load
 from test_n1a_531_overweight_1119_recorded import post
 
@@ -31,13 +31,19 @@ TVAL_ROD = 66
 # five (「部位ごとに残す数を5位までに減らす」) changes which wares go, not the mechanics pinned here;
 # tests/test_n1b_411_home_keep_top5_1121_recorded.py pins the top five.
 _TOP_TEN = patch.object(item_fate, "KEPT_RANKS", 10)
+# Recorded before the full-Home relief asked whether a deposit joins a Home stack (2026-12-01,
+# home_cap.deposit_needs_entry): row 2's relief began on all 7 blocked deposits, of which 4 join a
+# Home stack (3 need an entry).  The rows are pinned as recorded.
+_EVERY_DEPOSIT_NEEDS_AN_ENTRY = patch.object(home_cap, "deposit_needs_entry", return_value=True)
 
 
 def setUpModule():
     _TOP_TEN.start()
+    _EVERY_DEPOSIT_NEEDS_AN_ENTRY.start()
 
 
 def tearDownModule():
+    _EVERY_DEPOSIT_NEEDS_AN_ENTRY.stop()
     _TOP_TEN.stop()
 
 
