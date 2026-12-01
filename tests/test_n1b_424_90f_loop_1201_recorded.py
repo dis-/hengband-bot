@@ -31,7 +31,11 @@ DECLARED CONSTRUCTED:
   the approach (the live process cast it on arrival);
 * the revert holds the committed ``CARRY_ON`` on the approach memory alone
   (``approach_has_step`` read as ``approach_committed``, the code before this change);
-* the guard's test feeds deep_turnback ``step_key`` the four steps on two recorded boards.
+* the guard's test feeds deep_turnback ``step_key`` the four steps on two recorded boards;
+* the tests here replay the leave walk as live walked it (``old_order``,
+  tests/test_deep_leave_stairs_first_1201_recorded ``old_walk_order``): the stairs first of
+  2026-12-01 walks the floor's earlier leave elsewhere, and no approach is under way by the stop's
+  stretch (the property test replays the floor with the current walk).
 """
 import tests  # noqa: F401 -- isolate live runtime files
 
@@ -50,6 +54,7 @@ from hengbot.model import Position, parse_snapshot
 from hengbot.monrace_knowledge import load_monrace_knowledge
 from hengbot.policy_constants import DIRECTION_KEYS
 from tests.support.recorded import EDIT, _policy
+from tests.test_deep_leave_stairs_first_1201_recorded import old_walk_order
 
 FIXTURE = Path(__file__).with_name("fixtures") / "n1b-424-90f-loop-1201"
 WINDOW = (11955752, 11955933)
@@ -85,9 +90,9 @@ class N1b42490fLoop1201RecordedTest(unittest.TestCase):
         cls.live = {turn: (reason, key) for turn, reason, key in json.loads(_xz("live-decisions.json.xz"))}
         cls.lists = json.loads(_xz("me-device-lists.json.xz"))
 
-    def replay(self, last=STOP, keep=False):
+    def replay(self, last=STOP, keep=False, old_order=False):
         """{turn: (cell, reason, key, verdict reason)} of the boards to ``last``; ``keep``: and
-        (policy, {turn: board})."""
+        (policy, {turn: board}); ``old_order``: the leave walked as live walked it."""
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         policy = _policy(Path(directory.name), self.monrace)
@@ -97,7 +102,9 @@ class N1b42490fLoop1201RecordedTest(unittest.TestCase):
         policy._me_device_lists = {kind: (start.turn, tuple(rows))
                                    for kind, (_turn, rows) in self.lists.items()}
         decided, parsed, previous = {}, {}, None
-        with _no_new_floor():
+        with _no_new_floor(), contextlib.ExitStack() as stack:
+            for patch in old_walk_order() if old_order else ():
+                stack.enter_context(patch)
             for count, raw in enumerate(self.boards):
                 if raw["turn"] > last:
                     break
@@ -131,7 +138,7 @@ class N1b42490fLoop1201RecordedTest(unittest.TestCase):
                          {"explore", "breakout:seek-frontier", deep_teleport.STUCK_WALK_REASON})
 
     def test_the_held_approach_without_a_step_gives_way_to_the_leave(self):
-        window = self.window(self.replay())
+        window = self.window(self.replay(old_order=True))
         away = [row for row in window.values() if row[0] in (B, B2)]
         home = [row for row in window.values() if row[0] == A]
         self.assertGreaterEqual((len(away), len(home)), (15, 15))
@@ -153,7 +160,7 @@ class N1b42490fLoop1201RecordedTest(unittest.TestCase):
 
     def test_revert_holds_the_approach_without_a_step(self):
         with mock.patch.object(threat_tiers, "approach_has_step", threat_tiers.approach_committed):
-            window = self.window(self.replay())
+            window = self.window(self.replay(old_order=True))
         away = [row for row in window.values() if row[0] in (B, B2)]
         self.assertTrue(all(row[3] == deep_t1_verdict.PREFIX + "approach-held" for row in away), away)
         self.assertNotIn(threat_tiers.APPROACH_REASON, {row[1] for row in away})
@@ -162,7 +169,7 @@ class N1b42490fLoop1201RecordedTest(unittest.TestCase):
                             for row in home), home)
 
     def test_the_guard_refuses_the_second_turn_back(self):
-        _decided, policy, boards = self.replay(keep=True)
+        _decided, policy, boards = self.replay(keep=True, old_order=True)
         at_a = [board for turn, board in sorted(boards.items()) if WINDOW[0] <= turn and board.player.position == A]
         at_b = [board for turn, board in sorted(boards.items()) if WINDOW[0] <= turn and board.player.position == B]
         setattr(policy, deep_turnback.MEMORY, None)

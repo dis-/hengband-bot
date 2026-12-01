@@ -335,6 +335,8 @@ REGISTRY = (
     # deep_teleport
     S("_deep_stuck_reached", "deep_teleport", FLOOR,
       "(floor_key, frozenset of the goals reached)"),
+    S("_deep_leave_tour", "deep_teleport", FLOOR,
+      "(floor_key, the frontier steps of the stuck walk under the LEAVE verdict) (2026-12-01)"),
     S("_deep_livelock_valve", "deep_teleport", FLOOR,
       "(floor_key, spent) of the navigation livelock handed to stuck_key on this floor (2026-12-01)"),
     # deep_turnback
@@ -2502,6 +2504,10 @@ RESTART = {
     "_deep_livelock_valve": Restart(MAY_BE_LOST, "deep_teleport",
                                     "lost: a new process hands the floor's next livelock to "
                                     "stuck_key once more, bounded by the valve's steps"),
+    # 2026-12-01 the leave's frontier steps of the floor visit (deep_teleport ``stuck_key``).
+    "_deep_leave_tour": Restart(MAY_BE_LOST, "deep_teleport",
+                                "lost: a new process counts the floor's frontier steps again, "
+                                "the tour's bound starts over"),
     # 2026-12-01 the turn-back guard's last steps (deep_turnback ``step_key``).
     "_deep_turnback_steps": Restart(MAY_BE_LOST, "deep_turnback",
                                     "lost: a new process notes the floor's steps again; a turn "

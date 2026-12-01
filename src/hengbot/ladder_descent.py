@@ -20,11 +20,12 @@ from hengbot.policy_constants import (
 from hengbot.stair_destination import down_destination
 
 
-def key(policy, snapshot, *, strategic_hostiles, here):
-    """The descent layer's answer, or PASS when none of its rungs acts."""
+def direct_descent_admitted(policy, snapshot, here) -> tuple[bool, bool]:
+    """(the direct descent (``key``'s first rung) takes ``here`` now, ``here`` is the town map's
+    dungeon entrance): a downstairs or dungeon entrance under the player, only while healthy, so
+    we never dive deeper than we can handle.  The one gate of a stair taken down from where the
+    player stands: deep_t1_verdict's leave takes a downstairs under it on this answer too."""
     player = snapshot.player
-    # 5. Descend when standing on a downstairs or dungeon entrance — only
-    #    while healthy, so we never dive deeper than we can handle.
     static_entrance_here = (
         snapshot.in_town
         and policy._town_map_active(snapshot)
@@ -49,7 +50,7 @@ def key(policy, snapshot, *, strategic_hostiles, here):
         and here.is_descent
         else None
     )
-    if (
+    admitted = bool(
         (
             here is not None
             and here.is_descent
@@ -84,7 +85,16 @@ def key(policy, snapshot, *, strategic_hostiles, here):
                 ),
             )
         )
-    ):
+    )
+    return admitted, bool(static_entrance_here)
+
+
+def key(policy, snapshot, *, strategic_hostiles, here):
+    """The descent layer's answer, or PASS when none of its rungs acts."""
+    player = snapshot.player
+    # 5. Descend when standing on a downstairs or dungeon entrance (``direct_descent_admitted``).
+    admitted, static_entrance_here = direct_descent_admitted(policy, snapshot, here)
+    if admitted:
         policy.last_reason = "descend"
         key = policy._town_producer_entry(
             "direct-descent", lambda: (

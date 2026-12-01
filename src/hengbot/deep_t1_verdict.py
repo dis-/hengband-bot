@@ -27,7 +27,8 @@ which T1s can act, their casts within the spell range, summed against the HP), o
     *Destruction* removes) stands: the use's ``leaving`` is every acting T1.
 (c) ``LEAVE``: a T1 can act and no such use or walk exists: the floor is left by the deep ladder
     (deep_teleport ``stuck_key``, owner 2026-11-15 「岩石溶解で掘る・だめなら帰還」: the walk to a known
-    staircase or frontier under the zone, Stone to Mud toward one, Recall last) and, while the Recall counts down, the wait stays put, or steps
+    staircase -- before any frontier since 2026-12-01, taken on arrival (``_down_stairs_key``
+    for a downstairs) -- or a frontier under the zone, Stone to Mud toward one, Recall last) and, while the Recall counts down, the wait stays put, or steps
     off a dangerous cell, instead of exploring or fetching.
     A leave chosen on the floor visit is held against a later walk to a use while the same T1s can
     act and the HP has not fallen (``_committed``; a T1 come within reach of the use still gets it).
@@ -46,6 +47,7 @@ from dataclasses import dataclass
 
 from hengbot import angband_finale, deep_teleport, destruction_use, search_ban, t1_spell_range, threat_tiers
 from hengbot.item_reservation import decision_memo
+from hengbot.policy_constants import DOWN_STAIRS_KEY
 
 INSTANT_DEATH = "instant-death"
 DESTROY = "destroy"
@@ -274,11 +276,36 @@ def key(policy, snapshot) -> str | None:
         return None
     if snapshot.player.recalling:
         return _recall_wait_key(policy, snapshot)
-    stairs = policy._escape_by_stairs(snapshot)
+    stairs = policy._escape_by_stairs(snapshot) or _down_stairs_key(policy, snapshot)
     if stairs is not None:
         policy.last_reason = threat_tiers.SENSED_LEAVE_PREFIX + "stairs"
         return stairs
     return deep_teleport.stuck_key(policy, snapshot)
+
+
+def _down_stairs_key(policy, snapshot) -> str | None:
+    """Under ``LEAVE``, the downstairs under the player the direct descent takes now
+    (ladder_descent ``direct_descent_admitted``, the gate deep_teleport ``_stuck_goals`` chose it
+    by), else None.  Until 2026-12-01 a reached downstairs was only marked reached (``stuck_key``
+    answers None on a goal) and the next board walked on to the next goal before the descent
+    layer below took it (n1-c life-227 89F replayed with the player stood on the downstairs
+    (54,88): 'stuck:deep-walk' '6' off it on every board)."""
+    from hengbot import fled_floor_stairs, ladder_descent  # import cycle
+
+    if policy._floor_navigation_exit_locked(snapshot):
+        return None
+    here = snapshot.grid_at(snapshot.player.position)
+    if here is None or not here.is_descent:
+        return None
+    reason = policy.last_reason
+    admitted = ladder_descent.direct_descent_admitted(policy, snapshot, here)[0]
+    policy.last_reason = reason
+    if not admitted:
+        return None
+    # The up stair it lands on does not lead back here (as the escape by the down stairs,
+    # policy ``_down_stairs_underfoot_key``).
+    fled_floor_stairs.note_flight(policy, snapshot)
+    return DOWN_STAIRS_KEY
 
 
 def _recall_wait_key(policy, snapshot) -> str | None:

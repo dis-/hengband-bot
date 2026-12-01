@@ -74,7 +74,21 @@ route, the absorbed power before a carried wand; ``STUCK_MELT_REASON``), else Re
 until the player stands on a goal; there the count restarts and the floor's own ladder (the
 explore, the stairs) takes over, and that goal is not walked to again on the floor visit.  A
 wall the beam left me_powers.FAILURES_PER_PLACE times is no route (retreat_enclosure
-``meltable``), so a dig that does not get out ends in Recall.  No new number.
+``meltable``), so a dig that does not get out ends in Recall.
+
+Stairs first under the leave (2026-12-01, the owner's 2026-11-26 leave to change in-game choices
+on numbers; the 2026-11-15 order "the nearest of the stairs and the frontiers" is replaced while
+deep_t1_verdict answers ``LEAVE``).  The 50F+ decision rows of n1-a life-546, n1-b life-424 and
+n1-c life-227 (2026-12-01 08:39-13:18): ``stuck:deep-walk`` was 17%, 36% and 33% of the 50F+
+decisions; of 529 LEAVE stretches with a stuck walk, 479 knew a staircase at the start (the
+nearest a median 14-15 steps off in a straight line) and only 99 ended by leaving the floor;
+the stretches took a median 41-63 walk decisions (p90 232-293).  Under ``LEAVE``: a staircase
+the floor may be left by (an up staircase, or a downstairs the direct descent admits: ladder_descent ``direct_descent_admitted``,
+the gate deep_t1_verdict ``_down_stairs_key`` takes it on) is walked to before any frontier;
+with no known way to one (the rod's detect_all shows stairs, not the floor between), the
+frontiers nearer a staircase than the player first (``_toward_stairs``); after
+``LEAVE_FRONTIER_STEPS`` steps toward a frontier on the floor visit Recall is read in place of
+the next one.  Elsewhere (the stuck and livelock escapes with no T1 to leave) the order stays.
 
 One answer (2026-12-01, MAINTAINABILITY 3): the two other last resorts of a floor the player
 cannot move on from, the idle ladder's last Recall (policy ``_town_idle_key``) and the
@@ -102,7 +116,7 @@ from dataclasses import dataclass
 from hengbot import return_start
 from hengbot import cross_rules, deep_recall_loot, line_of_fire, no_ac_recall, recall_wait_teleport, search_ban
 from hengbot.item_reservation import decision_memo
-from hengbot.model import SV_SCROLL_PHASE_DOOR, SV_SCROLL_TELEPORT, TVAL_SCROLL
+from hengbot.model import SV_SCROLL_PHASE_DOOR, SV_SCROLL_TELEPORT, TVAL_SCROLL, game_distance
 from hengbot.policy_constants import DEEP_FLOOR_DEPTH
 
 SCROLL_SVALS = frozenset({SV_SCROLL_TELEPORT, SV_SCROLL_PHASE_DOOR})
@@ -118,6 +132,15 @@ CAST_SUFFIX = ":absorbed-power"  # me_absorbed_substitutes.CAST_SUFFIX (import c
 # The stuck escape's steps on the way to a goal: the stuck count holds (policy_observation).
 STUCK_HELD_REASONS = frozenset({STUCK_WALK_REASON, STUCK_MELT_REASON, STUCK_MELT_REASON + CAST_SUFFIX})
 STUCK_MEMORY = "_deep_stuck_reached"  # (floor_key, frozenset of the goals reached)
+# Under the deep_t1_verdict LEAVE, the steps of the floor visit's stuck walk toward a frontier (no
+# staircase walked to) before Recall is read in place of the next one (2026-12-01, the 50F+
+# decision rows of n1-a life-546, n1-b life-424 and n1-c life-227, 2026-12-01 08:39-13:18: of the
+# 99 LEAVE stretches with a stuck walk that ended by leaving the floor, 90% took at most 298 walk
+# decisions (p50 20, p75 95, the most 599); a frontier is never stood on -- it is seen and stops
+# being one as the walk comes near -- so the reached goals (``STUCK_MEMORY``) count none of them).
+LEAVE_FRONTIER_STEPS = 298
+# (floor_key, the frontier steps walked under LEAVE, the game turn of the last one counted)
+LEAVE_TOUR_MEMORY = "_deep_leave_tour"
 # (floor_key, spent): this floor's navigation livelock was handed to ``stuck_key``
 # (``livelock_key``); spent: a later trip of the floor reads Recall.
 VALVE_MEMORY = "_deep_livelock_valve"
@@ -423,19 +446,38 @@ def _refused_key(policy, snapshot) -> str | None:
     return search_ban.wait_key(snapshot)
 
 
-def _stuck_goals(policy, snapshot) -> set:
-    """The known staircases the floor may be left by (the idle ladder's stair goal) and the
-    frontiers (the unexplored ground)."""
+def _stuck_goals(policy, snapshot) -> tuple[set, set]:
+    """(the known staircases the floor may be left by (the idle ladder's stair goal: an up
+    staircase, or a down staircase while the descent is not blocked and its gates admit it),
+    the frontiers (the unexplored ground)).  A downstairs is a staircase here only where the
+    direct descent would take it once stood on (ladder_descent ``direct_descent_admitted``: the
+    descent's gates, the depth's abilities, the fall guard), so no walk heads for a stair that
+    is then not taken."""
+    from hengbot import ladder_descent  # import cycle
+
     locked = policy._floor_navigation_exit_locked(snapshot)
     descent = not locked and not policy._descent_is_blocked(snapshot)
-    goals = set()
+    reason = policy.last_reason  # the destination gate names its refusal; nothing is refused here
+    stairs, frontiers = set(), set()
     for grid in snapshot.grids.values():
         if not locked and (policy._is_upstairs_target(grid)
-                           or descent and policy._is_descent_target(snapshot, grid)):
-            goals.add(grid.position)
+                           or descent and grid.is_descent
+                           and ladder_descent.direct_descent_admitted(policy, snapshot, grid)[0]):
+            stairs.add(grid.position)
         elif policy._is_frontier(snapshot, grid):
-            goals.add(grid.position)
-    return goals
+            frontiers.add(grid.position)
+    policy.last_reason = reason
+    return stairs, frontiers
+
+
+def _toward_stairs(here, stairs, frontiers) -> set:
+    """The ``frontiers`` nearer (the game's distance) one of ``stairs`` than ``here``: each one
+    arrived at is nearer a staircase than the last, so the tour heads for the stairs a detection
+    showed with no known way to them (the rod's detect_all shows stairs, not the floor between)."""
+    def nearest(cell):
+        return min(game_distance(cell, stair) for stair in stairs)
+    limit = nearest(here)
+    return {cell for cell in frontiers if nearest(cell) < limit}
 
 
 def stuck_key(policy, snapshot, *, recall: bool = True) -> str | None:
@@ -455,13 +497,43 @@ def stuck_key(policy, snapshot, *, recall: bool = True) -> str | None:
     here = snapshot.player.position
     memory = getattr(policy, STUCK_MEMORY, None)
     reached = memory[1] if memory is not None and memory[0] == snapshot.floor_key else frozenset()
-    goals = _stuck_goals(policy, snapshot) - reached
+    stairs, frontiers = _stuck_goals(policy, snapshot)
+    stairs -= reached
+    goals = (stairs | frontiers) - reached
     if here in goals:
         setattr(policy, STUCK_MEMORY, (snapshot.floor_key, reached | {here}))
         policy._stuck_escape_streak = 0
         return None
     if goals:
-        walk = policy._nearest_goal_step(snapshot, lambda grid: grid.position in goals)
+        walk = None
+        found = deep_t1_verdict.verdict(policy, snapshot)
+        leaving = found is not None and found.kind == deep_t1_verdict.LEAVE
+        if leaving and stairs:
+            # Stairs first under the verdict's leave (the module docstring): a nearer frontier
+            # is not toured while a staircase the floor may be left by is reachable.
+            walk = policy._nearest_goal_step(snapshot, lambda grid: grid.position in stairs)
+        if walk is None and leaving:
+            # A frontier step: with no known way to a staircase the frontiers nearer one than the
+            # player first; past the tour's bound (``LEAVE_FRONTIER_STEPS``) Recall, the last rung,
+            # in place of the next step (without one the tour goes on).
+            memory = getattr(policy, LEAVE_TOUR_MEMORY, None)
+            if memory is None or memory[0] != snapshot.floor_key:
+                memory = (snapshot.floor_key, 0, None)
+            toured = memory[1]
+            if recall and toured >= LEAVE_FRONTIER_STEPS:
+                read = _recall_key(policy, snapshot, STUCK_RECALL_REASON)
+                if read is not None:
+                    return read
+            toward = _toward_stairs(here, stairs, goals - stairs) if stairs else set()
+            if toward:
+                walk = policy._nearest_goal_step(snapshot, lambda grid: grid.position in toward)
+            if walk is None:
+                walk = policy._nearest_goal_step(snapshot, lambda grid: grid.position in goals)
+            if walk is not None and memory[2] != snapshot.turn:
+                # One step a game turn (the oscillation breaker asks this walk again on a board).
+                setattr(policy, LEAVE_TOUR_MEMORY, (snapshot.floor_key, toured + 1, snapshot.turn))
+        if walk is None and not leaving:
+            walk = policy._nearest_goal_step(snapshot, lambda grid: grid.position in goals)
         if walk is not None:
             policy.last_reason = STUCK_WALK_REASON
             return policy._step_toward(snapshot, walk)

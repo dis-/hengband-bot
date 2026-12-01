@@ -2312,6 +2312,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "deep_t1_verdict.py:_down_stairs_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "deep_t1_verdict.py:_recall_wait_key": {
     "classification": "producer",
     "rows": [
@@ -2381,13 +2388,6 @@
       "survival"
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
-  },
-  "deep_teleport.py:_stuck_goals": {
-    "classification": "data",
-    "rows": [
-      "data/no-independent-credit"
-    ],
-    "delegation": "selected child; no independent success"
   },
   "deep_teleport.py:_substitute": {
     "classification": "producer",
