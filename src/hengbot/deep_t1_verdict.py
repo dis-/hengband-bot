@@ -104,7 +104,9 @@ def _verdict(policy, snapshot) -> Verdict | None:
         return None
     known = t1_spell_range.known_t1s(policy, snapshot)
     if not known:
-        return None
+        # A T1 of the floor visit only shown now, and read on this board as no T1 alone (n1-a
+        # life-546 76F, ``_committed``): the committed leave holds.
+        return _leave_held(policy, snapshot)
     if threat_tiers.instant_death(policy, snapshot).holds:
         return Verdict(INSTANT_DEATH, PREFIX + INSTANT_DEATH)
     acting = tuple(monster for monster in known if t1_spell_range.can_act(policy, snapshot, monster))
@@ -126,12 +128,19 @@ def _verdict(policy, snapshot) -> Verdict | None:
 
 
 def _facts(policy, snapshot) -> frozenset:
-    """The known T1s of the floor visit by identity (t1_spell_range ``known_t1s``: the shown ones
-    and the remembered ones at their last shown cell), whatever the telepathy shows now: a T1
-    passing out of the telepathy's range one step away is no change of facts (coordinator
-    2026-12-01, n1-b life-424 66F)."""
-    return frozenset((monster.index, monster.race_id)
-                     for monster in t1_spell_range.known_t1s(policy, snapshot))
+    """The T1s of the floor visit by identity: the known ones (t1_spell_range ``known_t1s``: the
+    shown ones read T1 now and the remembered ones at their last shown cell) and every one the
+    floor's deep T1 memory still holds (monster_memory ``DEEP_T1``), whatever the telepathy
+    shows now and however a shown one reads on this board: a T1 passing out of the telepathy's
+    range one step away is no change of facts (coordinator 2026-12-01, n1-b life-424 66F), nor
+    is one shown again and then read as no T1 alone (``alone_t1`` judges the shown monster with
+    its company, n1-a life-546 76F: index 25, race 789, a remembered T1, shown asleep at
+    (16,14) from (20,32) and read no T1 there)."""
+    from hengbot import monster_memory  # import cycle
+
+    remembered = monster_memory.entries(policy, snapshot, monster_memory.DEEP_T1)
+    return frozenset({(monster.index, monster.race_id)
+                      for monster in t1_spell_range.known_t1s(policy, snapshot)} | set(remembered))
 
 
 def _evidence(policy, snapshot) -> bool:
@@ -154,9 +163,16 @@ def _committed(policy, snapshot, found: Verdict) -> Verdict:
     (``_facts``), a board that says something new of one (``_evidence``), the HP under the
     committed HP, or the committed walk without a step.
 
-    - a committed ``LEAVE`` is not given up for the walk to a use or for ``CARRY_ON`` (n1-c
-      life-224 95F 9050725-9050878: the walk away and the walk toward flipped 5 times); a T1 come
-      within reach of a use not refused (``destroy-in-reach``) is used on;
+    - a committed ``LEAVE`` is not given up for the walk to a use, for ``CARRY_ON`` or for a
+      board that knows no T1 (``_leave_held``) until the floor is left, a T1 comes within reach of
+      a use not refused (``destroy-in-reach``: it is used on), the HP falls under the committed
+      HP, or a T1 identity it was not chosen for is learned (``_leave_holds``) -- not for a known
+      one shown awake (``_evidence`` is no reason to give a leave up) nor for one shown and read
+      no T1 alone there (n1-c life-224 95F 9050725-9050878: the walk away and the walk toward
+      flipped 5 times; n1-a life-546 76F 2026-12-01 18:46:07, loop-detected: the leave committed
+      at (20,37) gave way at (20,32), where the remembered T1 race 789 was shown and the facts or
+      ``_evidence`` changed, and the approach walked five cells east, the leave's stairs walk the
+      same five back, four laps);
     - a committed ``CARRY_ON`` with an approach under way (threat_tiers ``approach_committed``) is
       not given up for ``LEAVE`` or ``DESTROY`` (n1-b life-424 66F 7611637-7611809: プラネター shown
       asleep at (33,121) read CARRY_ON and the approach stepped north; one step south it was out
@@ -169,21 +185,56 @@ def _committed(policy, snapshot, found: Verdict) -> Verdict:
     - a ``DESTROY`` is given up for the leave only with no step left (``_verdict``).
     Asked once a decision (``verdict``'s memo)."""
     facts = _facts(policy, snapshot)
-    memory = getattr(policy, COMMIT, None)
-    if memory is not None and memory[0] != snapshot.floor_key:
-        memory = None
+    memory = _memory(policy, snapshot)
     hp = snapshot.player.hp
-    if (memory is not None and memory[1] != found.kind and memory[2] == facts
-            and hp >= memory[3] and not _evidence(policy, snapshot)):
-        if memory[1] == LEAVE and found.reason != PREFIX + "destroy-in-reach":
-            return Verdict(LEAVE, PREFIX + "leave-held", found.acting, found.targets)
-        if (memory[1] == CARRY_ON and found.kind in (LEAVE, DESTROY)
-                and threat_tiers.approach_has_step(policy, snapshot)):
-            return Verdict(CARRY_ON, PREFIX + "approach-held", found.acting, found.targets)
+    if (memory is not None and memory[1] == LEAVE and found.kind != LEAVE
+            and found.reason != PREFIX + "destroy-in-reach" and _leave_holds(memory, facts, hp)):
+        return Verdict(LEAVE, PREFIX + "leave-held", found.acting, found.targets)
+    if (memory is not None and memory[1] == CARRY_ON and found.kind in (LEAVE, DESTROY)
+            and memory[2] == facts and hp >= memory[3] and not _evidence(policy, snapshot)
+            and threat_tiers.approach_has_step(policy, snapshot)):
+        return Verdict(CARRY_ON, PREFIX + "approach-held", found.acting, found.targets)
+    if memory is not None and memory[1] == LEAVE and found.kind == LEAVE:
+        # The leave keeps every T1 identity it was held for (one forgotten and met again is none
+        # new) and the HP of the last board that read the leave itself: the HP falling since is
+        # the drop that gives it up (``_leave_holds``), not a regeneration short of the HP it was
+        # first chosen at (n1-a life-546 76F: 1129, 1117 at (20,37), 1123 back at (20,32)).
+        facts = memory[2] | facts
+        if hp != memory[3]:
+            setattr(policy, COMMIT, (snapshot.floor_key, LEAVE, facts, hp, memory[4]))
+            return found
     if memory is None or memory[1] != found.kind or memory[2] != facts:
         setattr(policy, COMMIT, (snapshot.floor_key, found.kind, facts, hp,
                                  approach_commit(policy, snapshot)))
     return found
+
+
+def _memory(policy, snapshot):
+    """The floor visit's ``COMMIT``, else None."""
+    memory = getattr(policy, COMMIT, None)
+    return memory if memory is not None and memory[0] == snapshot.floor_key else None
+
+
+def _leave_holds(memory, facts, hp) -> bool:
+    """A committed ``LEAVE`` (``memory``) holds on this board: no T1 identity the leave was not
+    chosen for (``facts`` within the committed ones) and the HP not under the HP of the last board
+    that read the leave itself.  A
+    T1 of those shown awake, in and out of view, is no new fact (coordinator 2026-12-01: the plan
+    changes at most once between the approach and the leave on a floor visit)."""
+    return facts <= memory[2] and hp >= memory[3]
+
+
+def _leave_held(policy, snapshot) -> Verdict | None:
+    """The committed ``LEAVE`` on a board with no T1 known by ``known_t1s`` but one the floor
+    visit's facts still hold (``_facts``: a remembered one shown now and read as no T1 alone),
+    else None (no verdict: no T1 known)."""
+    memory = _memory(policy, snapshot)
+    if memory is None or memory[1] != LEAVE:
+        return None
+    facts = _facts(policy, snapshot)
+    if not facts or not _leave_holds(memory, facts, snapshot.player.hp):
+        return None
+    return Verdict(LEAVE, PREFIX + "leave-held")
 
 
 def approach_commit(policy, snapshot):

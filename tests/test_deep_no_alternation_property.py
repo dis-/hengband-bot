@@ -6,12 +6,15 @@ rungs (an approach and a fetch, an approach and the leave) or by one rung choosi
 cell.  This property is the check before deploy (coordinator 2026-12-01): it replays every
 recorded 50F+ floor the deep tests hold through the real ``choose_key`` (each recorded test's own
 replay, its fixture and declared constructions) and fails when the policy aims a walk from a cell A
-to B and from B back to A twice each (A->B->A->B, four steps) while the board's facts stay the same
--- whatever the reasons owning the steps.
+to B and from B back to A twice each (A->B->A->B, four steps), or walks a closed cycle of 2 to
+``MAX_PERIOD`` steps twice in a row (n1-a life-546 76F, 2026-12-01 18:46: ten steps, five cells
+out and five back, four laps), while the board's facts stay the same -- whatever the reasons
+owning the steps.
 
-The facts of a board: the floor, the known T1s by identity (deep_t1_verdict ``_facts``), the hostiles
-in view by identity; and an HP drop ends the stretch.  The recorded boards are live's, so the cells
-are where live stood: an aim is the cell the replay's walk key points at from there.
+The facts of a board: the floor and the floor visit's T1s by identity (deep_t1_verdict ``_facts``);
+not the hostiles in view, which change along a lap as monsters come into and out of sight; and an
+HP drop ends the stretch.  The recorded boards are live's, so the cells are where live stood: an
+aim is the cell the replay's walk key points at from there.
 
 Covered (the module's replays): n1-c life-226 84F (test_n1c_226_death_1130_recorded), n1-c life-224
 95F (test_n1c_224_loot_danger_1128_recorded, ``held_sleeper=False``), n1-b life-423 90F
@@ -20,8 +23,9 @@ Covered (the module's replays): n1-c life-226 84F (test_n1c_226_death_1130_recor
 (test_deep_t1_rungs_1201_recorded, test_deep_t1_rungs2_1201_recorded,
 test_deep_t1_rungs3_1201_recorded), n1-c life-207 60F (test_deep_teleport_1114_recorded, its two
 roles), n1-b life-416 80F (test_deep_recall_loot_1123_recorded) and n1-b life-424 90F
-(test_n1b_424_90f_loop_1201_recorded, the fourth stop: a held approach with no step), and the
-LEAVE walks of n1-c life-227 89F and n1-b life-424 83F (test_deep_leave_stairs_first_1201_recorded).
+(test_n1b_424_90f_loop_1201_recorded, the fourth stop: a held approach with no step), the LEAVE
+walks of n1-c life-227 89F and n1-b life-424 83F (test_deep_leave_stairs_first_1201_recorded) and
+n1-a life-546 76F (test_n1a_546_76f_cycle_1201_recorded, the fifth stop: a ten-step cycle).
 """
 import tests  # noqa: F401 -- isolate live runtime files
 
@@ -30,7 +34,7 @@ import io
 import unittest
 from unittest import mock
 
-from hengbot import deep_t1_verdict
+from hengbot import deep_t1_verdict, deep_turnback
 from hengbot.model import Position
 from hengbot.policy import HengbotPolicy
 from hengbot.policy_constants import DIRECTION_KEYS
@@ -41,6 +45,7 @@ from tests import test_deep_t1_rungs2_1201_recorded as rungs2
 from tests import test_deep_t1_rungs3_1201_recorded as rungs3
 from tests import test_deep_t1_rungs_1201_recorded as rungs1
 from tests import test_deep_teleport_1114_recorded as teleport_1114
+from tests import test_n1a_546_76f_cycle_1201_recorded as cycle_546_76f
 from tests import test_n1b_423_echizen_death_1129_recorded as death_423
 from tests import test_n1b_424_90f_loop_1201_recorded as loop_424_90f
 from tests import test_n1c_224_loot_danger_1128_recorded as death_224
@@ -48,6 +53,7 @@ from tests import test_n1c_226_death_1130_recorded as death_226
 
 OFFSETS = {key: offset for offset, key in DIRECTION_KEYS.items()}
 DEEP = 50
+MAX_PERIOD = deep_turnback.MAX_PERIOD
 
 
 def _aim(cell, key):
@@ -69,8 +75,7 @@ class _Recorder:
     def choose_key(self, policy, snapshot):
         key = self.real(policy, snapshot)
         if snapshot.dungeon_level >= DEEP and not snapshot.in_town:
-            facts = (snapshot.floor_key, deep_t1_verdict._facts(policy, snapshot), frozenset(
-                (monster.index, monster.race_id) for monster in snapshot.visible_monsters if monster.hostile))
+            facts = (snapshot.floor_key, deep_t1_verdict._facts(policy, snapshot))
             self.rows.setdefault(id(policy), []).append(
                 (snapshot.player.position, _aim(snapshot.player.position, key), facts,
                  snapshot.player.hp, policy.last_reason, snapshot.turn))
@@ -99,6 +104,36 @@ def alternations(rows):
     return found
 
 
+def cycles(rows, max_period=None):
+    """The stretches of consecutive walks that go round one closed cycle of 2 to ``max_period``
+    (``MAX_PERIOD``) steps twice (each aim the next walk's cell, the lap ending where it began)
+    under the same facts with no HP drop: [(period, the lap's cells, first turn, last turn,
+    reasons)], one per stretch (its shortest period)."""
+    max_period = MAX_PERIOD if max_period is None else max_period
+    moves = [row for row in rows if row[1] is not None]
+    found, covered = [], -1
+    for end in range(len(moves)):
+        for period in range(2, max_period + 1):
+            start = end - 2 * period + 1
+            if start < 0 or start <= covered:
+                continue
+            laps = moves[start:end + 1]
+            if any((laps[k][0], laps[k][1]) != (laps[k + period][0], laps[k + period][1])
+                   for k in range(period)):
+                continue
+            if any(earlier[1] != later[0] for earlier, later in zip(laps, laps[1:])):
+                continue
+            if laps[period - 1][1] != laps[0][0]:
+                continue
+            if any(lap[2] != laps[0][2] or lap[3] < laps[0][3] for lap in laps):
+                continue
+            found.append((period, tuple(lap[0] for lap in laps[:period]), laps[0][5], laps[-1][5],
+                          tuple(sorted({lap[4] for lap in laps}))))
+            covered = end
+            break
+    return found
+
+
 class DeepNoAlternationPropertyTest(unittest.TestCase):
 
     @classmethod
@@ -109,7 +144,8 @@ class DeepNoAlternationPropertyTest(unittest.TestCase):
                      rungs2.DeepT1Rungs21201RecordedTest, rungs3.DeepT1Rungs31201RecordedTest,
                      teleport_1114.DeepTeleportRecordedTest, recall_loot.DeepRecallLoot1123RecordedTest,
                      loop_424_90f.N1b42490fLoop1201RecordedTest,
-                     leave_stairs.N1c227LeaveStairsFirstTest, leave_stairs.N1b424LeaveStairsFirstTest):
+                     leave_stairs.N1c227LeaveStairsFirstTest, leave_stairs.N1b424LeaveStairsFirstTest,
+                     cycle_546_76f.N1a54676fCycle1201RecordedTest):
             case.setUpClass()
 
     def run_replays(self):
@@ -146,6 +182,7 @@ class DeepNoAlternationPropertyTest(unittest.TestCase):
             helper(loop_424_90f.N1b42490fLoop1201RecordedTest, "test_the_record").replay(loop_424_90f.STOP)
             helper(leave_stairs.N1c227LeaveStairsFirstTest, "test_the_record").replay()
             helper(leave_stairs.N1b424LeaveStairsFirstTest, "test_the_record").replay()
+            helper(cycle_546_76f.N1a54676fCycle1201RecordedTest, "test_the_record").replay()
         return recorder.rows
 
     def test_no_walk_back_and_forth_under_the_same_facts(self):
@@ -154,6 +191,8 @@ class DeepNoAlternationPropertyTest(unittest.TestCase):
         self.assertGreaterEqual(sum(len(decided) for decided in rows.values()), 1000)
         found = [stretch for decided in rows.values() for stretch in alternations(decided)]
         self.assertEqual(found, [])
+        found = [stretch for decided in rows.values() for stretch in cycles(decided)]
+        self.assertEqual(found, [])
 
     def test_the_detector_finds_a_back_and_forth(self):
         facts = ((1, 81, 0), frozenset({(1, 2)}), frozenset())
@@ -161,9 +200,25 @@ class DeepNoAlternationPropertyTest(unittest.TestCase):
         rows = [(a, b, facts, 600, "x", 1), (b, a, facts, 600, "y", 2),
                 (a, b, facts, 600, "x", 3), (b, a, facts, 600, "y", 4)]
         self.assertEqual(len(alternations(rows)), 1)
-        changed = ((1, 81, 0), frozenset({(1, 3)}), frozenset())
+        changed = ((1, 81, 0), frozenset({(1, 3)}))
         rows[2] = (a, b, changed, 600, "x", 3)
         self.assertEqual(alternations(rows), [])
+
+    def test_the_detector_finds_a_longer_cycle(self):
+        facts = ((1, 76, 0), frozenset({(25, 789)}))
+        cells = [Position(20, 32 + offset) for offset in range(6)]
+        out = [(cells[k], cells[k + 1], facts, 1129, "sensed-t1:approach-destruction", k) for k in range(5)]
+        back = [(cells[5 - k], cells[4 - k], facts, 1129, "stuck:deep-walk", 5 + k) for k in range(5)]
+        lap = out + back
+        self.assertEqual(cycles(lap), [])
+        self.assertEqual(cycles(lap + lap[:9]), [])
+        second = [(*row[:5], row[5] + 10) for row in lap]
+        found = cycles(lap + second)
+        self.assertEqual([(period, first, last) for period, _cells, first, last, _reasons in found], [(10, 0, 19)])
+        # A new T1 identity ends the stretch (the hostiles in view are no fact).
+        moved = [(*row[:2], ((1, 76, 0), frozenset({(25, 789), (1, 2)})), *row[3:]) if row[5] == 19 else row
+                 for row in second]
+        self.assertEqual(cycles(lap + moved), [])
 
 
 if __name__ == "__main__":
