@@ -3,7 +3,7 @@
 cmd-action/cmd-spell.cpp, each question answered at its own observed prompt (the walk of
 me_menu.MagicEaterMenu, whose ``advance`` this reuses):
 
-* cast ``m`` + book slot + spell letter (+ direction): do_cmd_cast (:907) asks the book
+* cast ``m`` + book answer (realm_spells.book_letter) + spell letter (+ direction): do_cmd_cast (:907) asks the book
   (choose_item 「どの呪文書を使いますか?」 / "Use which book?"), then get_spell (:319) the spell
   (「(呪文:a-h, '*'で一覧, ESCで中断) どの呪文を唱えますか?」 / "Cast which spell?"), then an aimed
   spell's get_aim_dir.  The command ends at command input; a failure (「呪文をうまく唱えられなかった！」)
@@ -21,11 +21,11 @@ me_menu.MagicEaterMenu, whose ``advance`` this reuses):
   (me_device_attacks_input ``aim_or_target`` / ``walk_to_goal``), one walk for both menus.  The key is the caster's whatever its reason (an escape read's
   stand-in keeps the ladder's reason, realm_spells.SpellMeans): no other owner composes ``m`` +
   two lowercase letters (the Magic-Eater's keys name the kind in uppercase).
-* study ``G`` + book slot + spell letter under realm_spell_book.STUDY_REASON: do_cmd_study (:716)
+* study ``G`` + book answer + spell letter under realm_spell_book.STUDY_REASON: do_cmd_study (:716)
   asks 「どの本から学びますか?」 / "Study which book?" and get_spell 「どの呪文を学びますか?」 /
   "Study which spell?".  A spell the game will not teach is asked again (「その呪文を学ぶことは
   できません。」): the prompt is closed with ESC.
-* browse ``b`` + book slot under realm_spell_book.BROWSE_REASON: do_cmd_browse (:587) asks
+* browse ``b`` + book answer under realm_spell_book.BROWSE_REASON: do_cmd_browse (:587) asks
   「どの本を読みますか?」 / "Browse which book?", then the list under 「どの呪文を読みますか?」 /
   "Browse which spell?" (``*`` shows it when always_show_list is off); ESC closes it.  With no
   spell learned the game shows the list and waits on 「読める呪文がない。」: ESC.
@@ -52,7 +52,7 @@ import re
 
 from hengbot.input_executor import Continuation, ScreenKind, recall_destination_listed
 from hengbot.me_device_attacks_input import aim_or_target, walk_to_goal
-from hengbot.me_menu import ESC, LIST_CHOICE_KINDS, MagicEaterMenu, label_in_view, owned_item_prompt
+from hengbot.me_menu import ESC, LIST_CHOICE_KINDS, MagicEaterMenu, owned_item_prompt
 from hengbot.realm_spell_book import BROWSE_REASON, STUDY_REASON
 
 CAST_BOOK_PROMPTS = ("どの呪文書を使いますか?", "Use which book?")
@@ -74,6 +74,17 @@ CAST_REFUSALS = (
     # io/input-key-processor.cpp:424-455: a worn anti-magic refuses ``m`` before the book question
     # (realm_spells.anti_magic_worn keeps a known one from being cast; an unknown one lands here).
     "反魔法バリアが魔法を邪魔した！", "An anti-magic shell disrupts your magic!",
+    # do_cmd_cast's other refusals before the spell (cmd-action/cmd-spell.cpp:913-1011):
+    # cmd_limit_confused (action/action-limited.cpp:47-55), no realm, no book.
+    "混乱していてできない！", "You are too confused!",
+    "呪文を唱えられない！", "You cannot cast spells!",
+    "呪文書がない！", "You have no spell books!",
+    # A spell the game cancels after it was chosen costs neither a turn nor mana
+    # (cmd-spell.cpp:1121-1125 exe_spell false): Teleport to town below the surface or in the
+    # arena (spell-kind/spells-world.cpp:263-271 tele_town), the spell n1-a life-546 cast 16 times
+    # on 90F when its key selected [紋様仙術] for [力の魔道書] (2026-12-01).
+    "この魔法は地上でしか使えない！", "This spell can only be used on the surface!",
+    "この魔法は外でしか使えない！", "This spell can only be used outside!",
 )
 STUDY_REFUSALS = ("新しい呪文を覚えることはできない！", "You cannot learn any new spells!",
                   "その本には学ぶべき呪文がない。", "You cannot learn any spells in that book.")
@@ -93,7 +104,7 @@ _BROWSE_KEY = re.compile(r"b(?P<book>[a-w])")
 @dataclass(frozen=True)
 class SpellStep(Continuation):
     purpose: str = "cast"           # "cast", "study" or "browse"
-    book: str = "a"                 # the book's pack slot
+    book: str = "a"                 # the book question's answer (slot or @-tag)
     letter: str = "a"               # the spell's place in the book
     target: str = ""                # an identification's item answer ("a", "-", "/b") or a
                                     # surface recall's dungeon letter
@@ -170,9 +181,13 @@ class SpellMenu(MagicEaterMenu):
         return super().advance(executor, screen, match, deadline, outcome)
 
     def _book_stage(self, step, seen, operation):
-        details = owned_item_prompt(seen, _BOOK_PROMPTS[step.purpose], "unowned realm book prompt")
-        return label_in_view(details, step.book, "realm book not offered"), (
-            "list" if step.purpose == "browse" else "spell")
+        owned_item_prompt(seen, _BOOK_PROMPTS[step.purpose], "unowned realm book prompt")
+        # The question publishes the pack labels of its first and last admitted book
+        # (floor-item-getter.cpp:371-372), but an ``@<command>`` inscription tag is answered first
+        # (get_tag) and may lie outside them: realm_spells.book_letter chose the character that
+        # selects the book, so it is sent as composed (label_in_view would refuse a tag past the
+        # last label, the answer for [力の魔道書] {@md!k} at slot c).
+        return step.book, ("list" if step.purpose == "browse" else "spell")
 
     def _spell_stage(self, step, seen, operation):
         if not _spell_prompt(step, seen) or step.attempts > 0:

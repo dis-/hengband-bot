@@ -1054,8 +1054,19 @@ def observe(policy, snapshot) -> None:
     if pending is not None:
         if snapshot.completed_operation_owner == pending.reason:
             refusal = (snapshot.completed_operation_receipt or {}).get("refusal")
-            if isinstance(refusal, str) and refusal.startswith("failed"):
-                memory.failed[(pending.used, pending.trigger, pending.position)] += 1
+            place = (pending.used, pending.trigger, pending.position)
+            if pending.used[0] == "spell" and snapshot.turn == pending.turn:
+                # A realm cast that took no game time cast nothing: every cast and every failed
+                # cast takes the turn, and a spell the game refuses or cancels costs neither a
+                # turn nor mana (cmd-action/cmd-spell.cpp:1121-1125), so the same key would be
+                # refused again on this board whichever trigger asks it.  The place is spent for
+                # that spell at once, for every trigger (n1-a life-546 2026-12-01 90F:
+                # 「この魔法は地上でしか使えない！」 16 times at one turn).
+                for name in TRIGGERS:
+                    spent = (pending.used, name, pending.position)
+                    memory.failed[spent] = max(memory.failed[spent], FAILURES_PER_PLACE)
+            elif isinstance(refusal, str) and refusal.startswith("failed"):
+                memory.failed[place] += 1
             elif snapshot.turn > pending.turn:
                 memory.uses.append(pending)
             # Same turn, no refusal: the list closed the prompt (no charge).

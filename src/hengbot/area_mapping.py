@@ -76,6 +76,7 @@ class Memory:
     pending: tuple | None = None        # (turn, position, radius) of the last use
     failed: Counter = field(default_factory=Counter)  # position -> failed uses
     circles: list = field(default_factory=list)  # (centre, radius, sure radius) of each use
+    pending_owner: str = ""             # the decision reason of a carried means' pending use
 
 
 def _memory(policy, snapshot: Snapshot) -> Memory:
@@ -105,10 +106,20 @@ def note_destruction(policy, snapshot: Snapshot, centre: Position, radius: int, 
 def observe(policy, snapshot: Snapshot) -> None:
     """Every decision: settle the last use of a carried device."""
     memory = _floor_memory(policy, snapshot)
-    if memory is None or memory.pending is None or snapshot.turn == memory.pending[0]:
+    if memory is None or memory.pending is None:
+        return
+    if snapshot.turn == memory.pending[0]:
+        owner = getattr(memory, "pending_owner", "")
+        if owner and snapshot.completed_operation_owner == owner:
+            # The carried means' command completed without taking game time: refused or
+            # cancelled (a realm cast's refusal costs neither a turn nor mana,
+            # cmd-action/cmd-spell.cpp:1121-1125), so it would be refused again here.  The place
+            # is spent at once, as me_powers spends a refused spell's.
+            memory.failed[memory.pending[1]] = me_powers.FAILURES_PER_PLACE
+            memory.pending, memory.pending_owner = None, ""
         return
     _, position, radius = memory.pending
-    memory.pending = None
+    memory.pending, memory.pending_owner = None, ""
     if any(message in FAILED for message in snapshot.messages):
         memory.failed[position] += 1
     else:
@@ -242,6 +253,7 @@ def picked_up_scroll_key(policy, snapshot: Snapshot) -> str | None:
         return None
     policy.last_reason = f"{REASON}:{PICKED_UP}"
     memory.pending = (snapshot.turn, snapshot.player.position, me_powers.map_radius(policy, snapshot))
+    memory.pending_owner = ""
     return policy._read_key(snapshot, item)
 
 
@@ -267,6 +279,7 @@ def _carried_key(policy, snapshot: Snapshot, trigger: str) -> str | None:
         return None
     policy.last_reason = f"{REASON}:{trigger}"
     memory.pending = (snapshot.turn, position, radius)
+    memory.pending_owner = policy.last_reason
     return used
 
 
@@ -337,6 +350,7 @@ def _stairs_map_key(policy, snapshot: Snapshot, trigger: str) -> str | None:
         policy.last_reason = f"{REASON}:{trigger}"
         memory.pending = (snapshot.turn, snapshot.player.position,
                           me_powers.map_radius(policy, snapshot))
+        memory.pending_owner = ""
     return used
 
 
