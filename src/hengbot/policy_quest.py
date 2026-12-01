@@ -4171,10 +4171,15 @@ class QuestMixin(OpeningRouteMixin):
                         reserved_item_command(self, snapshot, "throw", torch, suffix=self._direction_key(snapshot.player.position, target.position))
                     )
 
+        # The hold's kept verdict (quest_sweep_target.hold_kept) keeps the player at the hold; a plan
+        # with no hold (QUEST_34) has none to keep him at, and its sweep answers what the board shows.
+        # n1-b life-425 (Q34, 2026-12-01 22:14): the killer bee, seen awake on the sweep, kept the
+        # verdict for UNSEEN_GAME_TURNS with no hold to go to, and the final source's wait repeated on
+        # [5,14] until loop-detected, three times.
         may_leave_hold = self._quest_strategy_may_leave_hold(
             snapshot, profile, hostiles,
             initial_hold_complete=initial_hold_complete,
-            kept=not post_wave_phase_started,
+            kept=not post_wave_phase_started and hold is not None,
         )
 
         if final_target_phase:
@@ -4488,7 +4493,11 @@ class QuestMixin(OpeningRouteMixin):
                     and target_grid.known
                     and not target_grid.has_monster
                     and self._quest_cell_confirmed_empty(snapshot, target_position)
+                    and target_position not in self._quest_strategy_surveyed_placements.get(34, set())
                 ):
+                    # One wait per source cell newly seen empty: the next board's placement sweep
+                    # owns the floor (the cell is surveyed now).  Never repeated on one cell
+                    # (n1-b life-425, 2026-12-01: 29 waits on [5,14] until loop-detected).
                     self._quest_strategy_surveyed_placements.setdefault(
                         34, set()
                     ).add(target_position)

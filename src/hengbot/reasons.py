@@ -743,6 +743,11 @@ def _stationary(match, rule, *names) -> None:
 # ======================================== HOLD: the reason or reason + ":..."
 _stationary(HOLD, "searching a dead end in place", "search")
 _stationary(HOLD, "meleeing in place", "melee")
+# Q34's final source seen empty (policy_quest._quest_execute_key): one wait per source cell newly
+# surveyed, then the placement sweep owns the floor; never on a cell already surveyed (n1-b life-425,
+# 2026-12-01: repeated 29 times on [5,14] until loop-detected).
+_stationary(HOLD, "one wait per newly surveyed final source cell, then the placement sweep",
+            "quest-strategy:final-source-cleared")
 # Walking returns may need SEARCH_LIMIT stationary searches at each candidate wall before moving
 # to the next one; the policy bounds that work with _wall_search_counts (feeding these holds to
 # the 40-cell watchdog produces a false loop at five walls, 5 * 8).  The Recall countdown (15-35
