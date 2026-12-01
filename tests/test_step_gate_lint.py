@@ -22,6 +22,20 @@ class StepGateLintTest(unittest.TestCase):
         self.assertEqual(steps, 5)  # gate + four existing raw-key composing sites
         self.assertEqual(reads, 11)  # five owner reads + six documented exceptions
 
+    def test_the_gate_asks_the_50f_trap_detection(self):
+        # n1-c life-227 (Angband 89F, 2026-12-01 11:27): the LEAVE walk stepped onto a hidden
+        # curse trap with its detections unused; the one walk asks deep_detection_rod.step_key.
+        source = (lint.POLICY_ROOT / lint.GATE[0]).read_text(encoding="utf-8")
+        self.assertEqual(lint.missing_pre_step_gates(source), [])
+        planted = (
+            "def _step_toward(self, snapshot, step):\n"
+            "    if deep_fall_guard.step_refused(self, snapshot, None):\n"
+            "        return WAIT_KEY\n"
+            "    return self._direction_key(snapshot.player.position, step)\n"
+        )
+        self.assertEqual(lint.missing_pre_step_gates(planted),
+                         ["policy_navigation.py:_step_toward: does not ask deep_detection_rod.step_key"])
+
     def test_new_return_and_offer_bypasses_are_detected(self):
         bodies = [
             "return self._direction_key(here, cell)",

@@ -4,7 +4,8 @@ This is a structural ratchet, not a control-flow proof. Track direction keys
 through local assignments to returns/offers conservatively, including wrappers
 and tails. Only explicit non-movement command prefixes, missile suffixes and
 the melee lint's existing sites are excluded. No other call to _step_toward in
-the same function can authorize a raw direction key.
+the same function can authorize a raw direction key.  The gate itself must ask
+each pre-step gate of ``PRE_STEP_GATES`` (the 50F+ trap detection among them).
 """
 
 from __future__ import annotations
@@ -38,6 +39,14 @@ WARNING_OWNERS = {
     ("policy_observation.py", "_observe"): 1,
     ("policy_observation.py", "_refresh_warning_avoidance"): 1,
 }
+# The pre-step gates the one walk asks (module, function): a walk composed past them is a raw key
+# above.  deep_detection_rod.step_key: no 50F+ step out of the trap-detected area while a detection
+# can be used now (n1-c life-227 89F 2026-12-01 11:27: the deep_t1_verdict LEAVE walk took 103
+# steps onto undetected cells, the last onto a hidden curse trap, its detections unused).
+PRE_STEP_GATES = (
+    ("deep_fall_guard", "step_refused"),
+    ("deep_detection_rod", "step_key"),
+)
 COMMAND_PREFIXES = {
     "OPEN_KEY", "CHEST_OPEN_KEY", "CHEST_DISARM_KEY", "TUNNEL_KEY", "ALTER_KEY",
 }
@@ -123,8 +132,23 @@ def census_findings(sites: list[tuple], expected: dict) -> list[str]:
             if actual[(file, function)] != expected.get((file, function), 0)]
 
 
+def missing_pre_step_gates(source: str) -> list[str]:
+    """The ``PRE_STEP_GATES`` the gate function (``GATE``) of ``source`` does not call."""
+    asked = set()
+    for function in ast.walk(ast.parse(source)):
+        if not (isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef))
+                and function.name == GATE[1]):
+            continue
+        asked |= {(node.func.value.id, node.func.attr) for node in ast.walk(function)
+                  if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                  and isinstance(node.func.value, ast.Name)}
+    return [f"{GATE[0]}:{GATE[1]}: does not ask {module}.{name}"
+            for module, name in PRE_STEP_GATES if (module, name) not in asked]
+
+
 def analyze_repository(root: Path = POLICY_ROOT) -> tuple[int, int, list[str]]:
     movement, reads = [], []
+    gate_findings = missing_pre_step_gates((root / GATE[0]).read_text(encoding="utf-8"))
     for path in sorted(root.rglob("*.py")):
         steps, raw_reads = scan_source(path.read_text(encoding="utf-8"), path.relative_to(root).as_posix())
         movement.extend(steps)
@@ -132,6 +156,7 @@ def analyze_repository(root: Path = POLICY_ROOT) -> tuple[int, int, list[str]]:
     expected_steps = {name: count for name, (count, _) in MOVEMENT_BYPASSES.items()}
     expected_reads = {name: count for name, (count, _) in WARNING_READ_BYPASSES.items()}
     return len(movement), len(reads), (
-        census_findings(movement, {GATE: 1, **expected_steps})
+        gate_findings
+        + census_findings(movement, {GATE: 1, **expected_steps})
         + census_findings(reads, {**WARNING_OWNERS, **expected_reads})
     )
