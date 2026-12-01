@@ -29,7 +29,10 @@ DECLARED CONSTRUCTED:
   shows the area undetected (the replay casts again where live walked);
 * the absorbed-power lists are the town-arrival checkpoint's (the letters of the dive's later lists
   may differ);
-* the revert replays with ``step_key`` answering None.
+* the revert replays with ``step_key`` answering None;
+* both replays walk the leave as live did (``live_walk``: the stairs and the frontiers in one set,
+  no take on arrival, no tour bound): the stairs first of 2026-12-01 sends the walk elsewhere, and
+  this test is about the step gate on the steps live took.
 """
 import tests  # noqa: F401 -- isolate live runtime files
 
@@ -48,6 +51,7 @@ from hengbot.model import Position, parse_snapshot
 from hengbot.monrace_knowledge import load_monrace_knowledge
 from hengbot.policy_constants import DIRECTION_KEYS
 from tests.support.recorded import EDIT, _policy
+from tests.test_deep_leave_stairs_first_1201_recorded import old_walk_order
 
 FIXTURE = Path(__file__).with_name("fixtures") / "n1c-227-trap-death-1201"
 DEATH = 12957797
@@ -84,9 +88,19 @@ class N1c227TrapDeath1201RecordedTest(unittest.TestCase):
         cls.boards = [json.loads(line) for line in _xz("boards-89f.jsonl.xz").splitlines() if line.strip()]
         cls.live = json.loads(_xz("live-decisions.json.xz"))
         cls.lists = json.loads(_xz("me-device-lists.json.xz"))
-        cls.fixed = cls.replay()
-        with mock.patch.object(deep_detection_rod, "step_key", lambda *args: None):
-            cls.reverted = cls.replay(keep=True)
+        with cls.live_walk():
+            cls.fixed = cls.replay()
+            with mock.patch.object(deep_detection_rod, "step_key", lambda *args: None):
+                cls.reverted = cls.replay(keep=True)
+
+    @staticmethod
+    def live_walk():
+        """The leave walk live took (tests/test_deep_leave_stairs_first_1201_recorded
+        ``old_walk_order``)."""
+        stack = contextlib.ExitStack()
+        for patch in old_walk_order():
+            stack.enter_context(patch)
+        return stack
 
     @classmethod
     def replay(cls, keep=False):

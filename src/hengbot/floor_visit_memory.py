@@ -42,6 +42,7 @@ VISIT_MEMORIES = (
     # the floor key alone, so a later level of the same key read it (deep_teleport's goals
     # reached when stuck, n1-b life-397's 60F).
     ("_deep_stuck_reached", None, "deep_teleport"),
+    ("_deep_leave_tour", None, "deep_teleport"),
     ("_deep_t1_commit", None, "deep_t1_verdict"),
     ("_deep_turnback_steps", None, "deep_turnback"),
     ("_anaguma_retry", None, "anaguma"),
