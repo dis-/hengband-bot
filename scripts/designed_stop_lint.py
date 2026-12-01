@@ -49,6 +49,18 @@ a wait the next decision repeated until loop-detected): ``HengbotPolicy.choose_k
 key to ``town_blocked_carry.carry`` as its last write of the key, so a town:blocked:* reason
 carries only the halt (no key: cli stops at once) or the step off an entrance.
 
+Route-none class check (2026-12-01, n1-a life-546 11:22:56, town:blocked:home-full-surplus-store-
+unreachable: the full-Home relief's walk had no step after the Home was settled for the visit, the
+same class as the earlier "a store this visit cannot serve stops the town" stops): the branch taken
+when a store route has no step this visit is optional work that cannot be completed in this town.
+It closes that work (the departure / closure path: give the stage up, carry the ware, go on) and
+never names a town stop.  A finding is an assignment of ``_town_blocked_reason`` or a call of
+``_town_blocked_key`` inside the branch where ``<name> is None`` (or after an ``if <name> is not
+None:`` whose body returns), ``<name>`` being assigned from a call named ``*approach_step``
+(``_shopping_approach_step``, the one answer to "can I walk to that store now").  A route whose work
+is essential to leave town may stop only when listed in ``ROUTE_NONE_ESSENTIAL`` with why.  Not a
+ratchet: any unlisted finding fails.
+
 An empty key (``None`` from ``choose_key``, cli's ``no-key-exhausted``) is not inventoried: every
 producer returns ``None`` for "not mine", so the halting empty key has no source site.
 """
@@ -321,6 +333,144 @@ def carry_seam_failures(sources: dict[str, str]) -> list[str]:
             'town:blocked carry seam must be the last write' for line in later]
 
 
+# Route-none class check (module docstring).  The calls that answer "is there a step to that store
+# this visit"; a name assigned from one is the route answer.
+ROUTE_STEP_CALL = re.compile(r'approach_step$')
+# '<module>:<function>' -> why the work behind that route is essential to leaving town (its None
+# may stop the town).  Every other route's None closes its work.
+ROUTE_NONE_ESSENTIAL: dict[str, str] = {
+    'policy_shop:ShopMixin._released_restock_store_key': (
+        'the restock of a departure food shortage (_food_ready): food is a must-have leaf of the '
+        'departure, and this route runs after the Home pass and the restock wait'),
+}
+
+
+def _called_name(call: ast.Call) -> str | None:
+    func = call.func
+    return func.attr if isinstance(func, ast.Attribute) else (
+        func.id if isinstance(func, ast.Name) else None)
+
+
+def _stops_town(statements) -> list[int]:
+    """Lines in ``statements`` that name a town stop (the parked fragment or its composer)."""
+    lines = []
+    for statement in statements:
+        for node in ast.walk(statement):
+            if isinstance(node, ast.Assign) and any(
+                    isinstance(target, ast.Attribute) and target.attr in SLOTS
+                    for target in node.targets):
+                lines.append(node.lineno)
+            elif isinstance(node, ast.Call) and _called_name(node) == '_town_blocked_key':
+                lines.append(node.lineno)
+    return lines
+
+
+def _route_test(test, steps: set[str]) -> tuple[str, bool] | None:
+    """(name, True) for ``name is None``, (name, False) for ``name is not None`` (the first route
+    comparison of an ``and`` chain decides)."""
+    nodes = test.values if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.And) else [test]
+    for node in nodes:
+        if (isinstance(node, ast.Compare) and len(node.ops) == 1
+                and isinstance(node.left, ast.Name) and node.left.id in steps
+                and isinstance(node.comparators[0], ast.Constant)
+                and node.comparators[0].value is None
+                and isinstance(node.ops[0], (ast.Is, ast.IsNot))):
+            return node.left.id, isinstance(node.ops[0], ast.Is)
+    return None
+
+
+def _assigns(statement, name: str) -> bool:
+    for node in ast.walk(statement):
+        if isinstance(node, ast.Assign):
+            targets = node.targets
+        elif isinstance(node, (ast.NamedExpr, ast.AugAssign, ast.AnnAssign)):
+            targets = [node.target]
+        else:
+            continue
+        if any(isinstance(target, ast.Name) and target.id == name for target in targets):
+            return True
+    return False
+
+
+def _route_none_lines(function, steps: set[str]) -> list[int]:
+    """The town stops named in ``function``'s no-route branches."""
+    lines: list[int] = []
+
+    def block(statements):
+        for index, statement in enumerate(statements):
+            if isinstance(statement, ast.If):
+                route = _route_test(statement.test, steps)
+                if route is not None:
+                    name, is_none = route
+                    if is_none:
+                        lines.extend(_stops_town(statement.body))
+                    else:
+                        lines.extend(_stops_town(statement.orelse))
+                        if statement.body and isinstance(statement.body[-1], ast.Return):
+                            # ``if step is not None: return ...``: what follows is the None branch.
+                            rest = []
+                            for following in statements[index + 1:]:
+                                if _assigns(following, name):
+                                    break
+                                rest.append(following)
+                            lines.extend(_stops_town(rest))
+            for field in ('body', 'orelse', 'finalbody'):
+                inner = getattr(statement, field, None)
+                if isinstance(inner, list) and inner and isinstance(inner[0], ast.stmt):
+                    block(inner)
+            for handler in getattr(statement, 'handlers', ()) or ():
+                block(handler.body)
+
+    block(function.body)
+    return sorted(set(lines))
+
+
+def route_none_failures(sources: dict[str, str], essential: dict[str, str] | None = None,
+                        ) -> tuple[list[str], list[str]]:
+    """(failures, stale ``essential`` keys): town stops named where a store route has no step."""
+    essential = ROUTE_NONE_ESSENTIAL if essential is None else essential
+    failures = []
+    used = set()
+    for module in sorted(sources):
+        try:
+            tree = ast.parse(sources[module])
+        except SyntaxError:
+            continue
+        stack = [(tree, '')]
+        while stack:
+            node, prefix = stack.pop()
+            for child in ast.iter_child_nodes(node):
+                if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    name = prefix + child.name
+                    stack.append((child, name + '.'))
+                    _route_none_function(module, name, child, essential, failures, used)
+                elif isinstance(child, ast.ClassDef):
+                    stack.append((child, prefix + child.name + '.'))
+                else:
+                    stack.append((child, prefix))
+    return sorted(failures), sorted(key for key in essential if key not in used)
+
+
+def _route_none_function(module, name, function, essential, failures, used) -> None:
+    steps = set()
+    for inner in ast.walk(function):
+        if (isinstance(inner, (ast.Assign, ast.NamedExpr)) and isinstance(inner.value, ast.Call)
+                and ROUTE_STEP_CALL.search(_called_name(inner.value) or '')):
+            targets = inner.targets if isinstance(inner, ast.Assign) else [inner.target]
+            steps.update(target.id for target in targets if isinstance(target, ast.Name))
+    if not steps:
+        return
+    key = f'{module}:{name}'
+    for line in _route_none_lines(function, steps):
+        if key in essential:
+            used.add(key)
+            continue
+        failures.append(
+            f'{module}.py:{line}: {key} names a town stop where a store route has no step this '
+            'visit: close the work and go on (the departure / closure path), or list it in '
+            'ROUTE_NONE_ESSENTIAL with why it is essential (MAINTAINABILITY.md 2)')
+
+
 def ratchet_counts(sites: dict[str, tuple], entries: dict[str, dict]) -> dict[str, int]:
     """The two ratcheted counts: requirement sites, and town:blocked sites of any kind."""
     return {
@@ -388,6 +538,10 @@ def main(argv: list[str] | None = None) -> int:
     failures, stale = check(sites, entries)
     failures += cli_prefixes_drift(sources.get('cli', ''))
     failures += carry_seam_failures(sources)
+    route_failures, route_stale = route_none_failures(sources)
+    failures += route_failures
+    failures += [f'ROUTE_NONE_ESSENTIAL entry no longer names a route stop (remove it): {key}'
+                 for key in route_stale]
     counts = ratchet_counts(sites, entries)
     if '--write-baseline' in argv:
         return write_baseline(counts, argv)

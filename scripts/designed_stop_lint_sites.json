@@ -388,11 +388,6 @@
       "halts": "final",
       "note": "navigation / escape budget exhausted without progress (loop guard)"
     },
-    "policy_home:HomeMixin._home_full_relief_route_key: town:blocked:home-full-surplus-store-unreachable": {
-      "kind": "mechanism",
-      "halts": "town-fuse",
-      "note": "no route"
-    },
     "policy_home:HomeMixin._home_knowledge_await_key: town:blocked:owner-retired": {
       "kind": "mechanism",
       "halts": "final",

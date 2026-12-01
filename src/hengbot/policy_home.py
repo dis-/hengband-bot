@@ -575,8 +575,44 @@ class HomeMixin:
                 relief.withdrawn = True
         relief.reset(*DESTROY_FIELDS)
 
+    def _home_full_relief_close_key(
+        self, snapshot: Snapshot, *, store_unreachable: bool = False,
+    ) -> str | None:
+        """The relief's one close for this visit: carry its deposit (``_defer_home_full_deposit``).
+
+        Two ends reach it: no ware is left to sell or destroy, and the ware's walk (to its store,
+        or to Home for its take) has no route this visit.  Neither is a stop (MAINTAINABILITY.md
+        2; owner 2026-11-19 「根本解決」, 2026-11-30 町の終わりは止まらず出発): the deposit stays
+        carried (or goes to the weight's own producer when overweight) and the town plan goes on.
+        n1-a life-546 2026-12-01 11:22: a town monster drew the bot off the Home entrance between
+        the relief's take and its atomic withdrawal, the travel back entered the Home a second
+        time at the same state, the Home was settled for the visit (``_note_home_entry``), and
+        the route's ``None`` was named town:blocked:home-full-surplus-store-unreachable.
+        """
+        relief = relief_of(self)
+        sale = relief.sale if relief is not None else None
+        if sale is not None and same_memory(self._home_pending_item, sale[0]):
+            # The ware's filed take ends with the relief (as the junk sweep's end does).
+            self._home_pending_item = None
+            self._home_pending_slot = None
+            self._home_pending_quantity = None
+            self._home_pending_take_confirmed = None
+        request = self._home_errand.request
+        if request is not None and request.purpose in home_cap.RELIEF_PURPOSES:
+            # Its unposted take is withdrawn too (a posted one is settled by its effect).
+            self._home_errand.cancel_unposted()
+        self._town_producer_entry(
+            "_defer_home_full_deposit",
+            lambda: self._defer_home_full_deposit(snapshot, store_unreachable=store_unreachable),
+            family="home-visit")
+        if self._overweight_surplus_disposal is not None:
+            return self._town_producer_entry(
+                "_overweight_surplus_sale_key",
+                lambda: self._overweight_surplus_sale_key(snapshot), family="shop-sell")
+        return None
+
     @claims(ClaimOwner.HOME_VISIT)
-    def _defer_home_full_deposit(self, snapshot: Snapshot) -> None:
+    def _defer_home_full_deposit(self, snapshot: Snapshot, *, store_unreachable: bool = False) -> None:
         """Carry an unserviceable Home deposit beyond this town visit."""
         relief = relief_of(self)
         if relief is None:
@@ -607,7 +643,8 @@ class HomeMixin:
             plan.index += 1
             self._set_town_store_attempted(
                 STORE_HOME, snapshot.turn, "home-full-no-legal-relief")
-        self.last_reason = "home:full-deposit-deferred-no-legal-relief"
+        self.last_reason = ("home:full-deposit-deferred-store-unreachable" if store_unreachable
+                            else "home:full-deposit-deferred-no-legal-relief")
 
     def _home_full_sale_candidate(
         self, snapshot: Snapshot, item: InventoryItem | StoreItem,
@@ -1227,6 +1264,8 @@ class HomeMixin:
                 "home-full-surplus-now-reserved"}:
             # These diagnostics are results of this selector/route, not input
             # restrictions on it. Re-evaluate current stock and map evidence.
+            # No code names them since 2026-12-01 (the route's None closes the
+            # relief); a policy restored from an older halt can still hold one.
             self._town_blocked_reason = None
         if relief.town != self._effective_town_id(snapshot):
             # A trip to another town (the tower's recharge, the smith) comes
@@ -1983,15 +2022,7 @@ class HomeMixin:
                 self.last_reason = "home:cap-tidy-nothing-to-shed"
                 return None
             else:
-                self._town_producer_entry(
-                    "_defer_home_full_deposit",
-                    lambda: self._defer_home_full_deposit(snapshot),
-                    family="home-visit")
-                if self._overweight_surplus_disposal is not None:
-                    return self._town_producer_entry(
-                        "_overweight_surplus_sale_key",
-                        lambda: self._overweight_surplus_sale_key(snapshot), family="shop-sell")
-                return None
+                return self._home_full_relief_close_key(snapshot)
             if not carried_sale:
                 store_type = STORE_HOME
         elif relief.cap:
@@ -2131,8 +2162,10 @@ class HomeMixin:
             self.last_reason = "home:cap-tidy-store-unreachable"
             return None
         if step is None:
-            self._town_blocked_reason = "home-full-surplus-store-unreachable"
-            return self._town_blocked_key(snapshot)
+            # No route this visit (the store is settled, refused or absent here): the relief
+            # closes and its deposit is carried, never a town stop (scripts/designed_stop_lint.py
+            # route-none class check).
+            return self._home_full_relief_close_key(snapshot, store_unreachable=True)
         return self._shopping_approach_key(snapshot, step, "shop:travel")
 
     @staticmethod

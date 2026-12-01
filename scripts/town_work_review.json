@@ -24658,6 +24658,17 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "policy_home.py:HomeMixin._home_full_relief_close_key": {
+    "classification": "producer",
+    "rows": [
+      "home-relief"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Reviewed concrete returns/offers and all consumers in generated manifest; composite/adapters inherit selected child, never independent progress. _home_full_relief_close_key is the full-Home relief's one close for the visit (no ware left, or no route this visit, 2026-12-01 n1-a life-546): it drops the relief's unposted take and defers the deposit through _defer_home_full_deposit, then hands an overweight board to _overweight_surplus_sale_key; it composes no key of its own, reached only through the relief's stages.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "policy_home.py:HomeMixin._home_full_relief_route_key": {
     "classification": "producer",
     "rows": [
