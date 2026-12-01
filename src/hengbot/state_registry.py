@@ -1212,6 +1212,8 @@ REGISTRY = (
     # policy_equipment
     S("_mining_hands_returned", "mining_loadout", LIFE,
       "mining_loadout: a mining run came back to this town visit with a digger in a hand; the hands stay lent (hands_lent: no town re-arm, no swap) until a mining set opens or an ordinary departure asks for the weapon (departure_asks_weapon: then the decision sequence that ended it, read by lending_ended_now for the town end, n1-b life-414), cleared on leaving town (n1-c life-220 2026-11-22)"),
+    S("_mining_hands_reclaimed", "mining_loadout", LIFE,
+      "mining_loadout: the town visit epoch whose town end took back the hands a mining set held, because its combat_weapon_ready would stop the bot (reclaim_at_town_end, n1-b life-426 2026-12-01); hands_lent is False for that visit"),
     S("_digger_swap", "mining_loadout", LIFE,
       "mining_loadout: (floor, asker's reason) of the digger swap whose combat hand is off and whose digger is not worn yet (swap_in_progress); cleared by the digger worn, the floor left or the swap's abort"),
     S("_digger_wield_attempts", "policy_equipment", LIFE,
@@ -2657,6 +2659,9 @@ RESTART = {
                                   "a new process reads ~f again (no _skill_exp_cache)"),
     # departure_leaf_classes.waive_for_visit: a new process's town end reads the same spent mining
     # and waives again.
+    "_mining_hands_reclaimed": Restart(MAY_BE_LOST, "mining_loadout",
+                                       "lost: a new process lends the hands again until its own "
+                                       "town end reclaims them"),
     "_town_end_provision_waiver": Restart(MAY_BE_LOST, "departure_leaf_classes",
                                           "the town end reads the same spent mining on the next "
                                           "board and waives again"),

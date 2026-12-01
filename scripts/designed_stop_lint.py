@@ -552,6 +552,48 @@ def survival_halt_failures(sources: dict[str, str]) -> list[str]:
                     failures.append(f'{module}.py:{node.lineno}: the adequacy line {node.name} '
                                     f'reads the trip target {trip}: the dive leaves without it '
                                     '(the trip keeps its own gate)')
+    failures += must_have_producer_failures(sources)
+    if 'reclaim_at_town_end(' not in terminal:
+        failures.append('town_terminal.py: the town end stops on combat_weapon_ready without taking '
+                        'back the hands a mining set holds (mining_loadout.reclaim_at_town_end)')
+    return failures
+
+
+# MUST_HAVE leaf (departure_leaf_classes) -> the producers that can satisfy it in town before the
+# town end may name its survival halt (2026-12-01, n1-b life-426 23:29:22: combat_weapon_ready
+# with the sword in the pack, the re-arm held off by a stalled mining set).
+MUST_HAVE_PRODUCERS: dict[str, tuple[str, ...]] = {
+    'combat_weapon_ready': ('_town_restore_weapon_key', '_home_rearm_key', 'reclaim_at_town_end'),
+    'teleport_items_safe': ('_town_restore_weapon_key',),
+    'inventory_weight_ready': ('_overweight_surplus_sale_key', 'relief_spent_key'),
+    'depth_abilities': ('_fundraising_key',),
+    'destruction_carried': ('_home_settle',),
+}
+
+
+def must_have_producer_failures(sources: dict[str, str], producers=None) -> list[str]:
+    """Every MUST_HAVE leaf names the town producers that satisfy it, and each exists."""
+    producers = MUST_HAVE_PRODUCERS if producers is None else producers
+    try:
+        classes = ast.parse(sources.get('departure_leaf_classes', ''))
+    except SyntaxError:
+        return []
+    leaves: list[str] = []
+    for node in ast.walk(classes):
+        if (isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name)
+                and node.target.id == 'MUST_HAVE' and isinstance(node.value, ast.Dict)):
+            leaves = [key.value for key in node.value.keys if isinstance(key, ast.Constant)]
+    defined = {node.name for source in sources.values() for node in ast.walk(ast.parse(source))
+               if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    failures = []
+    for leaf in leaves:
+        if not producers.get(leaf):
+            failures.append(f'departure_leaf_classes.MUST_HAVE {leaf}: list the producers that '
+                            'satisfy it in MUST_HAVE_PRODUCERS before its survival halt')
+            continue
+        for name in producers[leaf]:
+            if name not in defined:
+                failures.append(f'MUST_HAVE_PRODUCERS[{leaf!r}]: producer {name} no longer exists')
     return failures
 # ==== end of the survival-halt class check ==========================================================
 

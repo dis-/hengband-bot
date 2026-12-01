@@ -250,6 +250,22 @@ def park(policy):
             'departure_leaf_classes.departs_when_spent(', 'departs_when_spent_elsewhere(')
         self.assertTrue(lint.survival_halt_failures(planted))
 
+    def test_every_must_have_leaf_lists_its_producers(self):
+        """n1-b life-426 2026-12-01 23:29:22: combat_weapon_ready halted with the sword in the pack."""
+        sources = lint.repository_sources()
+        self.assertEqual(lint.must_have_producer_failures(sources), [])
+        missing = dict(lint.MUST_HAVE_PRODUCERS)
+        missing.pop('combat_weapon_ready')
+        self.assertTrue(any('combat_weapon_ready' in failure
+                            for failure in lint.must_have_producer_failures(sources, missing)))
+        gone = dict(lint.MUST_HAVE_PRODUCERS, combat_weapon_ready=('_no_such_producer',))
+        self.assertTrue(any('_no_such_producer' in failure
+                            for failure in lint.must_have_producer_failures(sources, gone)))
+        planted = dict(sources)
+        planted['town_terminal'] = planted['town_terminal'].replace('reclaim_at_town_end(', 'reclaim(')
+        self.assertTrue(any('reclaim_at_town_end' in failure
+                            for failure in lint.survival_halt_failures(planted)))
+
 
 if __name__ == '__main__':
     unittest.main()
