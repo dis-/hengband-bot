@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from hengbot.cli import POLICY_FINAL_STOP_REASONS
+from hengbot.policy_constants import HOME_ROUTE_REPEAT_CLOSURE
 from hengbot.equipment_optimizer import equipment_identity
 from hengbot.equipment_transaction_planner import (
     PHASE_EQUIP,
@@ -345,9 +346,11 @@ class EquipmentSwapLoopIncidentTest(unittest.TestCase):
             policy._equipment_transaction_session = session
             policy._abandon_blocked_equipment_transaction(observed)
         self.assertFalse(policy._equipment_transaction_route_terminal_pending)
-        self.assertIsNone(policy._equipment_transaction_route_terminal)
+        self.assertIsNone(policy._equipment_transaction_visit_closure)
 
-    def test_same_route_abandonment_reaches_cli_terminal(self):
+    def test_same_route_abandonment_closes_the_visit_transaction(self):
+        """The repeat closes the visit's swap and halts nothing (n1-a life-546 2026-12-01 17:37:31,
+        tests/test_n1a_546_equipment_home_terminal_1201_recorded.py)."""
         snapshot = self._surface(1172821, RAG)
         action = EquipmentTransaction(PHASE_HOME_FINALIZE, "deposit", "old", None, HARD_ARMOUR)
         policy = HengbotPolicy()
@@ -366,9 +369,12 @@ class EquipmentSwapLoopIncidentTest(unittest.TestCase):
             session.block("home-route-unavailable")
             policy._equipment_transaction_session = session
             policy._abandon_blocked_equipment_transaction(observed)
-        terminal = "equipment-transaction:home-route-repeat-terminal"
-        self.assertEqual(policy._equipment_transaction_route_terminal, terminal)
-        self.assertIn(terminal, POLICY_FINAL_STOP_REASONS)
+        self.assertIsNone(policy._equipment_transaction_session)
+        self.assertFalse(policy._equipment_transaction_route_terminal_pending)
+        self.assertEqual(policy._equipment_transaction_visit_closure["reason"],
+                         HOME_ROUTE_REPEAT_CLOSURE)
+        self.assertNotIn("equipment-transaction:home-route-repeat-terminal",
+                         POLICY_FINAL_STOP_REASONS)
 
     def test_live_home_work_survives_entrance_reason_rewrite(self):
         snapshot = self._surface(1172205, HARD_ARMOUR)
@@ -573,7 +579,7 @@ class EquipmentSwapLoopIncidentTest(unittest.TestCase):
         policy._equipment_transaction_session = session
         policy._abandon_blocked_equipment_transaction(snapshot)
         self.assertFalse(policy._equipment_transaction_route_terminal_pending)
-        self.assertIsNone(policy._equipment_transaction_route_terminal)
+        self.assertIsNone(policy._equipment_transaction_visit_closure)
 
     def test_abandon_blocked_wait_steps_off_store_entrance(self):
         snapshot = self._surface(1172810, HARD_ARMOUR)

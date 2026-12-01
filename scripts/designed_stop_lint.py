@@ -61,6 +61,15 @@ None:`` whose body returns), ``<name>`` being assigned from a call named ``*appr
 is essential to leave town may stop only when listed in ``ROUTE_NONE_ESSENTIAL`` with why.  Not a
 ratchet: any unlisted finding fails.
 
+Equipment-terminal class check (2026-12-01, n1-a life-546 17:37:31,
+equipment-transaction:home-route-repeat-terminal: the boot swap's Home route failed twice while
+the full-Home relief held the Home, every slot was worn, and the repeat bound halted the bot): the
+equipment transaction's repeat bounds and terminals end the transaction for the visit (its swap is
+optional: the worn kit departs) and never halt.  A stop site, or a member of
+``POLICY_FINAL_STOP_REASONS``, whose reason is ``equipment-transaction:*`` naming a ``terminal``
+or a ``repeat`` fails unless listed in ``EQUIPMENT_TERMINAL_HALTS`` with why an essential
+invariant is broken.  Not a ratchet.
+
 An empty key (``None`` from ``choose_key``, cli's ``no-key-exhausted``) is not inventoried: every
 producer returns ``None`` for "not mine", so the halting empty key has no source site.
 """
@@ -345,6 +354,41 @@ ROUTE_NONE_ESSENTIAL: dict[str, str] = {
 }
 
 
+# Equipment-terminal class check (module docstring).  The reasons of the equipment transaction's
+# repeat bounds and terminals.
+EQUIPMENT_TERMINAL = re.compile(r'^equipment-transaction:[a-z0-9-]*(?:terminal|repeat)[a-z0-9-]*$')
+# reason -> why the transaction's state breaks an essential invariant (the only allowed halt).
+EQUIPMENT_TERMINAL_HALTS: dict[str, str] = {
+    'equipment-transaction:restore-blocked-terminal': (
+        'a piece the session took off is owed back and neither the pack nor the known Home holds '
+        'it: the worn slot it left would depart empty'),
+}
+
+
+def equipment_terminal_failures(sites: dict[str, tuple], final_reasons=None,
+                                halting: dict[str, str] | None = None,
+                                ) -> tuple[list[str], list[str]]:
+    """(failures, stale ``halting`` keys): equipment-transaction terminals that halt unlisted."""
+    halting = EQUIPMENT_TERMINAL_HALTS if halting is None else halting
+    final_reasons = FINAL_REASONS if final_reasons is None else final_reasons
+    failures = []
+    used = set()
+    named = {key.split(': ', 1)[1]: key for key in sites}
+    named.update({reason: f'POLICY_FINAL_STOP_REASONS: {reason}' for reason in final_reasons
+                  if reason not in named})
+    for reason, where in sorted(named.items()):
+        if not EQUIPMENT_TERMINAL.match(reason):
+            continue
+        if reason in halting:
+            used.add(reason)
+            continue
+        failures.append(
+            f'{where}: an equipment-transaction terminal or repeat bound halts the bot: close the '
+            'transaction for the visit (the worn kit departs) and go on, or list it in '
+            'EQUIPMENT_TERMINAL_HALTS with the essential invariant it protects (MAINTAINABILITY.md 2)')
+    return failures, sorted(reason for reason in halting if reason not in used)
+
+
 def _called_name(call: ast.Call) -> str | None:
     func = call.func
     return func.attr if isinstance(func, ast.Attribute) else (
@@ -542,6 +586,10 @@ def main(argv: list[str] | None = None) -> int:
     failures += route_failures
     failures += [f'ROUTE_NONE_ESSENTIAL entry no longer names a route stop (remove it): {key}'
                  for key in route_stale]
+    terminal_failures, terminal_stale = equipment_terminal_failures(sites)
+    failures += terminal_failures
+    failures += [f'EQUIPMENT_TERMINAL_HALTS entry no longer names a halting reason (remove it): '
+                 f'{reason}' for reason in terminal_stale]
     counts = ratchet_counts(sites, entries)
     if '--write-baseline' in argv:
         return write_baseline(counts, argv)

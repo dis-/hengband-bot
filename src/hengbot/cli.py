@@ -810,7 +810,6 @@ def _policy_final_stop_banner(reason: str) -> str:
                 "stopping the bot for investigation")
     messages = {
         "equipment-transaction:restore-blocked-terminal": "recoverable gear restored; missing owned items remain",
-        "equipment-transaction:home-route-repeat-terminal": "the same Home route failure recurred without an observed state change",
         "dark:locomotion-exhausted": "dark movement probes and remembered routes are exhausted",
         "town:blocked:departure-unsatisfiable": "no state-changing owner can satisfy the remaining departure conjunct",
         "town:blocked:overweight-home-unreachable": "the overweight character cannot reach Home to deposit surplus",

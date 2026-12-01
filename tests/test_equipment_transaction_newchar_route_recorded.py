@@ -14,6 +14,7 @@ from hengbot.equipment_transaction_planner import (
 from hengbot.equipment_transaction_session import EquipmentTransactionSession
 from hengbot.model import Position, STORE_HOME, parse_snapshot
 from hengbot.policy import HengbotPolicy
+from hengbot.policy_constants import HOME_ROUTE_REPEAT_CLOSURE
 from hengbot.town_maps import find_outpost_map, parse_town_map
 
 FIXTURE = Path(__file__).parent / "fixtures/eqtxn-newchar-route-20261017.jsonl.gz"
@@ -80,7 +81,7 @@ class EquipmentTransactionNewCharacterRouteTest(unittest.TestCase):
         self.assertEqual(
             policy._equipment_transaction_visit_closure["reason"], "retain-reserved"
         )
-        self.assertIsNone(policy._equipment_transaction_route_terminal)
+        self.assertFalse(policy._equipment_transaction_route_terminal_pending)
         preparation = policy._prepare_equipment_optimization(snapshot)
         self.assertIsNone(preparation)
         self.assertEqual(
@@ -88,7 +89,9 @@ class EquipmentTransactionNewCharacterRouteTest(unittest.TestCase):
             "town-visit-transaction-closed",
         )
 
-    def test_genuinely_unreachable_home_still_reaches_visible_terminal(self):
+    def test_genuinely_unreachable_home_closes_the_visit_swap(self):
+        """The repeat closes the swap for the visit instead of halting (2026-12-01, n1-a life-546
+        17:37:31): the worn kit departs and the next visit plans again."""
         _row, snapshot, town_map, policy = captured_episode()
         target = next(
             item for item in snapshot.inventory
@@ -121,10 +124,11 @@ class EquipmentTransactionNewCharacterRouteTest(unittest.TestCase):
             )
             policy._abandon_blocked_equipment_transaction(snapshot)
 
+        self.assertIsNone(policy._equipment_transaction_session)
         self.assertEqual(
-            policy._equipment_transaction_route_terminal,
-            "equipment-transaction:home-route-repeat-terminal",
+            policy._equipment_transaction_visit_closure["reason"], HOME_ROUTE_REPEAT_CLOSURE,
         )
+        self.assertTrue(policy._equipment_home_work_deferred())
 
     def test_reachable_home_withdrawal_keeps_its_route(self):
         _row, snapshot, town_map, policy = captured_episode()
