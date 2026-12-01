@@ -19,7 +19,8 @@ The data (QUEST_25 gives the reasons of its cells):
    n1-a died standing on a cell under fire);
  * ``enemy_wait_turns``: the far bound on a coming enemy that stays in view without a
    shot or a blow; ``rest_below_ratio``: rest below this on a quiet floor;
- * ``max_rounds``: full walks with the quest still open before the plan stops by name;
+ * ``max_rounds``: full walks with the quest still open before the plan gives the quest up
+   (quest_sweep_end, 2026-12-01; it stopped by name before);
  * ``unseen_attacker``: "cover_or_close", see below;
  * ``light_dark_room``, ``opening_quaff``: quest_room_light;
  * ``exit_when_out_of_healing``: see below;
@@ -115,11 +116,13 @@ from hengbot import (
     quest_alignment_split,
     quest_detect_remaining,
     quest_exposure,
+    quest_give_up,
     quest_lure_approach,
     quest_mixed_assault,
     quest_plan_base,
     quest_room_light,
     quest_summon_answer,
+    quest_sweep_end,
     quest_wait_placement,
     resist_potion,
     summon_response,
@@ -162,9 +165,7 @@ WALK_REASON = "quest-strategy:sweep-walk"
 OPEN_REASON = "quest-strategy:sweep-open-door"
 APPROACH_REASON = "quest-strategy:sweep-approach"
 HUNT_REASON = "quest-strategy:sweep-hunt"
-NOTHING_LEFT_REASON = "quest:blocked:sweep-nothing-left"
 SPLIT_BLOCKED_REASON = "quest:blocked:sweep-split"
-NOTHING_COMES_REASON = "quest:blocked:sweep-nothing-comes"
 LIGHT_REASON = quest_room_light.LIGHT_REASON
 EXIT_WALK_REASON = "quest-strategy:sweep-exit-walk"
 EXIT_REASON = "quest-strategy:sweep-exit"
@@ -204,6 +205,7 @@ def planned_step(policy, snapshot) -> bool:
     ``fire_answer_key``), are the plan's answer to that fire; its heal line (50% on QUEST_33) and
     withdrawal line answer the HP on the way."""
     return (policy.last_reason in {WALK_REASON, HUNT_REASON, EXIT_WALK_REASON, COVER_REASON, CLOSE_REASON,
+                                   quest_sweep_end.WAKE_WALK_REASON,
                                    quest_summon_answer.FIRE_APPROACH_REASON,
                                    quest_summon_answer.FIRE_WALK_REASON}
             and _plan(policy, snapshot) is not None)
@@ -369,8 +371,8 @@ def _next_stop(navigator, plan) -> None:
 
 
 # The walk's own answers: on a board with a hostile known they leave it be (``_note_contact``).
-_WALK_REASONS = frozenset({WALK_REASON, LIGHT_REASON, OPEN_REASON, NOTHING_LEFT_REASON,
-                           NOTHING_COMES_REASON, SPLIT_BLOCKED_REASON})
+_WALK_REASONS = frozenset({WALK_REASON, LIGHT_REASON, OPEN_REASON, SPLIT_BLOCKED_REASON,
+                           quest_sweep_end.WAKE_WALK_REASON, quest_sweep_end.WAKE_HOLD_REASON})
 
 
 def _walk_mark(navigator) -> tuple:
@@ -497,11 +499,17 @@ def _idle(navigator) -> tuple:
     return tuple(sorted(navigator.split_kills.items())), navigator.wait_spent
 
 
-def _nothing_comes(navigator) -> bool:
+def _nothing_comes(policy, snapshot, navigator, plan) -> bool:
     """A full pass of the stops found none to walk or hold (every one waits for its phase or has
-    nothing that will come, ``_skipped``), and no kill or spent wait since: the stops have nothing
-    more to do until something changes."""
-    return navigator.wait_idle is not None and navigator.wait_idle == _idle(navigator)
+    nothing that will come, ``_skipped``), and no kill or spent wait since, nor a sleeper the sweep
+    held for shown awake (quest_sweep_end ``woken``: it may come to a stop now, read once): the stops
+    have nothing more to do until something changes."""
+    if navigator.wait_idle is None or navigator.wait_idle != _idle(navigator):
+        return False
+    if quest_sweep_end.woken(snapshot, navigator):
+        navigator.wait_idle = None   # the next full pass reads the stops again
+        return False
+    return True
 
 
 def _walk_over(policy, snapshot, navigator, plan) -> bool:
@@ -517,7 +525,7 @@ def _walk_over(policy, snapshot, navigator, plan) -> bool:
     dead, a plan whose rounds are spent and whose quest is open has ended unwon (owner 2026-11-13
     「全滅クエストで作戦を終えても終わらない時は周回して探す・感知があれば感知して探す」)."""
     return ((navigator.sweep_found_nothing or navigator.sweep_round >= int(plan["max_rounds"])
-             or _nothing_comes(navigator))
+             or _nothing_comes(policy, snapshot, navigator, plan))
             and not _tracked_living(policy, snapshot, navigator, plan))
 
 
@@ -593,16 +601,18 @@ def _advance(policy, snapshot, navigator, plan, blocked=()) -> str | None:
     # Owner 2026-11-13 「全滅クエストで作戦を終えても終わらない時は周回して探す・感知があれば感知して探す」
     # and 2026-11-20 「残りの敵を探す時は感知を使うこと」: a round of the stops answered no hostile, the quest
     # is open and no tracked summoner lives (the split no longer refuses a cell): the plan's walk is
-    # over and kill_all_patrol detects, hunts what it shows and patrols (its own rounds, then its
-    # named stop).  Asked here: a None from this plan would fall to the fixed quest's hold.
+    # over and kill_all_patrol detects, hunts what it shows and patrols (its own rounds); with those
+    # spent the quest is given up (quest_sweep_end).  Asked here: a None from this plan would fall to the
+    # fixed quest's hold.
     if _walk_over(policy, snapshot, navigator, plan):
         from hengbot import kill_all_patrol   # it reads the navigator, which imports this module
 
         patrolled = kill_all_patrol.key(policy, snapshot)
-        if patrolled is not None:
+        if patrolled is not None and policy.last_reason != kill_all_patrol.STOP_REASON:
             return patrolled
-        policy.last_reason = NOTHING_LEFT_REASON
-        return WAIT_KEY
+        # The patrol's rounds found nothing (or no patrol applies): the quest is given up
+        # (quest_sweep_end, owner 2026-11-17 「固定クエストの失敗処理（諦めて帰還）はそんなに手厚くしなくていい」).
+        return quest_sweep_end.give_up_key(policy, snapshot)
     # QUEST_33 (owner 2026-11-23 「加速して向かい、強引に邪悪側を排除する。」): the sides mixed, the assault
     # on the side to kill where it is known (quest_mixed_assault).
     mixed = quest_mixed_assault.active(policy, snapshot, navigator, plan)
@@ -618,7 +628,8 @@ def _advance(policy, snapshot, navigator, plan, blocked=()) -> str | None:
     # The stops have nothing to do and a tracked summoner lives: to what the detection found (owner
     # 2026-11-13 「全滅クエストで作戦を終えても終わらない時は周回して探す・感知があれば感知して探す」), ahead of the
     # walk to the next cast's cell, which would draw the player back from it each step.
-    if _nothing_comes(navigator) and (hunted := _hunt_key(policy, snapshot, navigator, plan, blocked)) is not None:
+    if (_nothing_comes(policy, snapshot, navigator, plan)
+            and (hunted := _hunt_key(policy, snapshot, navigator, plan, blocked)) is not None):
         return hunted
     if (walked := quest_detect_remaining.walk_key(policy, snapshot, navigator, plan)) is not None:
         return walked
@@ -652,11 +663,12 @@ def _advance(policy, snapshot, navigator, plan, blocked=()) -> str | None:
         # Every stop waits: no round is spent, and the wait is named.
         policy.last_reason = SPLIT_BLOCKED_REASON
         return WAIT_KEY
-    if _nothing_comes(navigator):
-        # A full pass found no stop to walk or hold (below), no kill or spent wait since, and no
-        # known member to hunt nor detection to make (above).
-        policy.last_reason = NOTHING_COMES_REASON
-        return WAIT_KEY
+    if _nothing_comes(policy, snapshot, navigator, plan):
+        # A full pass found no stop to walk or hold (below), no kill, spent wait or waking since, and
+        # no known member to hunt nor detection to make (above): the sleepers the hunt may not walk up
+        # to are woken from where the plan's walk reaches, else the quest is given up (quest_sweep_end;
+        # n1-b life-424, 2026-12-01: three Dagons asleep in a room inside the Queens' vision).
+        return quest_sweep_end.key(policy, snapshot, navigator, plan, blocked)
     navigator.wait_idle = None
     passed = 0
     for _ in range(2 * len(_stops(plan)) + 1):
@@ -665,12 +677,12 @@ def _advance(policy, snapshot, navigator, plan, blocked=()) -> str | None:
             # rounds' bound (n1-a life-537: its 100th round ended so and stopped by name).
             return _advance(policy, snapshot, navigator, plan, blocked)
         if navigator.sweep_round >= int(plan["max_rounds"]):
-            policy.last_reason = NOTHING_LEFT_REASON
-            return WAIT_KEY
+            # The rounds' bound walked with the quest open: given up (quest_sweep_end).
+            return quest_sweep_end.give_up_key(policy, snapshot)
         if passed >= len(_stops(plan)):
             # Every stop waits for its phase or is passed for nothing to do there (_skipped): the
             # stops have no next step (``_nothing_comes``).  The patrol with no tracked summoner
-            # alive, else the hunt of what is known, else the stop by name (above).
+            # alive, else the hunt of what is known, else the wake or the give-up (above).
             navigator.wait_idle = _idle(navigator)
             return _advance(policy, snapshot, navigator, plan, blocked)
         stop = _stops(plan)[navigator.sweep_stage]
@@ -719,6 +731,9 @@ def walk_key(policy, snapshot) -> str | None:
     plan = _plan(policy, snapshot)
     if plan is None:
         return None
+    if quest_give_up.given_up(policy, snapshot):
+        # The floor given up (quest_sweep_end): the leave, not the plan's walk.
+        return quest_sweep_end.give_up_key(policy, snapshot)
     navigator = _navigator(policy, snapshot, snapshot.floor_key[2])
     quest_alignment_split.observe(policy, snapshot, navigator, plan)
     quest_detect_remaining.observe(policy, snapshot, navigator, plan)

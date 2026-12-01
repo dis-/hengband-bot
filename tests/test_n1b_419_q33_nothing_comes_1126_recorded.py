@@ -54,6 +54,9 @@ from hengbot.latch_onset_capture import restore_checkpoint_bytes
 from hengbot.model import Position, parse_snapshot
 from hengbot.policy import HengbotPolicy
 
+# The stop the room sweep sent then (removed 2026-12-01: quest_sweep_end wakes or gives the quest up).
+NOTHING_COMES_REASON = "quest:blocked:sweep-nothing-comes"
+
 FIXTURE = Path(__file__).with_name("fixtures") / "n1b-419-q33-nothing-comes-1126"
 CASE = json.loads(lzma.decompress((FIXTURE / "boards.json.xz").read_bytes()).decode("utf-8", "surrogateescape"))
 QUEST = 33
@@ -114,7 +117,7 @@ class TheRecordingTest(unittest.TestCase):
     def test_the_stop_came_with_the_third_bokrug_known(self):
         last = CASE["recorded"][-1]
         self.assertEqual((last["turn"], last["position"], last["reason"]),
-                         (3867119, [15, 39], quest_room_sweep.NOTHING_COMES_REASON))
+                         (3867119, [15, 39], NOTHING_COMES_REASON))
         races = [race for race, _turn in CASE["sweep_kills"]["kills"]]
         self.assertEqual((races.count(393), races.count(595), races.count(BOKRUG)), (3, 3, 2))
         (seen,) = bokrug(CASE["detection_board"])
@@ -135,7 +138,7 @@ class RestartTest(unittest.TestCase):
             snapshot, key, reason = decide(deciding, CASE["stop_board"])
             navigator = deciding._quest_navigators[QUEST]
             self.assertEqual((navigator.sweep_stage, navigator.sweep_round), (7, 1))
-            self.assertNotEqual(reason, quest_room_sweep.NOTHING_COMES_REASON)
+            self.assertNotEqual(reason, NOTHING_COMES_REASON)
             self.assertEqual(reason, quest_room_sweep.HUNT_REASON)
             dy, dx = STEPS[key]
             here = (snapshot.player.position.y, snapshot.player.position.x)
@@ -183,7 +186,7 @@ class PatrolTest(unittest.TestCase):
             for monsters in (raw["visible_monsters"], raw["detected_monsters"]):
                 monsters[:] = [monster for monster in monsters if monster["race_id"] not in TRACKED]
             _snapshot, _key, reason = decide(deciding, raw)
-            self.assertNotEqual(reason, quest_room_sweep.NOTHING_COMES_REASON)
+            self.assertNotEqual(reason, NOTHING_COMES_REASON)
             self.assertTrue(reason.startswith(kill_all_patrol.REASON), reason)
 
 

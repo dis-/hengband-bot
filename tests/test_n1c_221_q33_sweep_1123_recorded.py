@@ -62,6 +62,9 @@ from hengbot.model import parse_snapshot
 from hengbot.policy_constants import WAIT_KEY
 from tests.test_quest33_alignment_split import BOKRUG, DAGON, IT, QUEST, quest_dir, recorded
 
+# The stop the room sweep sent then (removed 2026-12-01: quest_sweep_end wakes or gives the quest up).
+NOTHING_COMES_REASON = "quest:blocked:sweep-nothing-comes"
+
 FIXTURE = Path(__file__).with_name("fixtures") / "n1c-221-q33-sweep-1123"
 CAST_TURN = 4492304      # the powered detection at [7,72]
 RESULT_TURN = 4492306    # its board
@@ -116,7 +119,7 @@ class N1c221Q33SweepTest(unittest.TestCase):
     def test_the_record_is_the_stop(self):
         decisions = load("decisions.json.xz")
         self.assertEqual((decisions[-1]["reason"], decisions[-1]["key"]),
-                         (quest_room_sweep.NOTHING_COMES_REASON, WAIT_KEY))
+                         (NOTHING_COMES_REASON, WAIT_KEY))
         self.assertEqual((decisions[-1]["position"]["y"], decisions[-1]["position"]["x"]), LANDING)
         record = load("sweep-kills.json")
         counted = {}
@@ -151,7 +154,7 @@ class N1c221Q33SweepTest(unittest.TestCase):
         made = self.recorded_boards()
         self.assertTrue(made[0][2].startswith("me-power:quest-remaining-unseen:detect-all"), made[0])
         turn, key, reason = made[-1]
-        self.assertNotEqual(reason, quest_room_sweep.NOTHING_COMES_REASON)
+        self.assertNotEqual(reason, NOTHING_COMES_REASON)
         self.assertEqual(reason, quest_room_sweep.WALK_REASON)
         self.assertIn(key, STEP_KEYS)
         board = self.board(self.raw[STOP_TURN])

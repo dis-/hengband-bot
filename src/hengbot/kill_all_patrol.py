@@ -109,8 +109,8 @@ def key(policy, snapshot) -> str | None:
                 if monster.hostile]
     _remember(patrol, snapshot, hostiles)
     # One no walk reaches is passed for the others remembered, the detection and the round (a None
-    # here ended the room sweep by name, quest_room_sweep NOTHING_LEFT_REASON); it is asked again
-    # on every board that shows it.
+    # here once ended the room sweep by name; it gives the quest up since 2026-12-01, quest_sweep_end);
+    # it is asked again on every board that shows it.
     if hostiles and (hunted := _hunt(policy, snapshot, hostiles)) is not None:
         return hunted
     if patrol.targets:

@@ -70,6 +70,13 @@ optional: the worn kit departs) and never halt.  A stop site, or a member of
 or a ``repeat`` fails unless listed in ``EQUIPMENT_TERMINAL_HALTS`` with why an essential
 invariant is broken.  Not a ratchet.
 
+Quest give-up class check (2026-12-01, n1-b life-424 19:57:24, quest:blocked:sweep-nothing-comes: three
+Dagons asleep in a room the plan's walk may not enter, the room sweep's seventh stop of one meaning): a
+quest block meaning "nothing left to do here" (no monster comes, nothing found, no route, the rounds
+spent) ends in leaving the quest (quest_give_up), never in a halt.  A stop site or final reason matching
+``QUEST_NOTHING_LEFT`` (or named in ``QUEST_NOTHING_LEFT_NAMED``) fails unless listed in
+``QUEST_GIVE_UP_DEBT`` with what it protects; the list only shrinks.  Not a ratchet.
+
 An empty key (``None`` from ``choose_key``, cli's ``no-key-exhausted``) is not inventoried: every
 producer returns ``None`` for "not mine", so the halting empty key has no source site.
 """
@@ -389,6 +396,90 @@ def equipment_terminal_failures(sites: dict[str, tuple], final_reasons=None,
     return failures, sorted(reason for reason in halting if reason not in used)
 
 
+# ==== Quest give-up class check (q33-sweep-1201, 2026-12-01; a block of its own) ====================
+# n1-b life-424 (Quest 33, 2026-12-01 19:57:24): quest:blocked:sweep-nothing-comes halted the bot with
+# three Dagons asleep in a room the plan's walk may not enter, the seventh stop of the room-sweep family
+# in two weeks (nothing-comes 11-19, 11-20, 11-23, 11-25, 11-26; nothing-left 11-25).  A quest block whose
+# meaning is "nothing left to do here" (no monster comes, nothing found, no route, the rounds spent) is no
+# broken mechanism: the plan has run out of rungs, and the end of that is leaving the quest (the quest
+# fails, owner 2026-11-17 「固定クエストの失敗処理（諦めて帰還）はそんなに手厚くしなくていい」; quest_give_up),
+# never a halt (MAINTAINABILITY.md 2).  A stop site, or a member of POLICY_FINAL_STOP_REASONS, whose
+# reason is such a quest block fails unless listed in ``QUEST_GIVE_UP_DEBT`` with what it protects and
+# why it does not leave yet.  The list only shrinks: an entry no longer sent fails until removed.  Not a
+# ratchet file: new members fail outright.
+QUEST_NOTHING_LEFT = re.compile(
+    r'^quest:blocked:[a-z0-9*-]*(?:nothing|rounds|exhausted|no-line|route|unreachable|not-visible|'
+    r'not-found|split)[a-z0-9*-]*$')
+# Named by meaning where the name carries no token: the navigator's "the plan has no step and no patrol
+# applies" (quest_navigator.decide).
+QUEST_NOTHING_LEFT_NAMED = frozenset({'quest:blocked:execute'})
+# reason -> what the stop protects / why it does not leave the quest yet (the debt).  2026-12-01.
+QUEST_GIVE_UP_DEBT: dict[str, str] = {
+    'quest:blocked:quest-patrol-rounds': (
+        'kill_all_patrol on a KILL_ALL floor no room sweep runs: five detect-and-patrol rounds found '
+        "nothing (the room sweep's floors already give up on it, quest_sweep_end); debt: leave by "
+        'quest_give_up there too'),
+    'quest:blocked:quest25-patrol-rounds': (
+        "Q25's phase battle walked its patrol rounds with the quest open; debt: leave by quest_give_up"),
+    'quest:blocked:quest25-sealed-pocket-no-line': (
+        'Q25: remembered monsters only in sealed cells no melted wall opens a line to; debt: leave by '
+        'quest_give_up (owner 2026-11-15 「手段が無ければ帰還」 is done there for the no-melt case only)'),
+    'quest:blocked:placement-sweep-exhausted': (
+        'the placement sweep of an approved plan visited every placement with the quest open; debt: '
+        'leave by quest_give_up'),
+    'quest:blocked:placement-sweep-route': (
+        'the placement sweep has no route to the next placement; debt: leave by quest_give_up'),
+    'quest:blocked:q2-breach-route': (
+        "Q2's breach corridor has no route; debt: leave by quest_give_up"),
+    'quest:blocked:q2-blue-confirm-route': (
+        "Q2's blue-recovery confirmation has no route; debt: leave by quest_give_up"),
+    'quest:blocked:q2-ammo-exhausted': (
+        "Q2's shots ran out with no ammunition to recover; debt: leave by quest_give_up"),
+    'quest:blocked:q34-throw-point-unreachable': (
+        "Q34's approved throwing point has no route (its NEVER_MOVE targets are thrown at from there "
+        'only); debt: leave by quest_give_up'),
+    'quest:blocked:opening-lantern-unreachable': (
+        "Q34's opening lantern has no route (quest_opening_light gives up when it is gone or dry); "
+        'debt: give up the same way'),
+    'quest:blocked:opening-route': (
+        'the Q34 -> mining kit -> Q1 opening route cannot continue in town (a town errand, not a quest '
+        'floor); debt: give the opening up and go on'),
+    'quest:blocked:fixed-target-not-visible': (
+        "Q34's fixed target cannot be confirmed from its approved point; debt: leave by quest_give_up"),
+    'quest:blocked:sweep-split': (
+        "a room sweep with every stop on a cell where both sides' summoners act (a hold: the loop guard "
+        'ends it); debt: quest_sweep_end (wake, then give up) as for nothing-comes'),
+    'quest:blocked:execute': (
+        "the quest navigator's plan has no step and no patrol applies (not a KILL_ALL floor); debt: "
+        'leave by quest_give_up'),
+}
+
+
+def quest_give_up_failures(sites: dict[str, tuple], final_reasons=None,
+                           debt: dict[str, str] | None = None) -> tuple[list[str], list[str]]:
+    """(failures, stale ``debt`` keys): quest blocks meaning "nothing left to do here" that halt the
+    bot instead of leaving the quest (the block above)."""
+    debt = QUEST_GIVE_UP_DEBT if debt is None else debt
+    final_reasons = FINAL_REASONS if final_reasons is None else final_reasons
+    failures = []
+    used = set()
+    named = {key.split(': ', 1)[1]: key for key in sites}
+    named.update({reason: f'POLICY_FINAL_STOP_REASONS: {reason}' for reason in final_reasons
+                  if reason not in named})
+    for reason, where in sorted(named.items()):
+        if not (QUEST_NOTHING_LEFT.match(reason) or reason in QUEST_NOTHING_LEFT_NAMED):
+            continue
+        if reason in debt:
+            used.add(reason)
+            continue
+        failures.append(
+            f'{where}: a quest block meaning "nothing left to do here" halts the bot: end it in leaving '
+            "the quest (quest_give_up.leave_key; the room sweep's quest_sweep_end), or list it in "
+            'QUEST_GIVE_UP_DEBT with what it protects (MAINTAINABILITY.md 2)')
+    return failures, sorted(reason for reason in debt if reason not in used)
+# ==== end of the quest give-up class check ==========================================================
+
+
 def _called_name(call: ast.Call) -> str | None:
     func = call.func
     return func.attr if isinstance(func, ast.Attribute) else (
@@ -590,6 +681,11 @@ def main(argv: list[str] | None = None) -> int:
     failures += terminal_failures
     failures += [f'EQUIPMENT_TERMINAL_HALTS entry no longer names a halting reason (remove it): '
                  f'{reason}' for reason in terminal_stale]
+    # Quest give-up class check (q33-sweep-1201).
+    give_up_failures, give_up_stale = quest_give_up_failures(sites)
+    failures += give_up_failures
+    failures += [f'QUEST_GIVE_UP_DEBT entry no longer names a halting quest block (remove it): {reason}'
+                 for reason in give_up_stale]
     counts = ratchet_counts(sites, entries)
     if '--write-baseline' in argv:
         return write_baseline(counts, argv)

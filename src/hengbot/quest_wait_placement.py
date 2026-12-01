@@ -76,8 +76,9 @@ for those monsters from that distance (n1-c life-217: the Queens did not come to
 their vision and the flow's depth): each is from then on counted only at a cell nearer to it than
 that (``_unspent``), and the nearest goes first, which also wakes a sleeper faster
 (monster-status.cpp:152, the waking is MAX_MONSTER_SENSING / distance a notice).  So the waits for
-the same monsters never repeat, and a sweep whose stops bring nothing ends by name
-(quest_room_sweep ``NOTHING_COMES_REASON``) instead of walking its round again.
+the same monsters never repeat, and a sweep whose stops bring nothing ends (quest_room_sweep
+``_nothing_comes``: the sleepers it may not walk up to woken, else the quest given up, quest_sweep_end)
+instead of walking its round again.
 """
 
 from __future__ import annotations

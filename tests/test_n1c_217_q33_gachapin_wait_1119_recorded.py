@@ -34,6 +34,9 @@ from hengbot.model import parse_snapshot
 from hengbot.quest_plan_base import _navigator
 from tests.test_quest33_alignment_split import BOKRUG, DAGON, GACHAPIN, IT, QUEEN, QUEST, quest_dir, recorded
 
+# The stop the room sweep sent then (removed 2026-12-01: quest_sweep_end wakes or gives the quest up).
+NOTHING_COMES_REASON = "quest:blocked:sweep-nothing-comes"
+
 FIXTURES = Path(__file__).with_name("fixtures")
 BOSHIN = 177
 
@@ -61,7 +64,7 @@ class N1c217Q33GachapinWaitTest(unittest.TestCase):
     def test_the_recorded_gachapin_went_back_and_forth(self):
         case, _snapshot, _navigator_, _read = self.board("n1c-217-q33-gachapin-wait-1119.json.gz",
                                                          {IT: 3, DAGON: 3, BOKRUG: 3})
-        self.assertEqual(case["runs"][-1]["reason"], quest_room_sweep.NOTHING_COMES_REASON)
+        self.assertEqual(case["runs"][-1]["reason"], NOTHING_COMES_REASON)
         self.assertGreaterEqual(len(case["held"]), 90)
         self.assertEqual({tuple(map(tuple, cells)) for _turn, cells in case["held"]},
                          {((21, 59), (23, 56), (24, 57)), ((21, 59), (23, 57), (24, 57))})

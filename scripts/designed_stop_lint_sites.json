@@ -807,18 +807,6 @@
       "halts": "final",
       "note": "navigation / escape budget exhausted without progress (loop guard)"
     },
-    "quest_room_sweep:_advance: quest:blocked:sweep-nothing-comes": {
-      "kind": "requirement",
-      "halts": "final",
-      "note": "unsure: a quest plan ran out of rounds with the quest unwon",
-      "debt": "unsure; the plan should abandon the quest and leave instead of stopping"
-    },
-    "quest_room_sweep:_advance: quest:blocked:sweep-nothing-left": {
-      "kind": "requirement",
-      "halts": "final",
-      "note": "unsure: a quest plan ran out of rounds with the quest unwon",
-      "debt": "unsure; the plan should abandon the quest and leave instead of stopping"
-    },
     "quest_room_sweep:_advance: quest:blocked:sweep-split": {
       "kind": "mechanism",
       "halts": "blocked",

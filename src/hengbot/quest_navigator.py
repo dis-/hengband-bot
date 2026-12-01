@@ -156,8 +156,14 @@ class QuestFloorNavigator:
     wait_goal = None
     wait_spent = ()
     # The (kills, spent waits) of the last full pass of the stops that found nothing to walk or hold
-    # (quest_room_sweep ``NOTHING_COMES_REASON``); None otherwise.  Same rule.
+    # (quest_room_sweep ``_nothing_comes``); None otherwise.  Same rule.
     wait_idle = None
+    # The holds spent waking each sleeper the sweep may not walk up to (quest_sweep_end ``wake_key``):
+    # monster index -> holds, replaced whole.  Same rule.
+    sweep_wake = {}
+    # Those of them shown awake since, whose waking had the stops read again (quest_sweep_end ``woken``):
+    # a frozenset replaced whole.  Same rule.
+    sweep_woken = frozenset()
     # The lure-then-approach phase (quest_lure_approach): holds on the current cell, and the cells
     # spent (held to the bound with nothing come), a frozenset replaced whole.  Same rule.
     lure_hold = 0
@@ -255,6 +261,8 @@ class QuestFloorNavigator:
         self.wait_goal = None
         self.wait_spent = ()
         self.wait_idle = None
+        self.sweep_wake = {}
+        self.sweep_woken = frozenset()
         self.lure_hold = 0
         self.lure_spent = frozenset()
         self.opened_cells = frozenset()
