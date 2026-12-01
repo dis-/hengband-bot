@@ -82,7 +82,38 @@ TERMINAL_NUDGE_LIMIT = 8
 
 # Native travel symbols indexed by store number.  Kept here so policy and the
 # emit-time ownership check share one definition without an import cycle.
-TOWN_TRAVEL_STORE_SYMBOLS = ("!", '"', "#", "$", "%", "&", "'", "(")
+# The travel command's point selector (target/grid-selector.cpp:100-113, the
+# tgt_pt_symbol_call_back table) jumps to the store whose terrain symbol is
+# '1'..'9' on the keys ! " # $ % & ' ( ); the terrain symbols are those of
+# lib/edit/TerrainDefinitions.jsonc (GENERAL_STORE '1' .. HOME '8', BOOKSTORE
+# '9').  The Museum's '0' is selected only under the roguelike keyset
+# (grid-selector.cpp:256-262; the original keyset's '0' selects the cursor), so
+# it has no entry and is walked to.  Read only through
+# ``town_travel_store_symbol`` (scripts/store_travel_symbol_lint.py): a store
+# number without a symbol answers None, never an IndexError (n1-a life-546
+# 2026-12-01 14:33:51, the weight relief's travel to the Bookstore).
+TOWN_TRAVEL_STORE_SYMBOLS = ("!", '"', "#", "$", "%", "&", "'", "(", ")")
+
+
+def town_travel_store_symbol(store_type) -> str | None:
+    """The native travel selector key of ``store_type``, or None when the game's
+    travel cannot select that store (the caller walks)."""
+    if isinstance(store_type, int) and 0 <= store_type < len(TOWN_TRAVEL_STORE_SYMBOLS):
+        return TOWN_TRAVEL_STORE_SYMBOLS[store_type]
+    return None
+
+
+def town_travel_store_key(store_type) -> str | None:
+    """The native travel command to ``store_type``'s entrance, or None (walk).
+
+    A leading Escape dismisses a lingering -more- or prompt before the
+    backtick opens native travel; ``n`` declines the travel-continuation
+    prompt (cmd-travel.cpp decide_travel_goal) and ``.`` selects the point.
+    """
+    symbol = town_travel_store_symbol(store_type)
+    return None if symbol is None else f"\x1b`n{symbol}."
+
+
 EQUIPMENT_MUTATION_RELEASE_LIMIT = TERMINAL_NUDGE_LIMIT
 
 WAIT_KEY = "5"

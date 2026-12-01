@@ -44,7 +44,7 @@ from hengbot.baseitem_knowledge import item_base_cost
 from hengbot.store_sale import known_sale_value
 from hengbot.policy_supply import supply_ledger_observer_memo
 from hengbot.policy_constants import EMERGENCY_POTION_CARRY_TARGET, HOME_KNOWLEDGE_MACRO
-from hengbot.model import STORE_ARMOURY, STORE_TEMPLE, STORE_BLACK
+from hengbot.model import STORE_ARMOURY, STORE_TEMPLE, STORE_BLACK, STORE_BOOK
 from hengbot.town_hold import hold_claims, standing_claim
 import json
 from datetime import datetime, timezone
@@ -165,7 +165,7 @@ class HomeMixin:
                     or not item_fate.gear_surplus(self, snapshot, item)):
                 continue
             stores = tuple(s for s in (STORE_ALCHEMIST, STORE_MAGIC, STORE_WEAPON,
-                STORE_ARMOURY, STORE_GENERAL, STORE_TEMPLE, 8, STORE_BLACK)
+                STORE_ARMOURY, STORE_GENERAL, STORE_TEMPLE, STORE_BOOK, STORE_BLACK)
                 if self._store_accepts_sale(s, item) and s not in self._store_sale_refused)
             # A store's refusal is a store fact; try the remaining buyers.
             value = known_sale_value(item, item_base_cost(item, self._baseitem_costs)) or 0

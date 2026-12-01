@@ -62,6 +62,26 @@ class ComposedKeyLintTest(unittest.TestCase):
         self.assertEqual(composed_key_lint.gate_findings(
             compile_observed_input, AIMED_ITEM_COMMANDS, (ScreenKind.COMMAND, None)), [])
 
+    def test_a_raw_travel_symbol_index_fails_outside_its_reader(self):
+        # n1-a life-546 2026-12-01 14:33:51: TOWN_TRAVEL_STORE_SYMBOLS[8] raised IndexError.
+        raw = ("def approach(policy, store_type):\n"
+               "    return '`n' + TOWN_TRAVEL_STORE_SYMBOLS[store_type] + '.'\n")
+        attribute = ("def approach(policy, store_type):\n"
+                     "    return policy_constants.TOWN_TRAVEL_STORE_SYMBOLS[store_type]\n")
+        self.assertEqual(len(composed_key_lint.travel_symbol_findings({"policy_shop": raw})), 1)
+        self.assertEqual(len(composed_key_lint.travel_symbol_findings({"m": attribute})), 1)
+        reader = ("def town_travel_store_symbol(store_type):\n"
+                  "    return TOWN_TRAVEL_STORE_SYMBOLS[store_type]\n")
+        self.assertEqual(composed_key_lint.travel_symbol_findings({"policy_constants": reader}),
+                         [])
+        # The same function name in another module is not the reader.
+        self.assertEqual(len(composed_key_lint.travel_symbol_findings({"policy_town": reader})), 1)
+
+    def test_the_tree_has_no_raw_travel_symbol_index(self):
+        sources = {path.stem: path.read_text(encoding="utf-8")
+                   for path in sorted(composed_key_lint.POLICY_ROOT.glob("*.py"))}
+        self.assertEqual(composed_key_lint.travel_symbol_findings(sources), [])
+
     def test_the_input_entry_is_exempt(self):
         self.assertEqual(_findings({"observed_input": SUFFIX + APPEND + TARGET}), [])
 
