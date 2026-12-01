@@ -886,22 +886,31 @@ def approach_subject(policy, snapshot, targets):
     # remembered <コーン>の渇血悪魔; at (23,118) Hypnos was out of the telepathy, the demons were the
     # subject, no way led to them, and the remembered approach stepped '1' back, 36 times.  The
     # approach now commits to one subject for the floor visit (deep_t1_verdict
-    # ``approach_commit``), looked up by identity among the shown and the remembered T1s, until the
-    # floor no longer knows it; while its walk has no step the approach has none either (the
-    # verdict then leaves and holds it, deep_t1_verdict ``_committed``), instead of turning to
-    # another subject the next cell shows.
+    # ``approach_commit``: its key and the cell it was last walked to from), looked up by identity
+    # among the shown and the remembered T1s, until the floor no longer knows it.  When its walk
+    # has no step another subject may be taken, but never one whose walk steps back to the cell the
+    # committed walk came from (the turn back the 81F loop was made of); with none the approach has
+    # no step and the verdict leaves.
     from hengbot import deep_t1_verdict  # import cycle
 
+    here = snapshot.player.position
     committed = deep_t1_verdict.approach_commit(policy, snapshot)
+    back = None
     if committed is not None:
-        current = _known_subject(policy, snapshot, committed, leaving)
-        if current is not None:
-            return current if _walkable(policy, snapshot, current) else None
-        deep_t1_verdict.set_approach_commit(policy, snapshot, None)
+        key, origin = committed
+        current = None if key is None else _known_subject(policy, snapshot, key, leaving)
+        if current is not None and _walkable(policy, snapshot, current):
+            deep_t1_verdict.set_approach_commit(policy, snapshot, (key, here))
+            return current
+        # Lost its step (or none was left): the cell it came from stays barred until another
+        # subject is walked to (``(None, origin)``).
+        back = origin if current is not None or key is None else None
+        deep_t1_verdict.set_approach_commit(policy, snapshot, None if back is None else (None, back))
     candidates, first = list(leaving), None
     while (subject := destruction_use.reach_subject(policy, snapshot, candidates, target)) is not None:
-        if _walkable(policy, snapshot, subject):
-            deep_t1_verdict.set_approach_commit(policy, snapshot, (subject.index, subject.race_id))
+        if _walkable(policy, snapshot, subject) and (
+                back is None or destruction_use.walk_step(policy, snapshot, subject) != back):
+            deep_t1_verdict.set_approach_commit(policy, snapshot, ((subject.index, subject.race_id), here))
             return subject
         first = first or subject
         candidates = [monster for monster in candidates

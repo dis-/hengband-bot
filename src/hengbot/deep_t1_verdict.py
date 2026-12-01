@@ -57,7 +57,7 @@ WAIT_REASON = PREFIX + "recall-wait"
 WAIT_WALK_REASON = PREFIX + "recall-wait-walk"
 # (turn, kind, reason) of the last verdict asked, for the decision row.
 MEMORY = "_deep_t1_verdict"
-# (floor_key, kind, the known T1s' keys, HP, the approach's subject key) of the floor visit's
+# (floor_key, kind, the known T1s' keys, HP, the approach's (subject key, cell)) of the floor visit's
 # committed verdict (``_committed``) and approach (``approach_commit``).
 COMMIT = "_deep_t1_commit"
 _busy = False
@@ -181,8 +181,9 @@ def _committed(policy, snapshot, found: Verdict) -> Verdict:
 
 
 def approach_commit(policy, snapshot):
-    """The key (index, race) of the T1 the approach to a *Destruction* committed to on this floor
-    visit, else None (``COMMIT``; threat_tiers ``approach_subject`` keeps it)."""
+    """(the key (index, race) of the T1 the approach to a *Destruction* committed to on this floor
+    visit, the cell the player stood on when it was last walked to), else None (``COMMIT``;
+    threat_tiers ``approach_subject`` keeps it)."""
     memory = getattr(policy, COMMIT, None)
     if memory is None or memory[0] != snapshot.floor_key or len(memory) < 5:
         return None
@@ -190,7 +191,7 @@ def approach_commit(policy, snapshot):
 
 
 def set_approach_commit(policy, snapshot, subject) -> None:
-    """Keep the approach's ``subject`` key (or None) for the floor visit."""
+    """Keep the approach's ``subject`` ((key, cell) or None) for the floor visit."""
     memory = getattr(policy, COMMIT, None)
     if memory is None or memory[0] != snapshot.floor_key:
         memory = (snapshot.floor_key, None, None, snapshot.player.hp)

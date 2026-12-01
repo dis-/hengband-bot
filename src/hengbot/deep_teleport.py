@@ -297,8 +297,8 @@ def _walk_step(policy, snapshot, targets):
     # The approach's subject committed for the floor visit (deep_t1_verdict ``approach_commit``,
     # n1-b life-424 81F 2026-12-01): the same subject on every board.
     committed = deep_t1_verdict.approach_commit(policy, snapshot)
-    subject = (threat_tiers._known_subject(policy, snapshot, committed, list(targets))
-               if committed is not None else None)
+    subject = (threat_tiers._known_subject(policy, snapshot, committed[0], list(targets))
+               if committed is not None and committed[0] is not None else None)
     if subject is None:
         # The quest's target is never walked to (destruction_use ``walk_spared_race``, owner
         # 2026-11-22 「近づかず」).

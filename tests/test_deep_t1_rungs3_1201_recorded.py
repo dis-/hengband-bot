@@ -13,9 +13,9 @@ remembered approach (Hypnos among its targets) walked back.
 
 The answer (coordinator 2026-12-01): the approach commits to one subject for the floor visit
 (deep_t1_verdict ``approach_commit``), looks it up by identity among the shown and the
-remembered T1s (threat_tiers ``_known_subject``) until the floor no longer knows it; while its
-walk has no step the approach has none either (the verdict leaves and holds the leave) instead
-of turning to the subject the next cell shows.
+remembered T1s (threat_tiers ``_known_subject``) until the floor no longer knows it; when its walk
+has no step another subject may be taken, but never one whose walk steps back to the cell the
+committed walk came from.
 
 Recorded (tests/extract_deep_t1_rungs3_1201_fixture.py): the 81F boards from the arrival
 (8700531) to the stop board, the live decisions and the absorbed-power lists of the town-arrival

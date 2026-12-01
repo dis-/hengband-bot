@@ -28,8 +28,8 @@ DECLARED CONSTRUCTED:
 * ``replay`` with ``held_sleeper=False``: the prefix is decided without the held sleeper
   (destruction_use ``unsensed_sleeper`` False), so the boards after 9050725 are the ones live saw
   (with it the use is made on 9050725 and the later boards are no longer live's);
-* ``fetch_rules_asked``: deep_t1_verdict's refusal of the fetch let through, and the approach let
-  walk under a committed leave (2026-12-01);
+* ``fetch_rules_asked``: deep_t1_verdict's refusal of the fetch let through, the approach let
+  walk under a committed leave and choose its subject afresh on each board (2026-12-01);
 * the ``test_c`` cases set the danger bound's baseline (``MEMORY`` "baseline") on the board they
   ask, so that one signal alone differs.
 """
@@ -125,6 +125,14 @@ class N1c224LootDanger1128RecordedTest(unittest.TestCase):
         patcher = mock.patch.object(threat_tiers, "_verdict_leaves", lambda *args: False)
         patcher.start()
         self.addCleanup(patcher.stop)
+        # And the approach chooses its subject on each board as live did (2026-12-01, n1-b life-424
+        # 81F: the approach keeps one subject for the floor visit, deep_t1_verdict
+        # ``approach_commit``).
+        for name, value in (("approach_commit", lambda *args: None),
+                            ("set_approach_commit", lambda *args: None)):
+            patcher = mock.patch.object(deep_t1_verdict, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
     def test_a_the_awake_pack_makes_the_use_where_it_is_due(self):
         # Supervisor 2026-11-29 (destruction_loot ``target_closes``): the use on the awake sensed
