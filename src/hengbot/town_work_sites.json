@@ -18602,6 +18602,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "realm_spells.py:_command_tags": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "realm_spells.py:_identify_standing": {
     "classification": "data",
     "rows": [
@@ -18638,6 +18645,13 @@
     "delegation": "selected child; no independent success"
   },
   "realm_spells.py:book_item": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "realm_spells.py:book_letter": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"

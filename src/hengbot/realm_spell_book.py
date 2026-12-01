@@ -8,16 +8,17 @@ Owner 2026-11-26 (verbatim): 「盗賊は魔法を使える。無視する戦略
   the third and fourth since the supervisor 2026-11-27) is never shelved, sold or destroyed, so the
   carried one and one Home spare stay; the item_fate ``unused-book`` sale does not take them.
 * Study (``study_key``): when the screen shows 「学習」 (the board's ``can_study``: new_spells above
-  0, bot-json-output.cpp make_study_indicator_json), ``G`` + the book's slot + the spell's letter
-  of the first spell of ``realm_spells.LEARN_ORDER`` the shown list marks unknown, at or below the
-  character's level, in a carried book.  do_cmd_study (cmd-action/cmd-spell.cpp:716-870) asks
+  0, bot-json-output.cpp make_study_indicator_json), ``G`` + the book question's answer
+  (realm_spells.book_letter) + the spell's letter of the first spell of
+  ``realm_spells.LEARN_ORDER`` the shown list marks unknown, at or below the character's level,
+  in a carried book.  do_cmd_study (cmd-action/cmd-spell.cpp:716-870) asks
   「どの本から学びますか?」 then 「(呪文:a-h, '*'で一覧, ESCで中断) どの呪文を学びますか?」 and prints
   「<name>の呪文を学んだ。」; it takes the player's turn.  Asked on a safe filler only (in town, or
   exploring with no hostile in sight or sensed: policy ``_periodic_filler_is_safe`` and
   ``_periodic_threat_present``), so 「学べる時にすぐ学ぶ」 never takes a fight's board.
-* The list (``browse_key``): ``b`` + the book's slot shows it (do_cmd_browse, cmd-spell.cpp:587:
-  no game time) and the emitter writes it as a ``spell_list`` record, which cli hands to
-  realm_spells.observe_list.  A cast and a study show it too.  Read at the head of a decision
+* The list (``browse_key``): ``b`` + the book question's answer shows it (do_cmd_browse,
+  cmd-spell.cpp:587: no game time) and the emitter writes it as a ``spell_list`` record, which
+  cli hands to realm_spells.observe_list.  A cast and a study show it too.  Read at the head of a decision
   while a carried book's list is missing (``resume_read_key``: a restarted process, a new book;
   at most RESUME_READ_ATTEMPTS reads of a book, RESUME_RETRY_DECISIONS apart), and on a safe
   filler when the character's level differs from the list's (``periodic_key``).
@@ -84,9 +85,14 @@ def _commandable(policy, snapshot) -> bool:
             and not player.hallucinated)
 
 
-def browse_key(policy, snapshot, book: int, work_id: str) -> str:
-    """``b`` + the book's slot under ``BROWSE_REASON`` (realm_spells_input closes the list)."""
-    key = "b" + realm_spells.book_item(snapshot, book).slot
+def browse_key(policy, snapshot, book: int, work_id: str) -> str | None:
+    """``b`` + the book question's answer for ``book`` (realm_spells.book_letter: an ``@b`` tag
+    before the slot) under ``BROWSE_REASON`` (realm_spells_input closes the list); None when no
+    answer reaches the book."""
+    letter = realm_spells.book_letter(snapshot, book, "b")
+    if letter is None:
+        return None
+    key = "b" + letter
     policy.last_reason = BROWSE_REASON
     policy._offer_execution(
         key, producer="bookkeeping", work_id=work_id,
@@ -133,12 +139,16 @@ def study_choice(policy, snapshot) -> tuple[int, int] | None:
 
 
 def study_key(policy, snapshot) -> str | None:
-    """``G`` + book slot + spell letter of ``study_choice``."""
+    """``G`` + the book question's answer (realm_spells.book_letter) + spell letter of
+    ``study_choice``."""
     choice = study_choice(policy, snapshot)
     if choice is None:
         return None
     book, spell_id = choice
-    key = "G" + realm_spells.book_item(snapshot, book).slot + realm_spells.BY_ID[spell_id].letter
+    letter = realm_spells.book_letter(snapshot, book, "G")
+    if letter is None:
+        return None
+    key = "G" + letter + realm_spells.BY_ID[spell_id].letter
     policy.last_reason = STUDY_REASON
     policy._offer_execution(
         key, producer="bookkeeping", work_id="realm-spell-study",
@@ -170,9 +180,8 @@ def periodic_key(policy, snapshot, key):
     if studied is not None:
         return studied
     book = _stale_book(policy, snapshot)
-    if book is not None:
-        return browse_key(policy, snapshot, book, "periodic-realm-spells")
-    return key
+    browsed = None if book is None else browse_key(policy, snapshot, book, "periodic-realm-spells")
+    return key if browsed is None else browsed
 
 
 # do_cmd_study (cmd-spell.cpp:862-871): 「<name>の呪文を学んだ。」 / "You have learned the spell of <name>."

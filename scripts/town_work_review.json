@@ -25915,7 +25915,7 @@
       "bookkeeping"
     ],
     "context": "Possible town/store context: retained conservatively; no module exclusion.",
-    "evidence": "Owner 2026-11-26 「盗賊は魔法を使える。無視する戦略ならばそれも良いが、多少なり使うと大きく助けになる。」: G + book slot + spell letter (cmd-spell.cpp do_cmd_study) of the first unknown spell of realm_spells.LEARN_ORDER at or below the character level in a carried book, while the board shows 「学習」; asked only through periodic_key on a safe filler.",
+    "evidence": "Owner 2026-11-26 「盗賊は魔法を使える。無視する戦略ならばそれも良いが、多少なり使うと大きく助けになる。」: G + book answer (realm_spells.book_letter) + spell letter (cmd-spell.cpp do_cmd_study) of the first unknown spell of realm_spells.LEARN_ORDER at or below the character level in a carried book, while the board shows 「学習」; asked only through periodic_key on a safe filler.",
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
@@ -25986,13 +25986,35 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
   },
+  "realm_spells.py:book_letter": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "The character answering the m/G/b book question that selects a carried Sorcery book under the game's rule (get_tag's @<command> tag before the pack label, floor-item-getter.cpp:829-870); returns a letter or None, no command.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "realm_spells.py:_command_tags": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "The characters x of each @<command>x tag in an item inscription, in order (inventory-util.cpp get_tag's extract_suffix walk); returns a list, no command.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
   "realm_spells.py:cast_key": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
     ],
     "context": "Possible town/store context: retained conservatively; no module exclusion.",
-    "evidence": "The cast key m + book slot + spell letter (+ direction) of a spell (cmd-spell.cpp do_cmd_cast); composed for spell_key and policy._read_key, no offer of its own.",
+    "evidence": "The cast key m + book answer (book_letter: an @m tag before the slot) + spell letter (+ direction) of a spell (cmd-spell.cpp do_cmd_cast); composed for spell_key and policy._read_key, no offer of its own.",
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"

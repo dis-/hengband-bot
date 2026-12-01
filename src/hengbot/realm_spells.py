@@ -341,6 +341,57 @@ def book_item(snapshot, book: int) -> InventoryItem | None:
                 None)
 
 
+# The book question's answers (choose_item, inventory/floor-item-getter.cpp:829-870): a pressed
+# character first goes to get_tag (inventory/inventory-util.cpp:95-130), which walks the pack in
+# order over the items the question's tester admits (the caster's realm books: check_book_realm,
+# cmd-action/cmd-spell.cpp:562-575) and takes the first whose inscription holds ``@`` + the
+# command (command_cmd: ``m`` cast, ``G`` study, ``b`` browse) + that character; only when no
+# such tag exists is the character the pack label (label_to_inventory, inventory-util.cpp:219).
+# A tag wins over a label: n1-a life-546 (2026-12-01 16:00:10, 90F) carried [仙人の書] {@mb!k},
+# [紋様仙術] {@mc!k} and [力の魔道書] {@md!k} at a/b/c after [入門書] {@ma!k} burned (picktype.prf
+# inscribes each realm book by its number), so ``m`` + the slot ``c`` of [力の魔道書] selected
+# [紋様仙術] by its @mc and Clairvoyance's letter ``d`` cast Teleport to town (「この魔法は地上でしか
+# 使えない！」), 16 times.  The Sorcery caster the bot plays has one realm (class_roles
+# CASTER_PLAY_CLASSES: the Rogue), so the admitted items are the Sorcery books.
+PACK_LABELS = "abcdefghijklmnopqrstuvw"     # INVEN_PACK_SLOTS 23 (a .. w)
+
+
+def _command_tags(inscription: str, command: str) -> list[str]:
+    """The characters ``x`` of each ``@<command>x`` in ``inscription``, in order (get_tag's walk
+    of extract_suffix(…, '@'))."""
+    tags, at = [], inscription.find("@")
+    while at >= 0:
+        if len(inscription) > at + 2 and inscription[at + 1] == command:
+            tags.append(inscription[at + 2])
+        at = inscription.find("@", at + 1)
+    return tags
+
+
+def book_answered(snapshot, command: str, char: str) -> InventoryItem | None:
+    """The pack book the game takes for ``char`` at ``command``'s book question, else None."""
+    pack = sorted(snapshot.inventory, key=lambda item: item.slot)
+    books = [item for item in pack if item.tval == BOOK_TVAL and item.count > 0]
+    tagged = next((item for item in books if char in _command_tags(item.inscription or "", command)),
+                  None)
+    if tagged is not None:
+        return tagged
+    # get_item_okay: a label whose item the tester refuses is not taken (bell).
+    return next((item for item in books if item.slot == char), None)
+
+
+def book_letter(snapshot, book: int, command: str = "m") -> str | None:
+    """The character answering ``command``'s book question that selects the carried ``book``: its
+    slot when no other book's tag takes the slot, else one of its own ``@<command>`` tags, else
+    any pack label the game resolves to it; None when no character reaches it."""
+    item = book_item(snapshot, book)
+    if item is None:
+        return None
+    candidates = [item.slot, *_command_tags(item.inscription or "", command), *PACK_LABELS]
+    return next((char for char in candidates if char in PACK_LABELS
+                 and (answered := book_answered(snapshot, command, char)) is not None
+                 and answered.slot == item.slot), None)
+
+
 def cast_blocked(policy, snapshot) -> bool:
     """What refuses the cast command, or a state the bot does not cast in: blindness, no light on
     the own grid and confusion (do_cmd_cast, as policy._can_read_scrolls), paralysis, a shop."""
@@ -368,7 +419,7 @@ def escape_reserve(policy, snapshot) -> int:
     if anti_magic_watch.spells_blocked(policy, snapshot):
         return 0
     for spell_id in (TELEPORT, PHASE_DOOR):
-        if learned(policy, spell_id) and book_item(snapshot, BY_ID[spell_id].book) is not None:
+        if learned(policy, spell_id) and book_letter(snapshot, BY_ID[spell_id].book) is not None:
             return cost(policy, spell_id) or 0
     return 0
 
@@ -437,7 +488,7 @@ def order_reserve(policy, snapshot, spell_id: int) -> int:
     ahead = (UTILITY_ORDER[:UTILITY_ORDER.index(place)] if place in UTILITY_ORDER
              else UTILITY_ORDER)
     return sum(cost(policy, each) or 0 for each in ahead
-               if learned(policy, each) and book_item(snapshot, BY_ID[each].book) is not None
+               if learned(policy, each) and book_letter(snapshot, BY_ID[each].book) is not None
                and not landed_on_floor(policy, snapshot, each))
 
 
@@ -481,7 +532,7 @@ def known_reliable(policy, snapshot, spell_id: int, min_success: int, *,
         return False
     spell = BY_ID[spell_id]
     if (not learned(policy, spell_id) or cost(policy, spell_id) is None
-            or book_item(snapshot, spell.book) is None):
+            or book_letter(snapshot, spell.book) is None):
         return False
     rate = success(policy, snapshot, spell_id, stunned=stunned)
     return rate is not None and rate >= min_success
@@ -498,12 +549,16 @@ def castable(policy, snapshot, spell_id: int, min_success: int, *, escape: bool 
 
 
 def cast_key(snapshot, spell_id: int, direction: str = "") -> str:
-    """``m`` + the book's slot + the spell's letter (+ a direction, or ``@y,x`` for a cell the
-    target cursor walks to: me_powers ``Context.aim``): realm_spells_input answers each question
-    at its own prompt."""
+    """``m`` + the book question's answer for the spell's book (``book_letter``: the game resolves
+    an ``@m`` inscription tag before the pack label) + the spell's letter (+ a direction, or
+    ``@y,x`` for a cell the target cursor walks to: me_powers ``Context.aim``): realm_spells_input
+    answers each question at its own prompt.  Asked only for a spell ``known_reliable`` admits,
+    which requires the answer."""
     spell = BY_ID[spell_id]
-    book = book_item(snapshot, spell.book)
-    return "m" + book.slot + spell.letter + direction
+    letter = book_letter(snapshot, spell.book)
+    if letter is None:
+        raise ValueError(f"no book answer selects the book of spell {spell_id}")
+    return "m" + letter + spell.letter + direction
 
 
 # -- the escape read's stand-in -----------------------------------------------------------------
@@ -592,7 +647,7 @@ def recall_held(policy, snapshot) -> bool:
     mana = cost(policy, WORD_OF_RECALL)
     rate = success(policy, snapshot, WORD_OF_RECALL, stunned=False)
     return (learned(policy, WORD_OF_RECALL) and mana is not None
-            and book_item(snapshot, BY_ID[WORD_OF_RECALL].book) is not None
+            and book_letter(snapshot, BY_ID[WORD_OF_RECALL].book) is not None
             and rate is not None and rate >= RELIABLE_MIN_SUCCESS
             and snapshot.player.max_mp >= mana)
 
