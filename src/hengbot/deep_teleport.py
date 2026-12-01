@@ -290,14 +290,21 @@ def _walk_step(policy, snapshot, targets):
     2026-11-17 Q1 (「脅威のどれか1体が半径13以内なら使う」) the use itself answers there first
     (``usable(leaving=targets)``: any of them in the radius), so the walk is asked only when the
     use's other gates refuse it."""
-    from hengbot import destruction_use
+    from hengbot import deep_t1_verdict, destruction_use, threat_tiers  # import cycle
 
     if not destruction_use.approach_gates(policy, snapshot):
         return None
-    # The quest's target is never walked to (destruction_use ``walk_spared_race``, owner
-    # 2026-11-22 「近づかず」).
-    return destruction_use.walk_step(policy, snapshot, destruction_use.reach_subject(
-        policy, snapshot, targets, destruction_use.walk_spared_race(policy, snapshot)))
+    # The approach's subject committed for the floor visit (deep_t1_verdict ``approach_commit``,
+    # n1-b life-424 81F 2026-12-01): the same subject on every board.
+    committed = deep_t1_verdict.approach_commit(policy, snapshot)
+    subject = (threat_tiers._known_subject(policy, snapshot, committed[0], list(targets))
+               if committed is not None and committed[0] is not None else None)
+    if subject is None:
+        # The quest's target is never walked to (destruction_use ``walk_spared_race``, owner
+        # 2026-11-22 「近づかず」).
+        subject = destruction_use.reach_subject(
+            policy, snapshot, targets, destruction_use.walk_spared_race(policy, snapshot))
+    return destruction_use.walk_step(policy, snapshot, subject)
 
 
 def _walk_key(policy, snapshot, targets) -> str | None:

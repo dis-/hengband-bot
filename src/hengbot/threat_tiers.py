@@ -879,14 +879,61 @@ def approach_subject(policy, snapshot, targets):
     # ``_threat_in_reach``, owner 2026-11-17 Q1 「脅威のどれか1体が半径13以内なら使う」): a subject
     # with no known way is passed over for the next most dangerous one with a way, the same
     # reading on every board.
+    #
+    # n1-b life-424 (Angband 81F, 2026-12-01 08:13, loop-detected): the subject was chosen afresh on
+    # every board from the monsters the telepathy showed there: at (24,117) 眠りの主『ヒュプノス』
+    # (asleep, 19 off) was sensed and no way led to it, and the walk went '9' toward the
+    # remembered <コーン>の渇血悪魔; at (23,118) Hypnos was out of the telepathy, the demons were the
+    # subject, no way led to them, and the remembered approach stepped '1' back, 36 times.  The
+    # approach now commits to one subject for the floor visit (deep_t1_verdict
+    # ``approach_commit``: its key and the cell it was last walked to from), looked up by identity
+    # among the shown and the remembered T1s, until the floor no longer knows it.  When its walk
+    # has no step another subject may be taken, but never one whose walk steps back to the cell the
+    # committed walk came from (the turn back the 81F loop was made of); with none the approach has
+    # no step and the verdict leaves.
+    from hengbot import deep_t1_verdict  # import cycle
+
+    here = snapshot.player.position
+    committed = deep_t1_verdict.approach_commit(policy, snapshot)
+    back = None
+    if committed is not None:
+        key, origin = committed
+        current = None if key is None else _known_subject(policy, snapshot, key, leaving)
+        if current is not None and _walkable(policy, snapshot, current):
+            deep_t1_verdict.set_approach_commit(policy, snapshot, (key, here))
+            return current
+        # Lost its step (or none was left): the cell it came from stays barred until another
+        # subject is walked to (``(None, origin)``).
+        back = origin if current is not None or key is None else None
+        deep_t1_verdict.set_approach_commit(policy, snapshot, None if back is None else (None, back))
     candidates, first = list(leaving), None
     while (subject := destruction_use.reach_subject(policy, snapshot, candidates, target)) is not None:
-        if _walkable(policy, snapshot, subject):
+        if _walkable(policy, snapshot, subject) and (
+                back is None or destruction_use.walk_step(policy, snapshot, subject) != back):
+            deep_t1_verdict.set_approach_commit(policy, snapshot, ((subject.index, subject.race_id), here))
             return subject
         first = first or subject
         candidates = [monster for monster in candidates
                       if (monster.index, monster.race_id) != (subject.index, subject.race_id)]
     return first
+
+
+def _known_subject(policy, snapshot, key, leaving):
+    """The committed subject ``key`` as known now: among ``leaving`` (this board's), else the
+    approach's remembered targets, else the floor's deep T1 memory at its last cell; None when
+    the floor no longer knows it (destroyed, forgotten)."""
+    from hengbot import monster_memory  # import cycle
+
+    for monster in leaving:
+        if (monster.index, monster.race_id) == key:
+            return monster
+    memory = getattr(policy, APPROACH_MEMORY, None)
+    if memory is not None and memory[0] == snapshot.floor_key:
+        for monster in memory[2]:
+            if (monster.index, monster.race_id) == key:
+                return monster
+    entry = monster_memory.entries(policy, snapshot, monster_memory.DEEP_T1).get(key)
+    return None if entry is None else entry[0]
 
 
 def _walkable(policy, snapshot, subject) -> bool:

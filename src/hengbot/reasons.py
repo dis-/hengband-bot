@@ -771,6 +771,10 @@ _stationary(HOLD, _RULE_WAIT_RECALL, "town:wait-recall", "wilderness:wait-recall
 # deep_fall_guard waits for its own Recall in place on a floor whose trap door would land on 50F+
 # (owner 2026-11-22 「そもそも50Fに降りない方をしっかり作ること」), emitted only while player.recalling.
 _stationary(HOLD, _RULE_WAIT_RECALL + " (deep_fall_guard)", "deep-fall-guard:wait-recall")
+# deep_t1_verdict's leave waits for its Recall in place (``_recall_wait_key``, coordinator
+# 2026-12-01), emitted only while player.recalling: the countdown ends the hold.  n1-c life-227
+# (Angband 75F, 2026-12-01 08:30:22) stopped as loop-detected after 38 such waits on (17,94).
+_stationary(HOLD, _RULE_WAIT_RECALL + " (deep_t1_verdict's leave)", "deep-t1:recall-wait")
 # Waiting for Recall after a breeder disengage is bounded (FRUITLESS_DISENGAGE_LIMIT backstops it);
 # like the other *:wait-recall reasons it must not feed the guard, or the very escape armed by the
 # breeder-containment disengage re-trips it.

@@ -13,6 +13,10 @@ walks, the loot walks and the oscillation breaker.  Each mover must either ask t
 (call one of ``READERS``) or be listed in scripts/deep_t1_movers.json with the reason it is
 answered for (the ladder layer below deep_t1_verdict.key, the order of the rung above it ...).
 A new mover with neither fails; a listed function that is no mover any more fails (stale).
+And every function that waits on its cell (search_ban ``wait_key``, the search / hold / rest
+keys) under one of these reasons must wait under a reason the loop guard holds by design
+(reasons ``stationary``): a new waiting reason without its row fails (n1-c life-227 75F,
+2026-12-01 08:30:22, loop-detected after 38 ``deep-t1:recall-wait``).
 
     python scripts/deep_t1_mover_lint.py
 """
@@ -121,6 +125,54 @@ def movers() -> dict[str, bool]:
     return found
 
 
+# The keys that keep the character on its cell (search_ban ``wait_key``, the search / hold keys).
+WAIT_CALLS = frozenset({"wait_key"})
+WAIT_NAMES = frozenset({"SEARCH_KEY", "WAIT_KEY", "HOLD_KEY", "REST_KEY"})
+
+
+def _waiting(node) -> bool:
+    """``node`` is a waiting key: a call of ``wait_key`` or a search / hold / rest key name."""
+    if isinstance(node, ast.Call):
+        func = node.func
+        return (func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")) in WAIT_CALLS
+    return isinstance(node, ast.Name) and node.id in WAIT_NAMES
+
+
+def waiters() -> dict[str, set]:
+    """{module.py:function: the watched reasons it sets} of every function that keeps the
+    character on its cell (calls ``wait_key`` or returns a search / hold / rest key) under a
+    watched reason: each such reason must be a stationary-by-design reason of the loop guard
+    (reasons ``stationary``), or the guard stops the designed wait (n1-c life-227 75F,
+    2026-12-01 08:30: 38 ``deep-t1:recall-wait`` on one cell)."""
+    tables = _constants()
+    shared = {(module, name): value for module, own in tables.items() for name, value in own.items()}
+    found = {}
+    for path in sorted(SOURCE.glob("*.py")):
+        table = {**shared, **{("", name): value for name, value in tables[path.stem].items()}}
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for function in ast.walk(tree):
+            if not isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            # A reason set right before a ``return`` of a waiting key, in the same block.
+            reasons = set()
+            for block in (getattr(node, field, None) for node in ast.walk(function)
+                          for field in ("body", "orelse", "finalbody")):
+                if not isinstance(block, list):
+                    continue
+                for before, after in zip(block, block[1:]):
+                    if not (isinstance(after, ast.Return) and _waiting(after.value)):
+                        continue
+                    if isinstance(before, ast.Assign) and any(
+                            isinstance(target, ast.Attribute) and target.attr == "last_reason"
+                            for target in before.targets):
+                        value = _value(before.value, table)
+                        if value is not None and value.startswith(WATCHED_PREFIXES):
+                            reasons.add(value)
+            if reasons:
+                found[f"{path.name}:{function.name}"] = reasons
+    return found
+
+
 def main() -> int:
     listed = json.loads(LISTED.read_text(encoding="utf-8"))
     found = movers()
@@ -133,6 +185,13 @@ def main() -> int:
         problems.append(f"{site}: listed in deep_t1_movers.json but no longer a mover (stale)")
     for site in sorted(set(listed) & {site for site, reads in found.items() if reads}):
         problems.append(f"{site}: reads the verdict now; remove it from deep_t1_movers.json")
+    sys.path.insert(0, str(ROOT / "src"))
+    from hengbot import reasons  # noqa: E402 -- the loop guard's stationary table
+    for site, emitted in sorted(waiters().items()):
+        for reason in sorted(emitted):
+            if not reasons.stationary(reason):
+                problems.append(f"{site}: waits under {reason!r}, which the loop guard's stationary "
+                                "table (reasons.py _stationary) does not hold: register it with its bound")
     for problem in problems:
         print(problem)
     print(f"deep_t1_mover_lint: {len(found)} mover(s), "

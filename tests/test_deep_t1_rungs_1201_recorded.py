@@ -131,10 +131,11 @@ class DeepT1Rungs1201RecordedTest(unittest.TestCase):
             return found is None or found.kind not in (deep_t1_verdict.DESTROY, deep_t1_verdict.LEAVE)
         with mock.patch.object(deep_t1_verdict, "loot_first", verdict_only):
             decided = self.replay()
-        tail = [_family(decided[turn][1]) for turn in sorted(decided) if turn >= LOOP_START]
-        owning = [family for family in tail if family is not None]
-        self.assertGreaterEqual(sum(1 for a, b in zip(owning, owning[1:]) if a != b), 10)
-
+        # The fetch comes first on the use cells (the alternation's first half).  The one-step
+        # fetch past destruction_loot's bound that made the second half is closed on its own since
+        # 2026-12-01 (destruction_loot ``_hunt_key`` asks ``DECISIONS_MAX``, n1-b life-424 81F).
+        for turn in (FIRST_USE_CELL, 6800584):
+            self.assertIn(decided[turn][1], FETCHES, turn)
 
 if __name__ == "__main__":
     unittest.main()
