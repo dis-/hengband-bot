@@ -841,6 +841,7 @@ GOAL_TYPING: tuple[GoalTypingRow, ...] = (
         ("home:full-queue-surplus-withdraw", T, EFFECT),
         ("home:full-sale-other-store", T, EFFECT),
         ("home:full-deposit-deferred-no-legal-relief", T, EFFECT),
+        ("home:full-deposit-deferred-store-unreachable", T, EFFECT),
         ("home:full-destroy-", O, EFFECT),
         ("home:junk-sweep:", O, EFFECT),
         ("home:junk-sweep-withdraw", T, EFFECT),

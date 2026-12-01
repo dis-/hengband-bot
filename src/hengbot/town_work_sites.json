@@ -11798,6 +11798,13 @@
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "policy_home.py:HomeMixin._home_full_relief_close_key": {
+    "classification": "producer",
+    "rows": [
+      "home-relief"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "policy_home.py:HomeMixin._home_full_relief_file_take": {
     "classification": "producer",
     "rows": [

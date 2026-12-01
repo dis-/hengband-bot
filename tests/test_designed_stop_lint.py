@@ -106,6 +106,49 @@ class DesignedStopLintTest(unittest.TestCase):
         self.assertIn('writes the key again', later[0])
         self.assertEqual(lint.carry_seam_failures(lint.repository_sources()), [])
 
+    def test_a_route_with_no_step_never_stops_the_town(self):
+        """Route-none class check (n1-a life-546 2026-12-01 11:22:56): the full-Home relief named
+        town:blocked:home-full-surplus-store-unreachable when its walk had no step."""
+        planted = {'policy_home': '''
+class HomeMixin:
+    def _home_full_relief_route_key(self, snapshot, relief, sale):
+        step = self._shopping_approach_step(snapshot, sale[1], requester="home-visit")
+        if step is None and relief.sweep:
+            self._end_home_junk_sweep()
+            return None
+        if step is None:
+            self._town_blocked_reason = "home-full-surplus-store-unreachable"
+            return self._town_blocked_key(snapshot)
+        return self._shopping_approach_key(snapshot, step, "shop:travel")
+
+    def fall_through(self, snapshot):
+        step = self._shopping_approach_step(snapshot, 3)
+        if step is not None:
+            return self._shopping_approach_key(snapshot, step, "shop:travel")
+        self._town_blocked_reason = "temple-unreachable"
+        return self._town_blocked_key(snapshot)
+
+    def closes(self, snapshot):
+        if (step := self._shopping_approach_step(snapshot, 1)) is None:
+            return self._home_full_relief_close_key(snapshot, store_unreachable=True)
+        if snapshot.store is None:
+            self._town_blocked_reason = "not-on-the-route-branch"
+        return step
+'''}
+        failures, stale = lint.route_none_failures(planted, essential={})
+        named = sorted(failure.split(': ', 2)[1].split()[0] for failure in failures)
+        self.assertEqual(named, ['policy_home:HomeMixin._home_full_relief_route_key'] * 2
+                         + ['policy_home:HomeMixin.fall_through'] * 2, failures)
+        self.assertEqual(stale, [])
+        listed, stale = lint.route_none_failures(
+            planted, essential={'policy_home:HomeMixin.fall_through': 'why',
+                                'policy_home:HomeMixin.gone': 'why'})
+        self.assertEqual(len(listed), 2)
+        self.assertEqual(stale, ['policy_home:HomeMixin.gone'])
+
+    def test_the_repository_routes_close_their_work(self):
+        self.assertEqual(lint.route_none_failures(lint.repository_sources()), ([], []))
+
 
 if __name__ == '__main__':
     unittest.main()
