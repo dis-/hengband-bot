@@ -46,6 +46,33 @@ IDENTIFY_FIRST = 12
 RELIEF_PURPOSES = frozenset({"full-home-sale", "full-home-discard"})
 SHED_FATES = frozenset(SHED_ORDER)
 
+# --- the Home's one gate for the visit's equipment work (supervisor 2026-12-02) ------------------
+# While the visit's equipment transaction is open (``equipment_work_open``) no other owner takes
+# from, puts into or reorders the Home: the town entry of each of these rungs (policy
+# ``_town_producer_entry``) waits on ``holds_home``.  The catalogue shortage, filed outside a rung
+# (policy ``_queue_home_catalogue_shortages``), reads ``equipment_work_open`` at its call.
+HOME_GATED_RUNGS = frozenset({
+    "_home_full_relief_key",          # the cap tidy and the full-Home relief: takes and sales
+    "_home_disposal_processing_key",  # the Home's disposal: takes to sell or destroy
+    "home-full-identification",       # the full Home's identification: takes to identify
+    "_open_home_deposit_key",         # the open page's deposits (loot, weight)
+    "_town_space_deposit_key",        # the pack-space deposits
+})
+# The Home rungs that do not wait, and why (tests/test_home_equipment_gate.py reads both lists).
+HOME_GATE_EXEMPT = {
+    "home-atomic-withdraw": "the execution of a take its owner filed (a gated owner, or the swap)",
+    "home-atomic-deposit": "the execution of a deposit its owner filed (a gated owner, or the swap)",
+    "_home_rearm_key": "the lent hands' return of the target's weapon: equipment work itself",
+    "_defer_home_full_deposit": "a full Home's deferral of a deposit: moves nothing",
+    "_home_full_skip_key": "the relief's skip of a ware: clears its selection, moves nothing",
+    "_equipment_transaction_home_key": "the equipment transaction itself",
+    "_home_catalogue_work_key": "a read-only Home catalogue",
+    "_home_full_knowledge_key": "a read-only Home census",
+    "home-full-knowledge": "a read-only Home census",
+    "home-knowledge-after-exit": "a read-only Home census",
+    "home-errand-knowledge": "a read-only Home census",
+}
+
 
 def _state(policy: Any) -> dict:
     state = getattr(policy, STATE, None)
@@ -131,7 +158,7 @@ def shed_rank(policy: Any, snapshot: Any, item: Any) -> int:
     return SHED_ORDER.index(fate) if fate in SHED_ORDER else len(SHED_ORDER)
 
 
-def equipment_work_open(policy: Any) -> bool:
+def equipment_work_open(policy: Any, snapshot: Any = None) -> bool:
     """The visit's equipment work still owns the Home: the tidy waits for it.
 
     The equipment transaction is one plan over several sessions (deposits, then withdrawals and
@@ -142,16 +169,51 @@ def equipment_work_open(policy: Any) -> bool:
     and the 尊厳の宝冠 {r毒} deposited the 反射のドラゴン・シールド {r毒}; the withdrawals never
     came and the visit stopped on town:blocked:depth-gate:destination-79:missing-destruction,
     resist_pois.  Open work: a session in flight, or the visit's target holds a transaction not yet
-    applied and the visit has not closed it (``_equipment_transaction_visit_closure``)."""
+    applied and the visit has not closed it (``_equipment_transaction_visit_closure``).
+
+    With ``snapshot``: also while a digger holds the main hand and the target's weapon is carried
+    (slot_lending ``return_item``): its return comes first and the target is read after it.
+    n1-a life-546 2026-12-02 03:01 (build bot-34ac38f76): the arrival's tidy began with the
+    digger in hand, before the target held its swap, and its take was still filed while the swap
+    ran."""
     if policy._equipment_transaction_session is not None:
         return True
-    from hengbot import equipment_target
+    from hengbot import equipment_target, slot_lending
     preparation = equipment_target.loadout_target(policy)
     transaction = getattr(preparation, "transaction", None)
     closure = getattr(policy, "_equipment_transaction_visit_closure", None)
-    return bool(transaction is not None and getattr(transaction, "actions", ())
-                and not policy._optimization_already_applied(preparation)
-                and not (closure is not None and closure.get("epoch") == policy._town_visit_epoch))
+    if closure is not None and closure.get("epoch") == policy._town_visit_epoch:
+        return False
+    if (transaction is not None and getattr(transaction, "actions", ())
+            and not policy._optimization_already_applied(preparation)):
+        return True
+    if snapshot is None or not getattr(snapshot, "in_town", False):
+        return False
+    hand = next((item for item in snapshot.equipment if item.slot == slot_lending.MAIN_HAND), None)
+    return bool(hand is not None and hand.is_digging_tool
+                and slot_lending.return_item(policy, snapshot, slot_lending.MAIN_HAND) is not None)
+
+
+def holds_home(policy: Any, rung_name: str, board: Any = None) -> bool:
+    """The town entry of ``rung_name`` waits for the visit's equipment work (the gate).
+
+    The cap tidy waits while the visit's equipment work is open (``equipment_work_open``; one that
+    has taken nothing yields, ``yield_to_equipment``); the Home's other owners wait while a swap
+    is in flight (a session installed), so a visit whose swap is only planned keeps its recorded
+    order (n1-a life-546 2026-11-30's closed-transaction guard).  A full-Home relief that is not
+    the cap tidy passes: it frees the entry a blocked deposit -- the swap's own too -- waits for."""
+    if rung_name not in HOME_GATED_RUNGS:
+        return False
+    if rung_name == "_home_full_relief_key":
+        relief = relief_of(policy)
+        if relief is not None and not relief.cap:
+            return False
+        if not equipment_work_open(policy):
+            return False
+        if relief is not None and not relief.carried and not relief.withdrawn:
+            yield_to_equipment(policy)
+        return True
+    return policy._equipment_transaction_session is not None
 
 
 def begin(policy: Any, snapshot: Any) -> bool:
@@ -167,7 +229,7 @@ def begin(policy: Any, snapshot: Any) -> bool:
             or policy._home_errand.active
             or policy._home_pending_item is not None
             or policy._home_pending_batch
-            or equipment_work_open(policy)
+            or equipment_work_open(policy, snapshot)
             or policy._physical_hostiles(snapshot)
             or policy._inventory_overweight(snapshot)
             or not town_pack_budget.permits(snapshot, 1, reserve_used=MIN_TERMINAL_FREE_PACK_SLOTS)
@@ -242,6 +304,10 @@ def yield_to_equipment(policy: Any) -> None:
     request = policy._home_errand.request
     if (policy._home_errand.active and request is not None
             and request.purpose in RELIEF_PURPOSES):
+        # Nothing was taken: the filed take is withdrawn (``finish`` only settles a done take;
+        # n1-a life-546 2026-12-02 03:01 the yielded tidy's take stayed filed and its step-off
+        # home:atomic-withdraw-target-unobserved ran inside the swap).
+        policy._home_errand.cancel_unposted()
         policy._home_errand.finish()
 
 
@@ -288,7 +354,7 @@ def census_wanted(policy: Any, snapshot: Any) -> bool:
                 and not policy._home_errand.active
                 and policy._home_pending_item is None
                 and not policy._home_pending_batch
-                and not equipment_work_open(policy)
+                and not equipment_work_open(policy, snapshot)
                 and getattr(policy, "_home_full_retry_deposits", None) is None
                 and policy._find_home_deposit(snapshot) is None)
 

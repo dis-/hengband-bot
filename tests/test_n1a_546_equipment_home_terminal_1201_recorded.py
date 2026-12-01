@@ -34,6 +34,9 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from unittest import mock
+
+from hengbot import equipment_transaction_planner
 from hengbot.policy import staged_prompt_chain_matches
 from hengbot.policy_constants import (
     HOME_ROUTE_REPEAT_CLOSURE, POLICY_FINAL_STOP_PREFIXES, POLICY_FINAL_STOP_REASONS,
@@ -80,8 +83,13 @@ class EquipmentHomeTerminal546Test(unittest.TestCase):
         cls.rows = []
         cls.again = []
         # DECLARED CONSTRUCTED: replayed under the Home rules it was recorded with (the 2026-12-01
-        # head-room fix changes this full-Home visit, tests/support/home_headroom_1201.py).
-        with TemporaryDirectory() as scratch, before_head_room():
+        # head-room fix changes this full-Home visit, tests/support/home_headroom_1201.py), and
+        # the swap orders it was recorded with (the 2026-12-02 order of the depth pieces,
+        # equipment_transaction_planner ``_protected``: from step 100 the departure's 80F lacks
+        # resist_shard, the ドラゴン・ブーツ give it, and the swap withdraws them before the boots
+        # come off, so the plans before and after differ and the repeat is counted from step 101 on).
+        with TemporaryDirectory() as scratch, before_head_room(), mock.patch.object(
+                equipment_transaction_planner, "_protected", return_value=False):
             driver = cli_driver(Path(scratch))
             policy, _journal, steps = load(FIXTURE, Path(scratch), driver=driver)
             cls.recorded = [recorded for recorded, _supply in steps]

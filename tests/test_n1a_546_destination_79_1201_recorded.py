@@ -73,10 +73,17 @@ class Destination79Test(unittest.TestCase):
         self.assertEqual(self.recorded[SHIELD_STEP]["key"], "dr")
         self.assertEqual(self.recorded[STOP_STEP]["reason"], STOP)
 
-    def test_the_arrival_replays_as_recorded(self):
-        for index, recorded, _board, key, reason, _open, _relief in self.rows[:TAKE_STEP]:
+    def test_the_arrival_returns_the_weapon_before_any_tidy(self):
+        # 2026-12-02 (equip-atomic-1201, home_cap ``equipment_work_open`` with the board): the
+        # tidy does not begin while the digger holds the hand the target's weapon returns to;
+        # the arrival re-arms first (the recording walked to the Home and began the tidy).
+        _index, recorded, _board, key, reason, _open, relief = self.rows[0]
+        self.assertEqual((recorded["key"], recorded["reason"]), ("4", "shop:approach"))
+        self.assertEqual((key, reason), ("wsn", "breakout:restore-combat-weapon"))
+        self.assertIsNone(relief)
+        for index, _recorded, _board, _key, reason, _open, relief in self.rows[:TAKE_STEP]:
             with self.subTest(step=index):
-                self.assertEqual((key, reason), (recorded["key"], recorded["reason"]))
+                self.assertFalse(reason.startswith("home:cap-tidy"), reason)
         board = self.rows[0][2]
         self.assertEqual({item.slot: item.name.split(" ")[0] for item in board.equipment}["main_hand"],
                          "穴掘りのドワーフのつるはし")
