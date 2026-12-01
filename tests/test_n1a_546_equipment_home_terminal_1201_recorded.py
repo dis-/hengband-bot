@@ -39,6 +39,7 @@ from hengbot.policy_constants import (
     HOME_ROUTE_REPEAT_CLOSURE, POLICY_FINAL_STOP_PREFIXES, POLICY_FINAL_STOP_REASONS,
 )
 from replay_town_arrival import cli_driver
+from support.home_headroom_1201 import before_head_room
 from support.town_arrival_fixture import load
 
 FIXTURE = Path(__file__).with_name("fixtures") / "n1a-546-equipment-home-terminal-1201"
@@ -78,7 +79,9 @@ class EquipmentHomeTerminal546Test(unittest.TestCase):
     def setUpClass(cls):
         cls.rows = []
         cls.again = []
-        with TemporaryDirectory() as scratch:
+        # DECLARED CONSTRUCTED: replayed under the Home rules it was recorded with (the 2026-12-01
+        # head-room fix changes this full-Home visit, tests/support/home_headroom_1201.py).
+        with TemporaryDirectory() as scratch, before_head_room():
             driver = cli_driver(Path(scratch))
             policy, _journal, steps = load(FIXTURE, Path(scratch), driver=driver)
             cls.recorded = [recorded for recorded, _supply in steps]

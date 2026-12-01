@@ -23,7 +23,7 @@ from hengbot.baseitem_knowledge import item_base_cost
 from hengbot.class_roles import refused_by_anti_magic
 from hengbot.equipment_rules import ANTI_MAGIC_SEARCH_BANNED_FLAGS, TR_NO_AC
 from hengbot.item_reservation import decision_memo, item_available
-from hengbot.model import SV_STAFF_IDENTIFY, TVAL_ROD, TVAL_STAFF, TVAL_WAND
+from hengbot.model import SV_STAFF_IDENTIFY, TVAL_CHEST, TVAL_ROD, TVAL_STAFF, TVAL_WAND
 from hengbot.store_sale import known_sale_value
 
 KEEP, ROOM, ANY = "keep", "room", "any"
@@ -85,6 +85,9 @@ def gear_tier(policy: Any, snapshot: Any, item: Any, ranks: dict | None = None) 
         # Owner 2026-11-20: the named artifacts go once 50F is reached (sellable_artifacts).
         from hengbot import sellable_artifacts
         return ANY if sellable_artifacts.listed(policy, snapshot, item) else KEEP
+    if sensed_plain(item):
+        # Plain by its sensing (``sensed_plain``): no identification changes its worth.
+        return ANY
     if not item.known or SLOT_BY_TVAL.get(item.tval) is None:
         return KEEP
     from hengbot import bm_destruction_fund
@@ -148,7 +151,8 @@ def held(policy: Any, snapshot: Any, item: Any, owner: str, sink: str, *, known:
         or not item_available(policy, snapshot, item, owner, sink)
         or item.is_bounty
         or policy._home_disposal.decision(policy._item_signature(item)) == "keep"
-        or (known and (not item.known or policy._disposal_protected_by_identification(item))))
+        or (known and ((not item.known and not sensed_plain(item))
+                       or policy._disposal_protected_by_identification(item))))
 
 
 def empty_identify_staff(item: Any) -> bool:
@@ -754,6 +758,37 @@ def _protected(policy: Any, snapshot: Any, item: Any, probe: Any) -> bool:
                 or policy._home_disposal.decision(policy._item_signature(item)) == "keep")
 
 
+def sensed_plain(item: Any) -> bool:
+    """Unidentified equipment the sensing called ``average``: plain (``settled_at_home``)."""
+    return bool(item.is_equipment and not item.known and not item.is_ammo
+                and not item.is_artifact and item.tval not in (TVAL_AMULET, TVAL_RING)
+                and getattr(item, "pseudo_feeling", "") == "average")
+
+
+def settled_at_home(policy: Any, snapshot: Any, item: Any, probe: Any) -> str | None:
+    """A Home stack whose fate needs no identification: ``SELL`` with a price, else ``DESTROY``.
+
+    * A chest (object/tval-types.h ItemKindType::CHEST): nothing at Home opens it (the chest
+      pass works chests on the dungeon floor, owner 2026-11-26: opened only when its trap was
+      found and disarmed) and a chest never stacks (item-entity.cpp is_similar_part 1024-1027),
+      so each one held an entry for good.  n1-a life-546 2026-12-01 17:37: 4 of the Home's 239
+      entries (小さな鋼鉄の箱(警報装置), 大きな鉄の箱(マルチ・トラップ), two 大きな鉄の箱(施錠)).
+    * Equipment (not jewelry, not ammunition) sensed ``average`` and never identified: the
+      sensing proves it plain -- no artifact, no ego, no curse, no plus to hit, damage or armour
+      (perception/simple-perception.cpp:470-509 pseudo_value_check_heavy; the light sensing never
+      says average, :517-545; only the BAD_LUCK mutation's 1-in-13 swap of a first sensing can turn
+      a cursed or good piece into average, :88-120) -- so identification would not change its fate.  Rings and amulets always sense
+      ``average`` (:494-496) and keep waiting.  n1-a life-546: 8 entries ({並}).
+    Owner 2026-11-22 「売値が付けば売る・壊すのは売れない品だけ」.  A piece something needs
+    (``_protected``: a Q34-tagged piece, an artifact, ...) stays.
+    """
+    if (not (item.tval == TVAL_CHEST or sensed_plain(item)) or item.is_artifact
+            or _protected(policy, snapshot, item, probe)):
+        return None
+    from hengbot.store_sale import has_positive_sale_value
+    return SELL if has_positive_sale_value(item, item_base_cost(item, policy._baseitem_costs)) else DESTROY
+
+
 def fate(policy: Any, snapshot: Any, item: Any, where: str) -> str:
     """The item's one fate (``FATES``); ``where`` is ``WORN``, ``PACK`` or ``SHELF``.
 
@@ -776,6 +811,10 @@ def fate(policy: Any, snapshot: Any, item: Any, where: str) -> str:
     probe = replace(item, slot=HOME_STOCK_SLOT) if where == SHELF else item
     if where == PACK and policy._retention_reservation(snapshot, item) > 0:
         return CARRY
+    if where == SHELF:
+        settled = settled_at_home(policy, snapshot, item, probe)
+        if settled is not None:
+            return settled
     if (not item.known or not getattr(item, "aware", True)
             or policy._disposal_protected_by_identification(item)):
         return IDENTIFY

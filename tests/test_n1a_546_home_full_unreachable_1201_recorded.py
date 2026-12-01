@@ -33,6 +33,7 @@ from tempfile import TemporaryDirectory
 from hengbot.model import STORE_ARMOURY, STORE_HOME
 from hengbot.policy import staged_prompt_chain_matches
 from replay_town_arrival import cli_driver
+from support.home_headroom_1201 import before_head_room
 from support.town_arrival_fixture import load
 
 FIXTURE = Path(__file__).with_name("fixtures") / "n1a-546-home-full-unreachable-1201"
@@ -60,7 +61,9 @@ class HomeFullUnreachable546Test(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.rows = []
-        with TemporaryDirectory() as scratch:
+        # DECLARED CONSTRUCTED: replayed under the Home rules it was recorded with (the 2026-12-01
+        # head-room fix changes this full-Home visit, tests/support/home_headroom_1201.py).
+        with TemporaryDirectory() as scratch, before_head_room():
             driver = cli_driver(Path(scratch))
             policy, _journal, steps = load(FIXTURE, Path(scratch), driver=driver)
             cls.recorded = [recorded for recorded, _supply in steps]

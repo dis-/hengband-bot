@@ -16,8 +16,9 @@ the fate keeps stays, and a Home of only kept stock stays over the cap without a
 is the full-Home relief (policy_home ``_home_full_relief_key``) with ``cap`` set: it takes no
 deposits, frees ``remaining`` stacks (the count over the cap), and takes its wares in batches:
 each observed take outside the Home is put on ``carried`` and the next ware is taken while the
-pack keeps its reserve (``batch_grows``), then the batch is sold store by store (``drain``)
-before the next take.  The tidy ends (``end``) when the Home is at the cap and the batch is
+pack keeps its reserve (``batch_grows``; a pack at its reserve floor takes a batch of one, carried
+to the next store, 2026-12-01), then the batch is sold store by store (``drain``) before the next
+take.  The tidy ends (``end``) when the Home is at the cap and the batch is
 sold, when nothing more is to shed, or when its store cannot be reached; it does not begin
 again in the same town visit (``STATE``).  A Home seen over the cap on an earlier visit asks
 for one census per visit (``census_wanted``) so the tidy can begin.
@@ -31,6 +32,7 @@ from hengbot.home_full_relief import SALE_DESTROY_FIELDS, HomeFullRelief, relief
 from hengbot.home_ledger import HOME_DEPOSIT_ROOM, HOME_KEEP_CAP, SHED_ORDER
 from hengbot.item_identity import same_memory
 from hengbot.model import STORE_HOME
+from hengbot.policy_constants import MIN_TERMINAL_FREE_PACK_SLOTS
 
 # powerup_home's Home (store.cpp store_get_stock_capacity, STORE_INVEN_MAX * 10).
 HOME_CAPACITY = HOME_KEEP_CAP + HOME_DEPOSIT_ROOM
@@ -60,10 +62,8 @@ def stock_count(policy: Any, snapshot: Any) -> int | None:
         return store.stock_num
     if policy._home_knowledge_current:
         return len(policy._home_knowledge_items)
-    fact = getattr(policy, "_home_capacity_observation", None)
-    if fact and fact[2] == policy._effective_town_id(snapshot):
-        return fact[0]
-    return None
+    fact = policy._home_capacity_fact()
+    return None if fact is None else fact[0]
 
 
 def at_cap(policy: Any, snapshot: Any) -> bool:
@@ -76,9 +76,52 @@ def at_cap(policy: Any, snapshot: Any) -> bool:
     return count is not None and HOME_KEEP_CAP <= count < HOME_CAPACITY
 
 
+def deposit_needs_entry(policy: Any, snapshot: Any, item: Any, quantity: int | None = None) -> bool:
+    """Whether depositing ``quantity`` of ``item`` takes a new Home entry (the one answer).
+
+    The game asks for a stack to join before it asks for a free entry: store_check_num
+    (store/store.cpp:111-149) answers -1 (combine) whenever a Home stack ``is_similar`` (the same
+    rules as the pack, item-entity.cpp:1003-1008 and is_similar_part 1015-1156: total <= 99), and
+    only then reads the free space; home_carry (store/home.cpp:31-76) absorbs into that stack.  So
+    a deposit that joins a stack is accepted by a full Home.  The answer reads the current Home
+    census with the pack's similarity estimate (town_pack_budget ``incoming_slots``); without a
+    current census every deposit needs an entry (the conservative answer).  Before 2026-12-01 the
+    full-Home relief began on any deposit into a full Home (policy_home ``_home_full_relief_begins``
+    read only ``_home_is_full``), so a few potions that would have joined a Home pile freed a slot.
+    """
+    if not policy._home_knowledge_current:
+        return True
+    count = getattr(item, "count", 1) if quantity is None else quantity
+    return town_pack_budget.incoming_slots(
+        snapshot, item, count, stacks=tuple(policy._home_knowledge_items)) > 0
+
+
 def sheds(policy: Any, snapshot: Any, item: Any) -> bool:
     """A Home stack the cap tidy moves out (its fate is destroy, sell or room-sale)."""
     return item_fate.fate(policy, snapshot, item, item_fate.SHELF) in SHED_FATES
+
+
+def shed_count(policy: Any, snapshot: Any) -> int:
+    """The current Home census's stacks the cap tidy may move out (``sheds``); 0 without one."""
+    if not policy._home_knowledge_current:
+        return 0
+    return sum(1 for item in policy._home_knowledge_items if sheds(policy, snapshot, item))
+
+
+def begin_for_full_home(policy: Any, snapshot: Any, needed: int) -> bool:
+    """A full Home's deposits need ``needed`` new entries: tidy to the cap first, not one by one.
+
+    The full-Home relief frees one entry per blocked deposit (``remaining`` = the deposits), so
+    a Home held at its last entries pays a relief on almost every visit: n1-a life-546
+    2026-12-01 13:19-17:37, 39 town visits with the Home at 237-240 of 240, a relief in 16 of
+    them, deposits of 0-8 operations a visit, and three stops at the Home (11:22, 14:33,
+    17:37).  When the Home's own fates already release at least the entries the deposits
+    need (``shed_count``), the cap tidy runs instead: it sheds by the fates' order down to the
+    cap (``HOME_KEEP_CAP``, owner 2026-11-19 「200件（空き40）」, 「一気に片づける」), which is
+    the head-room of about five visits' deposits, and the deposits go in afterwards on the
+    Home's free entries.  Else the relief answers as before.  True when the tidy began.
+    """
+    return needed > 0 and shed_count(policy, snapshot) >= needed and begin(policy, snapshot)
 
 
 def shed_rank(policy: Any, snapshot: Any, item: Any) -> int:
@@ -104,7 +147,7 @@ def begin(policy: Any, snapshot: Any) -> bool:
             or policy._equipment_transaction_session is not None
             or policy._physical_hostiles(snapshot)
             or policy._inventory_overweight(snapshot)
-            or item_fate.home_take_blocked(snapshot)
+            or not town_pack_budget.permits(snapshot, 1, reserve_used=MIN_TERMINAL_FREE_PACK_SLOTS)
             or policy._town_store_blocked_under_applicable_bound(STORE_HOME)):
         return False
     policy._home_full_relief = HomeFullRelief(
@@ -113,9 +156,15 @@ def begin(policy: Any, snapshot: Any) -> bool:
 
 
 def batch_grows(policy: Any, snapshot: Any, relief: Any) -> bool:
-    """Another ware may be taken before the batch is sold."""
-    return bool(relief.remaining > 0 and not item_fate.home_take_blocked(snapshot)
-                and not policy._inventory_overweight(snapshot))
+    """Another ware may be taken before the batch is sold.
+
+    A pack at the reserve floor still takes a batch of one: the ware leaves at the next store
+    (the round trip, town_pack_budget.round_trip_fits), so it needs a free slot, not the reserve.
+    """
+    room = (not item_fate.home_take_blocked(snapshot)
+            or (not relief.carried
+                and town_pack_budget.permits(snapshot, 1, reserve_used=MIN_TERMINAL_FREE_PACK_SLOTS)))
+    return bool(relief.remaining > 0 and room and not policy._inventory_overweight(snapshot))
 
 
 def take_done(policy: Any, relief: Any, signature: Any, store_type: int) -> None:

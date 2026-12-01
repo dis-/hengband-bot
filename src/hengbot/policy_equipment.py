@@ -1,7 +1,7 @@
 from __future__ import annotations
 from hengbot.class_roles import plays_as_warrior
 from hengbot.home_full_relief import relief_of
-from hengbot import ability_sources, deep_climb, equipment_target
+from hengbot import ability_sources, deep_climb, equipment_target, home_cap
 from hengbot import angband_finale, anti_magic_watch, finale_prep, realm_spells
 from hengbot import approach_answer, depth_gap_gear, destination_band_floor, home_pass_charge, home_take_admission, item_need, launcher_upgrade, spare_gear
 from hengbot import equipment_rules, equipment_visit_journal, haste_sustain
@@ -3006,13 +3006,24 @@ class EquipmentMixin:
     def _equipment_home_deposit_unavailable(
         self, snapshot, plan, *, block_home_route: bool = False,
     ) -> bool:
-        """Re-fire from an observed full page when the next Home move is put."""
+        """Re-fire from an observed full page when the next Home move is put.
+
+        Asked before the session takes anything off (the planning gate and the first deposit's
+        page): a deposit into a full Home is refused unless it joins a Home stack
+        (home_cap.deposit_needs_entry, the one answer); a plan whose first Home move is a
+        withdrawal frees an entry before its deposit and is not refused here.
+        """
         if self._home_is_full(snapshot):
             actions = getattr(plan, "actions", ())
             next_home = next((a for a in actions if a.phase != PHASE_EQUIP), None)
             if next_home is not None and next_home.kind == "deposit":
-                self._mark_equipment_home_full_unavailable(
-                    snapshot, block_home_route=block_home_route)
+                piece = next((
+                    item for item in (*snapshot.equipment, *snapshot.inventory)
+                    if item.is_equipment and equipment_identity(item) == next_home.item_identity
+                ), None)
+                if piece is None or home_cap.deposit_needs_entry(self, snapshot, piece):
+                    self._mark_equipment_home_full_unavailable(
+                        snapshot, block_home_route=block_home_route)
         return self._equipment_home_full_refused_this_visit()
 
     def _clear_equipment_home_deposit_tombstone(self) -> None:
