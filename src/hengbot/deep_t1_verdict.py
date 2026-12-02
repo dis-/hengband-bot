@@ -25,6 +25,18 @@ which T1s can act, their casts within the spell range, summed against the HP), o
     (``key``), and no item is fetched first (destruction_use ``loot_then_use`` asks
     ``loot_first``).  Owner 2026-11-17 (no awake and no detection-range filter on what
     *Destruction* removes) stands: the use's ``leaving`` is every acting T1.
+(b') ``PENDING`` (supervisor 2026-12-03): the means are held and no such use or walk exists yet,
+    but no T1 that can act threatens the player now (``threatens_now``: none whose casts of one
+    player turn reach the HP, none with casts within its spell range and one player turn of its
+    moves, none that may be beside the player before the player's next action).  The rungs below
+    answer as before 2026-12-01 (owner 2026-11-10 「積極的に*破壊*で消しにいく」, supervisor
+    2026-11-22 approach-pending: the sensed approach walks toward the T1 or the explore maps toward
+    it, every walk kept off the zone); no item is fetched first (``loot_first``), and the verdict
+    is asked again on every board, so a T1 come close or within reach turns it to ``LEAVE`` or
+    ``DESTROY``.  n1-c life-228 (Angband 80-90F, 2026-12-03 03:06-06:25): 154 of 266 floor visits
+    ended under ``LEAVE`` within their first 3-5 decisions, its awake T1s mostly 25-55 cells off
+    with no cast reaching the HP (アンバーの強者『ジェラード』 0 at 35, 金色の怪人『ワッハマン』 0 at 25,
+    『シアエガ』 412 at 55 against HP 1023-1028).
 (c) ``LEAVE``: a T1 can act and no such use or walk exists: the floor is left by the deep ladder
     (deep_teleport ``stuck_key``, owner 2026-11-15 「岩石溶解で掘る・だめなら帰還」: the walk to a known
     staircase -- before any frontier since 2026-12-01, taken on arrival (``_down_stairs_key``
@@ -46,14 +58,18 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from hengbot import angband_finale, deep_teleport, destruction_use, search_ban, t1_spell_range, threat_tiers
+from hengbot.action_count import ENERGY_NEED_MEAN
 from hengbot.item_reservation import decision_memo
+from hengbot.model import game_distance
 from hengbot.policy_constants import DOWN_STAIRS_KEY
+from hengbot.threat_projection import adjusted_speed
 
 INSTANT_DEATH = "instant-death"
 DESTROY = "destroy"
 LEAVE = "leave"
+PENDING = "approach-pending"
 CARRY_ON = "carry-on"
-KINDS = (INSTANT_DEATH, DESTROY, LEAVE, CARRY_ON)
+KINDS = (INSTANT_DEATH, DESTROY, LEAVE, PENDING, CARRY_ON)
 PREFIX = "deep-t1:"
 WAIT_REASON = PREFIX + "recall-wait"
 WAIT_WALK_REASON = PREFIX + "recall-wait-walk"
@@ -122,9 +138,62 @@ def _verdict(policy, snapshot) -> Verdict | None:
             return _committed(policy, snapshot, Verdict(DESTROY, PREFIX + "destroy-in-reach", acting, targets))
         if deep_teleport._walk_step(policy, snapshot, list(targets)) is not None:
             return _committed(policy, snapshot, Verdict(DESTROY, PREFIX + "destroy-walk", acting, targets))
+        if not any(threatens_now(policy, snapshot, monster) for monster in acting):
+            return _committed(policy, snapshot, Verdict(PENDING, PREFIX + PENDING, acting, targets))
     return _committed(policy, snapshot, Verdict(LEAVE, PREFIX + (
         "leave-no-means" if not targets or not destruction_use.approach_gates(policy, snapshot)
         else "leave-no-safe-approach"), acting, targets))
+
+
+def threatens_now(policy, snapshot, monster) -> bool:
+    """``monster``, a T1 that can act, threatens the player before a walk could answer it
+    (``PENDING``): its casts of one player turn reach the HP (t1_spell_range ``cast_sum``, the
+    zone's own reading: n1-c life-226's wyrm, 544 x 2 = 1088 against HP 843), or it has any spell
+    and stands within the spell range (``SPELL_RANGE`` 18, angband-system.cpp:45-48) plus its moves
+    of one player turn (n1-b life-423: せっかくだから『コンバット越前』 16 off, rockets 250 x 2 against
+    HP 757, each turn of a walk under them; a spell without damage counts too: a summons, a
+    teleport-to, a time stop or a mana drain is cast from inside that range), or it may stand
+    beside the player before the player's next action (its moves of one player turn).  Beyond the
+    range a monster casts nothing at the player (mspell-attack.cpp:320) unless the player struck it
+    from afar, and then only its indirect spells (mspell-lite.cpp:183-186,
+    RF_ABILITY_INDIRECT_MASK: summons, shriek, haste, heal, blink, time stop, teleport self); the
+    player's bolts and shots stop at the same 18 cells.  The distance is the least it can be now: a
+    remembered one (``DEEP_T1``) may have come one cell nearer for every action it took since it
+    was last shown (``_nearest_distance``)."""
+    actions = policy._monster_actions(adjusted_speed(monster), snapshot.player.speed, 1)
+    casts = t1_spell_range.cast_sum(policy, snapshot, monster)
+    if casts >= snapshot.player.hp:
+        return True
+    nearest = _nearest_distance(policy, snapshot, monster)
+    if _has_spells(policy, monster) and nearest <= t1_spell_range.SPELL_RANGE + actions:
+        return True
+    return nearest <= actions + 1
+
+
+def _has_spells(policy, monster) -> bool:
+    """``monster``'s race has any spell known (``threatens_now``; unknown counts as having one)."""
+    knowledge = policy._monrace_knowledge.get(monster.race_id)
+    return knowledge is None or bool(knowledge.abilities)
+
+
+def _nearest_distance(policy, snapshot, monster) -> int:
+    """The least game distance ``monster`` can be from the player now (``threatens_now``): shown,
+    its distance; remembered, its last shown cell's distance less one cell for each of its actions
+    since (the game gives it speed_to_energy a game turn and an action costs ENERGY_NEED()
+    ``randnor(100, 25)``, monster-processor.cpp:675-681, core/speed-table.h:6: over the game turns
+    since, the mean need, rounded up, and one action more)."""
+    from hengbot import monster_memory  # import cycle
+    distance = game_distance(monster.position, snapshot.player.position)
+    if (monster.index, monster.race_id) in {(shown.index, shown.race_id) for shown in
+                                            monster_memory.shown_by_index(snapshot).values()}:
+        return distance
+    entry = monster_memory.entries(policy, snapshot, t1_spell_range.DEEP_T1).get(
+        (monster.index, monster.race_id))
+    if entry is None:
+        return 0
+    elapsed = max(0, snapshot.turn - entry[1])
+    moved = -(-elapsed * policy._speed_energy(adjusted_speed(monster)) // ENERGY_NEED_MEAN) + 1
+    return max(0, distance - moved)
 
 
 def _facts(policy, snapshot) -> frozenset:
@@ -258,14 +327,14 @@ def set_approach_commit(policy, snapshot, subject) -> None:
 def loot_first(policy, snapshot) -> bool:
     """Whether any fetch or loot walk may come before the use or the walk to it (destruction_use
     ``loot_then_use``, destruction_loot ``continue_fetch``, threat_tiers' loot walk first): not
-    while a T1 that can act is known (``DESTROY`` or ``LEAVE``), nor while an approach to a
+    while a T1 that can act is known (``DESTROY``, ``PENDING`` or ``LEAVE``), nor while an approach to a
     *Destruction* is committed on the floor visit (threat_tiers ``approach_committed``: the
     order (b) before any loot, and (d) loot only with no approach under way; coordinator
     2026-12-01, n1-b life-424 77F: at the use cell (41,21) the fetch toward a frontier 20 cells
     off stepped '8' to (40,21), out of reach, where the approach stepped '2' back, 59 + 35
     decisions until the loop detector)."""
     found = verdict(policy, snapshot)
-    if found is not None and found.kind in (DESTROY, LEAVE):
+    if found is not None and found.kind in (DESTROY, LEAVE, PENDING):
         return False
     return not threat_tiers.approach_committed(policy, snapshot)
 
@@ -319,7 +388,7 @@ def key(policy, snapshot) -> str | None:
             policy.last_reason = threat_tiers.APPROACH_REASON
             return policy._step_toward(snapshot, step)
         return committed_walk_key(policy, snapshot)
-    if found.kind == CARRY_ON:
+    if found.kind in (CARRY_ON, PENDING):
         # The approach under way, before the floor work, the loot, the descent and the explore
         # below (n1-b life-424 66F: seek-downstairs and the approach alternated).
         return committed_walk_key(policy, snapshot)
