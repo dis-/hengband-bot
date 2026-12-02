@@ -20901,13 +20901,6 @@
     ],
     "delegation": "selected child; no independent success"
   },
-  "town_pack_budget.py:depth_gap_reserve_use": {
-    "classification": "data",
-    "rows": [
-      "data/no-independent-credit"
-    ],
-    "delegation": "Selected child owns admission and observed effects; no independent success."
-  },
   "town_pack_budget.py:explicit_pickup_cells_now": {
     "classification": "data",
     "rows": [
@@ -20994,6 +20987,20 @@
       "data/no-independent-credit"
     ],
     "delegation": "Selected child owns admission and observed effects; no independent success."
+  },
+  "town_pack_budget.py:transaction_capacity": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "town_pack_budget.py:transaction_room": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
   },
   "town_pack_budget.py:weight_departs": {
     "classification": "data",

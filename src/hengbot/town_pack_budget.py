@@ -72,29 +72,72 @@ def used_at_once(item) -> bool:
     return (item.tval, item.sval) in USED_AT_ONCE_TAKES
 
 
-_RESERVE_SWAP: ContextVar[frozenset] = ContextVar("town_reserve_swap_items", default=frozenset())
+# ---- The room an equipment transaction may use: the one answer (2026-12-02) ----
+#
+# "May this step of an equipment swap use pack slot N" is decided once, when the plan is
+# admitted (equipment_capacity ``plan_equipment_transactions`` records ``transaction_room`` on
+# the plan as ``reserve_use``).  The swap's takeoffs and wears (equipment_mutation), its Home
+# withdrawals (``home_take_fits``) and the release of an unaffordable swap
+# (equipment_capacity ``release_unaffordable_session``) read that recorded value through
+# ``transaction_step_fits`` / ``transaction_reserve_use`` and add no exception of their own
+# (scripts/transaction_room_lint.py).  Before it, the four answered with different exceptions
+# (the planner's survival room, the executor's one-slot reserve swap, the withdrawal's depth gap,
+# the release's started recovery): the plan admitted a step the executor refused, the unstarted
+# swap was dropped and planned again on every decision (n1-a life-546 2026-12-02 01:55, 03:01,
+# 10:45 town:blocked:stage-deadline:equipment after 18 equipment-mutation:busy).
+
+# The slot the forced departure keeps free in any case (departure_leaf_classes TOP_UP
+# free_pack_slots_ready's line: one slot): a swap that recovers a missing depth ability may fill
+# the departure's reserve down to it (supervisor 2026-12-01, n1-a life-546 00:55).
+SURVIVAL_FREE_SLOTS = 1
+# The pack count an ordinary swap's plan may reach: the departure's reserve kept.
+TRANSACTION_PACK_CAPACITY = PACK_CAPACITY - MIN_TERMINAL_FREE_PACK_SLOTS
 
 
-def note_reserve_swap(session) -> None:
-    """Remember what the open session's reserve swap may hold in the reserve.
-
-    Owner 2026-11-04 「自宅の中だけ割ってよい」: the item taken off and the item
-    taken out of one planned swap (equipment_transaction_planner), nothing else.
-    """
-    plan = getattr(session, "plan", None)
-    _RESERVE_SWAP.set(frozenset(
-        action.item_identity for action in plan.actions
-        if action.kind in {"takeoff", "withdraw"}
-    ) if getattr(plan, "reserve_swap", False) else frozenset())
+def transaction_capacity(recovery: bool) -> int:
+    """The pack count an equipment transaction's plan may reach (the planner's
+    ``pack_capacity``): the departure's reserve kept, or, for a swap that recovers a missing depth
+    ability (equipment_capacity ``survival_room``), all but ``SURVIVAL_FREE_SLOTS``."""
+    return PACK_CAPACITY - SURVIVAL_FREE_SLOTS if recovery else TRANSACTION_PACK_CAPACITY
 
 
-def reserve_swap_slot(item) -> int:
-    """One slot of the reserve for an item of the open reserve swap, else none."""
-    swap = _RESERVE_SWAP.get()
-    if not swap or not hasattr(item, "tval"):
+def transaction_room(plan) -> int:
+    """The reserve slots the steps of the admitted ``plan`` may fill: how far its simulated peak
+    (``peak_pack_items``, the planner's own count of every withdrawal, takeoff, wear and deposit)
+    rises above ``TRANSACTION_PACK_CAPACITY``.  Recorded on the plan once (``reserve_use``); the
+    owner 2026-11-04 「自宅の中だけ割ってよい」 one-for-one swap (``reserve_swap``) reaches one
+    slot, a recovery swap up to the forced departure's last one."""
+    if plan is None or not getattr(plan, "executable", False):
         return 0
-    from hengbot.equipment_optimizer import equipment_identity
-    return int(equipment_identity(item) in swap)
+    peak = int(getattr(plan, "peak_pack_items", 0) or 0)
+    return max(0, min(MIN_TERMINAL_FREE_PACK_SLOTS, peak - TRANSACTION_PACK_CAPACITY))
+
+
+def transaction_reserve_use(policy, item) -> int:
+    """The reserve slots a step of the open equipment session that moves ``item`` may fill: the
+    room its plan recorded (``reserve_use``), for a piece a remaining step of that plan names;
+    none for anything else."""
+    session = getattr(policy, "_equipment_transaction_session", None)
+    plan = getattr(session, "plan", None)
+    room = int(getattr(plan, "reserve_use", 0) or 0)
+    if room <= 0 or not getattr(item, "is_equipment", False):
+        return 0
+    from hengbot.equipment_optimizer import equipment_identity, equipment_move_identity
+    identity, move = equipment_identity(item), equipment_move_identity(item)
+    remaining = plan.actions[max(0, int(getattr(session, "index", 0) or 0)):]
+    named = any(action.kind != "deposit"
+                and (action.item_identity == identity
+                     or (action.move_identity and action.move_identity == move))
+                for action in remaining)
+    return room if named else 0
+
+
+def transaction_step_fits(policy, snapshot, item, slots: int) -> bool:
+    """Whether a takeoff or wear of ``item`` adding ``slots`` new stacks fits the pack: the
+    terminal reserve, less the room the open session's plan recorded for it
+    (``transaction_reserve_use``).  The executor's (equipment_mutation) and the release's
+    (equipment_capacity ``release_unaffordable_session``) one admission."""
+    return permits(snapshot, slots, reserve_used=transaction_reserve_use(policy, item))
 
 
 def free_slots(snapshot) -> int:
@@ -136,7 +179,8 @@ def home_take_fits(snapshot, item, quantity: int, *, policy, batch_slots: int | 
     if item_fate.relief_round_trip(policy, item):
         return permits(snapshot, slots, reserve_used=MIN_TERMINAL_FREE_PACK_SLOTS)
     return permits(snapshot, slots,
-                   reserve_used=max(int(used_at_once(item)), reserve_swap_slot(item),
+                   reserve_used=max(int(used_at_once(item)),
+                                    transaction_reserve_use(policy, item),
                                     leaf_reserve_use(policy, snapshot, item)))
 
 
@@ -236,36 +280,10 @@ def mining_kit_reserve_use(policy, snapshot, item) -> int:
 
 def leaf_reserve_use(policy, snapshot, item) -> int:
     """The reserve slots a take or purchase that answers a departure leaf or the open mining set's
-    kit may fill (``identify_floor_reserve_use``, ``mining_kit_reserve_use``,
-    ``depth_gap_reserve_use``)."""
+    kit may fill (``identify_floor_reserve_use``, ``mining_kit_reserve_use``).  An equipment
+    swap's own withdrawal reads its plan's room instead (``transaction_reserve_use``)."""
     return max(identify_floor_reserve_use(policy, snapshot, item),
-               mining_kit_reserve_use(policy, snapshot, item),
-               depth_gap_reserve_use(policy, snapshot, item))
-
-
-def depth_gap_reserve_use(policy, snapshot, item) -> int:
-    """The reserve a take of a piece the equipment swap wears to close a missing depth ability may
-    fill: all but the forced departure's last slot (equipment_capacity ``SURVIVAL_FREE_SLOTS``).
-
-    The same room the swap's plan was given (equipment_capacity ``survival_room``, policy
-    ``_equipment_survival_room``): the take is the plan's withdrawal of a piece it wears at once.
-    n1-a life-546 2026-12-02 01:55:05: the swap reached the Home page and its withdrawal of the
-    反射のドラゴン・シールド {r毒} was refused by this admission with 19 of 23 slots
-    (equipment-transaction:withdraw-reservation-refused), and the visit stopped on
-    town:blocked:survival:depth_abilities again."""
-    if policy is None or not getattr(item, "is_equipment", False):
-        return 0
-    session = getattr(policy, "_equipment_transaction_session", None)
-    action = getattr(session, "current_action", None)
-    if action is None or action.kind != "withdraw":
-        return 0
-    from hengbot.equipment_capacity import SURVIVAL_FREE_SLOTS
-    from hengbot.equipment_optimizer import equipment_identity, equipment_move_identity
-    names = (equipment_identity(item) == action.item_identity
-             or (action.move_identity and equipment_move_identity(item) == action.move_identity))
-    if not names or not policy._equipment_survival_room(snapshot):
-        return 0
-    return MIN_TERMINAL_FREE_PACK_SLOTS - SURVIVAL_FREE_SLOTS
+               mining_kit_reserve_use(policy, snapshot, item))
 
 
 def identify_staff_take_room(policy, snapshot, item) -> bool:

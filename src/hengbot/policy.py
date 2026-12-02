@@ -14,7 +14,7 @@ from hengbot.item_reservation import (
     claim_candidate_memo, decision_memo, decision_caches_enabled,
 )
 from hengbot.town_work import town_work_decision
-from hengbot.town_pack_budget import explicit_pickup_cells_now, floor_step_fits, identify_staff_take_room, note_reserve_swap, permits
+from hengbot.town_pack_budget import explicit_pickup_cells_now, floor_step_fits, identify_staff_take_room, permits
 from hengbot import stage_closure, store_settlement, t1_spell_range, town_blocked_carry, town_visit_plan, unseen_area_seal
 from hengbot import cross_rules, deep_admission, deep_climb, deep_fall_guard, dive_floor, escape_count, fallback_depth_floor, fled_floor_stairs, material_threat, walk_vetoes
 from hengbot import ladder_above_emergency, ladder_combat, ladder_descent, ladder_emergency, ladder_floor_avoidance, ladder_global_map, ladder_idle, ladder_light, ladder_objectives, ladder_opening, ladder_plan_above_survival, ladder_plan_approved_quest, ladder_pre_combat, ladder_rest, ladder_safe_now, ladder_summoner_shots, warning_cell_record
@@ -2777,7 +2777,6 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         self._home_full_retry_deposits = getattr(self, "_home_full_retry_deposits", None)
         from hengbot.policy_state import normalize_policy_state
         normalize_policy_state(self)
-        note_reserve_swap(self._equipment_transaction_session)
         active_arbiter = getattr(self, "_town_turn_arbiter", None)
         if active_arbiter is not None:
             active_arbiter._retirement_diagnostic = None
@@ -10055,7 +10054,6 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             self._equipment_transaction_posted_catalog_update = None
             self._equipment_transaction_home_pages = None
         self._equipment_transaction_session = session
-        note_reserve_swap(session)
         if session is not None and session is not previous:
             action = getattr(session, "current_action", None)
             if action is not None:

@@ -27011,17 +27011,6 @@
     "delegation": "Selected child owns admission and observed effects; no independent success.",
     "evidence": "Pure read: the larger of identify_floor_reserve_use and mining_kit_reserve_use, the reserve a leaf or the open mining set's first digger may fill; an input to home_take_fits and purchase_fits; no command."
   },
-  "town_pack_budget.py:depth_gap_reserve_use": {
-    "classification": "data",
-    "rows": [
-      "data/no-independent-credit"
-    ],
-    "context": "Town pack budget and the composer's answers (MAINTAINABILITY.md rule 3, 2026-11-30).",
-    "admission": "_town_producer_entry / town_work.validate_emit",
-    "observer": "Existing Home inventory, sale, consumption and route effect observers.",
-    "delegation": "Selected child owns admission and observed effects; no independent success.",
-    "evidence": "Pure read: the larger of identify_floor_reserve_use and mining_kit_reserve_use, the reserve a leaf or the open mining set's first digger may fill; an input to home_take_fits and purchase_fits; no command."
-  },
   "town_pack_budget.py:purchase_fits": {
     "classification": "data",
     "rows": [

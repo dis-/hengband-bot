@@ -2796,7 +2796,10 @@ class EquipmentMixin:
                     )
                 return
             self._equipment_transaction_session = EquipmentTransactionSession(
-                EquipmentTransactionPlan(tuple(restore_actions), (), 0),
+                # The restoration moves what the abandoned plan moved, in the room that plan
+                # recorded (town_pack_budget ``transaction_room``).
+                EquipmentTransactionPlan(tuple(restore_actions), (), 0, reserve_use=getattr(
+                    getattr(session, "plan", None), "reserve_use", 0)),
                 max_unconfirmed_observations=EQUIPMENT_TRANSACTION_CONFIRMATION_LIMIT,
                 physical_context=(
                     "home"

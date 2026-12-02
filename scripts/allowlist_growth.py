@@ -56,6 +56,7 @@ ALLOWLIST_CONSTANTS = (
     ('scripts/step_gate_lint.py', 'MOVEMENT_BYPASSES'),
     ('scripts/step_gate_lint.py', 'WARNING_READ_BYPASSES'),
     ('scripts/tier_reading_lint.py', 'BASELINE'),
+    ('scripts/transaction_room_lint.py', 'ALLOWED'),
     ('scripts/verify_scope.py', 'EXCLUDED_TESTS'),
     ('scripts/verify_scope.py', 'KNOWN_FAILURES'),
     ('scripts/verify_scope.py', 'KNOWN_LINT_FAILURES'),
