@@ -184,6 +184,61 @@ def home_take_fits(snapshot, item, quantity: int, *, policy, batch_slots: int | 
                                     leaf_reserve_use(policy, snapshot, item)))
 
 
+# The departure supply leaves whose ledger rows are the visit's mandatory purchases (departure_readiness
+# SUPPLY_LEAVES less the Identify staff charges, a top-up with no ledger kind).
+MANDATORY_PURCHASE_LEAVES = ("recall_departure_ready", "food_ready", "light_ready", "teleport_ready",
+                             "cure_critical_ready", "remove_curse_ready")
+
+
+def pending_purchases(policy, snapshot) -> tuple[int, int] | None:
+    """(new pack slots, weight) the visit's mandatory supply purchases still to make would add: every
+    short departure supply row with an actionable source (departure_readiness ``readiness_table``)
+    counts one new slot (a shop's ware rarely piles on the carried stack: the discount differs) and
+    its missing units at the carried stack's weight.  (0, 0) when none is pending; None when a
+    pending row's weight is unknown (nothing of the kind carried, or a mana eater's charges)."""
+    from hengbot.departure_readiness import readiness_table
+    from hengbot.policy_constants import FOOD_TYPE_MANA
+
+    table = readiness_table(policy, snapshot)
+    slots = weight = 0
+    for leaf in MANDATORY_PURCHASE_LEAVES:
+        for row in table.leaves[leaf].items:
+            if row.kind is None or not row.short or not row.obtainable:
+                continue
+            if row.kind == "food" and snapshot.player.food_type == FOOD_TYPE_MANA:
+                return None
+            unit = next((item.weight for item in snapshot.inventory
+                         if item.tval != TVAL_ROD and policy._store_item_is_supply(item, row.kind)),
+                        None)
+            if unit is None:
+                return None
+            slots += 1
+            weight += unit * (row.need - row.have)
+    return slots, weight
+
+
+def take_leaves_purchase_room(policy, snapshot, item, quantity: int) -> bool:
+    """Whether a Home take of ``quantity`` of ``item`` that waits for nothing (the empty *Destruction*
+    staves a recharge trip fills, destruction_means ``home_recharge_take_now``) leaves the room the
+    visit's mandatory purchases still need (``pending_purchases``): the take's slots and theirs within
+    the terminal reserve (``permits``), and the take's weight and theirs through the one weight answer
+    (``weight_departs``'s overweight_departure ``addition_departs``).  With no purchase pending only
+    the take's own admission (``home_take_fits``, at the take) answers; an unknown purchase proves
+    nothing (False).
+    Supervisor 2026-12-03, n1-a life-546 2026-12-02 20:39: four empty staves (20.0 lb) came out of the
+    Home before the Word of Recall and Cure Critical Wounds were bought."""
+    pending = pending_purchases(policy, snapshot)
+    if pending is None:
+        return False
+    slots, weight = pending
+    if not slots:
+        return True
+    from hengbot import overweight_departure
+    return (permits(snapshot, incoming_slots(snapshot, item, quantity) + slots)
+            and overweight_departure.addition_departs(
+                policy, snapshot, max(0, getattr(item, "weight", 0) or 0) * max(1, quantity) + weight))
+
+
 def weight_departs(policy, snapshot, item, quantity: int) -> bool:
     """The acquisition's weight (``quantity`` of ``item``) through the one weight answer
     (overweight_departure ``addition_departs``): the load after it still departs by the relief's

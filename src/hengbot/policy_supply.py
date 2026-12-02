@@ -1396,9 +1396,9 @@ class SupplyMixin:
                 return self._missing_destruction_uses(snapshot)
             # Owner 2026-11-28 「盗賊が破壊の杖をチャージして使い回せるようにして」: an empty
             # staff is taken only for this stay's recharge (destruction_means
-            # ``home_recharge_take``), its amount the uses the recharge adds.
+            # ``home_recharge_take_now``), its amount the uses the recharge adds.
             means = destruction_means.Means(self, snapshot)
-            return means.home_take_uses if means.home_recharge_take(item) > 0 else 0
+            return means.home_take_uses if means.home_recharge_take_now(item) > 0 else 0
         strategy = self._carry_procurement_strategy(snapshot)
         if item_class == (TVAL_LITE, SV_LITE_TORCH):
             target, carried = self._torch_carry_requirement(snapshot, item, strategy)

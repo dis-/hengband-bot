@@ -39,7 +39,9 @@ a staff counts by its known charges, so an empty staff is no means and no stock 
 staves" (wand_tower_recharge, the Stone to Mud wands' trip): the uses wanted (``wanted_uses``, the
 depth table's at the depth the means would open) are short of the owned charged staves, a carried
 or Home staff takes a charge, and the trip is possible and spare.  Its readers: the Home take of
-the empty staves (``home_recharge_take``), the pack's retention (``retains``), the trip's list
+the empty staves (``home_recharge_take``, made only when the take leaves the visit's mandatory
+purchases their room: ``home_recharge_take_now``, supervisor 2026-12-03), the pack's retention
+(``retains``), the trip's list
 (wand_tower_recharge.short) and the purchases' fallback (``recharge_covers``: the Black Market's
 staff row and the departure's *Destruction* rung buy nothing while it fills the shortage).
 
@@ -321,30 +323,63 @@ class Means:
         return recharge_take_units(stack, self.home_take_uses) if stack is not None else 0
 
     @cached_property
+    def home_take_paid(self) -> int:
+        """The Home staves the trip takes: ``home_take_units`` when the trip's gold margin
+        (wand_tower_recharge ``staff_trip_spare``) pays for their recharge too, else none -- the
+        staves stay at Home, and the carried ones are still recharged (``recharge_planned``).
+        All or none: once taken, the pack keeps the whole stack for the trip (``retains``,
+        pack_carry.kept_units probes the whole Home stack), so a part the margin pays for is
+        not a take the pack would keep."""
+        stack, take = self.home_recharge_stack, self.home_take_units
+        if take <= 0:
+            return 0
+        from hengbot import morivant_tower, wand_tower_recharge
+
+        extra = (morivant_tower.recharge_all_price(stack, morivant_tower.device_definitions())
+                 // max(1, stack.count) * take)
+        return take if wand_tower_recharge.staff_trip_spare(self.policy, self.snapshot, extra) else 0
+
+    @cached_property
     def recharge_planned(self) -> bool:
         """This stay's Tower trip recharges the staves: a recharge adds a wanted use (carried, or
         Home staves to take), the trip can run this stay (wand_tower_recharge.staff_trip_open)
-        and its gold is spare with the Home staves' price (staff_trip_spare).  Nothing is taken
-        out of the Home or kept in the pack for a trip that cannot be paid."""
+        and its gold is spare (staff_trip_spare) with the price of the Home staves it pays for
+        (``home_take_paid``).  Nothing is taken out of the Home or kept in the pack for a trip
+        that cannot be paid."""
         if self.recharge_short <= 0 or (self.carried_refill <= 0 and self.home_take_units <= 0):
             return False
-        from hengbot import morivant_tower, wand_tower_recharge
+        from hengbot import wand_tower_recharge
 
         if not wand_tower_recharge.staff_trip_open(self.policy, self.snapshot):
             return False
-        stack, take = self.home_recharge_stack, self.home_take_units
-        extra = (morivant_tower.recharge_all_price(stack, morivant_tower.device_definitions())
-                 // max(1, stack.count) * take if take else 0)
-        return wand_tower_recharge.staff_trip_spare(self.policy, self.snapshot, extra)
+        if not wand_tower_recharge.staff_trip_spare(self.policy, self.snapshot, 0):
+            return False
+        return self.carried_refill > 0 or self.home_take_paid > 0
 
     def home_recharge_take(self, item) -> int:
-        """The staves of the Home stack ``item`` taken out to be recharged this stay (0 for any
-        other stack, or without the planned trip)."""
+        """The staves of the Home stack ``item`` the stay's planned recharge takes out (0 for any
+        other stack, or without the planned trip): ``home_take_paid``."""
         stack = self.home_recharge_stack
         if stack is None or (item.name, item.count, item.charges) != (
                 stack.name, stack.count, stack.charges) or not self.recharge_planned:
             return 0
-        return self.home_take_units
+        return self.home_take_paid
+
+    def home_recharge_take_now(self, item) -> int:
+        """``home_recharge_take`` when the take may be made on this board: it waits while the
+        visit's mandatory purchases still need the pack's room or weight (town_pack_budget
+        ``take_leaves_purchase_room``).  Supervisor 2026-12-03 (n1-a life-546 2026-12-02 20:39:
+        the Home catalogue's take filled the pack's weight with four empty staves before the
+        Word of Recall and Cure Critical Wounds were bought; the recharge runs at the recall read,
+        after the purchases).  The Home take's readers (policy_home's catalogue shortage and
+        procurement units, policy_supply's missing amount) ask this one."""
+        take = self.home_recharge_take(item)
+        if take <= 0:
+            return 0
+        from hengbot import town_pack_budget
+
+        return take if town_pack_budget.take_leaves_purchase_room(
+            self.policy, self.snapshot, item, take) else 0
 
     def retained_for_recharge(self, item) -> bool:
         """A carried rechargeable staff waits in the pack for the stay's planned recharge."""
@@ -365,7 +400,7 @@ class Means:
             return False
         stack = self.home_recharge_stack
         per_staff = refill_uses(stack) // max(1, stack.count) if stack is not None else 0
-        return self.carried_refill + per_staff * self.home_take_units >= self.recharge_short
+        return self.carried_refill + per_staff * self.home_take_paid >= self.recharge_short
 
     # -- the readers (owner 2026-11-16 「深さの条件の定義に揃える」) --
 
