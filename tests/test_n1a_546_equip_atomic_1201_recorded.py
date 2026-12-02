@@ -50,7 +50,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import mock
 
-from hengbot import ability_sources, equipment_capacity, home_cap, town_terminal
+from hengbot import ability_sources, equipment_capacity, home_cap, town_end_mining, town_terminal
 from hengbot.equipment_optimizer import equipment_identity
 from hengbot.equipment_transaction_planner import PHASE_HOME_FINALIZE
 from hengbot.policy import staged_prompt_chain_matches
@@ -80,7 +80,14 @@ class EquipAtomic546Test(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.rows = []
-        with TemporaryDirectory() as scratch:
+        # DECLARED HELD: the recorded build's mining set, open since an earlier visit's
+        # no-safe-destination fundraising, lent the hands (mining_loadout ``hands_lent``) on this
+        # arrival, so the swap was planned only after the weapon was wielded back (step 2).  Since
+        # 2026-12-02 (town_end_mining ``carry``) that set ends on the arrival from 45F and the
+        # first board re-arms the weapon; the replay posts the recorded keys (the recorded step 0
+        # walked to the Home with the digger in hand), so the set is held open to keep the
+        # recorded order of the hands and the swap.
+        with TemporaryDirectory() as scratch,                 mock.patch.object(town_end_mining, "_dive_floor", return_value=False):
             driver = cli_driver(Path(scratch))
             policy, _journal, steps = load(FIXTURE, Path(scratch), driver=driver)
             cls.recorded = [recorded for recorded, _supply in steps]
