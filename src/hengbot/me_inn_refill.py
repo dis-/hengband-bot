@@ -93,7 +93,14 @@ def observe(policy, snapshot) -> None:
     chosen = getattr(policy, REFRESH_AFTER, None)
     if chosen is not None and snapshot.turn != chosen:
         setattr(policy, REFRESH_AFTER, None)
-        me_powers_refresh.request_refresh(policy)
+        # The lists shown before the night are stale (me_device_attacks ``mark_stale``): the
+        # head of the next decision reads them again (me_powers_refresh ``resume_read_key``), not
+        # the spectator's periodic refresh, which waits for a safe filler a departure never
+        # gives.  n1-b life-427 (2026-12-02 23:22:19, turn 5402830): the night was taken, the
+        # recall read with the staff list still showing the absorbed *Destruction* spent, and
+        # the 54F arrival (23:22:35) read the means-spent Recall on its first board.
+        from hengbot import me_device_attacks  # import cycle
+        me_device_attacks.mark_stale(policy, me_powers_refresh.KINDS)
 
 
 def _ranged(policy, snapshot, quest_id: int) -> dict | None:

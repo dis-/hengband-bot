@@ -489,14 +489,20 @@ def _toward_stairs(here, stairs, frontiers) -> set:
 def _tour_step(policy, snapshot, target, cells) -> tuple:
     """(the first step, the frontier it heads for) of the leave's frontier tour, else (None, None).
     With ``target`` (the frontier the tour picked on an earlier board): the walk to it while it is
-    still one of ``cells`` and has a route (``stuck_key`` also drops it once it is farther from a
-    staircase than the player).  Without: the walk to the nearest of ``cells``, and the one it
-    picked.
+    still one of ``cells`` and has a route.  Without: the walk to the nearest of ``cells``, and the
+    one it picked.
 
     The pick is kept (2026-12-02): the set ``_toward_stairs`` gives is measured from the player, so
     a frontier as far from a staircase as the player is out of it on one cell and in it on the
-    next (kept, the test is "not farther than the player": the strict "nearer" of the pick gets
-    hysteresis, and a frontier the walk has passed is dropped).  n1-c life-228 (Angband 83F, 2026-12-02 17:21:58 - 17:24:13, turns 31656251 - 31656360):
+    next.  It is kept until it is reached, stops being a goal or has no route: no test measured
+    from the player's cell drops it (until the second change of 2026-12-02 the kept frontier was
+    dropped once the player stood nearer a staircase than it, and a route whose cells bend toward
+    the staircase dropped its own frontier on the way: n1-c life-228 Angband 76F, 2026-12-02
+    22:07:15 - 22:07:29, turns 34202409 - 34202429, the frontier (51,106) east, 32 from the
+    staircase (23,97), was dropped at (48,84) (31) and (49,80) west (34) picked, dropped again at
+    (49,82) (33) for (51,106), until deep_turnback refused the second lap and read Recall; 8 of the
+    9 ``stuck:deep-recall`` reads of the first 0.54 hours of build 825a13bcc were such short
+    back-and-forths).  n1-c life-228 (Angband 83F, 2026-12-02 17:21:58 - 17:24:13, turns 31656251 - 31656360):
     from (15,96) (20 from the staircase at (33,104)) the frontier (19,90) (also 20) was not nearer
     and the walk went '9' for (11,96); from (14,97) (21) it was, and the walk went '1' for it, 32
     times until the loop detector stopped the floor.  The 23 ``livelock:recall-escape`` reads of
@@ -565,9 +571,6 @@ def stuck_key(policy, snapshot, *, recall: bool = True) -> str | None:
             # (``_tour_step``): the "nearer a staircase than the player" set moves with the
             # player, and a fresh pick on each board walked n1-c life-228 83F back and forth.
             target = memory[3] if len(memory) > 3 else None
-            if target is not None and stairs and (
-                    _stairs_distance(target, stairs) > _stairs_distance(here, stairs)):
-                target = None  # passed: the player is nearer a staircase than the kept frontier
             if target is not None:
                 walk, target = _tour_step(policy, snapshot, target, goals - stairs)
             if walk is None:

@@ -6980,6 +6980,19 @@ class TownMixin:
                     # it cannot recall into a dungeon without carried food
                     # and a scroll left to return with.
                     return WAIT_KEY
+                # The night before a 50F+ dive (me_inn_refill.destruction_key), the
+                # same one answer as the ordinary read point: the 50F+ gate counted
+                # the absorbed *Destruction* at the count the inn gives back, so the
+                # forced departure takes the night too.  n1-b life-427 (2026-12-02
+                # 22:38-23:13): fourteen town:repetition-depart:recall reads with the
+                # charges short; the 58F arrivals of 23:13:19 and 23:13:26 read the
+                # means-spent Recall on their first board, and the next departure
+                # stopped under town:blocked:destruction-means-spent-loop.
+                if snapshot.in_town:
+                    from hengbot import me_inn_refill
+                    night = me_inn_refill.destruction_key(self, snapshot)
+                    if night is not None:
+                        return night
                 # The game's read rule, as at the ordinary read point: on an
                 # unlit cell (the town at night with no light) the read is
                 # refused with no turn passing, and asking again repeats the
