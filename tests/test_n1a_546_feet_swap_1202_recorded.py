@@ -14,11 +14,16 @@ refusal ``equipment-mutation:busy``.  Not an item reservation, not a Home owner:
 The fix (2026-12-02 pack-room-one-answer): the plan records the room it was admitted with
 (town_pack_budget ``transaction_room`` -> ``EquipmentTransactionPlan.reserve_use``); the takeoff,
 the wear, the Home withdrawal and the release read it (``transaction_step_fits``,
-``transaction_reserve_use``).
+``transaction_reserve_use``).  A takeoff the executor still refuses is named
+(equipment-transaction:takeoff-refused:<reason>) and blocks the session, so its abandonment answers
+it instead of the same plan being made again.
 
 Fixture ``n1a-546-feet-swap-1202`` (tests/extract_n1a_546_feet_swap_1202_fixture.py): the
 visit's town-arrival checkpoint and its first 76 journal rows, replayed through the public
 ``choose_key`` with the live CLI's rewrites, each step posting the recorded key.
+
+DECLARED CONSTRUCTED (the refusal's name): on the recorded step-72 board the session's plan with
+its recorded room set to 0 (a plan admitted on another board), so the executor refuses the takeoff.
 """
 import tests  # noqa: F401 -- isolate runtime files for a bare-module run
 
@@ -97,6 +102,29 @@ class FeetSwap546Test(unittest.TestCase):
         self.assertEqual(plan.peak_pack_items, town_pack_budget.TRANSACTION_PACK_CAPACITY + 1)
         self.assertEqual(plan.reserve_use, 1)
         self.assertFalse(plan.reserve_swap)
+
+    def test_a_refused_takeoff_is_named_and_closes_the_session(self):
+        policy = copy.deepcopy(self.before)
+        board = self.board
+        import hengbot.policy_equipment as policy_equipment
+        from unittest import mock
+        # The swap planned on the step before (the session in the policy before step 72).
+        held = policy._equipment_transaction_session
+        self.assertIsNotNone(held)
+        self.assertEqual(held.plan.reserve_use, 1)
+        # DECLARED CONSTRUCTED: a plan admitted on another board (no room recorded), and the
+        # release that would drop it first switched off, so the executor itself refuses.
+        held.plan = replace(held.plan, reserve_use=0)
+        with mock.patch.object(policy_equipment, "release_unaffordable_session",
+                               lambda *_args: None):
+            quiet(lambda: self.drivers[0](policy, board, policy.choose_key(board)))
+            # On the entrance cell the step-off carries the refusal's name (no busy).
+            self.assertTrue(policy.last_reason.endswith(
+                "equipment-transaction:takeoff-refused:town-pack-budget"), policy.last_reason)
+            session = policy._equipment_transaction_session
+            self.assertIsNotNone(session)
+            self.assertFalse(session.executable)
+            self.assertIn("takeoff-refused:town-pack-budget", session.blockers)
 
 
 if __name__ == "__main__":
