@@ -210,7 +210,11 @@ class N1b424LeaveStairsFirstTest(_Replay):
         decided = self.replay()
         tags = self.tags(decided)
         self.assertGreaterEqual(tags["stairs"] + tags["toward"], 200, tags)
-        self.assertLessEqual(tags["away"], 30, tags)
+        # "away" is measured from the player's cell on each board: since the second change of
+        # 2026-12-02 the tour keeps its frontier until reached (deep_teleport ``stuck_key``), and
+        # a route that bends nearer a staircase than its frontier tags its last steps "away"
+        # (49 here, 30 or fewer before; the revert below tours away 250 times and more).
+        self.assertLessEqual(tags["away"], 60, tags)
         # The frontier steps reach the bound, and Recall is read in place of the next one.
         recalls = [row for row in decided if row[2] == deep_teleport.STUCK_RECALL_REASON]
         self.assertTrue(recalls)
