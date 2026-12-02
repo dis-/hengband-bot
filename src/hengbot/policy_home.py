@@ -7123,7 +7123,7 @@ class HomeMixin:
         (destruction_means.staff_units); any other ware's shortage counts units."""
         if self._supplies_destruction(snapshot, item):
             return destruction_means.staff_units(item, missing)
-        recharge = destruction_means.Means(self, snapshot).home_recharge_take(item)
+        recharge = destruction_means.Means(self, snapshot).home_recharge_take_now(item)
         if recharge > 0:
             # Owner 2026-11-28: the empty staves this stay's recharge fills (``missing`` uses).
             return min(recharge, destruction_means.recharge_take_units(item, missing))
@@ -7166,7 +7166,7 @@ class HomeMixin:
             or self._supplies_destruction(snapshot, item)
             # Owner 2026-11-28 「盗賊が破壊の杖をチャージして使い回せるようにして」: the empty
             # staves this stay's Tower recharge fills (wand_tower_recharge).
-            or destruction_means.Means(self, snapshot).home_recharge_take(item) > 0
+            or destruction_means.Means(self, snapshot).home_recharge_take_now(item) > 0
         )
 
     def _queue_home_catalogue_shortages(
@@ -7218,7 +7218,7 @@ class HomeMixin:
                 # The departure leaf ``destruction_carried`` (policy_town) waits for it.
                 or self._supplies_destruction(snapshot, item)
                 # The recall read's Tower trip recharges it (wand_tower_recharge).
-                or destruction_means.Means(self, snapshot).home_recharge_take(item) > 0
+                or destruction_means.Means(self, snapshot).home_recharge_take_now(item) > 0
                 or any(
                     self._store_item_is_supply(item, kind)
                     for kind in SUPPLY_STORES
