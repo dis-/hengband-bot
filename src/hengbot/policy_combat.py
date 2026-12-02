@@ -2484,11 +2484,20 @@ class CombatMixin:
                 or player.hp < self._low_hp_walk_threshold(player.max_hp)
             )
         )
-        # (2) One observed move that would kill us in three repeats.
+        # (2) One observed move that would kill us in three repeats.  At or above the low-HP
+        # line a hit the hostiles in view dealt counts only when their projection did not
+        # explain it (threat_tiers.visible_loss_missed): inside the projection the 3-turn test
+        # below (``predicted >= player.hp``) and the 即死 test already weigh it (n1-b life-426,
+        # 44F: one mana bolt of 113 at HP 290/403, line 201, against a projection of 136 read
+        # the teleport that landed among unknown dragons).  Below the line it counts as before
+        # (n1-a life-514: the heals at HP 521 and 431/1168, line 868).
         observed_loss_lethal = (
             attributable_loss
             and bool(hostiles)
-            and (unseen_caster_hit or status_cure.loss_is_an_attack(self, snapshot))
+            and (unseen_caster_hit
+                 or (status_cure.loss_is_an_attack(self, snapshot)
+                     and (player.hp < self._low_hp_walk_threshold(player.max_hp)
+                          or threat_tiers.visible_loss_missed(self, snapshot, hostiles))))
             and self._last_damage_amount * 3 >= player.hp
         )
         # The next-turn evidence of the heal-vs-teleport decision, read before

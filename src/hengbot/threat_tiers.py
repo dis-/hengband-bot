@@ -1271,18 +1271,45 @@ def _projection_missed(policy, snapshot, hostiles, raw):
     which the leave answers (``leave_due``).  ``projection_missed`` records (observed, projected)."""
     if raw.tier not in (T2, T3):
         return None
-    observed = observed_loss(policy, snapshot)
-    if not observed:
+    if (missed := loss_beyond_projection(policy, snapshot, hostiles,
+                                         observed_loss(policy, snapshot))) is None:
         return None
-    projected = policy.threat_prediction(snapshot, hostiles, MISSED_TURNS)["operational_total"]
-    if observed <= projected:
-        return None
+    observed, projected = missed
     per_turn = observed / MISSED_TURNS
     hp = snapshot.player.hp
     if raw.tier == T3 and raw.free_turns is not None and raw.free_turns * per_turn < hp:
         return None
     return replace(raw, tier=T1, raw_tier=raw.tier, supply_plan=None,
                    projection_missed=(observed, projected))
+
+
+def loss_beyond_projection(policy, snapshot, hostiles, observed) -> tuple | None:
+    """(observed, projected) when the HP loss ``observed`` is above the operational projection of
+    ``hostiles`` over MISSED_TURNS turns (the threat prediction's own 3-turn window), else None:
+    the one comparison of "did the projection miss what the boards show" (owner 2026-11-12).
+    Read by the tiers' re-reading (``_projection_missed``, the loss of the last MISSED_TURNS
+    boards) and by the emergency ladder's observed-loss test (``visible_loss_missed``)."""
+    if not observed:
+        return None
+    projected = policy.threat_prediction(snapshot, hostiles, MISSED_TURNS)["operational_total"]
+    return None if observed <= projected else (observed, projected)
+
+
+def visible_loss_missed(policy, snapshot, hostiles) -> bool:
+    """Whether the board's observed loss is one the projection of the hostiles in view did not
+    explain: the loss of the last MISSED_TURNS boards (or, with fewer boards known, the last
+    loss alone), whichever is larger, beyond ``loss_beyond_projection``.
+
+    The emergency ladder's ``observed_loss_lethal`` (2026-10-03, 「One observed move that would
+    kill us in three repeats」) is the fair-play correction for damage the projection cannot
+    see; a loss inside the projection is already in the 3-turn test (``predicted >= hp``) and the
+    即死 test.  n1-b life-426 (Angband 44F, 2026-12-02 07:48:07, HP 290/403): one mana bolt of
+    113 from a ダークエルフ・ワーロック in view (BO_MANA 50+1d80, mspell-damage-calculator.cpp:288-291)
+    read 113x3 >= 290 as lethal although the projection over 3 turns was 136 (T3, next-action p95
+    104); the random Teleportation landed beside unknown dragons (デイドラ・ブラック・ドラゴン's acid,
+    ドラコリスク's nether) and the character died on that turn."""
+    observed = max(observed_loss(policy, snapshot) or 0, int(getattr(policy, "_last_damage_amount", 0)))
+    return loss_beyond_projection(policy, snapshot, hostiles, observed) is not None
 
 
 # A selection that makes the kill required (4.4 step 4: 「倒す必要があれば物資を使って早く倒す」);
