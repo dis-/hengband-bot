@@ -170,6 +170,27 @@ class TerminalBlockerCarry546Test(unittest.TestCase):
     def test_no_blocked_reason_carries_a_step_or_a_wait(self):
         GenericBlockedCarryRule.test_no_blocked_reason_carries_a_step_or_a_wait(self)
 
+# DECLARED HELD (2026-12-02): this arrival came from dungeon 12 42F with the Identify-staff stockout
+# set still open (fundraising mode prepare); the recorded build kept it, and the visit's swap and
+# Home loop were recorded under it.  Since town_end_mining ``carry`` (2026-12-02) a set that
+# outlived an ordinary dive ends on the arrival, which changes the visit before the loop this
+# module replays, so the replay keeps the recorded set (test_n1a_546_recall_ready_1202_recorded
+# holds the new rule).
+_MINING_SET_HELD = []
+
+
+def setUpModule():
+    from unittest import mock as _mock
+    from hengbot import town_end_mining as _town_end_mining
+    patcher = _mock.patch.object(_town_end_mining, "_dive_floor", lambda *_args: False)
+    patcher.start()
+    _MINING_SET_HELD.append(patcher)
+
+
+def tearDownModule():
+    while _MINING_SET_HELD:
+        _MINING_SET_HELD.pop().stop()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -21,6 +21,61 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
   },
+  "optional_stock.py:at_home": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "pure helper: the Home list's count of an optional Black Market potion's kind (None while the list is not current); no command.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "optional_stock.py:carried": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "pure helper: the pack's count of an optional Black Market potion's kind (its carry kin); no command.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "optional_stock.py:carry_shortage": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "pure helper: the units the pack wants up to its carry target; read by _procurement_missing_amount for the Home-first take of a Potion of Resistance; no command.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "optional_stock.py:carry_target": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "pure helper: the pack's carry target of an optional Black Market potion (the retention's: _carry_strategy_potion_target, EMERGENCY_POTION_CARRY_TARGET); no command.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "optional_stock.py:purchase_allowance": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "pure helper: supervisor 2026-12-02: the units an optional Black Market potion buy may add, (target - carried) + (target - Home count); read by _black_market_optional_purchase and _purchase_quantity; no command.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
   "quest_find_exit.py:_least_exposed.walk": {
     "classification": "data",
     "rows": [
@@ -19132,6 +19187,17 @@
     ],
     "context": "Possible town/store context: retained conservatively; no module exclusion.",
     "evidence": "Town rebuild stage 2 (owner 2026-11-12 「落ちた葉には必ず救済の手」): asked by town_end_key where it would name its stop; returns the first registered rescue of a failed departure leaf (departure_rescues.RESCUES): the store router's approach to an untried supplier or Home (_shopping_approach_key, shop:travel), _cross_town_shopping_key, _supply_stockout_mining_key, _overweight_surplus_sale_key or the town rest; each at most ATTEMPTS_PER_VISIT attempts a visit, else None and the named stop.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "departure_rescues.py:_equipment_transfer": {
+    "classification": "producer",
+    "rows": [
+      "equipment-transaction"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "The equipment_transfer_clear rescue at the town end (n1-a life-546 2026-12-02 10:46:52): returns the open swap's own town key through _town_producer_entry (_equipment_transaction_town_key#2); a session with no step is closed (equipment_capacity.close_for_departure) and the carried depth piece worn back (equipment_capacity.abort_rewear_key, slot_lending.wield_back); no command of its own.",
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"

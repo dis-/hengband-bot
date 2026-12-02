@@ -1,7 +1,7 @@
 from __future__ import annotations
 from hengbot import angband_finale, food_supply, home_take_admission
 from hengbot import combat_answer, destruction_use, goal_route, lamp_fuel, left_cells, me_capability, me_staff_sequence, random_quest_reserve, unseen_strike, wilderness_exit
-from hengbot import heroism_potion, quest_force_rows, quest_supply_gate, torch_release, town_pack_headroom
+from hengbot import heroism_potion, optional_stock, quest_force_rows, quest_supply_gate, torch_release, town_pack_headroom
 from hengbot import blind_teleport_staff, deep_detection_rod, deep_teleport, destruction_means, me_deep_launcher, realm_spell_book, realm_spells, teleport_away_carry
 from hengbot.threat_projection import _with_adjusted_speed
 from hengbot.monster_memory import UNSEEN_GAME_TURNS
@@ -1417,6 +1417,12 @@ class SupplyMixin:
                 if candidate.tval == item.tval and candidate.sval in kin
             )
             return max(0, potion_target[0] - carried)
+        resistance = optional_stock.carry_shortage(self, snapshot, item)
+        if resistance is not None:
+            # The Potion of Resistance's carry target, the retention's (supervisor 2026-12-02,
+            # optional_stock): no Home take past it (n1-a life-546 10:01, the take before each
+            # Black Market buy with 11 of 10 carried).
+            return resistance
         if (teleport_away_carry.is_device(item)
                 and any(item is stock for stock in self._home_knowledge_items)):
             # Owner 2026-11-14 「1本持ち歩く」: the Home Teleport Other device is taken out when

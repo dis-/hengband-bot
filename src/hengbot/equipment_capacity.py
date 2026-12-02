@@ -75,12 +75,34 @@ def release_unaffordable_session(policy, snapshot):
     slots = budget.incoming_slots(snapshot, item, item.count)
     if budget.transaction_step_fits(policy, snapshot, item, slots):
         return
-    policy._release_claim_goal('equipment-capacity-replan', owners=('equipment-txn',))
+    _drop_unstarted_session(policy, 'equipment-capacity-replan')
+
+
+def _drop_unstarted_session(policy, reason):
+    """Drop a session that moved nothing yet: no failure is remembered, the next search plans
+    again (the release above, and the departure's close below)."""
+    policy._release_claim_goal(reason, owners=('equipment-txn',))
     if (policy._store_visit is not None
             and policy._store_visit.owner == 'equipment-transaction'):
-        policy._close_store_visit('equipment-capacity-replan')
+        policy._close_store_visit(reason)
     policy._set_equipment_transaction_session(None)
     equipment_target.invalidate_loadout_search(policy)
+
+
+def close_for_departure(policy, snapshot):
+    """Close the swap the town end found open with no step to give (departure_rescues
+    ``equipment-transfer``).  One that moved nothing yet is dropped like an unaffordable one (the
+    next visit plans again); one that moved pieces is abandoned the way a blocked one is
+    (``_abandon_blocked_equipment_transaction``: its pieces return through the restoration).  A
+    posted action still awaiting its confirmation is left to it."""
+    session = policy._equipment_transaction_session
+    if session is None or session.pending_action is not None:
+        return
+    if (not policy._equipment_transaction_owned_items
+            and not session.started):
+        _drop_unstarted_session(policy, 'equipment-transfer-departure-close')
+        return
+    policy._abandon_blocked_equipment_transaction(snapshot)
 
 
 def lost_ability_rewear(policy, snapshot, *, on_store_page: bool = False):

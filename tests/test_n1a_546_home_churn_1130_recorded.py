@@ -15,10 +15,14 @@ town-arrival checkpoint and the visit's first 180 decisions, replayed through th
 recorded key.
 
 - The fix: a Home take reads what the Home deposit leaves in the pack (pack_carry,
-  ``_home_take_missing``).  Rows 150 and 151 buy as recorded; on row 154's Home page the deposit
-  shelves exactly the bought excess; no decision takes a Potion of Resistance, Speed or Healing
+  ``_home_take_missing``).  Rows 150 and 151 bought as recorded until 2026-12-02; since then the
+  optional buy stops at the carry target plus one more at Home (optional_stock, supervisor
+  2026-12-02) and those shelves are not bought; on row 154's Home page the deposit shelves exactly
+  the recorded excess; no decision takes a Potion of Resistance, Speed or Healing
   out of the Home, and none leaves the Home for a pending take (home:leave-for-pending-withdraw).
-- DECLARED CONSTRUCTED (``kept_units`` answers every unit kept: the take side as recorded): the
+- DECLARED CONSTRUCTED (``kept_units`` answers every unit kept and the Resistance potion's carry
+  target and allowance are not asked, optional_stock ``carry_shortage``/``purchase_allowance``:
+  the take side as recorded): the
   take of row 162 is composed as recorded, and the visit invariant (home_round_trip) refuses the
   deposit of row 164 that put it back.
 
@@ -36,7 +40,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import mock
 
-from hengbot import pack_carry
+from hengbot import optional_stock, pack_carry
 from hengbot.item_identity import display_signature, memory_identity_of_signature
 from hengbot.model import STORE_HOME, SV_POTION_HEALING, SV_POTION_RESISTANCE, SV_POTION_SPEED, TVAL_POTION
 from hengbot.policy_constants import EMERGENCY_POTION_CARRY_TARGET
@@ -150,11 +154,15 @@ class PackCarry546Test(GenericVisitRules, unittest.TestCase):
     def setUpClass(cls):
         cls.rows, cls.shelved = replay(EXCESS_DEPOSIT_ROW)
 
-    def test_the_black_market_buys_the_shelf_as_recorded(self):
+    def test_the_black_market_leaves_the_shelf_past_the_allowance(self):
+        # Supervisor 2026-12-02 (optional_stock): 10 carried of each and the Home stocked, so the
+        # recorded buy-out of rows 150 and 151 is no optional buy now.
         for row in (SPEED_BUY_ROW, HEALING_BUY_ROW):
             index, recorded, board, key, reason = self.rows[row]
             with self.subTest(row=index):
-                self.assertEqual((key, reason), (recorded["key"], "shop:in-store-buy"))
+                self.assertEqual(recorded["reason"], "shop:in-store-buy")
+                self.assertNotEqual(reason, "shop:in-store-buy")
+                self.assertFalse(key.startswith("p"), (key, reason))
 
     def test_the_home_deposit_shelves_exactly_the_bought_excess(self):
         _index, recorded, board, _key, _reason = self.rows[EXCESS_DEPOSIT_ROW]
@@ -185,7 +193,7 @@ class RoundTripInvariant546Test(GenericVisitRules, unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        with mock.patch.object(pack_carry, "kept_units", lambda _policy, _board, _item, units: units):
+        with mock.patch.object(pack_carry, "kept_units", lambda _policy, _board, _item, units: units),                 mock.patch.object(optional_stock, "carry_shortage", lambda *_args: None),                 mock.patch.object(optional_stock, "purchase_allowance", lambda *_args: None):
             cls.rows, _shelved = replay()
 
     def test_the_take_is_composed_as_recorded(self):

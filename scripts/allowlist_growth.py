@@ -48,6 +48,7 @@ ALLOWLIST_FILES = (
 # Allow-lists written as a module-level constant inside a lint.
 ALLOWLIST_CONSTANTS = (
     ('scripts/destruction_means_lint.py', 'ALLOWED'),
+    ('scripts/empty_rescue_lint.py', 'ALLOWED'),
     ('scripts/item_sink_lint.py', 'NON_ITEM_COMPOSITIONS'),
     ('scripts/item_sink_lint.py', 'STANDALONE_ADAPTERS'),
     ('scripts/melee_site_lint.py', 'GUARDED_ELSEWHERE'),

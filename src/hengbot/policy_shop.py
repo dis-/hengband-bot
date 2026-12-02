@@ -47,7 +47,7 @@ import re
 from dataclasses import replace
 from hengbot.policy_instore import InStoreMixin
 from hengbot import launcher_upgrade
-from hengbot import finale_prep, quest_optional_carry
+from hengbot import finale_prep, optional_stock, quest_optional_carry
 from hengbot import home_pass_charge
 from hengbot import ability_gear, approach_answer, approach_walk, consumable_policy, me_capability, me_device_policy, me_staff_sequence, zul_trip
 from hengbot.never_dispose import never_disposed
@@ -3095,6 +3095,8 @@ class ShopMixin(InStoreMixin):
                     and consumable_policy.discretionary_buy((item.tval, item.sval))
                     and not me_capability.replaced_by_absorbed(
                         self, snapshot, item, me_capability.PURCHASE)
+                    # Supervisor 2026-12-02: up to the carry target and one more at Home.
+                    and optional_stock.purchase_allowance(self, snapshot, item) != 0
                 )
             )
             and item.count > 0
@@ -4493,8 +4495,10 @@ class ShopMixin(InStoreMixin):
         }:
             # An optional shelf is one bounded opportunity.  Empty the selected
             # stack now so spending cannot reset visit retirement and turn one
-            # shelf into repeated cross-town one-bottle visits.
-            needed = item.count
+            # shelf into repeated cross-town one-bottle visits -- up to the
+            # optional stock's allowance (supervisor 2026-12-02, optional_stock).
+            allowance = optional_stock.purchase_allowance(self, snapshot, item)
+            needed = item.count if allowance is None else min(item.count, allowance)
         elif heroism_potion.is_heroism(item):
             needed = heroism_potion.carry_shortage(snapshot)
         elif angband_finale.black_market_wanted(self, snapshot, item):
