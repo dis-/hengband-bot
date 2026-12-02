@@ -941,11 +941,13 @@ class WarriorSingleSlotSearch:
         for gate in self.speed_gates:
             yield from self._gate_completions(
                 gate, current, moves, build, accept,
-                per_group=SPEED_COMPLETION_MOVES_PER_SLOT, limit=SPEED_COMPLETION_LIMIT)
+                per_group=SPEED_COMPLETION_MOVES_PER_SLOT, limit=SPEED_COMPLETION_LIMIT,
+                reach_best=True)
 
     def _gate_completions(self, gate, current, moves, build, accept, *,
                           per_group: int | None = None,
-                          limit: int | None = None) -> Iterator[Loadout]:
+                          limit: int | None = None,
+                          reach_best: bool = False) -> Iterator[Loadout]:
         """The sets that make an owned *Destruction* staff reliable (``staff_gate``).
 
         Owner 2026-11-15 「装備で魔法道具使用能力を向上させて杖の成功率を上げることで
@@ -969,14 +971,25 @@ class WarriorSingleSlotSearch:
         better at 80F, and the 81F band had no set until the level 49 made the spear the 80F
         choice at 19:46.  A speed gate keeps the ``per_group`` swaps of each slot group that
         add the most speed, and completes at most ``limit`` combinations.
+
+        ``reach_best`` (the speed gates): when no combination reaches the gate, the combinations
+        that reach the ``REACH_BEST_LEVELS`` highest speeds the owned swaps make are completed
+        instead (the fastest alone may lose: a dual-wielded +2 costs blows), so the current
+        band can still take the fastest set it can wear.  A lost depth ability is put back by
+        one swap or, when no one swap holds them all, by two in two further slots
+        (``REPAIR_PAIR_LIMIT`` pairs per combination).  n1-c life-228 (2026-12-03 02:49, Zombie
+        Magic-Eater Lv50 on 90F, a Home of 159 pieces): +12 worn with the 秩序の指輪 (confusion
+        and chaos) beside the Ring of Speed (+10) while six more Rings of Speed (+9, +9, +9, +8,
+        +5, +3) waited in the Home.  The 91F +25 was out of reach (+21 at most), so no completion
+        was built, and a ring in place of the 秩序の指輪 loses both resistances, which the Home
+        holds only in two slots (the 耐性のアミュレット, the ★北極の聖獣ムックの毛皮のクローク):
+        the +21 set the 90F band prefers was never a candidate.
         """
         if gate is None or gate.opens(current):
             return
         seed_skill = gate.skill(current)
         raising = [(move, gate.skill(one)) for move in moves
                    if (one := build((move,))) is not None and gate.skill(one) > seed_skill]
-        depth_flags = self.repair_flags
-        held = current.flags & depth_flags
 
         def slots(chosen) -> set[str]:
             return {name for changes, _mode in chosen for name in changes}
@@ -993,9 +1006,9 @@ class WarriorSingleSlotSearch:
                 if per_group is not None else group)]
             for group in groups.values()
         ]
-        least: list[tuple] = []
+        skills_seen: set[int] = set()
 
-        def extend(start: int, chosen: tuple) -> None:
+        def extend(start: int, chosen: tuple, reached, least: list) -> None:
             for index in range(start, len(order)):
                 for move in order[index]:
                     if limit is not None and len(least) >= limit:
@@ -1004,12 +1017,35 @@ class WarriorSingleSlotSearch:
                     loadout = build(combined)
                     if loadout is None:
                         continue
-                    if gate.opens(loadout):
+                    skills_seen.add(gate.skill(loadout))
+                    if reached(loadout):
                         least.append(combined)
                     else:
-                        extend(index + 1, combined)
+                        extend(index + 1, combined, reached, least)
 
-        extend(0, ())
+        least: list[tuple] = []
+        extend(0, (), gate.opens, least)
+        rounds = [(gate.opens, least)]
+        if not least and reach_best:
+            # The gate is out of reach: complete the sets of the REACH_BEST_LEVELS highest
+            # skills the swaps make instead, so the band can take the fastest set it wears.
+            rounds = []
+            for target in sorted((skill for skill in skills_seen if skill > seed_skill),
+                                 reverse=True)[:REACH_BEST_LEVELS]:
+                def reached(loadout, target=target) -> bool:
+                    return gate.skill(loadout) >= target
+                least = []
+                extend(0, (), reached, least)
+                rounds.append((reached, least))
+        for reached, least in rounds:
+            yield from self._complete(least, reached, current, moves, build, accept, slots)
+
+    def _complete(self, least, reached, current, moves, build, accept,
+                  slots) -> Iterator[Loadout]:
+        """The sets of the combinations ``least`` that keep every depth ability the seed wears
+        (``_gate_completions``): with a gain in a further slot, then one repair swap or two."""
+        depth_flags = self.repair_flags
+        held = current.flags & depth_flags
         for chosen in least:
             taken = slots(chosen)
             gains = [()] + [(gain,) for gain in moves
@@ -1018,7 +1054,7 @@ class WarriorSingleSlotSearch:
                             and (one.flags & depth_flags) - held]
             for gain in gains:
                 combined = build(chosen + gain)
-                if combined is None or not gate.opens(combined):
+                if combined is None or not reached(combined):
                     continue
                 wanted = held | (combined.flags & depth_flags)
                 if held.issubset(combined.flags):
@@ -1026,16 +1062,53 @@ class WarriorSingleSlotSearch:
                     if variant is not None:
                         yield variant
                     continue
+                busy = taken | slots(gain)
+                repaired_once = False
                 for repair in moves:
-                    if set(repair[0]) & (taken | slots(gain)):
+                    if set(repair[0]) & busy:
                         continue
                     repaired = build(chosen + gain + (repair,))
-                    if (repaired is None or not gate.opens(repaired)
+                    if (repaired is None or not reached(repaired)
                             or not wanted.issubset(repaired.flags)):
                         continue
+                    repaired_once = True
                     variant = accept(repaired)
                     if variant is not None:
                         yield variant
+                if not repaired_once:
+                    yield from self._pair_repairs(
+                        chosen + gain, combined, wanted, busy, moves, build, accept, reached)
+
+    @staticmethod
+    def _pair_repairs(chosen, combined, wanted, busy, moves, build, accept,
+                      reached) -> Iterator[Loadout]:
+        """Two swaps in two further slots that together put back the depth abilities
+        ``chosen`` took off (``wanted`` minus ``combined``'s), when no one swap holds them all;
+        at most ``REPAIR_PAIR_LIMIT`` pairs."""
+        lost = wanted - combined.flags
+        helpers = []
+        for move in moves:
+            if set(move[0]) & busy:
+                continue
+            gives = frozenset().union(
+                *(item.flags for item in move[0].values() if item is not None)) & lost
+            if gives:
+                helpers.append((move, gives))
+        found = 0
+        for index, (first, first_gives) in enumerate(helpers):
+            for second, second_gives in helpers[index + 1:]:
+                if set(first[0]) & set(second[0]) or not lost <= first_gives | second_gives:
+                    continue
+                repaired = build(chosen + (first, second))
+                if (repaired is None or not reached(repaired)
+                        or not wanted.issubset(repaired.flags)):
+                    continue
+                variant = accept(repaired)
+                if variant is not None:
+                    yield variant
+                    found += 1
+                    if found >= REPAIR_PAIR_LIMIT:
+                        return
 
 
 def enumerate_single_slot_variants(
@@ -1066,6 +1139,10 @@ def enumerate_single_slot_variants(
 # holds many pieces of +1 or +2 speed.
 SPEED_COMPLETION_MOVES_PER_SLOT = 2
 SPEED_COMPLETION_LIMIT = 32
+# The two-swap repairs of one completion (WarriorSingleSlotSearch._pair_repairs).
+REPAIR_PAIR_LIMIT = 4
+# The skills an out-of-reach speed gate completes instead, highest first (_gate_completions).
+REACH_BEST_LEVELS = 2
 
 
 @dataclass(frozen=True)
