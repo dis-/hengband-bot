@@ -190,11 +190,38 @@ def _on_run_floor(snapshot: Any) -> bool:
     return not snapshot.in_town and floor[:2] == (DUNGEON_YEEK_CAVE, 1)
 
 
-def carry(policy: Any, snapshot: Any, first_board: bool) -> None:
-    """Observation: restore on the process's first board, then record."""
+def _dive_floor(floor: Any) -> bool:
+    """A dungeon floor outside the Yeek Cave: no mining set runs there (every run, mine or
+    scavenge, is the Yeek Cave 1F; a deeper Yeek floor climbs back, policy_fundraising)."""
+    return floor is not None and len(floor) >= 2 and floor[1] > 0 and floor[0] != DUNGEON_YEEK_CAVE
+
+
+def carry(policy: Any, snapshot: Any, first_board: bool, previous_floor: Any = None) -> None:
+    """Observation: restore on the process's first board, then record.
+
+    Any open mining set (this cycle's or another owner's) is moot once the character is on a
+    dive floor, or back in town from one: the visit left by the ordinary departure, so the set's
+    cause (a missing ability, a stockout) no longer held when it left.  It ends there, as this
+    cycle's own set always did.  n1-a life-546 2026-12-02 20:18: the no-safe-destination set opened
+    in town (``_start_no_safe_destination_fundraising``), the equipment swap then met the depth
+    abilities and the visit dove to 45F instead; the set stayed open through five dives, kept two
+    diggers retained (spare_gear ``mining_planned``), let the second one take the pack's reserve
+    slot at Home (``_queue_home_catalogue_shortages``) and at 20:39 the Word of Recall and Cure
+    Critical Wounds purchases were refused for the pack and the weight
+    (town:blocked:survival:recall_departure_ready).
+    """
     if first_board:
         _restore(policy, snapshot)
     record = cycle(policy)
+    if mining_set_open(policy) and (
+            _dive_floor(tuple(snapshot.floor_key))
+            or (snapshot.in_town and _dive_floor(previous_floor))):
+        print(f"<mining-set-moot> mode={policy._fundraising_mode} "
+              f"floor={tuple(snapshot.floor_key)} previous={previous_floor}", flush=True)
+        policy._end_mining_set()
+        if record is not None and record.stage in OPEN_STAGES:
+            _set(policy, snapshot, replace(record, stage=STAGE_DEPARTED))
+        return
     if (record is not None and record.stage == STAGE_RETURNED and snapshot.dungeon_level > 0
             and not _on_run_floor(snapshot)):
         # The stay ended in an ordinary departure: the next visit's cycles count from one.

@@ -1259,7 +1259,7 @@ class ObservationMixin:
         # The same for this floor's weapon-warning cells (n1-c life-200).
         warning_cell_record.restore(self, snapshot)
         # The same for the town end's mining cycle.
-        town_end_mining.carry(self, snapshot, previous_floor is None)
+        town_end_mining.carry(self, snapshot, previous_floor is None, previous_floor)
         # The same for the recall-target switch (restored at the start).
         alternate_dungeon_record.record(self, snapshot, force=previous_floor is None)
         conquest_budget.record(self, snapshot, force=previous_floor is None)
