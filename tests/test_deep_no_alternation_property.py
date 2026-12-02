@@ -25,7 +25,9 @@ test_deep_t1_rungs3_1201_recorded), n1-c life-207 60F (test_deep_teleport_1114_r
 roles), n1-b life-416 80F (test_deep_recall_loot_1123_recorded) and n1-b life-424 90F
 (test_n1b_424_90f_loop_1201_recorded, the fourth stop: a held approach with no step), the LEAVE
 walks of n1-c life-227 89F and n1-b life-424 83F (test_deep_leave_stairs_first_1201_recorded) and
-n1-a life-546 76F (test_n1a_546_76f_cycle_1201_recorded, the fifth stop: a ten-step cycle).
+n1-a life-546 76F (test_n1a_546_76f_cycle_1201_recorded, the fifth stop: a ten-step cycle) and n1-c
+life-228 83F (test_deep_leave_walk_flip_1202_recorded, 2026-12-02: the leave's frontier tour alone,
+re-picking its frontier on each cell).
 """
 import tests  # noqa: F401 -- isolate live runtime files
 
@@ -39,6 +41,7 @@ from hengbot.model import Position
 from hengbot.policy import HengbotPolicy
 from hengbot.policy_constants import DIRECTION_KEYS
 from tests import test_deep_leave_stairs_first_1201_recorded as leave_stairs
+from tests import test_deep_leave_walk_flip_1202_recorded as walk_flip
 from tests import test_deep_recall_loot_1123_recorded as recall_loot
 from tests import test_deep_stuck_one_answer_1201_recorded as stuck_1201
 from tests import test_deep_t1_rungs2_1201_recorded as rungs2
@@ -145,7 +148,8 @@ class DeepNoAlternationPropertyTest(unittest.TestCase):
                      teleport_1114.DeepTeleportRecordedTest, recall_loot.DeepRecallLoot1123RecordedTest,
                      loop_424_90f.N1b42490fLoop1201RecordedTest,
                      leave_stairs.N1c227LeaveStairsFirstTest, leave_stairs.N1b424LeaveStairsFirstTest,
-                     cycle_546_76f.N1a54676fCycle1201RecordedTest):
+                     cycle_546_76f.N1a54676fCycle1201RecordedTest,
+                     walk_flip.N1c228LeaveWalkFlip1202RecordedTest):
             case.setUpClass()
 
     def run_replays(self):
@@ -183,6 +187,7 @@ class DeepNoAlternationPropertyTest(unittest.TestCase):
             helper(leave_stairs.N1c227LeaveStairsFirstTest, "test_the_record").replay()
             helper(leave_stairs.N1b424LeaveStairsFirstTest, "test_the_record").replay()
             helper(cycle_546_76f.N1a54676fCycle1201RecordedTest, "test_the_record").replay()
+            helper(walk_flip.N1c228LeaveWalkFlip1202RecordedTest, "test_the_record").replay()
         return recorder.rows
 
     def test_no_walk_back_and_forth_under_the_same_facts(self):

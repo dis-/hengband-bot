@@ -182,10 +182,19 @@ class N1b42490fLoop1201RecordedTest(unittest.TestCase):
         refused = deep_turnback.step_key(policy, at_b[1], A)
         self.assertIsNotNone(refused)
         self.assertEqual(policy.last_reason, deep_teleport.STUCK_RECALL_REASON)
-        # One mover walking on and back (the same reason both ways) is not refused.
+        # One watched mover walking on and back by itself (the same reason both ways) is refused on
+        # the second lap too (2026-12-02, n1-c life-228 83F); its first lap is free.
+        setattr(policy, deep_turnback.MEMORY, None)
+        for board, step in ((at_a[2], B), (at_b[2], A), (at_a[3], B)):
+            policy.last_reason = deep_teleport.STUCK_WALK_REASON
+            self.assertIsNone(deep_turnback.step_key(policy, board, step))
+        policy.last_reason = deep_teleport.STUCK_WALK_REASON
+        self.assertIsNotNone(deep_turnback.step_key(policy, at_b[3], A))
+        self.assertEqual(policy.last_reason, deep_teleport.STUCK_RECALL_REASON)
+        # A mover no rule watches (the explore) is left to the loop guard as before.
         setattr(policy, deep_turnback.MEMORY, None)
         for board, step in ((at_a[2], B), (at_b[2], A), (at_a[3], B), (at_b[3], A)):
-            policy.last_reason = deep_teleport.STUCK_WALK_REASON
+            policy.last_reason = "explore"
             self.assertIsNone(deep_turnback.step_key(policy, board, step))
 
 

@@ -336,7 +336,8 @@ REGISTRY = (
     S("_deep_stuck_reached", "deep_teleport", FLOOR,
       "(floor_key, frozenset of the goals reached)"),
     S("_deep_leave_tour", "deep_teleport", FLOOR,
-      "(floor_key, the frontier steps of the stuck walk under the LEAVE verdict) (2026-12-01)"),
+      "(floor_key, the frontier steps of the stuck walk under the LEAVE verdict, the last turn "
+      "counted, the frontier kept) (2026-12-01, the frontier 2026-12-02)"),
     S("_deep_livelock_valve", "deep_teleport", FLOOR,
       "(floor_key, spent) of the navigation livelock handed to stuck_key on this floor (2026-12-01)"),
     # deep_turnback
