@@ -36,6 +36,11 @@ The rescues are the owner rules' remedies, each an existing owner's own key:
                      heavier one sheds reserved quantities, cheapest per weight
                      first (coordinator 2026-11-27, 2026-11-28);
 ``home-settle``      walk back to Home to settle a pending Home transfer;
+``equipment-transfer`` an equipment swap still open at the town end: its own next step
+                     (the session's town key, or the Home page's), else the swap is
+                     closed (an unstarted one dropped, a started one abandoned to its
+                     restoration) and a carried depth piece worn back
+                     (``equipment_capacity.close_for_departure``, ``abort_rewear_key``);
 ``rest``             rest off HP, mana and a temporary status.
 
 Each action starts at most ``ATTEMPTS_PER_VISIT`` times per leaf in a visit
@@ -122,7 +127,9 @@ RESCUES: dict[str, Rescue] = {
     "depth_abilities": Rescue((), "the no-safe-destination fundraising answers it (owner 2026-10-19)"),
     "equipment_observed": Rescue((), "a board defect: the equipment channel was not observed"),
     "store_transfer_clear": Rescue((), "an in-flight store transfer settles on its own board"),
-    "equipment_transfer_clear": Rescue((), "an in-flight equipment transfer settles on its own board"),
+    # n1-a life-546 2026-12-02 10:47 and n1-b life-411 2026-11-21 01:09
+    # (town:blocked:survival:equipment_transfer_clear): the open swap is handed its turn, or closed.
+    "equipment_transfer_clear": Rescue(("equipment-transfer",)),
 }
 
 SUPPLY_LEAVES_STORES = {"identify_staff_ready": (STORE_MAGIC, STORE_BLACK)}
@@ -343,6 +350,28 @@ def _home_settle(policy: Any, board: Any, leaf: str) -> str | None:
     return _approach(policy, board, STORE_HOME)
 
 
+def _equipment_transfer(policy: Any, board: Any, leaf: str) -> str | None:
+    """The equipment swap the town end found open (``equipment_transfer_clear``).
+
+    The swap's own step answers first: the session's town key (its next admitted action, its
+    walk to Home, its wait for a posted action's confirmation).  A session that gives no step on
+    this board is closed for the departure (``equipment_capacity.close_for_departure``) and a
+    carried piece of a missing depth ability is worn back (``abort_rewear_key``).  n1-a life-546
+    2026-12-02 10:46:52 (build bot-06975e862): the feet swap's takeoff was refused, the town end
+    asked the leaf with the session open and its rescue row was empty, so the visit stopped on
+    town:blocked:survival:equipment_transfer_clear (the same leaf as n1-b life-411 11-21 01:09).
+    """
+    from hengbot import equipment_capacity
+    if policy._equipment_transaction_session is not None:
+        key = policy._town_producer_entry(
+            "_equipment_transaction_town_key#2",
+            lambda: policy._equipment_transaction_town_key(board), board=board)
+        if key is not None:
+            return key
+        equipment_capacity.close_for_departure(policy, board)
+    return equipment_capacity.abort_rewear_key(policy, board)
+
+
 def _rest(policy: Any, board: Any, leaf: str) -> str | None:
     from hengbot.policy_constants import REST_MACRO
     player = board.player
@@ -363,6 +392,7 @@ ACTIONS: dict[str, Callable[[Any, Any, str], str | None]] = {
     "purchase-deposit": _purchase_deposit,
     "overweight-give-way": _overweight_give_way,
     "home-settle": _home_settle,
+    "equipment-transfer": _equipment_transfer,
     "rest": _rest,
 }
 

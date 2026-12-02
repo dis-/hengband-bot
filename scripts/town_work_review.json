@@ -19136,6 +19136,17 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "departure_rescues.py:_equipment_transfer": {
+    "classification": "producer",
+    "rows": [
+      "equipment-transaction"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "The equipment_transfer_clear rescue at the town end (n1-a life-546 2026-12-02 10:46:52): returns the open swap's own town key through _town_producer_entry (_equipment_transaction_town_key#2); a session with no step is closed (equipment_capacity.close_for_departure) and the carried depth piece worn back (equipment_capacity.abort_rewear_key, slot_lending.wield_back); no command of its own.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "departure_rescues.py:_rest": {
     "classification": "producer",
     "rows": [
