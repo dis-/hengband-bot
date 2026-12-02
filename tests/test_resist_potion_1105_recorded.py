@@ -349,8 +349,9 @@ class BlackMarketTest(unittest.TestCase):
     def test_the_kinds_that_save_a_life_come_first(self):
         resist = shop.store_item("a", TVAL_POTION, SV_POTION_RESISTANCE, price=500, count=3)
         speed = shop.store_item("b", TVAL_POTION, SV_POTION_SPEED, price=500, count=3)
-        # Twenty carried and none of the other: the fewer held does not decide it.
-        held = [*TOWN._supplies(), shop.item("s", TVAL_POTION, SV_POTION_SPEED, count=20)]
+        # Nine carried and none of the other: the fewer held does not decide it.  (Twenty until
+        # 2026-12-02: a kind at its carry target is no optional buy now, optional_stock.)
+        held = [*TOWN._supplies(), shop.item("s", TVAL_POTION, SV_POTION_SPEED, count=9)]
         policy, town = self._shelf(resist, speed, gold=10000, inventory=held)
         self.assertEqual(policy._next_purchase(town), speed)
 

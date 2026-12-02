@@ -7420,28 +7420,27 @@ class OptionalBlackMarketPotionTest(unittest.TestCase):
     # recording; with it the character also files the Temple errand and keeps its carried potion, so
     # the recorded route is pinned with no stock wanted.
     @patch.object(heroism_potion, "carry_target", lambda snapshot: 0)
-    def test_existing_stockpile_does_not_cap_bounded_black_market_stack(self):
-        inventory = [
-            *self._supplies(),
-            item("s", TVAL_POTION, SV_POTION_SPEED, count=20),
-            item("h", TVAL_POTION, SV_POTION_HEALING, count=20),
-        ]
-        wares = [
-            store_item("a", TVAL_POTION, SV_POTION_SPEED, price=1000, count=5),
-            store_item("b", TVAL_POTION, SV_POTION_HEALING, price=1000, count=5),
-        ]
+    def test_stockpile_caps_black_market_stack(self):
+        """Supervisor 2026-12-02 (optional_stock): the optional potion is bought up to
+        (carry target - carried) + (carry target - Home count), here (10-7) + (10-9) = 4;
+        with 20 carried and a full Home nothing is.  Replaced the 2026-11-05 buy-out
+        (test_existing_stockpile_does_not_cap_bounded_black_market_stack)."""
+        wares = [store_item("a", TVAL_POTION, SV_POTION_SPEED, price=1000, count=5)]
         policy = HengbotPolicy()
         self._declare_constructed_departure_prices(policy)
+        policy._home_knowledge_current = True
+        policy._home_knowledge_items = [
+            store_item("a", TVAL_POTION, SV_POTION_SPEED, price=0, count=9)]
         town = self._town(
-            inventory=inventory,
-            store=StoreState(STORE_BLACK, wares),
-            gold=10000,
-        )
-
-        self.assertEqual(policy._next_required_store_type(replace(town, store=None)), STORE_BLACK)
-        purchase = policy._next_purchase(town)
+            inventory=[*self._supplies(), item("s", TVAL_POTION, SV_POTION_SPEED, count=7)],
+            store=StoreState(STORE_BLACK, wares), gold=10000)
+        purchase = policy._black_market_optional_purchase(town)
         self.assertIsNotNone(purchase)
-        self.assertEqual(policy._purchase_quantity(town, purchase), 5)
+        self.assertEqual(policy._purchase_quantity(town, purchase), 4)
+        full = self._town(
+            inventory=[*self._supplies(), item("s", TVAL_POTION, SV_POTION_SPEED, count=20)],
+            store=StoreState(STORE_BLACK, wares), gold=10000)
+        self.assertIsNone(policy._black_market_optional_purchase(full))
 
     def test_speed_and_healing_surplus_is_deposited_to_carry_ten(self):
         speed = item("s", TVAL_POTION, SV_POTION_SPEED, count=21)
@@ -7477,8 +7476,9 @@ class OptionalBlackMarketPotionTest(unittest.TestCase):
         )
 
         self.assertEqual(policy._next_purchase(town).sval, SV_POTION_HEALING)
+        # The Home list unknown: only the pack's shortage (optional_stock, 2026-12-02).
         self.assertEqual(
-            policy._purchase_quantity(town, policy._next_purchase(town)), 5
+            policy._purchase_quantity(town, policy._next_purchase(town)), 1
         )
 
     def test_recorded_tight_gold_board_reserves_required_identify_charges(self):

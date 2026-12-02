@@ -35,8 +35,9 @@ import io
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest import mock
 
-from hengbot import town_terminal
+from hengbot import optional_stock, town_terminal
 from hengbot.policy import staged_prompt_chain_matches
 from hengbot.town_terminal import gather_town_end, verdict_town_end
 from replay_town_arrival import adopt_calibration, cli_driver
@@ -65,7 +66,9 @@ class TransferClear546Test(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.rows = []
-        with TemporaryDirectory() as raw:
+        # DECLARED HELD: the optional Black Market buy as the recorded build made it (row 26's
+        # Potion of Speed); since 2026-12-02 optional_stock refuses it past the Home's stock.
+        with TemporaryDirectory() as raw,                 mock.patch.object(optional_stock, "purchase_allowance", lambda *_args: None),                 mock.patch.object(optional_stock, "carry_shortage", lambda *_args: None):
             scratch = Path(raw)
             driver = cli_driver(scratch)
             policy, _journal, steps = load(FIXTURE, scratch, driver=driver,
