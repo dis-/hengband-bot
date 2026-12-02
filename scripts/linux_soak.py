@@ -51,6 +51,13 @@ OWNER_HALT_REASONS = frozenset({
 # instance like an owner halt and waits for the fix (owner 2026-11-16, after n1-b life-407 Lv50 retired while the
 # supervisor could not stop it by hand).  Resume after the fix by removing the .paused file and starting the unit.
 HALT_LEVEL = 30
+# A game that ends without the death question (the runner sees game_dead and no DEATH_TEXT) is a crash of the game
+# itself: the signal handler panic-saves and quits with 「ソフトのバグ」 (src/io/signal-handlers.cpp
+# handle_signal_abort).  At HALT_LEVEL or above the character is not discarded (supervisor 2026-12-03, after n1-b
+# life-427 Lv36 at Angband 55F with full HP was replaced by a new character on 2026-12-02 23:32 and restored by hand):
+# the save is copied to saved-copies/<instance>-life-<n>-crash-<stamp>.SOAK, the instance pauses with this rule and the
+# runner exits 5 like the other halts.  --continue then resumes the same life from its (panic) save.
+GAME_CRASH_HALT_RULE = "game-crash-halt"
 MEMORY_FLOOR_KB = 60_000
 # 2026-10-20 19:13 the disk filled up (95 GB) and preserve() crashed the runner. Below this the runner saves the game
 # and stops cleanly; the Windows watcher deletes old captures on this machine at 10 GB, copying nothing to Windows
@@ -278,6 +285,45 @@ def make_winner_copy(life: Path, instance: str, life_index: int, dest_root: Path
     os.rename(work, final)
     (final / WINNER_MARKER).write_text(str(final) + "\n", encoding="utf-8")
     return final
+
+
+def halt_rule_for(reason: str, died: bool, game_dead: bool, level) -> str | None:
+    """The rule that pauses the instance at this bot exit instead of restarting it, or None.
+
+    A death never halts.  A game that ended without the death text halts only at HALT_LEVEL or above
+    (GAME_CRASH_HALT_RULE); below it the runner starts a new character as before.  The other halts read the bot's
+    own stop: an owner halt reason, a crash of our code, and the first stop of a character at HALT_LEVEL."""
+    grown = isinstance(level, int) and level >= HALT_LEVEL
+    if died:
+        return None
+    if game_dead:
+        return GAME_CRASH_HALT_RULE if grown else None
+    if reason in OWNER_HALT_REASONS:
+        return "owner-halt"
+    if reason.startswith("crash:"):
+        # A crash is our own code (2026-11-28: 478b571d14 discarded four n1-c characters
+        # through the same-reason escalation): pause and wait for the fix, never a new life.
+        return "crash-halt"
+    if grown:
+        return f"level-{HALT_LEVEL}-first-stop"
+    return None
+
+
+def crash_save_copy(save: Path, instance: str, life_index: int, dest_root: Path | None = None,
+                    stamp: str | None = None) -> dict:
+    """Copy the save a crashed game left (its panic save, or the last ordinary save when the panic save failed) to
+    <dest_root>/<instance>-life-<n>-crash-<stamp>.SOAK.  Never raises: the fields say what was copied or why not."""
+    dest_root = dest_root or SAVED_COPIES
+    name = f"{instance}-life-{life_index:03d}-crash-{stamp or time.strftime('%Y%m%d-%H%M%S')}.SOAK"
+    try:
+        stat = save.stat()
+        dest_root.mkdir(parents=True, exist_ok=True)
+        target = dest_root / name
+        shutil.copy2(save, target)
+    except OSError as error:
+        return {"crash_copy": None, "crash_copy_error": f"{type(error).__name__}: {error}"}
+    return {"crash_copy": str(target), "save_bytes": stat.st_size,
+            "save_mtime": time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime(stat.st_mtime))}
 
 
 def dominant_reason(life: Path) -> str:
@@ -751,31 +797,29 @@ class Instance:
                     self.recent.popleft()
                 repeats = sum(1 for _, other in self.recent if other == reason)
                 level = (last_row(self.life / "state.jsonl").get("player") or {}).get("level") or 0
-                halt_rule = None
-                if not (died or game_dead):
-                    if reason in OWNER_HALT_REASONS:
-                        halt_rule = "owner-halt"
-                    elif reason.startswith("crash:"):
-                        # A crash is our own code (2026-11-28: 478b571d14 discarded four n1-c characters
-                        # through the same-reason escalation): pause and wait for the fix, never a new life.
-                        halt_rule = "crash-halt"
-                    elif isinstance(level, int) and level >= HALT_LEVEL:
-                        halt_rule = f"level-{HALT_LEVEL}-first-stop"
+                # The game's exit status (1 after its panic save 「ソフトのバグ」, z-util.cpp quit()).
+                exited = {"game_returncode": self.game.returncode} if game_dead else {}
+                halt_rule = halt_rule_for(reason, died, game_dead, level)
                 if halt_rule:
-                    answered = all(self.send_keys("\x1b") for _ in range(3))
-                    if answered:
-                        self.send_keys("\x13")   # save: the board stays for the report
-                        time.sleep(2)
+                    if game_dead:
+                        # Nothing answers keys any more: keep the save the game left (and a copy of it).
+                        answered = False
+                        exited.update(crash_save_copy(self.save_file(), self.args.instance, self.life_index))
+                    else:
+                        answered = all(self.send_keys("\x1b") for _ in range(3))
+                        if answered:
+                            self.send_keys("\x13")   # save: the board stays for the report
+                            time.sleep(2)
                     (SOAK / f"{self.args.instance}.paused").write_text(json.dumps(
                         {"time": now(), "rule": halt_rule, "life": self.life_index, "reason": reason,
-                         "captured": captured}, ensure_ascii=False) + "\n", encoding="utf-8")
+                         "captured": captured, **exited}, ensure_ascii=False) + "\n", encoding="utf-8")
                     self.log("owner-halt", reason=reason, captured=captured, bot_uptime_s=uptime,
-                             game_answers=answered, rule=halt_rule)
+                             game_answers=answered, rule=halt_rule, **exited)
                     return 5
                 if died or game_dead:
                     death_dump = self.capture_death_dump() if died else None
                     self.log("death" if died else "game-exited", reason=reason, captured=captured,
-                             bot_uptime_s=uptime, **({"death_dump": death_dump} if died else {}))
+                             bot_uptime_s=uptime, **({"death_dump": death_dump} if died else exited))
                     self.new_life("death" if died else "game-exited")
                 elif repeats >= SAME_REASON_LIMIT:
                     self.log("escalate", reason=reason, captured=captured, bot_uptime_s=uptime,
