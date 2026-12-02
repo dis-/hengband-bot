@@ -22,14 +22,20 @@ in view, which change along a lap as monsters come into and out of sight), the H
 would complete the second lap of a cycle of ``period`` steps (2 to ``MAX_PERIOD``): the last
 ``2 * period`` steps, this one included, are one closed walk of ``period`` steps (each step starts
 where the one before ended, and the walk ends where it began) taken twice, under the same facts
-with no HP drop, owned by at least two reasons and one of them a watched mover's
-(``WATCHED_PREFIXES``: the rungs that move for a known T1, a fetch or the stairs,
-scripts/deep_t1_mover_lint.py reads this tuple), is refused: the movers disagree and none makes
-progress, so the board goes to the stuck escape's last rung, Word of Recall (deep_teleport
+with no HP drop, with a watched mover's step in it (``WATCHED_PREFIXES``: the rungs that move
+for a known T1, a fetch or the stairs, scripts/deep_t1_mover_lint.py reads this tuple), is refused:
+the movers disagree, or one mover re-chooses its goal on each cell, and none makes progress, so
+the board goes to the stuck escape's last rung, Word of Recall (deep_teleport
 ``_recall_key``, ``STUCK_RECALL_REASON``; the countdown is then deep_t1_verdict's
 ``deep-t1:recall-wait``); with no Recall to read the step is taken and the loop guard stops the
 floor as before (no wait is added: a wait in place would only move the stop).  The first lap is
 free: a fetch and the walk back from it is an ordinary pair.  A-B-A-B is the cycle of period 2.
+
+One mover alone (2026-12-02): until then the cycle had to be owned by two reasons, and the leave's
+stuck walk (``stuck:deep-walk``) going '9' from (15,96) and '1' from (14,97) by itself was let
+through until the viewing server's loop detector stopped n1-c life-228 on Angband 83F (2026-12-02
+17:24:13, turn 31656360, 32 decisions; the root, the tour re-picking its frontier on each cell, is
+fixed in deep_teleport ``_tour_step``).
 """
 from __future__ import annotations
 
@@ -96,7 +102,8 @@ def second_lap(rows) -> int | None:
             continue
         if any(lap[3] != laps[0][3] or lap[4] < laps[0][4] for lap in laps):
             continue
-        reasons = {lap[2] for lap in laps}
-        if len(reasons) >= 2 and any(_watched(reason) for reason in reasons):
+        # One watched mover going round alone is no progress either (2026-12-02, n1-c life-228
+        # 83F: the leave's stuck walk alone, '9'/'1' 32 times, to the loop detector's stop).
+        if any(_watched(lap[2]) for lap in laps):
             return period
     return None

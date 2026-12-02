@@ -57,12 +57,18 @@ def _xz(directory, name):
 
 def old_walk_order():
     """The leave walk before 2026-12-01 (the revert here; the recorded tests about the steps live
-    took replay it too): every goal in one set, no take on arrival, no tour bound."""
+    took replay it too): every goal in one set, no take on arrival, no tour bound, no frontier
+    kept between boards."""
     original = deep_teleport._stuck_goals
+    tour_step = deep_teleport._tour_step
     return (mock.patch.object(deep_teleport, "_stuck_goals",
                               lambda policy, snapshot: (set(), set().union(*original(policy, snapshot)))),
             mock.patch.object(deep_t1_verdict, "_down_stairs_key", lambda policy, snapshot: None),
-            mock.patch.object(deep_teleport, "LEAVE_FRONTIER_STEPS", 10 ** 9))
+            mock.patch.object(deep_teleport, "LEAVE_FRONTIER_STEPS", 10 ** 9),
+            # No frontier kept between boards (2026-12-02): a fresh pick on each one.
+            mock.patch.object(deep_teleport, "_tour_step",
+                              lambda policy, snapshot, target, cells:
+                              (None, None) if target is not None else tour_step(policy, snapshot, None, cells)))
 
 
 class _Replay(unittest.TestCase):

@@ -88,7 +88,9 @@ the gate deep_t1_verdict ``_down_stairs_key`` takes it on) is walked to before a
 with no known way to one (the rod's detect_all shows stairs, not the floor between), the
 frontiers nearer a staircase than the player first (``_toward_stairs``); after
 ``LEAVE_FRONTIER_STEPS`` steps toward a frontier on the floor visit Recall is read in place of
-the next one.  Elsewhere (the stuck and livelock escapes with no T1 to leave) the order stays.
+the next one.  The frontier picked is kept while it is still one with a route (2026-12-02,
+``_tour_step``: the "nearer a staircase than the player" set moves with the player).
+Elsewhere (the stuck and livelock escapes with no T1 to leave) the order stays.
 
 One answer (2026-12-01, MAINTAINABILITY 3): the two other last resorts of a floor the player
 cannot move on from, the idle ladder's last Recall (policy ``_town_idle_key``) and the
@@ -139,7 +141,8 @@ STUCK_MEMORY = "_deep_stuck_reached"  # (floor_key, frozenset of the goals reach
 # decisions (p50 20, p75 95, the most 599); a frontier is never stood on -- it is seen and stops
 # being one as the walk comes near -- so the reached goals (``STUCK_MEMORY``) count none of them).
 LEAVE_FRONTIER_STEPS = 298
-# (floor_key, the frontier steps walked under LEAVE, the game turn of the last one counted)
+# (floor_key, the frontier steps walked under LEAVE, the game turn of the last one counted, the
+# frontier the tour heads for (``_tour_step``, 2026-12-02))
 LEAVE_TOUR_MEMORY = "_deep_leave_tour"
 # (floor_key, spent): this floor's navigation livelock was handed to ``stuck_key``
 # (``livelock_key``); spent: a later trip of the floor reads Recall.
@@ -470,14 +473,48 @@ def _stuck_goals(policy, snapshot) -> tuple[set, set]:
     return stairs, frontiers
 
 
+def _stairs_distance(cell, stairs) -> int:
+    """The game's distance from ``cell`` to the nearest of ``stairs``."""
+    return min(game_distance(cell, stair) for stair in stairs)
+
+
 def _toward_stairs(here, stairs, frontiers) -> set:
     """The ``frontiers`` nearer (the game's distance) one of ``stairs`` than ``here``: each one
     arrived at is nearer a staircase than the last, so the tour heads for the stairs a detection
     showed with no known way to them (the rod's detect_all shows stairs, not the floor between)."""
-    def nearest(cell):
-        return min(game_distance(cell, stair) for stair in stairs)
-    limit = nearest(here)
-    return {cell for cell in frontiers if nearest(cell) < limit}
+    limit = _stairs_distance(here, stairs)
+    return {cell for cell in frontiers if _stairs_distance(cell, stairs) < limit}
+
+
+def _tour_step(policy, snapshot, target, cells) -> tuple:
+    """(the first step, the frontier it heads for) of the leave's frontier tour, else (None, None).
+    With ``target`` (the frontier the tour picked on an earlier board): the walk to it while it is
+    still one of ``cells`` and has a route (``stuck_key`` also drops it once it is farther from a
+    staircase than the player).  Without: the walk to the nearest of ``cells``, and the one it
+    picked.
+
+    The pick is kept (2026-12-02): the set ``_toward_stairs`` gives is measured from the player, so
+    a frontier as far from a staircase as the player is out of it on one cell and in it on the
+    next (kept, the test is "not farther than the player": the strict "nearer" of the pick gets
+    hysteresis, and a frontier the walk has passed is dropped).  n1-c life-228 (Angband 83F, 2026-12-02 17:21:58 - 17:24:13, turns 31656251 - 31656360):
+    from (15,96) (20 from the staircase at (33,104)) the frontier (19,90) (also 20) was not nearer
+    and the walk went '9' for (11,96); from (14,97) (21) it was, and the walk went '1' for it, 32
+    times until the loop detector stopped the floor.  The 23 ``livelock:recall-escape`` reads of
+    the 3.3 hours before (6.9 an hour, 29% of the forced Recalls) each followed the same '9'/'1'
+    style back-and-forth of ``stuck:deep-walk``."""
+    from hengbot import goal_route  # import cycle
+
+    if target is not None:
+        if target not in cells:
+            return None, None
+        step = policy._nearest_goal_step(snapshot, lambda grid: grid.position == target)
+        return (step, target) if step is not None else (None, None)
+    predicate = lambda grid: grid.position in cells  # noqa: E731 -- the goal kind of the route
+    step = policy._nearest_goal_step(snapshot, predicate)
+    if step is None:
+        return None, None
+    path = goal_route.committed_path(policy, predicate)
+    return step, (path[-1] if path else None)
 
 
 def stuck_key(policy, snapshot, *, recall: bool = True) -> str | None:
@@ -518,20 +555,31 @@ def stuck_key(policy, snapshot, *, recall: bool = True) -> str | None:
             # in place of the next step (without one the tour goes on).
             memory = getattr(policy, LEAVE_TOUR_MEMORY, None)
             if memory is None or memory[0] != snapshot.floor_key:
-                memory = (snapshot.floor_key, 0, None)
+                memory = (snapshot.floor_key, 0, None, None)
             toured = memory[1]
             if recall and toured >= LEAVE_FRONTIER_STEPS:
                 read = _recall_key(policy, snapshot, STUCK_RECALL_REASON)
                 if read is not None:
                     return read
-            toward = _toward_stairs(here, stairs, goals - stairs) if stairs else set()
-            if toward:
-                walk = policy._nearest_goal_step(snapshot, lambda grid: grid.position in toward)
+            # The frontier the tour walks to is kept while it is still a goal with a route
+            # (``_tour_step``): the "nearer a staircase than the player" set moves with the
+            # player, and a fresh pick on each board walked n1-c life-228 83F back and forth.
+            target = memory[3] if len(memory) > 3 else None
+            if target is not None and stairs and (
+                    _stairs_distance(target, stairs) > _stairs_distance(here, stairs)):
+                target = None  # passed: the player is nearer a staircase than the kept frontier
+            if target is not None:
+                walk, target = _tour_step(policy, snapshot, target, goals - stairs)
             if walk is None:
-                walk = policy._nearest_goal_step(snapshot, lambda grid: grid.position in goals)
-            if walk is not None and memory[2] != snapshot.turn:
+                toward = _toward_stairs(here, stairs, goals - stairs) if stairs else set()
+                if toward:
+                    walk, target = _tour_step(policy, snapshot, None, toward)
+            if walk is None:
+                walk, target = _tour_step(policy, snapshot, None, goals)
+            if walk is not None:
                 # One step a game turn (the oscillation breaker asks this walk again on a board).
-                setattr(policy, LEAVE_TOUR_MEMORY, (snapshot.floor_key, toured + 1, snapshot.turn))
+                counted = toured + 1 if memory[2] != snapshot.turn else toured
+                setattr(policy, LEAVE_TOUR_MEMORY, (snapshot.floor_key, counted, snapshot.turn, target))
         if walk is None and not leaving:
             walk = policy._nearest_goal_step(snapshot, lambda grid: grid.position in goals)
         if walk is not None:
