@@ -73,6 +73,7 @@ class InnRefillStay:
     closed: bool = False  # the walk could not go on: enter as it is
     progress: tuple | None = None
     positions: dict = field(default_factory=dict)
+    rest_tries: int = 0  # the counted rests in town in place of the night (me_town_rest)
 
 
 def state(policy) -> InnRefillStay:
@@ -192,8 +193,28 @@ def destruction_key(policy, snapshot) -> str | None:
             or not armor_smith.board_allows(policy, snapshot)
             or not dive_reaches_deep(policy, snapshot)):
         return None
+    # Supervisor 2026-12-03: a counted rest where it stands refills the same uses in a small part
+    # of the night's game time (me_town_rest); the night only when the rest does not answer.
+    rest = _rest_key(policy, snapshot)
+    if rest is not None:
+        return rest
     return _stay_key(policy, snapshot, DESTRUCTION_PRODUCER, DESTRUCTION_APPROACH_REASON,
                      DESTRUCTION_REST_REASON)
+
+
+def _rest_key(policy, snapshot) -> str | None:
+    """The counted rest in town for the absorbed *Destruction*'s shortfall (me_town_rest), the
+    lists read again after it as after the night (``observe``)."""
+    from hengbot import me_capability, me_town_rest
+    from hengbot.model import SV_STAFF_DESTRUCTION
+
+    power = ("staff", SV_STAFF_DESTRUCTION)
+    count = me_capability.count(policy, snapshot, *power)
+    shortfall = count - me_capability.charges(policy, snapshot, *power)
+    key = me_town_rest.key(policy, snapshot, state(policy), count=count, shortfall=shortfall)
+    if key is not None:
+        setattr(policy, REFRESH_AFTER, snapshot.turn)
+    return key
 
 
 def _stay_key(policy, snapshot, family: str, approach_reason: str, rest_reason: str,

@@ -219,6 +219,15 @@ def is_recall_wait(snapshot: Any, reason: str | None) -> bool:
     return reason in RECALL_WAIT_REASONS and bool(snapshot.player.recalling)
 
 
+def is_game_wait(snapshot: Any, reason: str | None) -> bool:
+    """Whether a town decision is one of the game's own waits that bound themselves, which no
+    stage deadline counts: the recall countdown (``is_recall_wait``), and the counted rest for the
+    absorbed *Destruction* in place of the inn's night (me_town_rest, at most ``REST_TRIES`` a stay
+    in town; supervisor 2026-12-03)."""
+    from hengbot.me_town_rest import REST_REASON
+    return is_recall_wait(snapshot, reason) or reason == REST_REASON
+
+
 def is_walking(key: Any, reason: str | None) -> bool:
     """Whether a town decision is a walk, which no stage deadline counts."""
     from hengbot.policy_constants import DIRECTION_KEYS
@@ -346,7 +355,7 @@ def note_decision(policy: Any, snapshot: Any, key: Any = None) -> None:
             segments.append([INTERRUPT, sequence, sequence, 0, 1])
         return
     if not (is_walking(key, policy.last_reason)
-            or is_recall_wait(snapshot, policy.last_reason)):
+            or is_game_wait(snapshot, policy.last_reason)):
         visit.stage_decisions[stage] = visit.stage_decisions.get(stage, 0) + 1
     if segments and segments[-1][0] in {stage, INTERRUPT} and segments[-1][3] == 0:
         # The visit opened on interrupts: they belong to its first stage.
@@ -365,12 +374,12 @@ def stage_deadline_stop(policy: Any, snapshot: Any, key: Any = None) -> str | No
     The decision about to be made belongs to the stage of its reason; when
     the visit already made that stage's deadline of decisions, this one is the
     stage's stop instead (STAGE_DEADLINE_STOP_PREFIX + stage).  An interrupt,
-    the rewrite stage, a walk, a recall countdown's wait and a dungeon board have no
+    the rewrite stage, a walk, the game's own wait (``is_game_wait``) and a dungeon board have no
     deadline.
     """
     if not (snapshot.in_town or snapshot.store is not None):
         return None
-    if is_walking(key, policy.last_reason) or is_recall_wait(snapshot, policy.last_reason):
+    if is_walking(key, policy.last_reason) or is_game_wait(snapshot, policy.last_reason):
         return None
     from hengbot.town_hold import claim_family_of
     from hengbot.town_visit import town_visit

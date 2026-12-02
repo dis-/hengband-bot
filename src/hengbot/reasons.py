@@ -971,7 +971,12 @@ class BoundedWait(NamedTuple):
     rule: str
 
 
-BOUNDED_WAITS: list[BoundedWait] = []
+BOUNDED_WAITS: list[BoundedWait] = [
+    # Supervisor 2026-12-03: the counted rest in town for the absorbed *Destruction* in place of
+    # the inn's night, at most REST_TRIES a stay in town (me_town_rest).
+    BoundedWait("depart:destruction-rest", "me_town_rest.REST_TRIES",
+                "the town rest before a 50F+ dive (supervisor 2026-12-03)"),
+]
 
 
 def stationary_set(match: str) -> frozenset:

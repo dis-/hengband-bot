@@ -36,7 +36,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest import mock
 
-from hengbot import me_inn_refill
+from hengbot import me_inn_refill, me_town_rest
 from hengbot.model import parse_snapshot
 from hengbot.monrace_knowledge import load_monrace_knowledge
 from tests.support.recorded import EDIT, _policy
@@ -108,7 +108,10 @@ class N1b427RepetitionNight1202RecordedTest(unittest.TestCase):
 
     def test_the_repetition_takes_the_night(self):
         reasons = [reason for reason, _key in self.decide()]
-        self.assertIn(me_inn_refill.DESTRUCTION_APPROACH_REASON, reasons)
+        # The refill destruction_key answers: the counted rest in town before the inn's night
+        # since supervisor 2026-12-03 (me_town_rest), the night when the rest does not answer.
+        self.assertTrue({me_inn_refill.DESTRUCTION_APPROACH_REASON, me_town_rest.REST_REASON} & set(reasons),
+                        reasons)
         self.assertNotIn("town:repetition-depart:recall", reasons)
 
     def test_revert_reads_recall_as_live(self):
