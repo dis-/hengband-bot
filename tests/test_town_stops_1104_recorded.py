@@ -32,7 +32,7 @@ from hengbot.model import Position, STORE_ALCHEMIST, parse_snapshot
 from hengbot.policy import HengbotPolicy, staged_prompt_chain_matches
 from hengbot.equipment_capacity import plan_equipment_transactions
 from hengbot.policy_types import StoreVisit, StoreVisitPhase
-from hengbot.town_pack_budget import reserve_swap_slot
+from hengbot.town_pack_budget import transaction_reserve_use
 from hengbot.town_terminal import (
     equipped_identification_target, gather_recall_departure, gather_town_end, verdict_town_end,
 )
@@ -417,7 +417,7 @@ class TownStops1104RecordedTest(executor_pins.ProductionHarness):
             self.assertFalse(policy._town_pack_space_ready(carried))
             self.assertIn("free_pack_slots_ready", gather_recall_departure(policy, carried).failed)
             self.assertNotEqual(verdict_town_end(gather_town_end(policy, carried)).kind, "depart")
-            self.assertEqual(reserve_swap_slot(replace(worn, slot="t")), 0)
+            self.assertEqual(transaction_reserve_use(policy, replace(worn, slot="t")), 0)
 
     def test_transaction_the_visit_closed_is_not_home_work_left(self):
         """n1-c life-129 13:18, town:blocked:unmet:equipment_departure_ready.

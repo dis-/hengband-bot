@@ -2,6 +2,7 @@
 
 from contextlib import contextmanager
 from contextvars import ContextVar
+from dataclasses import replace
 
 from hengbot import equipment_target
 from hengbot.equipment_transaction_planner import plan_equipment_transactions as _plan
@@ -9,11 +10,9 @@ from hengbot import town_pack_budget as budget
 
 
 # A swap that closes a depth ability the worn kit lacks for the departure may use the pack's
-# departure reserve down to its last slot (``survival_room``).
+# departure reserve down to its last slot (``survival_room``; town_pack_budget
+# ``transaction_capacity``).  Read only when the plan is admitted.
 _SURVIVAL_ROOM: ContextVar[bool] = ContextVar("equipment_survival_room", default=False)
-# The slot the forced departure keeps free in any case (departure_leaf_classes TOP_UP
-# free_pack_slots_ready's line: one slot).
-SURVIVAL_FREE_SLOTS = 1
 
 
 @contextmanager
@@ -34,7 +33,9 @@ def survival_room(active: bool = True):
 
 
 def plan_equipment_transactions(*args, **kwargs):
-    """Reserve expedition slots before admitting a physical equipment plan."""
+    """Reserve expedition slots before admitting a physical equipment plan, and record on the
+    admitted plan the reserve its steps may fill (town_pack_budget ``transaction_room``: the one
+    answer the executor, the Home withdrawal and the release read)."""
     plan = _plan(*args, **kwargs)
     if not any(action.kind in {'takeoff', 'withdraw'} for action in plan.actions):
         # Empty plans and capacity relief remain legal above the budget.
@@ -42,13 +43,13 @@ def plan_equipment_transactions(*args, **kwargs):
     # A recovery swap keeps each worn depth piece on until its replacement is carried
     # (equipment_transaction_planner ``guard_worn_depth``).
     recovery = _SURVIVAL_ROOM.get()
-    reserved = _plan(*args, pack_capacity=budget.PACK_CAPACITY - budget.MIN_TERMINAL_FREE_PACK_SLOTS,
+    reserved = _plan(*args, pack_capacity=budget.transaction_capacity(False),
                      home_swap_reserve=1, guard_worn_depth=recovery, **kwargs)
     if (recovery
             and any(blocker.startswith('pack-space-required:') for blocker in reserved.blockers)):
-        return _plan(*args, pack_capacity=budget.PACK_CAPACITY - SURVIVAL_FREE_SLOTS,
-                     home_swap_reserve=1, guard_worn_depth=True, **kwargs)
-    return reserved
+        reserved = _plan(*args, pack_capacity=budget.transaction_capacity(True),
+                         home_swap_reserve=1, guard_worn_depth=True, **kwargs)
+    return replace(reserved, reserve_use=budget.transaction_room(reserved))
 
 
 def release_unaffordable_session(policy, snapshot):
@@ -56,6 +57,9 @@ def release_unaffordable_session(policy, snapshot):
 
     No item failed and no movement failed. Keep restoration debt and posted
     operations with their existing owner; only debt-free work can yield here.
+    The admission is the executor's own (town_pack_budget ``transaction_step_fits``: the room
+    the plan recorded), so a takeoff the executor would compose is never dropped here and one it
+    refuses is never kept waiting.
     """
     session = policy._equipment_transaction_session
     action = getattr(session, 'current_action', None)
@@ -69,16 +73,7 @@ def release_unaffordable_session(policy, snapshot):
     if item is None:
         return
     slots = budget.incoming_slots(snapshot, item, item.count)
-    if budget.permits(snapshot, slots, reserve_used=budget.reserve_swap_slot(item)):
-        return
-    if (session.started and budget.free_slots(snapshot) >= slots
-            and policy._equipment_survival_room(snapshot)):
-        # A swap under way that wears a missing depth ability (the planner's survival room)
-        # holds the Home and the pack until it is worn (supervisor 2026-12-02,
-        # equip-atomic-1201): dropped here, its withdrawn piece was carried unworn and the next
-        # plan shelved it again.  n1-a life-546 2026-12-02 03:01 (build bot-34ac38f76): 21 of 23
-        # slots, the 尊厳の宝冠 {r毒} withdrawn, the helm's takeoff refused by the reserve; the
-        # next plan deposited the crown for the shield and the visit ended on livelock-exhausted.
+    if budget.transaction_step_fits(policy, snapshot, item, slots):
         return
     policy._release_claim_goal('equipment-capacity-replan', owners=('equipment-txn',))
     if (policy._store_visit is not None

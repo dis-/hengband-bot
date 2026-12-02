@@ -43,6 +43,7 @@ import tests  # noqa: F401 -- isolate runtime files for a bare-module run
 
 import contextlib
 import copy
+from dataclasses import replace
 import io
 import unittest
 from pathlib import Path
@@ -153,6 +154,34 @@ class EquipAtomic546Test(unittest.TestCase):
         self.assertEqual(len(board.inventory), 21)
         equipment_capacity.release_unaffordable_session(policy, board)
         self.assertIs(policy._equipment_transaction_session, session)
+
+    def test_the_swap_under_way_composes_the_helm_s_takeoff(self):
+        """2026-12-02 pack-room-one-answer: the helm's takeoff fits the room the swap's plan
+        recorded (town_pack_budget ``transaction_room``), so the policy's takeoff (the executor,
+        equipment_mutation ``request_takeoff``) composes it at 21 of 23 slots and the release
+        keeps the swap.  Before, the release kept the swap under way (its started-recovery
+        exception) while the executor refused the takeoff (its one-slot reserve swap only).
+        DECLARED CONSTRUCTED: the crown's withdrawal done (session index 1)."""
+        from hengbot.policy_constants import EQUIPMENT_SLOT_KEY
+        policy, session = self._session()
+        session.index = 1
+        action = session.current_action
+        self.assertEqual(action.kind, "takeoff")
+        board = self.boards[HOME_PAGE_STEP]
+        key = quiet(lambda: policy._equipment_takeoff(
+            board, "transaction-apply", EQUIPMENT_SLOT_KEY[action.target_slot]))
+        self.assertIsNotNone(key, policy.last_reason)
+        self.assertTrue(key.startswith("t"), key)
+        self.assertGreaterEqual(session.plan.reserve_use, 3)
+
+    def test_the_swap_s_every_step_fits_its_recorded_room(self):
+        """The whole plan of the swap, walked from the recorded step-3 board through the real
+        takeoff, wear, Home take and release admissions (tests/support/transaction_walk.py)."""
+        from support.transaction_walk import walk
+        policy, session = self._session()
+        home = [owned.item for owned in policy._equipment_catalog.items if owned.origin == "home"]
+        board = replace(self.boards[SWAP_STEP], store=None)
+        self.assertEqual(walk(policy, board, session.plan, home), [])
 
     def test_a_dropped_swap_wears_the_carried_piece_before_a_stop(self):
         policy, _session = self._session()

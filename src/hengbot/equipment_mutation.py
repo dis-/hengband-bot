@@ -3,7 +3,7 @@
 from __future__ import annotations
 from hengbot.item_reservation import ReservationVerdict, standalone_verdict, checked_item_command
 from hengbot.item_identity import stable_identity  # review S1: the name-free reading
-from hengbot.town_pack_budget import incoming_slots, permits, reserve_swap_slot
+from hengbot.town_pack_budget import incoming_slots, transaction_step_fits
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -370,8 +370,11 @@ class EquipmentMutationExecutor:
                         verdict: ReservationVerdict | None = None, policy=None) -> EquipmentMutationResult:
         slot = _SLOT_BY_KEY.get(slot_key)
         item = _worn(snapshot, slot) or slot_key
-        if getattr(snapshot, "in_town", False) and not permits(snapshot, incoming_slots(snapshot, item, item.count)
-                       if hasattr(item, "tval") else 1, reserve_used=reserve_swap_slot(item)):
+        # The pack admission is the equipment swap's one answer (town_pack_budget
+        # ``transaction_step_fits``: the room the open session's plan recorded).
+        if getattr(snapshot, "in_town", False) and not transaction_step_fits(
+                policy, snapshot, item,
+                incoming_slots(snapshot, item, item.count) if hasattr(item, "tval") else 1):
             return EquipmentMutationResult(None, "town-pack-budget")
         if verdict is None:
             verdict = standalone_verdict("takeoff", item)
@@ -391,7 +394,7 @@ class EquipmentMutationExecutor:
         slots = (incoming_slots(snapshot, displaced, 1)
                  if displaced is not None and getattr(snapshot, "in_town", False) else 0)
         freed = int(any(carried is item and carried.count == 1 for carried in snapshot.inventory))
-        if not permits(snapshot, slots - freed):
+        if not transaction_step_fits(policy, snapshot, item, slots - freed):
             return EquipmentMutationResult(None, "town-pack-budget")
         main = next((it for it in snapshot.equipment if it.slot == "main_hand"), None)
         sub = next((it for it in snapshot.equipment if it.slot == "sub_hand"), None)

@@ -9,9 +9,11 @@ take's pack admission (town_pack_budget ``home_take_fits``: 19 of 23 slots, the 
 which did not know the plan's room (equipment-transaction:withdraw-reservation-refused).
 
 The fixes:
-1. town_pack_budget ``depth_gap_reserve_use`` (one more term of ``leaf_reserve_use``, the take's
-   one reserve answer): the swap's withdrawal of the piece it wears to close a missing depth ability
-   may fill the reserve down to the forced departure's last slot, the room the plan was given.
+1. the Home take's admission reads the room the swap's plan recorded (town_pack_budget
+   ``transaction_reserve_use``, 2026-12-02 pack-room-one-answer: the one answer of the plan, the
+   executor, the withdrawal and the release; it replaced the withdrawal's own
+   ``depth_gap_reserve_use`` exception): the swap's withdrawal of the piece it wears to close a
+   missing depth ability may fill the reserve the plan's peak reaches.
 2. town_terminal ``town_end_key``: a survival:depth_abilities stop is not named while a carried or
    Home piece gives the missing ability (policy ``_equipment_survival_room``); the swap runs.
 
@@ -35,6 +37,7 @@ import tests  # noqa: F401 -- isolate runtime files for a bare-module run
 
 import contextlib
 import copy
+from dataclasses import replace
 import io
 import lzma
 import unittest
@@ -94,8 +97,11 @@ class EquipRecover2546Test(unittest.TestCase):
                                       and equipment_identity(item) == action.item_identity)
                     cls.take_fits = town_pack_budget.home_take_fits(
                         board, cls.shield, 1, policy=policy)
-                    cls.reserve_use = town_pack_budget.depth_gap_reserve_use(
-                        policy, board, cls.shield)
+                    cls.reserve_use = town_pack_budget.transaction_reserve_use(
+                        policy, cls.shield)
+                    from support.transaction_walk import walk
+                    home = [item for item in board.store.items if item.is_equipment]
+                    cls.walk = walk(policy, replace(board, store=None), cls.session.plan, home)
                 key = quiet(lambda: driver(policy, board, policy.choose_key(board)))
                 cls.rows.append((index, recorded, board, key, policy.last_reason))
                 if index < WITHDRAW_STEP:
@@ -129,11 +135,20 @@ class EquipRecover2546Test(unittest.TestCase):
         self.assertTrue(self.shield.name.startswith(SHIELD))
         self.assertEqual(len(self.home_board.inventory), 19)
         self.assertFalse(town_pack_budget.permits(self.home_board, 1))
-        self.assertEqual(self.reserve_use, 3)
+        self.assertEqual(self.reserve_use, self.session.plan.reserve_use)
+        self.assertGreaterEqual(self.reserve_use, 1)
         self.assertTrue(self.take_fits)
         _index, _recorded, _board, key, reason = self.rows[WITHDRAW_STEP]
         self.assertEqual(reason, "equipment-transaction:withdraw")
         self.assertTrue(key.startswith("p"), key)
+
+    def test_every_step_of_the_swap_fits_its_recorded_room(self):
+        """2026-12-02 pack-room-one-answer: the recovery swap's whole plan, walked from the
+        recorded Home page board (19 of 23 slots) through the real takeoff, wear, Home take and
+        release admissions (tests/support/transaction_walk.py), meets no refusal.  Before, the
+        withdrawal had its own depth-gap exception and the takeoffs after it the executor's
+        one-slot reserve swap only."""
+        self.assertEqual(self.walk, [])
 
     def test_no_depth_ability_stop_while_a_piece_gives_it(self):
         self.assertEqual([index for index, *_rest in self.properties], list(PROPERTY_STEPS))

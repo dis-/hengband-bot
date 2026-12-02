@@ -40,6 +40,10 @@ class EquipmentTransactionPlan:
     peak_pack_items: int
     # One one-for-one Home swap dips into the pack reserve (``_one_for_one_home_swap``).
     reserve_swap: bool = False
+    # The reserve slots the plan's steps may fill, decided once when the plan is admitted
+    # (town_pack_budget ``transaction_room``, recorded by equipment_capacity); every step's
+    # admission reads it (town_pack_budget ``transaction_reserve_use``).
+    reserve_use: int = 0
 
     @property
     def executable(self) -> bool:

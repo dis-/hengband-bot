@@ -2796,7 +2796,10 @@ class EquipmentMixin:
                     )
                 return
             self._equipment_transaction_session = EquipmentTransactionSession(
-                EquipmentTransactionPlan(tuple(restore_actions), (), 0),
+                # The restoration moves what the abandoned plan moved, in the room that plan
+                # recorded (town_pack_budget ``transaction_room``).
+                EquipmentTransactionPlan(tuple(restore_actions), (), 0, reserve_use=getattr(
+                    getattr(session, "plan", None), "reserve_use", 0)),
                 max_unconfirmed_observations=EQUIPMENT_TRANSACTION_CONFIRMATION_LIMIT,
                 physical_context=(
                     "home"
@@ -3777,9 +3780,28 @@ class EquipmentMixin:
                 return self._equipment_town_outcome(
                     WAIT_KEY, label="takeoff-stale",
                 )
+            # A refusal before the mutation request (a reservation) leaves no
+            # report: never name an earlier mutation's.
+            self._equipment_mutation_result = EquipmentMutationResult(None)
             key = self._equipment_takeoff(snapshot, "transaction-apply", slot_key)
             if key is None:
+                refusal = getattr(self._equipment_mutation_result, "report", None)
+                if refusal is not None and not refusal.startswith("posting-contract:"):
+                    # The executor refused the step (the pack budget, a superseded goal):
+                    # name it and block the session as the Home page's takeoff does, so the
+                    # abandonment answers it (failed-item memory, restoration) and the same
+                    # plan is not made again on an unchanged board.  Labelled
+                    # equipment-mutation:busy, n1-a life-546 2026-12-02 10:45 dropped and
+                    # re-planned the same unstarted swap 18 times until
+                    # town:blocked:stage-deadline:equipment.
+                    self._block_equipment_transaction(f"takeoff-refused:{refusal}")
+                    self.last_reason = f"equipment-transaction:takeoff-refused:{refusal}"
+                    return self._equipment_town_outcome(
+                        WAIT_KEY, label="takeoff-refused",
+                    )
                 if not self.last_reason.startswith("posting-contract:"):
+                    # Another owner holds the piece this board (a reservation or the town's
+                    # terminal): the session waits for it.
                     self.last_reason = "equipment-mutation:busy"
                 return self._equipment_town_outcome(
                     None, label="takeoff-mutation-busy",
