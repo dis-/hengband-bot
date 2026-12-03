@@ -7,7 +7,7 @@ from hengbot.item_identity import same_memory
 from hengbot import equipment_rules, finale_bm_tour, finale_descent, finale_hold, finale_prep, finale_teleport_tour
 from hengbot import angband_finale, home_take_admission, overweight_departure
 from hengbot import deep_climb, departure_leaf_classes, dive_floor, fled_floor_stairs, fundraising_route, return_start
-from hengbot import hunt_items, recall_wait_rest, recall_wait_unknown_path
+from hengbot import hunt_items, recall_wait_rest, recall_wait_unknown_path, restock_wait
 from hengbot import arena, bm_tour, recall_stockout_travel, zul_trip
 from hengbot import heroism_potion, quest_optional_carry, realm_spell_book, torch_release
 from hengbot import item_fate, launcher_upgrade, mining_oil_sale, spare_gear
@@ -5504,7 +5504,10 @@ class TownMixin:
                     return
                 self._retry_after_store_restock(snapshot, recall_stores)
                 return
-            if not self._recall_departure_ready(snapshot):
+            # Above the dive's own line (``_recall_adequate``) the shortfall of the stock target
+            # neither mines nor waits: the town end departs with it (restock_wait, n1-b life-427
+            # 2026-12-03 07:02).
+            if not self._recall_departure_ready(snapshot) and not self._recall_adequate(snapshot):
                 if self._start_fundraising(snapshot, fundraising_route.DEPARTURE_SHORTAGE):
                     return
                 self._retry_after_store_restock(snapshot, recall_stores)
@@ -7218,6 +7221,12 @@ class TownMixin:
     @claims(ClaimOwner.SHOP_BUY)
     def _town_restock_wait_key(self, snapshot: Snapshot) -> str | None:
         """Offer a live stock-turnover remedy, including one installed now."""
+        if (restock_wait.recall_wait_installed(self)
+                and not restock_wait.recall_wait_admissible(self, snapshot)):
+            # The recall's wait cannot end in a purchase the departure needs (restock_wait):
+            # the recall departure owner below hands the visit to the town end.
+            restock_wait.drop_recall_wait(self)
+            return None
         if (
             not self._town_restock_suppressed
             and self._town_restock_wait_until is not None

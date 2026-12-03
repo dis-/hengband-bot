@@ -9,6 +9,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from policy_fixtures import item
+from hengbot import restock_wait
 from hengbot.home_disposal import HomeDisposalState
 from hengbot.model import (
     STORE_ALCHEMIST, STORE_TEMPLE, SV_LITE_TORCH,
@@ -43,6 +44,19 @@ def replay_to_home_return(policy: HengbotPolicy):
             if index == 24:
                 break
     return decisions, final_snapshot
+
+
+def below_recall_line(snapshot, count: int = 2):
+    """``snapshot`` carrying ``count`` Word of Recall scrolls.
+
+    DECLARED CONSTRUCTED (coordinator 2026-12-03, n1-b life-427): the captured boards carry 8 of
+    the 10 scrolls, at or above the dive's own recall line (policy ``_recall_adequate``: the
+    dungeon's recall-shortage return 3 plus the departure read), which departs without a restock
+    wait or a recall purchase.  The pins below are about a shortfall below that line.
+    """
+    inventory = [replace(entry, count=count) if entry.is_recall_scroll else entry
+                 for entry in snapshot.inventory]
+    return replace(snapshot, inventory=inventory)
 
 
 def fixture_snapshot(record: int):
@@ -162,7 +176,7 @@ class RecallStockoutSurplusPins(unittest.TestCase):
                 home_disposal_state=self._state(Path(directory))
             )
             _decisions, _ = replay_to_home_return(policy)
-            snapshot = fixture_snapshot(39)
+            snapshot = below_recall_line(fixture_snapshot(39))
             digger = next(item for item in snapshot.inventory if item.is_digging_tool)
             detection = replace(
                 snapshot.inventory[0], name="財宝感知の巻物", tval=70,
@@ -185,13 +199,19 @@ class RecallStockoutSurplusPins(unittest.TestCase):
         self.assertEqual((key, policy.last_reason), ("5", "town:recall-stockout-mining"))
         self.assertEqual((policy._fundraising_mode, policy._planned_mining_runs), ("prepare", 1))
 
-    def test_unaffordable_recall_page_starts_fundraising_not_restock(self):
-        """Regression for H2: visible recall at a high price is a gold gap."""
+    def test_unaffordable_recall_page_drops_the_restock_wait(self):
+        """Regression for H2: visible recall at a high price is a gold gap, not a restock.
+
+        The page drops the recall restock wait (restock_wait ``recall_wait_admissible``: no seen
+        row is one the composer buys) and leaves the gold gap to the town end; the page itself no
+        longer opens the recall-price mining set (coordinator 2026-12-03, n1-b life-427: that set
+        waited on a digger it could not buy).
+        """
         with TemporaryDirectory() as directory:
             policy = HengbotPolicy(
                 home_disposal_state=self._state(Path(directory))
             )
-            snapshot = fixture_snapshot(24)
+            snapshot = below_recall_line(fixture_snapshot(24))
             recall = next(item for item in snapshot.inventory if item.is_recall_scroll)
             page = replace(snapshot, store=None)
             # StoreState is absent on the outside capture; reuse its public
@@ -217,10 +237,13 @@ class RecallStockoutSurplusPins(unittest.TestCase):
                     ),
                 )
             policy._town_restock_waiting_for = (STORE_TEMPLE, STORE_ALCHEMIST)
+            policy._town_restock_wait_until = snapshot.turn + 3000
+            self.assertFalse(restock_wait.recall_wait_admissible(policy, page))
             policy._observe_restock_supplier_page(page)
 
-        self.assertEqual((policy._fundraising_mode, policy._planned_mining_runs), ("prepare", 1))
+        self.assertEqual((policy._town_restock_waiting_for, policy._town_restock_wait_until), ((), None))
         self.assertNotIn(STORE_TEMPLE, policy._town_restock_rechecked)
+        self.assertEqual((policy._fundraising_mode, policy._planned_mining_runs), (None, None))
 
     def test_reliable_identify_source_protects_unknown_surplus(self):
         """M1 regression: a promising unknown cannot be deposited first."""
