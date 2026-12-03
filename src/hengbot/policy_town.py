@@ -6996,6 +6996,14 @@ class TownMixin:
                     night = me_inn_refill.destruction_key(self, snapshot)
                     if night is not None:
                         return night
+                    # The refill owed but held by a monster beside the player: the fight, then
+                    # the rest (me_inn_refill.destruction_held), not the read with charges short.
+                    held = me_inn_refill.destruction_held(self, snapshot)
+                    if held:
+                        from hengbot import combat_answer
+                        answer = combat_answer.adjacent_attack(self, snapshot, held, "no-wait:melee")
+                        if answer is not None:
+                            return answer.key
                 # The game's read rule, as at the ordinary read point: on an
                 # unlit cell (the town at night with no light) the read is
                 # refused with no turn passing, and asking again repeats the

@@ -566,8 +566,16 @@ class NavigationMixin:
         # The ledger counts a carried Rod of Recall as the departure's read
         # (_recall_supply_units); the dungeon reads scrolls, so one is carried, or the
         # caster's held Word of Recall (_dungeon_recall_units).
-        return (recall.count >= max(1, recall.required_return)
-                and self._dungeon_recall_units(snapshot) >= 1)
+        # The committed departure (``minimum``) leaves short of the stock target at the dive's
+        # own line, the line its town end waived the top-up at (policy ``_recall_adequate``,
+        # departure_leaf_classes TOP_UP, restock_wait): one line, not a second, higher one here.
+        # n1-b life-427 2026-12-03 22:34:13 (turn 10755913): 9 scrolls, the stock target 10 at
+        # 90F, the Temple and the Alchemist sold out; the town end committed the departure
+        # (top-up-adequate) and this boundary refused its recall read under
+        # town:blocked:repetition, a wait that halted the bot.
+        stocked = recall.count >= max(1, recall.required_return) or (
+            minimum and self._recall_adequate(snapshot, destination_depth))
+        return stocked and self._dungeon_recall_units(snapshot) >= 1
 
     def _dungeon_entry_depth(
         self, snapshot: Snapshot, dungeon_id: int, *, via_recall: bool
