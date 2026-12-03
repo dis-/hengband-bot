@@ -21,7 +21,8 @@ the ones no purchase meets (``_approved_strategy_force_ready`` less its carries 
 
 - maximum HP and the damage floors (per 10 game turns, ``quest_force_rows.row_damage``), the
   no-healing tier's floors standing for both when it names them;
-- the force's resistances (an alternative from the profile counts, ``has_ability_or_alternative``);
+- the force's resistances, as the readiness reads them (``resist_alternatives.resist_met``: an
+  alternative from the profile, a Magic-Eater's telepathy for blindness, the heroism carry for fear);
 - the ranged damage per turn (``quest_ranged_force.turn_met``; rounds are bought);
 - the one-turn kill (``quest_one_turn_kill.met``);
 - for a force whose rows replace the projection, the quest level's depth abilities other than
@@ -37,7 +38,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from hengbot import ability_sources
 from hengbot.item_reservation import decision_memo
 from hengbot.model import SV_POTION_SPEED, TVAL_POTION
 
@@ -61,11 +61,11 @@ def _latch(policy: Any, snapshot: Any, quest_id: int) -> None:
 
 def other_conditions_met(policy: Any, snapshot: Any, profile: Any) -> bool:
     """Every acceptance condition of ``profile`` that no purchase meets (module docstring)."""
-    from hengbot import quest_force_rows, quest_one_turn_kill, quest_ranged_force
+    from hengbot import quest_force_rows, quest_one_turn_kill, quest_ranged_force, resist_alternatives
     from hengbot.permanent_max_hp import permanent_max_hp
     from hengbot.policy_constants import DESTRUCTION_GATE_LABEL
     from hengbot.quest_strategies import (
-        acceptance_dps_floor, acceptance_hp_floor, has_ability_or_alternative, torch_throw_output,
+        acceptance_dps_floor, acceptance_hp_floor, torch_throw_output,
     )
     force = policy._strategy_force_for_snapshot(snapshot, profile)
     class_id = snapshot.player.class_id
@@ -80,8 +80,11 @@ def other_conditions_met(policy: Any, snapshot: Any, profile: Any) -> bool:
                   and dps >= acceptance_dps_floor(force, class_id)))
     if not floors:
         return False
-    if not all(has_ability_or_alternative(force, policy._profile_resistance_name(str(name)),
-                                          ability_sources.held_abilities(snapshot.player), snapshot.equipment)
+    # The readiness's own answer (resist_alternatives.resist_met: a Magic-Eater's telepathy stands in
+    # for blindness, the heroism carry for fear, owner 2026-11-19), not a second one: n1-c life-228
+    # (Zombie Magic-Eater Lv50, telepathy, no blindness resistance) had Q33's readiness short of its
+    # Healing potions only, and this gate refused to buy them for the blindness (2026-12-03).
+    if not all(resist_alternatives.resist_met(force, policy._profile_resistance_name(str(name)), snapshot)
                for name in force.get("resists", ())):
         return False
     if not quest_ranged_force.turn_met(policy, snapshot, force, force):

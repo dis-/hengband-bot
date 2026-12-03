@@ -11,6 +11,8 @@
 //    クエスト）が要る時も要る。
 //  - history: 測った挑戦の数（達成・死亡・失敗）。死亡の割合が safe_death_rate 以下で挑戦が safe_min_attempts
 //    以上なら「安く安全」で、要らなくても受ける。
+//  - reward_artifact: 報酬が決まった★の時、その番号（ArtifactDefinitions.jsonc の id）。装備の判断がその★を今の
+//    装備より着けるなら、fills が欠けていなくても「要る」（why "upgrade"。quest_reward_item が★を作り、装備の探索に聞く）。
 //  - min_cl: 要るが安全でないクエストを受ける最低のキャラクターレベル（勝ちと死の CL から決めた。
 //    受注の条件 required_force の行は今まで通り別に確かめる）。それ未満は遅らせ、通常の流れで育つ。
 //  - 要らず安全でもないクエストは受けない（理由は判断の記録に出る）。体ごとの strategy-profile.json の
@@ -103,6 +105,7 @@
       "offered": "lib/edit/towns/01_Outpost_Full.jsonc:836（Q31 の後）",
       "reward": "★ガラドリエルの玻璃瓶（artifact 1、光源 半径3）lib/edit/towns/01_Outpost_Full.jsonc:939",
       "fills": [], "unlocks": [33],
+      "reward_artifact": 1,   // lib/edit/towns/01_Outpost_Full.jsonc:939。Q32 は「安く安全」なのでこの行の判断には効かない
       "history": {"wins": 18, "deaths": 0, "fails": 3, "win_cl": [30, 38, 50], "note": "一撃の条件（quest_one_turn_kill、non_urgent）を満たした時だけ割り込む"},
       "min_cl": 0, "safe": true,
       "decision": "安く安全（死亡 0/21）。Q33 への道"
@@ -112,12 +115,16 @@
       "offered": "lib/edit/towns/01_Outpost_Full.jsonc:926（Q32 の後）",
       "reward": "★シヴァの化身の軟革ブーツ（artifact 63: 加速 +4・器用 +4・器用維持・耐因果混乱・麻痺知らず・浮遊、lib/edit/ArtifactDefinitions.jsonc:2283-2301、parameter_value 4 がそのまま付く src/artifact/fixed-art-generator.cpp:222）lib/edit/towns/01_Outpost_Full.jsonc:1030",
       "fills": ["speed+10", "speed+25"], "unlocks": [],
-      "history": {"wins": 6, "deaths": 2, "fails": 1, "death_cl": [43, 44], "win_cl": [43, 46, 50],
-                  "note": "死亡 2 件はどちらも直した不具合: n1-c 220（CL43、感知だけの敵に撃たれ続けて「敵なし」と読んだ。n1c-220-q33-sensed の直し）と n1-b 418（CL44、即死でない時にテレポートの巻物15枚を読み切った。84deb5cafa）。その後の Q33 の直し 12c52ae3b〜0eede1c02（11-25・26）。達成の CL は 43・45・46・48・49・50。CL46 以上は達成 4・失敗 1（n1-b 411 は CL50 で一度失敗し後で達成）・死亡 0"},
+      // 報酬の★（町の報酬のマス、lib/edit/towns/01_Outpost_Full.jsonc:1030 "artifact": 63）。装備の判断（店の品と同じ
+      // 組全体の探索、policy_equipment._shelf_candidate_worn）が今の装備より着けるなら、門が満ちていても「要る」
+      // （why "upgrade"、2026-12-03 まとめ役の決定、quest_value の説明）。
+      "reward_artifact": 63,
+      "history": {"wins": 6, "deaths": 2, "fails": 3, "death_cl": [43, 44], "win_cl": [43, 46, 50], "fail_cl": [50, 46, 47],
+                  "note": "死亡 2 件はどちらも直した不具合: n1-c 220（CL43、感知だけの敵に撃たれ続けて「敵なし」と読んだ。n1c-220-q33-sensed の直し）と n1-b 418（CL44、即死でない時にテレポートの巻物15枚を読み切った。84deb5cafa）。その後の Q33 の直し 12c52ae3b〜0eede1c02（11-25・26）。達成の CL は 43・45・46・48・49・50。CL46 以上は達成 4・失敗 1（n1-b 411 は CL50 で一度失敗し後で達成）・死亡 0。11-27 の集計の後の失敗 2: n1-b 424（2026-12-01、CL46、眠ったダゴン3体に寄れず掃討の止まり→諦めの帰還、quest_sweep_end）と n1-a 546（2026-12-01 05:57〜06:03、CL47、HP 満タンのまま。下段の部屋で増える冥界イモムシの大群（ランダムの群れ）を2体から殴り始め、立ち位置の待ち（quest-strategy:hold、約 8,600 ゲームターン）の間に 50 体超に増え、増える敵の窓（100 回の攻撃で減らない）が階を全滅不可と読んで帰還、breeder-breakthrough:recall。記録の盤面を今の main に通しても同じ手）"},
       "value": "勝った2体（n1-c 221・222）はどちらも最後にこのブーツを着けていた（加速 +28・+34 のうち +4）。221 はブーツが無ければ +24 で 81F の +25 の門に届かない。222 は 80F から 95F まで約 20 時間かかり、足止めは 81F の +25 の門だった。76〜80F の死亡 7 件のうち 5 件は永続の加速 +9 以下（70〜80F の +10 の門の元）。+4 だけで門を開けるのは、他の装備で +6〜+9（70F）か +21〜+24（81F）の時",
       "risk": "CL46 以上の挑戦では死亡 0/5（小さい数なので (0+1)/(5+2) ≒ 14% を上限の見積もりとする）。CL46 のキャラを作り直す時間は約 16 時間（n1-c 221 の Lv45 が 15.8 時間）→ 失う見込みは約 2.3 時間。これに対し、門で待つ時間は 222 で約 20 時間",
       "min_cl": 46,
-      "decision": "永続の加速が向かう深さ（帰還の深さ + 15）の門に足りない時に受ける。CL46 から（死亡は CL43・44）"
+      "decision": "永続の加速が向かう深さ（帰還の深さ + 15）の門に足りない時、または装備の判断がブーツを今の装備より着ける時（2026-12-03、門の後の加速も 10 ゲームターンあたりの被害で数える）に受ける。CL46 から（死亡は CL43・44）"
     },
     {
       "quest_id": 27, "name": "古い城", "town": "辺境の地", "level": 50, "type": "KILL_ALL",
