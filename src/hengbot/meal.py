@@ -109,6 +109,13 @@ def due(policy, snapshot, *, before_global: bool = False) -> bool:
 
 
 def continues(policy, snapshot) -> bool:
-    """A meal under way past "hungry" with a bite that fits (the starvation gate's extra bite)."""
-    return (ordinary(snapshot) and not snapshot.player.hungry and due(policy, snapshot)
-            and choose(snapshot) is not None)
+    """A meal under way past "hungry" with a bite that fits (the starvation gate's extra bite).
+
+    Not in town: a board past "hungry" there is mid-errand (an atomic Home withdraw, an equipment
+    swap, a batch), and the extra bite would cut into it (supervisor 2026-12-03, n1-a life-546's
+    recorded visit).  The hungry bite in town is unchanged; the meal goes on at the first quiet
+    dungeon board after the town, and a '<' to the global map eats to full first (``due``
+    ``before_global``).
+    """
+    return (ordinary(snapshot) and not snapshot.in_town and not snapshot.player.hungry
+            and due(policy, snapshot) and choose(snapshot) is not None)

@@ -20,10 +20,10 @@ def food(slot, sval, count):
                            is_food=True)
 
 
-def board(state, pack, turn, store=None):
+def board(state, pack, turn, store=None, in_town=False):
     hungry = state in {"hungry", "weak", "fainting"}
     player = SimpleNamespace(food_state=state, food_type=0, hungry=hungry)
-    return SimpleNamespace(player=player, inventory=pack, turn=turn, store=store)
+    return SimpleNamespace(player=player, inventory=pack, turn=turn, store=store, in_town=in_town)
 
 
 class MealTest(unittest.TestCase):
@@ -57,6 +57,30 @@ class MealTest(unittest.TestCase):
         meal.observe(policy, board("full", [food("a", JERKY, 3)], 4))
         self.assertFalse(policy._meal.active)
         self.assertFalse(meal.due(policy, board("normal", [food("a", JERKY, 3)], 5)))
+
+    def test_a_drop_from_a_store_page_to_the_street_is_not_eaten(self):
+        # The store page shows the pack before the deposit, the next street board after it.
+        policy = SimpleNamespace()
+        meal.observe(policy, board("hungry", [food("a", JERKY, 10)], 1))
+        meal.observe(policy, board("hungry", [food("a", JERKY, 10)], 1, store=object()))
+        meal.observe(policy, board("hungry", [food("a", JERKY, 2)], 2))  # 8 deposited
+        self.assertEqual(policy._meal.eaten, 0)
+        meal.observe(policy, board("normal", [food("a", JERKY, 1)], 3))  # one eaten
+        self.assertEqual(policy._meal.eaten, 1500)
+
+    def test_in_town_only_the_hungry_bite(self):
+        # A board past hungry in town is mid-errand (a Home withdraw, a swap): no extra bite there.
+        policy = SimpleNamespace()
+        pack = [food("a", JERKY, 10)]
+        meal.observe(policy, board("hungry", pack, 1, in_town=True))
+        self.assertTrue(meal.due(policy, board("hungry", pack, 1, in_town=True)))
+        street = board("normal", [food("a", JERKY, 9)], 2, in_town=True)
+        meal.observe(policy, street)
+        self.assertTrue(policy._meal.active)
+        self.assertFalse(meal.continues(policy, street))
+        dungeon = board("normal", [food("a", JERKY, 9)], 3)
+        meal.observe(policy, dungeon)
+        self.assertTrue(meal.continues(policy, dungeon))
 
     def test_before_the_global_map_the_meal_goes_on_to_full(self):
         policy = SimpleNamespace()

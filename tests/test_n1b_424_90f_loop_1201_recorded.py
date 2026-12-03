@@ -36,6 +36,10 @@ DECLARED CONSTRUCTED:
   tests/test_deep_leave_stairs_first_1201_recorded ``old_walk_order``): the stairs first of
   2026-12-01 walks the floor's earlier leave elsewhere, and no approach is under way by the stop's
   stretch (the property test replays the floor with the current walk).
+* (2026-12-03, meal.py) the meal is held to one bite per hunger: the recorded floor ate one item
+  each time it turned hungry (turns 11951853, 11953552, 11955055, 'Ea') and the replay posts the
+  live keys, so the meal it starts is never eaten and every quiet board after the third hunger
+  would read survival:eat; ``meal.continues`` answers False inside ``replay`` only.
 """
 import tests  # noqa: F401 -- isolate live runtime files
 
@@ -49,7 +53,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest import mock
 
-from hengbot import deep_t1_verdict, deep_teleport, deep_turnback, me_powers, threat_tiers
+from hengbot import deep_t1_verdict, deep_teleport, deep_turnback, me_powers, meal, threat_tiers
 from hengbot.model import Position, parse_snapshot
 from hengbot.monrace_knowledge import load_monrace_knowledge
 from hengbot.policy_constants import DIRECTION_KEYS
@@ -103,6 +107,7 @@ class N1b42490fLoop1201RecordedTest(unittest.TestCase):
                                    for kind, (_turn, rows) in self.lists.items()}
         decided, parsed, previous = {}, {}, None
         with _no_new_floor(), contextlib.ExitStack() as stack:
+            stack.enter_context(mock.patch.object(meal, "continues", lambda _policy, _snapshot: False))
             for patch in old_walk_order() if old_order else ():
                 stack.enter_context(patch)
             for count, raw in enumerate(self.boards):

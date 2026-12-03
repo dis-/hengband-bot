@@ -23,13 +23,6 @@ rows are listed, not asserted.  Rows 198 and 199 reproduce (the travel and the e
 
 DECLARED CONSTRUCTED: the departure after the page is left is read on the recorded row-198 board
 (the outside board the travel left from; the store page has no town map).
-
-DECLARED CONSTRUCTED (2026-12-03, meal.py): the recorded visit ate one item per hunger (rows 3
-and 196); the meal rule since then goes on eating past "hungry" up to meal.MEAL_TARGET.  The
-replay posts the recorded keys, so the meal it starts never gets eaten and every later travel
-row would read town:eat-before-travel.  ``meal.continues`` is held False for this class: the
-rows under test are the shed sale's, not the meal's (tests/test_meal_1203.py,
-tests/test_wilderness_refusal_1203.py own the meal).
 """
 import tests  # noqa: F401 -- isolate runtime files for a bare-module run
 
@@ -40,7 +33,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import mock
 
-from hengbot import meal, overweight_departure
+from hengbot import overweight_departure
 from hengbot.latch_onset_capture import checkpoint_bytes, restore_checkpoint_bytes
 from hengbot.policy import HengbotPolicy, staged_prompt_chain_matches
 from hengbot.policy_constants import LEAVE_STORE_KEY
@@ -74,8 +67,6 @@ def decide(policy, board):
 class ShopTravelEmpty545RecordedTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.one_bite = mock.patch.object(meal, "continues", lambda _policy, _snapshot: False)
-        cls.one_bite.start()
         cls.scratch = TemporaryDirectory()
         policy, journal, steps = load(FIXTURE, Path(cls.scratch.name))
         cls.recorded = {row: (journal[row]["key"], journal[row]["reason"])
@@ -96,7 +87,6 @@ class ShopTravelEmpty545RecordedTest(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.scratch.cleanup()
-        cls.one_bite.stop()
 
     def test_the_recorded_rows(self):
         self.assertEqual(self.recorded[TRAVEL_ROW], TRAVEL)
