@@ -107,6 +107,32 @@ def closed_in_town(policy: Any) -> bool:
             and not mining_set_open(policy))
 
 
+CLOSED_UNFINISHABLE = ("town-end-mining-set-closed",)
+
+
+def close_unfinishable(policy: Any, board: Any) -> None:
+    """Close an open mining set the town end can no longer complete (coordinator 2026-12-03 (c)).
+
+    An open set never ends the visit in a stop: the town end closes it, marks the visit so no
+    mining set starts again in it (``closed_unfinishable``), and reads its verdict again.  The
+    set's kit is no longer ``mining_planned`` once the set ends, so the visit's own deposit owners
+    stow it Home like any spare gear.  n1-a life-546 2026-12-03 17:14: the 1F mining set the town
+    end opened could neither buy its Treasure Detection nor leave, the open set kept the verdict
+    off ``mine``, and the visit stopped town:blocked:survival:cure_critical_ready.
+    """
+    print(f"<town-end-mining-close> mode={policy._fundraising_mode}", flush=True)
+    record = cycle(policy)
+    policy._end_mining_set()
+    if record is not None and record.stage in OPEN_STAGES:
+        _set(policy, board, replace(record, stage=STAGE_DEPARTED))
+    policy._town_visit_ledger.rearmed_work_signatures.add(CLOSED_UNFINISHABLE)
+
+
+def closed_unfinishable(policy: Any) -> bool:
+    """Whether this visit closed a mining set it could not complete (``close_unfinishable``)."""
+    return CLOSED_UNFINISHABLE in policy._town_visit_ledger.rearmed_work_signatures
+
+
 def home_kit_route_key(policy: Any, board: Any) -> str | None:
     """Route a tried Home for the kit an open mining set can still take there.
 

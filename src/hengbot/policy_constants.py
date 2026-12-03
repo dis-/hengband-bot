@@ -1124,6 +1124,12 @@ TOWN_TELEPORT_BUILDING_TYPES = {0: 0, 1: 4, 2: 4, 3: 4}
 # 「念のため。すべての町にズルは含まない。」: Zul is never one of them (its trips for a
 # mutation cure are zul_trip's own, owner 2026-11-07).
 CROSS_TOWN_TOWN_IDS = frozenset(TOWN_TELEPORT_BUILDING_TYPES) - {ZUL_TOWN_ID}
+# The departure supplies whose cross-town trip starts once this town's suppliers and Home cannot
+# complete the departure count (policy_town ``_cross_town_local_shortfall``; coordinator
+# 2026-12-03, extending the owner's 2026-11-17 「他の町に買いに行く。」 from Word of Recall to the
+# required supplies).  The other categories start it only when no local ware is affordable.
+CROSS_TOWN_SHORTFALL_CATEGORIES = frozenset({"cure-critical", "teleport", "remove-curse",
+                                             "star-remove-curse"})
 
 ENTER_DUNGEON_MACRO = ">\ry"
 

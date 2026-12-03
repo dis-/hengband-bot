@@ -324,20 +324,51 @@ def mining_kit_reserve_use(policy, snapshot, item) -> int:
     ドワーフのシャベル and the General Store's シャベル (74 gold, 13374 carried) each needed a new
     slot with 20 and 19 of 23 used, both were refused against the four-slot reserve, and the town end
     found the mining could not start (fundraising-no-digging-tool, mining_set_open).
+
+    The set's preparation never takes the room the visit's mandatory purchases still need
+    (``take_leaves_purchase_room``, coordinator 2026-12-03 (a)): with a departure supply short and
+    obtainable, the digger keeps out of the reserve.  n1-a life-546 2026-12-03 17:14: the town-end
+    set's ドワーフのつるはし (20 lb) came out of the Home into the reserve with Cure Critical Wounds at
+    0 of 10 and the Temple's two on the shelf.
     """
     if (policy is None or not getattr(item, "is_digging_tool", False)
             or policy._fundraising_mode not in DIGGING_MINING_MODES
             or policy._has_digging_tool(snapshot)
-            or policy._equip_blocked_by_identification(item)):
+            or policy._equip_blocked_by_identification(item)
+            or not take_leaves_purchase_room(policy, snapshot, item, 1)):
         return 0
     return MINING_KIT_RESERVE_USE
 
 
+def supply_floor_reserve_use(policy, snapshot, item) -> int:
+    """The reserve slots a take or purchase of a departure supply below its departure count may
+    fill: the supply ledger's rows (``_supply_ledger``: recall, teleport, Cure Critical Wounds,
+    remove curse, light fuel, food) that ``departure_block`` reports as the supply leaves.
+
+    A supply short of its departure count is the dive's own need, like food below one trip
+    (``purchase_reserve_use``) and the Identify staff below its floor: it may fill
+    MINIMUM_LEAF_RESERVE_USE.  At or above the count it fills none.  n1-a life-546
+    2026-12-03 17:14 (Amberite Rogue Lv50, 930922 gold, 19 of 23 slots used after the Home's
+    restore potions came out): the Temple's two Cure Critical Wounds (114 gold) were refused as a
+    new stack against the four-slot reserve with the potions at 0 of 10, the shelf read
+    not-on-shelf for the town plan, and the visit stopped town:blocked:survival:cure_critical_ready.
+    """
+    if policy is None or not getattr(snapshot, "in_town", False):
+        return 0
+    ledger = policy._supply_ledger(snapshot, policy._planned_depth())
+    if any(status.count < status.required_departure and policy._store_item_is_supply(item, status.kind)
+           for status in ledger.values()):
+        return MINIMUM_LEAF_RESERVE_USE
+    return 0
+
+
 def leaf_reserve_use(policy, snapshot, item) -> int:
     """The reserve slots a take or purchase that answers a departure leaf or the open mining set's
-    kit may fill (``identify_floor_reserve_use``, ``mining_kit_reserve_use``).  An equipment
-    swap's own withdrawal reads its plan's room instead (``transaction_reserve_use``)."""
+    kit may fill (``identify_floor_reserve_use``, ``supply_floor_reserve_use``,
+    ``mining_kit_reserve_use``).  An equipment swap's own withdrawal reads its plan's room instead
+    (``transaction_reserve_use``)."""
     return max(identify_floor_reserve_use(policy, snapshot, item),
+               supply_floor_reserve_use(policy, snapshot, item),
                mining_kit_reserve_use(policy, snapshot, item))
 
 

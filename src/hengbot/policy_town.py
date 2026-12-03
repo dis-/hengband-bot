@@ -34,6 +34,8 @@ from hengbot.item_reservation import (
     outpost_fare_sale,
 )
 from hengbot.item_reservation import reserved_item_command, reservation_verdict, item_available
+from hengbot.item_reservation import purchase_funded
+from types import SimpleNamespace
 
 from hengbot.town_hold import (
     ENTRANCE_OWNERS as CLAIM_ENTRANCE_OWNERS,
@@ -111,7 +113,7 @@ def _cache_claim_need_candidates(function):
     return run
 from hengbot.town_arbiter import ClaimOwner, claims
 from hengbot.town_hold import TOWN_ERRAND_FAMILIES as CLAIM_TOWN_ERRAND_FAMILIES
-from hengbot.policy_constants import AMMO_CARRY_TARGET, CALIBRATION_HOME_VISIT_LIMIT, FUNDRAISING_START_GOLD, TORCH_THROW_MAX_DEPTH, STAFF_IDENTIFY_MIN_CHARGES, STAFF_IDENTIFY_MIN_DEPTH, BUY_KEY, CHARACTER_DUMP_MACRO, DIRECTION_KEYS, DOWN_STAIRS_KEY, ENTER_DUNGEON_MACRO, ExplorationPathOutcome, FOOD_MIN_SVAL, FOOD_TYPE_MANA, INN_BUILDING_TYPE, INSCRIBE_KEY, FULL_IDENTIFY_DISMISS_SUFFIX, FUNDRAISING_GOLD_TARGET, IDENTIFY_FAIL_LIMIT, LEAVE_STORE_KEY, LANTERN_MIN_GOLD, MINING_RUNS_PER_SET, MIN_TERMINAL_FREE_PACK_SLOTS, NEIGHBOR_OFFSETS, PACK_CAPACITY, READ_KEY, RECALL_ISSUE_CONFIRM_TURNS, RECALL_MIN_DEPTH, SEARCH_KEY, SELL_KEY, STUCK_ESCAPE_LIMIT, STORE_STUCK_LIMIT, RESTOCK_WAIT_MACRO, RUMOR_COST, RUMOR_GOLD_RESERVE, RUMOR_READ_KEY, RUMOR_READS_PER_VISIT, TORCH_THROW_TARGET, town_travel_store_key, TOWN_CLAIM_ADVANCING_MOVE_REASONS, TOWN_CYCLE_MAX_DISTINCT, TOWN_CYCLE_WINDOW, TOWN_FAST_TRAVEL_MAX_POSITIONS, TOWN_FAST_TRAVEL_MIN_ROWS, TOWN_FAST_TRAVEL_WINDOW, TOWN_STOP_PASS_LIMIT, TOWN_TELEPORT_BUILDING_TYPES, CROSS_TOWN_TOWN_IDS, TOWN_TRAVEL_MIN_DISTANCE, TOWN_CYCLE_BREAK_LIMIT, UP_STAIRS_KEY, WAIT_KEY, WALK_OUT_MAX_DEPTH
+from hengbot.policy_constants import AMMO_CARRY_TARGET, CALIBRATION_HOME_VISIT_LIMIT, FUNDRAISING_START_GOLD, TORCH_THROW_MAX_DEPTH, STAFF_IDENTIFY_MIN_CHARGES, STAFF_IDENTIFY_MIN_DEPTH, BUY_KEY, CHARACTER_DUMP_MACRO, DIRECTION_KEYS, DOWN_STAIRS_KEY, ENTER_DUNGEON_MACRO, ExplorationPathOutcome, FOOD_MIN_SVAL, FOOD_TYPE_MANA, INN_BUILDING_TYPE, INSCRIBE_KEY, FULL_IDENTIFY_DISMISS_SUFFIX, FUNDRAISING_GOLD_TARGET, IDENTIFY_FAIL_LIMIT, LEAVE_STORE_KEY, LANTERN_MIN_GOLD, MINING_RUNS_PER_SET, MIN_TERMINAL_FREE_PACK_SLOTS, NEIGHBOR_OFFSETS, PACK_CAPACITY, READ_KEY, RECALL_ISSUE_CONFIRM_TURNS, RECALL_MIN_DEPTH, SEARCH_KEY, SELL_KEY, STUCK_ESCAPE_LIMIT, STORE_STUCK_LIMIT, RESTOCK_WAIT_MACRO, RUMOR_COST, RUMOR_GOLD_RESERVE, RUMOR_READ_KEY, RUMOR_READS_PER_VISIT, TORCH_THROW_TARGET, town_travel_store_key, TOWN_CLAIM_ADVANCING_MOVE_REASONS, TOWN_CYCLE_MAX_DISTINCT, TOWN_CYCLE_WINDOW, TOWN_FAST_TRAVEL_MAX_POSITIONS, TOWN_FAST_TRAVEL_MIN_ROWS, TOWN_FAST_TRAVEL_WINDOW, TOWN_STOP_PASS_LIMIT, TOWN_TELEPORT_BUILDING_TYPES, CROSS_TOWN_SHORTFALL_CATEGORIES, CROSS_TOWN_TOWN_IDS, TOWN_TRAVEL_MIN_DISTANCE, TOWN_CYCLE_BREAK_LIMIT, UP_STAIRS_KEY, WAIT_KEY, WALK_OUT_MAX_DEPTH
 from hengbot.model import DUNGEON_ANGBAND, DUNGEON_YEEK_CAVE, PLAYER_CLASS_WARRIOR, STORE_ALCHEMIST, STORE_ARMOURY, STORE_BLACK, STORE_BOOK, STORE_GENERAL, STORE_HOME, STORE_MAGIC, STORE_TEMPLE, STORE_WEAPON, SV_LITE_LANTERN, SV_LITE_TORCH, SV_POTION_SPEED, SV_POTION_CURE_CRITICAL, RESTORE_POTION_SVAL_BY_STAT, SV_SCROLL_IDENTIFY, SV_SCROLL_STAR_IDENTIFY, SV_SCROLL_REMOVE_CURSE, SV_SCROLL_STAR_REMOVE_CURSE, SV_STAFF_IDENTIFY, TVAL_FOOD, TVAL_LITE, TVAL_POTION, TVAL_SCROLL, TVAL_STAFF, TVAL_WAND, InventoryItem, MonsterState, Position, Snapshot, StoreItem, observed_item_state
 from hengbot.policy_constants import DESTRUCTION_GATE_LABEL, MORIVANT_LIBRARY_BUILDING_TYPE, OUTPOST_TOWN_ID, STORE_RESTOCK_WAIT_TURNS, EQUIPMENT_SLOT_KEY, FIXED_QUEST_REWARD_POSITIONS, FIXED_QUEST_TOWNS, HOME_KNOWLEDGE_MACRO, MIN_FREE_PACK_SLOTS, QUEST_STATUS_COMPLETED, QUEST_STATUS_FAILED, QUEST_STATUS_FINISHED, QUEST_STATUS_REWARDED, QUEST_STATUS_TAKEN, QUEST_STATUS_UNTAKEN, REPORT_FAILED_REASON, REST_MACRO, SECRET_WALL_DETECT, SECRET_WALL_SEARCH, TOWN_TELEPORT_COST
 from hengbot.policy_identification import UNSEEN_LOOT_QUIET_TURNS
@@ -5293,7 +5295,19 @@ class TownMixin:
     ) -> tuple[str, ...]:
         """Require shelf evidence from every local supplier before escalation."""
         unobtainable: list[str] = []
-        for category, _quantity in shortages:
+        for category, quantity in shortages:
+            if category in CROSS_TOWN_SHORTFALL_CATEGORIES:
+                # A departure supply this town cannot complete (owner 2026-11-17 「他の町に買いに
+                # 行く。」, extended by the coordinator 2026-12-03 from Word of Recall to every
+                # required supply): the affordable units every local supplier offers -- this
+                # visit's page, else the page remembered in its restock window
+                # (``_cross_town_shelf_evidence``) -- and the Home's own stack fall short of the
+                # departure count.  n1-a life-546 2026-12-03 17:14: Cure Critical Wounds 0 of 10,
+                # the Temple's remembered page held 2, the Alchemist's none; the visit went to a
+                # 1F mining wait for a restock with 930922 gold.
+                if self._cross_town_local_shortfall(snapshot, category, quantity):
+                    unobtainable.append(category)
+                continue
             if category == "recall":
                 # Recall's suppliers include Home's scrolls only when they
                 # cover the shortage: the time-pass's own judgement is the one
@@ -5320,6 +5334,44 @@ class TownMixin:
                 ):
                     unobtainable.append(category)
         return tuple(dict.fromkeys(unobtainable))
+
+    def _cross_town_shelf_evidence(
+        self, snapshot: Snapshot, store_type: int, category: str
+    ) -> tuple | None:
+        """``(price, units)`` of ``category`` on ``store_type``'s shelf: this visit's observation
+        (``_observe_cross_town_shelf``), else the page the shop showed in its restock window
+        (policy_instore ``_shelf_evidence`` pages, the town plan's own shelf evidence); None when
+        neither is known."""
+        observed = self._town_visit_ledger.shelf_observations.get((store_type, category))
+        if observed is not None:
+            return observed
+        pages = self._in_store_attribute("_shelf_evidence").get("pages", {})
+        record = pages.get((self._effective_town_id(snapshot), store_type))
+        if record is None or not self._shelf_evidence_valid(record, snapshot.turn):
+            return None
+        page = self._shelf_page_after_trades(record)
+        return tuple((item.price, max(1, item.count)) for item in page.items
+                     if category in self._cross_town_item_categories(item))
+
+    def _cross_town_local_shortfall(
+        self, snapshot: Snapshot, category: str, quantity: int
+    ) -> bool:
+        """Whether every local supplier of ``category`` is known and, with the Home's stack,
+        offers fewer affordable units than the ``quantity`` short (``_cross_town_unobtainable``)."""
+        suppliers = set(self._cross_town_supplier_types(snapshot, category))
+        if not suppliers:
+            return False
+        units = 0
+        for store_type in suppliers:
+            evidence = self._cross_town_shelf_evidence(snapshot, store_type, category)
+            if evidence is None:
+                return False
+            # The composer's own purse test (item_reservation ``purchase_funded``) per row.
+            units += sum(count for price, count in evidence if purchase_funded(
+                self, snapshot, SimpleNamespace(price=price, tval=0, count=count), 1))
+        home = self._town_visit_ledger.shelf_observations.get((STORE_HOME, category)) or ()
+        units += sum(count for _price, count in home)
+        return units < quantity
 
     def _cross_town_trip_holds_town(self, snapshot: Snapshot) -> bool:
         """A cross-town trip of the owner's 2026-11-17 decisions is under way here.
@@ -6738,6 +6790,13 @@ class TownMixin:
         # resolve a terminal through _town_blocked_key.
         self._visit_departure_recorded.add(cause)
         end = verdict_town_end(gather_town_end(self, snapshot, waive_top_ups=waive_top_ups))
+        if end.kind == "close":
+            # Coordinator 2026-12-03 (c): an open mining set never ends in a stop; it is
+            # closed for the visit and the verdict read again.
+            town_end_mining.close_unfinishable(self, snapshot)
+            end = verdict_town_end(replace(
+                gather_town_end(self, snapshot, waive_top_ups=waive_top_ups),
+                mining_set_open=False, mining_startable=False))
         if end.kind == "mine":
             key = town_end_mining.start(self, snapshot, end.conditions)
             self._town_blocked_reason = None
@@ -6762,6 +6821,9 @@ class TownMixin:
         key = None
         transfer_clear = all(minimum["values"][name] is True for name in (
             "home_atomic_withdraw_clear", "store_transfer_clear", "equipment_transfer_clear"))
+        # A visit that closed a mining set it could not complete opens none again
+        # (town_end_mining ``closed_unfinishable``).
+        transfer_clear = transfer_clear and not town_end_mining.closed_unfinishable(self)
         if transfer_clear and self._supply_stockout_cycles < 3:
             key = self._supply_stockout_mining_key(snapshot)
         if transfer_clear and key is None and self._start_no_safe_destination_fundraising(snapshot, depth):
