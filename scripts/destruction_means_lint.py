@@ -32,6 +32,8 @@ ALLOWED = {
     ("me_capability", "<module>"): (2, "the REPLACES row of the absorbed staff (the power's kind)"),
     ("me_inn_refill", "destruction_short"): (1, "the absorbed power's list row against its count "
                                                  "(the inn's refill, not whether a means is held)"),
+    ("me_inn_refill", "_rest_key"): (1, "the absorbed power's list row against its count "
+                                        "(the town rest's refill, supervisor 2026-12-03)"),
     ("never_dispose", "kept_staff"): (1, "the staff kind the reservation never disposes of, any "
                                          "charges (owner 2026-12-01; not whether a means is held)"),
     ("policy_home", "_retention_reservation_baseline_detail"): (1, "a Home row's kind (retention)"),

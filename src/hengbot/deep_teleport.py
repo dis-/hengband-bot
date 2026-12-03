@@ -116,7 +116,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from hengbot import return_start
-from hengbot import cross_rules, deep_recall_loot, line_of_fire, no_ac_recall, recall_wait_teleport, search_ban
+from hengbot import cross_rules, deep_recall_loot, line_of_fire, no_ac_recall, recall_wait_teleport, ring_band, search_ban
 from hengbot.item_reservation import decision_memo
 from hengbot.model import SV_SCROLL_PHASE_DOOR, SV_SCROLL_TELEPORT, TVAL_SCROLL, game_distance
 from hengbot.policy_constants import DEEP_FLOOR_DEPTH
@@ -461,16 +461,20 @@ def _stuck_goals(policy, snapshot) -> tuple[set, set]:
     locked = policy._floor_navigation_exit_locked(snapshot)
     descent = not locked and not policy._descent_is_blocked(snapshot)
     reason = policy.last_reason  # the destination gate names its refusal; nothing is refused here
-    stairs, frontiers = set(), set()
+    stairs, downs, frontiers = set(), set(), set()
     for grid in snapshot.grids.values():
-        if not locked and (policy._is_upstairs_target(grid)
-                           or descent and grid.is_descent
-                           and ladder_descent.direct_descent_admitted(policy, snapshot, grid)[0]):
+        if not locked and policy._is_upstairs_target(grid):
             stairs.add(grid.position)
+        elif (not locked and descent and grid.is_descent
+              and ladder_descent.direct_descent_admitted(policy, snapshot, grid)[0]):
+            stairs.add(grid.position)
+            downs.add(grid.position)
         elif policy._is_frontier(snapshot, grid):
             frontiers.add(grid.position)
     policy.last_reason = reason
-    return stairs, frontiers
+    # Below the Ring of Speed hunt's band the leave heads for a down staircase when one is
+    # known (ring_band ``leave_stairs``, supervisor 2026-12-03); the others are no goal then.
+    return ring_band.leave_stairs(policy, snapshot, stairs, downs), frontiers
 
 
 def _stairs_distance(cell, stairs) -> int:

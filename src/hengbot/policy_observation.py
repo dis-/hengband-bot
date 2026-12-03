@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from hengbot import ability_sources, haste_sustain, loot_memory, overextend_ceiling, reasons
+from hengbot import ability_sources, haste_sustain, loot_memory, overextend_ceiling, reasons, ring_band
 from hengbot import equipment_target
 from hengbot import approach_answer, deep_stairs, mining_loadout, return_start
 from hengbot import guardian_rumor, heal_offset, quest_attempt_ledger, quest_entry_supply, quest_plan_record, warning_cell_record
@@ -547,9 +547,12 @@ class ObservationMixin:
                     return_start.start(self, "emergency-repeat")
             elif reasons.emergency_destruction(escape):
                 # Supervisor 2026-11-29 (overextend_ceiling): the dive's over-extension evidence
-                # only, never the floor's two-escape return (owner 2026-11-04).
+                # only, never the floor's two-escape return (owner 2026-11-04).  Not on a band
+                # floor of the Ring of Speed hunt (ring_band, supervisor 2026-12-03): there it is
+                # the band's ordinary answer to a sensed T1, not over-extension.
                 escape_count.destruction(self, judged=not dive_floor.climbing_floor(
-                    self, snapshot, previous_floor))
+                    self, snapshot, previous_floor) and ring_band.destruction_judged(
+                        self, previous_floor))
             # Owner 2026-11-11 「逃げは階が変わればリセット。」: the escape that left a floor
             # was counted for it above; the new floor starts at 0 (escape_count).
             escape_count.after_board(self, snapshot, previous_floor)

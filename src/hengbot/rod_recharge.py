@@ -87,3 +87,31 @@ def absorbed_ready_ticks(count: int, charging: int, int_index: int, regen: int,
 
 def game_turns(ticks: int) -> int:
     return ticks * TURNS_PER_TICK
+
+
+# player-info/magic-eater-data-type.h:11: the charge one use of an absorbed staff or wand takes.
+EATER_CHARGE = 0x10000
+# hpmp/hp-mp-processor.cpp:371-373: Regeneration doubles the regeneration.
+REGENERATION_FACTOR = 2
+
+
+def absorbed_gain_per_tick(count: int, int_index: int, regen: int) -> int:
+    """The charge an absorbed staff or wand power of ``count`` copies gains a tick (regenmagic
+    hpmp/hp-mp-regenerator.cpp:134-135: ``regen * mult * (count + 13) / (dev * 8)``)."""
+    index = max(0, min(int_index, len(ADJ_MAG_MANA) - 1))
+    mult = EATER_DEV + ADJ_MAG_MANA[index]
+    return (regen * mult * (count + 13)) // (EATER_DEV * 8)
+
+
+def absorbed_refill_ticks(count: int, shortfall: int, int_index: int, regen: int) -> int | None:
+    """Ticks, at most, until a staff or wand power of ``count`` copies whose list shows
+    ``shortfall`` uses fewer than ``count`` is full again, gaining at ``regen``; None when it gains
+    nothing.  The list shows whole uses (cmd-magiceat.cpp:293 ``charge / EATER_CHARGE``), so the
+    charge missing is at most ``shortfall`` uses."""
+    if shortfall <= 0:
+        return 0
+    gain = absorbed_gain_per_tick(count, int_index, regen)
+    if gain <= 0:
+        return None
+    missing = min(count, shortfall) * EATER_CHARGE
+    return -(-missing // gain)
