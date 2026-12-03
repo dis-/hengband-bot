@@ -14,6 +14,14 @@ last ``entered`` row with no ``left`` after it (the life's dump says the killer)
 what the over-match reads: the character level, the maximum HP, the permanent speed, the gold,
 the deepest recall depth and quest_value's last verdict of the quest.
 
+The breeders (supervisor 2026-12-03: the breeder hunt of a kill-all floor, quest_summon_answer
+``breeder_hunt_key``, is verified by the next real attempt, so the row says whether it won the race):
+the hostile breeders (MULTIPLY) the board shows, counted on every board of the quest floor.
+``entered`` holds the count of its board (``breeders``); ``left`` and a status row written while or
+just after the floor is left (``failed``, ...) hold the count at entry, the largest and its turn, and
+the last board's on the floor (``breeders_entry``, ``breeders_max``, ``breeders_max_turn``,
+``breeders_last``, ``breeders_last_turn``).
+
 The last statuses seen (``STATE``) are rebuilt from the first board of a process without a row
 (a transition during a restart is lost; the end-of-life dump still has the outcome).  Any failure
 of the record is printed, never raised.
@@ -70,11 +78,40 @@ def observe(policy: Any, snapshot: Any) -> None:
         print(f"quest attempt ledger: {type(exc).__name__}: {exc}", file=sys.stderr)
 
 
+def _breeders_shown(snapshot: Any) -> int:
+    return sum(1 for monster in (*snapshot.visible_monsters, *snapshot.detected_monsters)
+               if monster.hostile and monster.can_multiply)
+
+
+def _breeder_track(track: dict | None, snapshot: Any, floor_quest: int) -> dict | None:
+    """The quest floor's breeder counts so far (``breeders`` of the module docstring); kept off the
+    floor until the next entry, so the rows of the leave read them."""
+    if not floor_quest:
+        return track
+    count, turn = _breeders_shown(snapshot), snapshot.turn
+    if track is None or track.get("quest") != floor_quest or track.get("closed"):
+        return {"quest": floor_quest, "entry": count, "max": count, "max_turn": turn, "last": count,
+                "last_turn": turn}
+    track = {**track, "last": count, "last_turn": turn}
+    if count > track["max"]:
+        track.update(max=count, max_turn=turn)
+    return track
+
+
+def _breeder_fields(track: dict | None, quest_id: int) -> dict:
+    if track is None or track.get("quest") != quest_id:
+        return {}
+    return {"breeders_entry": track["entry"], "breeders_max": track["max"],
+            "breeders_max_turn": track["max_turn"], "breeders_last": track["last"],
+            "breeders_last_turn": track["last_turn"]}
+
+
 def _observe(policy: Any, snapshot: Any) -> None:
     statuses = {quest_id: quest.status for quest_id, quest in snapshot.quests.items() if quest.fixed}
     floor_quest = snapshot.floor_key[2] if snapshot.floor_key[2] in statuses else 0
     seen = getattr(policy, STATE, None)
-    setattr(policy, STATE, {"statuses": statuses, "floor": floor_quest})
+    track = _breeder_track((seen or {}).get("breeders"), snapshot, floor_quest)
+    setattr(policy, STATE, {"statuses": statuses, "floor": floor_quest, "breeders": track})
     if seen is None:
         return
     rows = []
@@ -82,10 +119,13 @@ def _observe(policy: Any, snapshot: Any) -> None:
         before = seen["statuses"].get(quest_id, 0)
         if status != before:
             rows.append(_row(policy, snapshot, quest_id, STATUS_NAMES.get(status, str(status)),
-                             before=STATUS_NAMES.get(before, str(before))))
+                             before=STATUS_NAMES.get(before, str(before)), **_breeder_fields(track, quest_id)))
     if seen["floor"] != floor_quest:
         if seen["floor"]:
-            rows.append(_row(policy, snapshot, seen["floor"], "left"))
+            rows.append(_row(policy, snapshot, seen["floor"], "left", **_breeder_fields(track, seen["floor"])))
+            if track is not None and track.get("quest") == seen["floor"]:
+                track = {**track, "closed": True}
+                getattr(policy, STATE)["breeders"] = track
         if floor_quest:
-            rows.append(_row(policy, snapshot, floor_quest, "entered"))
+            rows.append(_row(policy, snapshot, floor_quest, "entered", breeders=_breeders_shown(snapshot)))
     _write(policy, rows)

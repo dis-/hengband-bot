@@ -116,7 +116,9 @@ def wake_key(policy, snapshot, navigator, plan, blocked=()) -> str | None:
             distance = quest_exposure.game_distance(spot, cell)
             if (0 < distance <= reach and (spot == here or (kind in quest_exposure.STAND_KINDS
                                                              and spot not in refused))
-                    and read.acts_at(cell, vision, spot)):
+                    and read.acts_at(cell, vision, spot)
+                    and not quest_alignment_split.wakes_into_contact(policy, snapshot, navigator, plan,
+                                                                     monster, spot)):
                 tiers[distance].add(spot)
         # The nearest cells first: the sleep falls by MAX_MONSTER_SENSING / distance a notice.
         for distance in sorted(tiers):

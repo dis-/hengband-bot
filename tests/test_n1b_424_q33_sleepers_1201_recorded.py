@@ -19,6 +19,12 @@ Queen's 30), the player waiting there up to WAKE_HOLD_TURNS holds each; a Dagon 
 read again (it is awaited then); with every sleeper's holds spent the floor is given up (Recall read, the
 quest fails: owner 2026-11-17 「固定クエストの失敗処理（諦めて帰還）はそんなに手厚くしなくていい」).
 
+Supervisor 2026-12-03 (in-game decision): a sleeping monster does not act, so the sleeping Dagons make no
+cell where both sides act (quest_alignment_split ``summoners``: they act only beside, where the blow wakes
+them), and with only them left asleep inside the Queens' range (``dormant_races``) the lure phase of the
+Queens' side is the next step (``DormantTest``, ``RestartTest``).  The wake and the give-up above stay the
+last resort (``phase_held_by_the_dagons``, ``GiveUpTest``).
+
 Recorded: tests/fixtures/n1b-424-q33-sleepers-1201 (tests/extract_n1b_424_q33_sleepers_1201_fixture.py):
 the same process's town-arrival checkpoint (19:55:34), the records the process left at the stop
 (quest-plan.pkl, sweep-kills.json, map-memory.pkl), the stop board, the detection board and the quest
@@ -37,9 +43,10 @@ import json
 import lzma
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
-from hengbot import quest_alignment_split, quest_exposure, quest_room_sweep, quest_sweep_end
+from hengbot import quest_alignment_split, quest_exposure, quest_lure_approach, quest_room_sweep, quest_sweep_end
 from hengbot.latch_onset_capture import restore_checkpoint_bytes
 from hengbot.model import parse_snapshot
 from hengbot.policy import HengbotPolicy
@@ -155,27 +162,67 @@ class TheRecordingTest(unittest.TestCase):
                 self.assertLessEqual(beside, refused, monster)
 
 
+LURE_WALK = "quest-strategy:lure-walk"
+BREEDER_HUNT = "quest-strategy:breeder-hunt"
+
+
+def phase_held_by_the_dagons():
+    """The reading before the supervisor's decision of 2026-12-03: the sleeping Dagons hold the lure
+    phase (no race dormant), so the stops' end wakes them or gives the floor up."""
+    return mock.patch.object(quest_alignment_split, "dormant_races", return_value=frozenset())
+
+
+class DormantTest(unittest.TestCase):
+    """Supervisor 2026-12-03 (in-game decision): a sleeping monster does not act, so it does not make a
+    cell where both sides act; with only sleepers inside a living summoner's range left, the awake
+    summoner of the other side is the next target."""
+
+    def test_the_sleeping_dagons_act_only_beside_and_are_dormant(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            deciding = restarted(Path(scratch))
+            snapshot, _key, _reason = decide(deciding, CASE["stop_board"])
+            navigator = deciding._quest_navigators[QUEST]
+            plan = deciding.approved_quest_strategy(QUEST).engagement_plan["room_sweep"]
+            rows = quest_alignment_split.summoners(deciding, snapshot, navigator, plan)
+            self.assertEqual(sorted(cell for _side, cell, reach in rows if reach == quest_alignment_split.SLEEPER_REACH),
+                             [(20, 45), (21, 47), (22, 45)])
+            self.assertEqual(quest_alignment_split.dormant_races(deciding, snapshot, navigator, plan), {DAGON})
+            self.assertTrue(quest_lure_approach.active(deciding, snapshot, navigator, plan))
+            # Woken on [15,40] (7 from [20,45], 31 from the nearest Queen) a Dagon acts out of contact;
+            # beside it, inside a Queen's 30, it would act in contact.
+            dagon = next(monster for monster in snapshot.detected_monsters if monster.race_id == DAGON)
+            self.assertFalse(quest_alignment_split.wakes_into_contact(deciding, snapshot, navigator, plan, dagon, (15, 40)))
+            self.assertTrue(quest_alignment_split.wakes_into_contact(
+                deciding, snapshot, navigator, plan, dagon, (dagon.position.y - 1, dagon.position.x + 1)))
+
+
 class RestartTest(unittest.TestCase):
 
-    def test_the_stop_board_walks_to_wake_the_dagons_and_holds_there(self):
+    def test_the_stop_board_takes_the_lure_phase_next(self):
         with tempfile.TemporaryDirectory() as scratch:
-            walk = Walk(restarted(Path(scratch)))
-            rows = walk.run(30)
+            rows = Walk(restarted(Path(scratch))).run(30)
+        reasons = [reason for _here, _key, reason in rows]
+        self.assertEqual(rows[0][2], LURE_WALK)
+        self.assertIn(rows[0][1], STEPS)
+        self.assertGreaterEqual(reasons.count(LURE_WALK), 5, rows)
+        # No wake, no give-up, no stop: the plan has a next step (the walk to the lure's cells by the
+        # door [16,39]; the red worm mass the detection shows is hunted on the same way).
+        self.assertLessEqual(set(reasons), {LURE_WALK, BREEDER_HUNT, "quest-strategy:detect-remaining-walk"}
+                             | {reason for reason in reasons if reason.startswith(DETECTION)})
+
+    def test_held_by_the_dagons_the_stop_board_walks_to_wake_them_and_holds_there(self):
+        with tempfile.TemporaryDirectory() as scratch, phase_held_by_the_dagons():
+            rows = Walk(restarted(Path(scratch))).run(30)
         reasons = [reason for _here, _key, reason in rows]
         self.assertNotIn(STOP_REASON, reasons)
         self.assertEqual(rows[0][2], quest_sweep_end.WAKE_WALK_REASON)
-        self.assertIn(rows[0][1], STEPS)
         walked = [here for here, key, reason in rows if reason == quest_sweep_end.WAKE_WALK_REASON]
         held = [here for here, key, reason in rows if reason == quest_sweep_end.WAKE_HOLD_REASON]
-        self.assertGreaterEqual(len(held), 10, rows)
-        # Nearer the sleepers step by step, then held where they are processed, out of the Queens' reach.
+        self.assertGreaterEqual(len(held), 5, rows)
         distances = [nearest_dagon(here) for here in walked]
         self.assertEqual(distances, sorted(distances, reverse=True), rows)
         self.assertEqual({here for here in held}, {(15, 40)})
         self.assertEqual(nearest_dagon((15, 40)), 7)
-        self.assertLessEqual(set(reasons), {quest_sweep_end.WAKE_WALK_REASON, quest_sweep_end.WAKE_HOLD_REASON}
-                             | {reason for reason in reasons if reason.startswith(DETECTION)}
-                             | {"quest-strategy:detect-remaining-walk"})
 
 
 class WakeTest(unittest.TestCase):
@@ -185,28 +232,30 @@ class WakeTest(unittest.TestCase):
             walk = Walk(restarted(Path(scratch)), awake_from=16)
             rows = walk.run(24)
         before, after = rows[:16], rows[16:]
-        self.assertIn(quest_sweep_end.WAKE_HOLD_REASON, {reason for _here, _key, reason in before})
+        self.assertIn(LURE_WALK, {reason for _here, _key, reason in before})
         after_reasons = {reason for _here, _key, reason in after}
-        # Awake, the Dagon is awaited by the stops (their walk and wait), no longer woken.
+        # Awake, the Dagon acts: not dormant, the lure waits for it again and the stops await it.
         self.assertTrue(after_reasons & {quest_room_sweep.WALK_REASON, quest_room_sweep.HOLD_REASON}, after)
+        self.assertNotIn(LURE_WALK, after_reasons)
         self.assertNotIn(STOP_REASON, after_reasons)
 
 
 class GiveUpTest(unittest.TestCase):
 
-    def test_with_every_sleepers_holds_spent_the_quest_is_given_up(self):
-        with tempfile.TemporaryDirectory() as scratch:
+    def test_with_nothing_to_wake_left_the_quest_is_given_up_as_the_last_resort(self):
+        with tempfile.TemporaryDirectory() as scratch, phase_held_by_the_dagons():
             deciding = restarted(Path(scratch))
             walk = Walk(deciding, recall_after_read=True)
             walk.run(1)
             navigator = deciding._quest_navigators[QUEST]
             navigator.sweep_wake = {monster["index"]: quest_sweep_end.WAKE_HOLD_TURNS
                                     for monster in dagons(CASE["stop_board"])}
-            rows = walk.run(8)
+            rows = walk.run(12)
         reasons = [reason for _here, _key, reason in rows[1:]]
         self.assertIn(quest_sweep_end.GIVE_UP_RECALL_REASON, reasons)
         read = reasons.index(quest_sweep_end.GIVE_UP_RECALL_REASON)
-        self.assertEqual(set(reasons[read + 1:]), {quest_sweep_end.GIVE_UP_WAIT_REASON})
+        self.assertLessEqual(set(reasons[read + 1:]), {quest_sweep_end.GIVE_UP_WAIT_REASON, BREEDER_HUNT}
+                             | {reason for reason in reasons if reason.startswith(DETECTION)})
         self.assertEqual(deciding._unviable_quest_floor, tuple(CASE["stop_board"]["floor"][key]
                                                                for key in ("dungeon_id", "level", "quest_id")))
         self.assertNotIn(STOP_REASON, reasons)

@@ -129,11 +129,19 @@ def _living(policy, snapshot, navigator, plan, races) -> bool:
 
 
 def active(policy, snapshot, navigator, plan) -> bool:
-    """The phase runs: its ``after_races_dead`` dead, an approach race alive."""
+    """The phase runs: its ``after_races_dead`` dead, an approach race alive.  A race of
+    ``after_races_dead`` whose members all sleep where no blow reaches them out of contact
+    (quest_alignment_split ``dormant_races``) does not hold the phase: they do not act while they
+    sleep, and the awake summoner of the other side is the next target (supervisor 2026-12-03,
+    n1-b life-424)."""
     value = config(plan)
-    return (value is not None
-            and not _living(policy, snapshot, navigator, plan, value.get("after_races_dead", ()))
-            and _living(policy, snapshot, navigator, plan, value["approach_races"]))
+    if value is None or not _living(policy, snapshot, navigator, plan, value["approach_races"]):
+        return False
+    waited = set(value.get("after_races_dead", ()))
+    if not _living(policy, snapshot, navigator, plan, waited):
+        return True
+    return not _living(policy, snapshot, navigator, plan,
+                       waited - quest_alignment_split.dormant_races(policy, snapshot, navigator, plan))
 
 
 def _rows(policy, snapshot, navigator, plan, read, races) -> list:
