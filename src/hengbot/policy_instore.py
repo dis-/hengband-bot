@@ -51,11 +51,13 @@ from hengbot.policy_constants import (
     STORE_STUCK_LIMIT,
 )
 from hengbot.policy_types import ProcurementHomeGate, StoreVisitPhase
-from hengbot.town_pack_budget import room_assumed
+from hengbot.town_pack_budget import assuming_room, room_assumed
 
 # A shelf observation's ``cause`` when its page gives no operation (``_shelf_evidence_entry``).
 SHELF_UNAFFORDABLE = "unaffordable"
 SHELF_NOT_ON_SHELF = "not-on-shelf"
+# The page holds a ware the visit wants, refused only by the pack's room: no absence.
+SHELF_PACK_REFUSED = "pack-refused"
 # The purse the unaffordable check gives the dry run: every shelf price is below it.
 _UNBOUNDED_GOLD = 10**9
 
@@ -1137,6 +1139,16 @@ class InStoreMixin:
             # price the purse does not reach, or it is not there (n1-a life-541: the
             # General Store's rations at $4 read as missing with $1 in hand).
             cause = None
+            if absent and not room_assumed():
+                # The skip is per ware, not per shop (coordinator 2026-12-03 (b)): a page whose
+                # wanted ware only the pack refuses is no absence; the shop is visited and the
+                # pack's own relief (town_pack_headroom) answers there.  n1-a life-546
+                # 2026-12-03 17:14: the Temple's two Cure Critical Wounds and the Alchemist's
+                # Treasure Detection read not-on-shelf with 19 of 23 slots used, and the plan
+                # skipped both shops.
+                with assuming_room():
+                    if not self._shelf_dry_run_absent(snapshot, page):
+                        absent, cause = False, SHELF_PACK_REFUSED
             if absent:
                 rich = replace(snapshot, player=replace(
                     snapshot.player, gold=max(snapshot.player.gold, _UNBOUNDED_GOLD)))

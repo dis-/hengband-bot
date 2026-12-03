@@ -2508,7 +2508,8 @@ def gather_town_end(policy: Any, board: Any, *, waive_top_ups: bool = False) -> 
         mining_startable=(
             all(minimum["values"][name] is True for name in MINING_START_TRANSFER_LEAVES)
             and not policy._opening_q34_holds_fundraising(board)
-            and not town_end_mining.closed_in_town(policy)))
+            and not town_end_mining.closed_in_town(policy)
+            and not town_end_mining.closed_unfinishable(policy)))
 
 
 def verdict_town_end(material: TownEndMaterial) -> TownEnd:
@@ -2525,13 +2526,17 @@ def verdict_town_end(material: TownEndMaterial) -> TownEnd:
     * ``waive``: the rescues are spent and the mining is spent or cannot start, and every leaf
       departs without it (``departs_when_spent``): depart and retry on the next visit (owner
       2026-11-30 「採掘をもう1回許す」).
+    * ``close``: what would be a stop while a mining set is open.  An open set never ends in a
+      stop (coordinator 2026-12-03 (c)): the town end closes it (town_end_mining
+      ``close_unfinishable``) and reads the verdict again, where the stop remains only when no
+      route is left.
     """
     unmet = tuple(dict.fromkeys((*material.survival_unmet, *material.unmet)))
     if not unmet:
         return TownEnd("depart", ())
     halting = tuple(name for name in unmet if not departure_leaf_classes.safer_fallback((name,)))
     if halting:
-        return TownEnd("stop", halting)
+        return TownEnd("close" if material.mining_set_open else "stop", halting)
     mandatory = tuple(name for name in unmet if name not in material.departs_when_spent)
     # A departure that may leave now (every leaf waivable) of a character that dives for its gold
     # mines nothing: the dive earns what the top-up lacked (owner 2026-11-25 「帰還の深さ50F以上
@@ -2548,7 +2553,7 @@ def verdict_town_end(material: TownEndMaterial) -> TownEnd:
     if mine:
         return TownEnd("mine", unmet)
     if mandatory:
-        return TownEnd("stop", mandatory)
+        return TownEnd("close" if material.mining_set_open else "stop", mandatory)
     return TownEnd("waive", unmet)
 
 
@@ -2758,6 +2763,9 @@ def town_end_key(policy: Any, board: Any) -> str:
             policy, board, (*material.survival_unmet, *material.unmet)):
         material = gather_town_end(policy, board)
     end = verdict_town_end(material)
+    if end.kind == "close":
+        town_end_mining.close_unfinishable(policy, board)
+        return town_end_key(policy, board)
     if end.kind in FORCED_KINDS and holds_town(policy, board):
         # The town-map quest reward holds the town (leaving terminals are refused,
         # QUEST_REWARD_FIRST): its own owner answers, else the hold closes for the visit.
@@ -2802,6 +2810,10 @@ def town_end_key(policy: Any, board: Any) -> str:
                 return key
         # The rescues are spent: the verdict reads the mining (departure_leaf_classes).
         end = verdict_town_end(replace(material, rescues_spent=True))
+        if end.kind == "close":
+            # Coordinator 2026-12-03 (c): the open set is closed and the end read again.
+            town_end_mining.close_unfinishable(policy, board)
+            return town_end_key(policy, board)
         if end.kind == "mine":
             # MAINTAINABILITY.md rule 2 (coordinator 2026-11-28): a requirement whose rescues
             # are spent -- a TOP_UP below its line, a MUST_HAVE floor of the planned dive --

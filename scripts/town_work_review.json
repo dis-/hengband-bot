@@ -27099,6 +27099,28 @@
     "delegation": "Selected child owns admission and observed effects; no independent success.",
     "evidence": "Pure read: the reserve slots an Identify staff below IDENTIFY_CHARGE_FLOOR may fill (reads _identify_staff_adequate); an input to home_take_fits and purchase_fits through leaf_reserve_use; no command."
   },
+  "town_pack_budget.py:mining_kit_reserve_use": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Town pack budget and the composer's answers (MAINTAINABILITY.md rule 3, 2026-11-30).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "Existing Home inventory, sale, consumption and route effect observers.",
+    "delegation": "Selected child owns admission and observed effects; no independent success.",
+    "evidence": "Pure read: the reserve slots the open digging mining set's first digger may fill, none while the visit's mandatory purchases still need the room (take_leaves_purchase_room, coordinator 2026-12-03 (a)); an input to home_take_fits and purchase_fits through leaf_reserve_use; no command."
+  },
+  "town_pack_budget.py:supply_floor_reserve_use": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Town pack budget and the composer's answers (MAINTAINABILITY.md rule 3, 2026-11-30).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "Existing Home inventory, sale, consumption and route effect observers.",
+    "delegation": "Selected child owns admission and observed effects; no independent success.",
+    "evidence": "Pure read: the reserve slots a departure supply below its departure count may fill (reads _supply_ledger and _store_item_is_supply; n1-a life-546 2026-12-03 17:14); an input to home_take_fits and purchase_fits through leaf_reserve_use; no command."
+  },
   "town_pack_budget.py:leaf_reserve_use": {
     "classification": "data",
     "rows": [
@@ -27108,7 +27130,7 @@
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "Existing Home inventory, sale, consumption and route effect observers.",
     "delegation": "Selected child owns admission and observed effects; no independent success.",
-    "evidence": "Pure read: the larger of identify_floor_reserve_use and mining_kit_reserve_use, the reserve a leaf or the open mining set's first digger may fill; an input to home_take_fits and purchase_fits; no command."
+    "evidence": "Pure read: the larger of identify_floor_reserve_use, supply_floor_reserve_use and mining_kit_reserve_use, the reserve a leaf, a departure supply below its count or the open mining set's first digger may fill; an input to home_take_fits and purchase_fits; no command."
   },
   "town_pack_budget.py:purchase_fits": {
     "classification": "data",
