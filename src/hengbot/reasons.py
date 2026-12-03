@@ -277,6 +277,9 @@ _rows(NOT_ESCAPE, ("finale_bm_tour", "me_inn_refill"),
       "depart:inn-refill:finale-bm:approach", "depart:inn-refill:finale-bm:rest")
 _rows(NOT_ESCAPE, "quest_summon_answer", "QUEST_33's chase of a summoner: a step toward it",
       "quest-strategy:summoned-approach")
+# Supervisor 2026-12-03 (n1-a life-546): a breeder of a kill-all floor closed on while its count is small.
+_rows(NOT_ESCAPE, "quest_summon_answer", "a room sweep's step toward a breeder of a kill-all quest floor "
+      "(breeder_quest.hunted), ahead of its waits", "quest-strategy:breeder-hunt")
 # Owner 2026-11-23 「加速して向かい、強引に邪悪側を排除する。」: the step toward the EVIL side once mixed.
 _rows(NOT_ESCAPE, "quest_mixed_assault", "QUEST_33's assault on the EVIL side once the sides are mixed: a step "
       "toward it", "quest-strategy:mixed-assault-walk")

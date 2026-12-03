@@ -107,6 +107,7 @@ from __future__ import annotations
 
 from hengbot import (
     attack_expectation,
+    breeder_quest,
     combat_answer,
     me_absorbed_substitutes,
     me_capability,
@@ -145,6 +146,8 @@ DISENGAGE_TELEPORT_REASON = "quest-strategy:summoned-disengage-teleport"
 DISENGAGE_WALK_REASON = "quest-strategy:summoned-disengage-walk"
 LURE_WALK_REASON = "quest-strategy:summoned-lure-walk"
 APPROACH_REASON = "quest-strategy:summoned-approach"
+# A breeder on a kill-all floor closed on while its count is small (``breeder_hunt_key``).
+BREEDER_HUNT_REASON = "quest-strategy:breeder-hunt"
 REST_REASON = "quest-strategy:summoned-rest"
 # The Magic-Eater's counted rest ('R100', the Q34/Q25 recharge rest) out of the lines for the absorbed
 # attack powers a monster that never comes is killed with (``recharges_first``, owner 2026-11-25).
@@ -447,12 +450,15 @@ def melee_approach(policy, snapshot, monster, *, site) -> str:
     それを許可するが、休憩して魔法道具の使用回数を戻せる場合はその限りではない」 carried to the chase and to
     the sweep): a Magic-Eater with no shot now and an absorbed attack power for it that a rest
     restores rests first, out of the lines (``recharges_first``: ``REST_FIRST``, ``recharge_rest_key``);
-    with a shot he does not walk to melee a monster that does not come (``melee_withheld``)."""
+    with a shot he does not walk to melee a monster that does not come (``melee_withheld``).
+
+    A breeder hunted on a kill-all floor (breeder_quest ``hunted``, supervisor 2026-12-03) is closed
+    on as one that never moves is (``_closed_on``): no wait brings it while it multiplies."""
     if recharges_first(policy, snapshot, monster.race_id):
-        return REST_FIRST if site == CHASE_SITE or _stays(policy, monster.race_id) else REFUSED
+        return REST_FIRST if site == CHASE_SITE or _closed_on(policy, snapshot, monster.race_id) else REFUSED
     if site == CHASE_SITE:
         return MELEE
-    if not _stays(policy, monster.race_id) or melee_withheld(policy, snapshot, monster.race_id):
+    if not _closed_on(policy, snapshot, monster.race_id) or melee_withheld(policy, snapshot, monster.race_id):
         return REFUSED
     return MELEE
 
@@ -485,6 +491,7 @@ def stranded(policy, snapshot, navigator, plan, board, acting) -> list:
     indices = {monster.index for monster in acting}
     return [monster for monster in board.in_view
             if monster.index in indices and not monster.asleep and monster not in board.beside
+            and not breeder_quest.hunted(policy, snapshot, monster.race_id)   # ``breeder_hunt_key``'s
             and _comes_not(policy, snapshot, navigator, plan, board, monster)
             and (attack_cells(policy, snapshot, navigator, monster)
                  or (_stays(policy, monster.race_id) and recharges_first(policy, snapshot, monster.race_id)))]
@@ -1029,6 +1036,12 @@ def _stays(policy, race) -> bool:
     return quest_plan_base.never_moves(policy, race, in_water=True)
 
 
+def _closed_on(policy, snapshot, race) -> bool:
+    """A race no wait is spent on, closed on to be killed: one that never comes (``_stays``), or a
+    breeder hunted on a kill-all floor (breeder_quest ``hunted``, supervisor 2026-12-03)."""
+    return _stays(policy, race) or breeder_quest.hunted(policy, snapshot, race)
+
+
 # The pulling cells read for a member's coming (``never_comes``): the nearest of them, as the lure
 # walks to the nearest; a farther one is no wait the lure would take.
 _COMING_SPOTS = 24
@@ -1065,7 +1078,7 @@ def never_comes(policy, snapshot, navigator, plan, board, index) -> bool:
     [28,52] and on [27,44], then walked to where they were last seen and the sweep to where it last
     saw them, in turn, until the livelock stop."""
     race, cell, _summons = navigator.summon_group[index]
-    if _stays(policy, race):
+    if _closed_on(policy, snapshot, race):
         return True
     # Kept for the member while it stays in the group (``_note_group``): read afresh from each cell it
     # steps to, a member wandering by the edge of its reach comes on one board and not on the next,
@@ -1115,7 +1128,7 @@ def _rejudge_after_wait(navigator, indices) -> None:
 def _comes_not(policy, snapshot, navigator, plan, board, monster) -> bool:
     """``never_comes`` of a board monster (a member, or one acting on the player not yet one)."""
     if monster.index not in navigator.summon_group:
-        return _stays(policy, monster.race_id)
+        return _closed_on(policy, snapshot, monster.race_id)
     return never_comes(policy, snapshot, navigator, plan, board, monster.index)
 
 
@@ -1167,6 +1180,46 @@ def _lure(policy, snapshot, navigator, plan, board) -> str | None:
     return quest_plan_base._path_step(policy, snapshot, path, LURE_WALK_REASON)
 
 
+def breeder_hunt_key(policy, snapshot, navigator, plan, board) -> str | None:
+    """A step toward the cells a known breeder of a kill-all floor is killed from (``attack_cells``:
+    its shot's cells, else the dry cells beside it for the blow), the nearest first; None when none
+    is known, one is beside the player (the blow is the fight's), the player stands on such a cell
+    (the shot or the blow of the plan's rungs takes it), or no walk of the plan reaches one.
+
+    Supervisor 2026-12-03 (in-game decision): 「In a KILL_ALL quest, a breeder (MULTIPLY) in the level
+    is a hunt target from the moment it is known (seen or sensed), ahead of any passive hold/wait:
+    kill it while the count is small.  The hold after a summon must not outlast a known breeder.」
+    A growing population makes the quest impossible (breeder_quest ``ABANDON``, owner 2026-11-02
+    「全滅要求のクエストは達成できないので放棄」).  n1-a life-546 (Quest 33, 2026-12-01 05:57, Rogue Lv47
+    with its bolts spent): after a disengage the steps held at [26,19] for a 冥界イモムシの大群 five cells
+    away read as coming (``after_key``'s wait), and later at [27,21], about 8,600 game turns, while it
+    grew from one to more than fifty; the 100-attack window then gave the quest up.  The wait reads
+    such a breeder as coming to no cell (quest_wait_placement ``_Reader.comes``); this is its walk,
+    ahead of the waits of ``after_key`` and of the room sweep's fight (quest_room_sweep ``_fight``)
+    and of the quiet board's rest and holds.  The walks are the plan's (``quest_room_sweep._path``:
+    never across the cells where both sides act).  The 11-22 rule stands: a breeder that blinds and
+    confuses an unresisting player is not hunted (breeder_quest ``hunted``)."""
+    from hengbot import quest_room_sweep  # it asks this module for its rungs
+
+    player = snapshot.player
+    if player.blind or player.confused or player.afraid:
+        return None
+    here = snapshot.player.position
+    breeders = sorted((monster for monster in _on_board(snapshot)
+                       if breeder_quest.hunted(policy, snapshot, monster.race_id)),
+                      key=lambda monster: here.distance_to(monster.position))
+    if not breeders or any(here.distance_to(monster.position) <= 1 for monster in breeders):
+        return None
+    for monster in breeders:
+        cells = attack_cells(policy, snapshot, navigator, monster)
+        if here in cells:
+            return None
+        path = quest_room_sweep._path(policy, navigator, plan, snapshot, cells, board.occupied) if cells else []
+        if (key := quest_plan_base._path_step(policy, snapshot, path, BREEDER_HUNT_REASON)) is not None:
+            return key
+    return None
+
+
 def after_key(policy, snapshot, navigator, plan, board) -> str | None:
     """The steps after the disengage (module docstring), until the group is gone."""
     if (not answers(plan) or navigator.summon_state not in AFTER_STATES
@@ -1185,6 +1238,10 @@ def after_key(policy, snapshot, navigator, plan, board) -> str | None:
               *stranded(policy, snapshot, navigator, plan, board, acting)]
     if (answered := fire_answer_key(policy, snapshot, navigator, plan, board, firers)) is not None:
         return answered
+    # Supervisor 2026-12-03 (n1-a life-546): a breeder of a kill-all floor before any wait below.
+    if (hunting := breeder_hunt_key(policy, snapshot, navigator, plan, board)) is not None:
+        navigator.summon_hold = 0
+        return hunting
     # n1-c life-217 (2026-11-19 18:32-19:05, 15,900 holds at [2,56]): two ボーシン awake beyond the
     # pits acted on the player (within their vision) and no walk reaches them.  Past the wait they
     # are left to the plan like any member no walk reaches (``_unreached``): the rest, the lure of
