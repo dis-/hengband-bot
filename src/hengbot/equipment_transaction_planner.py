@@ -106,6 +106,46 @@ def _main_takeoff_shifts_sub_hand(
     )
 
 
+def _refused_hand_step(
+    actions: Iterable[EquipmentTransaction],
+    worn: dict[str, OwnedEquipment],
+    catalog: dict[str, OwnedEquipment],
+) -> EquipmentTransaction | None:
+    """The first step of ``actions`` the game refuses for the hands, starting from ``worn``.
+
+    ``wield_slot`` (object/object-info.cpp) puts a melee weapon in the main hand when it
+    is empty, and do_cmd_wield asks no hand while both hands are empty: a sub-hand wield
+    of a melee weapon with both hands empty cannot be typed (equipment_mutation
+    ``request_wield`` refuses it as sub-hand-requires-main-hand).  The main hand's takeoff
+    moves an uncursed sub-hand weapon into it (verify_equip_slot).  n1-a life-546
+    2026-12-04 02:23 (build bot-9279c5c02): a staged plan kept the batch "take the war
+    hammer off the main hand, wield it in the sub hand" without the whip's main-hand
+    batch, which did not fit; the wield was refused and the visit stopped.
+    ``worn`` is updated in place with the steps before the refused one.
+    """
+    for action in actions:
+        if action.kind == "takeoff" and action.target_slot is not None:
+            worn.pop(action.target_slot, None)
+            sub = worn.get(SLOT_SUB_HAND)
+            if (action.target_slot == SLOT_MAIN_HAND and sub is not None
+                    and sub.item.tval in _MELEE_WEAPON_TVALS and not sub.item.is_cursed):
+                worn[SLOT_MAIN_HAND] = worn.pop(SLOT_SUB_HAND)
+        elif action.kind in {"equip", "reposition"} and action.target_slot is not None:
+            item = catalog.get(action.item_id)
+            if item is None:
+                continue
+            if (action.target_slot == SLOT_SUB_HAND
+                    and item.item.tval in _MELEE_WEAPON_TVALS
+                    and worn.get(SLOT_MAIN_HAND) is None
+                    and worn.get(SLOT_SUB_HAND) is None):
+                return action
+            for slot, worn_item in list(worn.items()):
+                if worn_item.id == item.id:
+                    del worn[slot]
+            worn[action.target_slot] = item
+    return None
+
+
 def _depth_flags() -> frozenset[int]:
     """The object flags of the depth table's abilities (ability_sources ``_depth_abilities``)."""
     from hengbot.ability_sources import _depth_abilities, ability_flags
@@ -385,6 +425,7 @@ def plan_equipment_transactions(
         )
         completed_slots = set()
         staged_peak = pack
+        staged_worn = dict(current_slots)
         minimum_shortfall = None
         reserve_swap = False
         target_item_ids = {item.id for item in target_slots.values()}
@@ -470,6 +511,8 @@ def plan_equipment_transactions(
             for candidate_group in (in_place, deposit_first):
                 if not candidate_group:
                     continue
+                if _refused_hand_step(candidate_group, dict(staged_worn), catalog) is not None:
+                    continue
                 count = peak = pack
                 for action in candidate_group:
                     if action.kind in {"withdraw", "takeoff"}:
@@ -501,6 +544,7 @@ def plan_equipment_transactions(
                 continue
             staged.extend(group)
             emitted.update(group)
+            _refused_hand_step(group, staged_worn, catalog)
             pack = next_pack
             staged_peak = max(staged_peak, group_peak)
             completed_slots.add(slot)
@@ -512,6 +556,9 @@ def plan_equipment_transactions(
             staged.extend(deferred_deposits)
             return EquipmentTransactionPlan(tuple(staged), tuple(blockers), staged_peak, reserve_swap)
         blockers.append(f"pack-space-required:{minimum_shortfall or 1}")
+    refused = _refused_hand_step(actions, dict(current_slots), catalog)
+    if refused is not None:
+        blockers.append(f"sub-hand-requires-main-hand:{refused.item_id}")
     return EquipmentTransactionPlan(
         tuple(actions), tuple(dict.fromkeys(blockers)), peak_pack_items
     )
