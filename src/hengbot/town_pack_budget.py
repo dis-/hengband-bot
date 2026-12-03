@@ -315,7 +315,8 @@ MINING_KIT_RESERVE_USE = MINIMUM_LEAF_RESERVE_USE
 
 
 def mining_kit_reserve_use(policy, snapshot, item) -> int:
-    """The reserve slots a take or purchase of the digger ``item`` may fill.
+    """The reserve slots a take or purchase of the digger or the Treasure Detection ``item`` may
+    fill.
 
     While a digging mining set is open (``DIGGING_MINING_MODES``) and no usable digger is carried,
     the digger is the set's own need, and the run returns it Home afterwards: it may fill
@@ -331,6 +332,16 @@ def mining_kit_reserve_use(policy, snapshot, item) -> int:
     set's ドワーフのつるはし (20 lb) came out of the Home into the reserve with Cure Critical Wounds at
     0 of 10 and the Temple's two on the shelf.
     """
+    if (policy is not None and getattr(item, "is_treasure_detection_scroll", False)
+            and policy._fundraising_mode in DIGGING_MINING_MODES
+            and policy._count_treasure_detection_scrolls(snapshot)
+            < policy._mining_detection_scroll_target(snapshot)):
+        # The set's other piece (gather_fundraising ``missing_detection``): the kit is the run's
+        # whole need, so its detection may fill the slot the digger left as well.  n1-a life-546
+        # 2026-12-04 02:23: the digger came out of the Home into the reserve (row 158, 20 of 23
+        # used), the Alchemist's Treasure Detection could not follow, the set ended on
+        # fundraise:fallback-exhausted-plan and the visit stopped.
+        return MINING_KIT_RESERVE_USE + int(policy._has_digging_tool(snapshot))
     if (policy is None or not getattr(item, "is_digging_tool", False)
             or policy._fundraising_mode not in DIGGING_MINING_MODES
             or policy._has_digging_tool(snapshot)

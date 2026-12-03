@@ -1914,12 +1914,26 @@ def _depth_safety(snapshot, policy) -> dict:
     missing = (
         sorted(policy._missing_required_abilities(snapshot, depth)) if policy else []
     )
-    return {
+    facts = {
         "depth": depth,
         "required": required,
         "missing": missing,
         "has": sorted(ability_sources.held_abilities(snapshot.player)),
     }
+    if policy is not None and getattr(snapshot, "in_town", False):
+        # In town the floor is 1: the departure's landing is the depth its gates read (the
+        # departure minimum's ``depth_abilities``, deep_climb ``departure_gaps``).  n1-a life-546
+        # 2026-12-04 02:23 stopped on town:blocked:survival:depth_abilities with this record's
+        # missing [] at depth 1 and resist_conf missing at the 50F landing.
+        from hengbot import deep_climb
+        try:
+            landing = policy._equipment_departure_destination_depth(snapshot)
+            gaps = deep_climb.departure_gaps(policy, snapshot, landing)
+        except (AttributeError, TypeError, ValueError):
+            landing, gaps = None, ()
+        facts["destination_depth"] = landing
+        facts["destination_missing"] = sorted(gaps)
+    return facts
 
 
 _AUTO_TOWN_STALL_REPORT = object()
