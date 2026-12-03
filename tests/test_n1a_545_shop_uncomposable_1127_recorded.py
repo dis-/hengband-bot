@@ -17,6 +17,15 @@ recorded key (full state through row 40; the CLI's owner retirement of row 41 is
 
 DECLARED CONSTRUCTED: ``PRE_FIX_RESERVE`` restores the old reserve rule (the in-store sale
 applies the 20-charge reserve, the outside pass none) so the replay reaches the recorded loop.
+
+DECLARED CONSTRUCTED (2026-12-03, meal.py): on rows 0, 7, 19 and 34 (hungry) the recorded visit
+ate the pack's first food, a Biscuit ('Ed', 500); the meal now eats the strongest that fits, the
+Elvish Waybread ('Ee', 7500).  Those rows assert the new bite and the replay posts the recorded
+'Ed', so the later rows are the recorded boards as before.  On row 32 the recorded visit bought the
+page's first food, 6 Biscuits ('pa6', the purchase row "food" of _mandatory_purchase); the row now
+reads food_supply.procurement_order and buys 2 Rations ('pc2', a new slot the reserve admits below
+one trip's food since 2026-11-28, town_pack_budget.purchase_reserve_use).  The replay posts the
+recorded 'pa6'.
 """
 import tests  # noqa: F401 -- isolate runtime files for a bare-module run
 
@@ -40,6 +49,11 @@ OBSERVED_PAGE = 36         # recorded: shop:observe-and-leave
 RE_ENTRY = 37              # recorded: ('7', shop:observed-operation-uncomposable)
 LOOP = ("7", "shop:observed-operation-uncomposable")
 SPARE_STAFF = "r"
+RECORDED_BITE = ("Ed", "town:eat-before-travel")   # a Biscuit (500)
+MEAL_BITE = ("Ee", "town:eat-before-travel")       # the Elvish Waybread (7500)
+FOOD_BUY_ROW = 32
+RECORDED_BUY = ("pa6\r\r", "shop:in-store-buy")   # 6 Biscuits
+RATION_BUY = ("pc2\r\r", "shop:in-store-buy")     # 2 Rations
 
 
 def _pre_fix_reserve(self, snapshot, item):
@@ -79,7 +93,13 @@ class ShopUncomposable545RecordedTest(unittest.TestCase):
         self.assertEqual((journal[RE_ENTRY]["key"], journal[RE_ENTRY]["reason"]), LOOP)
         for recorded, supply in steps[:row]:
             key, reason = decide(policy, supply())
-            self.assertEqual((key, reason), (recorded["key"], recorded["reason"]), recorded["row"])
+            expected = (recorded["key"], recorded["reason"])
+            if expected == RECORDED_BITE:
+                expected = MEAL_BITE
+            if recorded["row"] == FOOD_BUY_ROW:
+                self.assertEqual(expected, RECORDED_BUY)
+                expected = RATION_BUY
+            self.assertEqual((key, reason), expected, recorded["row"])
             post(policy, recorded["key"])
         return policy, steps[row][1](), journal[row]
 

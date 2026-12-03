@@ -2199,6 +2199,10 @@ REGISTRY = (
       "slot_lending: the recorded lendings {slot: borrower} of the temporary swaps a board does "
       "not tell (the Zul trip's ring slot): each slot returns to the target loadout's piece "
       "(equipment review E5, owner 2026-11-22 Q6), nothing displaced is remembered"),
+    # meal
+    S("_meal", "meal", LIFE,
+      "meal: the ordinary eater's meal under way (started hungry, the nutrition eaten so far, "
+      "the pack's food value and turn of the last board; supervisor 2026-12-03)"),
     # zul_trip
     S("_zul_trip", "zul_trip", LIFE,
       "zul_trip: zul trip (no comment at its definition)"),
@@ -2506,6 +2510,9 @@ RESTART = {
                                                    "again at start"),
     # destruction_loot: the scene's walk, its danger bound's first board and the withheld latch
     # (supervisor 2026-11-28, the n1-c life-224 danger bound) live in the policy only.
+    # meal: a new process starts no meal; the next hungry board starts one (one bite at worst).
+    "_meal": Restart(MAY_BE_LOST, "meal",
+                     "a restart mid-meal ends it; the next hungry board starts the next one"),
     "_destruction_loot_memory": Restart(MAY_BE_LOST, "destruction_loot",
                                         "lost: a new process begins the scene again on its board"),
     # 2026-12-01 one answer for a 50F+ floor the player cannot move on from (deep_teleport

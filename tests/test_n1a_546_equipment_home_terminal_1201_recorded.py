@@ -46,6 +46,10 @@ from support.home_headroom_1201 import before_head_room
 from support.town_arrival_fixture import load
 
 FIXTURE = Path(__file__).with_name("fixtures") / "n1a-546-equipment-home-terminal-1201"
+# DECLARED CONSTRUCTED (2026-12-03, meal.py): on step 26 (turn 10712455, hungry) the recorded visit ate
+# the pack's first food, a Ration ('Ed', 5000); the meal now eats the strongest that fits, the
+# Elvish Waybread ('Ee', 7500, the whole meal in one bite).  The replay posts the recorded 'Ed'.
+MEAL_STEP, MEAL_ROW = 26, ("Ee", "town:eat-before-travel")
 DUMP_FILE = "character-dump-step48.txt.xz"
 # Step 48 posts the departure ``C`` dump; the next board reads the file the game wrote for it.
 DUMP_STEP = 48
@@ -115,6 +119,11 @@ class EquipmentHomeTerminal546Test(unittest.TestCase):
     def test_the_visit_replays_as_recorded_to_the_second_abandonment(self):
         for index, recorded, _board, key, reason, *_rest in self.rows[:STOP_STEP]:
             with self.subTest(step=index):
+                if index == MEAL_STEP:
+                    self.assertEqual((recorded["key"], recorded["reason"]),
+                                     ("Ed", "town:eat-before-travel"))
+                    self.assertEqual((key, reason), MEAL_ROW)
+                    continue
                 self.assertEqual((key, reason), (recorded["key"], recorded["reason"]))
 
     def test_the_recorded_visit_halted_on_the_repeat_terminal(self):

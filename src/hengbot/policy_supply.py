@@ -1,5 +1,5 @@
 from __future__ import annotations
-from hengbot import angband_finale, food_supply, home_take_admission
+from hengbot import angband_finale, food_supply, home_take_admission, meal
 from hengbot import combat_answer, destruction_use, goal_route, lamp_fuel, left_cells, me_capability, me_staff_sequence, random_quest_reserve, unseen_strike, wilderness_exit
 from hengbot import heroism_potion, optional_stock, quest_force_rows, quest_supply_gate, torch_release, town_pack_headroom
 from hengbot import blind_teleport_staff, deep_detection_rod, deep_teleport, destruction_means, me_deep_launcher, realm_spell_book, realm_spells, teleport_away_carry
@@ -1745,7 +1745,9 @@ class SupplyMixin:
             return self._first_item(
                 snapshot, lambda it: it.is_wand_staff and not it.known and not it.known_empty
             )
-        return self._first_item(
+        # The meal's bite (meal.choose: the strongest food that cannot pass the gorged line,
+        # supervisor 2026-12-03); any food when no bite fits this board.
+        return meal.choose(snapshot) or self._first_item(
             snapshot, lambda it: it.is_food and it.aware and it.sval >= FOOD_MIN_SVAL
         )
 
@@ -1766,7 +1768,8 @@ class SupplyMixin:
         # swapped is left by the same ordinary return (#47); the quest
         # navigator owns the floor and would otherwise sweep on until the
         # light is gone.
-        light_exit = not player.hungry
+        # A meal under way goes on past "hungry" (meal.continues, supervisor 2026-12-03).
+        light_exit = not player.hungry and not meal.continues(self, snapshot)
         if light_exit and not self._light_releases_quest_exit(snapshot):
             return None
         # Only a NEARBY threat defers the gate: a monster merely visible across
@@ -1847,7 +1850,7 @@ class SupplyMixin:
         .steps_aside_for_food).
         """
         player = snapshot.player
-        if snapshot.in_town or not player.hungry:
+        if snapshot.in_town or not (player.hungry or meal.continues(self, snapshot)):
             return False
         if (self._starvation_near_hostiles(self._physical_hostiles(snapshot))
                 and not player.fainting):
@@ -2125,6 +2128,9 @@ class SupplyMixin:
         if self._on_global_wilderness_map(snapshot):
             self._wilderness_global_refused = False
             self._wilderness_edge_tries = {}
+            bite = wilderness_exit.meal_key(self, snapshot, wilderness_exit.EAT_REASON)
+            if bite is not None:
+                return bite
             key = global_map.next_key_to_town(player.position.y, player.position.x)
             if key == DOWN_STAIRS_KEY:
                 # The global-map walk's own arrival test: a town is underfoot.
@@ -2160,6 +2166,15 @@ class SupplyMixin:
                for monster in hostiles):
             # MAX_PLAYER_SIGHT, the range change_wild_mode refuses for.
             return None
+        # n1-b life-427 (2026-12-03 12:33): weak from the global-map walk, '<' was refused
+        # 「その前に食事をとらないと。」 twelve times; the refusal's own answer is the meal, and
+        # with nothing to eat '<' stays refused, so the board goes to the rungs below.
+        refusal = wilderness_exit.refusal(snapshot)
+        bite = wilderness_exit.meal_key(self, snapshot, wilderness_exit.EAT_REASON)
+        if bite is not None:
+            return bite
+        if refusal == wilderness_exit.HUNGER:
+            return None
         if player.recalling:
             self.last_reason = "wilderness:wait-recall"
             from hengbot import recall_wait_rest  # leaf
@@ -2172,7 +2187,8 @@ class SupplyMixin:
             self._wilderness_global_refused = False
             self._wilderness_edge_tries = {}
         self._wilderness_edge_last_position = here
-        if wilderness_exit.global_map_refused(snapshot):
+        if refusal is not None:
+            # The ambush and the monster near are both left by the edge to the next tile.
             self._wilderness_global_refused = True
         if not self._wilderness_global_refused:
             self.last_reason = "wilderness:enter-global"
