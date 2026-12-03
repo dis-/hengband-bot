@@ -4,7 +4,7 @@ from hengbot import ability_sources, action_count, class_roles, home_take_admiss
 from hengbot import equipment_target, food_supply, quest_entry_supply, quest_value
 from hengbot import angband_finale, haste_sustain, me_deep_launcher
 from hengbot import anti_magic_watch, strategy_profile
-from hengbot import approach_answer, fundraising_route, return_start
+from hengbot import approach_answer, fundraising_route, restock_wait, return_start
 from hengbot import me_power_success, safety_watch
 from hengbot import angband_cap, angband_hold, equipment_rules, item_identity
 from hengbot.item_identity import MemorySignatureList, MemorySignatures, same_memory
@@ -1155,6 +1155,9 @@ TELEPORT_SCROLL_DEEP_TARGET = 15
 # from town uses Word of Recall (which lands at the deepest level reached) rather
 # than walking to the wilderness entrance and re-descending from level 1.
 RECALL_RETURN_THRESHOLD = 3
+# The Word of Recall read that leaves town (the ledger's ``required_departure`` adds the same one,
+# user 2026-09-20 "buy target + the one read at departure").
+RECALL_DEPARTURE_READS = 1
 # Below this floor every ledger item is a convenience: if its suppliers are
 # exhausted (or the item is unaffordable), walking out is safer than bouncing.
 # Safe floor items remain worthwhile around distant weak monsters, but not when
@@ -9811,15 +9814,24 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         return status.count >= status.required_departure
 
     def _recall_adequate(self, snapshot: Snapshot, depth: int | None = None) -> bool:
-        """The recall a departure may leave with short of its target: two reads the dungeon can go
-        home with (``_dungeon_recall_units``) and the ledger at its return line, at least one.  The
-        repetition departure's ordinary branch (town_terminal ``gather_blocked_recall``) and the
-        town end's waiver (departure_leaf_classes TOP_UP) read it; ``depth`` defaults to the
-        planned depth."""
-        recall = self._supply_ledger(
-            snapshot, self._planned_depth() if depth is None else depth)["recall"]
-        return (self._dungeon_recall_units(snapshot) >= 2
-                and recall.count >= max(1, recall.required_return))
+        """The recall a departure may leave with short of its target: the dive's own line.
+
+        The dungeon goes home for the recall when its reads fall under
+        ``_recall_shortage_retreat_threshold`` (ladder_objectives' recall-shortage return; the
+        ledger's ``required_return`` for recall is the stock target, which
+        ``_ledger_return_shortages`` does not read).  The departure reads one more
+        (RECALL_DEPARTURE_READS), and at least two reads go with the dungeon.  The repetition
+        departure's ordinary branch (town_terminal ``gather_blocked_recall``), the town end's waiver
+        (departure_leaf_classes TOP_UP) and the recall restock wait (restock_wait) read it;
+        ``depth`` defaults to the planned depth.
+
+        Until 2026-12-03 the line was the ledger's return line, the stock target itself (10 from
+        21F): n1-b life-427 came home from 86F with 9 scrolls, below that line, and the restock
+        wait held the visit until town:blocked:stage-deadline:buy.
+        """
+        depth = self._planned_depth() if depth is None else depth
+        line = self._recall_shortage_retreat_threshold(depth) + RECALL_DEPARTURE_READS
+        return self._dungeon_recall_units(snapshot) >= max(2, line)
 
     def _recall_departure_shortage(self, snapshot: Snapshot) -> bool:
         status = self._supply_ledger(snapshot, self._planned_depth())["recall"]
@@ -12060,28 +12072,17 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         waiting_for = self._town_restock_waiting_for
         if not waiting_for or store is None or store.store_type not in waiting_for:
             return
-        if set(waiting_for) == {STORE_TEMPLE, STORE_ALCHEMIST}:
-            recall_prices = [
-                item.price
-                for item in store.items
-                if item.tval == TVAL_SCROLL
-                and item.sval == SV_SCROLL_WORD_OF_RECALL
-            ]
-            stocked = bool(recall_prices)
-            if stocked and min(recall_prices) > snapshot.player.gold:
-                # Price, not turnover, is the blocker.  Leave the restock
-                # cycle and let the established preparation owners acquire a
-                # one-run mining kit and earn the missing gold locally.
-                self._town_restock_waiting_for = ()
-                self._town_restock_wait_until = None
-                fundraising_route.open_set(self, snapshot, fundraising_route.RECALL_PRICE)
-                self._planned_mining_runs = 1
-                self._identify_staff_mining_plan = False
-                self._recall_stockout_mining_plan = False
-                self._mining_runs_completed = 0
-                self._town_store_attempted.clear()
-                self._retire_town_errand_plan_for_rebuild()
-            elif not stocked:
+        if restock_wait.recall_wait_installed(self):
+            if not restock_wait.recall_wait_admissible(self, snapshot):
+                # Price (or the pack, the weight), not turnover, is the blocker: the
+                # cycle ends and the town end answers on the next board (restock_wait).
+                # Until 2026-12-03 a price above the gold opened a one-run mining set
+                # here (fundraising cause recall-price) whatever the recall carried and
+                # whether a digger could be had: n1-b life-427 held 9 scrolls, could not
+                # buy a digger and waited for one until town:blocked:stage-deadline:buy.
+                restock_wait.drop_recall_wait(self)
+            elif not any(item.tval == TVAL_SCROLL and item.sval == SV_SCROLL_WORD_OF_RECALL
+                         for item in store.items):
                 self._town_restock_rechecked.add(store.store_type)
         elif self._next_purchase(snapshot) is None:
             self._town_restock_rechecked.add(store.store_type)
@@ -12110,8 +12111,15 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
 
 
     def _recall_restock_key(self, snapshot: Snapshot) -> str:
-        """Pass time locally, then re-observe both recall suppliers."""
-        recall_stores = (STORE_TEMPLE, STORE_ALCHEMIST)
+        """Pass time locally, then re-observe both recall suppliers.
+
+        Only while the wait can end in a purchase the departure needs
+        (restock_wait ``recall_wait_admissible``); otherwise the town end answers
+        (n1-b life-427 2026-12-03 07:02, town:blocked:stage-deadline:buy).
+        """
+        if not restock_wait.recall_wait_admissible(self, snapshot):
+            return restock_wait.unwaitable_key(self, snapshot)
+        recall_stores = restock_wait.RECALL_STORES
         if (
             self._town_restock_wait_until is None
             and all(store in self._town_restock_rechecked for store in recall_stores)

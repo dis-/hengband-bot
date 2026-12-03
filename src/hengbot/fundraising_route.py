@@ -21,8 +21,8 @@ The causes are of two kinds:
 - ``DIVE_CAUSES``: gold for an errand while the ordinary departure itself is ready (the finale's
   Black Markets, the Magic-Eater's staffs and the Tower's recharge, the Q2 Tower recharge and
   Telmora fare, the Zul trip, the plain poverty of a town board).  These dive from 50F.
-- ``DEPARTURE_CAUSES``: what the ordinary departure itself lacks (no Word of Recall to buy or
-  afford, a required supply no shop sells or the gold cannot pay, no safe recall landing, the
+- ``DEPARTURE_CAUSES``: what the ordinary departure itself lacks (no Word of Recall to buy, a
+  required supply no shop sells or the gold cannot pay, no safe recall landing, the
   rumor that names the destination, the town end's unmet conditions, an identification the
   equipment gate waits on).  No dive can leave town there -- the departure is refused before it
   reads a recall -- so they keep the mining set (an open question to the owner, 2026-11-25).
@@ -44,7 +44,6 @@ POVERTY = "poverty"
 DIVE_CAUSES = frozenset({FINALE_BM, ME_STAFF, Q2_TOWER, Q2_TRAVEL, ZUL_TRIP, POVERTY})
 
 # The departure's own lack: no dive can leave town.
-RECALL_PRICE = "recall-price"
 RECALL_STOCKOUT = "recall-stockout"
 IDENTIFY_STAFF_STOCKOUT = "identify-staff-stockout"
 DEPARTURE_SHORTAGE = "departure-shortage"
@@ -56,7 +55,7 @@ SUPPLY_STOCKOUT = "supply-stockout"
 TOWN_END_CYCLE = "town-end-cycle"
 RESUME = "resume"  # a restarted process re-reading an open set from its board
 DEPARTURE_CAUSES = frozenset({
-    RECALL_PRICE, RECALL_STOCKOUT, IDENTIFY_STAFF_STOCKOUT, DEPARTURE_SHORTAGE,
+    RECALL_STOCKOUT, IDENTIFY_STAFF_STOCKOUT, DEPARTURE_SHORTAGE,
     NO_SAFE_DESTINATION, IDENTIFICATION_RETRY, CROSS_TOWN_FUNDS, RUMOR_FUNDS, SUPPLY_STOCKOUT,
     TOWN_END_CYCLE, RESUME,
 })

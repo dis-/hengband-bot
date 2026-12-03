@@ -41,7 +41,7 @@ from hengbot.home_visit import HomeVisitKind
 from hengbot.town_pack_budget import permits
 from hengbot.quest_entry_requirements import allows_overweight_travel
 from hengbot.town_quest_reward import holds_town, report_waits_for_room
-from hengbot import approach_answer, departure_leaf_classes, home_identification, identification_wait, mining_loadout, overweight_departure, town_end_mining
+from hengbot import approach_answer, departure_leaf_classes, fundraising_route, home_identification, identification_wait, mining_loadout, overweight_departure, town_end_mining
 from hengbot.item_reservation import decision_memo, item_available, reservation_verdict, reserved_item_command
 from hengbot.model import STORE_ALCHEMIST, STORE_HOME
 from hengbot.policy_types import TownNeed
@@ -2420,6 +2420,12 @@ class TownEndMaterial:
     mining_runs_spent: bool = False
     # The failed leaves' rescues gave no key (``town_end_key``).
     rescues_spent: bool = False
+    # The leaves the town end may depart without now (departure_leaf_classes
+    # ``town_end_waivable``: an adequate TOP_UP, OPTIONAL work).
+    waivable: tuple[str, ...] = ()
+    # The character's gold comes from a dive, never the 1F mining (fundraising_route ``dives``,
+    # owner 2026-11-25 「帰還の深さ50F以上なら潜る」).
+    dives_for_gold: bool = False
 
 
 class TownEnd(NamedTuple):
@@ -2495,6 +2501,8 @@ def gather_town_end(policy: Any, board: Any, *, waive_top_ups: bool = False) -> 
             and policy._equipment_departure_ready(board, destination_depth=1, commit=False)),
         purchase_gaps=purchase_gaps(policy, board, leaves),
         departs_when_spent=departure_leaf_classes.departs_when_spent(policy, board, leaves),
+        waivable=departure_leaf_classes.town_end_waivable(policy, board, leaves),
+        dives_for_gold=fundraising_route.dives(policy, board, fundraising_route.POVERTY),
         mining_runs_spent=town_end_mining.runs_spent(policy),
         mining_set_open=town_end_mining.mining_set_open(policy),
         mining_startable=(
@@ -2525,7 +2533,12 @@ def verdict_town_end(material: TownEndMaterial) -> TownEnd:
     if halting:
         return TownEnd("stop", halting)
     mandatory = tuple(name for name in unmet if name not in material.departs_when_spent)
-    mine = (material.mining_startable and not material.mining_set_open
+    # A departure that may leave now (every leaf waivable) of a character that dives for its gold
+    # mines nothing: the dive earns what the top-up lacked (owner 2026-11-25 「帰還の深さ50F以上
+    # なら潜る」).  n1-b life-427 2026-12-03 07:02: 9 Word of Recall scrolls of 11, 86 gold, recall
+    # depth 86F; the 1F mining was opened for the two scrolls the purse could not buy.
+    dive_instead = material.dives_for_gold and all(name in material.waivable for name in unmet)
+    mine = (material.mining_startable and not material.mining_set_open and not dive_instead
             and (bool(mandatory) or not material.mining_runs_spent))
     if mine and all(name in material.purchase_gaps for name in unmet):
         return TownEnd("mine", unmet)
