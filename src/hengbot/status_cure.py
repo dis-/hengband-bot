@@ -667,33 +667,51 @@ ABSORBED_HEALS = (
     (("staff", SV_STAFF_HEALING), 300),
     (("rod", SV_ROD_HEALING), 500),
 )
+# Supervisor 2026-12-04 (healing-cl-spam-1204): a power is the rest's replacement only when it closes
+# the shortfall in at most this many casts; else the next power, else the caller's leave.  Four
+# casts of the staff's Healing (1,200) close any shortfall a character of ours can have (at most
+# ceil(0.90 x 1,028) = 926, n1-c life-228's max HP); four of the Cure Light Wounds close 36 HP,
+# the top-ups of n1-b life-413 (23 HP, three casts).
+ABSORBED_HEAL_MAX_CASTS = 4
 
 
 def absorbed_heal_key(policy, snapshot, reason: str) -> str | None:
     """Where the rest the HP wants cannot be taken: the cast of an absorbed power that restores
     HP, when the reliable ones (me_capability ``reliable``, the owner's 80% for an absorbed power)
     with their charges left restore it up to the rest's target (``REST_TARGET_HP_RATIO``), else
-    None (the caller's leave answers, as before).  The cheapest power whose charges alone cover
-    the shortfall, else the largest; ``last_reason`` is ``reason`` with the cast suffix.
+    None (the caller's leave answers, as before).  The cheapest power that does the job
+    (``_closes``: at most ``ABSORBED_HEAL_MAX_CASTS`` casts with its charges, each restoring more
+    than the hit this board took), else None; ``last_reason`` is ``reason`` with the cast suffix.
 
     n1-b life-413 and n1-c life-219 (Angband 80F, 2026-11-22): 11 of 61 visits ended in the
     esp-threat Recall at 60-85% HP (policy_combat ``_esp_threat_rest_key``: awake strong monsters
     known only by telepathy interrupt every rest), each with 17-19 charges of the absorbed Cure
-    Light Wounds at 95%."""
+    Light Wounds at 95%.
+
+    n1-b life-427 (Angband 94F, 2026-12-04 06:10-06:26, game turns 11929960-11930041): at
+    HP 455/731 the 203 short of the target were cast as the Cure Light Wounds (57 charges, 98%) 19
+    times, a カオス・ハウンド's breath known only by detection took 114 back, and 13 more casts
+    followed until the loop detector stopped the bot; the staff's Healing (5 charges, 83%) and the
+    rod's were never cast (tests/test_n1b_427_cl_spam_1204_recorded.py)."""
     player = snapshot.player
     shortfall = ceil(REST_TARGET_HP_RATIO * player.max_hp) - player.hp
     if shortfall <= 0:
         return None
-    held = [(ident, heal, me_capability.charges(policy, snapshot, *ident))
-            for ident, heal in ABSORBED_HEALS
-            if me_capability.has(policy, snapshot, *ident)
-            and me_capability.reliable(policy, snapshot, ident)]
-    held = [(ident, heal, charges) for ident, heal, charges in held if charges > 0]
-    if sum(heal * charges for _, heal, charges in held) < shortfall:
-        return None
-    ident = next((ident for ident, heal, charges in held if heal * charges >= shortfall),
-                 held[-1][0])
-    return me_absorbed_substitutes.cast(policy, snapshot, ident, reason)
+    incoming = policy._attributable_observed_loss(snapshot)
+    for ident, heal in ABSORBED_HEALS:
+        if (me_capability.has(policy, snapshot, *ident)
+                and me_capability.reliable(policy, snapshot, ident)
+                and _closes(heal, me_capability.charges(policy, snapshot, *ident), shortfall, incoming)):
+            return me_absorbed_substitutes.cast(policy, snapshot, ident, reason)
+    return None
+
+
+def _closes(heal: int, charges: int, shortfall: int, incoming: int) -> bool:
+    """A power restoring ``heal`` a cast closes ``shortfall`` with its ``charges``: in at most
+    ``ABSORBED_HEAL_MAX_CASTS`` casts, and each cast restores more than ``incoming`` (the HP the
+    hit this board took; a cast that heals less than a hit it stands under is no answer)."""
+    casts = -(-shortfall // heal)
+    return heal > incoming and casts <= min(charges, ABSORBED_HEAL_MAX_CASTS)
 
 
 def blind_missile_supply_key(policy, snapshot, hostiles) -> str | None:
