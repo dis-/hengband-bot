@@ -22,6 +22,14 @@ Three answers, each asked here on the recorded boards through ``choose_key``:
   is cast before the Healing potion (owner 2026-10-03 「巻物を読めなくする攻撃（盲目・混乱）を避ける
   ための緊急脱出の時は、回復量に関係なくテレポートを先に読む」; live drank it and died to the next storms).
 
+  Supervisor 2026-12-03 (n1-c life-228, tests/test_unseen_pressure_1203_recorded.py): an unseen
+  hit of a fifth of the maximum HP is answered by *Destruction* first, the self-teleport without
+  one (recall_wait_teleport ``big_hit_key``), so the storms of (b1) and (b2) cast the absorbed
+  *Destruction* (``UNSEEN_ESCAPE``); the replay posts the live keys, so none of them lands, and
+  the next ask reads the *Destruction* not taken (destruction_use ``_falls_back``) and answers with
+  the absorbed Teleportation.  (b1)'s count is asked of the live teleport: DECLARED CONSTRUCTED, the
+  replay with no *Destruction* offered (destruction_use ``key`` None), whose answer is live's key.
+
 Recorded (tests/extract_n1b_421_jack_death_1128_fixture.py): the 49F boards of two windows, the
 live decisions, the absorbed-power lists of the town-arrival checkpoint, the town visit's rows 0-39
 from the arrival checkpoint and its rows 360-364 with the policy of row 360.
@@ -52,7 +60,7 @@ import unittest
 from dataclasses import replace
 from unittest import mock
 
-from hengbot import blind_teleport_staff, fundraising_route
+from hengbot import blind_teleport_staff, destruction_use, fundraising_route
 from hengbot.model import STORE_MAGIC, SV_STAFF_TELEPORTATION, TVAL_STAFF, parse_snapshot
 from hengbot.monrace_knowledge import load_monrace_knowledge
 from hengbot.policy import staged_prompt_chain_matches
@@ -64,6 +72,7 @@ JACK = 670
 FIRST_STORM, AFTER_FIRST_STORM = 5963682, 5963691
 LAST_STORM, DEATH_BOARD = 5968370, 5968378
 TELEPORT_KEY, TELEPORT_REASON = "mAe", "emergency:teleport:absorbed-power"
+UNSEEN_ESCAPE = ("emergency:destruction:recall-wait-unseen:absorbed-power", "mA3")
 TOWN_FIRST, TOWN_DEPARTURE = 360, 364
 # The arrival visit's row of the Magic shop's page shelving a Staff of Teleportation.
 SHELF_ROW = 39
@@ -127,23 +136,28 @@ class N1b421JackDeath1128RecordedTest(unittest.TestCase):
         self.assertEqual(dict((t, (r, k)) for t, r, k in decided)[5963557],
                          ("emergency:teleport", "rj"))
         self.assertEqual(dict((t, (r, k)) for t, r, k in decided)[FIRST_STORM],
-                         (TELEPORT_REASON, TELEPORT_KEY))
+                         UNSEEN_ESCAPE)
         self.assertIn("何かが暗黒の嵐の呪文を念じた。", next(
             r for r in self.boards if r["turn"] == FIRST_STORM)["messages"])
-        self.decide(policy, raw)
+        with mock.patch.object(destruction_use, "key", lambda *_args, **_kwargs: None):
+            policy, raw, decided = self.replay(5963540, AFTER_FIRST_STORM)
+            self.assertEqual(dict((t, (r, k)) for t, r, k in decided)[FIRST_STORM],
+                             (TELEPORT_REASON, TELEPORT_KEY))
+            self.decide(policy, raw)
         # Live (and main): 0, the absorbed-power label dropped before the observation read it.
         self.assertEqual(policy._dive_emergencies, 1)
 
     def test_b2_blind_at_181_the_absorbed_teleport_goes_before_the_heal(self):
         policy, raw, decided = self.replay(5968200, DEATH_BOARD)
         self.assertEqual(dict((t, (r, k)) for t, r, k in decided)[LAST_STORM],
-                         (TELEPORT_REASON, TELEPORT_KEY))
+                         UNSEEN_ESCAPE)
         board, key, reason = self.decide(policy, raw)
         self.assertTrue(board.player.blind)
         self.assertEqual(board.player.hp, 181)
         self.assertEqual(policy._last_damage_amount, 264)
         # Recorded: ('item:heal', 'qh'); the next two storms killed the player.
         self.assertEqual(self.live[DEATH_BOARD], ("item:heal", "qh"))
+        # The storm's *Destruction* was not taken (live's key posted): the absorbed Teleportation.
         self.assertEqual((reason, key), (TELEPORT_REASON, TELEPORT_KEY))
 
     def town(self, name, rows):

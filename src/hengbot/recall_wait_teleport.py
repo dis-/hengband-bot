@@ -45,8 +45,18 @@ FEW_SCROLLS = 3  # the owner's 「残り少なければ」 (Teleportation scroll
 # Owner 2026-11-21 (verbatim, LOCKED) 「破壊が使えるなら破壊を優先。なければテレポート。」, the answer to
 # acting while Recall counts down when one unseen attacker's observed hit takes a third of the
 # maximum HP or more (n1-c life-218, Castle 48F: unseen mana breaths of 246-266 at max HP 674).
-BIG_HIT_SHARE = 3
+# Supervisor 2026-12-03: a fifth (20 percent) of the maximum HP a player turn, on every board where
+# the tiers act, the hit standing for the following player turns (threat_projection
+# ``unseen_pressure``).  n1-c life-228 (Angband 94F): 遍在する意識『岩倉玲音』, never on the board, took
+# 220 and 209 of the HP 990 (22 and 21 percent) during the Recall's countdown, under the third's
+# 330, and the 45 absorbed *Destruction*s and 40 Teleportation scrolls stayed unused until its time
+# stop killed the character at HP 589; a small heal (Cure Light Wounds) was cast twice instead.
+BIG_HIT_SHARE = 5
 BIG_HIT_SUFFIX = ":recall-wait-unseen"
+# (floor key, game turn) of the last *Destruction* seen to land (destruction_use ``FLASH``) on the
+# floor visit: the unseen pressure's hits before it are answered by it (``_answer``).
+LANDED = "_recall_wait_unseen_landed"
+FRESH, ANSWERED, HIT_AGAIN = "fresh", "answered", "hit-again"
 BIG_HIT_TELEPORT_REASON = "emergency:teleport"
 BRANCH = "recall-wait-teleport:withheld"
 HOLD_REASON = "recall-wait-teleport:hold"
@@ -105,41 +115,99 @@ def withheld(policy, snapshot) -> bool:
     return held
 
 
+def pressure_applies(policy, snapshot) -> bool:
+    """A dungeon floor where the tiers act (threat_tiers ``acts_here``), Recall counting down or
+    not (supervisor 2026-12-03: the unseen attacker's hit is answered wherever it is taken; the
+    owner's 2026-11-21 answer was asked for the Recall's countdown)."""
+    from hengbot import threat_tiers  # import cycle
+
+    return not snapshot.in_town and threat_tiers.acts_here(policy, snapshot)
+
+
 def big_unseen_hit(policy, snapshot) -> bool:
-    """While Recall counts down (``applies``), an unseen attacker's observed hit
-    (threat_projection ``unseen_loss``) took a BIG_HIT_SHARE-th of the maximum HP or more, or
-    reaches the HP (the 即死 reading of ``withheld``)."""
-    if not applies(policy, snapshot):
+    """An unseen attacker's observed hit (threat_projection ``unseen_loss``: this board's or one
+    of the last player turns', ``unseen_pressure``) takes a BIG_HIT_SHARE-th of the maximum HP or
+    more, or reaches the HP (the 即死 reading of ``withheld``), on a board ``pressure_applies``
+    to.  The self-teleport is offered on it at every depth (deep_teleport ``allows``: the hit that
+    reached the player stands for the line of fire of the 2026-11-14 rule)."""
+    if not pressure_applies(policy, snapshot):
         return False
     loss = threat_projection.unseen_loss(policy, snapshot)
     player = snapshot.player
     return loss > 0 and (loss * BIG_HIT_SHARE >= player.max_hp or loss >= player.hp)
 
 
+def _answer(policy, snapshot) -> str:
+    """How the standing unseen hits stand against the floor's last landed *Destruction*:
+    ``ANSWERED`` (it landed after the latest hit: the circle around the player was cleared and
+    walled, so the wait goes on until the attacker hits again), ``HIT_AGAIN`` (a hit came on or
+    after it: the attacker is outside the circle with a line of fire still), else ``FRESH``."""
+    hits = threat_projection.pressure_hits(policy, snapshot)
+    landed = getattr(policy, LANDED, None)
+    if not hits or landed is None or landed[0] != snapshot.floor_key:
+        return FRESH
+    turns = [turn for turn, _loss in hits]
+    if landed[1] > max(turns):
+        return ANSWERED
+    # A landing before every standing hit answered none of them (an earlier use on the floor).
+    return HIT_AGAIN if min(turns) < landed[1] else FRESH
+
+
 def big_hit_key(policy, snapshot) -> str | None:
     """Owner 2026-11-21 「破壊が使えるなら破壊を優先。なければテレポート。」: on a ``big_unseen_hit``
     board, *Destruction* around the player (destruction_use ``key``, its means and success rules;
-    the unseen attacker is in no known cell, so any cell of the circle is the threat's), else a
-    Teleportation scroll; the Recall keeps counting down after either."""
+    the unseen attacker is in no known cell, so any cell of the circle is the threat's), else the
+    self-teleport; the Recall keeps counting down after either.
+
+    Supervisor 2026-12-03: the answer stands on the boards after the hit too (``unseen_pressure``),
+    blind as well (the absorbed Teleportation or the staff, threat_tiers ``blind_teleport_key``;
+    the ``m`` command refuses only confusion, cmd-magiceat.cpp:463), and before any cure or heal
+    of the ladder below (n1-c life-228 cast Cure Light Wounds for the blindness of the 220 and
+    209 hits).  Once a *Destruction* has landed after the latest hit (``ANSWERED``) nothing is
+    asked until the attacker hits again; a hit on or after it (``HIT_AGAIN``: it stands outside
+    the circle) is answered by the self-teleport first, *Destruction* again only without one."""
     from hengbot import destruction_use  # import cycle
     if not big_unseen_hit(policy, snapshot):
         return None
-    used = destruction_use.key(policy, snapshot, in_range=lambda *_args: True,
-                               suffix=BIG_HIT_SUFFIX)
-    if used is not None:
-        return used
+    answer = _answer(policy, snapshot)
+    if answer == ANSWERED:
+        return None
+    if answer == FRESH:
+        used = destruction_use.key(policy, snapshot, in_range=lambda *_args: True,
+                                   suffix=BIG_HIT_SUFFIX)
+        if used is not None:
+            return used
+    teleport = _teleport_key(policy, snapshot)
+    if teleport is not None or answer == FRESH:
+        return teleport
+    return destruction_use.key(policy, snapshot, in_range=lambda *_args: True, suffix=BIG_HIT_SUFFIX)
+
+
+def _teleport_key(policy, snapshot) -> str | None:
+    """``big_hit_key``'s self-teleport: a readable Teleportation scroll, else blind the absorbed
+    Teleportation or a carried Staff of Teleportation (threat_tiers ``blind_teleport_key``)."""
+    from hengbot import threat_tiers  # import cycle
+
     # Owner 2026-11-14 (line_of_fire): the unseen hit that reached the player stands for the line
     # of fire of the escape's cause.
     line_of_fire.note(policy, snapshot, line_of_fire.known_causes(snapshot), proof=True)
     scroll = policy._escape_scroll(snapshot, teleport_only=True)
-    if scroll is None:
-        return None
-    return policy._issue_emergency_consumable(snapshot, scroll, BIG_HIT_TELEPORT_REASON)
+    if scroll is not None:
+        return policy._issue_emergency_consumable(snapshot, scroll, BIG_HIT_TELEPORT_REASON)
+    return threat_tiers.blind_teleport_key(policy, snapshot, BIG_HIT_TELEPORT_REASON)
 
 
-def observe(policy) -> None:
-    """Every decision: the note is the decision's own."""
+def observe(policy, snapshot) -> None:
+    """Every decision: the note is the decision's own; a *Destruction* landing on this board
+    (destruction_use ``FLASH``) is remembered for the floor visit (``_answer``)."""
+    from hengbot import destruction_use  # import cycle
+
     setattr(policy, NOTE, None)
+    landed = getattr(policy, LANDED, None)
+    if landed is not None and landed[0] != snapshot.floor_key:
+        setattr(policy, LANDED, None)
+    if any(message in destruction_use.FLASH for message in snapshot.messages):
+        setattr(policy, LANDED, (snapshot.floor_key, snapshot.turn))
 
 
 def report(policy) -> dict | None:

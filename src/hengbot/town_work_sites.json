@@ -18952,6 +18952,20 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "recall_wait_teleport.py:_answer": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "recall_wait_teleport.py:_teleport_key": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "recall_wait_teleport.py:big_hit_key": {
     "classification": "data",
     "rows": [
@@ -20419,6 +20433,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "threat_projection.py:_board_unseen_loss": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "threat_projection.py:_device_paced": {
     "classification": "data",
     "rows": [
@@ -20475,6 +20496,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "threat_projection.py:pressure_hits": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "threat_projection.py:unseen_correction": {
     "classification": "data",
     "rows": [
@@ -20483,6 +20511,13 @@
     "delegation": "selected child; no independent success"
   },
   "threat_projection.py:unseen_loss": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "threat_projection.py:unseen_pressure": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
