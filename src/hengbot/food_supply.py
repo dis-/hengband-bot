@@ -157,3 +157,11 @@ def procurement_food(item, wares) -> bool:
     if food_value(item) <= 0:
         return False
     return is_ration_class(item) or not any(is_ration_class(ware) for ware in wares)
+
+
+def procurement_order(wares) -> list:
+    """The page's food the departure buys, in page order: a Ration or Waybread before a Biscuit or
+    Jerky (``procurement_food``).  The one order of every food purchase (supervisor 2026-12-03:
+    n1-b life-427 bought 24 Jerky at 10616865 with Rations and Waybread on the General Store's
+    page, through a purchase row that took the page's first food)."""
+    return [ware for ware in wares if procurement_food(ware, wares)]

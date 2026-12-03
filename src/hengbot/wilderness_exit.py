@@ -32,6 +32,59 @@ def global_map_refused(snapshot) -> bool:
                for message in snapshot.messages)
 
 
+# Every way the game refuses '<' on a surface map, each without a turn: the ambush flag and food
+# below PY_FOOD_WEAK (src/io/input-key-processor.cpp:326-333, ahead of change_wild_mode), then an
+# awake hostile within MAX_PLAYER_SIGHT (src/floor/wild.cpp:689-696).  ``refusal`` is the one answer
+# to "will '<' (or did it) fail here, and why"; tests/test_wilderness_refusal_1203.py checks the
+# table against the game source and that no refused '<' is sent again unchanged.
+EAT_REASON = "wilderness:eat"
+AMBUSH = "ambush"
+HUNGER = "hunger"
+MONSTERS = "monsters"
+REFUSAL_MESSAGES = {
+    AMBUSH: ("襲撃から逃げるにはマップの端まで移動しなければならない。",
+             "To flee the ambush you have to reach the edge of the map."),
+    HUNGER: ("その前に食事をとらないと。", "You must eat something here."),
+    MONSTERS: GLOBAL_MAP_REFUSED_MESSAGES,
+}
+# bot-json-output.cpp food_state: "weak" and "fainting" are exactly food < PY_FOOD_WEAK.
+REFUSING_FOOD_STATES = frozenset({"weak", "fainting"})
+
+
+def refusal(snapshot) -> str | None:
+    """Why '<' to the global map is refused on this surface board, None when it is not.
+
+    Hunger is read from the board (the food state predicts it before a '<' is wasted); the ambush
+    flag and the unseen monster are not exported, so they are read from this board's refusal.
+    """
+    if snapshot.player.food_state in REFUSING_FOOD_STATES:
+        return HUNGER
+    for kind, messages in REFUSAL_MESSAGES.items():
+        if any(message.startswith(messages) for message in snapshot.messages):
+            return kind
+    return None
+
+
+def meal_key(policy, snapshot, reason: str) -> str | None:
+    """Eat on the surface before '<' or a global-map step; None with nothing to eat or no need.
+
+    A global-map step costs 132 player turns of digestion (zul_trip.GLOBAL_STEP_PLAYER_TURNS), and
+    on becoming weak the game drops the player onto a local map (digestion-processor.cpp:202),
+    where '<' is refused until the player has eaten (input-key-processor.cpp:331).  So the surface
+    eats while hungry and, an ordinary eater, on to full before the trip (meal.due before_global,
+    supervisor 2026-12-03); the bite is the meal's (policy._find_edible, meal.choose).
+    """
+    from hengbot import meal
+    if not meal.due(policy, snapshot, before_global=True):
+        return None
+    food = policy._find_edible(snapshot) if snapshot.player.hungry else meal.choose(snapshot)
+    if food is None:
+        return None
+    from hengbot.item_reservation import reserved_item_command
+    policy.last_reason = reason
+    return reserved_item_command(policy, snapshot, "eat", food)
+
+
 def perceived_awake_hostiles(snapshot) -> list:
     """The awake hostile monsters the player sees or senses (telepathy, detection).
 

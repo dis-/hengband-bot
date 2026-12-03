@@ -73,8 +73,7 @@ from hengbot.purchase_rungs import (
 def _ration_food_ware(items, gold: int):
     """The page's ordinary food the departure buys within ``gold`` (food_supply.procurement_food:
     a Ration or Waybread before a Biscuit), or None.  The one choice of every ordinary-food row."""
-    return next((it for it in items
-                 if food_supply.procurement_food(it, items) and it.price <= gold), None)
+    return next((it for it in food_supply.procurement_order(items) if it.price <= gold), None)
 
 class _ShoppingApproachEmission(str):
     """A direction carrying the identity of the producer that emitted it."""
@@ -3566,10 +3565,11 @@ class ShopMixin(InStoreMixin):
         predicates = (
             ("recall", lambda item: item.is_recall_scroll),
             (
+                # The one food choice (food_supply.procurement_order); this row took the page's
+                # first food, Jerky, before (n1-b life-427 2026-12-03 10616865).
                 "food",
                 lambda item: snapshot.player.food_type != FOOD_TYPE_MANA
-                and item.tval == TVAL_FOOD
-                and item.sval >= FOOD_MIN_SVAL,
+                and food_supply.procurement_food(item, store.items),
             ),
             ("light", lambda item: item.is_lantern),
             ("oil", lambda item: item.is_oil),
@@ -3591,7 +3591,8 @@ class ShopMixin(InStoreMixin):
             candidate = next(
                 (
                     item
-                    for item in store.items
+                    for item in (food_supply.procurement_order(store.items)
+                                 if kind == "food" else store.items)
                     if item.count > 0
                     and item.price <= snapshot.player.gold
                     and ((item.tval, item.sval) not in excluded_classes
@@ -3850,9 +3851,8 @@ class ShopMixin(InStoreMixin):
                 snapshot, excluded_classes=excluded_classes,
                 budget_admits=lambda item: within("food", item))
         if snapshot.player.food_type == FOOD_TYPE_RATION:
-            return next((item for item in items
-                         if food_supply.procurement_food(item, items)
-                         and within("food", item)), None)
+            return next((item for item in food_supply.procurement_order(items)
+                         if within("food", item)), None)
         return None
 
     def _legacy_next_purchase_unreserved(
@@ -5406,11 +5406,7 @@ class ShopMixin(InStoreMixin):
                     and it.price <= snapshot.player.gold
                 ]
                 # A Ration before a Biscuit (food_supply.procurement_food).
-                food_item = next(
-                    (it for it in affordable
-                     if food_supply.procurement_food(it, affordable)),
-                    None,
-                )
+                food_item = next(iter(food_supply.procurement_order(affordable)), None)
                 if food_item is not None and not survival_food_fits(
                         snapshot, food_item, 1):
                     # No pack slot even past the departure reserve: sell one

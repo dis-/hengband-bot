@@ -56,7 +56,7 @@ from functools import lru_cache
 from heapq import heappop, heappush
 from math import ceil
 
-from hengbot import ability_sources
+from hengbot import ability_sources, wilderness_exit
 from hengbot import fundraising_route, morivant_tower, slot_lending, town_travel
 from hengbot.model import STORE_BLACK, STORE_MAGIC, Position
 from hengbot.policy_constants import (
@@ -596,9 +596,12 @@ def _fundraise(policy, snapshot, record, target: int) -> str | None:
 
 
 def _enter_global_key(policy, snapshot, record) -> str | None:
-    from hengbot import wilderness_exit
-    if snapshot.player.food_state in {"weak", "fainting"}:
-        return None  # input-key-processor.cpp: 「その前に食事をとらないと。」
+    # Fed before the global map (supervisor 2026-12-03, wilderness_exit.meal_key).
+    bite = wilderness_exit.meal_key(policy, snapshot, EAT_REASON)
+    if bite is not None:
+        return bite
+    if wilderness_exit.refusal(snapshot) == wilderness_exit.HUNGER:
+        return None  # input-key-processor.cpp: 「その前に食事をとらないと。」 (the town's meal first)
     awake = wilderness_exit.perceived_awake_hostiles(snapshot)
     if wilderness_exit.refuses_from(snapshot.player.position, awake):
         return _leave_sight_key(policy, snapshot, awake)
@@ -952,12 +955,9 @@ def global_key(policy, snapshot) -> str | None:
     wilderness_map = policy._wilderness_map
     player = snapshot.player
     record.edge_tries = None  # off the ambush map
-    if player.hungry:
-        food = policy._find_edible(snapshot)
-        if food is not None:
-            from hengbot.item_reservation import reserved_item_command
-            policy.last_reason = EAT_REASON
-            return reserved_item_command(policy, snapshot, "eat", food)
+    meal = wilderness_exit.meal_key(policy, snapshot, EAT_REASON)
+    if meal is not None:
+        return meal
     goal = town_cell(wilderness_map, record.start_town if record.returning else ZUL_TOWN_ID)
     here = (player.position.y, player.position.x)
     if here == goal:
@@ -973,10 +973,8 @@ def global_key(policy, snapshot) -> str | None:
     return found.keys[0]
 
 
-AMBUSH_MESSAGES = (
-    "襲撃から逃げるにはマップの端まで移動しなければならない。",
-    "To flee the ambush you have to reach the edge of the map.",
-)
+# The one table of the refusals: wilderness_exit.REFUSAL_MESSAGES.
+AMBUSH_MESSAGES = wilderness_exit.REFUSAL_MESSAGES[wilderness_exit.AMBUSH]
 
 
 def ambush_key(policy, snapshot, hostiles) -> str | None:
@@ -989,9 +987,13 @@ def ambush_key(policy, snapshot, hostiles) -> str | None:
     if any(not monster.asleep for monster in hostiles):
         return None
     record = state(policy)
-    from hengbot import wilderness_exit
-    if (any(message.startswith(AMBUSH_MESSAGES) for message in snapshot.messages)
-            or wilderness_exit.global_map_refused(snapshot)):
+    refusal = wilderness_exit.refusal(snapshot)
+    meal = wilderness_exit.meal_key(policy, snapshot, EAT_REASON)
+    if meal is not None:
+        return meal
+    if refusal == wilderness_exit.HUNGER:
+        return None  # nothing to eat: '<' stays refused; the rungs below have the board
+    if refusal is not None:
         # An ambush, or a monster near that is not in view: the next tile.
         record.ambushed = True
     if not record.ambushed:

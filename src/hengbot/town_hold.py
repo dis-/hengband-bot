@@ -922,6 +922,8 @@ GOAL_TYPING: tuple[GoalTypingRow, ...] = (
         ("wilderness:enter-town", T, EFFECT),
         ("wilderness:global-travel", R, WALK_TARGET),
         ("wilderness:enter-global", T, EFFECT),
+        # The meal on the surface before a global-map step or '<' (wilderness_exit.meal_key).
+        ("wilderness:eat", T, EFFECT),
     ),
     *_rows(
         "equipment-opt",
