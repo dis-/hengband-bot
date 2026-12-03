@@ -2,7 +2,7 @@ from __future__ import annotations
 from hengbot.home_full_relief import relief_of
 from hengbot import ability_sources, action_count, class_roles, home_take_admission, item_need
 from hengbot import equipment_target, food_supply, quest_entry_supply, quest_value
-from hengbot import angband_finale, haste_sustain, me_deep_launcher
+from hengbot import angband_finale, haste_sustain, healing_reserve, me_deep_launcher
 from hengbot import anti_magic_watch, strategy_profile
 from hengbot import approach_answer, fundraising_route, restock_wait, return_start
 from hengbot import me_power_success, safety_watch
@@ -7636,6 +7636,12 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                 if threatened
                 else self._find_heal_potion(snapshot, expected_damage=1)
             )
+            # Supervisor 2026-12-03 (healing_reserve): the absorbed Healing heals before a Healing
+            # potion, and a potion a gate ahead counts is not drunk by this ordinary heal (the
+            # rungs below answer as without a potion).
+            cast, potion = healing_reserve.answer(self, snapshot, potion)
+            if cast is not None:
+                return cast
             if potion is not None:
                 self.last_reason = "item:heal"
                 return reserved_item_command(self, snapshot, "quaff", potion)
@@ -7658,7 +7664,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                 return recall_read
             # No escape: the heal that loses to the next turn still beats a walk.
             potion = self._find_heal_potion(snapshot, expected_damage=1)
-            if potion is not None:
+            if potion is not None and not healing_reserve.withheld(self, snapshot, potion):
                 self.last_reason = "item:heal"
                 return reserved_item_command(self, snapshot, "quaff", potion)
         if (adjacent_answer := combat_answer.adjacent_attack(self, snapshot, adjacent, "melee")) is not None:

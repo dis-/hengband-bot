@@ -531,6 +531,21 @@ def shortage(policy, snapshot, kind) -> int:
     return max(0, (target or 0) - owned(policy, snapshot, kind))
 
 
+def owned_share(policy, snapshot, kind) -> float:
+    """The share of the finale's count of a Black Market ``kind`` (``BLACK_MARKET_KINDS``) owned
+    while the character prepares, below 1.0 while short; 1.0 for every other ware and when the
+    count is met.  The Black Market's pick ranks the shortest supply first (supervisor 2026-12-03,
+    healing_reserve: n1-c life-228 owned 1 of the 30 Healing and 68 of the 84 Restore Mana, and
+    the pick ranked by the pack's count, which is 0 for the Restore Mana kept at Home)."""
+    if kind not in BLACK_MARKET_KINDS or not preparing(snapshot):
+        return 1.0
+    target = (restore_mana_carry(policy, snapshot) if kind == RESTORE_MANA
+              else carry_counts(snapshot).get(kind))
+    if not target:
+        return 1.0
+    return min(1.0, owned(policy, snapshot, kind) / target)
+
+
 def retention(policy, snapshot, item) -> int | None:
     """The part of this pack stack the finale's carry keeps (allocated in pack order, so
     duplicate stacks share one target), else None."""

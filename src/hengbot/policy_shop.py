@@ -3137,8 +3137,13 @@ class ShopMixin(InStoreMixin):
             return item.tval == TVAL_POTION and item.sval in {
                 SV_POTION_RESISTANCE, angband_finale.STAR_HEALING[1]}
 
+        # Supervisor 2026-12-03 (healing_reserve): while the character prepares the finale, its
+        # Black Market supplies rank by the share of their count owned (pack and Home), the
+        # shortest first, before the pack's count (which reads 0 for a supply kept at Home).
         return min(optional, key=lambda item: (
-            not self._is_destruction_staff(item), after_the_old_kinds(item), held(item), kind_rank(item)))
+            not self._is_destruction_staff(item), after_the_old_kinds(item),
+            angband_finale.owned_share(self, snapshot, (item.tval, item.sval)), held(item),
+            kind_rank(item)))
 
     def _required_remove_curse_purchase(self, snapshot: Snapshot) -> StoreItem | None:
         store = snapshot.store

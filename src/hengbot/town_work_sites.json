@@ -482,6 +482,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "angband_finale.py:owned_share": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "angband_finale.py:potion_target": {
     "classification": "data",
     "rows": [
@@ -3868,6 +3875,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "fear_cover.py:withheld": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "finale_bm_tour.py:_funds_key": {
     "classification": "producer",
     "rows": [
@@ -4382,6 +4396,27 @@
     "delegation": "selected child; no independent success"
   },
   "haste_sustain.py:sustained": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "healing_reserve.py:absorbed_heal_key": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "healing_reserve.py:answer": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "healing_reserve.py:withheld": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -19002,6 +19037,13 @@
     "delegation": "selected child; no independent success"
   },
   "recall_wait_teleport.py:big_hit_key": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "recall_wait_teleport.py:withheld": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"

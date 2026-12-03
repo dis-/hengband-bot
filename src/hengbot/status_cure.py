@@ -72,7 +72,7 @@ before the Speed dose, as for blindness (owner 2026-11-04 「低い時は体力�
 from math import ceil
 
 from hengbot import ability_sources
-from hengbot import blind_strike, combat_answer, me_absorbed_substitutes, me_capability, speed_dose, unseen_strike
+from hengbot import blind_strike, combat_answer, healing_reserve, me_absorbed_substitutes, me_capability, speed_dose, unseen_strike
 from hengbot.game_messages import KILL_LINE_DESTROYED, KILL_LINE_KILLED, KILL_LINE_SLAIN
 from hengbot.item_reservation import reserved_item_command
 from hengbot.magic_eater_devices import power_command_refused
@@ -453,9 +453,11 @@ def poison_tick_only(policy, snapshot) -> bool:
 
 def poison_cure(policy, snapshot):
     """The cheapest carried cure of the poison: a Potion of Cure Poison, Cure Critical Wounds,
-    Healing, else a Mushroom of Cure Poison; None without one."""
+    Healing (not while healing_reserve withholds it), else a Mushroom of Cure Poison; None
+    without one."""
     for sval in (SV_POTION_CURE_POISON, SV_POTION_CURE_CRITICAL, SV_POTION_HEALING):
-        if (potion := policy._find_exact_potion(snapshot, sval)) is not None:
+        if ((potion := policy._find_exact_potion(snapshot, sval)) is not None
+                and not healing_reserve.withheld(policy, snapshot, potion)):
             return potion
     return next((item for item in snapshot.inventory
                  if item.tval == TVAL_FOOD and item.sval == SV_FOOD_CURE_POISON
@@ -637,7 +639,7 @@ def _absorbed_cure_castable(policy, snapshot) -> bool:
             and me_capability.charges(policy, snapshot, *power) > 0)
 
 
-def absorbed_cure_key(policy, snapshot, reason: str) -> str | None:
+def absorbed_cure_key(policy, snapshot, reason: str, *, reserve_held: bool = False) -> str | None:
     """Blind: cast the absorbed Cure Light Wounds before a potion, else None.
 
     Owner 2026-11-07 「取り込んだ軽傷の治癒で盲目を治す。」  n1-c life-156
@@ -646,8 +648,10 @@ def absorbed_cure_key(policy, snapshot, reason: str) -> str | None:
     It takes the cheap cure's place: a heavy loss still drinks the HP recovery
     potion first (``cure_potion``), and the callers keep the low-HP heal and
     the Speed dose ahead of it.  ``last_reason`` is ``reason`` with the cast
-    suffix, which admits the device key (me_device_attacks_input)."""
-    if _hp_recovery_first(policy, snapshot) or not _absorbed_cure_castable(policy, snapshot):
+    suffix, which admits the device key (me_device_attacks_input).  ``reserve_held``: that HP
+    recovery potion is withheld (healing_reserve), so the cast cures in its place."""
+    if ((_hp_recovery_first(policy, snapshot) and not reserve_held)
+            or not _absorbed_cure_castable(policy, snapshot)):
         return None
     policy.last_reason = reason + me_absorbed_substitutes.CAST_SUFFIX
     return me_absorbed_substitutes.POWERS[me_absorbed_substitutes.CURE_LIGHT].key
@@ -708,6 +712,11 @@ def blind_missile_supply_key(policy, snapshot, hostiles) -> str | None:
     if loss <= 0:
         return None
     potion = low_hp_heal(policy, snapshot, hostiles, observed_loss=loss)
+    # Supervisor 2026-12-03 (healing_reserve): the absorbed Healing (cast blind) heals first; the
+    # reserve's potion is not drunk here, the doses below answering as without a potion.
+    cast, potion = healing_reserve.answer(policy, snapshot, potion)
+    if cast is not None:
+        return cast
     if potion is not None:
         policy.last_reason = "item:heal"
         return reserved_item_command(policy, snapshot, "quaff", potion)
@@ -723,12 +732,24 @@ def status_cure_key(policy, snapshot, *, blind_only: bool = False) -> str | None
         return None if blind_only else poison_cure_key(policy, snapshot)
     if (speed := speed_first_key(policy, snapshot)) is not None:
         return speed
-    if (cast := absorbed_cure_key(policy, snapshot, ABSORBED_CURE_REASON)) is not None:
+    # Supervisor 2026-12-03 (healing_reserve): the HP recovery potion a heavy loss would cure with
+    # waits for the absorbed Healing (it cures and heals as much) always, and while a gate ahead
+    # counts it, it is not drunk at all: the absorbed Cure Light Wounds and the Cure Critical
+    # Wounds potion cure as for a light loss.  Outside the reserve the heavy loss keeps the owner's
+    # 2026-11-04 「盲目の状態では致命傷の治癒より体力回復の薬を優先」 over the cheaper cures.
+    held = cure_potion(policy, snapshot)
+    if (healing_reserve.prefer_cheaper(policy, snapshot, held)
+            and (cast := healing_reserve.absorbed_heal_key(policy, snapshot, held)) is not None):
+        note_cure(policy, snapshot)
+        return cast
+    reserve_held = held is not None and healing_reserve.withheld(policy, snapshot, held)
+    if (cast := absorbed_cure_key(policy, snapshot, ABSORBED_CURE_REASON,
+                                  reserve_held=reserve_held)) is not None:
         note_cure(policy, snapshot)
         return cast
     if short_blind_holds(policy, snapshot):
         return None  # owner 2026-11-10 G1: the potion is kept (short_blind_key)
-    potion = cure_potion(policy, snapshot)
+    potion = policy._find_cure_critical_potion(snapshot) if reserve_held else cure_potion(policy, snapshot)
     if potion is None:
         return cure_mushroom_key(policy, snapshot, CURE_MUSHROOM_REASON)
     policy.last_reason = (
