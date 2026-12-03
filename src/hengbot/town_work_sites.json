@@ -1815,12 +1815,26 @@
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "breeder_quest.py:_floor_response": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "No independent success; its callers select the command."
+  },
   "breeder_quest.py:abandon_key": {
     "classification": "producer",
     "rows": [
       "survival"
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "breeder_quest.py:hunted": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
   },
   "breeder_quest.py:response": {
     "classification": "data",
@@ -17979,6 +17993,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "quest_summon_answer.py:_closed_on": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "quest_summon_answer.py:_comes_not": {
     "classification": "data",
     "rows": [
@@ -18181,6 +18202,13 @@
       "data/no-independent-credit"
     ],
     "delegation": "selected child; no independent success"
+  },
+  "quest_summon_answer.py:breeder_hunt_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
   "quest_summon_answer.py:chase_key": {
     "classification": "producer",

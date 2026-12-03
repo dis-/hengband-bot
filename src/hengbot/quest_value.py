@@ -23,9 +23,18 @@ attempts (``history``), and the character level from which a needed but risky qu
   していたものである。基本的には受ける方が圧倒的に得である。」): its history is not counted (the
   ended records do not name it), so the measured rule above read 0 attempts as not safe and passed
   it over as no-need (n1-b life-421 took it at CL31 instead of after birth);
-- a needed quest is taken from ``min_cl`` (below it, deferred: the character keeps levelling in
-  the ordinary flow); a safe one whenever its acceptance rows are met; a quest neither needed nor
-  safe is passed over.  "Binding" (the need is missing one floor below the deepest recall depth:
+- upgrade: the reward is a known fixed artifact (the row's ``reward_artifact``) that the equipment
+  decision would wear over what the character owns now (quest_reward_item.worn: the gear search
+  that judges a shop's row, policy_equipment ``_shelf_candidate_worn``; in town, once the visit
+  has decided its target).  Supervisor 2026-12-03, after the owner's 「Q33の現在の取り扱いについて。
+  現在3キャラとも長時間プレイしているが足装備が貧弱。少なくとも現在のbotにとってはQ33の報酬は非常に
+  有用であることがわかる。」: n1-c life-228 met the +25 gate with two Rings of Speed, Q33 turned
+  "no-need" and its boots ([5,+17] Dragon boots) stayed.  The gate path above is unchanged; this
+  one only adds the quests the gear search would wear the reward of (speed past the gate still
+  counts there: owner 2026-11-17, the speed valued by damage per time);
+- a needed (or upgrade) quest is taken from ``min_cl`` (below it, deferred: the character keeps
+  levelling in the ordinary flow); a safe one whenever its acceptance rows are met; a quest
+  neither needed nor safe is passed over.  "Binding" (the need is missing one floor below the deepest recall depth:
   the character is held at that gate now) is reported with the verdict.
 
 ``holds_back`` is what the fixed-quest order (``_build_fixed_quest_head``) and the town's quest
@@ -63,6 +72,7 @@ class QuestValue:
     fails: int
     min_cl: int
     always: bool = False   # the row's ``always_take`` (an owner decision): taken whatever it fills
+    reward_artifact: int | None = None   # the fixed artifact the town gives (the reward path)
 
 
 @dataclass(frozen=True)
@@ -81,7 +91,7 @@ class Table:
 class Verdict:
     quest_id: int
     take: bool
-    why: str          # always / needed / safe / deferred / no-need / no-row
+    why: str          # always / needed / upgrade / safe / deferred / no-need / no-row
     needs: frozenset  # the missing names the quest (or a quest it unlocks) fills
     binding: bool     # a need is missing one floor below the deepest recall depth
     min_cl: int
@@ -105,7 +115,8 @@ def parse(data: Any) -> Table:
             unlocks=tuple(int(quest) for quest in entry.get("unlocks", ())),
             wins=int(history.get("wins", 0)), deaths=int(history.get("deaths", 0)),
             fails=int(history.get("fails", 0)), min_cl=int(entry.get("min_cl", 0)),
-            always=entry.get("always_take", False) is True)
+            always=entry.get("always_take", False) is True,
+            reward_artifact=(None if entry.get("reward_artifact") is None else int(entry["reward_artifact"])))
     return Table(horizon_floors=int(data["horizon_floors"]),
                  safe_death_rate=float(data["safe_death_rate"]),
                  safe_min_attempts=int(data["safe_min_attempts"]), quests=rows)
@@ -169,11 +180,20 @@ def _verdict(policy, snapshot, quest_id: int) -> Verdict:
         return Verdict(quest_id, True, "always", needs, binding, 0)
     if values.safe(row):
         return Verdict(quest_id, True, "safe", needs, binding, 0)
-    if not needs:
+    why = "needed" if needs else ("upgrade" if _reward_worn(policy, snapshot, row) else None)
+    if why is None:
         return Verdict(quest_id, False, "no-need", needs, binding, row.min_cl)
     if snapshot.player.level >= row.min_cl:
-        return Verdict(quest_id, True, "needed", needs, binding, row.min_cl)
+        return Verdict(quest_id, True, why, needs, binding, row.min_cl)
     return Verdict(quest_id, False, "deferred", needs, binding, row.min_cl)
+
+
+def _reward_worn(policy, snapshot, row: QuestValue) -> bool:
+    """The reward path (module docstring): the gear search would wear the reward artifact."""
+    if row.reward_artifact is None:
+        return False
+    from hengbot import quest_reward_item
+    return quest_reward_item.worn(policy, snapshot, row.reward_artifact)
 
 
 def verdict(policy, snapshot, quest_id: int) -> Verdict:

@@ -414,9 +414,16 @@ class _Reader:
         return self._board_rows
 
     def comes(self, row: Awaited, spot) -> bool:
-        """``row`` acts on a player on ``spot`` and will come to him (module docstring)."""
+        """``row`` acts on a player on ``spot`` and will come to him (module docstring).  A breeder on
+        a floor every hostile must die on is never awaited (breeder_quest ``hunted``, supervisor
+        2026-12-03): read as coming to no cell, it is closed on (quest_summon_answer
+        ``breeder_hunt_key``) instead of held for while it multiplies (n1-a life-546)."""
+        from hengbot import breeder_quest
+
         flags = _flags(row)
         if row.knowledge is None or quest_plan_base.flags_never_move(flags) or not self.acts(row, spot):
+            return False
+        if breeder_quest.hunted(self.policy, self.snapshot, row.race):
             return False
         if self._runs(row, spot):
             return False

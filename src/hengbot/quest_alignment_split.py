@@ -71,6 +71,9 @@ EVIL = "evil"
 _SIGHT_KINDS = quest_exposure.SPLIT_SIGHT_KINDS
 # The kinds a walk of the plan may stand on (quest_plan_base._terrain_of).
 _STAND_KINDS = quest_exposure.MAP_STAND_KINDS
+# Where a summoner shown asleep acts (``summoners``): the cells the player's blow reaches it from.
+# Not a guard: the melee reach (cmd-action/cmd-attack.cpp hits an adjacent grid).
+SLEEPER_REACH = 1
 
 
 def split_of(plan) -> dict | None:
@@ -163,7 +166,16 @@ def observe(policy, snapshot, navigator, plan) -> None:
 
 def summoners(policy, snapshot, navigator, plan) -> list[tuple[str, tuple[int, int], int]]:
     """(side, cell, vision) of every living summoner the plan weighs: those on the board,
-    then each tracked race's placements its kill lines and the board do not account for."""
+    then each tracked race's placements its kill lines and the board do not account for.
+
+    A summoner the board shows asleep acts only where the player's blow wakes it (``SLEEPER_REACH``,
+    the cells beside it), not within its vision (supervisor 2026-12-03, n1-b life-424: 「眠っている
+    モンスターは行動しないので、善悪の両方が動くマスを作らない」).  The game: ``process_monster``
+    (monster/monster-processor.cpp) returns at ``awake_monster`` while the monster sleeps (save the
+    player's aggravation), before ``cast_spell`` and the movement; a blow or a projection that hits it
+    wakes it (cmd-action/cmd-attack.cpp, effect/effect-monster.cpp, monster/monster-damage.cpp
+    ``set_monster_csleep(.., 0)``).  The shot that would wake one into contact is ``wakes_into_contact``.
+    A placement the board does not show is weighed awake (its sleep is not known)."""
     split = split_of(plan)
     if split is None:
         return []
@@ -174,7 +186,8 @@ def summoners(policy, snapshot, navigator, plan) -> list[tuple[str, tuple[int, i
         mark = side(knowledge)
         if mark is None or not knowledge.can_summon:
             continue
-        rows.append((mark, _cell(monster.position), int(knowledge.vision)))
+        reach = SLEEPER_REACH if monster.asleep else int(knowledge.vision)
+        rows.append((mark, _cell(monster.position), reach))
         seen[monster.race_id] += 1
     for race in split["tracked_races"]:
         knowledge = policy._monrace_knowledge.get(race)
@@ -231,6 +244,53 @@ def refused_cells(policy, snapshot, navigator, plan) -> frozenset:
     """The contact cells a walk may not enter: every one but the player's own (a walk starts
     there; ``leave_goals`` takes him out)."""
     return contact_cells(policy, snapshot, navigator, plan) - {_cell(snapshot.player.position)}
+
+
+def wakes_into_contact(policy, snapshot, navigator, plan, monster, spot=None) -> bool:
+    """A summoner shown asleep, woken by the player on ``spot`` (his own cell by default; a shot, a
+    blow or a wait that wakes it), would act there while a living summoner of the other side does:
+    the cell is judged with it awake (``summoners`` weighs it asleep).  False for one awake, sideless
+    or not a summoner."""
+    if split_of(plan) is None or not monster.asleep:
+        return False
+    knowledge = policy._monrace_knowledge.get(monster.race_id)
+    mark = side(knowledge)
+    if mark is None or not getattr(knowledge, "can_summon", False):
+        return False
+    spot = _cell(snapshot.player.position) if spot is None else tuple(spot)
+    if quest_exposure.game_distance(spot, _cell(monster.position)) > max(int(knowledge.vision), SLEEPER_REACH):
+        return False
+    return any(other != mark and quest_exposure.game_distance(spot, cell) <= reach
+               for other, cell, reach in summoners(policy, snapshot, navigator, plan))
+
+
+def dormant_races(policy, snapshot, navigator, plan) -> frozenset:
+    """The tracked races whose every living member the board shows asleep where no blow reaches it
+    out of contact: each cell beside it would wake it into contact (``wakes_into_contact``).  They
+    do not act while they sleep and may not be woken, so a phase that waits for them dead does not
+    wait for them (supervisor 2026-12-03, n1-b life-424: 「残る標的が生きている召喚持ちの範囲内で
+    眠っているものだけなら、起きている召喚持ち（女王アリ）を次の標的にする」)."""
+    split = split_of(plan)
+    if split is None:
+        return frozenset()
+    ground = navigator.battlefield.terrain
+    known = _known(snapshot)
+    dormant = set()
+    for race in split["tracked_races"]:
+        members = [monster for monster in known if monster.race_id == race]
+        alive = living(policy, snapshot, navigator, plan, race)
+        if not alive or len(members) < alive or not all(monster.asleep for monster in members):
+            continue
+        if all(wakes_into_contact(policy, snapshot, navigator, plan, monster, spot)
+               for monster in members
+               for spot in _beside(monster.position, ground)):
+            dormant.add(race)
+    return frozenset(dormant)
+
+
+def _beside(position: Position, ground) -> list[tuple[int, int]]:
+    return [(position.y + dy, position.x + dx) for dy in (-1, 0, 1) for dx in (-1, 0, 1)
+            if (dy or dx) and ground.get((position.y + dy, position.x + dx)) in _STAND_KINDS]
 
 
 def leave_goals(policy, snapshot, navigator, plan) -> set[Position]:

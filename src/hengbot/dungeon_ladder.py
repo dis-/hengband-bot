@@ -565,6 +565,9 @@ FLOOR_PLANS = (
             # QUEST_33, owner 2026-11-23 「加速して向かい、強引に邪悪側を排除する。」: the sides mixed, the
             # assault (the rest first below the plan's ratio).
             ("quest_mixed_assault.key", OWN),
+            # Supervisor 2026-12-03 (n1-a life-546): a breeder of a kill-all floor, seen or sensed, is
+            # closed on before the steps' holds, the rest and the stands' waits.
+            ("quest_summon_answer.breeder_hunt_key", OWN),
             # QUEST_33, owner 2026-11-19 「安全になったら休息してから…少しずつ釣りだして数を減らす」.
             ("quest_summon_answer.after_key", OWN),
             ("quest_plan_base._rest", OWN), ("_ambush_key", OWN), ("_advance", OWN)), enemy=False),

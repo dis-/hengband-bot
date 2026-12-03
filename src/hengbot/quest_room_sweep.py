@@ -494,9 +494,14 @@ def _hold_key(policy, snapshot, navigator, plan, stop) -> str | None:
     return WAIT_KEY
 
 
-def _idle(navigator) -> tuple:
-    """What a pass with nothing to do is read against: the kills and the spent waits so far."""
-    return tuple(sorted(navigator.split_kills.items())), navigator.wait_spent
+def _idle(policy, snapshot, navigator, plan) -> tuple:
+    """What a pass with nothing to do is read against: the kills and the spent waits so far, and the
+    races left asleep out of reach (quest_alignment_split ``dormant_races``): one of them shown awake
+    acts, and the stops wait for it again (supervisor 2026-12-03, n1-b life-424).  With none dormant
+    the pair alone, as a plan record written before them holds it."""
+    idle = (tuple(sorted(navigator.split_kills.items())), navigator.wait_spent)
+    dormant = tuple(sorted(quest_alignment_split.dormant_races(policy, snapshot, navigator, plan)))
+    return (*idle, dormant) if dormant else idle
 
 
 def _nothing_comes(policy, snapshot, navigator, plan) -> bool:
@@ -504,7 +509,7 @@ def _nothing_comes(policy, snapshot, navigator, plan) -> bool:
     nothing that will come, ``_skipped``), and no kill or spent wait since, nor a sleeper the sweep
     held for shown awake (quest_sweep_end ``woken``: it may come to a stop now, read once): the stops
     have nothing more to do until something changes."""
-    if navigator.wait_idle is None or navigator.wait_idle != _idle(navigator):
+    if navigator.wait_idle is None or navigator.wait_idle != _idle(policy, snapshot, navigator, plan):
         return False
     if quest_sweep_end.woken(snapshot, navigator):
         navigator.wait_idle = None   # the next full pass reads the stops again
@@ -683,7 +688,7 @@ def _advance(policy, snapshot, navigator, plan, blocked=()) -> str | None:
             # Every stop waits for its phase or is passed for nothing to do there (_skipped): the
             # stops have no next step (``_nothing_comes``).  The patrol with no tracked summoner
             # alive, else the hunt of what is known, else the wake or the give-up (above).
-            navigator.wait_idle = _idle(navigator)
+            navigator.wait_idle = _idle(policy, snapshot, navigator, plan)
             return _advance(policy, snapshot, navigator, plan, blocked)
         stop = _stops(plan)[navigator.sweep_stage]
         goal = Position(*stop.get("stand", stop.get("cell")))
@@ -839,10 +844,18 @@ def _fight(policy, snapshot, profile, navigator, plan, board) -> str | None:
             return answer.key
     # A monster known by telepathy that fires at the player from out of view is shot as one in view
     # (target-preparation.cpp target_able: ``ml`` and projectable; quest_plan_base ``Board.firing``).
+    # A summoner asleep that the shot would wake into contact is not shot (quest_alignment_split
+    # ``wakes_into_contact``, supervisor 2026-12-03): asleep it does not act.
     for target in (*board.in_view, *board.firing):
-        if target not in board.beside and (shot := _shot(policy, snapshot, target)) is not None:
+        if target in board.beside or quest_alignment_split.wakes_into_contact(policy, snapshot, navigator, plan, target):
+            continue
+        if (shot := _shot(policy, snapshot, target)) is not None:
             navigator.sweep_enemy_turns = 0
             return shot
+    # Supervisor 2026-12-03 (n1-a life-546): a breeder of a kill-all floor is closed on before any wait.
+    if (hunting := quest_summon_answer.breeder_hunt_key(policy, snapshot, navigator, plan, board)) is not None:
+        navigator.sweep_enemy_turns = 0
+        return hunting
     # Owner 2026-11-19 「有効な場所で待つ」: only for what will come here (quest_wait_placement).
     coming = [monster for monster in board.mobile
               if quest_wait_placement.comes_here(policy, snapshot, navigator, plan, monster)]
@@ -961,6 +974,9 @@ def key(policy, snapshot) -> str | None:
             or quest_mixed_assault.key(policy, snapshot, navigator, plan, board, quiet=True)
             # QUEST_33 (owner 2026-11-19 「安全になったら休息してから…少しずつ釣りだして数を減らす」):
             # after a disengage, the rest and the lure in the plan's walk's place.
+            # Supervisor 2026-12-03 (n1-a life-546): a sensed breeder of a kill-all floor before the
+            # steps' holds, the rest and the stands' waits.
+            or quest_summon_answer.breeder_hunt_key(policy, snapshot, navigator, plan, board)
             or quest_summon_answer.after_key(policy, snapshot, navigator, plan, board)
             or quest_plan_base._rest(policy, snapshot, plan, board)
             or _ambush_key(policy, snapshot, navigator)

@@ -1136,6 +1136,8 @@ class EquipmentMixin:
         memo = self._equipment_search_memo_return(
             snapshot, candidates, signature, calibration, depth_override)
         if memo is not _SEARCH_PROCEEDS:
+            if depth_override is None:   # the town search's own inputs (no depth's probe)
+                self._fix_memo_visit_target(candidates, signature, memo)
             return memo
         self._record_equipment_optimizer_input_key(snapshot, candidates, calibration)
         visit_census, redecide, held_preparation = self._equipment_visit_redecision(
@@ -1890,6 +1892,43 @@ class EquipmentMixin:
             return equipment_target.loadout_target(self)
         return _SEARCH_PROCEEDS
 
+    def _fix_memo_visit_target(self, candidates: EquipmentSearchCandidates, signature: tuple,
+                               memo) -> None:
+        """A visit whose inputs are the stored search's (a memo hit on its signature) has that
+        search as its target when none is fixed yet: the search answered these very inputs.
+
+        Without it a visit that only hit the memo (the stored search an earlier visit's) never
+        decided its target, and the shelf evaluation (``_shelf_candidate_worn``) answered False
+        for the whole visit: n1-c life-228's 13:06 visit (2026-12-03, the third short visit in a
+        row) held the 12:59 visit's target, and the Q33 reward path (quest_reward_item) asks there
+        (supervisor 2026-12-03)."""
+        if (signature != equipment_target.loadout_search_signature(self)   # a timeout or an observer
+                or equipment_target.visit_target(self, self._town_visit_epoch) is not None):
+            return
+        self._fix_searched_visit_target(
+            getattr(memo, "result", None), getattr(memo, "blockers", ()), self._visit_census(candidates))
+
+    def _visit_census(self, candidates: EquipmentSearchCandidates) -> tuple:
+        """(candidates, pieces, context) of this visit for ``fix_visit_target`` (equipment review E3)."""
+        visit_candidates, visit_pieces = self._visit_candidate_census(candidates.search_catalog)
+        visit_context = (candidates.finale_key, candidates.destination_floor, candidates.gate_floor,
+                         equipment_rules.RULES_VERSION,
+                         equipment_target.destruction_means_key(
+                             candidates.has_destruction, candidates.staff_gate))
+        return visit_candidates, visit_pieces, visit_context
+
+    def _fix_searched_visit_target(self, result, blockers, visit_census: tuple) -> None:
+        """A search that chose a loadout (no timeout) is the visit's target until a named event
+        (equipment_target): the one place the town search fixes it, a fresh search's or a memo
+        hit's (``_fix_memo_visit_target``)."""
+        if not isinstance(getattr(getattr(result, "best", None), "loadout", None), Loadout):
+            return
+        if "optimization-timeout" in (blockers or ()):
+            return
+        visit_candidates, visit_pieces, visit_context = visit_census
+        equipment_target.fix_visit_target(
+            self, self._town_visit_epoch, visit_candidates, visit_context, result, visit_pieces)
+
     def _equipment_visit_redecision(
         self, snapshot: Snapshot, candidates: EquipmentSearchCandidates, calibration
     ) -> tuple[tuple, tuple, WarriorOptimizationPreparation | None]:
@@ -1901,11 +1940,7 @@ class EquipmentMixin:
         read again on this board's ids and its transaction planned as a search's is.  The
         census is (candidates, pieces, context) for ``fix_visit_target``."""
         search_catalog = candidates.search_catalog
-        visit_candidates, visit_pieces = self._visit_candidate_census(search_catalog)
-        visit_context = (candidates.finale_key, candidates.destination_floor, candidates.gate_floor,
-                         equipment_rules.RULES_VERSION,
-                         equipment_target.destruction_means_key(
-                             candidates.has_destruction, candidates.staff_gate))
+        visit_candidates, visit_pieces, visit_context = self._visit_census(candidates)
         held_target = equipment_target.visit_target(self, self._town_visit_epoch)
         redecide = (
             (equipment_target.VISIT_START,) if held_target is None
@@ -2244,15 +2279,8 @@ class EquipmentMixin:
             equipment_visit_journal.note_held(self, snapshot, previous_signature, signature)
             self._offer_optimizer_result(preparation, source="visit-target-held")
             return preparation
-        if (
-            isinstance(loadout, Loadout)
-            and "optimization-timeout" not in (preparation_blockers or ())
-        ):
-            # This search is the visit's target until a named event (equipment_target).
-            visit_candidates, visit_pieces, visit_context = visit_census
-            equipment_target.fix_visit_target(
-                self, self._town_visit_epoch, visit_candidates, visit_context, result,
-                visit_pieces)
+        # This search is the visit's target until a named event (equipment_target).
+        self._fix_searched_visit_target(result, preparation_blockers, visit_census)
         previous_target_ids = self._equipment_fresh_search_target_ids
         current_target_ids = frozenset(selected_ids)
         session = self._equipment_transaction_session

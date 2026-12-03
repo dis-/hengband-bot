@@ -75,6 +75,32 @@ def response(policy, snapshot) -> str | None:
     """The latched floor's response by its TAKEN quest's type, else None."""
     if policy._breeder_breakthrough_floor != snapshot.floor_key:
         return None
+    return _floor_response(policy, snapshot)
+
+
+def hunted(policy, snapshot, race_id: int) -> bool:
+    """A breeder of race ``race_id`` on this floor is hunted from the moment it is known: the floor's
+    TAKEN quest is one a growing population makes impossible (``ABANDON``: every hostile must die),
+    and the race multiplies.  Not a race the 11-22 rule keeps away (status_breeder_avoid: it blinds
+    and confuses an unresisting player; 「撃たずに射線の外へ離れる」).
+
+    Supervisor 2026-12-03 (an in-game decision on the owner's 「Q33の報酬は非常に有用」): n1-a life-546
+    (Quest 33, 2026-12-01 05:57-06:03, Rogue Lv47 with no bolts left) held for a 冥界イモムシの大群 (race
+    213) five cells away from when it was one (turn 9761764) as "coming", for about 8,600 game turns,
+    until they were more than 50 and the 100-attack window abandoned the quest (``ABANDON``, HP full
+    throughout).  So no wait is spent on it (quest_wait_placement ``_Reader.comes``) and the plan
+    closes on it (quest_summon_answer ``breeder_hunt_key``) while the count is small."""
+    knowledge = policy._monrace_knowledge.get(race_id)
+    if knowledge is None or not knowledge.can_multiply:
+        return False
+    if _floor_response(policy, snapshot) != ABANDON:
+        return False
+    from hengbot import status_breeder_avoid
+    return not status_breeder_avoid.race_kept_away(policy, snapshot, race_id)
+
+
+def _floor_response(policy, snapshot) -> str | None:
+    """The response a stalemate would take on this floor, by its TAKEN quest's type, else None."""
     quest = snapshot.quests.get(snapshot.floor_key[2])
     if quest is None or quest.status != QUEST_STATUS_TAKEN:
         return None

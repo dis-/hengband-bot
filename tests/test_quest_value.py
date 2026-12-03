@@ -184,6 +184,40 @@ class LedgerTest(unittest.TestCase):
         self.assertEqual([(row["quest"], row["event"]) for row in rows], [(18, "taken"), (18, "entered")])
         self.assertEqual((rows[0]["cl"], rows[0]["max_hp"], rows[0]["deepest_recall"]), (41, 732, 49))
 
+    def test_breeder_counts_at_entry_and_leave(self):
+        """Supervisor 2026-12-03: the next real Q33 attempt verifies the breeder hunt, so the rows of
+        the entry, the fail and the leave say how many breeders the floor showed."""
+        from hengbot.model import MonsterState, Position
+
+        def worms(board, count, turn):
+            shown = tuple(MonsterState(index=100 + n, position=Position(5, 5 + n), hp=5, max_hp=5,
+                                       distance=3, friendly=False, pet=False, race_id=213, can_multiply=True)
+                          for n in range(count))
+            return dataclasses.replace(board, detected_monsters=shown, turn=turn)
+
+        with tempfile.TemporaryDirectory() as raw:
+            path = Path(raw) / quest_attempt_ledger.FILE_NAME
+            policy = _policy()
+            policy._quest_outcome_ledger_path = path
+            taken = dataclasses.replace(_board(), quests={**_board().quests, 33: QuestState(
+                id=33, name="", status=QUEST_STATUS_TAKEN, type=4, level=48, flags=6, fixed=True)})
+            quest_attempt_ledger.observe(policy, taken)
+            inside = dataclasses.replace(taken, floor_key=(0, 1, 33))
+            quest_attempt_ledger.observe(policy, worms(inside, 1, 1000))
+            quest_attempt_ledger.observe(policy, worms(inside, 12, 2000))
+            quest_attempt_ledger.observe(policy, worms(inside, 7, 3000))
+            failed = dataclasses.replace(taken, turn=4000, quests={**taken.quests, 33: dataclasses.replace(
+                taken.quests[33], status=5)})
+            quest_attempt_ledger.observe(policy, failed)
+            rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([(row["quest"], row["event"]) for row in rows],
+                         [(33, "entered"), (33, "failed"), (33, "left")])
+        self.assertEqual(rows[0]["breeders"], 1)
+        for row in rows[1:]:
+            self.assertEqual({key: row[key] for key in row if key.startswith("breeders")},
+                             {"breeders_entry": 1, "breeders_max": 12, "breeders_max_turn": 2000,
+                              "breeders_last": 7, "breeders_last_turn": 3000})
+
 
 if __name__ == "__main__":
     unittest.main()

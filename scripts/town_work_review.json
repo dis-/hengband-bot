@@ -27629,5 +27629,27 @@
     "context": "Possible town/store context: retained conservatively; no module exclusion.",
     "evidence": "Pure estimate: the largest unseen hit recorded on this floor within the last player turns near the player (observe_unseen_pressure); zero in town; no command, no effect credit.",
     "delegation": "selected child; no independent success"
+  },
+  "breeder_quest.py:_floor_response": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Dungeon quest floors only: the TAKEN quest of this floor (quests.get of the floor's quest id); None elsewhere, town included.",
+    "evidence": "pure lookup: this floor's TAKEN quest type through RESPONSE_BY_QUEST_TYPE (abandon for KILL_ALL/TOWER, pursue for KILL_LEVEL/KILL_ANY_LEVEL/RANDOM), read by response (the latched floor) and hunted (supervisor 2026-12-03, a breeder of a kill-all floor); no command or independent progress.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "Existing breeder breakthrough observations.",
+    "delegation": "No independent success; its callers select the command."
+  },
+  "quest_summon_answer.py:breeder_hunt_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon quest floors only: called from quest_room_sweep.key (its quiet branch and its _fight) and quest_summon_answer.after_key, whose _plan requires the TAKEN fixed quest on this floor with a room_sweep plan; breeder_quest.hunted requires a TAKEN kill-all quest on this floor.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow",
+    "evidence": "Supervisor 2026-12-03 (n1-a life-546, Quest 33): a step of the room sweep's walk (quest_room_sweep._path) toward the cells a known breeder of a kill-all floor is killed from (attack_cells), ahead of the plan's waits; else None."
   }
 }
