@@ -27651,5 +27651,49 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow",
     "evidence": "Supervisor 2026-12-03 (n1-a life-546, Quest 33): a step of the room sweep's walk (quest_room_sweep._path) toward the cells a known breeder of a kill-all floor is killed from (attack_cells), ahead of the plan's waits; else None."
+  },
+  "angband_finale.py:owned_share": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: the Black Market's optional pick (policy_shop _black_market_optional_purchase) reads it; retained conservatively.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the share owned (pack and Home, angband_finale.owned) of the finale's count of a BLACK_MARKET_KINDS ware while the character prepares, 1.0 otherwise; the Black Market's pick ranks the shortest supply first (supervisor 2026-12-03 healing-reserve-1203); no key, no send seam, no store action.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "healing_reserve.py:withheld": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Dungeon boards: the ordinary heal and cure rules (policy low-HP walk gate, policy_combat in-fight and emergency heal-first, status_cure) ask it; quest floors and town answer False.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: whether a Healing-family potion the next gate counts (the finale's carry while preparing, the next fixed quest's heal_potions) is at or below that count owned and no instant death holds (supervisor 2026-12-03 healing-reserve-1203); no key, no send seam, last_reason untouched.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "healing_reserve.py:absorbed_heal_key": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Dungeon boards: the ordinary heal and cure rules ask it when withheld holds.",
+    "evidence": "Delegates to me_absorbed_substitutes.cast (the absorbed Healing's existing cast seam) for me_capability's cast rows of the withheld potion's kind; no store or town action and no independent progress (supervisor 2026-12-03 healing-reserve-1203).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "recall_wait_teleport.py:withheld": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Dungeon only: recall_wait_teleport.applies holds (player.recalling where threat_tiers.acts_here holds: not town, store or arena, no approved quest plan).",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the memoised outer function of withheld.compute (whether, while Recall counts down, the board is neither 即死 nor has a T1 with a line of fire), selected by name since healing_reserve.withheld shares it; no command.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
   }
 }
