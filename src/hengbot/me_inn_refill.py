@@ -182,6 +182,19 @@ def dive_reaches_deep(policy, snapshot) -> bool:
                                   "deep-descent").deep
 
 
+def destruction_held(policy, snapshot) -> list:
+    """The monsters beside the player while the refill ``destruction_key`` owes waits on them
+    (``armor_smith.board_allows``); empty when nothing is owed or nothing is beside the player.
+    The departure answers them before it reads the recall: the rest comes after the fight, not
+    in place of it.  n1-b life-427 2026-12-03 22:33: a town monster cut the first rest and stood
+    beside the player with 2 of the 26 charges still short; the fight, then the second rest."""
+    if (not _inn_open(policy, snapshot) or state(policy).posted_turn is not None
+            or not destruction_short(policy, snapshot)
+            or not dive_reaches_deep(policy, snapshot)):
+        return []
+    return policy._physical_adjacent_hostiles(snapshot)
+
+
 def destruction_key(policy, snapshot) -> str | None:
     """The night before the recall to a dive that meets the 50F+ gate -- the arrival floor, or
     the floor its first descent reaches (``_usable_downstairs`` asks the gate of the floor
