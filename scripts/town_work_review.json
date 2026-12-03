@@ -25931,17 +25931,6 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
   },
-  "me_capability.py:reliable": {
-    "classification": "data",
-    "rows": [
-      "data/no-independent-credit"
-    ],
-    "context": "Possible town/store context: retained conservatively; no module exclusion.",
-    "evidence": "Pure predicate: an absorbed power's success at least RELIABLE_MIN_SUCCESS (the game's rate with no stun); a row requirement read by me_powers, no command.",
-    "admission": "_town_producer_entry / town_work.validate_emit",
-    "observer": "shadow-v1 (effect observers pending later slices)",
-    "delegation": "selected child; no independent success"
-  },
   "me_powerful_activation.py:pays_safely": {
     "classification": "data",
     "rows": [

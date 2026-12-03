@@ -1,0 +1,687 @@
+{
+ "later_uses": [
+  {
+   "key": "mCg",
+   "position": [
+    34,
+    111
+   ],
+   "reason": "me-power:deep-explore-redetect:detect-all",
+   "turn": 11929951
+  },
+  {
+   "key": "mAj",
+   "position": [
+    34,
+    111
+   ],
+   "reason": "me-power:after-destruction:map-area",
+   "turn": 11929957
+  }
+ ],
+ "lists": {
+  "rod": [
+   11921385,
+   [
+    {
+     "charging": 0,
+     "fail": 2,
+     "max": 13,
+     "name": "トラップ感知",
+     "success": 98
+    },
+    {
+     "charging": 0,
+     "fail": 2,
+     "max": 23,
+     "name": "光",
+     "success": 98
+    },
+    {
+     "charging": 0,
+     "fail": 2,
+     "max": 32,
+     "name": "ドア/階段感知",
+     "success": 98
+    },
+    {
+     "charging": 0,
+     "fail": 2,
+     "max": 8,
+     "name": "帰還",
+     "success": 98
+    },
+    {
+     "charging": 0,
+     "fail": 2,
+     "max": 22,
+     "name": "イルミネーション",
+     "success": 98
+    },
+    {
+     "charging": 0,
+     "fail": 2,
+     "max": 2,
+     "name": "周辺感知",
+     "success": 98
+    },
+    {
+     "charging": 0,
+     "fail": 2,
+     "max": 8,
+     "name": "アシッド・ボルト",
+     "success": 98
+    },
+    {
+     "charging": 4,
+     "fail": 2,
+     "max": 5,
+     "name": "全感知",
+     "success": 98
+    },
+    {
+     "charging": 1,
+     "fail": 2,
+     "max": 24,
+     "name": "サンダー・ボルト",
+     "success": 98
+    },
+    {
+     "charging": 0,
+     "fail": 2,
+     "max": 23,
+     "name": "ファイア・ボルト",
+     "success": 98
+    },
+    {
+     "charging": 0,
+     "fail": 2,
+     "max": 2,
+     "name": "癒し",
+     "success": 98
+    },
+    {
+     "charging": 0,
+     "fail": 2,
+     "max": 21,
+     "name": "アイス・ボルト",
+     "success": 98
+    },
+    {
+     "charging": 0,
+     "fail": 2,
+     "max": 7,
+     "name": "アシッド・ボール",
+     "success": 98
+    },
+    {
+     "charging": 0,
+     "fail": 2,
+     "max": 11,
+     "name": "サンダー・ボール",
+     "success": 98
+    },
+    {
+     "charging": 0,
+     "fail": 2,
+     "max": 6,
+     "name": "ファイア・ボール",
+     "success": 98
+    },
+    {
+     "charging": 0,
+     "fail": 2,
+     "max": 12,
+     "name": "害虫駆除",
+     "success": 98
+    },
+    {
+     "charging": 0,
+     "fail": 2,
+     "max": 10,
+     "name": "アイス・ボール",
+     "success": 98
+    },
+    {
+     "charging": 0,
+     "fail": 2,
+     "max": 7,
+     "name": "テレポート・アウェイ",
+     "success": 98
+    },
+    {
+     "charging": 0,
+     "fail": 2,
+     "max": 11,
+     "name": "トラップ解除",
+     "success": 98
+    },
+    {
+     "charging": 0,
+     "fail": 2,
+     "max": 3,
+     "name": "岩石溶解",
+     "success": 98
+    }
+   ]
+  ],
+  "staff": [
+   11921438,
+   [
+    {
+     "current": 57,
+     "fail": 2,
+     "max": 57,
+     "name": "軽傷の治癒",
+     "success": 98
+    },
+    {
+     "current": 28,
+     "fail": 2,
+     "max": 28,
+     "name": "癒し",
+     "success": 98
+    },
+    {
+     "current": 5,
+     "fail": 17,
+     "max": 5,
+     "name": "体力回復",
+     "success": 83
+    },
+    {
+     "current": 57,
+     "fail": 2,
+     "max": 57,
+     "name": "テレポート",
+     "success": 98
+    },
+    {
+     "current": 99,
+     "fail": 2,
+     "max": 99,
+     "name": "鑑定",
+     "success": 98
+    },
+    {
+     "current": 31,
+     "fail": 2,
+     "max": 31,
+     "name": "解呪",
+     "success": 98
+    },
+    {
+     "current": 99,
+     "fail": 2,
+     "max": 99,
+     "name": "スピード",
+     "success": 98
+    },
+    {
+     "current": 80,
+     "fail": 2,
+     "max": 80,
+     "name": "スターライト",
+     "success": 98
+    },
+    {
+     "current": 96,
+     "fail": 2,
+     "max": 96,
+     "name": "光",
+     "success": 98
+    },
+    {
+     "current": 45,
+     "fail": 2,
+     "max": 45,
+     "name": "邪悪存在退散",
+     "success": 98
+    },
+    {
+     "current": 77,
+     "fail": 2,
+     "max": 77,
+     "name": "周辺感知",
+     "success": 98
+    },
+    {
+     "current": 9,
+     "fail": 17,
+     "max": 9,
+     "name": "力",
+     "success": 83
+    },
+    {
+     "current": 99,
+     "fail": 2,
+     "max": 99,
+     "name": "財宝感知",
+     "success": 98
+    },
+    {
+     "current": 7,
+     "fail": 17,
+     "max": 7,
+     "name": "聖浄",
+     "success": 83
+    },
+    {
+     "current": 99,
+     "fail": 2,
+     "max": 99,
+     "name": "アイテム感知",
+     "success": 98
+    },
+    {
+     "current": 7,
+     "fail": 40,
+     "max": 7,
+     "name": "抹殺",
+     "success": 60
+    },
+    {
+     "current": 76,
+     "fail": 2,
+     "max": 76,
+     "name": "トラップ感知",
+     "success": 98
+    },
+    {
+     "current": 12,
+     "fail": 2,
+     "max": 12,
+     "name": "地震",
+     "success": 98
+    },
+    {
+     "current": 99,
+     "fail": 2,
+     "max": 99,
+     "name": "ドア/階段感知",
+     "success": 98
+    },
+    {
+     "current": 26,
+     "fail": 2,
+     "max": 26,
+     "name": "*破壊*",
+     "success": 98
+    },
+    {
+     "current": 39,
+     "fail": 2,
+     "max": 39,
+     "name": "透明物体感知",
+     "success": 98
+    },
+    {
+     "current": 95,
+     "fail": 2,
+     "max": 99,
+     "name": "邪悪存在感知",
+     "success": 98
+    }
+   ]
+  ],
+  "wand": [
+   11921377,
+   [
+    {
+     "current": 73,
+     "fail": 2,
+     "max": 73,
+     "name": "アシッド・ボルト",
+     "success": 98
+    },
+    {
+     "current": 65,
+     "fail": 2,
+     "max": 65,
+     "name": "ファイア・ボルト",
+     "success": 98
+    },
+    {
+     "current": 90,
+     "fail": 2,
+     "max": 90,
+     "name": "テレポート・アウェイ",
+     "success": 98
+    },
+    {
+     "current": 48,
+     "fail": 2,
+     "max": 48,
+     "name": "アイス・ボルト",
+     "success": 98
+    },
+    {
+     "current": 42,
+     "fail": 2,
+     "max": 42,
+     "name": "トラップ解除",
+     "success": 98
+    },
+    {
+     "current": 39,
+     "fail": 2,
+     "max": 39,
+     "name": "アシッド・ボール",
+     "success": 98
+    },
+    {
+     "current": 62,
+     "fail": 2,
+     "max": 62,
+     "name": "トラップ/ドア破壊",
+     "success": 98
+    },
+    {
+     "current": 59,
+     "fail": 2,
+     "max": 59,
+     "name": "サンダー・ボール",
+     "success": 98
+    },
+    {
+     "current": 99,
+     "fail": 2,
+     "max": 99,
+     "name": "岩石溶解",
+     "success": 98
+    },
+    {
+     "current": 11,
+     "fail": 2,
+     "max": 11,
+     "name": "ファイア・ボール",
+     "success": 98
+    },
+    {
+     "current": 87,
+     "fail": 2,
+     "max": 87,
+     "name": "光",
+     "success": 98
+    },
+    {
+     "current": 38,
+     "fail": 2,
+     "max": 38,
+     "name": "アイス・ボール",
+     "success": 98
+    },
+    {
+     "current": 6,
+     "fail": 2,
+     "max": 6,
+     "name": "分解",
+     "success": 98
+    },
+    {
+     "current": 5,
+     "fail": 2,
+     "max": 6,
+     "name": "ドラゴンの火炎",
+     "success": 98
+    },
+    {
+     "current": 9,
+     "fail": 2,
+     "max": 12,
+     "name": "ドラゴンの冷気",
+     "success": 98
+    },
+    {
+     "current": 20,
+     "fail": 2,
+     "max": 20,
+     "name": "衰弱",
+     "success": 98
+    },
+    {
+     "current": 3,
+     "fail": 2,
+     "max": 6,
+     "name": "ドラゴン・ブレス",
+     "success": 98
+    },
+    {
+     "current": 0,
+     "fail": 27,
+     "max": 4,
+     "name": "ロケット",
+     "success": 73
+    },
+    {
+     "current": 73,
+     "fail": 2,
+     "max": 73,
+     "name": "悪臭雲",
+     "success": 98
+    },
+    {
+     "current": 11,
+     "fail": 4,
+     "max": 14,
+     "name": "衝撃",
+     "success": 96
+    },
+    {
+     "current": 86,
+     "fail": 2,
+     "max": 86,
+     "name": "マジック・ミサイル",
+     "success": 98
+    }
+   ]
+  ]
+ },
+ "me_power_floor": {
+  "failed": [
+   {
+    "count": 1,
+    "key": [
+     [
+      "staff",
+      15
+     ],
+     "new-floor",
+     [
+      32,
+      87
+     ]
+    ]
+   }
+  ],
+  "floor": [
+   1,
+   94,
+   0
+  ],
+  "pending": null,
+  "turn": 11929869,
+  "uses": [
+   {
+    "key": "mAp",
+    "map_forgotten": false,
+    "position": [
+     32,
+     87
+    ],
+    "reason": "me-power:new-floor:detect-evil",
+    "served": [
+     "staff",
+     15
+    ],
+    "target": null,
+    "trigger": "new-floor",
+    "turn": 11929305,
+    "used": [
+     "staff",
+     15
+    ]
+   },
+   {
+    "key": "mAm",
+    "map_forgotten": false,
+    "position": [
+     32,
+     87
+    ],
+    "reason": "me-power:new-floor:detect-traps",
+    "served": [
+     "staff",
+     12
+    ],
+    "target": null,
+    "trigger": "new-floor",
+    "turn": 11929308,
+    "used": [
+     "staff",
+     12
+    ]
+   },
+   {
+    "key": "mAj",
+    "map_forgotten": true,
+    "position": [
+     32,
+     87
+    ],
+    "reason": "me-power:new-floor:map-area",
+    "served": [
+     "staff",
+     9
+    ],
+    "target": null,
+    "trigger": "new-floor",
+    "turn": 11929310,
+    "used": [
+     "staff",
+     9
+    ]
+   },
+   {
+    "key": "mAw",
+    "map_forgotten": false,
+    "position": [
+     32,
+     87
+    ],
+    "reason": "me-power:deep-arrival-unhasted:speed",
+    "served": [
+     "staff",
+     22
+    ],
+    "target": null,
+    "trigger": "deep-arrival-unhasted",
+    "turn": 11929503,
+    "used": [
+     "staff",
+     22
+    ]
+   },
+   {
+    "key": "mAj",
+    "map_forgotten": true,
+    "position": [
+     32,
+     87
+    ],
+    "reason": "me-power:after-destruction:map-area",
+    "served": [
+     "staff",
+     9
+    ],
+    "target": null,
+    "trigger": "after-destruction",
+    "turn": 11929578,
+    "used": [
+     "staff",
+     9
+    ]
+   },
+   {
+    "key": "UCg",
+    "map_forgotten": false,
+    "position": [
+     32,
+     87
+    ],
+    "reason": "me-power:deep-monsters-undetected:detect-all:powerful",
+    "served": [
+     "rod",
+     6
+    ],
+    "target": null,
+    "trigger": "deep-monsters-undetected",
+    "turn": 11929663,
+    "used": [
+     "rod",
+     6
+    ]
+   },
+   {
+    "key": "mAj",
+    "map_forgotten": false,
+    "position": [
+     30,
+     95
+    ],
+    "reason": "me-power:after-destruction:map-area",
+    "served": [
+     "staff",
+     9
+    ],
+    "target": null,
+    "trigger": "after-destruction",
+    "turn": 11929690,
+    "used": [
+     "staff",
+     9
+    ]
+   },
+   {
+    "key": "mAw",
+    "map_forgotten": false,
+    "position": [
+     27,
+     104
+    ],
+    "reason": "me-power:fight-unhasted:speed",
+    "served": [
+     "staff",
+     22
+    ],
+    "target": null,
+    "trigger": "fight-unhasted",
+    "turn": 11929854,
+    "used": [
+     "staff",
+     22
+    ]
+   }
+  ]
+ },
+ "recorded": {
+  "11929960": [
+   [
+    "esp-threat:heal:absorbed-power",
+    "mAq"
+   ]
+  ],
+  "11930005": [
+   [
+    "breakout:seek-frontier",
+    "6"
+   ]
+  ],
+  "11930008": [
+   [
+    "esp-threat:heal:absorbed-power",
+    "mAq"
+   ]
+  ]
+ }
+}
