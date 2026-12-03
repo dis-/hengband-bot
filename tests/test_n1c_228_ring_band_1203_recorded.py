@@ -136,7 +136,10 @@ class N1c228RingBand1203RecordedTest(unittest.TestCase):
         decided = self.replay(revert=(above_band_rules(),))
         self.assertFalse(DESCENT_REASONS & {row[2] for row in decided})
         same = sum(row[2] == live[0] for row, live in zip(decided, self.live))
-        self.assertGreaterEqual(same, len(decided) - 2)
+        # The replay sends the recorded keys, so a power the replay casts again (trap detection on
+        # rows 31202988-995) or the live haste dose (31203068) differs by reason; none is a descent.
+        # On main c75349709f four rows differ (two on the branch's base 6680a7f3a8).
+        self.assertGreaterEqual(same, len(decided) - 4)
 
 
 
