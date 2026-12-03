@@ -2504,7 +2504,10 @@ def gather_town_end(policy: Any, board: Any, *, waive_top_ups: bool = False) -> 
         waivable=departure_leaf_classes.town_end_waivable(policy, board, leaves),
         dives_for_gold=fundraising_route.dives(policy, board, fundraising_route.POVERTY),
         mining_runs_spent=town_end_mining.runs_spent(policy),
-        mining_set_open=town_end_mining.mining_set_open(policy),
+        # A set this visit closed as unfinishable reads closed even if an owner keeps its mode
+        # (town_end_mining ``close_unfinishable``): the end reads it once, never again.
+        mining_set_open=(town_end_mining.mining_set_open(policy)
+                         and not town_end_mining.closed_unfinishable(policy)),
         mining_startable=(
             all(minimum["values"][name] is True for name in MINING_START_TRANSFER_LEAVES)
             and not policy._opening_q34_holds_fundraising(board)
@@ -2764,8 +2767,11 @@ def town_end_key(policy: Any, board: Any) -> str:
         material = gather_town_end(policy, board)
     end = verdict_town_end(material)
     if end.kind == "close":
+        # Coordinator 2026-12-03 (c): the open set is closed and the end read again, as closed.
         town_end_mining.close_unfinishable(policy, board)
-        return town_end_key(policy, board)
+        material = replace(gather_town_end(policy, board), mining_set_open=False,
+                           mining_startable=False)
+        end = verdict_town_end(material)
     if end.kind in FORCED_KINDS and holds_town(policy, board):
         # The town-map quest reward holds the town (leaving terminals are refused,
         # QUEST_REWARD_FIRST): its own owner answers, else the hold closes for the visit.
@@ -2811,9 +2817,10 @@ def town_end_key(policy: Any, board: Any) -> str:
         # The rescues are spent: the verdict reads the mining (departure_leaf_classes).
         end = verdict_town_end(replace(material, rescues_spent=True))
         if end.kind == "close":
-            # Coordinator 2026-12-03 (c): the open set is closed and the end read again.
+            # Coordinator 2026-12-03 (c): the open set is closed and the end read again, as closed.
             town_end_mining.close_unfinishable(policy, board)
-            return town_end_key(policy, board)
+            material = replace(material, mining_set_open=False, mining_startable=False)
+            end = verdict_town_end(replace(material, rescues_spent=True))
         if end.kind == "mine":
             # MAINTAINABILITY.md rule 2 (coordinator 2026-11-28): a requirement whose rescues
             # are spent -- a TOP_UP below its line, a MUST_HAVE floor of the planned dive --

@@ -13,8 +13,7 @@ set turned the verdict into the stop (row 65).
 The fixes: a departure supply below its departure count may fill the leaf reserve
 (town_pack_budget ``supply_floor_reserve_use``); a supply this town and Home cannot complete
 starts the cross-town trip (policy_town ``_cross_town_local_shortfall``, coordinator 2026-12-03
-decision 1); a page refused only by the pack is no absence (policy_instore ``SHELF_PACK_REFUSED``,
-decision (b)); the digger keeps out of the reserve the mandatory purchases need (decision (a));
+decision 1); the digger keeps out of the reserve the mandatory purchases need (decision (a));
 an open mining set never ends in a stop (town_terminal ``verdict_town_end`` ``close``, decision
 (c)).
 

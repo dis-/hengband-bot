@@ -84,7 +84,10 @@ class RestockUnreachable546Test(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.rows, cls.policy = replay(STORE_STEP)
-        with mock.patch.object(town_pack_budget, "inscriptions_pile", strict_inscriptions):
+        # The old build's pack answers: the strict estimate, and no reserve for a departure supply
+        # below its count (town_pack_budget ``supply_floor_reserve_use``, 2026-12-03, n1-a life-546
+        # 17:14), which would admit the same waybread through the reserve.
+        with mock.patch.object(town_pack_budget, "inscriptions_pile", strict_inscriptions),                 mock.patch.object(town_pack_budget, "supply_floor_reserve_use", lambda *_: 0):
             cls.old_rows, cls.old_policy = replay(STOP_STEP)
 
     def test_the_visit_replays_as_recorded_to_the_general_store(self):

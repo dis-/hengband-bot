@@ -34,6 +34,7 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest import mock
 
 from hengbot import town_pack_budget
 from hengbot.policy import staged_prompt_chain_matches
@@ -63,6 +64,13 @@ class FeetSwap546Test(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.rows = []
+        # The recording's build had no reserve for a departure supply below its count
+        # (town_pack_budget ``supply_floor_reserve_use``, 2026-12-03, n1-a life-546 17:14): with it
+        # a short supply's ten units are bought first (pa10, recorded pd1) and the replay leaves the
+        # recording before the swap this test reads.  It is held off so the recorded boards are reached.
+        hold = mock.patch.object(town_pack_budget, "supply_floor_reserve_use", lambda *_: 0)
+        hold.start()
+        cls.addClassCleanup(hold.stop)
         with TemporaryDirectory() as scratch:
             driver = cli_driver(Path(scratch))
             policy, _journal, steps = load(FIXTURE, Path(scratch), driver=driver)

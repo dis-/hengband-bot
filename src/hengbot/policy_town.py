@@ -34,6 +34,8 @@ from hengbot.item_reservation import (
     outpost_fare_sale,
 )
 from hengbot.item_reservation import reserved_item_command, reservation_verdict, item_available
+from hengbot.item_reservation import purchase_funded
+from types import SimpleNamespace
 
 from hengbot.town_hold import (
     ENTRANCE_OWNERS as CLAIM_ENTRANCE_OWNERS,
@@ -5364,7 +5366,9 @@ class TownMixin:
             evidence = self._cross_town_shelf_evidence(snapshot, store_type, category)
             if evidence is None:
                 return False
-            units += sum(count for price, count in evidence if price <= snapshot.player.gold)
+            # The composer's own purse test (item_reservation ``purchase_funded``) per row.
+            units += sum(count for price, count in evidence if purchase_funded(
+                self, snapshot, SimpleNamespace(price=price, tval=0, count=count), 1))
         home = self._town_visit_ledger.shelf_observations.get((STORE_HOME, category)) or ()
         units += sum(count for _price, count in home)
         return units < quantity
@@ -6790,7 +6794,9 @@ class TownMixin:
             # Coordinator 2026-12-03 (c): an open mining set never ends in a stop; it is
             # closed for the visit and the verdict read again.
             town_end_mining.close_unfinishable(self, snapshot)
-            end = verdict_town_end(gather_town_end(self, snapshot, waive_top_ups=waive_top_ups))
+            end = verdict_town_end(replace(
+                gather_town_end(self, snapshot, waive_top_ups=waive_top_ups),
+                mining_set_open=False, mining_startable=False))
         if end.kind == "mine":
             key = town_end_mining.start(self, snapshot, end.conditions)
             self._town_blocked_reason = None
