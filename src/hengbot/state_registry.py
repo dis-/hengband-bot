@@ -209,6 +209,14 @@ REGISTRY = (
     S("_home_take_refusals", "home_take_admission", LIFE,
       "Home takes the take itself refused this town visit, with the pack weight then: no filer "
       "queues one again until the pack is lighter (n1-a life-545 2026-11-27)"),
+    # home_identification
+    S("_home_identification_takes", "home_identification", LIFE,
+      "Per town visit: (visit epoch, {signature: True}); the identification takes filed this "
+      "visit (file_take), so their return unidentified is known (n1-a life-546 2026-12-03)"),
+    S("_home_identification_put_back", "home_identification", LIFE,
+      "Per town visit: (visit epoch, {signature: pack weight after the deposit}); an "
+      "identification take the Home got back unidentified is not filed again until the pack is "
+      "lighter (n1-a life-546 2026-12-03)"),
     # home_cash_sale
     S("_home_cash_sale", "home_cash_sale", LIFE,
       "home_cash_sale: Home's cash wares sold before a poverty mining set (owner 2026-11-18): "
@@ -2711,6 +2719,12 @@ RESTART = {
     # records it (one entrance step-off more).
     "_home_take_refusals": Restart(MAY_BE_LOST, "home_take_admission",
                                    "empty in a new process: the next refused take records again"),
+    # home_identification: a new process has no record; one put-back take more can happen.
+    "_home_identification_takes": Restart(MAY_BE_LOST, "home_identification",
+                                          "empty in a new process: the next take records again"),
+    "_home_identification_put_back": Restart(MAY_BE_LOST, "home_identification",
+                                             "empty in a new process: the next put-back records "
+                                             "again"),
     # destruction_means HOME_STAFF (2026-11-28: the known staves, empty ones too): a new process
     # without it reads the Home page knowledge, and destruction_use.observe writes it again from the
     # next complete catalogue; an older checkpoint's charged list still reads (staff_home_items).

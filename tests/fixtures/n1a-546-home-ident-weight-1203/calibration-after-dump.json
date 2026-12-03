@@ -1,0 +1,65 @@
+{
+ "race_id": 8,
+ "class_id": 3,
+ "personality_id": 10,
+ "level": 50,
+ "stat_cur": [
+  88,
+  98,
+  118,
+  148,
+  128,
+  128
+ ],
+ "base_stats": [
+  108,
+  118,
+  128,
+  178,
+  188,
+  138
+ ],
+ "base_hp": 529,
+ "base_ac_bonus": 0,
+ "intrinsic_abilities": [],
+ "pinned_identities": [],
+ "observed_turn": 12075471,
+ "mutation_signature": [],
+ "intrinsic_tr_flags": [
+  36,
+  81
+ ],
+ "schema_version": 2,
+ "source": "equipped-c-screen",
+ "natural_stats": [
+  88,
+  98,
+  118,
+  148,
+  128,
+  128
+ ],
+ "intrinsic_adjustments": [
+  2,
+  2,
+  1,
+  3,
+  6,
+  1
+ ],
+ "hp_floor": 51,
+ "evidence_hash": "75409f83cc13d49531ccb23c0a71e7e2e1a7b0f6c42aa781edcb1124a69be301",
+ "response_sequence": 28,
+ "protocol_version": 4,
+ "stat_key_kind": "visible-base-current-v2",
+ "visible_stat_key": [
+  88,
+  98,
+  118,
+  148,
+  128,
+  128
+ ],
+ "session_id": "04651666768d4442bd4cb82257998c86",
+ "intrinsic_capabilities": []
+}

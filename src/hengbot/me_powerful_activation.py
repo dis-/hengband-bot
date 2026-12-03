@@ -464,8 +464,6 @@ def _home_take_key(policy, snapshot) -> str | None:
     ``ATTEMPTS_PER_TARGET`` times, so a piece that never lands is left behind.
     """
     from hengbot import home_identification
-    from hengbot.home_errand import HomeErrandRequest
-    from hengbot.town_pack_budget import home_take_fits
 
     # A Memory restored from an older checkpoint has no ``takes`` yet.
     takes = _memory(policy).__dict__.setdefault("takes", {})
@@ -483,13 +481,11 @@ def _home_take_key(policy, snapshot) -> str | None:
                 # The use's own bound (``_first_open``): a piece whose *Identify*
                 # uses are spent is never served, and its take went back at once.
                 or not _uses_left(policy, IDENTIFY, signature)
-                or not home_take_fits(snapshot, item, 1, policy=policy)
-                or not _take_fits_weight(policy, snapshot, item)):
+                # The one identification take admission (pack reserve, the Home weight
+                # deposit's line, a take the Home got back this visit).
+                or not home_identification.admitted(policy, snapshot, item)):
             continue
-        if not policy._file_home_errand(
-                snapshot, HomeErrandRequest(signature, 1, "home-catalog",
-                                            home_identification.CATALOGUE_PURPOSE),
-                knowledge_current=policy._home_knowledge_current):
+        if not home_identification.file_take(policy, snapshot, item):
             return None
         takes[signature] = takes.get(signature, 0) + 1
         policy._home_candidate_waiting = True
@@ -514,17 +510,6 @@ def _taken_out(policy, snapshot) -> bool:
                and (spare_identify_target(item) or spare_gear.released(policy, snapshot, item))
                for item in snapshot.inventory
                for signature in (policy._item_signature(item),))
-
-
-def _take_fits_weight(policy, snapshot, item) -> bool:
-    """One more ``item`` keeps the pack within the weight limit Home deposits use.
-
-    A take above it is shelved again at once by ``home:weight-overload-deposit``
-    before *Identify* can run (n1-c life-150 19:09: 二重鎖かたびら and
-    重鎖かたびら taken and put back in turn, eight owner retirements).
-    """
-    limit = policy._inventory_weight_limit(snapshot)
-    return limit is None or policy._inventory_weight(snapshot) + max(0, item.weight) <= limit
 
 
 def observe(policy, snapshot) -> None:

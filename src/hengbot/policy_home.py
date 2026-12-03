@@ -3725,11 +3725,15 @@ class HomeMixin:
             limit = limit * 3 // 2
         return limit
 
-    def _inventory_overweight(self, snapshot: Snapshot) -> bool:
+    def _weight_deposit_limit(self, snapshot: Snapshot) -> int | None:
+        """The pack weight above which the Home weight deposit sheds (``_inventory_overweight``)."""
         # Owner 2026-11-20 「減速後加速+25を超えていれば重量過多を許可する」 (angband_finale).
         limit = angband_finale.weight_limit(self, snapshot, self._inventory_weight_limit(snapshot))
         # This visit's waiver when the relief had nothing legal left (overweight_departure).
-        limit = overweight_departure.limit(self, snapshot, limit)
+        return overweight_departure.limit(self, snapshot, limit)
+
+    def _inventory_overweight(self, snapshot: Snapshot) -> bool:
+        limit = self._weight_deposit_limit(snapshot)
         return limit is not None and self._inventory_weight(snapshot) > limit
 
     def _ammo_procurement_target(
@@ -5278,14 +5282,7 @@ class HomeMixin:
         # One rule (home_identification) for this binder, the release of a
         # stale take above and the town end's identification wait.
         for item in home_identification.candidates(self, snapshot):
-            self._file_home_errand(
-                snapshot,
-                HomeErrandRequest(
-                    self._item_signature(item), 1, "home-catalog",
-                    home_identification.CATALOGUE_PURPOSE,
-                ),
-                knowledge_current=self._home_knowledge_current,
-            )
+            home_identification.file_take(self, snapshot, item)
             # The filed take is this visit's Home identification work.
             self._home_candidate_waiting = True
             return
@@ -5306,13 +5303,12 @@ class HomeMixin:
                     or signature not in observed or signature in self._deferred_home_items
                     or self._find_identification_source(
                         snapshot, full=False, reliable_only=True,
-                        reservation_target=signature) is None):
+                        reservation_target=signature) is None
+                    # The one take admission (pack reserve, the weight deposit's line, a take
+                    # the Home got back this visit): n1-a life-546 2026-12-03 08:20.
+                    or not home_identification.admitted(self, snapshot, item)):
                 continue
-            self._file_home_errand(
-                snapshot,
-                HomeErrandRequest(signature, 1, "home-catalog", "identification-catalog"),
-                knowledge_current=self._home_knowledge_current,
-            )
+            home_identification.file_take(self, snapshot, item)
             self._home_candidate_waiting = True
             return
         if deposited_identification:
@@ -5864,6 +5860,7 @@ class HomeMixin:
             return None
         for signature in pending_by_signature:
             home_round_trip.note(self, signature, home_round_trip.DEPOSIT)
+        home_identification.note_deposits(self, snapshot, pending_by_signature)
         self._home_entry_operation_posted = True
         self._home_atomic_deposit_pending = (
             tuple(
@@ -5985,6 +5982,7 @@ class HomeMixin:
             return None
         for signature in pending_by_signature:
             home_round_trip.note(self, signature, home_round_trip.DEPOSIT)
+        home_identification.note_deposits(self, snapshot, pending_by_signature)
         operation_key = "".join(operations) + LEAVE_STORE_KEY
         self._home_entry_operation_posted = True
         self._home_atomic_deposit_pending = (
