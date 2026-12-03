@@ -27551,5 +27551,50 @@
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
+  },
+  "recall_wait_teleport.py:_answer": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Dungeon only: pressure_applies (not in town; threat_tiers.acts_here: never in a store, the arena or an approved quest plan's floor).",
+    "evidence": "Pure reading: how the floor's standing unseen hits (threat_projection.pressure_hits) stand against the last landed *Destruction* (fresh / answered / hit-again); no key, no command.",
+    "delegation": "selected child; no independent success"
+  },
+  "recall_wait_teleport.py:_teleport_key": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Dungeon only: pressure_applies (not in town; threat_tiers.acts_here: never in a store, the arena or an approved quest plan's floor).",
+    "evidence": "Returns the Teleportation read of _issue_emergency_consumable or threat_tiers.blind_teleport_key for big_hit_key (supervisor 2026-12-03, unseen pressure); dungeon threat rung only, no town command or effect credit.",
+    "delegation": "selected child; no independent success"
+  },
+  "threat_projection.py:unseen_correction": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Pure estimate: the unseen attacker's evidenced loss added to the projection beside a visible hostile; no command, no effect credit.",
+    "delegation": "selected child; no independent success"
+  },
+  "threat_projection.py:unseen_loss": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Pure estimate: the larger of this board's unseen loss and the standing unseen pressure of the last player turns (supervisor 2026-12-03); no command, no effect credit.",
+    "delegation": "selected child; no independent success"
+  },
+  "threat_projection.py:unseen_pressure": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Pure estimate: the largest unseen hit recorded on this floor within the last player turns near the player (observe_unseen_pressure); zero in town; no command, no effect credit.",
+    "delegation": "selected child; no independent success"
   }
 }

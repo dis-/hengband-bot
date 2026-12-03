@@ -109,8 +109,11 @@ class N1a525RecallWaitTeleport1115RecordedTest(unittest.TestCase):
     def test_before_the_recall_the_rule_does_not_apply(self):
         recorded, board, key, reason, _report = self.decided[RECALL_READ - 1]
         self.assertFalse(board.player.recalling)
-        self.assertEqual((key, reason), (recorded["key"], recorded["reason"]))
-        self.assertEqual(reason, "flee:scroll")
+        # The recorded read; since supervisor 2026-12-03 by recall_wait_teleport ``big_hit_key``
+        # (live: ``flee:scroll``), whose unseen pressure applies before the Recall is read too.
+        self.assertEqual(key, recorded["key"])
+        self.assertEqual(recorded["reason"], "flee:scroll")
+        self.assertEqual(reason, recall_wait_teleport.BIG_HIT_TELEPORT_REASON)
         self.assertFalse(recall_wait_teleport.withheld(self.policy, board))
 
 

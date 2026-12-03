@@ -30,7 +30,12 @@ LIVES = {
     # the board has not shown (owner 2026-11-08 「未知のマスを壁と見ない」), so the 1-turn test
     # also reads 691548, 691667 and 691679, each already the existing ``lethal``'s teleport.
     "death-n1c-077-1101.json.gz": 3, "death-n1c-099-1102.json.gz": 8,
-    "death-n1c-103-1102.json.gz": 1, "death-n1c-123-1104.json.gz": 1,
+    # n1-c 103 and 123: 0 since supervisor 2026-12-03 (recall_wait_teleport ``big_hit_key``, the
+    # first rung of the emergency layer): the unseen hits of a fifth of the maximum HP standing on
+    # 3831864 (HP 45/512) and 3934516 (HP 111/487, 162 unseen) are answered by the self-teleport
+    # before the 1-turn test is asked (103: the same 'rc' read; 123: the read instead of the
+    # Healing potion it died after).
+    "death-n1c-103-1102.json.gz": 0, "death-n1c-123-1104.json.gz": 0,
     # n1-a 475's summons: 1 since 2026-11-12 (t3-survival-1112 D: the game's spell odds put
     # 2038858's next-action p95 below the HP).
     "summon-response-n1a-475-1104.json.gz": 1,

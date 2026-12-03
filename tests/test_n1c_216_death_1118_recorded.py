@@ -122,9 +122,12 @@ class HiddenByHealingTest(Replay, unittest.TestCase):
         self.assertTrue(policy._took_damage)
         self.assertEqual(policy._last_damage_amount, 555 + 300 - 630)
         self.assertIsNotNone(policy._unseen_attack_evidence)
-        # The Recall wait's unseen-attacker rung answers it (live: return:wait-recall '5').
+        # The Recall wait's unseen-attacker answer (live: return:wait-recall '5'): since supervisor
+        # 2026-12-03 the 225 taken (a fifth of the maximum HP or more) is recall_wait_teleport
+        # ``big_hit_key``'s *Destruction* or self-teleport, before the unseen-recall rung's heal.
         self.assertNotEqual(policy.last_reason, "return:wait-recall")
-        self.assertTrue(policy.last_reason.startswith("unseen-recall:"), policy.last_reason)
+        self.assertTrue(policy.last_reason.startswith(("emergency:destruction", "emergency:teleport")),
+                        policy.last_reason)
 
     def test_no_message_no_credit(self):
         # DECLARED CONSTRUCTED control: hp_player's message removed from the board; a potion that
@@ -153,11 +156,18 @@ class UnseenFireTest(Replay, unittest.TestCase):
     def test_without_the_unseen_hit_no_teleport(self):
         # DECLARED CONSTRUCTED control: the board's messages emptied (no unseen-attack evidence):
         # nothing in view or sensed has a line of fire, the sum is 0 and the 11-14 rule holds.
+        # Supervisor 2026-12-03: the unseen hits of the last player turns stand on a quiet board
+        # (threat_projection ``unseen_pressure``: 225 from 7228541), so the control also takes
+        # them away; with them the teleport is offered.
         def quiet(raw):
             raw["messages"] = []
         policy, snapshot, _key = self.decide(INSTANT_DEATH, quiet)
-        self.assertEqual(deep_teleport.fire_p95(policy, snapshot), 0)
-        self.assertFalse(deep_teleport.allows(policy, snapshot))
+        self.assertEqual(threat_projection.unseen_pressure(policy, snapshot), 225)
+        self.assertTrue(deep_teleport.allows(policy, snapshot))
+        with mock.patch.object(threat_projection, "unseen_pressure", lambda *_args: 0):
+            policy, snapshot, _key = self.decide(INSTANT_DEATH, quiet)
+            self.assertEqual(deep_teleport.fire_p95(policy, snapshot), 0)
+            self.assertFalse(deep_teleport.allows(policy, snapshot))
 
 
 

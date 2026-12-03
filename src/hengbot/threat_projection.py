@@ -37,7 +37,8 @@ from hengbot.model import (
     TVAL_WAND,
 )
 from hengbot.magic_eater_devices import PLAYER_CLASS_MAGIC_EATER
-from hengbot.policy_constants import OPPOSITION_ABILITY, RANGED_MAX_DISTANCE
+from hengbot.action_count import ENERGY_NEED_MEAN
+from hengbot.policy_constants import MONSTER_SPELL_MAX_RANGE, OPPOSITION_ABILITY, RANGED_MAX_DISTANCE
 
 
 T1, T2, T3 = "T1", "T2", "T3"
@@ -244,10 +245,78 @@ def unseen_correction(policy, snapshot, hostiles) -> int:
 
 
 def unseen_loss(policy, snapshot) -> int:
-    """The last loss an unseen attacker is evidenced to have dealt (``unseen_correction``'s
-    gating without its visible hostiles), else 0.  With nobody in view it is the whole of the
-    threat the board shows (recall_wait_teleport: n1-c life-218, Castle 48F, 2026-11-21 21:35:39,
-    an unseen mana breather's 246 at HP 132)."""
+    """The loss an unseen attacker is evidenced to deal a player turn (``unseen_correction``'s
+    gating without its visible hostiles), else 0: the largest one of ``unseen_pressure``, this
+    board's own hit and the hits of the last ``PRESSURE_PLAYER_TURNS`` player turns taken within
+    the spell range of the player's cell.  With nobody in view it is the whole of the threat the
+    board shows (recall_wait_teleport: n1-c life-218, Castle 48F, 2026-11-21 21:35:39, an unseen
+    mana breather's 246 at HP 132).
+
+    Supervisor 2026-12-03 (n1-c life-228, Angband 94F): an attacker the board does not show still
+    acts on the boards after its hit, so its observed hit stands as a threat at least that large
+    for the following player turns.  遍在する意識『岩倉玲音』 (INVISIBLE, never on the board) took 220
+    and, 3 player turns later, 209 of the HP 990 while Recall counted down; this loss read 0 on
+    every board between, so the 即死 sum, the deep teleport's line-of-fire sum and the recall
+    wait's big hit all forgot it, and 6 waits in place ended in its time stop at HP 589."""
+    return max(_board_unseen_loss(policy, snapshot), unseen_pressure(policy, snapshot))
+
+
+# Supervisor 2026-12-03: how long an unseen attacker's observed hit counts as its threat
+# (``unseen_pressure``).  遍在する意識『岩倉玲音』 (1_IN_2, speed +20, hasted) hit n1-c life-228 every
+# 3-4 player turns (42601005, 42601014, 42601026 at +25); a caster of 1_IN_3 or 1_IN_4 at the
+# player's speed casts an attack every 3-6, so 10 covers a cast that missed twice in a row.
+PRESSURE_PLAYER_TURNS = 10
+# (floor key, ((game turn, (y, x), loss), ...)) of the attributable unseen hits of the floor visit.
+PRESSURE_MEMORY = "_unseen_pressure"
+
+
+def observe_unseen_pressure(policy, snapshot) -> None:
+    """Every decision, after the board's damage is observed (policy_observation): remember this
+    board's attributable unseen hit (``_board_unseen_loss``), forget another floor's."""
+    floor, hits = getattr(policy, PRESSURE_MEMORY, None) or (None, ())
+    if floor != snapshot.floor_key:
+        hits = ()
+    loss = _board_unseen_loss(policy, snapshot)
+    if loss > 0 and all(turn != snapshot.turn for turn, _cell, _loss in hits):
+        position = snapshot.player.position
+        hits = (*hits, (snapshot.turn, (position.y, position.x), loss))
+    window = _pressure_game_turns(policy, snapshot)
+    hits = tuple(hit for hit in hits if snapshot.turn - hit[0] <= window)
+    setattr(policy, PRESSURE_MEMORY, (snapshot.floor_key, hits) if hits else None)
+
+
+def pressure_hits(policy, snapshot) -> tuple:
+    """The remembered unseen hits (game turn, loss) that still stand on this board: on this floor,
+    within ``PRESSURE_PLAYER_TURNS`` player turns, and taken within the spell range
+    (MONSTER_SPELL_MAX_RANGE, mspell-attack.cpp:318-321) of the player's cell (a teleport away
+    leaves them behind)."""
+    from hengbot.model import Position, game_distance
+
+    floor, hits = getattr(policy, PRESSURE_MEMORY, None) or (None, ())
+    if floor != snapshot.floor_key or snapshot.in_town:
+        return ()
+    window = _pressure_game_turns(policy, snapshot)
+    here = snapshot.player.position
+    return tuple((turn, loss) for turn, (y, x), loss in hits
+                 if 0 <= snapshot.turn - turn <= window
+                 and game_distance(Position(y=y, x=x), here) <= MONSTER_SPELL_MAX_RANGE)
+
+
+def unseen_pressure(policy, snapshot) -> int:
+    """The largest of ``pressure_hits``, else 0."""
+    return max((loss for _turn, loss in pressure_hits(policy, snapshot)), default=0)
+
+
+def _pressure_game_turns(policy, snapshot) -> int:
+    """``PRESSURE_PLAYER_TURNS`` of the player's actions in game turns at its speed (the game gives
+    speed_to_energy a game turn and an action costs ENERGY_NEED() on average,
+    core/speed-table.h:6, as deep_t1_verdict ``_nearest_distance`` counts a monster's)."""
+    energy = max(1, policy._speed_energy(snapshot.player.speed))
+    return -(-PRESSURE_PLAYER_TURNS * ENERGY_NEED_MEAN // energy)
+
+
+def _board_unseen_loss(policy, snapshot) -> int:
+    """This board's own attributable unseen hit (``unseen_loss`` before 2026-12-03), else 0."""
     player = snapshot.player
     attributable = (
         policy._took_damage

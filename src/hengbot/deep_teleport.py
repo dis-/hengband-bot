@@ -229,6 +229,10 @@ def allows(policy, snapshot) -> bool:
     melee hostile closing lets it through (no_ac_recall, owner 2026-11-21 「打撃の届く敵を寄せない」)."""
     if no_ac_recall.teleport_due(policy, snapshot):
         return True
+    # Supervisor 2026-12-03: an unseen attacker's hit of a fifth of the maximum HP, standing for the
+    # following player turns, is the line of fire's proof (recall_wait_teleport ``big_unseen_hit``).
+    if recall_wait_teleport.big_unseen_hit(policy, snapshot):
+        return True
     if recall_wait_teleport.withheld(policy, snapshot):
         return False
     if not applies(policy, snapshot):
@@ -253,7 +257,7 @@ def note_teleport(policy, snapshot) -> None:
 def observe(policy, snapshot) -> None:
     """Every decision: settle the Teleportation let through on the previous board."""
     setattr(policy, NO_MEANS_NOTE, None)
-    recall_wait_teleport.observe(policy)
+    recall_wait_teleport.observe(policy, snapshot)
     memory = getattr(policy, MEMORY, None)
     if memory is None:
         return
@@ -400,6 +404,8 @@ def no_means(policy, snapshot) -> bool:
     NO_AC piece with a melee hostile closing offers it (no_ac_recall, owner 2026-11-21)."""
     if no_ac_recall.teleport_due(policy, snapshot):
         return False
+    if recall_wait_teleport.big_unseen_hit(policy, snapshot):
+        return False  # supervisor 2026-12-03 (``allows``)
     if recall_wait_teleport.withheld(policy, snapshot):
         return True
     if getattr(policy, _NO_MEANS_BUSY, False) or not applies(policy, snapshot):

@@ -115,10 +115,13 @@ class EmergencyTeleportWithAntiTeleportTest(low_hp._Boards):
         worn = replace(piece, known_flags=frozenset({*piece.known_flags, TR_NO_TELE}))
         board = replace(board, equipment=[worn if item is piece else item for item in board.equipment])
         policy = copy.deepcopy(self.policy)
+        # The replayed boards before it may read one (supervisor 2026-12-03, an unseen hit of a
+        # fifth of the maximum HP, recall_wait_teleport ``big_hit_key``): this decision adds none.
+        watched = policy._emergency_consumable_issue_watch
         key = str(policy.choose_key(board))
         self.assertEqual((key, policy.last_reason), ("t" + EQUIPMENT_SLOT_KEY[worn.slot], TAKEOFF_REASON))
         # No read was issued, so none is watched or counted toward the town return.
-        self.assertIsNone(policy._emergency_consumable_issue_watch)
+        self.assertEqual(policy._emergency_consumable_issue_watch, watched)
 
 
 class ImmobileSummonerTeleportLevelTest(unittest.TestCase):

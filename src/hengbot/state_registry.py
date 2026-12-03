@@ -2074,6 +2074,8 @@ REGISTRY = (
     S("_recall_wait_unknown_step", "recall_wait_unknown_path", LIFE,
       "(floor_key, game turn, cell stood on, unknown cell stepped into) of the 50F+ recall wait's last step over an unknown cell: a bump that left it unknown marks it blocked (owner 2026-11-23)."),
     # recall_wait_teleport
+    S("_recall_wait_unseen_landed", "recall_wait_teleport", FLOOR,
+      "(floor key, game turn) of the last *Destruction* seen to land on the floor visit: the unseen pressure's hits before it are answered (supervisor 2026-12-03)"),
     S("_recall_wait_teleport_busy", "recall_wait_teleport", LIFE,
       "the predicate is being computed (re-entry)"),
     S("_recall_wait_teleport_withheld", "recall_wait_teleport", LIFE,
@@ -2152,6 +2154,9 @@ REGISTRY = (
     # threat_tier_memory
     S("_threat_tier_memory", "threat_tier_memory", FLOOR,
       "The threat tiers' decided side per monster for this floor visit (owner 2026-11-08 「境に余裕を持たせる」, threat_tiers.decided);", destruction=True),
+    # threat_projection
+    S("_unseen_pressure", "threat_projection", FLOOR,
+      "the attributable unseen hits of the floor visit (game turn, cell, loss) that stand as a threat for PRESSURE_PLAYER_TURNS player turns (supervisor 2026-12-03, n1-c life-228 94F)"),
     # threat_tiers
     S("_sensed_approach_memory", "threat_tiers", FLOOR,
       "n1-b life-377 (Angband 80F, 2026-11-12 11:24, loop-detected): the ヴェノム・ワーム detected by telepathy 18 cells off was approached by the walk toward...", destruction=True),
@@ -2637,6 +2642,12 @@ RESTART = {
     "_unseen_loot_direction": Restart(PERSISTED, "policy_identification",
                                       "same floor, inside UNSEEN_LOOT_QUIET_TURNS"),
     "_unseen_attack_read": Restart(MAY_BE_LOST, "policy_identification", _ONCE),
+    # threat_projection: the unseen pressure is rebuilt from the next unseen hit.
+    "_unseen_pressure": Restart(MAY_BE_LOST, "threat_projection",
+                                "lost: the hits before the restart no longer count; the next unseen hit starts it again"),
+    # recall_wait_teleport: with the pressure lost too, the next unseen hit is answered as fresh.
+    "_recall_wait_unseen_landed": Restart(MAY_BE_LOST, "recall_wait_teleport",
+                                          "lost with _unseen_pressure: the next unseen hit is answered as fresh"),
     # door_detect_cover: a new process searches the walls again until its next door detection.
     "_door_detect_cover": Restart(MAY_BE_LOST, "door_detect_cover",
                                   "no record carries it: the next door detection notes it again"),

@@ -57,11 +57,17 @@ class DangerLineOfFireTest(unittest.TestCase):
             finally:
                 threat_tiers.assess = real_assess
 
+        # DECLARED CONSTRUCTED: the unseen pressure (supervisor 2026-12-03, recall_wait_teleport
+        # ``big_unseen_hit``) held off, so ``withheld`` reaches the T1 reading on every board (the
+        # replay posts the recorded keys, so the boards are the same).
+        real_big_unseen_hit = recall_wait_teleport.big_unseen_hit
         recall_wait_teleport._t1_in_fire = spy
+        recall_wait_teleport.big_unseen_hit = lambda *_args: False
         try:
             recall_case.N1a525RecallWaitTeleport1115RecordedTest.setUpClass()
         finally:
             recall_wait_teleport._t1_in_fire = real_t1_in_fire
+            recall_wait_teleport.big_unseen_hit = real_big_unseen_hit
 
     @classmethod
     def tearDownClass(cls):

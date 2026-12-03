@@ -44,6 +44,8 @@ VISIT_MEMORIES = (
     ("_deep_stuck_reached", None, "deep_teleport"),
     ("_deep_leave_tour", None, "deep_teleport"),
     ("_deep_t1_commit", None, "deep_t1_verdict"),
+    ("_unseen_pressure", None, "threat_projection"),
+    ("_recall_wait_unseen_landed", None, "recall_wait_teleport"),
     ("_deep_turnback_steps", None, "deep_turnback"),
     ("_anaguma_retry", None, "anaguma"),
     ("_anaguma_refused", None, "anaguma"),
