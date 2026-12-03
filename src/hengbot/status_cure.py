@@ -712,12 +712,11 @@ def blind_missile_supply_key(policy, snapshot, hostiles) -> str | None:
     if loss <= 0:
         return None
     potion = low_hp_heal(policy, snapshot, hostiles, observed_loss=loss)
-    if potion is not None and healing_reserve.withheld(policy, snapshot, potion):
-        # Supervisor 2026-12-03: the reserve's potion is not drunk here; the absorbed Healing
-        # (cast blind) heals in its place, else the doses below answer as without a potion.
-        if (cast := healing_reserve.absorbed_heal_key(policy, snapshot, potion)) is not None:
-            return cast
-        potion = None
+    # Supervisor 2026-12-03 (healing_reserve): the absorbed Healing (cast blind) heals first; the
+    # reserve's potion is not drunk here, the doses below answering as without a potion.
+    cast, potion = healing_reserve.answer(policy, snapshot, potion)
+    if cast is not None:
+        return cast
     if potion is not None:
         policy.last_reason = "item:heal"
         return reserved_item_command(policy, snapshot, "quaff", potion)
@@ -734,13 +733,16 @@ def status_cure_key(policy, snapshot, *, blind_only: bool = False) -> str | None
     if (speed := speed_first_key(policy, snapshot)) is not None:
         return speed
     # Supervisor 2026-12-03 (healing_reserve): the HP recovery potion a heavy loss would cure with
-    # is not drunk while a gate ahead counts it; the absorbed Healing cures (and heals) in its
-    # place, else the absorbed Cure Light Wounds and the cheap cure potion as for a light loss.
+    # waits for the absorbed Healing (it cures and heals as much) always, and while a gate ahead
+    # counts it, it is not drunk at all: the absorbed Cure Light Wounds and the Cure Critical
+    # Wounds potion cure as for a light loss.  Outside the reserve the heavy loss keeps the owner's
+    # 2026-11-04 「盲目の状態では致命傷の治癒より体力回復の薬を優先」 over the cheaper cures.
     held = cure_potion(policy, snapshot)
-    reserve_held = held is not None and healing_reserve.withheld(policy, snapshot, held)
-    if reserve_held and (cast := healing_reserve.absorbed_heal_key(policy, snapshot, held)) is not None:
+    if (healing_reserve.prefer_cheaper(policy, snapshot, held)
+            and (cast := healing_reserve.absorbed_heal_key(policy, snapshot, held)) is not None):
         note_cure(policy, snapshot)
         return cast
+    reserve_held = held is not None and healing_reserve.withheld(policy, snapshot, held)
     if (cast := absorbed_cure_key(policy, snapshot, ABSORBED_CURE_REASON,
                                   reserve_held=reserve_held)) is not None:
         note_cure(policy, snapshot)

@@ -2847,13 +2847,12 @@ class CombatMixin:
                     potion = self._low_hp_heal_first_potion(
                         snapshot, hostiles, observed_loss=observed_loss
                     )
-                    if potion is not None and healing_reserve.withheld(self, snapshot, potion):
-                        # Supervisor 2026-12-03 (healing_reserve): without the instant death
-                        # the reserve's potion waits for the cheaper absorbed Healing; with
-                        # neither, the escape below answers (the 10-03 rule's other branch).
-                        if (cast := healing_reserve.absorbed_heal_key(self, snapshot, potion)) is not None:
-                            return cast
-                        potion = None
+                    # Supervisor 2026-12-03 (healing_reserve): without the instant death the
+                    # absorbed Healing heals first; a reserve's potion is not drunk, the escape
+                    # below answering (the 10-03 rule's other branch).
+                    cast, potion = healing_reserve.answer(self, snapshot, potion)
+                    if cast is not None:
+                        return cast
                     if potion is not None:
                         # Not an escape action: the 09-18 escape-speed rule
                         # (_flee_sustain_key) judges escapes, and none is
@@ -3058,17 +3057,19 @@ class CombatMixin:
             # damage exceeds the potion's heal; then teleport/recall first.
             # (Death 2026-10-03, 06036472: HP 182, 29 hostiles, a heal drunk
             # with a teleport carried.)
-            # Supervisor 2026-12-03 (healing_reserve): a potion a gate ahead counts is not drunk
-            # in an ordinary fight; the absorbed Healing heals in its place, else the fight goes
-            # on as without a potion (the emergency ladder above drinks it on the instant death).
+            # Supervisor 2026-12-03 (healing_reserve): the absorbed Healing heals before a Healing
+            # potion, and a potion a gate ahead counts is not drunk in an ordinary fight (the
+            # fight goes on as without a potion; the emergency ladder above drinks it on the
+            # instant death).
             reserve_held = False
             if player.hp < self._low_hp_walk_threshold(player.max_hp):
-                potion = self._low_hp_heal_first_potion(
+                chosen = self._low_hp_heal_first_potion(
                     snapshot, hostiles, observed_loss=observed_loss
                 )
-                if potion is not None and healing_reserve.withheld(self, snapshot, potion):
-                    if (cast := healing_reserve.absorbed_heal_key(self, snapshot, potion)) is not None:
-                        return cast
+                cast, potion = healing_reserve.answer(self, snapshot, chosen)
+                if cast is not None:
+                    return cast
+                if chosen is not None and potion is None:
                     reserve_held = True
                 elif potion is not None:
                     self.last_reason = "item:heal"
@@ -3085,10 +3086,9 @@ class CombatMixin:
             potion = None if reserve_held else self._find_heal_potion(
                 snapshot, expected_damage=expected_damage
             )
-            if potion is not None and healing_reserve.withheld(self, snapshot, potion):
-                if (cast := healing_reserve.absorbed_heal_key(self, snapshot, potion)) is not None:
-                    return cast
-                potion = None
+            cast, potion = healing_reserve.answer(self, snapshot, potion)
+            if cast is not None:
+                return cast
             if potion is not None:
                 self.last_reason = "item:heal"
                 return reserved_item_command(self, snapshot, "quaff", potion)

@@ -27663,17 +27663,6 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
   },
-  "healing_reserve.py:withheld": {
-    "classification": "data",
-    "rows": [
-      "data/no-independent-credit"
-    ],
-    "context": "Dungeon boards: the ordinary heal and cure rules (policy low-HP walk gate, policy_combat in-fight and emergency heal-first, status_cure) ask it; quest floors and town answer False.",
-    "evidence": "Data/selector result; no independent command or effect credit. pure helper: whether a Healing-family potion the next gate counts (the finale's carry while preparing, the next fixed quest's heal_potions) is at or below that count owned and no instant death holds (supervisor 2026-12-03 healing-reserve-1203); no key, no send seam, last_reason untouched.",
-    "admission": "_town_producer_entry / town_work.validate_emit",
-    "observer": "shadow-v1 (effect observers pending later slices)",
-    "delegation": "selected child; no independent success"
-  },
   "healing_reserve.py:absorbed_heal_key": {
     "classification": "data",
     "rows": [
@@ -27681,6 +27670,28 @@
     ],
     "context": "Dungeon boards: the ordinary heal and cure rules ask it when withheld holds.",
     "evidence": "Delegates to me_absorbed_substitutes.cast (the absorbed Healing's existing cast seam) for me_capability's cast rows of the withheld potion's kind; no store or town action and no independent progress (supervisor 2026-12-03 healing-reserve-1203).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "healing_reserve.py:answer": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Dungeon boards: the ordinary heal rules' one call (policy low-HP walk gate, policy_combat in-fight and emergency heal-first, status_cure blind missile supply).",
+    "evidence": "Delegates to absorbed_heal_key (me_absorbed_substitutes.cast, the absorbed Healing's existing cast seam) under prefer_cheaper, else answers whether the potion is still drunk (withheld, the count reserve); no store or town action and no independent progress (supervisor 2026-12-03 healing-reserve-1203).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "healing_reserve.py:withheld": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Dungeon boards: the ordinary heal and cure rules (policy low-HP walk gate, policy_combat in-fight and emergency heal-first, status_cure) ask it; quest floors and town answer False.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: whether a Healing-family potion is not drunk at all by an ordinary rule -- prefer_cheaper holds (off a quest floor, no instant death) and the stock owned is at or below the next gate's count (the finale's carry for a Magic-Eater whose finale is not won, preparing or on a 50F+ floor; the next fixed quest's heal_potions) (supervisor 2026-12-03 healing-reserve-1203 rule (b)); no key, no send seam, last_reason untouched.",
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"

@@ -7636,13 +7636,12 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                 if threatened
                 else self._find_heal_potion(snapshot, expected_damage=1)
             )
-            # Supervisor 2026-12-03 (healing_reserve): a potion a gate ahead counts is not drunk
-            # by this ordinary heal; the absorbed Healing heals in its place, else the rungs below
-            # answer as without a potion.
-            if potion is not None and healing_reserve.withheld(self, snapshot, potion):
-                if (cast := healing_reserve.absorbed_heal_key(self, snapshot, potion)) is not None:
-                    return cast
-                potion = None
+            # Supervisor 2026-12-03 (healing_reserve): the absorbed Healing heals before a Healing
+            # potion, and a potion a gate ahead counts is not drunk by this ordinary heal (the
+            # rungs below answer as without a potion).
+            cast, potion = healing_reserve.answer(self, snapshot, potion)
+            if cast is not None:
+                return cast
             if potion is not None:
                 self.last_reason = "item:heal"
                 return reserved_item_command(self, snapshot, "quaff", potion)
