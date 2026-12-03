@@ -218,8 +218,12 @@ class PackConstructedTest(PackHarness):
         raw, key, reason, snapshot, policy = answers[turn]
         self.assertGreaterEqual(len(teleport_follower.pack(policy, snapshot)),
                                 teleport_follower.PACK_MIN)
-        self.assertEqual((key, reason), ("u" + letter(raw, TVAL_STAFF, SV_STAFF_DESTRUCTION),
-                                         "emergency:destruction"))
+        # 2026-12-03 n1c-228-death-94f-1203: この盤面は帰還待ち中で、映らない攻撃者からの大きな
+        # 被害も立っている。新しい決まりが同じ *破壊* の杖を先に選ぶので、理由の名前はどちらでもよい
+        # （キーは同じ）。
+        self.assertEqual(key, "u" + letter(raw, TVAL_STAFF, SV_STAFF_DESTRUCTION))
+        self.assertIn(reason, ("emergency:destruction",
+                               "emergency:destruction:recall-wait-unseen"))
 
     def test_without_teleportation_the_teleport_level_scroll_is_read(self):
         """CONSTRUCTED: no Teleportation scroll from 24281: the ladder's other teleport scroll,
