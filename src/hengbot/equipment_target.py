@@ -51,6 +51,8 @@ The events (each names why the visit decided again; the visit journal's ``search
 - ``destination-band-floor``: the band of the planned departure's landing, the search's floor,
   changed (destination_band_floor; stage E4, owner Q4 「深さの条件を満たす組があれば打撃が半分を
   下回っても着て行く」: the search knows the destination, so a new destination band decides again).
+  Not when the held search's band already covers the new floors (``floor_covered``: the same
+  search would choose the same set; n1-a life-546 2026-12-03).
 - ``destruction-means-gained``: the 50F+ *Destruction* means the search reads became satisfied
   during the visit -- an owned charged staff (bought, withdrawn from the Home, picked up: the
   search's staff gate) or the absorbed power (destruction_means ``optimizer_without_gear``).  Owner
@@ -358,6 +360,26 @@ def _context_fields(context: tuple) -> tuple:
     return finale, floor, None, rules, means
 
 
+def floor_covered(result, floor, gate) -> bool:
+    """Whether the search that chose ``result`` would choose the same set with ``floor`` and
+    ``gate`` as its floors (equipment_optimizer ``optimize_loadout``'s ``destination_floor`` and
+    ``gate_floor``, read only by the depth-band descent).
+
+    The descent tries the bands deepest first; a floor's band adopts a set below the half-melee
+    limit only when the limit refused it.  A band chosen within the limit (not floor-adopted) at
+    or below which both new floors lie is chosen again: every deeper band was refused for no set,
+    or for the limit while it was no floor, and is no floor now.  n1-a life-546 2026-12-03 08:2x:
+    the *Destruction* means gained decided band 91 with the held alternate's landing (band 49);
+    the target made Angband qualify, the hold dropped the alternate (angband_hold.settle), the
+    landing's band became 90, and that decided the visit again from the half-swapped seed: a
+    second transaction (the ring after the amulet) spent the home stage's last two decisions."""
+    decision = getattr(result, "chosen_decision", None)
+    chosen = getattr(result, "chosen_depth", None)
+    if decision is None or chosen is None or decision.destination_floor:
+        return False
+    return all(value is None or value <= chosen for value in (floor, gate))
+
+
 def redecide_events(held: VisitTarget, candidates: tuple, context: tuple,
                     pieces: tuple = ()) -> tuple[str, ...]:
     """The named events since ``held`` was decided, from the board's candidates and context."""
@@ -375,10 +397,12 @@ def redecide_events(held: VisitTarget, candidates: tuple, context: tuple,
     if finale != held_finale:
         events.append(EVENT_FINALE_PHASE)
     # The unmet speed row's band appeared or moved: the held target was not searched for it.
-    if gate is not None and gate != held_gate:
+    # A move the held search's band already covers decides nothing (``floor_covered``).
+    covered = floor_covered(held.result, floor, gate)
+    if gate is not None and gate != held_gate and not covered:
         events.append(EVENT_DESTINATION_FLOOR)
     # The destination's band moved (stage E4); leaving the town (no floor) decides nothing.
-    if (floor is not None and floor != held_floor
+    if (floor is not None and floor != held_floor and not covered
             and EVENT_DESTINATION_FLOOR not in events):
         events.append(EVENT_DESTINATION_FLOOR)
     if rules != held_rules:
