@@ -46,7 +46,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest import mock
 
-from hengbot import deep_detection_rod, deep_t1_verdict, deep_teleport
+from hengbot import deep_detection_rod, deep_t1_verdict, deep_teleport, healing_reserve
 from hengbot.model import Position, parse_snapshot
 from hengbot.monrace_knowledge import load_monrace_knowledge
 from hengbot.policy_constants import DIRECTION_KEYS
@@ -103,8 +103,9 @@ class N1c227TrapDeath1201RecordedTest(unittest.TestCase):
         return stack
 
     @classmethod
-    def replay(cls, keep=False):
-        """[(turn, cell, reason, key, verdict kind)] of every board; ``keep``: the policy too."""
+    def replay(cls, keep=False, until=None):
+        """[(turn, cell, reason, key, verdict kind)] of every board (up to ``until``); ``keep``: the
+        policy too."""
         directory = TemporaryDirectory()
         try:
             policy = _policy(Path(directory.name), cls.monrace)
@@ -125,6 +126,8 @@ class N1c227TrapDeath1201RecordedTest(unittest.TestCase):
                     key = policy.choose_key(board)
                 decided.append((turn, board.player.position, policy.last_reason, key,
                                 deep_t1_verdict.report(policy, board).get("kind")))
+                if turn == until:
+                    break
                 if keep and turn == WARNED and latched is None and decided[-1][1] == Position(13, 16) \
                         and any(m.startswith("本当にこのまま進むか") for m in raw.get("messages") or ()):
                     latched = (WARNED_CELL in policy._warning_refused_cells,
@@ -178,8 +181,19 @@ class N1c227TrapDeath1201RecordedTest(unittest.TestCase):
         self.assertNotIn(key, DIRECTION_KEYS.values())
 
     def test_below_the_low_hp_line_the_heal_comes_first(self):
-        _turn, _cell, reason, _key, _kind = self.at(self.fixed, LOW_HP)
-        self.assertEqual(reason, "item:heal")
+        """Below the low-HP walk line the survival answer comes before the step gate.  Live drank a
+        Potion of Healing (``item:heal``, the emergency ladder's heal-before-the-escape).  Since
+        healing_reserve (supervisor 2026-12-03, rule (b)) this Magic-Eater at 89F with 6 of the
+        finale's 30 Healing owned, no absorbed Healing (its cast rows are empty) and no instant
+        death keeps the potion: the ladder's escape answers in its place, the absorbed *Destruction*
+        -- still a survival answer ahead of the walk and its detection.  With ``withheld`` off the
+        replay drinks the heal as live did."""
+        _turn, _cell, reason, key, _kind = self.at(self.fixed, LOW_HP)
+        self.assertEqual(reason, "emergency:destruction:deep-teleport:absorbed-power")
+        self.assertNotIn(key, DIRECTION_KEYS.values())
+        with self.live_walk(), mock.patch.object(healing_reserve, "withheld", lambda *args: False):
+            _turn, _cell, reverted, _key, _kind = self.at(self.replay(until=LOW_HP), LOW_HP)
+        self.assertEqual(reverted, "item:heal")
 
     def test_revert_steps_onto_the_trap(self):
         _turn, cell, reason, key, kind = self.at(self.reverted, DEATH)
