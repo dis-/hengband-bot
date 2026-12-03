@@ -27728,5 +27728,16 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "evidence": "coordinator 2026-12-04 (n1-a life-546 02:23): when the landing's depth abilities (and the equipment verdict refusing the same landing, and waivable top-ups) are the only unmet leaves, the one owner policy._activate_safe_recall_fallback switches the target to the deepest landing the worn kit is admitted to and the forced visit departure (force_visit_departure, cause admitted-landing, top-ups waived) leaves for it; no command of its own. Asked before the no-safe-destination mining and the stop, and as the admitted-landing rescue.",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "town_pack_budget.py:_mining_detection_reserve_use": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "pure helper of mining_kit_reserve_use (n1-a life-546 2026-12-04 02:23): the reserve slots the open digging set's Treasure Detection may fill once its digger is carried, bought from a store when the Home holds none and no mandatory purchase needs the room; an int, no command, no offer.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
   }
 }

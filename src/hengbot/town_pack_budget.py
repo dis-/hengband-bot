@@ -332,16 +332,8 @@ def mining_kit_reserve_use(policy, snapshot, item) -> int:
     set's ドワーフのつるはし (20 lb) came out of the Home into the reserve with Cure Critical Wounds at
     0 of 10 and the Temple's two on the shelf.
     """
-    if (policy is not None and getattr(item, "is_treasure_detection_scroll", False)
-            and policy._fundraising_mode in DIGGING_MINING_MODES
-            and policy._count_treasure_detection_scrolls(snapshot)
-            < policy._mining_detection_scroll_target(snapshot)):
-        # The set's other piece (gather_fundraising ``missing_detection``): the kit is the run's
-        # whole need, so its detection may fill the slot the digger left as well.  n1-a life-546
-        # 2026-12-04 02:23: the digger came out of the Home into the reserve (row 158, 20 of 23
-        # used), the Alchemist's Treasure Detection could not follow, the set ended on
-        # fundraise:fallback-exhausted-plan and the visit stopped.
-        return MINING_KIT_RESERVE_USE + int(policy._has_digging_tool(snapshot))
+    if policy is not None and getattr(item, "is_treasure_detection_scroll", False):
+        return _mining_detection_reserve_use(policy, snapshot, item)
     if (policy is None or not getattr(item, "is_digging_tool", False)
             or policy._fundraising_mode not in DIGGING_MINING_MODES
             or policy._has_digging_tool(snapshot)
@@ -349,6 +341,27 @@ def mining_kit_reserve_use(policy, snapshot, item) -> int:
             or not take_leaves_purchase_room(policy, snapshot, item, 1)):
         return 0
     return MINING_KIT_RESERVE_USE
+
+
+def _mining_detection_reserve_use(policy, snapshot, item) -> int:
+    """The reserve slots the open digging set's Treasure Detection ``item`` may fill: the set's
+    other piece (town_terminal gather_fundraising ``missing_detection``) once its digger is
+    carried, bought from a store when the Home holds none, with no mandatory purchase still
+    needing the room (``take_leaves_purchase_room``, the digger's narrowing of coordinator
+    2026-12-03 (a)): the slot the digger took and its own (two).  A Home take of the scroll keeps
+    the four slots of the atomic withdrawal (the Home's take waits for a deposit,
+    tests/test_town_pack_budget.py).  n1-a life-546 2026-12-04 02:23: the digger came out of the
+    Home into the reserve (row 158, 20 of 23 used), the Alchemist's Treasure Detection could not
+    follow, the set ended on fundraise:fallback-exhausted-plan and the visit stopped."""
+    if (policy._fundraising_mode not in DIGGING_MINING_MODES
+            or policy._count_treasure_detection_scrolls(snapshot)
+            >= policy._mining_detection_scroll_target(snapshot)
+            or not policy._has_digging_tool(snapshot)
+            or any(getattr(home, "is_treasure_detection_scroll", False)
+                   for home in getattr(policy, "_home_knowledge_items", ()) or ())
+            or not take_leaves_purchase_room(policy, snapshot, item, 1)):
+        return 0
+    return MINING_KIT_RESERVE_USE + 1
 
 
 def supply_floor_reserve_use(policy, snapshot, item) -> int:

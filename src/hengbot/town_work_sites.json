@@ -9150,13 +9150,6 @@
     ],
     "delegation": "selected child; no independent success"
   },
-  "policy.py:HengbotPolicy._has_digging_tool": {
-    "classification": "data",
-    "rows": [
-      "data/no-independent-credit"
-    ],
-    "delegation": "selected child; no independent success"
-  },
   "policy.py:HengbotPolicy._healing_potion_effective_hp": {
     "classification": "data",
     "rows": [
@@ -21108,6 +21101,13 @@
     "delegation": "selected child; no independent success"
   },
   "town_maps.py:TownMap.store_position": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "town_pack_budget.py:_mining_detection_reserve_use": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
