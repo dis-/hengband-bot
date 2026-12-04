@@ -11201,6 +11201,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "policy_equipment.py:EquipmentMixin._failed_item_depth_salvage": {
+    "classification": "data",
+    "rows": [
+      "equipment-optimization"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "policy_equipment.py:EquipmentMixin._find_weapon_sale": {
     "classification": "data",
     "rows": [
@@ -21100,6 +21107,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "town_pack_budget.py:_mining_detection_reserve_use": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "town_pack_budget.py:explicit_pickup_cells_now": {
     "classification": "data",
     "rows": [
@@ -21406,6 +21420,13 @@
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "town_terminal.py:admitted_landing_key": {
+    "classification": "producer",
+    "rows": [
+      "departure"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "town_terminal.py:commit_refusal": {
     "classification": "data",
     "rows": [
@@ -21567,6 +21588,13 @@
       "data/no-independent-credit"
     ],
     "delegation": "no independent success"
+  },
+  "town_terminal.py:survival_room_swap_key": {
+    "classification": "producer",
+    "rows": [
+      "equipment-transaction"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
   "town_terminal.py:terminal_admission": {
     "classification": "data",

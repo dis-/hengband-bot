@@ -22,10 +22,16 @@ the policy reads it after that row so the equipment calibration matches live).  
 replayed through the public ``choose_key`` with the live CLI's rewrites, each step posting the
 recorded key; with the fix the replay follows the recording to row 145 and row 146 starts the feet
 and ring swap instead.  The revert patches ``_refused_hand_step`` to accept every step.
+
+The second part (coordinator 2026-12-04, ``FailedItemSalvage546Test``) reaches the recorded
+abandonment with that rule reverted: the boots swap, which does not move the failed hammer, is
+planned again (policy_equipment ``_failed_item_depth_salvage``; reverted, no session), and the
+town end with the pack 0-3 slots shorter names no stop.
 """
 import tests  # noqa: F401 -- isolate runtime files for a bare-module run
 
 import contextlib
+import copy
 import io
 import lzma
 import unittest
@@ -33,7 +39,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import mock
 
-from hengbot import equipment_transaction_planner
+from hengbot import equipment_transaction_planner, town_terminal
+from hengbot.model import STORE_ALCHEMIST
 from hengbot.policy import staged_prompt_chain_matches
 from replay_town_arrival import cli_driver
 from support.town_arrival_fixture import load
@@ -126,6 +133,141 @@ class EquipAbandon546RevertTest(unittest.TestCase):
         _recorded, _rows, plan, _hands = replay(revert=True)
         self.assertEqual([(kind, slot, item_id) for kind, slot, item_id, _name in plan],
                          [("takeoff", "main_hand", HAMMER), ("reposition", "sub_hand", HAMMER)])
+
+
+ABANDON_STEP = 149
+SHORT_SLOTS = (0, 1, 2, 3)
+
+
+def abandoned(*, salvage=True, step=None):
+    """(policy, board) of row 152, three rows after the recorded abandonment, replayed with the
+    planner's hand rule reverted (so the recorded two-step plan and its abandonment happen),
+    each step posting the recorded key.  ``salvage=False`` also reverts the failed-item salvage
+    (policy_equipment ``_failed_item_depth_salvage``)."""
+    from hengbot import policy_equipment
+    stack = contextlib.ExitStack()
+    raw = stack.enter_context(TemporaryDirectory())
+    stack.enter_context(mock.patch.object(
+        equipment_transaction_planner, "_refused_hand_step", lambda *args: None))
+    if not salvage:
+        owner = next(cls for cls in vars(policy_equipment).values()
+                     if isinstance(cls, type) and "_failed_item_depth_salvage" in vars(cls))
+        stack.enter_context(mock.patch.object(
+            owner, "_failed_item_depth_salvage", lambda *args, **kwargs: None))
+    scratch = Path(raw)
+    driver = cli_driver(scratch)
+    policy, _journal, steps = load(FIXTURE, scratch, driver=driver)
+    for index, (row, supply) in enumerate(steps):
+        board = supply()
+        if index == (ABANDON_STEP + 3 if step is None else step):
+            return stack, policy, board
+        with contextlib.redirect_stdout(io.StringIO()):
+            driver(policy, board, policy.choose_key(board))
+        post(policy, row["key"])
+        if index == DUMP_STEP:
+            Path(policy._character_dump_path).write_bytes(
+                lzma.decompress((FIXTURE / "character-dump-step91.txt.xz").read_bytes()))
+    raise AssertionError("the fixture ends before the abandonment")
+
+
+def with_short_pack(board, short):
+    """DECLARED CONSTRUCTED: ``board`` with ``short`` more carried stacks (copies of its last)."""
+    from dataclasses import replace
+    extra = [replace(board.inventory[-1], slot=chr(ord("a") + len(board.inventory) + n),
+                     name=f"constructed stack {n}") for n in range(short)]
+    return replace(board, inventory=list(board.inventory) + extra)
+
+
+class FailedItemSalvage546Test(unittest.TestCase):
+    """After the recorded abandonment (DECLARED CONSTRUCTED: reached with the planner's hand
+    rule reverted, the boards from row 150 on are the recording's), the target's boots swap,
+    which does not move the failed war hammer and gives the 50F landing's resist_conf, is planned
+    again; without the salvage the failed target leaves no plan."""
+
+    @classmethod
+    def setUpClass(cls):
+        stack, cls.policy, cls.board = abandoned()
+        with stack:
+            cls.failed = set(cls.policy._equipment_transaction_failed_items)
+            catalog = {item.id: item for item in cls.policy._equipment_catalog.items}
+            session = cls.policy._equipment_transaction_session
+            cls.plan = [(action.kind, action.target_slot,
+                         catalog[action.item_id].item.name if action.item_id in catalog else "")
+                        for action in (session.plan.actions if session is not None else ())]
+            # Property (coordinator 2026-12-04): supplies complete, no affordable purchase
+            # left, the failed transaction recorded, the pack 0-3 slots shorter: never a stop.
+            cls.ends = []
+            for short in SHORT_SLOTS:
+                policy = copy.deepcopy(cls.policy)
+                board = with_short_pack(cls.board, short)
+                with contextlib.redirect_stdout(io.StringIO()):
+                    key = town_terminal.town_end_key(policy, board)
+                cls.ends.append((short, key, policy.last_reason, policy._town_blocked_reason))
+        stack, policy, board = abandoned(salvage=False)
+        with stack:
+            cls.unsalvaged = policy._equipment_transaction_session
+
+    def test_the_hammer_is_the_failed_item(self):
+        self.assertIn(HAMMER, self.failed)
+
+    def test_the_boots_swap_is_planned_again(self):
+        self.assertTrue(any(kind == "equip" and slot == "feet" and "ドラゴン・ブーツ" in name
+                            for kind, slot, name in self.plan), self.plan)
+        self.assertFalse(any(slot in {"main_hand", "sub_hand"} for _kind, slot, _name in self.plan))
+
+    def test_without_the_salvage_nothing_is_planned(self):
+        self.assertIsNone(self.unsalvaged)
+
+    def test_no_short_pack_stops_the_town_end(self):
+        for short, key, reason, blocked in self.ends:
+            with self.subTest(short=short):
+                self.assertIsNone(blocked, (key, reason))
+                self.assertFalse(str(reason).startswith("town:blocked"), (key, reason))
+
+
+EXHAUSTED_STEP = 163
+
+
+class MiningKitDetection546Test(unittest.TestCase):
+    """DECLARED CONSTRUCTED: the recorded path to row 163 (the planner's hand rule and the
+    salvage reverted, so the boards are the recording's): the town end's mining set has its
+    digger (row 158 took it out of the Home, 20 of 23 slots used) and no Treasure Detection.
+    The kit's detection may use the reserve as the digger does (town_pack_budget
+    ``mining_kit_reserve_use``): the errand plan visits the Alchemist instead of ending the set on
+    fundraise:fallback-exhausted-plan (the recorded row 163, then the stop of row 167)."""
+
+    @classmethod
+    def setUpClass(cls):
+        stack, policy, board = abandoned(salvage=False, step=EXHAUSTED_STEP)
+        with stack:
+            cls.recorded = load_rows()[EXHAUSTED_STEP]
+            cls.material = town_terminal.gather_fundraising(policy, board)
+            cls.inventory = len(board.inventory)
+            with contextlib.redirect_stdout(io.StringIO()):
+                policy.choose_key(board)
+            cls.reason = policy.last_reason
+            plan = policy._town_errand_plan
+            cls.stops = list(getattr(plan, "stops", ()) or ())
+
+    def test_the_recording_ends_the_set(self):
+        self.assertEqual(self.recorded["reason"],
+                         "town:entrance-step-off:fundraise:fallback-exhausted-plan")
+
+    def test_the_kit_lacks_only_detection_with_the_digger_carried(self):
+        self.assertEqual(self.inventory, 20)
+        self.assertFalse(self.material.missing_digger)
+        self.assertTrue(self.material.missing_detection)
+
+    def test_the_alchemist_is_visited(self):
+        self.assertIn(STORE_ALCHEMIST, self.stops)
+        self.assertNotIn("fallback-exhausted", self.reason)
+
+
+def load_rows():
+    with TemporaryDirectory() as raw:
+        scratch = Path(raw)
+        _policy, _journal, steps = load(FIXTURE, scratch, driver=cli_driver(scratch))
+        return [row for row, _supply in steps]
 
 
 if __name__ == "__main__":

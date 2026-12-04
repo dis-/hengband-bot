@@ -41,6 +41,10 @@ The rescues are the owner rules' remedies, each an existing owner's own key:
                      closed (an unstarted one dropped, a started one abandoned to its
                      restoration) and a carried depth piece worn back
                      (``equipment_capacity.close_for_departure``, ``abort_rewear_key``);
+``depth-ability-swap`` wear the carried or Home piece of a missing depth ability of the landing
+                     (town_terminal ``survival_room_swap_key``);
+``admitted-landing`` depart to the deepest landing the worn kit is admitted to (town_terminal
+                     ``admitted_landing_key``, the one owner policy ``_activate_safe_recall_fallback``);
 ``rest``             rest off HP, mana and a temporary status.
 
 Each action starts at most ``ATTEMPTS_PER_VISIT`` times per leaf in a visit
@@ -118,13 +122,17 @@ RESCUES: dict[str, Rescue] = {
     # (n1-c life-205 06:49, the Home catalogue check left in flight) gets no
     # re-sent check as a rescue; it keeps its named stop until stage 3 rebuilds
     # the owners' flow.
-    "equipment_departure_ready": Rescue((), "the equipment transaction owns it; its exhaustion is a named stop"),
+    # Coordinator 2026-12-04 (weekly review 1203): both stopped in the week (n1-a life-546
+    # 2026-12-04 02:23, town:blocked:survival:depth_abilities with the worn kit short of resist_conf
+    # and the ドラゴン・ブーツ {r乱} at Home): the swap that wears the owned piece, then the
+    # deepest landing the worn kit is admitted to.
+    "equipment_departure_ready": Rescue(("equipment-transfer", "depth-ability-swap", "admitted-landing")),
     "combat_weapon_ready": Rescue((), "the equipment transaction owns it; its exhaustion is a named stop"),
     "teleport_items_safe": Rescue((), "the equipment transaction owns it; its exhaustion is a named stop"),
     "home_catalog_ready": Rescue((), "the Home scan owns it; an unroutable Home defers it"),
     "identification_need_clear": Rescue((), "the identification owner answers before the town end"),
     "departure_identification_need_clear": Rescue((), "the identification owner answers before the town end"),
-    "depth_abilities": Rescue((), "the no-safe-destination fundraising answers it (owner 2026-10-19)"),
+    "depth_abilities": Rescue(("depth-ability-swap", "admitted-landing")),
     "equipment_observed": Rescue((), "a board defect: the equipment channel was not observed"),
     "store_transfer_clear": Rescue((), "an in-flight store transfer settles on its own board"),
     # n1-a life-546 2026-12-02 10:47 and n1-b life-411 2026-11-21 01:09
@@ -372,6 +380,22 @@ def _equipment_transfer(policy: Any, board: Any, leaf: str) -> str | None:
     return equipment_capacity.abort_rewear_key(policy, board)
 
 
+def _depth_ability_swap(policy: Any, board: Any, leaf: str) -> str | None:
+    """The swap that wears a carried or Home piece giving the landing's missing depth ability
+    (town_terminal ``survival_room_swap_key``)."""
+    from hengbot import town_terminal
+    return town_terminal.survival_room_swap_key(policy, board)
+
+
+def _admitted_landing(policy: Any, board: Any, leaf: str) -> str | None:
+    """The deepest landing the worn kit is admitted to, when the landing's depth abilities are
+    the visit's only unmet leaves (town_terminal ``admitted_landing_key``)."""
+    from hengbot import town_terminal
+    material = town_terminal.gather_town_end(policy, board)
+    return town_terminal.admitted_landing_key(
+        policy, board, material, town_terminal.verdict_town_end(material))
+
+
 def _rest(policy: Any, board: Any, leaf: str) -> str | None:
     from hengbot.policy_constants import REST_MACRO
     player = board.player
@@ -393,6 +417,8 @@ ACTIONS: dict[str, Callable[[Any, Any, str], str | None]] = {
     "overweight-give-way": _overweight_give_way,
     "home-settle": _home_settle,
     "equipment-transfer": _equipment_transfer,
+    "depth-ability-swap": _depth_ability_swap,
+    "admitted-landing": _admitted_landing,
     "rest": _rest,
 }
 

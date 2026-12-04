@@ -2693,6 +2693,73 @@ def _quest_reward_first_key(policy: Any, board: Any) -> str | None:
     return None
 
 
+def survival_room_swap_key(policy: Any, board: Any) -> str | None:
+    """The visit's swap that wears a carried or Home piece giving a missing depth ability of
+    the landing (policy ``_equipment_survival_room``), or None.  It answers before the
+    no-safe-destination mining and before any stop (n1-a life-546 2026-12-02 00:55 and 01:55,
+    town:blocked:survival:depth_abilities with the 反射のドラゴン・シールド {r毒} and the
+    尊厳の宝冠 {r毒} at Home; 2026-12-04 02:23, the mining set opened at row 155 while the
+    ドラゴン・ブーツ {r乱} at Home closed the gap)."""
+    if not policy._equipment_survival_room(board):
+        return None
+    policy._prepare_equipment_optimization(board)
+    if policy._equipment_transaction_session is None:
+        return None
+    if board.store is not None and board.store.store_type == STORE_HOME:
+        return policy._town_producer_entry(
+            "_equipment_transaction_home_key",
+            lambda: policy._equipment_transaction_home_key(board),
+            family="equipment-txn")
+    if board.store is not None:
+        # The swap's walk starts outside: leave this store page first.
+        policy.last_reason = "equipment-transaction:depth-ability-leave-store"
+        return LEAVE_STORE_KEY
+    return policy._town_producer_entry(
+        "_equipment_transaction_town_key#2",
+        lambda: policy._equipment_transaction_town_key(board), board=board)
+
+
+ADMITTED_LANDING_CAUSE = "admitted-landing"
+ADMITTED_LANDING_CONDITIONS = frozenset({"depth_abilities", "equipment_departure_ready"})
+
+
+def admitted_landing_key(policy: Any, board: Any, material: TownEndMaterial, end) -> str | None:
+    """Depart to the deepest landing the worn kit is admitted to, instead of a stop or the
+    no-safe-destination mining, when the visit's only unmet leaves are the landing's depth
+    abilities (and the equipment verdict that refuses the same landing), or None.
+
+    The landing is the one owner's (policy ``_activate_safe_recall_fallback``: the deepest
+    entered landing below the refused one that the kit meets, owner 2026-11-10
+    「収まる中で一番深い所へ」); the forced visit departure then leaves for it.  A carried or Home piece that gives the missing ability
+    is worn first (``survival_room_swap_key``, a running swap answers), and the finale's hold keeps its own answer
+    (finale_hold: no fallback below Angband's 96F+ recall depth).  n1-a life-546 2026-12-04
+    02:23 (build bot-9279c5c02): supplies complete and 1437125 gold, the worn kit without
+    resist_conf at the 50F landing, the town end opened a 1F mining set (row 155: the digger out
+    of the Home took the pack's last free slot) and then stopped on
+    town:blocked:survival:depth_abilities."""
+    from hengbot import finale_hold
+
+    if end.kind in FORCED_KINDS or policy._visit_departure_committed:
+        return None
+    # A top-up the town end may leave without (``waivable``, the pack's free slots among
+    # them) does not keep the worn kit from its landing.
+    allowed = ADMITTED_LANDING_CONDITIONS | set(material.waivable)
+    if ("depth_abilities" not in material.survival_unmet
+            or not set(end.conditions) <= allowed
+            or not set(material.survival_unmet) <= ADMITTED_LANDING_CONDITIONS):
+        return None
+    if policy._equipment_transaction_session is not None:
+        return None
+    if finale_hold.applies(policy, board):
+        return None
+    depth = policy._dungeon_entry_depth(board, policy._target_dungeon_id, via_recall=True)
+    if policy._activate_safe_recall_fallback(board, depth) is None:
+        return None
+    # The forced visit departure reads the switched landing (its recall or walk-in), the
+    # top-ups waived as the town end waives them.
+    return policy.force_visit_departure(board, ADMITTED_LANDING_CAUSE, waive_top_ups=True)
+
+
 def town_end_key(policy: Any, board: Any) -> str:
     """End a town visit that no owner can continue (the only town fallback).
 
@@ -2778,6 +2845,15 @@ def town_end_key(policy: Any, board: Any) -> str:
         key = _quest_reward_first_key(policy, board)
         if key is not None:
             return key
+    if _ability_gap_answered_by_fundraising(material, end):
+        # The no-safe-destination set answers only when no owned piece closes the gap and no
+        # landing admits the worn kit.
+        swap = survival_room_swap_key(policy, board)
+        if swap is not None:
+            return swap
+        landing = admitted_landing_key(policy, board, material, end)
+        if landing is not None:
+            return landing
     if (end.kind in FORCED_KINDS or policy._visit_departure_committed
             or _ability_gap_answered_by_fundraising(material, end)):
         # The forced visit departure departs or starts the mining cycle by
@@ -2855,29 +2931,13 @@ def town_end_key(policy: Any, board: Any) -> str:
         rewear = equipment_capacity.abort_rewear_key(policy, board)
         if rewear is not None:
             return rewear
-    if (end.kind not in FORCED_KINDS and "depth_abilities" in end.conditions
-            and policy._equipment_survival_room(board)):
-        # A carried or Home piece gives the missing depth ability (policy
-        # ``_equipment_survival_room``): the visit's swap fetches and wears it before any stop
-        # (n1-a life-546 2026-12-02 00:55 and 01:55, town:blocked:survival:depth_abilities with
-        # the 反射のドラゴン・シールド {r毒} and the 尊厳の宝冠 {r毒} at Home).
-        policy._prepare_equipment_optimization(board)
-        if policy._equipment_transaction_session is not None:
-            if board.store is not None and board.store.store_type == STORE_HOME:
-                swap = policy._town_producer_entry(
-                    "_equipment_transaction_home_key",
-                    lambda: policy._equipment_transaction_home_key(board),
-                    family="equipment-txn")
-            elif board.store is not None:
-                # The swap's walk starts outside: leave this store page first.
-                policy.last_reason = "equipment-transaction:depth-ability-leave-store"
-                swap = LEAVE_STORE_KEY
-            else:
-                swap = policy._town_producer_entry(
-                    "_equipment_transaction_town_key#2",
-                    lambda: policy._equipment_transaction_town_key(board), board=board)
-            if swap is not None:
-                return swap
+    if end.kind not in FORCED_KINDS and "depth_abilities" in end.conditions:
+        swap = survival_room_swap_key(policy, board)
+        if swap is not None:
+            return swap
+    landing = admitted_landing_key(policy, board, material, end)
+    if landing is not None:
+        return landing
     policy._town_blocked_reason = (
         town_end_stop_reason(material, end) if end.kind not in FORCED_KINDS
         else "departure-unsatisfiable")

@@ -2208,10 +2208,13 @@ class EquipmentMixin:
             )
             for item in catalog
         ):
+            salvage = self._failed_item_depth_salvage(
+                snapshot, candidates, preparation, loadout)
             preparation = replace(
                 preparation,
-                transaction=None,
-                blockers=("equipment-transaction-failed",),
+                transaction=salvage,
+                blockers=(salvage.blockers if salvage is not None
+                          else ("equipment-transaction-failed",)),
             )
         elif (
             self._equipment_home_deposit_unavailable(
@@ -2235,6 +2238,66 @@ class EquipmentMixin:
                 blockers=("equipment-transaction-failed",),
             )
         return preparation
+
+    def _failed_item_depth_salvage(
+        self, snapshot: Snapshot, candidates: EquipmentSearchCandidates,
+        preparation: WarriorOptimizationPreparation, loadout,
+    ) -> EquipmentTransactionPlan | None:
+        """The selected target's slot changes that restore a depth ability of the departure and
+        do not move a piece of this visit's failed transaction, as their own plan, or None.
+
+        A target holding a failed piece is not planned again (``equipment-transaction-failed``),
+        and the visit departs on the worn kit only when that kit has no depth gap (deep_climb
+        ``departure_gaps``).  n1-a life-546 2026-12-04 02:23 (build bot-9279c5c02): the target's
+        hand swap failed (sub-hand-requires-main-hand), the war hammer was marked failed, and the
+        same target's ドラゴン・ブーツ {r乱} was never worn; the worn kit lacked resist_conf at
+        50F and the town end stopped on town:blocked:survival:depth_abilities.  The slots that
+        hold or receive a failed piece keep the worn piece (both hands as one, the two-hand rule
+        of the planner); the rest of the target is planned when it adds a missing flag."""
+        current = preparation.current
+        if not isinstance(loadout, Loadout) or not isinstance(current, Loadout):
+            return None
+        try:
+            depth = self._equipment_departure_destination_depth(snapshot)
+            gaps = deep_climb.departure_gaps(self, snapshot, depth)
+        except (AttributeError, TypeError, ValueError):
+            return None
+        gap_flags = frozenset(
+            flag for flag in (ability_sources.ability_flag(name) for name in gaps)
+            if flag is not None)
+        if not gap_flags:
+            return None
+        failed = frozenset(
+            item.id for item in candidates.catalog
+            if self._equipment_memory_contains(self._equipment_transaction_failed_items, item))
+        worn = dict(current.slots)
+        target = dict(loadout.slots)
+        held = {slot for slot in set(worn) | set(target)
+                if (worn.get(slot) is not None and worn[slot].id in failed)
+                or (target.get(slot) is not None and target[slot].id in failed)}
+        if held & {"main_hand", "sub_hand"}:
+            held |= {"main_hand", "sub_hand"}
+        slots = {slot: item for slot, item in target.items() if slot not in held}
+        slots.update({slot: item for slot, item in worn.items() if slot in held})
+        placed = [item.id for item in slots.values()]
+        if len(placed) != len(set(placed)):
+            return None
+        reduced = Loadout(tuple(sorted(slots.items())), current.hand_mode)
+        if not (gap_flags & (reduced.flags - current.flags)):
+            return None
+        transaction = plan_equipment_transactions(
+            candidates.catalog, current, reduced,
+            current_pack_items=len(snapshot.inventory),
+            home_scan_complete=self._equipment_catalog.home_scan_complete,
+            preserve_pack_item_ids=candidates.preserve,
+            home_deposit_available=not self._home_is_full(snapshot),
+            retain_item_identities=self._transaction_retain_identities(
+                snapshot, current, reduced),
+            curse_pinned_item_ids=candidates.curse_pinned,
+        )
+        if not transaction.actions:
+            return None
+        return transaction
 
     def _publish_equipment_search(
         self, snapshot: Snapshot, candidates: EquipmentSearchCandidates, signature: tuple,
