@@ -84,8 +84,7 @@ FOOD_PER_ITEM = 5000  # a ration's pval; a device charge's set_food(+5000)
 FOOD_SAFETY_FACTOR = 2  # owner: 「2倍＋いつもの出発分」
 FUNDRAISE_RUN_LIMIT = 6
 CURE_ATTEMPTS_WITHOUT_EFFECT = 2
-# lib/edit/TerrainDefinitions.jsonc id 97 MOUNTAIN: WALL + CAN_FLY, no MOVE (Zul's ground).
-MOUNTAIN_TERRAIN_ID = 97
+MOUNTAIN_TERRAIN_ID = wilderness_exit.MOUNTAIN_TERRAIN_ID  # Zul's ground
 TOWER_UNREACHABLE = "chaos-tower-unreachable"
 WALK_OUT = "walk-out"  # in Zul without the trip: the walk to the nearest inn town
 
@@ -217,7 +216,7 @@ def cure_price(policy) -> int:
 
 
 def has_levitation(snapshot) -> bool:
-    return ability_sources.has_ability(snapshot.player, "levitation")
+    return wilderness_exit.levitates(snapshot)
 
 
 def is_levitation_item(item) -> bool:
@@ -1041,13 +1040,8 @@ def _edge_heading_key(policy, snapshot, record, height: int, width: int) -> str 
     usable = []
     for _distance, (dy, dx) in headings:
         cell = Position(here.y + dy, here.x + dx)
-        grid = snapshot.grid_at(cell)
-        if grid is not None and grid.known and not (
-                grid.passable or (levitation and grid.terrain_id == MOUNTAIN_TERRAIN_ID)):
-            continue  # a known wall or water: not this way
-        if grid is not None and grid.has_monster:
-            continue
-        usable.append(cell)
+        if wilderness_exit.edge_step_open(snapshot, snapshot.grid_at(cell), levitation):
+            usable.append(cell)
     attempt = tries.get(here, 0)
     if attempt >= len(usable):
         return None
