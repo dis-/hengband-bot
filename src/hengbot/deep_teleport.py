@@ -555,7 +555,8 @@ def _tour_step(policy, snapshot, target, cells) -> tuple:
 
 def stuck_key(policy, snapshot, *, recall: bool = True) -> str | None:
     """In place of a movement teleport ``movement_refused`` refuses (the module docstring): the
-    walk to a goal, else Stone to Mud toward one, else Recall (not with ``recall`` False: the
+    walk to a goal, else the walk off a T1's zone the player stands in (deep_t1_verdict
+    ``zone_exit_step``), else Stone to Mud toward a goal, else Recall (not with ``recall`` False: the
     99F/100F battle's floors, angband_finale_battle ``keeps_scrolls``); None on a goal (the
     floor's own ladder goes on) or with no means left."""
     from hengbot import deep_t1_verdict, retreat_enclosure  # import cycle
@@ -618,6 +619,15 @@ def stuck_key(policy, snapshot, *, recall: bool = True) -> str | None:
         if walk is not None:
             policy.last_reason = STUCK_WALK_REASON
             return policy._step_toward(snapshot, walk)
+    # Inside the zone every walk above is kept off its cells: first the walk off it (one answer,
+    # deep_t1_verdict ``zone_exit_step``), then the goals again from outside, Stone to Mud and
+    # Recall only where no way off is known (2026-12-05, n1-c life-231: half the
+    # ``stuck:deep-recall`` reads stood on such a cell).
+    exit_step = deep_t1_verdict.zone_exit_step(policy, snapshot)
+    if exit_step is not None:
+        policy.last_reason = STUCK_WALK_REASON
+        return policy._step_toward(snapshot, exit_step)
+    if goals:
         melt = retreat_enclosure.melt_toward_key(
             policy, snapshot, frozenset(), goals, STUCK_MELT_REASON, power_first=True)
         if melt is not None:

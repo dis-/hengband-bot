@@ -55,6 +55,7 @@ itself.  No depth, level or HP gate.
 """
 from __future__ import annotations
 
+from collections import deque
 from dataclasses import dataclass
 
 from hengbot import angband_finale, deep_teleport, destruction_use, search_ban, t1_spell_range, threat_tiers
@@ -457,21 +458,51 @@ def _down_stairs_key(policy, snapshot) -> str | None:
     return DOWN_STAIRS_KEY
 
 
-def _recall_wait_key(policy, snapshot) -> str | None:
-    """The Recall's countdown under ``LEAVE``: off a cell whose danger reaches the HP, the step to
-    the nearest one whose does not; else one turn in place (no explore, no fetch)."""
-    hp = snapshot.player.hp
-    found = t1_spell_range.threats(policy, snapshot)
+def zone_exit_step(policy, snapshot):
+    """The first step of the shortest walk off the zone, when the player stands on a cell whose
+    danger reaches the HP (t1_spell_range ``danger_at``), else None.  The one answer to "I stand
+    inside the zone: which way out" (the Recall's countdown below, and deep_teleport ``stuck_key``
+    before its Stone to Mud and Recall), where the verdict applies (``in_scope``: not the
+    99F/100F battle's floors).
+
+    The walk may cross the zone's own cells (every one of them is kept off by the walk veto,
+    t1_spell_range ``refresh_zone``, so from inside the zone no walk had a step: the goal walks,
+    the countdown's walk and the leave's tour all answered nothing) but no other vetoed cell; its
+    goal is the nearest known passable cell outside the zone.  Until 2026-12-05 the walk kept off
+    the zone too, so a player whose every neighbour was in it stood still: n1-c life-231 (Angband
+    87-90F, 2026-12-04 22:55 - 2026-12-05 01:32, build 9ca3dec0d / 13fcd21a2) read 19 of its 38
+    ``stuck:deep-recall`` on such a cell (the danger 734-1632 against HP 725-940, the T1 15-17
+    cells off out of its line of fire, every neighbour in the zone), and the countdown then waited
+    on that cell 15-35 player turns."""
+    if not in_scope(policy, snapshot):
+        return None
     here = snapshot.player.position
-    if t1_spell_range.danger_at(policy, snapshot, here, found) >= hp:
-        zone = t1_spell_range.zone(policy, snapshot)
-        step = policy._nearest_goal_step(
-            snapshot, lambda grid: grid.passable and grid.position not in zone
-            and grid.position != here
-            and t1_spell_range.danger_at(policy, snapshot, grid.position, found) < hp)
-        if step is not None:
-            policy.last_reason = WAIT_WALK_REASON
-            return policy._step_toward(snapshot, step)
+    found = t1_spell_range.threats(policy, snapshot)
+    if not found or t1_spell_range.danger_at(policy, snapshot, here, found) < snapshot.player.hp:
+        return None
+    zone = t1_spell_range.zone(policy, snapshot)
+    veto = policy._walk_veto(snapshot) - zone
+    seen = {here}
+    queue = deque([(here, None)])
+    while queue:
+        position, first = queue.popleft()
+        if position != here and position not in zone:
+            return first
+        for neighbour in policy._walkable_neighbors(snapshot, position):
+            if neighbour in seen or neighbour in veto:
+                continue
+            seen.add(neighbour)
+            queue.append((neighbour, neighbour if first is None else first))
+    return None
+
+
+def _recall_wait_key(policy, snapshot) -> str | None:
+    """The Recall's countdown under ``LEAVE``: off a cell whose danger reaches the HP, the step
+    off the zone (``zone_exit_step``); else one turn in place (no explore, no fetch)."""
+    step = zone_exit_step(policy, snapshot)
+    if step is not None:
+        policy.last_reason = WAIT_WALK_REASON
+        return policy._step_toward(snapshot, step)
     policy.last_reason = WAIT_REASON
     return search_ban.wait_key(snapshot)
 
