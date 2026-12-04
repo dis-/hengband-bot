@@ -31,6 +31,14 @@ re-picking its frontier on each cell) and n1-a life-546 90F (test_n1a_546_90f_ch
 2026-12-04: the walk and the detected choke of a T3 pack, no T1 known; the facts are the empty set
 there, so only the floor or an HP drop ends a stretch).
 
+The 99F/100F battle's floors (2026-12-04, n1-b life-427 99F 18:08, loop-detected: the stand walk
+and the close-in, two ``angband-finale:*`` rungs, between (10,25) and (9,24)): n1-b life-427 99F
+(test_n1b_427_finale_oscillation_1204_recorded, the whole floor) and n1-b life-416 100F
+(test_finale_approach_no_reversal_1124_recorded, the whole floor).  The detector reads no
+reason, so any pair of the battle's movement rungs (stand walk, approach, close-in, sweep walk,
+outflank, out of line, stalemate walk) that sends the player A->B and B->A on an unchanged
+board is caught, not only the pair of that stop.
+
 Position feedback (2026-12-04, ``_Recorder``): where the policy steps elsewhere than live, the next
 board is the replay's latest board that stood the player on the cell it stepped to, so its own
 walk is followed as far as the recording has seen those cells.  The detector reads no reason: a
@@ -56,10 +64,12 @@ from tests import test_deep_t1_rungs2_1201_recorded as rungs2
 from tests import test_deep_t1_rungs3_1201_recorded as rungs3
 from tests import test_deep_t1_rungs_1201_recorded as rungs1
 from tests import test_deep_teleport_1114_recorded as teleport_1114
+from tests import test_finale_approach_no_reversal_1124_recorded as finale_416_100f
 from tests import test_n1a_546_76f_cycle_1201_recorded as cycle_546_76f
 from tests import test_n1a_546_90f_choke_1204_recorded as choke_546_90f
 from tests import test_n1b_423_echizen_death_1129_recorded as death_423
 from tests import test_n1b_424_90f_loop_1201_recorded as loop_424_90f
+from tests import test_n1b_427_finale_oscillation_1204_recorded as finale_427
 from tests import test_n1c_224_loot_danger_1128_recorded as death_224
 from tests import test_n1c_226_death_1130_recorded as death_226
 
@@ -254,12 +264,19 @@ class DeepNoAlternationPropertyTest(unittest.TestCase):
             helper(cycle_546_76f.N1a54676fCycle1201RecordedTest, "test_the_record").replay()
             helper(walk_flip.N1c228LeaveWalkFlip1202RecordedTest, "test_the_record").replay()
             helper(choke_546_90f.N1a54690fChoke1204RecordedTest, "test_the_record").replay()
+            # The 99F/100F battle's floors (finale_416.drive: the policy's own choose_key).
+            finale_427.replay()
+            finale_416_100f.replay()
         self.assertGreater(recorder.followed, 0)
         return recorder.rows
 
     def test_no_walk_back_and_forth_under_the_same_facts(self):
         rows = self.run_replays()
-        self.assertGreaterEqual(len(rows), 15)
+        self.assertGreaterEqual(len(rows), 17)
+        # The battle's floors were replayed: their movement rungs are in the rows.
+        finale = {row[4] for decided in rows.values() for row in decided
+                  if (row[4] or "").startswith("angband-finale:") and row[1] is not None}
+        self.assertTrue({"angband-finale:stand-walk", "angband-finale:approach"} <= finale, finale)
         self.assertGreaterEqual(sum(len(decided) for decided in rows.values()), 1000)
         found = [stretch for decided in rows.values() for stretch in alternations(decided)]
         self.assertEqual(found, [])
@@ -295,6 +312,22 @@ class DeepNoAlternationPropertyTest(unittest.TestCase):
         changed = ((1, 81, 0), frozenset({(1, 3)}))
         rows[2] = (a, b, changed, 600, "x", 3)
         self.assertEqual(alternations(rows), [])
+
+    def test_the_detector_finds_the_finale_rungs_back_and_forth(self):
+        """n1-b life-427 (Angband 99F, 2026-12-04 18:08): the close-in ('7', reason
+        angband-finale:approach) from the stand (10,25) to (9,24) and the stand walk ('3') back,
+        Oberon at (10,14) the whole time.  Any two battle rungs on those steps are caught: the
+        detector reads the cells and the facts, not the reasons."""
+        facts = ((1, 99, 0), frozenset())
+        stand, off = Position(10, 25), Position(9, 24)
+        for out, back in (("angband-finale:approach", "angband-finale:stand-walk"),
+                          ("angband-finale:sweep-walk", "angband-finale:outflank-walk"),
+                          ("angband-finale:stand-walk", "angband-finale:stand-walk")):
+            rows = [(stand, off, facts, 988, out, 13074508), (off, stand, facts, 988, back, 13074510),
+                    (stand, off, facts, 988, out, 13074513), (off, stand, facts, 988, back, 13074516)]
+            found = alternations(rows)
+            self.assertEqual([(cell, aim) for cell, aim, *_rest in found], [(stand, off)])
+            self.assertEqual(set(found[0][4]), {out, back})
 
     def test_the_detector_finds_a_longer_cycle(self):
         facts = ((1, 76, 0), frozenset({(25, 789)}))

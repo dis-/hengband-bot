@@ -171,13 +171,29 @@ def melts(policy, grid) -> bool:
     return grid.tunnel and not grid.permanent
 
 
-def opens(policy, snapshot: Snapshot, origin: Position, wall: Position) -> bool:
+def opens(policy, snapshot: Snapshot, origin: Position, wall: Position, *,
+          unshown: bool = False) -> bool:
     """Stone to Mud from ``origin`` turns ``wall`` to floor (the module docstring): a known
     grid that melts, the player's projection toward it stops on it (line_of_fire
     ``player_path``, projection-path-calculator.cpp project_stop: a tree before it stops it, policy
-    ``_stops_player_projection``), and no use on this floor visit left it as it was."""
+    ``_stops_player_projection``), and no use on this floor visit left it as it was.
+
+    ``unshown``: a grid the board does not show is aimed at too -- the beam runs the straight
+    line to the first grid without PROJECTION whatever the board knows of it, so an unshown
+    wall is melted (or, floor after all, the next wall beyond it), and a permanent one is left
+    as it was (the asker's own record of an unchanged board answers that).  For an asker whose
+    plan counts the unshown grids of a line as walls to melt (angband_finale_battle's stand,
+    ``_walls_between``)."""
     grid = _known(snapshot, wall)
-    if grid is None or grid.passable or not melts(policy, grid) or origin == wall:
+    if origin == wall:
+        return False
+    if grid is None:
+        if (not unshown or not _on_board(snapshot, wall)
+                or (wall.y, wall.x) in _memory(policy, snapshot).unchanged):
+            return False
+        path = line_of_fire.player_path(policy, snapshot, origin, wall, MONSTER_SPELL_MAX_RANGE)
+        return bool(path) and path[-1] == wall
+    if grid.passable or not melts(policy, grid):
         return False
     if (wall.y, wall.x) in _memory(policy, snapshot).unchanged:
         return False
@@ -185,14 +201,15 @@ def opens(policy, snapshot: Snapshot, origin: Position, wall: Position) -> bool:
     return bool(path) and path[-1] == wall
 
 
-def opening_direction(policy, snapshot: Snapshot, origin: Position, wall: Position) -> str | None:
-    """The direction key whose beam ``opens`` ``wall``, else None: project_hook aims one grid
-    away with PROJECT_THRU (spell-kind/spells-launcher.cpp:262-267), so the wall is on one of
-    the eight straight lines."""
+def opening_direction(policy, snapshot: Snapshot, origin: Position, wall: Position, *,
+                      unshown: bool = False) -> str | None:
+    """The direction key whose beam ``opens`` ``wall`` (``unshown`` as there), else None:
+    project_hook aims one grid away with PROJECT_THRU (spell-kind/spells-launcher.cpp:262-267),
+    so the wall is on one of the eight straight lines."""
     dy, dx = wall.y - origin.y, wall.x - origin.x
     if (dy, dx) == (0, 0) or not (dy == 0 or dx == 0 or abs(dy) == abs(dx)):
         return None
-    if not opens(policy, snapshot, origin, wall):
+    if not opens(policy, snapshot, origin, wall, unshown=unshown):
         return None
     return DIRECTION_KEYS[((dy > 0) - (dy < 0), (dx > 0) - (dx < 0))]
 
@@ -422,15 +439,15 @@ def forget_melted_wall(policy, snapshot: Snapshot) -> None:
 
 
 def melt_at_key(policy, snapshot: Snapshot, wall: Position, reason: str,
-                *, power_first: bool = False) -> str | None:
-    """One use aimed at ``wall`` on a straight line from the player when it ``opens`` the wall,
-    else None.
+                *, power_first: bool = False, unshown: bool = False) -> str | None:
+    """One use aimed at ``wall`` on a straight line from the player when it ``opens`` the wall
+    (``unshown`` as there), else None.
 
     For an asker that chose the wall itself (retreat_enclosure's way to walled-off ground)."""
     player = snapshot.player
     if player.blind or player.confused or player.recalling:
         return None
-    direction = opening_direction(policy, snapshot, player.position, wall)
+    direction = opening_direction(policy, snapshot, player.position, wall, unshown=unshown)
     return None if direction is None else _spend_melt(
         policy, snapshot, direction, wall, reason, power_first=power_first)
 
