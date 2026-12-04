@@ -497,9 +497,18 @@ def addition_departs(policy: Any, snapshot: Any, added: int) -> bool:
     return swap_departs(policy, snapshot, load, [])
 
 
-def take_departs(policy: Any, snapshot: Any, added: int) -> bool:
+def take_departs(policy: Any, snapshot: Any, added: int, *, item: Any = None,
+                 quantity: int = 1) -> bool:
     """The weight answer of a Home take (town_pack_budget ``home_take_fits``): ``addition_departs``
     with only what the relief composes on this board shed (``shed_candidates`` ``composable``).
+
+    ``item``/``quantity``: the take itself.  The full-Home relief's round-trip ware
+    (item_fate ``relief_round_trip``) is taken out only to be sold or destroyed at once, so the
+    relief's own disposal of it (``composable_quantity``) is shed first.  n1-a life-546 2026-12-01
+    (fixture n1a-546-equipment-home-terminal-1201, step 85): the relief took a 100.0 lb chest from
+    the 240/240 Home at 179.5 lb of a 221.9 lb tolerated weight and destroyed it at once (steps 89-90,
+    owner 2026-11-22: sell what has a price, destroy only what does not); counting only the pack's
+    composable shed refused the take, and the full Home was never relieved.
 
     A Home take is never worth shedding reserved supplies for: the take is left in Home instead,
     and the relief cannot shed them anyway (the reservation refuses).  n1-a life-546 2026-12-04
@@ -516,6 +525,11 @@ def take_departs(policy: Any, snapshot: Any, added: int) -> bool:
     if raw is None:
         return True
     load = policy._inventory_weight(snapshot) + added
+    if item is not None:
+        from hengbot import item_fate
+        if item_fate.relief_round_trip(policy, item):
+            load -= max(0, getattr(item, "weight", 0) or 0) * min(
+                max(1, quantity), composable_quantity(policy, snapshot, item))
     if load <= tolerated_weight(raw):
         return True
     shed = shed_candidates(policy, snapshot, [], extra=added, composable=True)

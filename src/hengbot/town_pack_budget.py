@@ -270,7 +270,8 @@ def take_weight_departs(policy, snapshot, item, quantity: int) -> bool:
     if transaction_moves(policy, item):
         return weight_departs(policy, snapshot, item, quantity)
     return overweight_departure.take_departs(
-        policy, snapshot, max(0, getattr(item, "weight", 0) or 0) * max(1, quantity))
+        policy, snapshot, max(0, getattr(item, "weight", 0) or 0) * max(1, quantity),
+        item=item, quantity=quantity)
 
 
 def round_trip_fits(snapshot, item, quantity: int) -> bool:
