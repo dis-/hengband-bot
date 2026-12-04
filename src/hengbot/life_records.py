@@ -16,7 +16,8 @@ Three files beside the decision log (the life's ``jsonlog/``):
   wall-clock seconds, floor arrivals, experience gained and kill lines; the first entry into each
   band (time, level, HP, permanent speed); the Word of Recall reads by the reason of the decision
   that read them; the town visits; the *Destruction* uses and how they ended; the process starts
-  and exits.  Its ``current`` block is the heartbeat's enrichment: HP, speeds, gold, the unmet rows
+  and exits; the Angband 50F+ exposure and its dangerous boards by speed and level
+  (``deep_exposure``, its own module).  Its ``current`` block is the heartbeat's enrichment: HP, speeds, gold, the unmet rows
   of the next floor's depth gate, the alternate dungeon and its lease, and the finale's unmet rows.
   Rewritten atomically every ``interval`` seconds of decisions (cli passes the game save's period,
   ``DUMP_INTERVAL_SECONDS``) and at exit; a new process reloads it (``restore``).
@@ -38,6 +39,7 @@ import time
 from collections import deque
 from pathlib import Path
 
+from hengbot.deep_exposure import DeepExposure
 from hengbot.game_messages import KILL_LINES, KILL_LINES_EN
 
 PATH = "_life_summary_path"   # policy attribute: life-summary.json (cli: beside the decision log)
@@ -160,6 +162,7 @@ class LifeSummary:
         self.last_exit: dict | None = None
         self.ended: dict | None = None
         self.current: dict = {}
+        self.deep = DeepExposure()
         self.ring: deque = deque(maxlen=RING_ROWS)
         # This process only.
         self.last: dict | None = None
@@ -176,7 +179,7 @@ class LifeSummary:
                 "destruction": self.destruction, "destruction_staff": self.staff,
                 "process_starts": self.process_starts,
                 "exits": self.exits, "last_exit": self.last_exit, "ended": self.ended,
-                "current": self.current}
+                "current": self.current, "deep_exposure": self.deep.as_record()}
 
     @classmethod
     def from_record(cls, stored: dict) -> "LifeSummary":
@@ -198,6 +201,7 @@ class LifeSummary:
         life.last_exit = stored.get("last_exit")
         life.ended = stored.get("ended")
         life.current = dict(stored.get("current") or {})
+        life.deep = DeepExposure.from_record(stored.get("deep_exposure"))
         return life
 
     # -- one decision -------------------------------------------------------------------------
@@ -247,6 +251,7 @@ class LifeSummary:
                      "floor": snapshot.floor_key, "in_town": snapshot.in_town,
                      "recalling": player.recalling, "reason": str(reason)[:REASON_CHARS]}
         self.ring.append(_ring_row(snapshot, key, reason, facts, now))
+        self.deep.note(snapshot, reason, facts)
 
     def _settle_destruction(self, policy, snapshot) -> None:
         """Count a *Destruction* use (destruction_use's ``Memory.pending``, set by the decision
@@ -392,6 +397,8 @@ def write_end(policy, snapshot, outcome: str, now: float) -> None:
     if path is None or life is None or life.ended is not None:
         return
     player = snapshot.player if snapshot is not None else None
+    if outcome == "death":
+        life.deep.note_death(snapshot)
     life.ended = {"outcome": outcome, "time": _iso(now),
                   "turn": getattr(snapshot, "turn", None)}
     timeline = [{name: row[name] for name in ("t", "hp", "mhp", "r", "k", "v", "s", "tier", "id")

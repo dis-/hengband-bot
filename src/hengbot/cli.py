@@ -51,7 +51,7 @@ from hengbot.wait_telemetry import WaitTelemetry
 from hengbot.home_entry_capture import HomeEntryCapture
 from hengbot import amberite_curse, anti_magic_watch, approach_answer, conquest_budget, cross_rules, deep_teleport, destruction_use, equipment_visit_journal, home_ledger, pingpong_guard, purchase_source_journal, quest_attempt_ledger, safety_watch, quest_plan_record, map_memory_record
 from hengbot import recall_wait_reach
-from hengbot import life_records
+from hengbot import deep_exposure, life_records
 from hengbot import stationary_bounds
 from hengbot import tunnel_feasibility
 from hengbot import ranged_progress
@@ -1952,6 +1952,7 @@ def _empty_decision_facts() -> dict:
         "retention_reservations": [], "deposit_keep_conflict": None,
         "carried_spare_gear": [],
         "staged_prompt_chain": None,
+        deep_exposure.FACTS: {},
     }
 
 
@@ -2134,7 +2135,7 @@ def _capture_decision_facts_unchecked(snapshot, policy) -> dict:
     fixedquest_readiness = policy.fixed_quest_readiness_state()
     retention = policy.retention_reservation_state(snapshot)
     quest_id = snapshot.floor_key[2] or int(fixedquest_readiness.get("quest_id", 0))
-    return {
+    facts = {
         "requirements": policy.procurement_requirements(snapshot),
         "abandoned_quest_carries": dict(policy._abandoned_quest_carry_requirements),
         "over_extension": _over_extension_state(policy),
@@ -2168,6 +2169,10 @@ def _capture_decision_facts_unchecked(snapshot, policy) -> dict:
         "deposit_keep_conflict": retention["deposit_keep_conflict"],
         "staged_prompt_chain": None,
     }
+    # Record only (life_records, deep_exposure): the 50F+ teleport's reading of this board, read
+    # after the tiers so the projection they made is reused.  Not written to the decision row.
+    facts[deep_exposure.FACTS] = deep_exposure.board_facts(policy, snapshot, facts["threat_tiers"])
+    return facts
 
 
 def _write_decision(
