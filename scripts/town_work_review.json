@@ -19786,13 +19786,13 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
   },
-  "deep_teleport.py:fire_p95.compute": {
+  "deep_teleport.py:fire_reading.compute": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
     ],
     "context": "Dungeon only: deep_teleport.applies holds (dungeon_level >= 50 where threat_tiers.acts_here holds: not town, store or arena, no approved quest plan).",
-    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the next action's p95 summed over the engagement's monsters with a line of fire (line_of_fire.danger), memoised per decision.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the next action's p95 summed over the engagement's monsters with a line of fire (line_of_fire.danger) and those monsters, memoised per decision.",
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"

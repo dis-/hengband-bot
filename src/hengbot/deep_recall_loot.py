@@ -64,7 +64,7 @@ def key(policy, snapshot) -> str | None:
         return None
     _busy = True
     try:
-        if deep_teleport.fire_p95(policy, snapshot) >= snapshot.player.hp:
+        if deep_teleport.instant_death_in_fire(policy, snapshot):
             return None
         return policy._recall_wait_collect_key(snapshot)
     finally:

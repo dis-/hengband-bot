@@ -193,6 +193,13 @@ def fire_p95(policy, snapshot) -> int:
     "without a line of fire".  n1-c life-216 (Angband 80F, 2026-11-18): while Recall counted
     down an unseen はぐれメタル took 369 and then 228 per board; 即死 held (HP 261, 133), but this
     sum read 0, so no teleport was offered (``no_means``) and the character died waiting."""
+    return fire_reading(policy, snapshot)[0]
+
+
+def fire_reading(policy, snapshot) -> tuple:
+    """(``fire_p95``, the engagement's monsters, at their adjusted speed, with a line of fire to
+    the player): one computation per decision (``decision_memo``).  The in-fire monsters are also
+    the deep exposure record's reading of a board (deep_exposure ``board_facts``, record only)."""
     from hengbot import destruction_use, threat_tiers  # noqa: F401 -- import cycle
 
     from hengbot.threat_projection import _with_adjusted_speed, unseen_correction
@@ -201,10 +208,23 @@ def fire_p95(policy, snapshot) -> int:
         hostiles = [_with_adjusted_speed(monster)
                     for monster in threat_tiers.engagement(policy, snapshot)]
         if not hostiles:
-            return 0
-        in_fire = sum(p95 for _monster, p95 in in_fire_p95(policy, snapshot, hostiles))
-        return in_fire + unseen_correction(policy, snapshot, hostiles)
+            return 0, ()
+        rows = in_fire_p95(policy, snapshot, hostiles)
+        in_fire = sum(p95 for _monster, p95 in rows)
+        return (in_fire + unseen_correction(policy, snapshot, hostiles),
+                tuple(monster for monster, _p95 in rows))
     return decision_memo(policy, "deep_teleport.fire_p95", snapshot, None, compute)
+
+
+def lethal(fire: int, hp: int) -> bool:
+    """The owner's 2026-11-14 comparison: the summed p95 of the monsters with a line of fire
+    (``fire_p95``) reaches the current HP -- the 即死 board the 50F+ teleport is read on."""
+    return fire >= hp
+
+
+def instant_death_in_fire(policy, snapshot) -> bool:
+    """This board is the 50F+ teleport's 即死 board (``lethal`` on ``fire_p95``)."""
+    return lethal(fire_p95(policy, snapshot), snapshot.player.hp)
 
 
 def in_fire_p95(policy, snapshot, hostiles) -> list:
@@ -237,7 +257,7 @@ def allows(policy, snapshot) -> bool:
         return False
     if not applies(policy, snapshot):
         return True
-    return fire_p95(policy, snapshot) >= snapshot.player.hp and not landed_threats(policy, snapshot)
+    return instant_death_in_fire(policy, snapshot) and not landed_threats(policy, snapshot)
 
 
 def _monsters(snapshot) -> list:
@@ -355,7 +375,7 @@ def _walk_key(policy, snapshot, targets) -> str | None:
 def movement_refused(policy, snapshot) -> bool:
     """A teleport no monster prompts (the stuck and livelock escapes) is not read here: 50F+
     where the tiers act, off the 即死 board (the module docstring)."""
-    return applies(policy, snapshot) and fire_p95(policy, snapshot) < snapshot.player.hp
+    return applies(policy, snapshot) and not instant_death_in_fire(policy, snapshot)
 
 
 def _recall_key(policy, snapshot, reason: str) -> str | None:
@@ -417,7 +437,7 @@ def no_means(policy, snapshot) -> bool:
         capture = policy.__dict__.pop("_claim_target_capture", None)
         setattr(policy, _NO_MEANS_BUSY, True)
         try:
-            if fire_p95(policy, snapshot) >= snapshot.player.hp:
+            if instant_death_in_fire(policy, snapshot):
                 return False
             if _recall_available(policy, snapshot):
                 return False
@@ -662,7 +682,7 @@ def _substitute(policy, snapshot) -> str | None:
         # While Recall counts down nothing is read in the refused teleport's place.
         policy.last_reason = recall_wait_teleport.HOLD_REASON
         return search_ban.wait_key(snapshot)
-    if fire_p95(policy, snapshot) >= snapshot.player.hp:
+    if instant_death_in_fire(policy, snapshot):
         # The 即死 board refused only for the landing in fire: *Destruction*, else the teleport.
         return destruction_use.key(policy, snapshot, leaving=landed_threats(policy, snapshot),
                                    suffix=LANDED_SUFFIX)

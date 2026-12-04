@@ -2445,7 +2445,7 @@
     ],
     "delegation": "selected child; no independent success"
   },
-  "deep_teleport.py:fire_p95.compute": {
+  "deep_teleport.py:fire_reading.compute": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
