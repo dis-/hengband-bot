@@ -22,9 +22,10 @@ the Magic-Eater casts, quaff-effects.cpp:382 set_acceleration(randint1(25) + 15)
 tick per TURNS_PER_TICK 10 game turns, system/gamevalue.h:13) last at least 16 ticks, 160 game turns
 (me_powers ``HASTE_MIN_GAME_TURNS``).  The upkeep (``after_ladder``) keeps the haste up on such a floor:
 with an awake hostile in view or sensed, a decided ordinary action (a fight, a walk, a rest) gives way
-to the dose when the haste is off, and to a recast of the absorbed power once the shortest haste of
-the last dose has run (a potion drunk while hasted adds only 5 ticks, quaff-effects.cpp:378, so it waits
-for the haste to end).  Escapes, heals and cures keep their boards.
+(and so does an attack on sleepers, which wakes them) to the dose when the haste is off, and to a
+recast of the absorbed power once the shortest haste of the last dose has run (a potion drunk while
+hasted adds only 5 ticks, quaff-effects.cpp:378, so it waits for the haste to end).
+Escapes, heals and cures keep their boards.
 """
 from __future__ import annotations
 
@@ -148,11 +149,23 @@ def _ordinary_prefix(reason: str) -> bool:
         for prefix in ORDINARY_PREFIXES)
 
 
+def _fight_starts(reason: str) -> bool:
+    """The decided action is an attack (the registry's ``strikes``): it wakes the floor."""
+    from hengbot import reasons  # import cycle
+
+    return reasons.strikes(reason)
+
+
 def after_ladder(policy, snapshot, key):
-    """The upkeep's dose in place of the decided ordinary action (module docstring), else ``key``."""
+    """The upkeep's dose in place of the decided ordinary action (module docstring), else ``key``.
+
+    Asked with an awake hostile in view or sensed, or when the decided action is an attack
+    (coordinator 2026-12-04, n1-c life-229, Angband 88F: the absorbed Powerful Activation at a
+    sleeping ストーム・ジャイアント went unhasted, and the next board was the fight with
+    『フェミン』's slowing breath at speed -7)."""
     reason = policy.last_reason or ""
     if (key is None or not _relies_on_doses(policy, snapshot) or not takes_place_of(reason)
-            or not _awake_hostile(snapshot)):
+            or not (_awake_hostile(snapshot) or _fight_starts(reason))):
         return key
     last = getattr(policy, MEMORY, None)
     if haste_read.hasted(policy, snapshot):
