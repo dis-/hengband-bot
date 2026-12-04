@@ -182,7 +182,10 @@ KEEPS = (
     ("the haste itself", lambda r: "speed" in r or r.startswith(haste_sustain.REASON)),
     ("a detection or a power's upkeep", lambda r: r.startswith(
         ("me-power:", "realm-spell:", "deep-detection-rod:", "periodic:", "magic-eater:"))),
-    ("a quest or hold plan", lambda r: r.startswith((haste_sustain.QUEST_PREFIX, "anaguma:"))),
+    # The choke hold against a sensed pack waits like the anaguma hold: the dose is taken by the
+    # strike that opens the fight, not spent while waiting (coordinator 2026-12-04).
+    ("a quest or hold plan", lambda r: r.startswith((haste_sustain.QUEST_PREFIX, "anaguma:"))
+     or r in {"detected:hold-choke", "detected:prepare-choke"}),
     # Owner 2026-11-17 「価値の高い品は先に拾ってから撃つ」: the fetch before a planned *Destruction* is
     # walked to its end (owner 2026-11-18 Q3), not interrupted.
     ("the loot before a planned *Destruction*", lambda r: r.startswith("destruction-loot:")),
