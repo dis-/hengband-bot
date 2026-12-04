@@ -361,9 +361,14 @@ _rows(EXCLUDED, ("policy", "retreat_enclosure", "policy_navigation", "sealed_poc
       "stuck:ascend", "stuck:enclosed-teleport", "stuck:recall-escape", "stuck:teleport-escape",
       "stuck:walled-off-recall", "livelock:ascend", "livelock:recall-escape", "livelock:teleport-explore")
 _rows(WALK, ("policy", "policy_navigation"), _RULE_STUCK,
-      "stuck:seek-stairs", "livelock:seek-upstairs", "breakout:dig-to-stairs")
+      "stuck:seek-stairs", "livelock:seek-upstairs", "breakout:dig-to-stairs", "breakout:seek-frontier")
 _rows(EXCLUDED, "deep_teleport", _RULE_STUCK + " (owner 2026-11-15 「岩石溶解で掘る・だめなら帰還」: the "
       "50F+ stuck escape's Recall in place of the teleport)", "stuck:deep-recall")
+_rows(WALK, "deep_teleport", _RULE_STUCK + " (owner 2026-11-15 「岩石溶解で掘る・だめなら帰還」): the 50F+ "
+      "stuck escape's and the deep_t1_verdict leave's walk to a staircase or a frontier and its Stone to "
+      "Mud along the route, no relocation (coordinator 2026-12-04: a walk, so haste_sustain's dose takes "
+      "its place, n1-c life-230)", "stuck:deep-walk", "stuck:deep-stone-to-mud",
+      "stuck:deep-stone-to-mud:absorbed-power")
 _rows(EXCLUDED, "deep_teleport", "a town return already: Recall in place of a 50F+ self-teleport off "
       "the instant-death board (owner 2026-11-14 「敵への対処以前に手段が尽きた時点で帰還させる」)",
       "deep-teleport:recall")
