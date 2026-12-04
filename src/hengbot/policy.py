@@ -15976,6 +15976,19 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                 self._release_claim_goal("choke-hostile-visible", route[1], owners=("positioning",))
             self._detected_threat_route = None
             return None
+        # 50F+: the one answer to "walk on, or hold a choke here" (deep_t1_verdict ``walk_on``:
+        # the verdict moves, or the free attacks win the pack in the open, T3).  The hold and
+        # the retreat are given up and the walk meets the pack (n1-a life-546 90F, 2026-12-04:
+        # the stuck walk '9' and this retreat '1' between (38,9) and (37,10) to the loop guard).
+        from hengbot import deep_t1_verdict  # import cycle
+
+        if deep_t1_verdict.walk_on(self, snapshot, perceived):
+            self._detected_threat_hold = None
+            self._detected_threat_hold_position = None
+            if route is not None:
+                self._release_claim_goal("choke-deep-walk-on", route[1], owners=("positioning",))
+            self._detected_threat_route = None
+            return None
         if (
             hold is not None
             and snapshot.turn - hold[1]

@@ -27,11 +27,19 @@ roles), n1-b life-416 80F (test_deep_recall_loot_1123_recorded) and n1-b life-42
 walks of n1-c life-227 89F and n1-b life-424 83F (test_deep_leave_stairs_first_1201_recorded) and
 n1-a life-546 76F (test_n1a_546_76f_cycle_1201_recorded, the fifth stop: a ten-step cycle) and n1-c
 life-228 83F (test_deep_leave_walk_flip_1202_recorded, 2026-12-02: the leave's frontier tour alone,
-re-picking its frontier on each cell).
+re-picking its frontier on each cell) and n1-a life-546 90F (test_n1a_546_90f_choke_1204_recorded,
+2026-12-04: the walk and the detected choke of a T3 pack, no T1 known; the facts are the empty set
+there, so only the floor or an HP drop ends a stretch).
+
+Position feedback (2026-12-04, ``_Recorder``): where the policy steps elsewhere than live, the next
+board is the replay's latest board that stood the player on the cell it stepped to, so its own
+walk is followed as far as the recording has seen those cells.  The detector reads no reason: a
+new step owner is covered by the replays without a change here.
 """
 import tests  # noqa: F401 -- isolate live runtime files
 
 import contextlib
+import dataclasses
 import io
 import unittest
 from unittest import mock
@@ -49,6 +57,7 @@ from tests import test_deep_t1_rungs3_1201_recorded as rungs3
 from tests import test_deep_t1_rungs_1201_recorded as rungs1
 from tests import test_deep_teleport_1114_recorded as teleport_1114
 from tests import test_n1a_546_76f_cycle_1201_recorded as cycle_546_76f
+from tests import test_n1a_546_90f_choke_1204_recorded as choke_546_90f
 from tests import test_n1b_423_echizen_death_1129_recorded as death_423
 from tests import test_n1b_424_90f_loop_1201_recorded as loop_424_90f
 from tests import test_n1c_224_loot_danger_1128_recorded as death_224
@@ -57,6 +66,12 @@ from tests import test_n1c_226_death_1130_recorded as death_226
 OFFSETS = {key: offset for offset, key in DIRECTION_KEYS.items()}
 DEEP = 50
 MAX_PERIOD = deep_turnback.MAX_PERIOD
+# The decisions back a board standing the player on a cell may come from (position feedback): one
+# lap of the two-cell walk and back.  An older board holds an older map and older monsters: fed
+# again, it makes a walk re-chosen on stale facts (the first try, 2 * MAX_PERIOD, found the stuck
+# walk turning back on stale boards in two n1-c life-227 replays: deep-stuck-one-answer-1201,
+# 6500600, and n1c-227-trap-death-1201 89F, 12957589).
+FEEDBACK_WINDOW = 4
 
 
 def _aim(cell, key):
@@ -68,20 +83,64 @@ def _aim(cell, key):
     return Position(cell.y + dy, cell.x + dx)
 
 
-class _Recorder:
-    """Every decision of every policy: (floor, cell, aim, facts, hp, reason, turn)."""
+def _free(snapshot, cell) -> bool:
+    """Whether a step onto ``cell`` moves the player there: a known passable cell with no
+    monster shown on it (a step into a monster is an attack, a step into a wall a bump)."""
+    grid = snapshot.grid_at(cell)
+    if grid is None or not grid.passable:
+        return False
+    return not any(monster.position == cell
+                   for monster in (*snapshot.visible_monsters, *snapshot.detected_monsters))
 
-    def __init__(self):
+
+class _Recorder:
+    """Every decision of every policy: (floor, cell, aim, facts, hp, reason, turn).
+
+    Position feedback (2026-12-04): the recorded boards are live's, so where the policy steps
+    elsewhere than live did, the next recorded board stands the player where live stood and the
+    walk it would have made is never seen.  After a step onto a free cell B on a 50F+ board, the
+    next board this policy is asked is, when the player is not on B there, the latest board of
+    this replay on the same floor within ``FEEDBACK_WINDOW`` decisions that stood the player on B,
+    at the current turn (the board as seen from B: what is in view, what is detected).  With no
+    such board the replay goes on with live's board (``unfollowed``).  So a policy that steps
+    A->B where live stepped B->A is asked again on a board at B, and an owner that steps it back
+    shows as a walk back and forth, whatever the reasons owning the steps."""
+
+    def __init__(self, feedback=True):
         self.rows = {}
         self.real = HengbotPolicy.choose_key
+        self.feedback = feedback
+        self.seen = {}      # id(policy) -> the recent 50F+ boards asked, live's
+        self.expected = {}  # id(policy) -> the free cell its last step aimed at
+        self.followed = self.unfollowed = 0
+
+    def _fed(self, policy, snapshot):
+        expected = self.expected.pop(id(policy), None)
+        if (not self.feedback or expected is None or snapshot.player.position == expected
+                or snapshot.dungeon_level < DEEP or snapshot.in_town):
+            return snapshot
+        for earlier in reversed(self.seen.get(id(policy), ())):
+            if earlier.floor_key == snapshot.floor_key and earlier.player.position == expected:
+                self.followed += 1
+                return dataclasses.replace(earlier, turn=snapshot.turn)
+        self.unfollowed += 1
+        return snapshot
 
     def choose_key(self, policy, snapshot):
+        live_board = snapshot
+        snapshot = self._fed(policy, snapshot)
         key = self.real(policy, snapshot)
         if snapshot.dungeon_level >= DEEP and not snapshot.in_town:
+            here = snapshot.player.position
+            aim = _aim(here, key)
             facts = (snapshot.floor_key, deep_t1_verdict._facts(policy, snapshot))
             self.rows.setdefault(id(policy), []).append(
-                (snapshot.player.position, _aim(snapshot.player.position, key), facts,
-                 snapshot.player.hp, policy.last_reason, snapshot.turn))
+                (here, aim, facts, snapshot.player.hp, policy.last_reason, snapshot.turn))
+            seen = self.seen.setdefault(id(policy), [])
+            seen.append(live_board)
+            del seen[:-FEEDBACK_WINDOW]
+            if aim is not None and not (key or "").startswith("T") and _free(snapshot, aim):
+                self.expected[id(policy)] = aim
         return key
 
 
@@ -149,8 +208,14 @@ class DeepNoAlternationPropertyTest(unittest.TestCase):
                      loop_424_90f.N1b42490fLoop1201RecordedTest,
                      leave_stairs.N1c227LeaveStairsFirstTest, leave_stairs.N1b424LeaveStairsFirstTest,
                      cycle_546_76f.N1a54676fCycle1201RecordedTest,
-                     walk_flip.N1c228LeaveWalkFlip1202RecordedTest):
+                     walk_flip.N1c228LeaveWalkFlip1202RecordedTest,
+                     choke_546_90f.N1a54690fChoke1204RecordedTest):
             case.setUpClass()
+
+    def helper(self, case, name):
+        instance = case(name)
+        self.addCleanup(instance.doCleanups)
+        return instance
 
     def run_replays(self):
         recorder = _Recorder()
@@ -188,6 +253,8 @@ class DeepNoAlternationPropertyTest(unittest.TestCase):
             helper(leave_stairs.N1b424LeaveStairsFirstTest, "test_the_record").replay()
             helper(cycle_546_76f.N1a54676fCycle1201RecordedTest, "test_the_record").replay()
             helper(walk_flip.N1c228LeaveWalkFlip1202RecordedTest, "test_the_record").replay()
+            helper(choke_546_90f.N1a54690fChoke1204RecordedTest, "test_the_record").replay()
+        self.assertGreater(recorder.followed, 0)
         return recorder.rows
 
     def test_no_walk_back_and_forth_under_the_same_facts(self):
@@ -198,6 +265,26 @@ class DeepNoAlternationPropertyTest(unittest.TestCase):
         self.assertEqual(found, [])
         found = [stretch for decided in rows.values() for stretch in cycles(decided)]
         self.assertEqual(found, [])
+
+    def test_the_reverted_choke_walks_back_and_forth(self):
+        """The 90F replay without deep_t1_verdict ``walk_on`` (the choke owners as before): the
+        property finds the walk between the pocket's end and its mouth, owned by the walk and the
+        detected choke."""
+        recorder = _Recorder()
+
+        def choose_key(policy, snapshot):
+            return recorder.choose_key(policy, snapshot)
+
+        with contextlib.ExitStack() as stack:
+            for patch in (mock.patch.object(HengbotPolicy, "choose_key", choose_key),
+                          contextlib.redirect_stdout(io.StringIO()), *choke_546_90f.revert()):
+                stack.enter_context(patch)
+            self.helper(choke_546_90f.N1a54690fChoke1204RecordedTest, "test_the_record").replay()
+        found = [stretch for decided in recorder.rows.values() for stretch in alternations(decided)]
+        self.assertTrue(found)
+        self.assertIn((choke_546_90f.END, choke_546_90f.MOUTH),
+                      {(cell, aim) for cell, aim, *_rest in found} | {(aim, cell) for cell, aim, *_rest in found})
+        self.assertIn("detected:prepare-choke", {reason for *_head, reasons in found for reason in reasons})
 
     def test_the_detector_finds_a_back_and_forth(self):
         facts = ((1, 81, 0), frozenset({(1, 2)}), frozenset())

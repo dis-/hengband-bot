@@ -229,7 +229,15 @@ class DeepStuckOneAnswerRecordedTest(unittest.TestCase):
         for name in ("cast-2323", "cast-2350", "cast-0000"):
             policy, decided, board = self.replay(name)
             reason, key = decided[self.target(name)]
-            self.assertEqual(reason, RETRY, name)
+            if name == "cast-2350":
+                # 2026-12-04 (deep_t1_verdict ``walk_on``): under the verdict's move the detected
+                # choke no longer steps the replay back three boards before (6150547-6150554);
+                # the deep teleport's *Destruction* is cast there (6150551) and the target board
+                # casts it again from the emergency rung: the same cast, the same key.
+                self.assertEqual(decided[6150551], (RETRY, "mA3"), name)
+                self.assertIn(reason, (RETRY, destruction_use.REASON + ":absorbed-power"), name)
+            else:
+                self.assertEqual(reason, RETRY, name)
             self.assertEqual(key, "mA3", name)
             self.assertFalse(deep_teleport.allows(policy, board), name)
 

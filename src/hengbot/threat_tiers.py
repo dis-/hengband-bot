@@ -1453,6 +1453,12 @@ def tier_of(policy, snapshot, hostiles) -> str | None:
     return tiered(policy, snapshot, hostiles).tier
 
 
+def free_win(policy, snapshot, hostiles) -> bool:
+    """Whether the free attacks win the engagement where the tiers act (``tier_of`` T3, its
+    decided side held): the reading deep_t1_verdict ``walk_on`` gives the pack's choke owners."""
+    return tier_of(policy, snapshot, hostiles) == T3
+
+
 # ---------------------------------------------------------------- the supply fight (step 7)
 
 def supply_fight_applies(policy, snapshot) -> bool:

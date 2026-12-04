@@ -4361,6 +4361,11 @@ class CombatMixin:
 
         if not swarm:
             return None
+        from hengbot import deep_t1_verdict  # import cycle
+
+        # 50F+: no choke for a pack the walk meets (deep_t1_verdict ``walk_on``, the one answer).
+        if deep_t1_verdict.walk_on(self, snapshot, hostiles):
+            return None
         predicted_damage = self._choke_predicted_damage(snapshot, hostiles)
         if predicted_damage < (
             snapshot.player.hp * CHOKE_ENGAGEMENT_MIN_DAMAGE_RATIO
@@ -4562,6 +4567,12 @@ class CombatMixin:
             plan.sight_loss_decisions += 1
         if any(monster.max_ranged_damage > 0 for monster in visible_triggers):
             self._release_choke_plan("ranged-threat")
+            return None
+        from hengbot import deep_t1_verdict  # import cycle
+
+        # 50F+: a held choke is given up once the one answer says walk on (``walk_on``).
+        if deep_t1_verdict.walk_on(self, snapshot, hostiles):
+            self._release_choke_plan("deep-walk-on")
             return None
         breeder_population = self._engagement_breeder_population(snapshot)
         self._spend_choke_outcome_budget(
