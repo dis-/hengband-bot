@@ -18,6 +18,9 @@ rejects an assignment of a halt reason that mentions the weight anywhere else:
 ``BASELINE`` lists the sites left for a follow-up, ``<file>:<function>`` with their count; a site
 that is gone is reported so the entry is removed.
 
+Extended 2026-12-04 (n1-a life-546 12:47, the same stop at 219.9 lb of a 175.0 lb limit): (iii)
+below, the shed the weight answers count is the shed the relief composes.
+
 Extended 2026-12-01 (n1-a life-546 03:38:54, town:blocked:survival:inventory_weight_ready at
 190.1 lb of a 180.0 lb limit, no speed lost): the weight is always meetable, so the relief's
 ladder must be total.  Two more checks (``ladder_findings``):
@@ -160,7 +163,8 @@ KIND_DISPATCHERS = {
 # (file, function) -> the names one of which it must call: the weight answer itself.
 WEIGHT_ANSWERS = {
     ("town_pack_budget.py", "purchase_fits"): {"weight_departs"},
-    ("town_pack_budget.py", "home_take_fits"): {"weight_departs"},
+    ("town_pack_budget.py", "home_take_fits"): {"take_weight_departs"},
+    ("town_pack_budget.py", "take_weight_departs"): {"take_departs"},
     ("town_pack_budget.py", "weight_departs"): {"addition_departs"},
     ("policy_home.py", "_can_add_item_without_overweight"): {"addition_departs"},
 }
@@ -179,6 +183,19 @@ ACQUISITION_PLANNERS = (
     ("policy_supply.py", "_shelf_row_composable"),
     ("policy_supply.py", "_home_take_composable"),
 )
+# (iii) the shed the answers count is the shed the relief composes (n1-a life-546 2026-12-04
+# 12:47: the Home take of a second digger was admitted by shedding 15 reserved Potions of Heroism and
+# the mining set's first digger, the relief's destruction refused both, and the town end stopped on
+# the weight).  Every ``shed_candidates`` call passes ``composable=True`` but the registered sites;
+# the predicate ``composable_quantity`` and the relief's destruction name the same sink and owner.
+SHED_ANSWER = "shed_candidates"
+SHED_WITHOUT_COMPOSABLE = {
+    "overweight_departure.py:swap_departs":
+        "an equipment swap's load before its first step (2026-11-27): the pack's retention after "
+        "the swap (the overweight ammunition plan) is not this board's",
+}
+DISPOSAL = ("policy_home.py", "_overweight_surplus_sale_key")
+DISPOSAL_COMPOSER = "_town_item_command_entry_key"
 # (ii) the halt's ladder.
 LADDER = ("overweight_departure.py", "blocked_relief")
 HALT_RAISER = ("policy_town.py", "_town_blocked_key")
@@ -259,6 +276,56 @@ def ladder_findings(root: Path = POLICY_ROOT) -> list[str]:
             out.append(f"{filename}:{function_name}: an acquisition planner that asks no "
                        f"admission or weight answer")
     out += halt_findings(_function(root, *HALT_RAISER), _function(root, *LADDER))
+    out += shed_findings(root)
+    return out
+
+
+def shed_sites(source: str, filename: str) -> list[str]:
+    """(iii) in one file: a ``shed_candidates`` call without ``composable=True`` outside the
+    registered sites."""
+    out = []
+    for function in _functions(ast.parse(source)):
+        site = f"{filename}:{function.name}"
+        for call in ast.walk(function):
+            if not (isinstance(call, ast.Call) and _call_name(call) == SHED_ANSWER):
+                continue
+            flag = next((k.value for k in call.keywords if k.arg == "composable"), None)
+            if (isinstance(flag, ast.Constant) and flag.value is True) or site in SHED_WITHOUT_COMPOSABLE:
+                continue
+            out.append(f"{site}: line {call.lineno}: {SHED_ANSWER} without composable=True counts "
+                       f"a shed the relief's disposal may refuse; pass composable=True or register "
+                       f"the site in SHED_WITHOUT_COMPOSABLE with why")
+    return out
+
+
+def shed_findings(root: Path = POLICY_ROOT) -> list[str]:
+    """(iii) over the bot's sources, and the disposal's sink against the predicate's."""
+    out = []
+    for path in sorted(root.rglob("*.py")):
+        out += shed_sites(path.read_text(encoding="utf-8"), path.name)
+    for site in SHED_WITHOUT_COMPOSABLE:
+        filename, _, name = site.partition(":")
+        function = _function(root, filename, name)
+        if function is None or SHED_ANSWER not in _called(function):
+            out.append(f"{site}: registered in SHED_WITHOUT_COMPOSABLE but calls no "
+                       f"{SHED_ANSWER}; remove the entry")
+    import sys
+    if str(ROOT / "src") not in sys.path:
+        sys.path.insert(0, str(ROOT / "src"))
+    from hengbot import overweight_departure
+    disposal = _function(root, *DISPOSAL)
+    pairs = set()
+    if disposal is not None:
+        for call in ast.walk(disposal):
+            if (isinstance(call, ast.Call) and _call_name(call) == DISPOSAL_COMPOSER
+                    and len(call.args) >= 4
+                    and all(isinstance(arg, ast.Constant) for arg in (call.args[1], call.args[3]))):
+                pairs.add((call.args[3].value, call.args[1].value))
+    wanted = (overweight_departure.DISPOSAL_OWNER, overweight_departure.DISPOSAL_SINK)
+    if wanted not in pairs:
+        out.append(f"{':'.join(DISPOSAL)}: the relief's destruction composes {sorted(pairs)}, "
+                   f"not overweight_departure (DISPOSAL_OWNER, DISPOSAL_SINK) {wanted}: "
+                   f"composable_quantity answers for another disposal")
     return out
 
 

@@ -29,6 +29,17 @@ DECLARED: the *Destruction* staff rules of 2026-11-28 (the Tower recharge of the
 carried, the empty staff no means and kept only for that recharge: destruction_means) are held to
 the recording's, so the recorded read on row 17 replays; test_n1a_545_destruction_recharge_1128
 drives this arrival under them (row 17 goes to the Tower of Sorcery first).
+
+DECLARED: the recorded rows are replayed with the weight answers of before 2026-12-04
+(test_n1a_546_weight_halt_1204_recorded ``reverted``: every reserved quantity counted as shed).
+Row 14 recorded the walk to the General Store to sell 3 of the 8 reserved Hard Biscuits (198.4 lb
+on a 165.0 lb limit, 197.9 lb tolerated) and row 15 left it under the forced waiver because the
+reservation refused the sale (shed-sale-uncomposable).  Since 2026-12-04 the relief counts only
+the shed its disposal composes (overweight_departure ``composable_quantity``), so the biscuits are
+no shed: row 14 gives way with ``force`` (nothing-to-shed, the 2026-11-27/28 rule: what cannot be
+shed departs as is) and the town end departs on the same board without the walk
+(``test_today_row_14_departs_without_the_walk``, as test_n1a_545_shop_travel_empty_1128_recorded
+row 198 of the same life).
 """
 import tests  # noqa: F401 -- isolate runtime files for a bare-module run
 
@@ -42,14 +53,17 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import mock
 
-from hengbot import destruction_means
+from hengbot import destruction_means, overweight_departure
 from hengbot.latch_onset_capture import checkpoint_bytes, restore_checkpoint_bytes
 from hengbot.model import DUNGEON_ANGBAND, parse_snapshot
 from hengbot.policy import HengbotPolicy, staged_prompt_chain_matches
 from support.town_arrival_fixture import load
+from test_n1a_546_weight_halt_1204_recorded import reverted
 
 FIXTURE = Path(__file__).with_name("fixtures") / "n1a-545-recall-contradiction-1128"
 DUMP_ROW, READ_ROW, EAT_ROW, CANCEL_ROW = 5, 17, 20, 21
+# The recorded walk to sell the reserved biscuits (module docstring, DECLARED).
+SHED_WALK_ROW = 14
 CANCEL = ("rm", "town:cancel-unready-recall")
 COUNTDOWN_BOARDS = 6
 # Row 5: the live driver sent the periodic character dump; the replay decides
@@ -95,16 +109,26 @@ class RecallContradiction545RecordedTest(unittest.TestCase):
         for patch in cls.staff_rules:
             patch.start()
         cls.scratch = TemporaryDirectory()
-        policy, journal, steps = load(FIXTURE, Path(cls.scratch.name))
-        cls.recorded = {row: (journal[row]["key"], journal[row]["reason"]) for row in range(len(journal))}
-        cls.decided = []
-        for row, (recorded, supply) in enumerate(steps[:CANCEL_ROW + 1]):
-            board = supply()
-            if row == CANCEL_ROW:
-                cls.cancel_board, cls.cancel_checkpoint = board, checkpoint_bytes(policy)
+        with reverted():
+            policy, journal, steps = load(FIXTURE, Path(cls.scratch.name) / "recorded")
+            cls.recorded = {row: (journal[row]["key"], journal[row]["reason"])
+                            for row in range(len(journal))}
+            cls.decided = []
+            for row, (recorded, supply) in enumerate(steps[:CANCEL_ROW + 1]):
+                board = supply()
+                if row == CANCEL_ROW:
+                    cls.cancel_board, cls.cancel_checkpoint = board, checkpoint_bytes(policy)
+                    break
+                key, reason, _ = decide(policy, board)
+                cls.decided.append((key, reason))
+                post(policy, recorded["key"])
+        # Today's weight answers to the recorded walk (module docstring).
+        policy, _journal, steps = load(FIXTURE, Path(cls.scratch.name) / "today")
+        for row, (recorded, supply) in enumerate(steps[:SHED_WALK_ROW + 1]):
+            key, reason, out = decide(policy, supply())
+            if row == SHED_WALK_ROW:
+                cls.today = (key, reason, out, getattr(policy, overweight_departure.NAME, None))
                 break
-            key, reason, _ = decide(policy, board)
-            cls.decided.append((key, reason))
             post(policy, recorded["key"])
         cls.raw_cancel_line = json.loads(lzma.decompress(
             (FIXTURE / "journal.jsonl.xz").read_bytes()).splitlines()[CANCEL_ROW])
@@ -125,6 +149,20 @@ class RecallContradiction545RecordedTest(unittest.TestCase):
                           if decided != self.recorded[row]], list(UNREPRODUCED))
         self.assertEqual(self.decided[READ_ROW], ("zna", "town:recall-to-angband"))
         self.assertEqual(self.decided[EAT_ROW], ("Ed", "town:eat-before-travel"))
+
+    def test_today_row_14_departs_without_the_walk(self):
+        self.assertEqual(self.recorded[SHED_WALK_ROW], ("`n!.", "shop:travel"))
+        self.assertEqual(self.recorded[SHED_WALK_ROW + 1],
+                         ("", "shop:leave-overweight-surplus"))
+        key, reason, out, waiver = self.today
+        self.assertIn("<overweight-departure-waived> cause=nothing-to-shed weight=1984 "
+                      "limit=1650 allowed=2309 forced=True", out)
+        self.assertEqual((waiver["weight"], waiver["limit"], waiver["cause"]),
+                         (1984, 1650, "nothing-to-shed"))
+        self.assertTrue(key, reason)
+        self.assertNotEqual(reason, "shop:travel")
+        self.assertIn("depart", reason)
+        self.assertFalse(reason.startswith("town:blocked:"), reason)
 
     def test_the_countdown_changed_no_worn_item(self):
         policy, board = self.restored(), self.cancel_board

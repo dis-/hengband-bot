@@ -326,7 +326,13 @@ class HomeMixin:
             # weight first, and departs with what cannot be shed (overweight_departure).
             if overweight_departure.give_way(self, snapshot, "no-legal-relief"):
                 return None
-            candidates += overweight_departure.shed_candidates(self, snapshot, candidates)
+            # Only what this disposal composes (overweight_departure ``composable_quantity``): a
+            # reserved quantity the reservation refuses is not walked to a buyer or destroyed, and
+            # with none left the load departs below (nothing-to-shed, force).  n1-a life-546
+            # 2026-12-04 12:47: the Heroism potions and the mining set's digger were chosen, the
+            # destruction composed nothing, and the town end stopped on the weight.
+            candidates += overweight_departure.shed_candidates(self, snapshot, candidates,
+                                                               composable=True)
         pending = state.get("pending")
         if pending and pending.get("posted") and pending["mode"] == "destroy":
             pending["waits"] = pending.get("waits", 0) + 1
