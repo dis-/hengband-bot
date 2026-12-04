@@ -140,12 +140,31 @@ def transaction_moves(policy, item) -> bool:
                for action in remaining)
 
 
+def rearm_reserve_use(policy, snapshot, item) -> int:
+    """The reserve slots the takeoff of the main-hand digger ``item`` may fill when the game then
+    moves the off hand's combat weapon into the main hand (mining_loadout
+    ``off_hand_weapon_beside_digger``): the re-arm answers the departure minimum's
+    combat_weapon_ready (departure_leaf_classes MUST_HAVE), like the minimum's other leaves
+    (MINIMUM_LEAF_RESERVE_USE).  n1-a life-546 2026-12-05 03:12: 21 of 23 slots, the takeoff of
+    the ドワーフのつるはし refused against the four-slot reserve, and the town end stopped on
+    town:blocked:survival:combat_weapon_ready."""
+    if policy is None or not getattr(item, "is_digging_tool", False):
+        return 0
+    from hengbot import mining_loadout
+    main = mining_loadout.worn_in_slot(snapshot, "main_hand")
+    if main is not item or mining_loadout.off_hand_weapon_beside_digger(policy, snapshot) is None:
+        return 0
+    return MINIMUM_LEAF_RESERVE_USE
+
+
 def transaction_step_fits(policy, snapshot, item, slots: int) -> bool:
     """Whether a takeoff or wear of ``item`` adding ``slots`` new stacks fits the pack: the
     terminal reserve, less the room the open session's plan recorded for it
-    (``transaction_reserve_use``).  The executor's (equipment_mutation) and the release's
-    (equipment_capacity ``release_unaffordable_session``) one admission."""
-    return permits(snapshot, slots, reserve_used=transaction_reserve_use(policy, item))
+    (``transaction_reserve_use``) or the re-arm's (``rearm_reserve_use``).  The executor's
+    (equipment_mutation) and the release's (equipment_capacity ``release_unaffordable_session``)
+    one admission."""
+    return permits(snapshot, slots, reserve_used=max(
+        transaction_reserve_use(policy, item), rearm_reserve_use(policy, snapshot, item)))
 
 
 def free_slots(snapshot) -> int:

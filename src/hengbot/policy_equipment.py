@@ -4907,6 +4907,8 @@ class EquipmentMixin:
             and store.store_type == STORE_HOME
             and needs_replacement
             and not self._pack_has_safe_melee_weapon(snapshot)
+            # The off hand's weapon beside the digger is the re-arm's (_town_restore_weapon_key).
+            and mining_loadout.off_hand_weapon_beside_digger(self, snapshot) is None
             and (
                 (
                     equipped_weapon is None
@@ -5021,6 +5023,24 @@ class EquipmentMixin:
             )
             if restore is not None:
                 return restore
+        beside = mining_loadout.off_hand_weapon_beside_digger(self, snapshot)
+        if beside is not None and not self._blocks_teleport(current):
+            # The digger comes off and the game moves the off hand's weapon into the main hand
+            # (mining_loadout ``off_hand_weapon_beside_digger``).
+            self.last_reason = "town:restore-combat-weapon"
+            key = slot_lending.take_back(self, snapshot, "combat-loadout", "main_hand")
+            if key is not None:
+                self._offer_execution(
+                    key, producer="equipment-txn", work_id="restore-combat-weapon",
+                    next_step="equipment.restore-takeoff",
+                    arguments=("main_hand", equipment_identity(current)),
+                    expected_effect="combat-weapon-equipped",
+                    continuation="equipment.restore-observe")
+            else:
+                self._offer_execution_no_step(
+                    producer="equipment-txn", work_id="restore-combat-weapon",
+                    cause="takeoff-unavailable")
+            return key
         replacing_no_teleport = current is not None and self._blocks_teleport(current)
         if replacing_no_teleport:
             if current.is_cursed:

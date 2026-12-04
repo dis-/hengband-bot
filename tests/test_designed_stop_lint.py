@@ -266,6 +266,23 @@ def park(policy):
         self.assertTrue(any('reclaim_at_town_end' in failure
                             for failure in lint.survival_halt_failures(planted)))
 
+    def test_every_must_have_leaf_lists_the_property_of_its_restore(self):
+        """n1-a life-546 2026-12-05 03:12: combat_weapon_ready halted with the war hammer worn in
+        the off hand beside the digger; the listed re-arm read only the pack."""
+        sources = lint.repository_sources()
+        leaves = list(lint.MUST_HAVE_PRODUCERS)
+        self.assertEqual(lint.must_have_restore_failures(leaves, lint.MUST_HAVE_PRODUCERS), [])
+        missing = dict(lint.MUST_HAVE_RESTORE_PROPERTIES)
+        missing.pop('combat_weapon_ready')
+        self.assertTrue(any('combat_weapon_ready' in failure
+                            for failure in lint.must_have_producer_failures(
+                                sources, properties=missing)))
+        for entry in ('tests/test_no_such_property.py', 'tests/__init__.py',
+                      'debt:  '):
+            wrong = dict(lint.MUST_HAVE_RESTORE_PROPERTIES, combat_weapon_ready=entry)
+            self.assertTrue(lint.must_have_restore_failures(
+                leaves, lint.MUST_HAVE_PRODUCERS, wrong), entry)
+
 
 if __name__ == '__main__':
     unittest.main()
