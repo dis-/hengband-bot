@@ -15433,9 +15433,9 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         155/386 (owner 2026-11-06 「2回目の緊急で町へ戻る判断が付かない点…も直す」).
         A return already running keeps its own trigger.
 
-        Owner 2026-11-14 「テレポートを使い逃げにカウントするのは射線が通っている場合のみに
-        したい。」: a read the count will not count (no cause in the line of fire,
-        line_of_fire) latches nothing either.
+        A read the count will not count latches nothing either: the count's one answer
+        (escape_count.joins; the emergency reads join whenever sent, coordinator 2026-12-04,
+        n1-c life-230).
 
         Owner 2026-11-22 「上りの間は即死以外でもテレポートを許すが」: nor on a climb floor of
         the held climb switch (escape_count.returns_on).
@@ -15445,7 +15445,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             or reason not in EMERGENCY_ESCAPE_REASONS
             or self._dive_emergencies + 1 < EMERGENCY_RETURN_COUNT
             or getattr(self, "_returning_to_town", False)
-            or not line_of_fire.counts(self, snapshot, reason)
+            or not escape_count.joins(self, snapshot, reason)
             or not escape_count.returns_on(self, snapshot, snapshot.floor_key)
         ):
             return

@@ -517,12 +517,12 @@ class ObservationMixin:
             # whose darkness storm had hit (proof, line_of_fire) was never counted.
             escape = self.last_reason or getattr(self, "_decision_entry_reason", "") or ""
             if escape in EMERGENCY_ESCAPE_REASONS:
-                # Owner 2026-11-14 「テレポートを使い逃げにカウントするのは射線が通っている場合のみ
-                # にしたい。」: counted only when a cause had a line of fire (line_of_fire).
-                if line_of_fire.counted(self, escape):
+                # Coordinator 2026-12-04 (n1-c life-230): the emergency escape the decision sent
+                # joins the count; no second line of fire judges it (escape_count.joined).
+                if escape_count.joined(self, escape):
                     escape_count.count(self, judged=not dive_floor.climbing_floor(
                         self, snapshot, previous_floor))
-            elif escape in RELOCATING_ESCAPE_REASONS and line_of_fire.counted(
+            elif escape in RELOCATING_ESCAPE_REASONS and escape_count.joined(
                     self, escape) and (
                 previous_floor != snapshot.floor_key
                 or (

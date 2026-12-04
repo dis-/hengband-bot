@@ -96,6 +96,10 @@ NEWLY_COUNTED_1114 = frozenset({
     "emergency:teleport-follower:survivable-teleport:absorbed-power",
     "emergency:teleport-follower:survivable-teleport-staff",
 })
+# Coordinator 2026-12-04 (n1-c life-230): an EMERGENCY escape joins the count whenever sent
+# (escape_count.joins); the emergency ladder's step to an up-stair is a WALK row (owner 2026-11-09
+# 「歩いての後退は数えない」), not one escape per step.
+WALK_SINCE_1204 = frozenset({"emergency:seek-upstairs"})
 # Owner 2026-11-16 (n1-c life-215) 「見かけたと同じに扱い階を離れる」: a paralyser only sensed is left
 # by Word of Recall, a new reason counted as the other shallow-paralyzer leaves (rule A).
 NEWLY_COUNTED_1116 = frozenset({"shallow-paralyzer:recall"})
@@ -104,8 +108,8 @@ NEWLY_COUNTED_1116 = frozenset({"shallow-paralyzer:recall"})
 class DerivedSetsTest(unittest.TestCase):
     def test_emergency_escape_reasons_are_the_old_literals(self):
         self.assertEqual(policy_constants.EMERGENCY_ESCAPE_REASONS,
-                         OLD_EMERGENCY_ESCAPE_REASONS | NEWLY_COUNTED_1112
-                         | NEWLY_COUNTED_1114)
+                         (OLD_EMERGENCY_ESCAPE_REASONS | NEWLY_COUNTED_1112
+                          | NEWLY_COUNTED_1114) - WALK_SINCE_1204)
 
     def test_relocating_escape_reasons_are_the_old_literals(self):
         self.assertEqual(policy_constants.RELOCATING_ESCAPE_REASONS,
@@ -125,8 +129,10 @@ class DerivedSetsTest(unittest.TestCase):
                          & policy_constants.RELOCATING_ESCAPE_REASONS)
 
     def test_lookup_answers_every_counted_reason_with_its_kind(self):
-        for reason in OLD_EMERGENCY_ESCAPE_REASONS:
+        for reason in OLD_EMERGENCY_ESCAPE_REASONS - WALK_SINCE_1204:
             self.assertEqual(reasons.lookup(reason).kind, reasons.EMERGENCY, reason)
+        for reason in WALK_SINCE_1204:
+            self.assertEqual(reasons.lookup(reason).kind, reasons.WALK, reason)
         for reason in OLD_RELOCATING_ESCAPE_REASONS:
             self.assertEqual(reasons.lookup(reason).kind, reasons.RELOCATING, reason)
 

@@ -3,9 +3,12 @@
 Owner 2026-11-14 (verbatim): 「テレポートを使い逃げにカウントするのは射線が通っている場合のみに
 したい。」 (on 「強敵を感知したときの処理を確認したい。射線が通っているときといないとき、単体で強い
 ときと群れで強いとき…」).  The count is the one of 2026-11-09 「全部の逃げを数え2回で帰還」
-(escape_count): an escape joins it only when an enemy that caused it had a line of fire to the
-player on the board the escape was decided on.  What the bot does in danger is unchanged; only
-what is counted toward the two-escape return is.
+(escape_count): a relocating escape joins it only when an enemy that caused it had a line of fire
+to the player on the board the escape was decided on.  What the bot does in danger is unchanged;
+only what is counted toward the two-escape return is.  The emergency ladder's escapes (the
+registry's ``EMERGENCY`` rows) join whenever sent, without this reading (escape_count ``joins``,
+coordinator 2026-12-04, n1-c life-230: the 50F+ teleport let through on the ``danger`` reading was
+counted on this one, which saw no line, four times on one floor).
 
 The line of fire is the game's ``projectable`` (projection-path-calculator.cpp:262-271): the bolt
 path from the monster toward the player, at most ``get_max_range()`` = 18 grids long
@@ -549,8 +552,8 @@ def _note(policy, snapshot, causes, *, proof: bool = False) -> bool:
 
 
 def counts(policy, snapshot, reason) -> bool:
-    """Whether the escape ``reason`` decided on ``snapshot`` joins the count: the latches that
-    start the return on the second escape before it is counted ask this too."""
+    """Whether the relocating escape ``reason`` decided on ``snapshot`` has its line of fire for
+    the count (read through escape_count ``joins``, the count's one answer)."""
     if reason in PROOF_REASONS:
         return True
     noted = getattr(policy, RECORD, None)
