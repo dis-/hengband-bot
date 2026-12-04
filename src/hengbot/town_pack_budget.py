@@ -120,16 +120,24 @@ def transaction_reserve_use(policy, item) -> int:
     session = getattr(policy, "_equipment_transaction_session", None)
     plan = getattr(session, "plan", None)
     room = int(getattr(plan, "reserve_use", 0) or 0)
-    if room <= 0 or not getattr(item, "is_equipment", False):
+    if room <= 0:
         return 0
+    return room if transaction_moves(policy, item) else 0
+
+
+def transaction_moves(policy, item) -> bool:
+    """Whether a remaining step of the open equipment session (not a deposit) moves ``item``."""
+    session = getattr(policy, "_equipment_transaction_session", None)
+    plan = getattr(session, "plan", None)
+    if plan is None or not getattr(item, "is_equipment", False):
+        return False
     from hengbot.equipment_optimizer import equipment_identity, equipment_move_identity
     identity, move = equipment_identity(item), equipment_move_identity(item)
     remaining = plan.actions[max(0, int(getattr(session, "index", 0) or 0)):]
-    named = any(action.kind != "deposit"
-                and (action.item_identity == identity
-                     or (action.move_identity and action.move_identity == move))
-                for action in remaining)
-    return room if named else 0
+    return any(action.kind != "deposit"
+               and (action.item_identity == identity
+                    or (action.move_identity and action.move_identity == move))
+               for action in remaining)
 
 
 def transaction_step_fits(policy, snapshot, item, slots: int) -> bool:
@@ -173,7 +181,7 @@ def home_take_fits(snapshot, item, quantity: int, *, policy, batch_slots: int | 
     ``_queue_home_catalogue_shortages``), instead of ``item``'s own.
     """
     from hengbot import item_fate
-    if not weight_departs(policy, snapshot, item, quantity):
+    if not take_weight_departs(policy, snapshot, item, quantity):
         return False
     slots = incoming_slots(snapshot, item, quantity) if batch_slots is None else batch_slots
     if item_fate.relief_round_trip(policy, item):
@@ -247,6 +255,21 @@ def weight_departs(policy, snapshot, item, quantity: int) -> bool:
     if policy is None:
         return True
     return overweight_departure.addition_departs(
+        policy, snapshot, max(0, getattr(item, "weight", 0) or 0) * max(1, quantity))
+
+
+def take_weight_departs(policy, snapshot, item, quantity: int) -> bool:
+    """A Home take's weight (``quantity`` of ``item``): overweight_departure ``take_departs`` -- the
+    load after it departs with only what the relief composes shed -- or, for a withdrawal a remaining
+    step of the open equipment swap names (``transaction_moves``), ``weight_departs`` (the swap's
+    weight was answered before its first step, equipment_swap_weight).  Every Home withdrawal path
+    reaches it through ``home_take_fits`` (scripts/weight_halt_lint.py)."""
+    from hengbot import overweight_departure
+    if policy is None:
+        return True
+    if transaction_moves(policy, item):
+        return weight_departs(policy, snapshot, item, quantity)
+    return overweight_departure.take_departs(
         policy, snapshot, max(0, getattr(item, "weight", 0) or 0) * max(1, quantity))
 
 

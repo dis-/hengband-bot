@@ -4,6 +4,7 @@ import tests  # noqa: F401  -- live runtime-file isolation, also for bare module
 
 import sys
 import unittest
+import unittest.mock
 from pathlib import Path
 
 
@@ -92,6 +93,32 @@ def blocked_relief(policy, board):
         self.assertEqual(len(found), 2, found)
         self.assertIn("must ask overweight_departure.blocked_relief", found[0])
         self.assertIn("line 8: names the halt before the give-way", found[1])
+
+    def test_a_shed_the_disposal_may_refuse_is_rejected(self):
+        # (iii), n1-a life-546 2026-12-04 12:47: a weight answer counting reserved quantities the
+        # relief's destruction refuses admitted a Home take the town could not leave with.
+        mutant = '''
+def take_departs(policy, snapshot, added):
+    shed = shed_candidates(policy, snapshot, [], extra=added)
+    return bool(shed)
+
+def sheddable(policy, board):
+    return bool(shed_candidates(policy, board, [], composable=True))
+
+def swap_departs(policy, snapshot, load, chosen):
+    return shed_candidates(policy, snapshot, chosen)
+'''
+        found = weight_halt_lint.shed_sites(mutant, "overweight_departure.py")
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("overweight_departure.py:take_departs: line 3", found[0])
+
+    def test_the_disposal_names_the_predicates_sink(self):
+        from hengbot import overweight_departure
+        self.assertEqual(weight_halt_lint.shed_findings(), [])
+        with unittest.mock.patch.object(overweight_departure, "DISPOSAL_SINK", "destroy"):
+            found = weight_halt_lint.shed_findings()
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("composable_quantity answers for another disposal", found[0])
 
 
 if __name__ == "__main__":

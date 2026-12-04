@@ -96,13 +96,33 @@ def tolerated(policy: Any, snapshot: Any) -> bool:
 
 
 def waiver(policy: Any, snapshot: Any) -> dict | None:
-    """This visit's waiver while the board's load stays within it, else None."""
+    """This visit's waiver while the board's load stays within it, else None.
+
+    Within it is both the weight it allowed and the speed it lost (``WAIVER_EXTRA_SLOWDOWN``): a
+    lower limit (a worn strength item swapped off) makes the same load cost more speed, and the
+    waiver lapses.  n1-a life-545 2026-11-28 (fixture n1a-545-shop-travel-empty-1128): the waiver
+    given at 170.3 lb on a 170.0 lb limit (no speed lost, 203.9 lb allowed) still held 198.4 lb
+    after the limit fell to 165.0 lb, one speed lost.
+    """
     held = getattr(policy, NAME, None)
     if (not held or not snapshot.in_town
-            or held.get("epoch") != getattr(policy, "_town_visit_epoch", None)
-            or policy._inventory_weight(snapshot) > held.get("allowed", -1)):
+            or held.get("epoch") != getattr(policy, "_town_visit_epoch", None)):
+        return None
+    weight = policy._inventory_weight(snapshot)
+    if weight > held.get("allowed", -1):
+        return None
+    if not waived_speed_holds(held, weight, policy._inventory_weight_limit(snapshot)):
         return None
     return held
+
+
+def waived_speed_holds(held: dict, weight: int, raw: int | None) -> bool:
+    """Whether ``weight`` on the raw limit ``raw`` costs no more speed than the waiver ``held``
+    lost when it was given (plus ``WAIVER_EXTRA_SLOWDOWN``)."""
+    if raw is None or "weight" not in held or "limit" not in held:
+        return True
+    step = max(TOLERATED_SLOWDOWN, slowdown(held["weight"], held["limit"]))
+    return slowdown(weight, raw) <= step + WAIVER_EXTRA_SLOWDOWN
 
 
 def limit(policy: Any, snapshot: Any, current: int | None) -> int | None:
@@ -327,9 +347,39 @@ def blocked_relief(policy: Any, board: Any):
 
 def sheddable(policy: Any, board: Any) -> bool:
     """Whether the relief can still shed weight from ``board``: an unreserved surplus row, or a
-    reserved quantity ``shed_candidates`` may shed."""
+    quantity ``shed_candidates`` names that the relief's disposal composes (``composable_quantity``).
+
+    A reserved quantity the reservation refuses to dispose of is not sheddable: the relief's
+    sale and destruction (``_overweight_surplus_sale_key``) compose no key for it, so a ladder
+    that counted it never reached the forced give-way (n1-a life-546 2026-12-04 12:47, below)."""
     relief = policy._weight_relief_selection(board)
-    return bool(relief.surplus or shed_candidates(policy, board, list(relief.surplus)))
+    return bool(relief.surplus or shed_candidates(policy, board, list(relief.surplus),
+                                                  composable=True))
+
+
+# The relief's own disposal of a shed row: the destruction ``_overweight_surplus_sale_key`` composes
+# outside a store (``_town_item_command_entry_key`` with this sink and owner).  Its serializer
+# (item_reservation ``item_command``) destroys the reservation's verdict quantity, the retention
+# surplus, and composes nothing for a reserved quantity (the in-store sale is refused the same way,
+# 2026-11-28 shed-sale-uncomposable).
+DISPOSAL_OWNER = "shop-sell"
+DISPOSAL_SINK = "overweight-surplus"
+
+
+def composable_quantity(policy: Any, snapshot: Any, item: Any) -> int:
+    """How many of ``item`` the relief's disposal composes on ``snapshot``: the reservation's verdict
+    quantity for the relief's sink (``DISPOSAL_SINK``), 0 when another owner holds it.
+
+    n1-a life-546 2026-12-04 12:47 (turn 12449217): ``shed_candidates`` named 15 Potions of Heroism
+    (``heroism-carry``) and the mining set's Dwarven pick (``mining:digging-tool``); both are
+    reserved, the destruction's serializer refused them (``ownership:item-reserved:
+    overweight-surplus:serializer-error``), and the town stopped
+    town:blocked:survival:inventory_weight_ready at 219.9 lb of a 175.0 lb limit."""
+    from hengbot.item_reservation import reservation_verdict
+    verdict = reservation_verdict(policy, snapshot, item, DISPOSAL_OWNER, DISPOSAL_SINK)
+    if verdict.owner is not None:
+        return 0
+    return max(0, int(verdict.quantity if verdict.quantity is not None else item.count))
 
 
 def record_retained_only(policy: Any, board: Any) -> bool:
@@ -365,7 +415,8 @@ def sale_uncomposed(key: str | None) -> bool:
     return not key
 
 
-def shed_candidates(policy: Any, snapshot: Any, chosen: list, *, extra: int = 0) -> list:
+def shed_candidates(policy: Any, snapshot: Any, chosen: list, *, extra: int = 0,
+                    composable: bool = False) -> list:
     """Reserved quantities to shed after ``chosen`` (the relief's surplus rows), cheapest first.
 
     Rows in the relief's shape (value, signature, item, count, stores).  Kept out: artifacts,
@@ -374,6 +425,13 @@ def shed_candidates(policy: Any, snapshot: Any, chosen: list, *, extra: int = 0)
     short (``_carried_disposal_preserves_departure``, the relief's own test).  The order is the sale
     value per tenth of a pound, cheapest first; the counts stop at the tolerated weight.
     ``extra`` is weight a planned change adds to the board's load (``swap_departs``).
+
+    ``composable``: only the quantities the relief's disposal composes on this board (the module
+    function ``composable_quantity``).  The relief itself (its sale, ``sheddable``) and a Home take
+    (``take_departs``) read it so: what the reservation refuses is never shed on this board.  An
+    equipment swap (``swap_departs``, 2026-11-27) reads every reserved quantity: its load is judged
+    before the swap, and the pack's retention after it (the ammunition the overweight pack keeps,
+    ``_ammo_carry_target``) is not this board's.
     """
     from hengbot import realm_spell_book, store_settlement
     from hengbot.baseitem_knowledge import item_base_cost
@@ -397,6 +455,8 @@ def shed_candidates(policy: Any, snapshot: Any, chosen: list, *, extra: int = 0)
             continue
         value = max(0, known_sale_value(item, item_base_cost(item, policy._baseitem_costs)) or 0)
         spare = item.count - realm_spell_book.retained_count(policy, snapshot, item)
+        if composable:
+            spare = min(spare, composable_quantity(policy, snapshot, item))
         if spare > 0:
             rows.append((value / item.weight, item, value, spare))
     shed = []
@@ -435,6 +495,31 @@ def addition_departs(policy: Any, snapshot: Any, added: int) -> bool:
     if load <= tolerated_weight(raw):
         return True
     return swap_departs(policy, snapshot, load, [])
+
+
+def take_departs(policy: Any, snapshot: Any, added: int) -> bool:
+    """The weight answer of a Home take (town_pack_budget ``home_take_fits``): ``addition_departs``
+    with only what the relief composes on this board shed (``shed_candidates`` ``composable``).
+
+    A Home take is never worth shedding reserved supplies for: the take is left in Home instead,
+    and the relief cannot shed them anyway (the reservation refuses).  n1-a life-546 2026-12-04
+    12:47 (turn 12449217, journal row 169): the mining set's second digger ★ナイン (25.0 lb) was
+    admitted at 194.9 lb of a 175.0 lb limit (209.9 lb tolerated) because 15 Potions of Heroism and
+    the set's first digger were counted as shed; the take made 219.9 lb (one speed), nothing was
+    shed, and the town stopped town:blocked:survival:inventory_weight_ready.  An equipment swap's
+    own withdrawal keeps ``addition_departs``: the swap was admitted before its first step
+    (``swap_departs``, 2026-11-27), and refusing a step half-way leaves the character half-swapped.
+    """
+    if added <= 0 or not getattr(snapshot, "in_town", False):
+        return True
+    raw = policy._inventory_weight_limit(snapshot)
+    if raw is None:
+        return True
+    load = policy._inventory_weight(snapshot) + added
+    if load <= tolerated_weight(raw):
+        return True
+    shed = shed_candidates(policy, snapshot, [], extra=added, composable=True)
+    return load - sum(entry[2].weight * entry[3] for entry in shed) <= tolerated_weight(raw)
 
 
 def swap_departs(policy: Any, snapshot: Any, load: int, chosen: list) -> bool:
