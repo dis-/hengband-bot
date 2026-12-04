@@ -103,6 +103,14 @@ def _free(snapshot, cell) -> bool:
                    for monster in (*snapshot.visible_monsters, *snapshot.detected_monsters))
 
 
+def _deep_board(snapshot) -> bool:
+    return snapshot.dungeon_level >= DEEP and not snapshot.in_town
+
+
+def _deep_facts(policy, snapshot):
+    return (snapshot.floor_key, deep_t1_verdict._facts(policy, snapshot))
+
+
 class _Recorder:
     """Every decision of every policy: (floor, cell, aim, facts, hp, reason, turn).
 
@@ -116,10 +124,15 @@ class _Recorder:
     A->B where live stepped B->A is asked again on a board at B, and an owner that steps it back
     shows as a walk back and forth, whatever the reasons owning the steps."""
 
-    def __init__(self, feedback=True):
+    def __init__(self, feedback=True, *, applies=None, facts=None):
         self.rows = {}
         self.real = HengbotPolicy.choose_key
         self.feedback = feedback
+        # The boards recorded (default: 50F+ out of town) and a board's facts (default: the floor and
+        # the floor visit's T1s).  The quest floors' property (test_quest_no_alternation_property)
+        # passes its own.
+        self.applies = applies or _deep_board
+        self.facts = facts or _deep_facts
         self.seen = {}      # id(policy) -> the recent 50F+ boards asked, live's
         self.expected = {}  # id(policy) -> the free cell its last step aimed at
         self.followed = self.unfollowed = 0
@@ -127,7 +140,7 @@ class _Recorder:
     def _fed(self, policy, snapshot):
         expected = self.expected.pop(id(policy), None)
         if (not self.feedback or expected is None or snapshot.player.position == expected
-                or snapshot.dungeon_level < DEEP or snapshot.in_town):
+                or not self.applies(snapshot)):
             return snapshot
         for earlier in reversed(self.seen.get(id(policy), ())):
             if earlier.floor_key == snapshot.floor_key and earlier.player.position == expected:
@@ -140,10 +153,10 @@ class _Recorder:
         live_board = snapshot
         snapshot = self._fed(policy, snapshot)
         key = self.real(policy, snapshot)
-        if snapshot.dungeon_level >= DEEP and not snapshot.in_town:
+        if self.applies(snapshot):
             here = snapshot.player.position
             aim = _aim(here, key)
-            facts = (snapshot.floor_key, deep_t1_verdict._facts(policy, snapshot))
+            facts = self.facts(policy, snapshot)
             self.rows.setdefault(id(policy), []).append(
                 (here, aim, facts, snapshot.player.hp, policy.last_reason, snapshot.turn))
             seen = self.seen.setdefault(id(policy), [])
