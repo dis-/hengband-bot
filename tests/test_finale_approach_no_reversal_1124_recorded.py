@@ -24,12 +24,18 @@ LEFT = 4778547    # the recorded board at (10,27) that stepped '1' to (11,26)
 END = 4778564
 
 
+def replay():
+    """Every board of the floor (finale_416 ``drive``'s rows); also the deep no-alternation
+    property's replay of this floor (test_deep_no_alternation_property)."""
+    monrace = load_monrace_knowledge(EDIT / "MonraceDefinitions.jsonc")
+    return finale_416.drive(
+        finale_416.boards("finale-100f-pingpong-n1b-416-1124.jsonl.gz"), monrace)
+
+
 class FinaleApproachNoReversalRecordedTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        monrace = load_monrace_knowledge(EDIT / "MonraceDefinitions.jsonc")
-        rows = finale_416.drive(
-            finale_416.boards("finale-100f-pingpong-n1b-416-1124.jsonl.gz"), monrace)
+        rows = replay()
         cls.rows = [row for row in rows if LEFT - 10 <= row[0] <= END]
 
     def test_the_walk_does_not_step_back_to_the_cell_it_came_from(self):

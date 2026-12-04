@@ -1263,12 +1263,19 @@ def _battle_melt(policy, snapshot, cell: Position) -> str | None:
     """The battle's Stone to Mud aimed at ``cell`` (sealed_pocket ``melt_at_key``), noted for
     ``_note_dud_melt``; None for a cell an earlier melt left unchanged (``Battle.dud_melts``):
     a melt that did not change the board is never made again (a grid the board does not show,
-    floor the beam crosses, or a wall it does not reach)."""
+    floor the beam crosses, or a wall it does not reach).
+
+    A grid the board does not show is aimed at too (``unshown``): the battle's plans count such
+    a grid as a wall to melt (the stand's ``_walls_between``, the way around ``_around_way``, the
+    outflank's ``_melt_costs``), so the melt answers for the same grids.  n1-b life-427 (Angband
+    99F, 2026-12-04 18:08, loop-detected): on the stand (10,25) on Oberon's row at (10,14), the
+    stand's first wall (10,19) was a grid the dark room did not show; the melt was refused
+    there and the stand was never opened."""
     from hengbot import sealed_pocket  # import cycle
     held = battle(policy, snapshot)
     if cell in _duds(held):
         return None
-    key = sealed_pocket.melt_at_key(policy, snapshot, cell, MELT_REASON)
+    key = sealed_pocket.melt_at_key(policy, snapshot, cell, MELT_REASON, unshown=True)
     if key is not None:
         held.melt_aim = (snapshot.turn, (cell.y, cell.x))
     return key
@@ -1306,7 +1313,11 @@ def _stand_step(policy, snapshot, goal: Position, aim) -> Position | None:
 
 def _stand_key(policy, snapshot, held: Battle, target) -> str | None:
     """「なるべく距離をとって相対するように岩石溶解を使って射線を通す。可能なら相手の移動後に射線が通る
-    ようにして、先手を取ること。」"""
+    ようにして、先手を取ること。」
+
+    The stand is the one owner of the battle's destination while it is held: this answers a key
+    for it, or drops it (``held.stand`` None) before answering None, so no later rung (the
+    close-in, the approach) walks the player away from a stand this walks back to."""
     from hengbot.policy_constants import WAIT_KEY
     aim = (target.position.y, target.position.x)
     here = (snapshot.player.position.y, snapshot.player.position.x)
@@ -1379,8 +1390,15 @@ def _stand_key(policy, snapshot, held: Battle, target) -> str | None:
             return _stand_key(policy, snapshot, held, target)
         stand.held = 0
         melted = _battle_melt(policy, snapshot, Position(*walls[0]))
-        if melted is None and Position(*walls[0]) in _duds(held):
-            # This wall did not change under an earlier melt: the stand is given up.
+        if melted is None:
+            # No melt opens this wall from here (it did not change under an earlier melt, or no
+            # beam reaches it): the stand is given up, never kept unanswered.  The stand owns
+            # the walk while it is held (``_stand_key`` answers for it or drops it): kept here
+            # with None, the close-in below stepped off it and the stand walk stepped back on
+            # the next board.  n1-b life-427 (Angband 99F, 2026-12-04 18:08, loop-detected): at
+            # the stand (10,25) the melt of its unshown first wall (10,19) was refused, the
+            # close-in stepped '7' to (9,24) and the stand walk '3' back, 39 times broken by the
+            # livelock's teleport (all 39 of the floor's Teleportation scrolls).
             held.refused.add((stand.cell, aim))
             held.stand = None
             return _stand_key(policy, snapshot, held, target)
