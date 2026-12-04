@@ -125,7 +125,7 @@ from hengbot import (
 )
 from hengbot.magic_eater_devices import PLAYER_CLASS_MAGIC_EATER
 from hengbot.item_reservation import decision_memo
-from hengbot.model import MonsterState, Position
+from hengbot.model import Position
 from hengbot.policy_constants import RANGED_MAX_DISTANCE, REST_MACRO, WAIT_KEY
 from hengbot.projection_path import projection_path
 from hengbot.q2_kill_credit import _killed as kill_line
@@ -757,14 +757,20 @@ def acting_around(policy, snapshot, navigator) -> list:
             and _acts(open_cells, _cell(monster.position), _vision(policy, monster.race_id), here)]
 
 
-def _looked_at(navigator, snapshot, cell) -> bool:
-    """A monster on ``cell`` would be seen from where the player stands: in his line, and in his
-    light or on a lit grid (a room lit by the plan's scroll)."""
-    here = _cell(snapshot.player.position)
-    distance = quest_exposure.game_distance(here, cell)
+def _looked_from(navigator, snapshot, spot, cell) -> bool:
+    """The one reading of "a monster on ``cell`` would be seen from ``spot``": in the line from
+    ``spot``, and in the player's light or on a lit grid (a room lit by the plan's scroll).  The lure's
+    cells where a member is looked for (``lure_cells`` ``close``) and the group's check of a member's
+    last cell (``_looked_at``) both read it, so the walk to look for a member ends with it looked at."""
+    distance = quest_exposure.game_distance(spot, cell)
     return (not snapshot.player.blind and distance <= MAX_PLAYER_SIGHT
             and (distance <= max(1, snapshot.light_radius or 1) or quest_room_light.drawn_lit(snapshot, cell))
-            and quest_exposure.projectable(navigator.battlefield.terrain, here, cell))
+            and quest_exposure.projectable(navigator.battlefield.terrain, spot, cell))
+
+
+def _looked_at(navigator, snapshot, cell) -> bool:
+    """A monster on ``cell`` would be seen from where the player stands (``_looked_from``)."""
+    return _looked_from(navigator, snapshot, _cell(snapshot.player.position), cell)
 
 
 def _killed_races(policy, snapshot) -> set:
@@ -923,10 +929,20 @@ def _side_of(policy, race, split) -> str | None:
 
 def lure_cells(policy, snapshot, navigator, plan, board, index, *, close, wander=False) -> dict[int, set]:
     """Step 4: the pulling cells of member ``index`` by how many other members act there: where it
-    acts on the player (``close``: where it would be seen; for one on the board that never comes,
-    where it is killed from, ``attack_cells``); never where both sides act, nor, for a
-    member with a side, where a living summoner of the other side acts.  ``wander``: where it acts
-    from its last cell or a cell one step from it (``_lure_path``'s kept wait)."""
+    acts on the player (``close``: where it would be seen, ``_looked_from``; for one on the board
+    that never comes, where it is killed from, ``attack_cells``); never where both sides act, nor,
+    for a member with a side, where a living summoner of the other side acts.  ``wander``: where it
+    acts from its last cell or a cell one step from it (``_lure_path``'s kept wait).
+
+    A member off the board is closed on to where its last cell is looked at, never to the cells a
+    shot at that cell is taken from: no shot is taken at what the board does not show, and from a
+    shooting cell in the dark its cell is not looked at, so it never leaves the group
+    (``_note_group``).  n1-c life-231 (Quest 33, 2026-12-05 01:31-01:32, Zombie Magic-Eater Lv46):
+    two shadowers (shown as race 964, read as the Shambler 786, hidden_race) last on the board at
+    (18,60) on turn 3996123 and (18,57) on 3999294, read as never coming.  The lure walked 53 steps
+    to a cell a shot at (18,60) is taken from ([14,52], 10 away in the dark), handed the board on to
+    the plan there (nothing to shoot), and the sweep's walk to its stop [20,39] stepped off to
+    [14,51], from which the lure stepped back, until the livelock stop at 4004110."""
     race, cell, _summons = navigator.summon_group[index]
     froms = ([(cell[0] + dy, cell[1] + dx) for dy in (-1, 0, 1) for dx in (-1, 0, 1)] if wander
              else [cell])
@@ -945,10 +961,11 @@ def lure_cells(policy, snapshot, navigator, plan, board, index, *, close, wander
     occupied = {_cell(position) for position in board.occupied}
     # A member that never comes, on the board: closed on to the cells it is killed from
     # (``attack_cells``, the fire answer's own), not merely to where it is seen (n1-a life-537).
+    # Off the board it is looked for (``_looked_from``): n1-c life-231.
+    on_board = next((monster for monster in _on_board(snapshot) if monster.index == index), None)
     attack = None
-    if close and never_comes(policy, snapshot, navigator, plan, board, index):
-        attack = {_cell(spot) for spot in attack_cells(
-            policy, snapshot, navigator, _member(policy, snapshot, navigator, index))}
+    if close and on_board is not None and never_comes(policy, snapshot, navigator, plan, board, index):
+        attack = {_cell(spot) for spot in attack_cells(policy, snapshot, navigator, on_board)}
     by_count: dict[int, set] = {}
     for spot, kind in walkable.items():
         if (kind not in _STAND or spot in refused or spot in occupied
@@ -957,7 +974,7 @@ def lure_cells(policy, snapshot, navigator, plan, board, index, *, close, wander
         if attack is not None:
             pulls = spot in attack
         else:
-            pulls = any(_sight_line(open_cells, spot, at) if close else _acts(open_cells, at, vision, spot)
+            pulls = any(_looked_from(navigator, snapshot, spot, at) if close else _acts(open_cells, at, vision, spot)
                         for at in froms)
         if not pulls or any(_acts(open_cells, where, seen, spot) for where, seen in other_side):
             continue
@@ -1045,19 +1062,6 @@ def _closed_on(policy, snapshot, race) -> bool:
 # The pulling cells read for a member's coming (``never_comes``): the nearest of them, as the lure
 # walks to the nearest; a farther one is no wait the lure would take.
 _COMING_SPOTS = 24
-
-
-def _member(policy, snapshot, navigator, index):
-    """Member ``index``: the board's monster, else one of its race on its last cell."""
-    found = next((monster for monster in _on_board(snapshot) if monster.index == index), None)
-    if found is not None:
-        return found
-    race, cell, summons = navigator.summon_group[index]
-    knowledge = policy._monrace_knowledge.get(race)
-    hp = int(getattr(knowledge, "max_hp", 0) or 0)
-    names = getattr(knowledge, "names", None) or ("",)
-    return MonsterState(index=index, position=Position(*cell), hp=hp, max_hp=hp, distance=0,
-                        friendly=False, pet=False, name=names[0], race_id=race, can_summon=bool(summons))
 
 
 def never_comes(policy, snapshot, navigator, plan, board, index) -> bool:
