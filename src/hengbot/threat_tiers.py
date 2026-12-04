@@ -62,6 +62,7 @@ from hengbot import (
 from dataclasses import replace
 
 from hengbot.item_reservation import decision_memo
+from hengbot.reasons import RELOCATING, ROWS as REASON_ROWS
 # The façade (maintainability review 2026-11-09, step 4): every name of the split modules is
 # re-exported here, so ``threat_tiers.X`` keeps working for callers, tests and their patches.
 from hengbot.instant_death import (  # noqa: F401
@@ -454,6 +455,23 @@ def walk_leaves(policy, snapshot, hostiles) -> bool:
 
 
 SENSED_LEAVE_PREFIX = "sensed-t1:"
+# The sensed leave's answers that leave the floor, and those that keep the player on it (the
+# relocations): every RELOCATING row of this rule in the reason registry (reasons.py) but the two.
+SENSED_LEAVES_FLOOR = frozenset(SENSED_LEAVE_PREFIX + name for name in ("stairs", "recall"))
+SENSED_RELOCATIONS = frozenset(
+    row.pattern for row in REASON_ROWS
+    if row.kind == RELOCATING and row.pattern.startswith(SENSED_LEAVE_PREFIX)) - SENSED_LEAVES_FLOOR
+
+
+def relocation_stayed(snapshot) -> bool:
+    """This board is the landing of a relocation the sensed leave chose (``SENSED_RELOCATIONS``,
+    the completed operation's owner), and the leave is asked again: the relocation left the player
+    inside an awake T1's sensing radius, so it did not leave (owner 2026-11-08 「その敵の感知範囲内なら
+    早急に離脱する」).  n1-b life-428 (迷宮 10F, 66x22, 2026-12-04): チーターマン『アリエス』 (vision
+    20) in the middle of the floor; 14 Teleportation scrolls and 2 Phase Door scrolls were read
+    one landing after another, each landing inside its radius again, and Word of Recall waited
+    behind them until the unique stood beside the player."""
+    return snapshot.completed_operation_owner in SENSED_RELOCATIONS
 
 
 def sensing_distance(snapshot, monster) -> int:
@@ -513,7 +531,9 @@ def sensed_t1_leave_key(policy, snapshot) -> str | None:
     detected, that is T1 on its own, with the player inside its sensing radius: leave now by step
     6's leave, never rest there.  The order is design 3.2's for a faster monster or one reaching at
     range: stairs underfoot, *Destruction*, a relocation scroll, Word of Recall; a walk only while
-    no awake hostile is faster and none reaches at range.  Outside the radius nothing changes.
+    no awake hostile is faster and none reaches at range.  On the landing of this leave's own
+    relocation (``relocation_stayed``) Word of Recall goes before the next relocation (supervisor
+    2026-12-05, n1-b life-428).  Outside the radius nothing changes.
     Where the tiers do not decide leaving (``leave_decided_here``: quest plans keep their order,
     only 即死 pre-empts it; a floor that leaving fails the quest; town) it does not apply, but
     for a random quest floor whose exit lock holds, where the approach and the use of
@@ -578,6 +598,20 @@ def sensed_t1_leave_key(policy, snapshot) -> str | None:
     used = destruction_use.loot_then_use(policy, snapshot, strong, loot=False).key
     if used is not None:
         return used
+    # Word of Recall: the scroll, else the caster's spell (policy._recall_spell_means); none while
+    # recalling, blind or confused.
+    recall = None
+    if not snapshot.player.recalling and not (snapshot.player.blind or snapshot.player.confused):
+        recall = (next((item for item in snapshot.inventory if item.is_recall_scroll), None)
+                  or policy._recall_spell_means(snapshot))
+        if recall is not None and not policy._can_read_scrolls(snapshot):
+            recall = None
+    # The relocation read on the board before landed inside the radius again (relocation_stayed):
+    # Word of Recall leaves the floor before another relocation is read; the relocations below
+    # keep the player away while it counts down (supervisor 2026-12-05, n1-b life-428).
+    if recall is not None and relocation_stayed(snapshot):
+        policy.last_reason = SENSED_LEAVE_PREFIX + "recall"
+        return policy._read_key(snapshot, recall)
     # Blind: the teleport no scroll can give (blind_teleport_key), in the scroll's place.
     if (blind := blind_teleport_key(policy, snapshot, SENSED_LEAVE_PREFIX + "teleport")) is not None:
         return blind
@@ -586,13 +620,9 @@ def sensed_t1_leave_key(policy, snapshot) -> str | None:
         policy.last_reason = SENSED_LEAVE_PREFIX + (
             "teleport" if scroll.is_teleport_scroll else "phase")
         return policy._read_key(snapshot, scroll)
-    if not snapshot.player.recalling and not (snapshot.player.blind or snapshot.player.confused):
-        # The scroll, else the caster's Word of Recall (policy._recall_spell_means).
-        recall = (next((item for item in snapshot.inventory if item.is_recall_scroll), None)
-                  or policy._recall_spell_means(snapshot))
-        if recall is not None and policy._can_read_scrolls(snapshot):
-            policy.last_reason = SENSED_LEAVE_PREFIX + "recall"
-            return policy._read_key(snapshot, recall)
+    if recall is not None:
+        policy.last_reason = SENSED_LEAVE_PREFIX + "recall"
+        return policy._read_key(snapshot, recall)
     if walk_leaves(policy, snapshot, hostiles):
         with left_cells.walking_as(policy, SENSED_LEAVE_PREFIX + "walk"):
             step = policy._flee_step(snapshot, hostiles)
