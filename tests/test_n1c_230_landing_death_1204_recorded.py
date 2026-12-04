@@ -50,7 +50,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest import mock
 
-from hengbot import haste_sustain, reasons, speed_dose
+from hengbot import escape_count, haste_sustain, reasons, speed_dose
 from hengbot.model import SV_POTION_SPEED, TVAL_POTION, parse_snapshot
 from hengbot.monrace_knowledge import load_monrace_knowledge
 from tests.support.recorded import EDIT, _policy
@@ -126,7 +126,11 @@ class LeaveWalkTakesTheDoseTest(_Floor):
         self.assertEqual((reason, key), (LEAVE_WALK, "7"))
 
     def test_escapes_keep_their_boards_and_every_awake_walk_is_the_dose(self):
-        rows = self.replay()
+        # The floor's escapes held at the recorded count (0: none joined it then), so the floor's
+        # later walks still ask the upkeep; with the count's 2026-12-04 answer the second
+        # teleport (4017536) starts the return instead (test_n1c_230_escape_count_1204_recorded).
+        with mock.patch.object(escape_count, "_emergency", lambda _reason: False):
+            rows = self.replay()
         self.assertEqual(len(rows), 32)
         doses = []
         for turn, live_reason, live_key, reason, key, awake in rows:

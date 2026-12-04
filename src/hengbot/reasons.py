@@ -85,7 +85,6 @@ _rows(EMERGENCY, ("policy", "policy_combat", "threat_tiers", "threat_escape"), _
       "emergency:teleport", "emergency:teleport:absorbed-power", "emergency:teleport-staff",
       "emergency:phase", "emergency:stairs")
 _rows(EMERGENCY, ("policy", "once_quest_recall"), _RULE_EMERGENCY, "emergency:recall")
-_rows(EMERGENCY, "policy_combat", _RULE_EMERGENCY, "emergency:seek-upstairs")
 # Owner 2026-11-12 「テレポート追尾が3体以上で致死的なときは破壊の次にテレポートを優先して試す」: the
 # teleport from a pack of followers (teleport_follower.pack_teleport_key) is the ladder's escape.
 _rows(EMERGENCY, "teleport_follower", _RULE_EMERGENCY,
@@ -411,6 +410,12 @@ _rows(WALK, "policy", _RULE_WALK, "flee", "flee:wait", "status-threat:retreat", 
 _rows(WALK, "threat_tiers", _RULE_WALK, "sensed-t1:walk")
 _rows(WALK, "ladder_combat", _RULE_WALK + " (n1-c life-209: a declared walk-out's step to its up-stair)",
       "flee:seek-upstairs")
+# The emergency ladder's step toward an up staircase (no teleport, phase or Recall left).  An
+# EMERGENCY row until 2026-12-04; since an EMERGENCY escape joins the count whenever it is sent
+# (escape_count ``joins``, coordinator 2026-12-04, n1-c life-230), each step would have counted as
+# one escape, two steps a town return.  A walk, as the walk-out's own step above.
+_rows(WALK, "policy_combat", _RULE_WALK + " (the emergency ladder's step to an up-stair)",
+      "emergency:seek-upstairs")
 _rows(WALK, "threat_tiers", "owner 2026-11-10 P2 「積極的に*破壊*で消しにいく」: a step toward a T1 known only "
       "by detection, to bring it into the *Destruction* radius; no escape", "sensed-t1:approach-destruction")
 _rows(WALK, ("policy_combat", "summoner_wait"), _RULE_WALK, "summoner:retreat")

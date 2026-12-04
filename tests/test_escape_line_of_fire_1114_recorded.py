@@ -1,9 +1,10 @@
-"""The two-escape return counts an escape only when a cause had a line of fire (owner 2026-11-14).
+"""The two-escape return counts a relocating escape only when a cause had a line of fire (owner
+2026-11-14); the emergency ladder's escapes join whenever sent (coordinator 2026-12-04).
 
 Owner 2026-11-14 (verbatim): 「テレポートを使い逃げにカウントするのは射線が通っている場合のみに
 したい。」  line_of_fire owns the reading: the game's projectable (range 18) over the board, an
-unknown grid stopping it; every counted escape reason is counted by it, and the latches that start
-the return on the second escape before it is counted ask it too.  The owner's 「数える」 of the
+unknown grid stopping it; every relocating escape reason is counted by it (escape_count.joins, the
+one answer the latches that start the return on the second escape ask too).  The owner's 「数える」 of the
 same day keeps summons:leave-teleport and no-wait:escape-scroll counted (line_of_fire.PROOF_REASONS).
 
 Recorded: tests/fixtures/escape-los-1114.jsonl.gz (tests/extract_escape_los_1114_fixture.py),
@@ -18,8 +19,11 @@ absorbed *Destruction* on several of these boards, which the fresh process has n
 
 * 1654, 7836354 (16:53:59, the live board decided sensed-t1:approach-destruction): Teleportation
   with no hostile in view, the 即死 test's causes (ニカデーモン, レッサー・バルログ) detected beyond
-  unknown grids -- no line of fire, not counted, and with one escape counted already it latches
-  no return.  The old reading (line_of_fire ``projectable``) reads unknown grids open and finds lines.
+  unknown grids -- no ``counting`` line of fire.  The ``projectable`` reading (unknown grids open,
+  the ``danger`` reading of the 50F+ teleport's own gate) finds lines.  Until 2026-12-04 the
+  escape was not counted; since (coordinator 2026-12-04, n1-c life-230, escape_count.joins) the
+  emergency ladder's teleport joins the count whenever sent, and with one escape counted already
+  it latches the return.  The 11-14 line of fire stays with the relocating escapes (1629 below).
 * 1654, 7836363: the レッサー・バルログ in view three cells off -- counted.
 * 1654, 7836366 (16:53:59, the live emergency:teleport of the brief): nothing in view, but the
   レッサー・バルログ detected four cells off on known glass floor (GLASS_FLOOR: LOS and PROJECTION,
@@ -119,7 +123,7 @@ class EscapeLineOfFireRecordedTest(unittest.TestCase):
         return [m for m in (*snapshot.visible_monsters, *snapshot.detected_monsters)
                 if m.hostile and m.race_id == race]
 
-    def test_a_teleport_with_no_cause_in_the_line_of_fire_is_no_escape(self):
+    def test_an_emergency_teleport_counts_without_the_counting_line(self):
         policy, snapshot, reason, before, after = self.step("1654", 7836354)
         self.assertEqual(reason, "emergency:teleport")
         self.assertFalse([m for m in snapshot.visible_monsters if m.hostile])
@@ -129,17 +133,26 @@ class EscapeLineOfFireRecordedTest(unittest.TestCase):
         # The old reading: unknown grids open, so the projection reaches through them.
         self.assertTrue(any(line_of_fire.projectable(policy, snapshot, m.position, snapshot.player.position)
                             for m in causes))
-        self.assertEqual((before, after), (0, 0))
+        self.assertEqual((before, after), (0, 1))
 
-    def test_a_teleport_counted_nowhere_latches_no_return(self):
+    def test_the_second_emergency_teleport_latches_the_return(self):
         def one_counted(policy):
             policy._dive_emergencies = 1  # DECLARED CONSTRUCTED: one escape counted on 60F
             self.assertFalse(policy._returning_to_town)
-        policy, _, reason, before, after = self.step("1654", 7836354, before=one_counted)
-        self.assertEqual(reason, "emergency:teleport")
-        self.assertEqual((before, after), (1, 1))
-        self.assertNotEqual(policy._last_return_trigger, "emergency-repeat")
-        self.assertFalse(policy._returning_to_town)
+        boards = self.cases["1654"]
+        index = next(i for i, raw in enumerate(boards) if raw["turn"] == 7836354)
+        policy = self.policy()
+        with no_depth_gate():
+            for raw in boards[:index]:
+                self.decide(policy, raw)
+            one_counted(policy)
+            self.decide(policy, boards[index])
+            # The read latches the return as the floor's second escape before it is counted.
+            self.assertEqual(policy.last_reason, "emergency:teleport")
+            self.assertEqual(policy._last_return_trigger, "emergency-repeat")
+            self.assertTrue(policy._returning_to_town)
+            self.decide(policy, boards[index + 1])
+        self.assertEqual(policy._dive_emergencies, 2)
 
     def test_damage_from_an_unseen_attacker_stands_for_the_line(self):
         """DECLARED CONSTRUCTED: an unseen attacker's loss on 7836354 (``unseen_correction``),

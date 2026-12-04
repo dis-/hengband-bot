@@ -2687,10 +2687,13 @@ class CombatMixin:
             self._emergency_escape_pending = True
             self._emergency_return_active = True
             # Owner 2026-11-14 「テレポートを使い逃げにカウントするのは射線が通っている場合のみ
-            # にしたい。」: the escape this ladder takes on this board counts (and may latch the
-            # return as the second) only when one of its causes has a line of fire to the
-            # player; the damage that reached the player (an unseen attacker's loss, the
-            # observed or carried loss) stands for one, as the owner's 「数える」 of the same day.
+            # にしたい。」: the line of fire of this board's causes is noted for a relocating
+            # escape the ladder may take (line_of_fire); the damage that reached the player (an
+            # unseen attacker's loss, the observed or carried loss) stands for one, as the
+            # owner's 「数える」 of the same day.  With it the return latches here, before the rung
+            # is known, as the second escape; the ladder's own reads (the registry's EMERGENCY
+            # rows) join the count whenever sent and latch it themselves
+            # (_latch_repeat_emergency_return, escape_count.joins; coordinator 2026-12-04).
             in_fire = line_of_fire.note(
                 self, snapshot, line_of_fire.ladder_causes(self, snapshot, hostiles, [
                     monster for monster in summoners
@@ -2728,6 +2731,9 @@ class CombatMixin:
                     if self._quest_exit_would_fail(snapshot)
                     else "emergency:stairs"
                 )
+                # The second escape of the floor latches the return as the ladder's reads do
+                # (escape_count.joins; coordinator 2026-12-04, n1-c life-230).
+                self._latch_repeat_emergency_return(snapshot, self.last_reason)
                 return stairs
 
             # A blind player whose escape needs no scroll (blind_teleport_key) escapes

@@ -30,11 +30,23 @@ on the question 「*破壊*すれば階の脅威は減るので滞在しても�
   (13:26-13:40, Mountain 47F): the second escape latched the return, the Recall answered n to
   the reset question outside the band and every visit landed on 50F again, six times.  The
   emergency ladder's own returns (low HP, a status, an instant death) are not the count's.
+- Whether an escape joins the count is one answer (``joins``): an escape of the registry's
+  ``EMERGENCY`` kind joins whenever the decision sent it; any other counted escape (``RELOCATING``)
+  joins as the owner's 2026-11-14 line of fire says (line_of_fire ``counts``).  Coordinator
+  2026-12-04 (the owner's 2026-12-02 leave to set in-game rules): the emergency ladder already
+  judged the board an emergency, and on 50F+ the teleport is read only on the 即死 board of the
+  monsters with a line of fire (deep_teleport ``allows``, the ``danger`` reading of 2026-11-15 Q5);
+  the count must not judge again with another reading whether that escape was one.  n1-c life-230
+  (Angband 89F, 2026-12-04): four Teleportation scrolls read on 即死 boards (the in-fire p95 1130,
+  623, 630, 721 against HP 613) were counted none (the ``counting`` reading took the unknown grids
+  for walls), so the second (turn 4017536) latched no return and the character died 225 game turns
+  later on the fourth landing.  The 11-14 intent (a teleport from a monster that cannot reach the
+  player is no escape) stays with the relocating escapes, where the leave from a sensed monster is.
 """
 
 from __future__ import annotations
 
-from hengbot import dive_floor
+from hengbot import dive_floor, line_of_fire, reasons
 from hengbot.model import Position, game_distance
 
 CAUSE_BOARD = "_escape_cause_board"
@@ -74,6 +86,23 @@ def reset(policy) -> None:
 def start_dive(policy) -> None:
     reset(policy)
     setattr(policy, TOTAL, 0)
+
+
+def _emergency(reason) -> bool:
+    row = reasons.lookup(reason)
+    return row is not None and row.kind == reasons.EMERGENCY
+
+
+def joins(policy, snapshot, reason) -> bool:
+    """The escape ``reason`` decided on ``snapshot`` joins the floor's count: the one answer the
+    observation's count (``joined``) and the latches that start the return on the second escape
+    before it is counted (policy ``_latch_repeat_emergency_return``) read (the module docstring)."""
+    return _emergency(reason) or line_of_fire.counts(policy, snapshot, reason)
+
+
+def joined(policy, reason) -> bool:
+    """``joins`` for the escape decided on the previous board (the observation's reading)."""
+    return _emergency(reason) or line_of_fire.counted(policy, reason)
 
 
 def count(policy, *, judged: bool = True) -> None:
