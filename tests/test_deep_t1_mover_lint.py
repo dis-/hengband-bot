@@ -73,7 +73,13 @@ class DeepT1MoverLintTest(unittest.TestCase):
         # n1-c life-227 (Angband 75F, 2026-12-01 08:30:22): 38 deep-t1:recall-wait on (17,94)
         # stopped as loop-detected; the wait is emitted only while player.recalling.
         from hengbot import reasons
-        self.assertEqual(lint.waiters(), {"deep_t1_verdict.py:_recall_wait_key": {"deep-t1:recall-wait"}})
+        # The pack's choke hold is watched too since 2026-12-04 (``melee:choke``): its wait
+        # ``melee:choke-hold`` is held by the loop guard as well.
+        self.assertEqual(lint.waiters(), {"deep_t1_verdict.py:_recall_wait_key": {"deep-t1:recall-wait"},
+                                          "policy_combat.py:_choke_engagement_key": {"melee:choke-hold"},
+                                          "policy_combat.py:_melee_swarm_combat_key": {"melee:choke-hold"},
+                                          "policy_supply.py:_unseen_retreat_intercept_key": {"melee:choke-hold"}})
+        self.assertTrue(reasons.stationary("melee:choke-hold"))
         self.assertTrue(reasons.stationary("deep-t1:recall-wait"))
         self.assertFalse(reasons.stationary("deep-t1:recall-wait-walk"))
         # Revert: without its row the lint fails.

@@ -9,7 +9,8 @@ verdict of deep_t1_verdict (coordinator 2026-12-01: the class has a mechanical c
 A mover here is a function of src/hengbot that steps the character (calls ``_step_toward``, or
 returns the step as a Position) on a board whose reason (an assignment to ``last_reason``) is one of ``WATCHED`` -- the approach to a
 *Destruction*, the sensed T1 leave, destruction_loot's fetches, the deep stuck walk, the descent
-walks, the loot walks and the oscillation breaker.  Each mover must either ask the verdict itself
+walks, the loot walks, the oscillation breaker and the pack's choke owners (``detected:prepare-choke``,
+``melee:choke``, 2026-12-04).  Each mover must either ask the verdict itself
 (call one of ``READERS``) or be listed in scripts/deep_t1_movers.json with the reason it is
 answered for (the ladder layer below deep_t1_verdict.key, the order of the rung above it ...).
 A new mover with neither fails; a listed function that is no mover any more fails (stale).
@@ -43,8 +44,10 @@ WATCHED_PREFIXES = next(
 # The one walk every mover composes (scripts/step_gate_lint.py) and the guard it must ask.
 WALK = (SOURCE / "policy_navigation.py", "_step_toward")
 # The calls that read the one verdict (deep_t1_verdict and its readers in threat_tiers).
+# ``walk_on``: the one answer to "walk on, or hold a choke here" the pack's choke owners ask
+# (2026-12-04, n1-a life-546 90F: the detected choke and the stuck walk between two cells).
 READERS = frozenset({"verdict", "loot_first", "committed_walk_key", "_verdict_leaves",
-                     "approach_owns", "approach_committed", "oscillation_key"})
+                     "approach_owns", "approach_committed", "oscillation_key", "walk_on"})
 
 
 def _value(node, table):
@@ -203,7 +206,7 @@ def main() -> int:
                         "below are not under the turn-back guard")
     for site, reads in sorted(found.items()):
         if not reads and site not in listed:
-            problems.append(f"{site}: walks for a T1, a fetch or the stairs without asking "
+            problems.append(f"{site}: walks for a T1, a fetch, the stairs or a choke without asking "
                             "deep_t1_verdict; ask it, or list it in deep_t1_movers.json with why")
     for site in sorted(set(listed) - set(found)):
         problems.append(f"{site}: listed in deep_t1_movers.json but no longer a mover (stale)")

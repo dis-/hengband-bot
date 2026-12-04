@@ -339,6 +339,35 @@ def loot_first(policy, snapshot) -> bool:
     return not threat_tiers.approach_committed(policy, snapshot)
 
 
+def walk_on(policy, snapshot, hostiles) -> bool:
+    """The one 50F+ answer to "walk on, or hold a choke here" for the melee-pack choke owners
+    (policy ``_detected_threat_preparation_key``, policy_combat ``_melee_swarm_combat_key`` and
+    ``_choke_engagement_key``): True when no choke is held -- the verdict moves the character
+    (``LEAVE`` or ``DESTROY``), or ``hostiles`` are an engagement the free attacks win
+    (threat_tiers ``free_win``: ``tier_of`` T3, the engagement's own reading, its decided side
+    held with the tiers' margin, the reading the decision row records).  Then
+    the walk goes on and the fight is met where the walk meets the pack; a T2 pack (only the
+    supplies win it) still gets its choke, and below 50F, on quest floors and on the finale's
+    floors nothing changes (``in_scope``).  Not the summoner's choke or the anaguma pocket: a
+    summoner's pack grows, which the tier of the board does not see.
+
+    n1-a life-546 (Rogue Lv50, HP 1129, permanent speed +26, Angband 90F, 2026-12-04 05:46:47,
+    turn 12422487, loop-detected): 12-16 awake シャウラス・リーパー (race 1234, L33, speed +5, two
+    3d13 blows, FRIENDS) at the mouth of the tunnel the pocket had dug; from its end (38,9) one was
+    in view, the detected choke handed the board to the visible channel (one converging melee
+    monster, no swarm), and the walk (seek-loot, then the stuck walk) stepped '9' to (37,10), out
+    of its sight, where the detected choke stepped '1' back: 30 times each way in 82 decisions, to
+    the loop guard.  The tier was T3 throughout (free margin 516-931 over the reserve 113), and
+    pack animals keep out of a corridor while the player's HP is high (policy_combat
+    ``_choke_stall_released_for``), so the choke waited for a pack that came one at a time."""
+    if not hostiles or not in_scope(policy, snapshot):
+        return False
+    found = verdict(policy, snapshot)
+    if found is not None and found.kind in (LEAVE, DESTROY):
+        return True
+    return threat_tiers.free_win(policy, snapshot, hostiles)
+
+
 def committed_walk_key(policy, snapshot) -> str | None:
     """The step of the walk the floor visit committed to for a known T1, else None: the begun
     fetch of destruction_loot (only where ``loot_first`` lets it go on), else the committed

@@ -20,6 +20,10 @@ decided in order by one policy's public ``choose_key`` -- the prepare-choke walk
 (20,18) it began, the same hold's bound, a hostile shot in view at (13,27), and the walk back
 near the wolves where the recording prepared a choke and waited at (30,12) again.
 
+DECLARED CONSTRUCTED (2026-12-04): the hold and its bound are exercised with deep_t1_verdict
+``walk_on`` answering False (``choke_held``); on this floor the packs are T3, so the 50F+ answer
+holds no choke for them at all (``test_at_95f_the_free_attacks_win_and_no_choke_is_held``).
+
 DECLARED RECONSTRUCTED: the Magic-Eater's power lists are the viewer's record of the same
 character on 2026-11-19 05:41 (fixtures/n1b-411-loot-walk-1119.me-lists.json, the capture keeps
 none), and the floor's earlier power uses (the once-only arrival casts, and the redetection the
@@ -36,7 +40,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from hengbot import me_powers, summoner_wait
+from unittest import mock
+
+from hengbot import deep_t1_verdict, me_powers, summoner_wait
 from hengbot.model import SV_ROD_DETECTION, SV_STAFF_DETECT_EVIL, Position, parse_snapshot
 from hengbot.monrace_knowledge import load_monrace_knowledge
 from hengbot.policy_constants import DETECTED_THREAT_HOLD_MAX_GAME_TURNS
@@ -63,8 +69,14 @@ class HoldChoke1119RecordedTest(unittest.TestCase):
     def board(self, raw):
         return parse_snapshot(copy.deepcopy(raw), self.monrace)
 
-    def replay(self, runs, *, between=None):
-        """Decide every board of ``runs`` in order; {turn: (board, key, reason)}."""
+    def replay(self, runs, *, between=None, choke_held=False):
+        """Decide every board of ``runs`` in order; {turn: (board, key, reason)}.  ``choke_held``:
+        deep_t1_verdict ``walk_on`` answers False (DECLARED CONSTRUCTED, the module docstring),
+        so the hold and its bound are exercised as on a floor where the pack is not T3."""
+        if choke_held:
+            patch = mock.patch.object(deep_t1_verdict, "walk_on", lambda policy, snapshot, hostiles: False)
+            patch.start()
+            self.addCleanup(patch.stop)
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         policy = _policy(Path(directory.name), self.monrace)
@@ -110,14 +122,14 @@ class HoldChoke1119RecordedTest(unittest.TestCase):
 
     def test_a_fresh_policy_prepares_the_choke_as_recorded(self):
         """Control: without the waited-out hold the walk near the wolves arms the wait."""
-        _, answers = self.replay(["rearm"])
+        _, answers = self.replay(["rearm"], choke_held=True)
         self.assertEqual(answers[REARM][2], PREPARE)
         self.assertEqual(answers[WOLF_HOLD][1:], ("5", summoner_wait.HOLD_CHOKE_REASON))
 
     # ------------------------------------------------------------ the pins
 
     def test_the_hold_waits_to_its_bound_and_records_the_pack(self):
-        policy, answers = self.replay(["arm", "expire"])
+        policy, answers = self.replay(["arm", "expire"], choke_held=True)
         board, key, reason = answers[HOLD_START]
         self.assertEqual(board.player.position, HOLD_CELL)
         self.assertEqual((key, reason), ("5", summoner_wait.DETECTED_HOLD_CHOKE_REASON))
@@ -144,8 +156,18 @@ class HoldChoke1119RecordedTest(unittest.TestCase):
         def between(policy, name):
             if name == "rearm":
                 summoner_wait.forget_floor_visit(policy)
-        _, answers = self.replay(["arm", "expire", "sight", "rearm"], between=between)
+        _, answers = self.replay(["arm", "expire", "sight", "rearm"], between=between, choke_held=True)
         self.assertEqual(answers[REARM][2], PREPARE)
+
+    def test_at_95f_the_free_attacks_win_and_no_choke_is_held(self):
+        """2026-12-04 (deep_t1_verdict ``walk_on``): the packs the floor waited for are T3 to the
+        Lv50 Magic-Eater, so no board of the four runs waits at a choke or walks to one for
+        them: the walk goes on (the floor's 4,137 game turns of waits were the halt)."""
+        _, answers = self.replay(["arm", "expire", "sight", "rearm"])
+        self.assertFalse([turn for turn, (_board, _key, reason) in answers.items()
+                          if reason in (PREPARE, summoner_wait.DETECTED_HOLD_CHOKE_REASON)])
+        board = answers[HOLD_START][0]
+        self.assertEqual(board.player.position, HOLD_CELL)
 
 
 if __name__ == "__main__":

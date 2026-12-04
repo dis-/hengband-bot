@@ -36,6 +36,15 @@ stuck walk (``stuck:deep-walk``) going '9' from (15,96) and '1' from (14,97) by 
 through until the viewing server's loop detector stopped n1-c life-228 on Angband 83F (2026-12-02
 17:24:13, turn 31656360, 32 decisions; the root, the tour re-picking its frontier on each cell, is
 fixed in deep_teleport ``_tour_step``).
+
+No T1 needed (2026-12-04): until then the guard read only boards where a T1 was known (the
+verdict not None), and n1-a life-546 (Angband 90F, 2026-12-04 05:46:47, turn 12422487, a T3 pack
+of eight シャウラス・リーパー and no T1) walked '9' (the stuck walk, seek-loot) from (38,9) and
+'1' (the detected choke, ``detected:prepare-choke``) back from (37,10) until the loop detector
+stopped it.  The root, two answers to "walk on or hold a choke here", is fixed in
+deep_t1_verdict ``walk_on``; the facts of a board with no T1 are the empty set, so the stretch
+ends only by an HP drop or the floor.  The choke owners' reasons are watched too
+(``detected:``, ``melee:choke``).
 """
 from __future__ import annotations
 
@@ -44,9 +53,11 @@ MEMORY = "_deep_turnback_steps"  # (floor_key, ((from, to, reason, facts, hp, tu
 # n1-a life-546 76F walked one of 10: five cells out, five back).
 MAX_PERIOD = 12
 # The reasons of the rungs that move the character for a known 50F+ T1, for the items before a
-# *Destruction* or for the stairs (scripts/deep_t1_mover_lint.py: its WATCHED_PREFIXES).
+# *Destruction*, for the stairs, or to a choke for a pack (scripts/deep_t1_mover_lint.py: its
+# WATCHED_PREFIXES).
 WATCHED_PREFIXES = ("sensed-t1:", "destruction-loot:", "stuck:deep", "seek-downstairs",
-                    "approach-descent", "nav:break-oscillation", "seek-loot", "deep-t1:")
+                    "approach-descent", "nav:break-oscillation", "seek-loot", "deep-t1:",
+                    "detected:prepare-choke", "melee:choke")
 
 
 def _watched(reason) -> bool:
@@ -54,10 +65,11 @@ def _watched(reason) -> bool:
 
 
 def _applies(policy, snapshot) -> bool:
+    """Every 50F+ board in the verdict's scope, a T1 known or not (2026-12-04, the module
+    docstring)."""
     from hengbot import deep_t1_verdict  # import cycle
 
-    return (deep_t1_verdict.in_scope(policy, snapshot)
-            and deep_t1_verdict.verdict(policy, snapshot) is not None)
+    return deep_t1_verdict.in_scope(policy, snapshot)
 
 
 def step_key(policy, snapshot, step) -> str | None:
