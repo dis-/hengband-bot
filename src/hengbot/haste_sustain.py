@@ -49,10 +49,14 @@ RETURN_RESERVE_USES = 2
 RENEW_GAME_TURNS = 160
 REASON = "haste-sustain:dose"
 MEMORY = "_haste_sustain_last_dose"
-# The decided actions the upkeep's dose takes the place of: a fight or an ordinary step.  Every
-# other reason (an escape, a heal, a cure, a return) keeps its board.
+# The decided actions the upkeep's dose takes the place of (``takes_place_of``): a fight or an
+# ordinary step.  These prefixes, and besides them every reason the registry (hengbot.reasons)
+# knows as an attack or as a walk (``WALK``: a step toward an exit, a wait), the one table a new
+# reason is declared in.  An escape, a walking retreat, a heal, a cure and a return keep their board.
 ORDINARY_PREFIXES = ("melee", "ranged:", "hunt", "summoner:ranged-kill", "explore", "seek-",
                      "search", "rest", "descend", "deep-stairs", "loot", "pickup", "walk")
+# A quest plan's floor keeps its own order (as before: none of its reasons was ordinary).
+QUEST_PREFIX = "quest"
 
 
 def uses(policy, snapshot) -> int:
@@ -112,10 +116,43 @@ def _awake_hostile(snapshot) -> bool:
                for monster in (*snapshot.visible_monsters, *snapshot.detected_monsters))
 
 
+def takes_place_of(reason: str | None) -> bool:
+    """The upkeep's dose may take the place of the action decided under ``reason``: a fight or an
+    ordinary step (``ORDINARY_PREFIXES``, or the registry's attack (``strikes``) and ``WALK``
+    rows), but not an escape, a walking retreat or a relocation (reasons ``survival`` /
+    ``is_survival`` and the registry's relocating kinds: a staircase taken, a Recall read,
+    *Destruction*; owner 2026-11-27 「逃げ・回復・治療の手はそのまま」) nor a quest plan's step.
+    ``deep-stairs:ascend`` (an ``EXCLUDED`` row) began with the ``deep-stairs`` prefix.
+
+    Coordinator 2026-12-04 (n1-c life-230, Angband 89F, permanent speed +0, the row met by 35
+    absorbed Speed charges): the deep_t1_verdict leave walk ``stuck:deep-walk`` was in no prefix
+    and none of the floor's 32 decisions was hasted; the leave walk is a ``WALK`` row now."""
+    from hengbot import reasons  # import cycle
+
+    reason = reason or ""
+    if reason.startswith(QUEST_PREFIX) or reasons.survival(reason) or reasons.is_survival(reason):
+        return False
+    row = reasons.lookup(reason)
+    if row is not None and row.kind in (reasons.EMERGENCY, reasons.RELOCATING, reasons.EXCLUDED):
+        return False
+    return (_ordinary_prefix(reason) or reasons.strikes(reason)
+            or (row is not None and row.kind == reasons.WALK))
+
+
+def _ordinary_prefix(reason: str) -> bool:
+    """``reason`` is one of ``ORDINARY_PREFIXES``' families: the prefix ends in ':' or '-', or the
+    reason ends there or goes on with one.  A bare ``startswith`` read ``restore:quaff-wis`` (the
+    stat potion, a cure) as a ``rest``."""
+    return any(reason.startswith(prefix) and (
+        prefix[-1] in ":-" or len(reason) == len(prefix) or reason[len(prefix)] in ":-")
+        for prefix in ORDINARY_PREFIXES)
+
+
 def after_ladder(policy, snapshot, key):
     """The upkeep's dose in place of the decided ordinary action (module docstring), else ``key``."""
-    if (key is None or not _relies_on_doses(policy, snapshot) or not _awake_hostile(snapshot)
-            or not (policy.last_reason or "").startswith(ORDINARY_PREFIXES)):
+    reason = policy.last_reason or ""
+    if (key is None or not _relies_on_doses(policy, snapshot) or not takes_place_of(reason)
+            or not _awake_hostile(snapshot)):
         return key
     last = getattr(policy, MEMORY, None)
     if haste_read.hasted(policy, snapshot):
