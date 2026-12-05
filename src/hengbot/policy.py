@@ -5,7 +5,7 @@ from hengbot import equipment_target, food_supply, quest_entry_supply, quest_val
 from hengbot import angband_finale, haste_sustain, healing_reserve, me_deep_launcher
 from hengbot import anti_magic_watch, casting_stat_drain, melee_finale_battle, strategy_profile
 from hengbot import approach_answer, fundraising_route, restock_wait, return_start
-from hengbot import me_power_success, safety_watch
+from hengbot import me_power_success, ongoing_damage, safety_watch
 from hengbot import angband_cap, angband_hold, equipment_rules, item_identity
 from hengbot.item_identity import MemorySignatureList, MemorySignatures, same_memory
 from hengbot.item_reservation import reserved_item_command, reservation_verdict
@@ -6906,6 +6906,8 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         # The rest counter only survives consecutive rests; anything else clears it.
         if self.last_reason != "rest":
             self._rest_count = 0
+        # A loss on the next board breaks this rest (ongoing_damage).
+        ongoing_damage.note_decision(self, snapshot, key)
         self._last_snapshot_was_store = snapshot.store is not None
         self._last_snapshot_store_type = (
             snapshot.store.store_type if snapshot.store is not None else None
@@ -7591,6 +7593,15 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         adjacent = [
             m for m in hostiles if m.position.distance_to(player.position) <= 1
         ]
+        # The step off damaging ground (owner 2026-11-04 「先に出る」, damaging_ground): onto a
+        # safe cell it is a checked step like the retreats; a crossing over more of the ground
+        # leaves the heal, the escape and the fight below first, as a quaff stays there (the
+        # module's rule), and stands in for the rest or wait they end in.  n1-b life-429 (Angband
+        # 89F, 2026-12-05): the step onto the floor beside the deep lava pool was replaced by rest /
+        # emergency:wait from HP 393 to death (ongoing_damage).
+        step_off = self.last_reason == damaging_ground.STEP_REASON
+        checked_step = self.last_reason in self.LOW_HP_CHECKED_STEP_REASONS or (
+            step_off and not damaging_ground.hurts_at(self, snapshot, target))
         # Owner 2026-11-06 「HP が低い時、召喚する敵・引き寄せる敵・速い敵が見えて
         # いれば、退却の1歩で済まさずテレポートか帰還を読む。」  n1-b life-325
         # (城33階): at HP 155/386 one summoner:retreat step was let through with
@@ -7601,7 +7612,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         if (
             low
             and key in DIRECTION_KEYS.values()
-            and self.last_reason in self.LOW_HP_CHECKED_STEP_REASONS
+            and checked_step
             and self._low_hp_step_cannot_outrun(snapshot, hostiles)
             and (escape := self._low_hp_teleport_or_recall(snapshot)) is not None
         ):
@@ -7614,7 +7625,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         # still escapes it (owner 2026-11-03).
         if (
             key in DIRECTION_KEYS.values()
-            and self.last_reason in self.LOW_HP_CHECKED_STEP_REASONS
+            and checked_step
             and (not unseen_strike.hit_in_melee(self, snapshot)
                  or unseen_strike.up_stair_step(self, snapshot, target))
             and len([
@@ -7678,6 +7689,10 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                 lambda: self._low_hp_no_kit_hit_key(snapshot, hostiles))
             if answer is not None:
                 return answer
+        if step_off:
+            # Nothing above answered: the crossing's step, not a rest or wait on the ground.
+            self.last_reason = damaging_ground.STEP_REASON
+            return key
         tick_rest = once_quest_recall.tick_rest_key(self, snapshot)
         if tick_rest is not None:
             return tick_rest
@@ -7690,9 +7705,14 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             and player.food_state in {"normal", "full", "gorged"}
             # Owner 2026-11-21 (LOCKED) 「99F 100Fでの休憩は許可していない」.
             and not _finale_forbids_rest(self, snapshot)
+            # A rest a loss broke is not sent again while the loss goes on (ongoing_damage).
+            and not ongoing_damage.ongoing(self, snapshot)
         ):
             self.last_reason = "rest"
             return REST_MACRO
+        # A loss that goes on and would kill: the heal before the idle turn (ongoing_damage).
+        if (heal := ongoing_damage.heal_key(self, snapshot)) is not None:
+            return heal
         # Owner 2026-11-07: the down staircase underfoot before the WAIT.
         if (down := self._down_stairs_underfoot_key(
                 snapshot, DOWN_STAIRS_LAST_RESORT_REASON)) is not None:

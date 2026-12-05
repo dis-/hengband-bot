@@ -24131,7 +24131,7 @@
       "data/no-independent-credit"
     ],
     "context": "Every Word of Recall countdown wait (town:wait-recall, return:wait-recall, fundraise:wait-recall, wilderness:wait-recall, deep-fall-guard:wait-recall, the mining abort's): its callers offer the returned key under their own departure/fundraising work ids.",
-    "evidence": "Owner 2026-11-26 (time efficiency): REST_MACRO on a calm board (no hostile in view or sensed within 20, no hit, no damaging ailment, not on an entrance, never 99F/100F), else WAIT_KEY; it offers nothing itself.",
+    "evidence": "Owner 2026-11-26 (time efficiency): REST_MACRO on a calm board (no hostile in view or sensed within 20, no hit, no damaging ailment, not on an entrance, never 99F/100F), else WAIT_KEY; on an ongoing_damage.lethal board the heal of ongoing_damage.heal_key first (2026-12-05); it offers nothing itself.",
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
@@ -28290,5 +28290,16 @@
     ],
     "context": "Possible town/store context: retained conservatively; no module exclusion.",
     "evidence": "Data/selector result; no independent command or effect credit. pure helper: the next target's column carried down to 99F/100F, {kind: count}: the *Destruction* uses less the carried staves' charges in scrolls, the stat restores as mushrooms then Restore STR/DEX pairs (supervisor 2026-12-05 melee S3)."
+  },
+  "ongoing_damage.py:heal_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon boards only: the episode is cleared in town (ongoing_damage.observe).",
+    "evidence": "n1-b life-429 (2026-12-05, Angband 89F, the deep lava pool): when a loss that goes on broke a rest and three more of the episode's largest loss reach the HP (ongoing_damage.lethal), the quaff key of the smallest Healing-family potion via reserved_item_command (reason item:heal-ongoing-damage) or healing_reserve.absorbed_heal_key's cast. Called from recall_wait_rest.key, the low-HP walk gate's and the emergency ladder's last emergency:wait; no independent progress.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
   }
 }

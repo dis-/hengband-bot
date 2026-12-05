@@ -55,8 +55,12 @@ def _on_entrance(policy, snapshot) -> bool:
 
 
 def _hit(policy, snapshot) -> bool:
+    from hengbot import ongoing_damage  # import cycle (policy modules)
+
     return bool(
         getattr(policy, "_took_damage", False)
+        # A rest a loss broke is not sent again while the loss goes on.
+        or ongoing_damage.ongoing(policy, snapshot)
         or getattr(policy, "_unseen_attack_evidence", None) is not None
         or getattr(policy, "_unseen_hit_pending_floor", None) == snapshot.floor_key
         or getattr(policy, "_unexplained_damage_streak", 0) >= 2
@@ -87,5 +91,11 @@ def calm(policy, snapshot) -> bool:
 
 
 def key(policy, snapshot) -> str:
-    """The recall wait's key: one rest until the recall fires when calm, else the one-turn hold."""
+    """The recall wait's key: one rest until the recall fires when calm, else the one-turn hold;
+    on a board where a loss that goes on would kill, the heal first (ongoing_damage ``heal_key``,
+    which names its own reason)."""
+    from hengbot import ongoing_damage  # import cycle (policy modules)
+
+    if (heal := ongoing_damage.heal_key(policy, snapshot)) is not None:
+        return heal
     return REST_MACRO if calm(policy, snapshot) else WAIT_KEY

@@ -345,6 +345,13 @@ REGISTRY = (
     # dark_recall
     S("_lit_floor_memory", "dark_recall", FLOOR,
       "dark_recall: lit floor memory (no comment at its definition)"),
+    # ongoing_damage
+    S("_damage_episode", "ongoing_damage", LIFE,
+      "ongoing_damage: (floor_key, HP before the loss, last loss turn, largest loss, a rest "
+      "broken) of the loss that goes on; None when no loss is going on (2026-12-05, n1-b 429)"),
+    S("_damage_rest_sent", "ongoing_damage", LIFE,
+      "ongoing_damage: (floor_key, HP) of the decision that sent the rest, else None; the next "
+      "board's loss breaks that rest"),
     # deep_teleport
     S("_deep_stuck_reached", "deep_teleport", FLOOR,
       "(floor_key, frozenset of the goals reached)"),
@@ -2526,6 +2533,12 @@ RESTART = {
     "_casting_stat_left_unrestored": Restart(MAY_BE_LOST, "casting_stat_drain",
                                              "lost: at most one more return for the drain, then the "
                                              "next town board sets it again"),
+    # ongoing_damage (2026-12-05): a new process has no episode; one more rest may be sent and
+    # broken before it refuses the next.
+    "_damage_episode": Restart(MAY_BE_LOST, "ongoing_damage",
+                               "lost: one more rest may be broken before the next is refused"),
+    "_damage_rest_sent": Restart(MAY_BE_LOST, "ongoing_damage",
+                                 "lost: the rest sent before the restart is not counted as broken"),
     "_meal": Restart(MAY_BE_LOST, "meal",
                      "a restart mid-meal ends it; the next hungry board starts the next one"),
     "_destruction_loot_memory": Restart(MAY_BE_LOST, "destruction_loot",
