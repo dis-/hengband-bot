@@ -107,7 +107,8 @@ visible hostile is harmless by the combat ladder's danger judgement, owner
 2026-11-01 「脅威でなければ感知する」; the disarming rows likewise, owner
 2026-11-01 「脅威でなければ使う」; a row marked ``against_hostile`` is cast
 at a hostile, so neither rule applies to it), never with 0 charges (``me_capability.charges``: the last list the
-game displayed, else the absorption record), never in town or the wilderness, and a failed use is
+game displayed, else the absorption record), a utility row never below
+``me_capability.RELIABLE_MIN_SUCCESS`` on this board (``settles``), never in town or the wilderness, and a failed use is
 retried for the same trigger at the same place on the same floor until
 ``FAILURES_PER_PLACE`` failures (owner 2026-10-31 「最大5回まで同じ場所で試す」).
 Stage 1 (Identify, Treasure Location) keeps its owners in me_staff_sequence
@@ -1079,7 +1080,27 @@ def observe(policy, snapshot) -> None:
 def _usable(ctx, power, trigger) -> bool:
     return (all(REQUIREMENTS[name](ctx) for name in power.requires)
             and ctx.memory.failed[(power.ident, trigger, ctx.position)] < FAILURES_PER_PLACE
-            and _charges(ctx, power) > 0)
+            and _charges(ctx, power) > 0
+            and settles(ctx.policy, ctx.snapshot, power))
+
+
+def settles(policy, snapshot, power) -> bool:
+    """A utility row's cast (not ``against_hostile``: detection, mapping, light, disarming) is sent
+    only when the game would carry it out at ``me_capability.RELIABLE_MIN_SUCCESS`` or better on this
+    board (``stunned_success``: the game's rate under the board's INT, level, worn items and stun,
+    cmd-item/cmd-magiceat.cpp:482-496).  A failed use costs the turn and no charge
+    (cmd-magiceat.cpp:498-510 「呪文をうまく唱えられなかった！」), so below the line the place's
+    FAILURES_PER_PLACE retries are a turn each that seldom settles the need: n1-d life-001 (Angband
+    30F, 2026-12-05 09:17), its INT drained to 6 (stat index 3, adj_mag_fail 99: every power at the
+    cap of 95% failure), cast Detect Evil, Detect Traps, Magic Mapping and Light 5 times each at
+    every cell it stepped to (63 casts, 59 of the 62 answered failed) until the loop guard stopped
+    it.  The caster's rows hold the same line (realm_spells ``_row_usable``).  A row ``against_hostile`` keeps its own
+    gates (the Speed row's ``speed-reliable``, the stunned Teleport Away's scroll first); a power
+    without a displayed row (its rate unknown) is not held back."""
+    if power.against_hostile:
+        return True
+    rate = stunned_success(policy, snapshot, power.ident)
+    return rate is None or rate >= me_capability.RELIABLE_MIN_SUCCESS
 
 
 def _serving(ctx, power, trigger):
