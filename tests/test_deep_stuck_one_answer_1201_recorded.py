@@ -12,7 +12,9 @@ made 37.6 town round trips an hour; of its 49 Recall reads, 10 were ``stuck:reca
    once.  Both now ask ``stuck_key`` first (the valve once per floor visit, ``livelock_key``).
    On the stuck boards the walks are vetoed by t1_spell_range's zone (the cells within 18 of a T1
    shown on the floor visit, read as able to cast once it is not shown): on 87F 23:46 Stone to Mud
-   gets out; on 90F 23:56 and 84F 00:02 nothing does, and ``stuck_key``'s own Recall is read.
+   gets out; on 90F 23:56 and 84F 00:02 nothing did, and ``stuck_key``'s own Recall was read
+   (2026-12-05: the player stands inside the zone there, so it walks off it first,
+   deep_t1_verdict ``zone_exit_step``).
 2. ``deep-teleport:recall`` came on 8 of 10 boards right after 「呪文をうまく唱えられなかった！」: the
    failed use left the asking rung's fallback (the teleport), which deep_teleport replaced by
    Recall.  The use is now asked again there (destruction_use ``retry_key``) while its scene and
@@ -51,7 +53,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest import mock
 
-from hengbot import deep_t1_verdict, deep_teleport, destruction_use, me_powers, return_start
+from hengbot import deep_t1_verdict, deep_teleport, destruction_use, me_powers, return_start, t1_spell_range
 from hengbot.baseitem_knowledge import load_baseitem_costs
 from hengbot.exploration_ledger import ExplorationLedger
 from hengbot.me_device_attacks import observe_lists
@@ -159,15 +161,30 @@ class DeepStuckOneAnswerRecordedTest(unittest.TestCase):
         self.assertTrue(deep_teleport.movement_refused(policy, board))
         self.assertFalse(policy._returning_to_town)
 
-    def test_the_stuck_boards_with_nothing_left_read_the_one_answers_recall(self):
+    def test_the_stuck_boards_inside_the_zone_walk_off_it(self):
+        """Until 2026-12-05 these two read the one answer's Recall: stairs known, the zone vetoing
+        every way to them.  The player stands inside the zone there, so the one answer walks off
+        it first (deep_t1_verdict ``zone_exit_step``, tests/test_deep_zone_exit_1205_recorded.py)."""
         for name in ("stuck-2356", "stuck-0002"):
             policy, decided, board = self.replay(name)
             reason, key = decided[self.target(name)]
-            self.assertEqual(reason, deep_teleport.STUCK_RECALL_REASON, name)
-            self.assertTrue(key.startswith("r"), name)
-            # Stairs are known; t1_spell_range's zone is what vetoes every way to them.
+            self.assertEqual(reason, deep_teleport.STUCK_WALK_REASON, name)
+            self.assertNotIn(reason, RECALLS)
             self.assertTrue(policy._remembered_downstairs or policy._remembered_upstairs, name)
             self.assertTrue(getattr(policy, "_t1_spell_range_cells", None), name)
+            found = t1_spell_range.threats(policy, board)
+            self.assertGreaterEqual(
+                t1_spell_range.danger_at(policy, board, board.player.position, found), board.player.hp, name)
+            self.assertIsNotNone(deep_t1_verdict.zone_exit_step(policy, board), name)
+
+    def test_without_the_walk_off_the_zone_the_stuck_boards_read_recall(self):
+        """The revert: ``zone_exit_step`` answering None, the Recall of the live floor."""
+        with mock.patch.object(deep_t1_verdict, "zone_exit_step", lambda policy, snapshot: None):
+            for name in ("stuck-2356", "stuck-0002"):
+                _policy_, decided, _board = self.replay(name)
+                reason, key = decided[self.target(name)]
+                self.assertEqual(reason, deep_teleport.STUCK_RECALL_REASON, name)
+                self.assertTrue(key.startswith("r"), name)
 
     def test_the_stuck_board_under_the_leave_verdict(self):
         # deep_t1_verdict (coordinator 2026-12-01): three awake クトゥルフの落とし子 (each 1088 >=
