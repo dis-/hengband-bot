@@ -434,8 +434,12 @@ def _surplus_digger(policy: Any, snapshot: Any, item: Any) -> bool:
     """
     if not item.is_digging_tool or item.is_artifact or not item.known:
         return False
+    # The item itself is always a contender: a carried stack probed with the pack without it
+    # (policy_home ``_home_full_relief_choice``'s carried sale) is in none of the three lists,
+    # and without it the next best tool read as the kept one (n1-a life-546 2026-12-05 21:20:
+    # the carried 穴掘りのドワーフのつるはし, the best tool, chosen as a surplus digger to sell).
     tools = [tool for tool in (*snapshot.equipment, *snapshot.inventory,
-                               *policy._home_knowledge_items)
+                               *policy._home_knowledge_items, item)
              if tool.is_digging_tool and tool.known
              and not policy._equip_blocked_by_identification(tool)]
     if not tools:
