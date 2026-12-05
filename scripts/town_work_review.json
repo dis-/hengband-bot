@@ -27761,5 +27761,16 @@
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
+  },
+  "policy_equipment.py:EquipmentMixin._close_equipment_home_full_route": {
+    "classification": "adapter",
+    "rows": [
+      "equipment-transaction"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "n1-a life-546 2026-12-05 (n1a-546-equip-home-route-1205): the equipment transaction's visit closure when the full-Home record refuses the swap's route; it abandons the session, records the closure and returns the wait its caller _equipment_transaction_town_key (the selected producer) makes through _equipment_town_outcome. No independent command or progress.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
   }
 }
