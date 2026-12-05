@@ -214,6 +214,21 @@ def relief_of(policy: Any) -> HomeFullRelief | None:
     return getattr(policy, RELIEF_ATTRIBUTE, None)
 
 
+def selling_at(policy: Any, store_type: int) -> bool:
+    """The running relief walks a taken ware to ``store_type`` to sell it there.
+
+    Its sale is the relief's own (policy_home ``_home_full_sell_taken_key``), not an operation
+    the store page's dry run composes, so the page remembered from an earlier entry is no answer
+    for this walk (policy_shop ``_store_observed_unavailable``, its shelf evidence).  n1-a
+    life-546 2026-12-05 (the melee finale fixture's visit): after the relief sold sling shots at
+    the Weaponsmith, the cap tidy's next ware for that store read as
+    ``shelf-evidence:not-on-shelf`` and the tidy ended (home:cap-tidy-store-unreachable) with
+    one ware sold of the 15 its fates shed."""
+    relief = relief_of(policy)
+    return bool(relief is not None and relief.withdrawn and relief.sale is not None
+                and relief.sale[1] == store_type)
+
+
 def adopt(value: Any) -> Any:
     """``value`` as the relief attribute holds it: a dict becomes a ``HomeFullRelief``."""
     if isinstance(value, dict):

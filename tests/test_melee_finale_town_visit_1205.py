@@ -99,6 +99,48 @@ MAIN_DECISIONS = [
     ("R&\r", "town:wait-recall"),
 ]
 
+# The Home-space fix (melee-home-space-1205) on the same visit: what differs from MAIN_DECISIONS.
+# 1. The arrival's full-Home relief sells the 29 丸い小石 (1d2) at the Weaponsmith instead of the
+#    two 鑑定の杖 at the Alchemist: the pebbles fire from no launcher the character wears (a heavy
+#    crossbow) and no longer wait for an identification no one asks (item_fate
+#    ``identification_settles``), so the relief order reaches them first.
+FIRST_RELIEF = [
+    ("5    pF29\r\x1b", "home-errand:atomic-withdraw:full-home-sale"),
+    ("\x1b`n#.", "shop:travel"),
+    ("{v@0\r", "shop:in-store-inscribe"),
+    ("d029\ry", "shop:in-store-sell"),
+]
+# 2. Main's ``home:route-claim-unfulfilled`` (step 25) is the cap tidy: the Home's ten arrow and
+#    bolt stacks for no worn launcher, each taken and sold at the Weaponsmith (the Home 240 -> 230
+#    stacks; main kept all 240: the tidy began on a settled Home and its second walk to the
+#    Weaponsmith was refused by the shelf evidence).
+CAP_TIDY_SALES = [("D", 20), ("C", 25), ("B", 22), ("A", 20), ("z", 21), ("y", 19), ("x", 28),
+                  ("w", 11), ("v", 6), ("u", 18)]
+CAP_TIDY_WARES = ["アニマルキラーの細矢 (1d3) (+7,+2)", "束矢 (2d4) {上質}", "束矢 (2d4) {上質}",
+                  "束矢 (2d4) {上質}", "矢 (1d4)", "矢 (1d4)", "殺戮の矢 (2d4) (+9,+9)",
+                  "冷気の矢 (1d4) (+6,+10)", "殺傷の矢 (1d4) (+7,+7)",
+                  "アニマルキラーの矢 (1d4) (+5,+6)"]
+CAP_TIDY = [step for slot, count in CAP_TIDY_SALES for step in (
+    ("\x1b", "home:cap-tidy-withdraw"),
+    (f"5    p{slot}{count}\r\x1b", "home-errand:atomic-withdraw:full-home-sale"),
+    ("\x1b`n#.", "shop:approach"),
+    ("{u@0\r", "shop:in-store-inscribe"),
+    (f"d0{count}\ry", "shop:in-store-sell"),
+    ("\x1b", "home:scan-leave-store"),
+    ("~9\x1b", "home:request-knowledge-scan"),
+    ("\x1b`n(.", "shop:travel"),
+)][:-1]
+# 3. After the tidy the Home is no longer settled, so the catalogue's owed Speed potion is taken
+#    (main's claim stayed unfulfilled), and main's later fruitless Home walks (steps 35-36 and
+#    38-43: route-claim-unfulfilled twice, the Weaponsmith look) are not made.
+CATALOGUE_TAKE = [
+    ("\x1b`n(.", "shop:travel"),
+    ("\x1b", "home:queue-catalogue-shortage"),
+    ("5px1\r\x1b", "home:atomic-withdraw"),
+]
+NEXT_DECISIONS = [*FIRST_RELIEF, *MAIN_DECISIONS[4:25], *CAP_TIDY, *CATALOGUE_TAKE,
+                  *MAIN_DECISIONS[26:35], MAIN_DECISIONS[37], *MAIN_DECISIONS[44:]]
+
 
 def simulate(*, played=False):
     """(policy, visit, departed): the recorded rows 0-2 replayed, then the simulated visit."""
@@ -147,24 +189,35 @@ class TownVisitTest(unittest.TestCase):
         self.assertLessEqual(len(board.inventory), 23)
 
     def test_the_next_visit(self):
-        """Not played (n1-a's next visit): the main line's 46 decisions, the Temple's Heroism
+        """Not played (n1-a's next visit): the main line's 46 decisions with the Home-space
+        fix's differences (``NEXT_DECISIONS``: a different first relief ware, the cap tidy's ten
+        sales, the owed Speed potion taken, two fruitless walks gone), the Temple's Heroism
         potion the ordinary carry's one; the table's rows owed and held."""
         policy, visit, departed, board, report = simulate()
         self.assert_visit_answers(policy, visit, departed, board)
-        self.assertEqual(visit.rows, MAIN_DECISIONS)
+        self.assertEqual(visit.rows, NEXT_DECISIONS)
+        sold = [event[2] for event in visit.events if event[0] == "sell"]
+        self.assertEqual(sold, ["丸い小石 (1d2)", *CAP_TIDY_WARES])
+        self.assertLessEqual(len(policy._home_knowledge_items), 231)
         self.assertEqual(report["held_purchases"], ["star_healing", "heroism", "teleport"])
         self.assertEqual(finale_prep.phase(policy).step, finale_prep.IDLE)
         self.assertEqual(visit.refusals, [])
 
     def test_the_played_visit(self):
-        """Played: the phase starts, its check step finds the tidy cannot make the supplies'
-        room (the Home 240 of 240 stacks) and ends the phase by name; the visit still departs,
-        buying the owed Teleportation and Heroism."""
+        """Played: the cap tidy frees ten Home stacks (240 -> 230) before the phase starts (it
+        starts once the owed Teleportation and Heroism are bought); its check step then finds
+        the Home able to take them but the pack holding two stacks the descent does not carry
+        (the Resistance potion, *Remove Curse*) for six slots, and ends the phase by that name,
+        ``check:tidy-pack-short:6``; the visit departs.  The tidy step is not reached: the
+        release rule (no spellbook, no magic device) is the coordinator's to widen."""
         policy, visit, departed, board, _report = simulate(played=True)
         self.assert_visit_answers(policy, visit, departed, board)
+        self.assertLessEqual(len(policy._home_knowledge_items), 231)
+        sold = [event[2] for event in visit.events if event[0] == "sell"]
+        self.assertEqual(sold, ["丸い小石 (1d2)", *CAP_TIDY_WARES])
         held = finale_prep.phase(policy)
         self.assertEqual(held.step, finale_prep.STOPPED, held.log)
-        self.assertTrue(held.stopped.startswith("check:tidy-home-full:"), held.stopped)
+        self.assertEqual(held.stopped, "check:tidy-pack-short:6")
         self.assertFalse(held.lifted)
         self.assertEqual([step for _turn, step, _note in held.log],
                          [finale_prep.HOME, finale_prep.CHECK, finale_prep.STOPPED])

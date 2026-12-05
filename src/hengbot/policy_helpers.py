@@ -332,6 +332,21 @@ class PolicyHelpersMixin:
             # poison gamble worth almost nothing — shed them instead of hoarding.
             or (item.is_food and not item.aware)
         )
+    def _ammo_unfired(self, snapshot: Snapshot | None, item: InventoryItem) -> bool:
+        """Ammunition the worn launcher does not fire (the one answer: ``_junk_class``'s
+        unused-ammo, item_fate ``clearly_useless`` and ``identification_settles``).
+
+        Supervisor Q7: only the launcher worn now counts; with none worn every ammunition
+        stays, and a quest reservation keeps its stack (``_entire_stack_is_surplus``).
+        Owner 2026-11-23 「全て自宅に預ける」: in the finale every round goes to the Home
+        (angband_finale ``no_ammunition``), another launcher's too.  An artifact round is not
+        ammunition this answers for (the artifacts' own rules keep it)."""
+        return bool(snapshot is not None and item.is_ammo and not item.is_artifact
+                    and (launcher := self._equipped_launcher(snapshot)) is not None
+                    and item.tval != launcher.ammo_tval
+                    and self._entire_stack_is_surplus(snapshot, item)
+                    and not angband_finale.no_ammunition(self, snapshot))
+
     def _junk_class(self, snapshot: Snapshot | None, item: InventoryItem) -> str | None:
         """The one junk predicate: the class of an item never kept, or None.
 
@@ -404,15 +419,7 @@ class PolicyHelpersMixin:
         # Owner 2026-11-13: a kind no consumer uses that no store buys (item_use_route).
         elif item_use_route.disposable(self, snapshot, item):
             junk = "no-use-route"
-        # Supervisor Q7: only the launcher worn now counts; with none worn
-        # every ammunition stays, and a quest reservation keeps its stack.
-        # Owner 2026-11-23 「全て自宅に預ける」: in the finale every round goes to the Home
-        # (angband_finale ``no_ammunition``), another launcher's too.
-        elif (item.is_ammo
-                and (launcher := self._equipped_launcher(snapshot)) is not None
-                and item.tval != launcher.ammo_tval
-                and self._entire_stack_is_surplus(snapshot, item)
-                and not angband_finale.no_ammunition(self, snapshot)):
+        elif self._ammo_unfired(snapshot, item):
             junk = "unused-ammo"
         # Owner Q1 2026-10-20: plain gear that is not needed is destroyed
         # after identification (#95 slice 1b-1; owner Q-A 2026-10-22 adds

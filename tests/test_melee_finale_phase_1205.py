@@ -182,9 +182,10 @@ class MeleePhaseTest(unittest.TestCase):
         takes each into a new stack) and the town's reserve of 4 want 9 free slots.  Of the
         stacks the descent does not carry (i the Resistance potion, l *Remove Curse*, m *Enchant
         Armour*, v the Orb, w the Halberd; no device: the Rods of Recall and Teleport Other stay)
-        three merge into Home stacks and the Home (240 stacks and more) takes no new one: the
-        check step ends the phase at once by name, ``check:tidy-home-full:9``, nothing lifted,
-        the 95F exploration on."""
+        three merge into Home stacks and the Home (240 stacks and more) takes no new one.  Five
+        such stacks for nine slots: even an empty Home could not make the room, so the check
+        step ends the phase at once by the pack's bound, ``check:tidy-pack-short:9``, nothing
+        lifted, the 95F exploration on."""
         policy = copy.deepcopy(self.policy)
         with mock.patch.object(finale_style, "ACTIVE_STYLES", PLAYED):
             angband_finale.observe(policy, self.board)
@@ -199,7 +200,7 @@ class MeleePhaseTest(unittest.TestCase):
             policy._angband_finale_feasibility = search(policy, self.board)
             finale_prep.check_done(policy, self.board)
             self.assertEqual((held.step, held.stopped),
-                             (finale_prep.STOPPED, "check:tidy-home-full:9"))
+                             (finale_prep.STOPPED, "check:tidy-pack-short:9"))
             self.assertFalse(held.lifted)
             self.assertFalse(finale_prep.dedicated_order(policy))
             # Stopped once: a later board neither restarts nor loops the step.

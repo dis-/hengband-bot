@@ -24,6 +24,7 @@ import contextlib
 import io
 import unittest
 from dataclasses import replace
+from unittest import mock
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -48,13 +49,18 @@ class DiggerSaleLoopRecordedTest(unittest.TestCase):
         scratch = Path(cls._tmp.name)
         driver = cli_driver(scratch)
         policy, _journal, steps = load(FIXTURE, scratch, driver=driver)
-        for row, supply in steps[:CHOICE_ROW]:
-            board = supply()
-            with contextlib.redirect_stdout(io.StringIO()):
-                key = driver(policy, board, policy.choose_key(board))
-            assert (key, policy.last_reason) == (row["key"], row["reason"]), (row, key,
-                                                                             policy.last_reason)
-            post(policy, row["key"])
+        # DECLARED CONSTRUCTED: the recorded build's identification wait (sensed plain only;
+        # melee-home-space-1205 lets ammunition no worn launcher fires settle without one, which
+        # changes the relief's first ware at row 3) for the replayed prefix only.
+        with mock.patch.object(item_fate, "identification_settles",
+                               lambda _policy, _snapshot, item: item_fate.sensed_plain(item)):
+            for row, supply in steps[:CHOICE_ROW]:
+                board = supply()
+                with contextlib.redirect_stdout(io.StringIO()):
+                    key = driver(policy, board, policy.choose_key(board))
+                assert (key, policy.last_reason) == (row["key"], row["reason"]), (
+                    row, key, policy.last_reason)
+                post(policy, row["key"])
         cls.policy, cls.driver = policy, staticmethod(driver)
         cls.board = steps[CHOICE_ROW][1]()
 

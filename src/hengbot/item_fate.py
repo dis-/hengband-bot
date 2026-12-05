@@ -156,8 +156,7 @@ def held(policy: Any, snapshot: Any, item: Any, owner: str, sink: str, *, known:
         or not item_available(policy, snapshot, item, owner, sink)
         or item.is_bounty
         or policy._home_disposal.decision(policy._item_signature(item)) == "keep"
-        or (known and ((not item.known and not sensed_plain(item))
-                       or policy._disposal_protected_by_identification(item))))
+        or (known and awaits_identification(policy, snapshot, item)))
 
 
 def empty_identify_staff(item: Any) -> bool:
@@ -485,8 +484,9 @@ def clearly_useless(policy: Any, snapshot: Any, item: Any, *, carried: bool = Fa
     (``relief_order``), past the rank keep, the digger standing retention and the ammunition
     reservations (policy_home ``_home_full_sale_candidate``):
 
-    * ``unused-ammo``: the junk class (policy_helpers ``_junk_class``, ammunition no worn
-      launcher fires);
+    * ``unused-ammo``: ammunition no worn launcher fires (policy_helpers ``_ammo_unfired``, the
+      junk class's answer), ego and unidentified rounds too (2026-12-05: no identification
+      makes them fireable);
     * ``surplus-digger``: ``_surplus_digger``;
     * ``surplus-ammo``: ``_surplus_ammo``.
 
@@ -527,7 +527,8 @@ def clearly_useless(policy: Any, snapshot: Any, item: Any, *, carried: bool = Fa
     if not always and (relief is None or relief.sweep):
         # Only a full Home's relief (a deposit refused or met by a full Home) makes room.
         return None
-    if item.is_ammo and policy._junk_class(snapshot, item) == "unused-ammo":
+    # Ego rounds too (``_junk_class`` keeps an ego as sale loot, not junk): sold, never kept.
+    if policy._ammo_unfired(snapshot, item):
         return "unused-ammo"
     if _surplus_digger(policy, snapshot, item):
         return "surplus-digger"
@@ -774,6 +775,24 @@ def sensed_plain(item: Any) -> bool:
                 and getattr(item, "pseudo_feeling", "") == "average")
 
 
+def identification_settles(policy: Any, snapshot: Any, item: Any) -> bool:
+    """No identification changes the item's fate, so none is waited for (``held``,
+    ``settled_at_home``): equipment sensed plain (``sensed_plain``) and ammunition the worn
+    launcher does not fire (policy_helpers ``_ammo_unfired``: whatever its ego or plusses, no
+    worn launcher shoots it -- supervisor Q7, only the launcher worn now counts)."""
+    return bool(sensed_plain(item) or policy._ammo_unfired(snapshot, item))
+
+
+def awaits_identification(policy: Any, snapshot: Any, item: Any) -> bool:
+    """The item waits for an identification before any disposal (the one answer: ``held``
+    and the full-Home relief's discard, take and sale checks, policy_home): unknown, or known
+    with a full identification pending (policy_identification
+    ``_disposal_protected_by_identification``), unless no identification changes its fate
+    (``identification_settles``)."""
+    return bool(not identification_settles(policy, snapshot, item)
+                and (not item.known or policy._disposal_protected_by_identification(item)))
+
+
 def settled_at_home(policy: Any, snapshot: Any, item: Any, probe: Any) -> str | None:
     """A Home stack whose fate needs no identification: ``SELL`` with a price, else ``DESTROY``.
 
@@ -788,11 +807,17 @@ def settled_at_home(policy: Any, snapshot: Any, item: Any, probe: Any) -> str | 
       says average, :517-545; only the BAD_LUCK mutation's 1-in-13 swap of a first sensing can turn
       a cursed or good piece into average, :88-120) -- so identification would not change its fate.  Rings and amulets always sense
       ``average`` (:494-496) and keep waiting.  n1-a life-546: 8 entries ({並}).
+    * Ammunition the worn launcher does not fire (``identification_settles``; owner 2026-11-17
+      「自宅は明確に無駄な採掘道具や矢を売却すれば空きを作れる」): an ego or unknown round waited
+      for an identification that could not make it fireable.  n1-a life-546 2026-12-05 (the
+      melee finale fixture): 11 of the Home's 240 entries were arrows and sling shots beside the
+      worn heavy crossbow, fate ``identify`` (the egos wait on *Identify*), so the cap tidy shed
+      4 entries and the melee finale's tidy step could not make its 9.
     Owner 2026-11-22 「売値が付けば売る・壊すのは売れない品だけ」.  A piece something needs
     (``_protected``: a Q34-tagged piece, an artifact, ...) stays.
     """
-    if (not (item.tval == TVAL_CHEST or sensed_plain(item)) or item.is_artifact
-            or _protected(policy, snapshot, item, probe)):
+    if (not (item.tval == TVAL_CHEST or identification_settles(policy, snapshot, probe))
+            or item.is_artifact or _protected(policy, snapshot, item, probe)):
         return None
     from hengbot.store_sale import has_positive_sale_value
     return SELL if has_positive_sale_value(item, item_base_cost(item, policy._baseitem_costs)) else DESTROY

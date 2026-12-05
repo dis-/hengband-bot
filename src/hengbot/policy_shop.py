@@ -1,5 +1,6 @@
 from __future__ import annotations
 from hengbot.class_roles import plays_as_warrior
+from hengbot import home_full_relief
 from hengbot.home_full_relief import relief_of
 from hengbot.town_pack_budget import identify_staff_take_room, incoming_slots, purchase_fits, room_assumed, survival_food_fits
 from hengbot.item_identity import display_signature, sale_identity, sale_identity_of_signature
@@ -6434,7 +6435,9 @@ class ShopMixin(InStoreMixin):
             return False
         elif store_type in self._town_visit_ledger.nonhome_attempted_without_effect:
             reason = "observed-operation-uncomposable"
-        elif snapshot is not None and requester not in SHELF_READING_REQUESTERS:
+        elif (snapshot is not None and requester not in SHELF_READING_REQUESTERS
+                # The relief's taken ware walking to its buyer: its sale is not the page's.
+                and not home_full_relief.selling_at(self, store_type)):
             entry = self._in_store_best_effort(
                 "_shelf_evidence_entry", snapshot, store_type, requester or "producer")
             if entry is not None and entry["absent"]:
