@@ -224,6 +224,14 @@ class Means:
         return next(iter(self.kept_staves(self.snapshot.inventory)), None)
 
     @cached_property
+    def carried_scroll(self):
+        """The first carried aware *Destruction* scroll, else None.  No means of the gate (owner
+        2026-11-04: a scroll is no means); only the melee finale's in-fight use reads it
+        (destruction_use ``key``/``means_in_hand`` with ``scroll``, supervisor 2026-12-05: the
+        sources are the scroll and the staff charges)."""
+        return next((item for item in self.snapshot.inventory if is_scroll(item)), None)
+
+    @cached_property
     def home_staves(self) -> tuple:
         """The Home's charged staves the town does not absorb (town only)."""
         return self.kept_staves(staff_home_items(self.policy, self.snapshot))

@@ -924,6 +924,14 @@ _stationary(EXEMPT, "stationary_bounds.UNPROFITABLE_UNIQUE_WAIT_MAX_DECISIONS (F
             "combat:avoid-unprofitable-unique-wait")
 _stationary(EXEMPT, "stationary_bounds.FINALE_HOLD_MAX_DECISIONS (STAND_ROUTE_TRIES x OPEN_STAND_WAIT)",
             "angband-finale:hold")
+# The melee finale (melee_finale_battle, supervisor 2026-12-05 stage S4): the covered wait is bounded
+# by its own COVER_WAIT_GAME_TURNS and named here; the blows and potions beside the target hold
+# one cell by design, ended by the target's death, a teleport or the fight's abort lines.
+_stationary(EXEMPT, "stationary_bounds.MELEE_COVER_WAIT_MAX_GAME_TURNS (twice COVER_WAIT_GAME_TURNS)",
+            "angband-finale:melee-cover-wait")
+_stationary(HOLD, "the melee finale's blows and potions beside the target: the target's death, a "
+            "teleport or the abort lines (melee_finale_battle.abort_cases) end it",
+            "angband-finale:melee-fight")
 # The town's wait for the 99F/100F preparation phase while Angband's 96F+ recall is refused
 # (finale_hold.town_key): each step stops the phase by name past finale_prep.STEP_LIMIT, and the
 # town then stops as town:blocked:finale-prep-stopped:<reason>.

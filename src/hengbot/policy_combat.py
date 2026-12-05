@@ -812,6 +812,12 @@ class CombatMixin:
         if reason == angband_finale_battle.HOLD_REASON and angband_finale_battle.applies(
                 self, snapshot):
             return key
+        # The melee battle's covered wait (melee_finale_battle ``_cover_key``, supervisor
+        # 2026-12-05): its own bound hands over to *Destruction*, the detection or a teleport.
+        from hengbot import melee_finale_battle  # import cycle
+        if reason == melee_finale_battle.COVER_WAIT_REASON and melee_finale_battle.applies(
+                self, snapshot):
+            return key
 
         under_fire = self._took_damage or any(
             line_of_fire.fire_reaches(self, snapshot, monster, snapshot.player.position)

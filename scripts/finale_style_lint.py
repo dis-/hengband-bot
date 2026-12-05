@@ -25,7 +25,11 @@ And on the melee finale's table (``melee_finale_table.py``, stage S2):
 - while ``BATTLE_LOOP_IMPLEMENTED`` is False: ``BATTLE_LOOP_REASON`` not the string
   ``melee battle loop not implemented``, ``finale_style.ACTIVE_STYLES`` naming ``MELEE``, or
   melee_finale's ``readiness`` / ``ready`` not reading ``BATTLE_LOOP_IMPLEMENTED`` (the
-  readiness is never ready and the 95F cap stays until stage S4 writes the loop).
+  readiness is never ready and the 95F cap stays until stage S4 writes the loop);
+- the loop's registration (stage S4, ``BATTLE_LOOP`` = ``"<module>.<function>"``): missing while
+  ``BATTLE_LOOP_IMPLEMENTED`` is True or ``ACTIVE_STYLES`` names ``MELEE``, naming a module or a
+  top-level function that does not exist, or the function not called from
+  ``angband_finale_battle.key`` (the one seam the device battle hands the melee board over at).
 
     python scripts/finale_style_lint.py      # exit 1 on a finding
 """
@@ -50,6 +54,7 @@ TABLE = "melee_finale_table.py"
 READINESS = "melee_finale.py"
 DECISIONS = ROOT / "DECISIONS.md"
 BATTLE_LOOP_REASON = "melee battle loop not implemented"
+DISPATCHER = ("angband_finale_battle.py", "key")
 
 
 def finale_modules() -> list[Path]:
@@ -124,6 +129,39 @@ def _resolve(node, values):
     return node
 
 
+def _melee_active() -> bool:
+    seam = ast.parse((POLICY_ROOT / SEAM).read_text(encoding="utf-8"))
+    return any(isinstance(node, ast.Assign)
+               and any(getattr(t, "id", "") == "ACTIVE_STYLES" for t in node.targets)
+               and any(isinstance(n, ast.Name) and n.id == "MELEE" for n in ast.walk(node.value))
+               for node in seam.body)
+
+
+def loop_findings(values) -> list[str]:
+    """The battle loop's registration (stage S4): written, existing and dispatched."""
+    entry = values.get("BATTLE_LOOP")
+    required = values.get("BATTLE_LOOP_IMPLEMENTED") is True or _melee_active()
+    if not isinstance(entry, str):
+        return [f"{TABLE}: BATTLE_LOOP is not registered while the melee loop is played"] if required else []
+    module, _, function = entry.rpartition(".")
+    path = POLICY_ROOT / f"{module}.py"
+    if not module or not path.exists():
+        return [f"{TABLE}: BATTLE_LOOP names {entry!r}: no module {module}.py"]
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    if not any(isinstance(node, ast.FunctionDef) and node.name == function for node in tree.body):
+        return [f"{TABLE}: BATTLE_LOOP names {entry!r}: no function {function} in {module}.py"]
+    dispatcher = ast.parse((POLICY_ROOT / DISPATCHER[0]).read_text(encoding="utf-8"))
+    key = next((node for node in dispatcher.body
+                if isinstance(node, ast.FunctionDef) and node.name == DISPATCHER[1]), None)
+    called = key is not None and any(
+        isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == function
+        and isinstance(n.func.value, ast.Name) and n.func.value.id == module
+        for n in ast.walk(key))
+    if not called:
+        return [f"{DISPATCHER[0]}: {DISPATCHER[1]} does not call {entry} (BATTLE_LOOP)"]
+    return []
+
+
 def table_findings() -> list[str]:
     """The melee table's 8-(ii) rows (stage S2)."""
     path = POLICY_ROOT / TABLE
@@ -159,6 +197,7 @@ def table_findings() -> list[str]:
     for name in values.get("KEPT_GEAR_ABILITIES") or ():
         if name not in abilities:
             findings.append(f"{TABLE}: KEPT_GEAR_ABILITIES {name} is not an equipment gate")
+    findings.extend(loop_findings(values))
     if values.get("BATTLE_LOOP_IMPLEMENTED") is not True:
         if values.get("BATTLE_LOOP_REASON") != BATTLE_LOOP_REASON:
             findings.append(f"{TABLE}: BATTLE_LOOP_REASON is not {BATTLE_LOOP_REASON!r}")

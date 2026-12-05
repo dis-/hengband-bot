@@ -27965,5 +27965,258 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success",
     "evidence": "The retained count of the carried Restore Intelligence (casting_stat_drain.RESERVE, supervisor 2026-12-05); read by the retention authority and consumable_policy.carry_required; no command or independent credit."
+  },
+  "destruction_use.py:_scroll_item": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "The carried readable *Destruction* scroll item (destruction_means.Means.carried_scroll), else None.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "destruction_use.py:_scroll_key": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Dungeon survival only, never selected on its own: the carried *Destruction* scroll's read (policy._read_key) for the melee finale; read only by destruction_use.key with scroll=True.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:_approach_key": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon only: angband_finale_battle.key hands the board to melee_finale_battle.key only on Angband 99F/100F with the readiness latched (applies) and the melee style played (finale_style.ACTIVE_STYLES).",
+    "evidence": "The covered walk back to the target (owner 2026-12-05) and the buffs before the adjacency step; else the covered wait.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:_bound_key": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon only: angband_finale_battle.key hands the board to melee_finale_battle.key only on Angband 99F/100F with the readiness latched (applies) and the melee style played (finale_style.ACTIVE_STYLES).",
+    "evidence": "The covered wait's bound: *Destruction* with the target shown beyond 19 cells, the detection, else a teleport.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:_buff_key": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon only: angband_finale_battle.key hands the board to melee_finale_battle.key only on Angband 99F/100F with the readiness latched (applies) and the melee style played (finale_style.ACTIVE_STYLES).",
+    "evidence": "Speed, Berserk (the Serpent with resist curse only) and Heroism quaffs beside the target.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:_clear_key": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon only: angband_finale_battle.key hands the board to melee_finale_battle.key only on Angband 99F/100F with the readiness latched (applies) and the melee style played (finale_style.ACTIVE_STYLES).",
+    "evidence": "*Destruction* of the others after an escape while the target is shown beyond 19 cells.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:_cover_key": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon only: angband_finale_battle.key hands the board to melee_finale_battle.key only on Angband 99F/100F with the readiness latched (applies) and the melee style played (finale_style.ACTIVE_STYLES).",
+    "evidence": "The step to the best covered cell or the bounded wait there (never a rest or search).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:_cure_key": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon only: angband_finale_battle.key hands the board to melee_finale_battle.key only on Angband 99F/100F with the readiness latched (applies) and the melee style played (finale_style.ACTIVE_STYLES).",
+    "evidence": "Blindness or confusion: Cure Critical Wounds, Healing, *Healing* quaffs, else the teleport.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:_low_hp_key": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon only: angband_finale_battle.key hands the board to melee_finale_battle.key only on Angband 99F/100F with the readiness latched (applies) and the melee style played (finale_style.ACTIVE_STYLES).",
+    "evidence": "HP below 800: *Healing*, else the teleport, else a Potion of Life.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:_planned_star_healing": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Dungeon only: angband_finale_battle.key hands the board to melee_finale_battle.key only on Angband 99F/100F with the readiness latched (applies) and the melee style played (finale_style.ACTIVE_STYLES).",
+    "evidence": "The melee table's planned *Healing* count for the floor's target (abort line).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:_quaff": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon only: angband_finale_battle.key hands the board to melee_finale_battle.key only on Angband 99F/100F with the readiness latched (applies) and the melee style played (finale_style.ACTIVE_STYLES).",
+    "evidence": "The device battle's quaff (angband_finale_battle._quaff) under the melee reason.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:_recover_key": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon only: angband_finale_battle.key hands the board to melee_finale_battle.key only on Angband 99F/100F with the readiness latched (applies) and the melee style played (finale_style.ACTIVE_STYLES).",
+    "evidence": "After a teleport: the step to a covered cell, the heal to full, the STR/DEX/CON restore, the clearing *Destruction*.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:_restore_key": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon only: angband_finale_battle.key hands the board to melee_finale_battle.key only on Angband 99F/100F with the readiness latched (applies) and the melee style played (finale_style.ACTIVE_STYLES).",
+    "evidence": "A Mushroom of Restoring eaten, else the drained stat's Restore potion (coordinator 2026-12-05).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:_source": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Dungeon only: angband_finale_battle.key hands the board to melee_finale_battle.key only on Angband 99F/100F with the readiness latched (applies) and the melee style played (finale_style.ACTIVE_STYLES).",
+    "evidence": "The target, or a stand-in at its last-seen cell.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:_summon_key": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon only: angband_finale_battle.key hands the board to melee_finale_battle.key only on Angband 99F/100F with the readiness latched (applies) and the melee style played (finale_style.ACTIVE_STYLES).",
+    "evidence": "A summon: Banishment under its three conditions, else the Teleportation scroll (owner 2026-12-05).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:_target_walk.compute": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Dungeon only: angband_finale_battle.key hands the board to melee_finale_battle.key only on Angband 99F/100F with the readiness latched (applies) and the melee style played (finale_style.ACTIVE_STYLES).",
+    "evidence": "The target's walk toward the player (BFS over the grids it moves through).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:_teleport": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon only: angband_finale_battle.key hands the board to melee_finale_battle.key only on Angband 99F/100F with the readiness latched (applies) and the melee style played (finale_style.ACTIVE_STYLES).",
+    "evidence": "The device battle's Teleportation with the floor's recovery state set.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:ambush_gap": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Dungeon only: angband_finale_battle.key hands the board to melee_finale_battle.key only on Angband 99F/100F with the readiness latched (applies) and the melee style played (finale_style.ACTIVE_STYLES).",
+    "evidence": "The distance at which the target's walk first sees a cell (ranking only).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:approach_step": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Dungeon only: angband_finale_battle.key hands the board to melee_finale_battle.key only on Angband 99F/100F with the readiness latched (applies) and the melee style played (finale_style.ACTIVE_STYLES).",
+    "evidence": "The first step of the covered walk to the target (a Position).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:cover_choice": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Dungeon only: angband_finale_battle.key hands the board to melee_finale_battle.key only on Angband 99F/100F with the readiness latched (applies) and the melee style played (finale_style.ACTIVE_STYLES).",
+    "evidence": "The covered cell to wait on and the first step to it (Positions).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:covered": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Dungeon only: angband_finale_battle.key hands the board to melee_finale_battle.key only on Angband 99F/100F with the readiness latched (applies) and the melee style played (finale_style.ACTIVE_STYLES).",
+    "evidence": "Whether a cell and its PROJECTION neighbours are out of the target's line of fire.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:key": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon only: angband_finale_battle.key hands the board to melee_finale_battle.key only on Angband 99F/100F with the readiness latched (applies) and the melee style played (finale_style.ACTIVE_STYLES).",
+    "evidence": "The melee finale's per-board order (supervisor 2026-12-05 stage S4): *Healing* below 800, the abort recall, the cures, the summon teleport or Banishment, the STR/DEX restore, the device's eating and sweep, the recovery, the blows and the covered approach or wait.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:memory": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Dungeon only: angband_finale_battle.key hands the board to melee_finale_battle.key only on Angband 99F/100F with the readiness latched (applies) and the melee style played (finale_style.ACTIVE_STYLES).",
+    "evidence": "The melee battle's floor memory (a dataclass).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
   }
 }

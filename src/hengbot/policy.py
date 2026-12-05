@@ -3,7 +3,7 @@ from hengbot.home_full_relief import relief_of
 from hengbot import ability_sources, action_count, class_roles, home_take_admission, item_need
 from hengbot import equipment_target, food_supply, quest_entry_supply, quest_value
 from hengbot import angband_finale, haste_sustain, healing_reserve, me_deep_launcher
-from hengbot import anti_magic_watch, casting_stat_drain, strategy_profile
+from hengbot import anti_magic_watch, casting_stat_drain, melee_finale_battle, strategy_profile
 from hengbot import approach_answer, fundraising_route, restock_wait, return_start
 from hengbot import me_power_success, safety_watch
 from hengbot import angband_cap, angband_hold, equipment_rules, item_identity
@@ -7566,7 +7566,8 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         target = self._walk_step_target(snapshot, key)
         if (target is None or quest_find_exit.planned_step(self, snapshot)
                 or quest_room_sweep.planned_step(self, snapshot)
-                or quest25_battle.planned_step(self, snapshot)):
+                or quest25_battle.planned_step(self, snapshot)
+                or melee_finale_battle.planned_step(self, snapshot)):
             return key
         active, low = self._low_hp_walk_gate_active(snapshot)
         if not active:

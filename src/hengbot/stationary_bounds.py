@@ -35,6 +35,9 @@ where the producer already counts its holds in decisions.  The values and why:
   stand's longest wait (``OPEN_STAND_WAIT``, longer than ``LAST_WALL_HOLD``) for each stand the
   battle tries (``STAND_ROUTE_TRIES``).  A stand dropped after its wait is not refused, so the same
   cell could be chosen again without end; the per-stand bounds stay as they are.
+* ``angband-finale:melee-cover-wait`` (melee_finale_battle._cover_key): ``MELEE_COVER_WAIT_MAX_GAME_TURNS``
+  -- twice the melee battle's own covered wait (``COVER_WAIT_GAME_TURNS``, after which it reshapes,
+  detects or teleports) and 100 game turns of slack (supervisor 2026-12-05, stage S4).
 * No natural end -- ``amberite:hold`` (amberite_curse._kept_alive_key), ``threat:wait``
   (ladder_combat), ``quest25:hold-out-of-fire`` (quest25_battle_walk._rest_out_of_fire, with its rest
   ``quest25:rest-out-of-fire`` as companion), ``quest-strategy:hold-unreachable`` (policy_quest
@@ -112,6 +115,17 @@ def _finale_hold_max_decisions() -> int:
 FINALE_HOLD_MAX_DECISIONS = _finale_hold_max_decisions()
 
 
+def _melee_cover_wait_max_game_turns() -> int:
+    from hengbot import melee_finale_battle as melee
+    return 2 * melee.COVER_WAIT_GAME_TURNS + 100
+
+
+# The melee finale's covered wait (melee_finale_battle._cover_key): its own bound
+# (``COVER_WAIT_GAME_TURNS``) hands over to *Destruction*, the detection or a teleport; a second
+# wait on the same cell with none of them answering stops here by name.
+MELEE_COVER_WAIT_MAX_GAME_TURNS = _melee_cover_wait_max_game_turns()
+
+
 class Bound(NamedTuple):
     reason: str
     limit: int
@@ -130,6 +144,8 @@ BOUNDS = (
     Bound("combat:avoid-unprofitable-unique-wait", UNPROFITABLE_UNIQUE_WAIT_MAX_DECISIONS, DECISIONS,
           "UNPROFITABLE_UNIQUE_WAIT_MAX_DECISIONS"),
     Bound("angband-finale:hold", FINALE_HOLD_MAX_DECISIONS, DECISIONS, "FINALE_HOLD_MAX_DECISIONS"),
+    Bound("angband-finale:melee-cover-wait", MELEE_COVER_WAIT_MAX_GAME_TURNS, GAME_TURNS,
+          "MELEE_COVER_WAIT_MAX_GAME_TURNS"),
     Bound("amberite:hold", AMBERITE_HOLD_MAX_GAME_TURNS, GAME_TURNS, "AMBERITE_HOLD_MAX_GAME_TURNS"),
     Bound("threat:wait", THREAT_WAIT_MAX_GAME_TURNS, GAME_TURNS, "THREAT_WAIT_MAX_GAME_TURNS"),
     Bound("quest25:hold-out-of-fire", QUEST25_FIRE_HOLD_MAX_GAME_TURNS, GAME_TURNS,
