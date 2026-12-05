@@ -488,6 +488,15 @@ def obtainable_ammunition_signature(ammunition) -> tuple:
 _SEARCH_PROCEEDS = object()
 
 
+def _visit_context(finale_key, destination_floor, gate_floor, has_destruction, staff_gate) -> tuple:
+    """The visit target's context (equipment_target ``VisitTarget.context``): (finale,
+    destination floor, gate floor, rules version, *Destruction* means).  The one composer: the
+    visit's census (``_visit_census``) and the unstarted session's question
+    (``_unstarted_session_yields``) read the same tuple."""
+    return (finale_key, destination_floor, gate_floor, equipment_rules.RULES_VERSION,
+            equipment_target.destruction_means_key(has_destruction, staff_gate))
+
+
 @dataclass(frozen=True)
 class EquipmentSearchCandidates:
     """One decision's search candidates and the rules applied to them.
@@ -1054,15 +1063,32 @@ class EquipmentMixin:
         start waited behind Quest 25's reward and two *Identify*s; it then wore the target's
         胴丸 over the オログのローブ, and only its completion let the search see the reward's
         耐混乱の指輪 and the identified スピードの硬革ブーツ, whose target put the robe back on.
-        A session that has moved something runs to its end as before."""
+        A session that has moved something runs to its end as before.
+
+        It yields to every named event of the visit's target (equipment_target
+        ``redecide_events``, the question the search asks), the context's too: the finale phase,
+        the destination's band, the rules and the *Destruction* means gained.  n1-a life-546
+        2026-12-06 04:56 (Amberite Rogue Lv50, the Home): the session the visit planned with an
+        empty *破壊*の杖 (band 49: wear the ★ロング・ボウ in the empty bow slot) waited behind the
+        Tower of Sorcery's recharge; the staff charged, the session withdrew and wore the bow, and only
+        its completion let the search see the means (band 91), whose target took the bow off and
+        put it back on the Home's shelf -- the board of the session's first withdrawal again,
+        which the town arbiter retired as a recurrence (livelock:exhausted)."""
         session = self._equipment_transaction_session
         held = equipment_target.visit_target(self, self._town_visit_epoch)
         if session is None or session.started or held is None:
             return False
-        candidates, pieces = self._visit_candidate_census(
-            self._operational_equipment_catalog(snapshot))
-        acquired, identified = equipment_target.candidate_gains(held, candidates, pieces)
-        return bool(acquired or identified)
+        catalog = self._operational_equipment_catalog(snapshot)
+        candidates, pieces = self._visit_candidate_census(catalog)
+        calibration = self._validated_character_calibration(snapshot)
+        # Without a calibration no search runs (``_calibration_required_preparation``): the
+        # context's events wait for it, the owned set's are read as before.
+        context = held.context if calibration is None else _visit_context(
+            self._equipment_finale_key(snapshot),
+            destination_band_floor.floor(self, snapshot),
+            depth_gap_gear.gate_floor(self, snapshot),
+            *self._optimizer_destruction_means(snapshot, catalog, calibration))
+        return bool(equipment_target.redecide_events(held, candidates, context, pieces))
 
     def _prepare_equipment_optimization(
         self, snapshot: Snapshot, *, depth_override: int | None = None
@@ -1349,14 +1375,7 @@ class EquipmentMixin:
             or self._item_signature(item.item)
             in self._town_unidentifiable_carried_sigs
         )
-        # The preparation phase (finale_prep): the finale's order of the worn loadout's search,
-        # the read-only search of its check step and the swap's fixed target; the search memo's
-        # signature and the visit's target (equipment_target, ``finale-phase``) read it.
-        finale_key = (
-            (finale_prep.dedicated_order(self), angband_finale.lifted(self),
-             angband_finale.feasibility_due(self, snapshot),
-             tuple(sorted(finale_prep.phase(self).target or ())))
-            if angband_finale.preparing(snapshot) else None)
+        finale_key = self._equipment_finale_key(snapshot)
         return EquipmentSearchCandidates(
             operational_catalog=operational_catalog,
             catalog=catalog,
@@ -1376,6 +1395,16 @@ class EquipmentMixin:
             identification_exempt=identification_exempt,
             finale_key=finale_key,
         )
+
+    def _equipment_finale_key(self, snapshot: Snapshot):
+        """The preparation phase (finale_prep): the finale's order of the worn loadout's search,
+        the read-only search of its check step and the swap's fixed target; the search memo's
+        signature and the visit's target (equipment_target, ``finale-phase``) read it."""
+        return (
+            (finale_prep.dedicated_order(self), angband_finale.lifted(self),
+             angband_finale.feasibility_due(self, snapshot),
+             tuple(sorted(finale_prep.phase(self).target or ())))
+            if angband_finale.preparing(snapshot) else None)
 
     def _quarantine_filtered_catalog(
         self, snapshot: Snapshot, depth_override: int | None, live_current: Loadout,
@@ -1912,10 +1941,9 @@ class EquipmentMixin:
     def _visit_census(self, candidates: EquipmentSearchCandidates) -> tuple:
         """(candidates, pieces, context) of this visit for ``fix_visit_target`` (equipment review E3)."""
         visit_candidates, visit_pieces = self._visit_candidate_census(candidates.search_catalog)
-        visit_context = (candidates.finale_key, candidates.destination_floor, candidates.gate_floor,
-                         equipment_rules.RULES_VERSION,
-                         equipment_target.destruction_means_key(
-                             candidates.has_destruction, candidates.staff_gate))
+        visit_context = _visit_context(candidates.finale_key, candidates.destination_floor,
+                                       candidates.gate_floor, candidates.has_destruction,
+                                       candidates.staff_gate)
         return visit_candidates, visit_pieces, visit_context
 
     def _fix_searched_visit_target(self, result, blockers, visit_census: tuple) -> None:

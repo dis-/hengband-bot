@@ -23,6 +23,9 @@ decided twice:
   search wore the 浮遊の指輪 again.  The two rings tied on every metric and the last tie-break
   was the catalogue ids, which name where a piece is ('equipped:4827..' over 'equipped:2ca7..',
   then 'home:2ca7..' over 'equipped:4827..').  Fix: the tie-break reads the pieces' identities.
+  Since 2026-12-06 (n1-a life-546) the band's move decides the target again before the session
+  moves anything (policy_equipment ``_unstarted_session_yields`` asks every named event): row 7's
+  decision searches again at band 20, chooses the same set, and row 8 takes the shield off.
 * body, 07:45:12 (bot-af35fa0d9): the visit's start planned the transaction (胴丸 over the
   オログのローブ); it waited behind Quest 25's reward (a ring, picked up) and two *Identify*s
   (耐混乱の指輪, スピードの硬革ブーツ (+4)), the in-flight session returned the old target on every
@@ -263,17 +266,27 @@ class SubRingTieTest(unittest.TestCase):
             key = _quiet(policy.choose_key, board)
             cls.replayed.append((recorded, key, policy.last_reason))
             _post(policy, recorded)
+        cls.searches = [entry for entry in equipment_visit_journal.journal(policy)["rows"]
+                        if entry["kind"] == "search"]
         cls.policy, cls.board = policy, board
         cls.held = equipment_target.visit_target(policy, policy._town_visit_epoch)
         _quiet(policy._prepare_equipment_optimization, policy._with_cached_skill_exp(board))
         cls.stash = policy._equipment_shelf_search
         policy._home_disposal.history_path.unlink(missing_ok=True)
 
-    def test_the_visit_replays_unchanged_to_its_first_ring_move(self):
-        for recorded, key, reason in self.replayed:
+    def test_the_band_move_decides_before_the_session_moves(self):
+        """Rows 0-7 replay unchanged; the band's move (19 -> 20) decides the visit's target again
+        on row 7, before the session moved anything: the same set, so no ring is moved twice,
+        and row 8 takes the shield off (the recorded row 8 travelled to the Home with the band-19
+        session; the shield came off on row 28 and the ring's round trip began on row 29)."""
+        for recorded, key, reason in self.replayed[:8]:
             self.assertEqual((key, reason), (recorded["key"], recorded["reason"]),
                              recorded["row"])
-        self.assertEqual(self.replayed[-1][1], "tb")   # the shield off; row 29 was 'te'
+        self.assertEqual([entry["events"] for entry in self.searches[:2]],
+                         [["visit-start"], ["destination-band-floor"]])
+        self.assertEqual((self.searches[1]["target_added"], self.searches[1]["target_removed"]),
+                         ([], []))
+        self.assertEqual(self.replayed[8][1:], ("tb", "equipment-transaction:takeoff"))
 
     def test_the_ring_after_the_deposit_is_the_visit_targets(self):
         """On main the target took the cold ring ('equipped:4827..' > 'equipped:2ca7..') and the
