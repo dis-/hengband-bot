@@ -26,6 +26,9 @@ Three files beside the decision log (the life's ``jsonlog/``):
 - ``life-end.json`` (``END_FILE``): written once, on the death (cli ``incident_stop``
   ``player-death``) or the victory (the game's message, monster-death.cpp:314), with the last
   ``END_TIMELINE_ROWS`` decisions' HP and a copy of the summary.
+- ``finale-fights.jsonl`` (finale_fight_record ``FILE``): one line per fight on Angband 99F/100F
+  (supervisor 2026-12-05, the melee finale design's stage S0), appended when the fight ends;
+  the open fight is kept in the summary (``finale_fights``).
 
 Every update is O(1) per decision (counters and a bounded ring); every table is bounded
 (``REASON_CAP`` reasons per table, six bands, ``RING_ROWS`` rows).
@@ -40,6 +43,7 @@ from collections import deque
 from pathlib import Path
 
 from hengbot.deep_exposure import DeepExposure
+from hengbot.finale_fight_record import FinaleFights
 from hengbot.game_messages import KILL_LINES, KILL_LINES_EN
 
 PATH = "_life_summary_path"   # policy attribute: life-summary.json (cli: beside the decision log)
@@ -163,6 +167,7 @@ class LifeSummary:
         self.ended: dict | None = None
         self.current: dict = {}
         self.deep = DeepExposure()
+        self.finale = FinaleFights()
         self.ring: deque = deque(maxlen=RING_ROWS)
         # This process only.
         self.last: dict | None = None
@@ -179,7 +184,8 @@ class LifeSummary:
                 "destruction": self.destruction, "destruction_staff": self.staff,
                 "process_starts": self.process_starts,
                 "exits": self.exits, "last_exit": self.last_exit, "ended": self.ended,
-                "current": self.current, "deep_exposure": self.deep.as_record()}
+                "current": self.current, "deep_exposure": self.deep.as_record(),
+                "finale_fights": self.finale.as_record()}
 
     @classmethod
     def from_record(cls, stored: dict) -> "LifeSummary":
@@ -202,6 +208,7 @@ class LifeSummary:
         life.ended = stored.get("ended")
         life.current = dict(stored.get("current") or {})
         life.deep = DeepExposure.from_record(stored.get("deep_exposure"))
+        life.finale = FinaleFights.from_record(stored.get("finale_fights"))
         return life
 
     # -- one decision -------------------------------------------------------------------------
@@ -252,6 +259,7 @@ class LifeSummary:
                      "recalling": player.recalling, "reason": str(reason)[:REASON_CHARS]}
         self.ring.append(_ring_row(snapshot, key, reason, facts, now))
         self.deep.note(snapshot, reason, facts)
+        self.finale.note(policy, snapshot, reason, fresh)
 
     def _settle_destruction(self, policy, snapshot) -> None:
         """Count a *Destruction* use (destruction_use's ``Memory.pending``, set by the decision
@@ -277,6 +285,7 @@ class LifeSummary:
         pending = getattr(getattr(policy, destruction_use.MEMORY, None), "pending", None)
         if pending is not None and pending != self.seen_pending:
             self.destruction["uses"] += 1
+            self.finale.note_destruction()
             self.outstanding = pending
         self.seen_pending = pending
 
@@ -314,6 +323,7 @@ def observe(policy, snapshot, key: str, reason: str, facts: dict | None, now: fl
         setattr(policy, STATE, life)
     life.note(policy, snapshot, key, reason, facts, now)
     life.note_use(policy)
+    life.finale.write(getattr(policy, PATH))
     if life.ended is None and any(message in WIN_MESSAGES for message in snapshot.messages):
         write_end(policy, snapshot, "winner", now)
     if now >= life.next_flush:
@@ -399,6 +409,8 @@ def write_end(policy, snapshot, outcome: str, now: float) -> None:
     player = snapshot.player if snapshot is not None else None
     if outcome == "death":
         life.deep.note_death(snapshot)
+        life.finale.die(snapshot)
+        life.finale.write(path)
     life.ended = {"outcome": outcome, "time": _iso(now),
                   "turn": getattr(snapshot, "turn", None)}
     timeline = [{name: row[name] for name in ("t", "hp", "mhp", "r", "k", "v", "s", "tier", "id")

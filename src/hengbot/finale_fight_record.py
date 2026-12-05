@@ -1,0 +1,287 @@
+"""One record per finale fight: the measurement of the 99F/100F battles (record only).
+
+Why (supervisor 2026-12-05, stage S0 of the melee finale design,
+jsonlog/n1a-melee-finale-design-1205.md section 8): the owner asked (2026-12-05, verbatim)
+「n1-a そろそろ近接戦闘での99F 100Fの戦術を決め、必要なステータスや物資を逆算する時期」, and the
+design's counts (the *Healing* per fight, the HP line, the summons per fight) come from a Monte
+Carlo copy of the game's formulas that leaves out the summoned monsters' attacks.  Nothing the
+bot keeps measures a real fight: the life summary counts decisions per depth band only, and the
+decision log rotates in about 2.5 hours.  This module writes what the next fight -- the
+Magic-Eater's today, the melee one after stage S4 -- actually cost, so the simulation can be
+checked against it.
+
+A fight is one visit to a finale floor (Angband 99F with Oberon, 100F with the Serpent of Chaos:
+angband_finale ``FINALE``) whose quest was not done when the visit began; a new floor id (the
+stairs' regeneration, a teleport level) is a new visit.  It ends when the board leaves that
+floor, when the quest is done (the target killed), or on the life's death (life_records
+``write_end``).  The closed record is one line of ``finale-fights.jsonl`` beside the life
+summary (``FILE``); the open fight is kept in the summary (``as_record``) so a restart goes on.
+
+What one record holds (``Fight.record``):
+
+* ``damage_per_player_turn``: mean, p95 and max of the HP lost per player turn -- the drop of the
+  HP between one board and the next whose game turn advanced (a heal between two boards hides
+  the damage of that turn; the Magic-Eater's Powerful Activation pays its cost in HP and counts
+  here, me_powerful_activation ``cost``);
+* ``potions``: the *Healing*, Healing and Life the pack lost on the floor (a potion the cold
+  shattered counts too: the pack's count is all the board shows);
+* ``summons``: the summon lines of the messages (summon_response ``summons_of``);
+* ``uses``: the Teleportation scrolls the pack lost, the *Destruction* uses
+  (destruction_use's pending use, as life_records counts them) and the decisions whose reason
+  names a banishment;
+* ``game_turns`` / ``player_turns``: the floor's game turns and the boards whose game turn
+  advanced;
+* ``target_hp``: the target's health in the game's health-bar steps (tenths of its HP,
+  monster-status display's ten stars), one ``[game turn, tenths]`` row per change;
+* ``abort``: why it ended -- ``killed``, ``death``, ``recall:<the battle's recall cases>``
+  (angband_finale_battle ``Battle.recall_why``) or ``left-floor:<the last decision's reason>``.
+
+Nothing here is read on the decision path, and no key depends on it.
+"""
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+
+from hengbot.model import (
+    DUNGEON_ANGBAND, SV_POTION_HEALING, SV_POTION_LIFE, SV_POTION_STAR_HEALING,
+    SV_SCROLL_TELEPORT, TVAL_POTION, TVAL_SCROLL,
+)
+
+FILE = "finale-fights.jsonl"
+VERSION = 1
+# lib/edit/quests 008_Oberon.jsonc (KILL_LEVEL 99, monster 860) and 009_SerpentOfChaos.jsonc
+# (level 100, monster 862): the same table as angband_finale ``FINALE`` (asserted by the test).
+TARGETS = {99: (8, 860), 100: (9, 862)}
+# policy_constants QUEST_STATUS_COMPLETED, REWARDED, FINISHED (angband_finale ``DONE_STATUSES``).
+DONE_STATUSES = frozenset({2, 3, 4})
+POTIONS = {"star_healing": (TVAL_POTION, SV_POTION_STAR_HEALING),
+           "healing": (TVAL_POTION, SV_POTION_HEALING),
+           "life": (TVAL_POTION, SV_POTION_LIFE)}
+TELEPORT = (TVAL_SCROLL, SV_SCROLL_TELEPORT)
+# The bounds of one record: a Serpent fight of the design's estimate is about 150 player turns
+# (section 2); the lists keep a long fight's first rows and the counters go on.
+DAMAGE_ROWS = 4000
+HP_ROWS = 400
+REASON_CHARS = 120
+BANISH_WORDS = ("banish",)
+HEALTH_STEPS = 10
+
+
+def _carried(snapshot, kind) -> int:
+    return sum(item.count for item in snapshot.inventory
+               if (item.tval, item.sval) == kind and getattr(item, "aware", True))
+
+
+def _quest_done(snapshot, depth: int) -> bool:
+    entry = TARGETS.get(depth)
+    quest = None if entry is None else (getattr(snapshot, "quests", None) or {}).get(entry[0])
+    return quest is not None and quest.status in DONE_STATUSES
+
+
+def finale_floor(snapshot) -> int | None:
+    """The depth of the finale floor ``snapshot`` stands on, else None."""
+    if snapshot.in_town or snapshot.floor_key[0] != DUNGEON_ANGBAND:
+        return None
+    return snapshot.dungeon_level if snapshot.dungeon_level in TARGETS else None
+
+
+def _target(snapshot, race: int):
+    for monster in (*snapshot.visible_monsters, *snapshot.detected_monsters):
+        if getattr(monster, "race_id", None) == race:
+            return monster
+    return None
+
+
+def health_step(hp: int, max_hp: int) -> int:
+    """The health bar's stars of a monster at ``hp`` of ``max_hp`` (0 to 10): the game's
+    display (``pct < 10 -> 1``, ``pct >= 90 -> 10``, else ``pct / 10 + 1``) over a living one."""
+    if max_hp <= 0 or hp <= 0:
+        return 0
+    percent = 100 * hp // max_hp
+    if percent >= 90:
+        return HEALTH_STEPS
+    return 1 if percent < 10 else percent // 10 + 1
+
+
+def _p95(values: list) -> int | None:
+    if not values:
+        return None
+    ordered = sorted(values)
+    return ordered[min(len(ordered) - 1, math.ceil(0.95 * len(ordered)) - 1)]
+
+
+class Fight:
+    """One open fight (persisted in the life summary while it lasts)."""
+
+    def __init__(self, snapshot, depth: int) -> None:
+        quest, race = TARGETS[depth]
+        player = snapshot.player
+        self.depth, self.quest, self.race = depth, quest, race
+        self.floor = list(snapshot.floor_key)
+        self.start_turn = self.last_turn = snapshot.turn
+        self.hp_start = player.hp
+        self.max_hp = player.max_hp
+        self.prev_hp = player.hp
+        self.player_turns = 0
+        self.damage: list = []
+        self.damage_total = 0
+        self.damage_max = 0
+        self.damage_turns = 0
+        self.potions = {name: 0 for name in POTIONS}
+        self.carried = {name: _carried(snapshot, kind) for name, kind in POTIONS.items()}
+        self.teleport_carried = _carried(snapshot, TELEPORT)
+        self.summons = 0
+        self.uses = {"banish": 0, "destruction": 0, "teleport": 0}
+        self.target_hp: list = []
+        self.target_seen = 0
+        self.last_reason = ""
+
+    def as_record(self) -> dict:
+        return dict(self.__dict__)
+
+    @classmethod
+    def from_record(cls, stored: dict) -> "Fight":
+        fight = cls.__new__(cls)
+        fight.__dict__.update(stored)
+        return fight
+
+    def note(self, snapshot, reason: str, fresh: bool) -> None:
+        """One decision on the fight's floor (``fresh``: a board not decided on before)."""
+        from hengbot import summon_response  # import cycle
+        player = snapshot.player
+        if snapshot.turn > self.last_turn:
+            self.player_turns += 1
+            lost = max(0, self.prev_hp - player.hp)
+            self.damage_turns += 1
+            self.damage_total += lost
+            self.damage_max = max(self.damage_max, lost)
+            if len(self.damage) < DAMAGE_ROWS:
+                self.damage.append(lost)
+        self.prev_hp = player.hp
+        self.last_turn = max(self.last_turn, snapshot.turn)
+        for name, kind in POTIONS.items():
+            now = _carried(snapshot, kind)
+            if now < self.carried[name]:
+                self.potions[name] += self.carried[name] - now
+            self.carried[name] = now
+        teleport = _carried(snapshot, TELEPORT)
+        if teleport < self.teleport_carried:
+            self.uses["teleport"] += self.teleport_carried - teleport
+        self.teleport_carried = teleport
+        if fresh:
+            self.summons += sum(len(summon_response.summons_of(message))
+                                for message in snapshot.messages)
+        target = _target(snapshot, self.race)
+        if target is not None:
+            self.target_seen += 1
+            step = health_step(target.hp, target.max_hp)
+            if (not self.target_hp or self.target_hp[-1][1] != step) and len(self.target_hp) < HP_ROWS:
+                self.target_hp.append([snapshot.turn, step])
+        text = str(reason or "")
+        if any(word in text.casefold() for word in BANISH_WORDS):
+            self.uses["banish"] += 1
+        self.last_reason = text[:REASON_CHARS]
+
+    def record(self, abort: str, end_hp: int | None) -> dict:
+        """The closed fight's line."""
+        turns = self.damage_turns
+        return {
+            "version": VERSION, "depth": self.depth, "quest": self.quest, "target": self.race,
+            "floor": self.floor, "start_turn": self.start_turn, "end_turn": self.last_turn,
+            "game_turns": self.last_turn - self.start_turn, "player_turns": self.player_turns,
+            "hp_start": self.hp_start, "hp_end": end_hp, "max_hp": self.max_hp,
+            "damage_per_player_turn": {
+                "mean": round(self.damage_total / turns, 1) if turns else None,
+                "p95": _p95(self.damage), "max": self.damage_max if turns else None,
+                "turns": turns},
+            "potions": dict(self.potions), "summons": self.summons, "uses": dict(self.uses),
+            "target_seen_boards": self.target_seen, "target_hp": list(self.target_hp),
+            "abort": abort,
+        }
+
+
+class FinaleFights:
+    """The life's open fight and the closed lines not written yet."""
+
+    def __init__(self) -> None:
+        self.open: Fight | None = None
+        self.closed: list = []   # this process only: written by life_records ``observe``
+        self.count = 0           # fights closed this life
+
+    def as_record(self) -> dict:
+        return {"version": VERSION, "count": self.count,
+                "open": None if self.open is None else self.open.as_record()}
+
+    @classmethod
+    def from_record(cls, stored) -> "FinaleFights":
+        fights = cls()
+        if not isinstance(stored, dict) or int(stored.get("version", 0)) != VERSION:
+            return fights
+        fights.count = int(stored.get("count", 0))
+        if isinstance(stored.get("open"), dict):
+            try:
+                fights.open = Fight.from_record(stored["open"])
+            except (TypeError, KeyError, ValueError):
+                fights.open = None
+        return fights
+
+    def _close(self, abort: str, end_hp: int | None) -> None:
+        if self.open is None:
+            return
+        self.closed.append(self.open.record(abort, end_hp))
+        self.count += 1
+        self.open = None
+
+    def note(self, policy, snapshot, reason: str, fresh: bool) -> None:
+        """One decision: open, go on with or close the fight of this board."""
+        depth = finale_floor(snapshot)
+        fight = self.open
+        if fight is not None and list(snapshot.floor_key) != fight.floor:
+            if _quest_done(snapshot, fight.depth):
+                self._close("killed", snapshot.player.hp)
+            else:
+                self._close(self._left_why(policy, fight), snapshot.player.hp)
+            fight = None
+        if depth is None:
+            return
+        if fight is None:
+            if _quest_done(snapshot, depth):
+                return  # nothing to fight on this visit (angband_finale_battle ``done_on_arrival``)
+            fight = self.open = Fight(snapshot, depth)
+        fight.note(snapshot, reason, fresh)
+        if _quest_done(snapshot, depth):
+            self._close("killed", snapshot.player.hp)
+
+    def note_destruction(self) -> None:
+        """A *Destruction* use this decision made (life_records ``note_use``)."""
+        if self.open is not None:
+            self.open.uses["destruction"] += 1
+
+    def die(self, snapshot) -> None:
+        """The life ended on the fight (life_records ``write_end``)."""
+        hp = getattr(getattr(snapshot, "player", None), "hp", None)
+        self._close("death", hp)
+
+    @staticmethod
+    def _left_why(policy, fight: Fight) -> str:
+        from hengbot import angband_finale_battle  # import cycle
+        held = getattr(policy, angband_finale_battle.MEMORY, None)
+        why = tuple(getattr(held, "recall_why", ()) or ())
+        if why and list(getattr(held, "floor", None) or ()) == fight.floor:
+            return "recall:" + "+".join(why)
+        return "left-floor:" + (fight.last_reason or "")
+
+    def write(self, summary_path) -> None:
+        """Append the closed lines to ``FILE`` beside the life summary."""
+        if not self.closed:
+            return
+        path = Path(summary_path).with_name(FILE)
+        lines = "".join(json.dumps(line, ensure_ascii=False) + "\n" for line in self.closed)
+        try:
+            with path.open("a", encoding="utf-8") as file:
+                file.write(lines)
+        except OSError:
+            return  # kept for the next decision's write
+        self.closed = []
