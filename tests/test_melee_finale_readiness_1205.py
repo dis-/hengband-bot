@@ -11,7 +11,7 @@ Recorded: n1-a life-546, tests/fixtures/n1a-546-melee-finale-1205
 12767104 in Angwil, Rogue level 50, Oberon and the Serpent alive, the Home's census current.
 The rows below are its measured counts (pack and Home): *Healing* 0 + 28, Life 0 + 4, Healing
 10 + 280, Heroism 14 + 0, Speed 9 + 1836, Teleportation scrolls 15 + 0, *Destruction* scrolls
-0 + 39; worn: every ability of the table but resist curse, equipment speed +26, HP 1129.
+0 + 39 (and the carried Staffs of *Destruction*' 2 + 1 charges); worn: every ability of the table but resist curse, equipment speed +26, HP 1129.
 
 The character dump of 2026-12-04 (the design note's 「ダンプ」) wore no telepathy, no resist shards
 and no resist curse (its 耐破片・耐呪力・テレパシー columns are empty), with speed +28 and HP 1129:
@@ -108,7 +108,7 @@ class N1aReadinessTest(unittest.TestCase):
         self.assertEqual(self.unmet(report, "carried"), {
             "star_healing": (0, 20), "life": (0, 4), "healing": (10, 20), "speed": (9, 15),
             "heroism": (14, 15), "restore_mana": (0, 5), "teleport": (15, 40),
-            "destruction_scroll": (0, 15)})
+            "destruction_uses": (3, 12)})
         self.assertEqual(report["owned"]["star_healing"]["provisional"],
                          table.STAR_HEALING_PROVISIONAL)
         self.assertEqual(report["equipment_worn"]["missing"], ["resist_curse"])
@@ -165,7 +165,8 @@ class N1aReadinessTest(unittest.TestCase):
         self.assertEqual(angband_finale.shortage(self.policy, self.board, STAR_HEALING), 32)
         self.assertAlmostEqual(angband_finale.owned_share(self.policy, self.board, STAR_HEALING),
                                28 / 60)
-        self.assertEqual(angband_finale.shortage(self.policy, self.board, HEROISM), 0)
+        # Stage S3: every table row is owed to its Serpent count (the Heroism 30 - 14).
+        self.assertEqual(angband_finale.shortage(self.policy, self.board, HEROISM), 16)
         self.assertEqual(angband_finale.shortage(self.policy, self.variant(level=49), STAR_HEALING), 0)
 
     def test_no_melee_board_reaches_the_battle(self):

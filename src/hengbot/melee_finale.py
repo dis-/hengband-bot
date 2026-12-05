@@ -20,10 +20,14 @@ style is not played (finale_style ``ACTIVE_STYLES``) and the readiness is never 
   Home) falls short of the table's count without this stack.
 * ``gear_keep_reason`` (item_need ``keep_reason``): the pieces of the candidate set that give
   resist curse, resist shards or telepathy, else the first owned source of each.
-* ``shortage`` / ``owned_share`` (angband_finale's Black Market answers): the *Healing* the
-  visited Black Market's existing purchase path buys (policy_shop
-  ``_black_market_optional_purchase``, its departure reserve and gold rules unchanged), up to
-  the Serpent's count.
+* ``shortage`` / ``owned_share`` / ``black_market_units`` (stage S3, ``[melee-finale:prep]``):
+  every table row is owed up to its ``goal`` (the Serpent's column, ``PURCHASE_TARGET``) less the
+  owned stock (the *Destruction* row in uses: the scrolls and the carried staves' charges).  The
+  existing town paths buy it: the Alchemist's Teleportation rung and errand (angband_finale), the
+  Temple's Heroism errand and rung (policy_shop ``_heroism_shortage``), the visited Black
+  Market's optional purchase for ``BLACK_MARKET_SUPPLIES`` (its departure reserve unchanged) on
+  the existing 100,000-gold circuit (bm_tour).  All optional town work: no shortage holds the
+  departure.
 
 The Home: every keep is an owned stack staying where it is, bounded by the table (six kinds, at
 most their counts; three abilities' pieces).  home_cap's rule holds: what the fate keeps stays,
@@ -34,6 +38,7 @@ from __future__ import annotations
 
 from hengbot import finale_style
 from hengbot import melee_finale_table as table
+from hengbot.model import STORE_BLACK
 
 # Lv50 (the supervisor's 「Lv50 non-ME with the finale target alive」): the readiness, the keeps
 # and the purchase start there.
@@ -63,19 +68,49 @@ def next_target(snapshot) -> str:
 
 # -- the supplies ---------------------------------------------------------------------------
 
+def _staff_charges(snapshot) -> int:
+    """The charges of the carried Staffs of *Destruction* whose charges are known."""
+    from hengbot import destruction_means
+    return sum(destruction_means.stack_charges(item)
+               for item in destruction_means.known_staves(snapshot.inventory))
+
+
+def measured(policy, snapshot, name: str, kind, *, owned: bool = True) -> int:
+    """A row's count in the pack and the Home (``owned``) or in the pack alone; the *Destruction*
+    row in uses: the scrolls plus the carried staves' charges (supervisor 2026-12-05)."""
+    from hengbot import angband_finale  # import cycle
+    count = (angband_finale.owned(policy, snapshot, kind) if owned
+             else angband_finale.carried(snapshot, kind))
+    if name == "destruction_uses":
+        count += _staff_charges(snapshot)
+    return count
+
+
 def supply_rows(policy, snapshot, target: str, *, owned: bool = True) -> dict:
     """The table's supplies for ``target``: ``{name: {measured, required, ready}}``, counted in
     the pack and the Home (``owned``) or in the pack alone."""
-    from hengbot import angband_finale  # import cycle
     rows = {}
     for name, kind, counts in table.SUPPLIES:
-        measured = (angband_finale.owned(policy, snapshot, kind) if owned
-                    else angband_finale.carried(snapshot, kind))
+        count = measured(policy, snapshot, name, kind, owned=owned)
         required = counts[target]
-        rows[name] = {"measured": measured, "required": required, "ready": measured >= required}
+        rows[name] = {"measured": count, "required": required, "ready": count >= required}
         if name == "star_healing":
             rows[name]["provisional"] = table.STAR_HEALING_PROVISIONAL
+        elif name == "destruction_uses":
+            rows[name]["provisional"] = table.DESTRUCTION_PROVISIONAL
     return rows
+
+
+def _row_of(kind):
+    """(name, counts) of the SUPPLIES row of ``kind``, else None."""
+    return next(((name, counts) for name, row_kind, counts in table.SUPPLIES if row_kind == kind),
+                None)
+
+
+def goal(kind) -> int | None:
+    """The count the purchases and keeps aim at (``PURCHASE_TARGET``'s column), else None."""
+    row = _row_of(kind)
+    return None if row is None else row[1][table.PURCHASE_TARGET]
 
 
 def _count_of(kind) -> int | None:
@@ -96,21 +131,39 @@ def kept_supply(policy, snapshot, item) -> bool:
 
 
 def shortage(policy, snapshot, kind) -> int:
-    """The *Healing* the candidate's purchases still owe: the Serpent's count less the owned."""
-    if kind != STAR_HEALING or not candidate(snapshot):
+    """What the candidate's purchases still owe a table row: its ``goal`` less the owned count
+    (pack and Home; the *Destruction* row in uses).  0 for any other kind or character."""
+    row = _row_of(kind)
+    if row is None or not candidate(snapshot):
         return 0
-    from hengbot import angband_finale  # import cycle
-    target = dict((name, counts) for name, _kind, counts in table.SUPPLIES)["star_healing"]
-    return max(0, target[table.SERPENT] - angband_finale.owned(policy, snapshot, kind))
+    name, counts = row
+    return max(0, counts[table.PURCHASE_TARGET] - measured(policy, snapshot, name, kind))
 
 
 def owned_share(policy, snapshot, kind) -> float | None:
-    """The share of the *Healing* count owned (below 1.0 while short), else None."""
-    if kind != STAR_HEALING or not candidate(snapshot):
+    """The share of a table row's ``goal`` owned (below 1.0 while short), else None."""
+    row = _row_of(kind)
+    if row is None or not candidate(snapshot):
         return None
-    from hengbot import angband_finale  # import cycle
-    target = dict((name, counts) for name, _kind, counts in table.SUPPLIES)["star_healing"]
-    return min(1.0, angband_finale.owned(policy, snapshot, kind) / target[table.SERPENT])
+    name, counts = row
+    return min(1.0, measured(policy, snapshot, name, kind) / counts[table.PURCHASE_TARGET])
+
+
+def black_market_kind(kind) -> bool:
+    """A row the Black Market sells and no town store does (``BLACK_MARKET_SUPPLIES``)."""
+    row = _row_of(kind)
+    return row is not None and row[0] in table.BLACK_MARKET_SUPPLIES
+
+
+def black_market_units(policy, snapshot, item) -> int:
+    """The units of a Black Market ware of ``BLACK_MARKET_SUPPLIES`` the candidate still owes
+    (``shortage``), else 0: the optional purchase's quantity (bounded by its reserve cap)."""
+    store = getattr(snapshot, "store", None)
+    kind = (item.tval, item.sval)
+    if (store is None or store.store_type != STORE_BLACK or not getattr(item, "aware", True)
+            or not black_market_kind(kind)):
+        return 0
+    return shortage(policy, snapshot, kind)
 
 
 # -- the equipment --------------------------------------------------------------------------

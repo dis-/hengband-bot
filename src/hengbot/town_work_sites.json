@@ -412,6 +412,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "angband_finale.py:black_market_units": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "angband_finale.py:black_market_wanted": {
     "classification": "data",
     "rows": [
@@ -1606,6 +1613,13 @@
     "delegation": "selected child; no independent success"
   },
   "blind_teleport_staff.py:applies": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "blind_teleport_staff.py:carried": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -2869,6 +2883,13 @@
       "loot-exploration"
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "destruction_means.py:Means.carried": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
   },
   "destruction_means.py:Means.carry_uses": {
     "classification": "data",
@@ -8065,7 +8086,21 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "melee_finale.py:black_market_units": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "melee_finale.py:gear_keep_reason": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "melee_finale.py:measured": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -14012,6 +14047,13 @@
     "delegation": "Selected child owns admission and observed effects; no independent success."
   },
   "policy_shop.py:ShopMixin._heroism_purchase_units": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "policy_shop.py:ShopMixin._heroism_shortage": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"

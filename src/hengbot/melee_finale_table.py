@@ -32,6 +32,7 @@ SUPPLIES_DECISION = "[melee-finale:supplies]"
 KEEPS_DECISION = "[melee-finale:keeps]"
 RANK_DECISION = "[melee-finale:rank]"
 BATTLE_DECISION = "[melee-finale:battle-loop]"
+PREP_DECISION = "[melee-finale:prep]"
 
 # The equipment gates (design 5, the supervisor's list): (ability name of the board, TR flag
 # of tr-types.h, why).  Resist shards: the Serpent's ROCKET (800) with HAND_DOOM killed 64% of
@@ -87,10 +88,25 @@ SUPPLIES = (
     ("heroism", (75, 32), {OBERON: 15, SERPENT: 30}),
     ("restore_mana", (75, 40), {OBERON: 5, SERPENT: 5}),
     ("teleport", (70, 9), {OBERON: 40, SERPENT: 40}),
-    ("destruction_scroll", (70, 41), {OBERON: 15, SERPENT: 15}),
+    # *Destruction* in USES (supervisor 2026-12-05, the summon answer's revision): the scrolls
+    # (pack and Home) plus the charges of the carried Staffs of *Destruction* (``DESTRUCTION_STAFF``),
+    # one row; provisional like the *Healing* (``DESTRUCTION_PROVISIONAL``).
+    ("destruction_uses", (70, 41), {OBERON: 12, SERPENT: 30}),
     ("stone_to_mud_wand", (65, 6), {OBERON: 3, SERPENT: 3}),
     ("detection_rod", (66, 6), {OBERON: 2, SERPENT: 2}),
 )
+# The *Destruction* uses (supervisor 2026-12-05, replacing the 15 scrolls copied from the
+# Magic-Eater plan): every summon is answered by a teleport away and a *Destruction* of the
+# non-targets before the target is approached again -- Oberon 12 (about 8 summon escapes x 1.3
+# plus the floor's sweeps), the Serpent 30 (about 21 x 1.3 plus the sweeps).  Counted as uses:
+# the scrolls (tval 70 sval 41) and the charges of the carried Staffs of *Destruction* (tval 55
+# sval 29, sv-staff-types.h).  The scroll is in no store's table (store/articles-on-sale.cpp):
+# the dungeon (level 40+), the Black Market's random stock and the arena/bounty prizes; a
+# shortage is filled by the Black Market's optional purchase and by keeping every scroll found.
+DESTRUCTION_STAFF = (55, 29)
+DESTRUCTION_PROVISIONAL = ("summon escapes x 1.3 plus sweeps, simulated; re-measure from "
+                           "finale-fights.jsonl")
+
 # 45 instead of 60 once the battle loop uses Berserk against the Serpent (resist curse worn):
 # reported, not required.
 SERPENT_STAR_HEALING_BERSERK = 45
@@ -102,8 +118,10 @@ KEPT_SUPPLIES = (
     ("life", (75, 39), 4),
     ("heroism", (75, 32), 30),
     ("speed", (75, 29), 30),
-    ("destruction_scroll", (70, 41), 15),
+    ("destruction_scroll", (70, 41), 30),
     ("rune_of_protection", (70, 38), 5),
+    # Stage S3: the Teleportation scrolls bought past the ordinary carry wait at Home, unsold.
+    ("teleport", (70, 9), 40),
 )
 # The equipment kept for the set (resist curse, shards, telepathy): the candidate set's pieces,
 # else this many owned pieces per ability (the table needs one source of each).
@@ -127,4 +145,28 @@ DECISION_OF = {
     "keeps": KEEPS_DECISION,
     "rank": RANK_DECISION,
     "battle_loop": BATTLE_DECISION,
+    "prep": PREP_DECISION,
 }
+
+# -- stage S3: the preparation ---------------------------------------------------------------
+# The purchases and the keeps aim at the largest column (the Serpent's): Oberon comes first,
+# but a town visit buys toward the whole finale at once (one Black Market circuit, one Temple
+# and Alchemist visit) and the Serpent's column is needed right after Oberon's death.
+PURCHASE_TARGET = SERPENT
+# The rows the Black Market sells and no town store does (store/articles-on-sale.cpp lists none
+# of these potions nor the *Destruction* scroll): the visited market's optional purchase
+# (policy_shop ``_black_market_optional_purchase``, its reserve unchanged) buys them while short,
+# on the existing 100,000-gold circuit of every town's market (bm_tour, owner 2026-11-17).
+BLACK_MARKET_SUPPLIES = ("star_healing", "life", "healing", "speed", "restore_mana",
+                         "destruction_uses")
+# The rows the town stores sell (the Temple's Heroism, the Alchemist's Teleportation): their
+# existing optional errands and rungs (heroism_potion's Temple errand, angband_finale's
+# Teleportation rung) buy toward the count.  Cure Critical Wounds, the Stone to Mud wands and the
+# Rods of Detection are reported only (n1-a owns them; no purchase path is added).
+TOWN_STORE_SUPPLIES = ("heroism", "teleport")
+# What goes down to 99F/100F in the pack (the phase's supplies step, once the style is played):
+# every SUPPLIES row of the target's column (the scrolls' stack is one slot; the carried staves
+# stay carried); the rest of the owned stock stays at Home.  The weight is angband_finale
+# ``weight_limit``'s (permanent speed above +25 after the slowdown), no second weight answer.
+CARRIED_DOWN = tuple(name for name, _kind, _counts in SUPPLIES)
+

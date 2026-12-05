@@ -556,12 +556,15 @@ def owned_share(policy, snapshot, kind) -> float:
     count is met.  The Black Market's pick ranks the shortest supply first (supervisor 2026-12-03,
     healing_reserve: n1-c life-228 owned 1 of the 30 Healing and 68 of the 84 Restore Mana, and
     the pick ranked by the pack's count, which is 0 for the Restore Mana kept at Home)."""
+    if not preparing(snapshot):
+        # A melee-finale candidate's Black Market rows (melee_finale_table
+        # BLACK_MARKET_SUPPLIES, supervisor 2026-12-05 stage S3).
+        from hengbot import melee_finale  # import cycle
+        share = (melee_finale.owned_share(policy, snapshot, kind)
+                 if melee_finale.black_market_kind(kind) else None)
+        return 1.0 if share is None else share
     if kind not in BLACK_MARKET_KINDS:
         return 1.0
-    if not preparing(snapshot):
-        from hengbot import melee_finale  # import cycle
-        share = melee_finale.owned_share(policy, snapshot, kind)
-        return 1.0 if share is None else share
     target = (restore_mana_carry(policy, snapshot) if kind == RESTORE_MANA
               else carry_counts(snapshot).get(kind))
     if not target:
@@ -620,8 +623,31 @@ def black_market_wanted(policy, snapshot, item) -> bool:
     if reset_recall.is_reset_recall(item):
         return reset_recall.wanted(policy, snapshot) and reset_recall.carried(snapshot) is None
     kind = _kind(item)
-    return (kind in BLACK_MARKET_KINDS and getattr(item, "aware", True)
+    return (kind in black_market_kinds(snapshot) and getattr(item, "aware", True)
             and shortage(policy, snapshot, kind) > 0)
+
+
+def black_market_kinds(snapshot) -> frozenset:
+    """The finale supplies the Black Market buys for this character: ``BLACK_MARKET_KINDS``, or
+    for a melee-finale candidate the table's ``BLACK_MARKET_SUPPLIES`` (supervisor 2026-12-05,
+    stage S3: *Healing*, Life, Healing, Speed, Restore Mana, the *Destruction* scrolls)."""
+    if preparing(snapshot):
+        return frozenset(BLACK_MARKET_KINDS)
+    from hengbot import melee_finale, melee_finale_table  # import cycle
+    if not melee_finale.candidate(snapshot):
+        return frozenset(BLACK_MARKET_KINDS)
+    return frozenset(kind for name, kind, _counts in melee_finale_table.SUPPLIES
+                     if name in melee_finale_table.BLACK_MARKET_SUPPLIES)
+
+
+def black_market_units(policy, snapshot, item) -> int:
+    """The units of a melee-finale candidate's Black Market supply the visited market's optional
+    purchase buys (melee_finale ``black_market_units``: the shortage), else 0 (the Magic-Eater's
+    quantities are unchanged)."""
+    if preparing(snapshot):
+        return 0
+    from hengbot import melee_finale  # import cycle
+    return melee_finale.black_market_units(policy, snapshot, item)
 
 
 # -- the weight ---------------------------------------------------------------------
