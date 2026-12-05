@@ -1,7 +1,7 @@
 from __future__ import annotations
 from hengbot.class_roles import plays_as_warrior
 from hengbot.home_full_relief import relief_of
-from hengbot import equipment_target, store_potion_stock
+from hengbot import equipment_target, store_potion_stock, store_settlement
 from hengbot.quest_strategies import heal_potion_svals
 from hengbot.item_identity import same_memory
 from hengbot import equipment_rules, finale_bm_tour, finale_descent, finale_hold, finale_prep, finale_teleport_tour
@@ -5673,6 +5673,10 @@ class TownMixin:
         if (
             self._item_signature(item) in self._unsellable_items
             or self._sale_retains_digging_tool(snapshot, item)
+            # A ware whose sale the shop's admission refused this visit (retained or held,
+            # store_settlement ``settle_item``): no walk back into a shop for it.
+            or store_settlement.item_settled(self, store_settlement.SELL,
+                                             self._sale_item_identity(item))
             # The owner's table shelves these at Home (consumable_policy), unless
             # no consumer uses them (item_use_route): those are sold.
             or (consumable_policy.shelved_at_home(item)

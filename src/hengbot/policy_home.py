@@ -698,7 +698,16 @@ class HomeMixin:
                 # The store-side sale guard keeps the standing digging tool;
                 # selecting it here would withdraw an item no store sale may
                 # take (live 2026-10-05 05:14 retain-standing-digging-tool loop).
+                # A clearly useless ware passes it at the store too: the choice records it
+                # (``relief.useless``) and the admission reads that (item_fate
+                # ``relief_useless``), so ``useless`` must be the answer on the real pack
+                # (item_fate ``_surplus_digger`` counts the probed stack itself; n1-a life-546
+                # 2026-12-05 21:20: the carried best pick read surplus, refused 85 times).
                 or (not useless and self._sale_retains_digging_tool(probe, item))
+                # A ware whose sale the admission refused this visit (store_settlement
+                # ``settle_item``: retained or held) is not chosen again.
+                or store_settlement.item_settled(self, store_settlement.SELL,
+                                                 self._sale_item_identity(item))
                 or recall_short
                 or (not useless and not item_fate.gear_surplus(self, snapshot, item))
                 or store_type is None):
@@ -1532,6 +1541,14 @@ class HomeMixin:
     ) -> str | None | _ReliefStep:
         """Sell the taken ware at its store; ``GO_ON``: walk there (``_home_full_relief_route_key``)."""
         signature, store_type, before_count = sale
+        if store_settlement.item_settled(self, store_settlement.SELL, sale_identity):
+            # The shop's sale admission refused the ware itself (retained or held,
+            # town_terminal ``_commit_store_sale``): no shop buys it this visit and the full
+            # Home takes it not, so it stays carried and the relief goes on (never back into
+            # the shop: n1-a life-546 2026-12-05 21:20, 85 entries until loop-detected).
+            # The same end as a store's refusal of a protected ware below.
+            return self._town_producer_entry("_home_full_skip_key",
+                lambda: self._home_full_skip_key("sale-refused-item-protected"))
         if (signature in self._unsellable_items
                 or store_type in self._store_sale_refused):
             probe = replace(snapshot, inventory=tuple(
