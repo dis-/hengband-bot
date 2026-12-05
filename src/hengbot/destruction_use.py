@@ -51,10 +51,14 @@ refused by the game, and on a random quest floor only the target itself is no su
 
 A use that printed no flash (a failure, the empty staff) or a key the game did
 not take leaves the next ask to what the rung reads today: speed_dose's rule for
-a failed cast on the survival rungs, with no retry number of its own.  But one:
-deep_teleport's Recall in place of a refused 50F+ teleport off the 即死 board asks
-the use again after a failed cast (``retry_key``, 2026-12-01: a failed cast is no
-spent means), up to me_powers ``FAILURES_PER_PLACE`` failures in a row.
+a failed cast on the survival rungs, with no retry number of its own.  But three ask the
+use again after a failed cast (``retry_key``: a failed cast is no spent means), up to
+me_powers ``FAILURES_PER_PLACE`` failures in a row: deep_teleport's Recall in place of a
+refused 50F+ teleport off the 即死 board (2026-12-01), and, 2026-12-06, the emergency
+ladder's own use beside a teleport follower (policy_combat ``_emergency_item``, where no
+teleport is an escape: before the follower's teleports, Teleport Away and the fight; with no
+follower its fallback stays the teleport, 11-04) and every Teleport Away (``before_teleport_away``, owner 「*破壊* > テレポート・アウェイ >
+戦う」).
 
 The flash on a board (``observe``) ends the emergency without a town return:
 ``emergency:destruction`` is deliberately no member of EMERGENCY_ESCAPE_REASONS,
@@ -1079,9 +1083,12 @@ def retry_key(policy, snapshot, *, leaving, suffix="") -> str | None:
     means are spent, not when one cast failed: n1-c life-227 (Angband 69-90F, 2026-11-30 23:19 -
     2026-12-01 00:12) read Recall in deep_teleport's place on 8 of 10 such boards right after
     「呪文をうまく唱えられなかった！」 (about 7% failure, the charge kept), with the use's scene still
-    holding.  Asked by deep_teleport ``_substitute`` off the 即死 board only: on the 即死 board the
-    teleport is read first as before (owner 2026-11-14, 2026-11-16 「即死ならテレポートを先」), and
-    every other rung keeps the fallback (the module docstring).
+    holding.  Asked by deep_teleport ``_substitute`` off the 即死 board (on the 即死 board the
+    teleport is read first as before, owner 2026-11-14, 2026-11-16 「即死ならテレポートを先」), by
+    the emergency ladder at its own use's place beside a follower and by
+    ``before_teleport_away`` (2026-12-06): n1-e life-002 (Angband 90F, 2026-12-06 00:59) failed the absorbed cast beside a follower (no
+    teleport counted), and the next board aimed Teleport Away at the follower alone and died to
+    the unique left in view.  Every other rung keeps the fallback (the module docstring).
 
     The use's own gates decide whether the means is still worth using: a charge and a reliable
     success (``_absorbed_key``: the displayed rate, the stun's penalty, me_capability
@@ -1138,7 +1145,9 @@ def before_teleport_away(policy, snapshot, target) -> str | None:
     quest floor anyway)."""
     if policy.approved_quest_strategy(snapshot.floor_key[2]) is not None:
         return None
-    return key(policy, snapshot, leaving=[target], suffix=BEFORE_TELEPORT_AWAY_SUFFIX)
+    # After a failed cast the use is asked again before the Teleport Away (``retry_key``).
+    return (key(policy, snapshot, leaving=[target], suffix=BEFORE_TELEPORT_AWAY_SUFFIX)
+            or retry_key(policy, snapshot, leaving=[target], suffix=BEFORE_TELEPORT_AWAY_SUFFIX))
 
 
 def sight_trigger_key(policy, snapshot) -> str | None:
