@@ -11,7 +11,7 @@ from hengbot import hunt_items, recall_wait_rest, recall_wait_unknown_path, rest
 from hengbot import arena, bm_tour, recall_stockout_travel, zul_trip
 from hengbot import heroism_potion, quest_optional_carry, realm_spell_book, torch_release
 from hengbot import item_fate, launcher_upgrade, mining_oil_sale, spare_gear
-from hengbot import bm_destruction_fund, destruction_means
+from hengbot import bm_destruction_fund, casting_stat_drain, destruction_means
 from hengbot.town_pack_budget import explicit_pickup_cells_now, home_take_fits, native_travel_fits
 from hengbot import destruction_use, ability_gear, consumable_policy, me_capability, town_pack_headroom
 from hengbot import item_use_route
@@ -2558,6 +2558,11 @@ class TownMixin:
             "teleport_ready": supply.met("teleport_ready"),
             "cure_critical_ready": supply.met("cure_critical_ready"),
             "identify_staff_ready": supply.met("identify_staff_ready"),
+            # Supervisor 2026-12-05 (n1-d life-001): a Magic-Eater whose drained INT leaves its
+            # absorbed offence or escape unreliable restores it before the dive; its rescues are
+            # the untried suppliers and the cross-town trip, else the town end departs with it
+            # recorded (casting_stat_drain).
+            "casting_stat_restored": casting_stat_drain.departure_ready(self, snapshot),
             "teleport_items_safe": not self._teleport_blocked_by_equipment(
                 snapshot
             ),
@@ -5226,7 +5231,10 @@ class TownMixin:
         if category == "remove-curse":
             return (STORE_TEMPLE,)
         if category.startswith("stat-restore:"):
-            return (STORE_ALCHEMIST,)
+            # The Alchemist's table lists every restore potion (store/articles-on-sale.cpp
+            # ALCHEMIST); the Black Market's random stock had Restore Intelligence too (n1-d
+            # life-001 2026-12-05, turns 2082195 and 2094068), so its page is evidence as well.
+            return (STORE_ALCHEMIST, STORE_BLACK)
         return ()
 
     def _cross_town_shortages(
@@ -8929,6 +8937,13 @@ class TownMixin:
                     "teleport": "teleport-low",
                     "cure": "cure-low",
                 }[ledger_shortages[0].kind])
+                return True
+            # Supervisor 2026-12-05 (n1-d life-001): the drained INT that leaves the absorbed
+            # offence or escape unreliable, with no Restore Intelligence carried, goes home for it
+            # (casting_stat_drain.return_due: not before the shops can have restocked since the
+            # town was left in that state).
+            if casting_stat_drain.return_due(self, snapshot):
+                return_start.set_trigger(self, casting_stat_drain.RETURN_TRIGGER)
                 return True
             if snapshot.dungeon_level >= 1:
                 if not self._expedition_light_ready(snapshot):

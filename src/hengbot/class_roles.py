@@ -77,6 +77,12 @@ def refused_by_anti_magic(class_id: Any) -> bool:
     return casts_realm_spells(class_id) or class_id == PLAYER_CLASS_MAGIC_EATER
 
 
+def casts_absorbed_powers(class_id: Any) -> bool:
+    """The class casts the absorbed device powers (the Magic-Eater; its spell stat is the INT,
+    ClassMagicDefinitions.jsonc MAGIC_EATER "magic_status")."""
+    return class_id == PLAYER_CLASS_MAGIC_EATER
+
+
 def keeps_device_staves(class_id: Any) -> bool:
     """The class uses a staff as the carried item (not absorbed, not unusable)."""
     return class_id not in (PLAYER_CLASS_MAGIC_EATER, PLAYER_CLASS_BERSERKER)

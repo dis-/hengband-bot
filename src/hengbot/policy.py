@@ -3,7 +3,7 @@ from hengbot.home_full_relief import relief_of
 from hengbot import ability_sources, action_count, class_roles, home_take_admission, item_need
 from hengbot import equipment_target, food_supply, quest_entry_supply, quest_value
 from hengbot import angband_finale, haste_sustain, healing_reserve, me_deep_launcher
-from hengbot import anti_magic_watch, strategy_profile
+from hengbot import anti_magic_watch, casting_stat_drain, strategy_profile
 from hengbot import approach_answer, fundraising_route, restock_wait, return_start
 from hengbot import me_power_success, safety_watch
 from hengbot import angband_cap, angband_hold, equipment_rules, item_identity
@@ -2787,6 +2787,8 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         # Class 16: the displayed absorbed-device lists and the last power use.
         haste_read.observe(self, snapshot)
         me_powers.observe(self, snapshot)
+        # The town board's drained-INT state the dungeon return reads (casting_stat_drain, 2026-12-05).
+        casting_stat_drain.observe(self, snapshot)
         # A caster's learned spells the game announced (realm_spell_book, owner 2026-11-26).
         from hengbot import realm_spell_book
         realm_spell_book.observe(self, snapshot)

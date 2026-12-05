@@ -29,7 +29,7 @@ from hengbot.home_full_relief import (
 from hengbot.town_pack_budget import home_take_fits, round_trip_fits
 from hengbot.town_pack_headroom import find_deposit, make_room_for_home_take
 from hengbot.policy_constants import ADJ_STR_WEIGHT_LIMIT, AMMO_CARRY_TARGET, HOME_VISIT_LIMIT, TOWN_IDS_WITH_HOME, ZUL_TOWN_ID, SUPPLY_STORES, BUY_KEY, DESTROY_COMMAND, FOOD_MIN_SVAL, FOOD_TYPE_MANA, HOME_BATCH_RESERVED_SLOTS, MANA_FOOD_DEVICE_TARGET, LEAVE_STORE_KEY, MIN_FREE_PACK_SLOTS, MIN_TERMINAL_FREE_PACK_SLOTS, PACK_CAPACITY, PLAYER_CLASS_BERSERKER, READ_KEY, SELL_KEY, STORE_STUCK_LIMIT, TORCH_THROW_TARGET, UNUSED_DIVE_LIMIT, WAIT_KEY
-from hengbot import blind_teleport_staff, consumable_policy, deep_detection_rod, item_use_route, overweight_departure, realm_spell_book, stone_to_mud_carry, teleport_away_carry
+from hengbot import blind_teleport_staff, casting_stat_drain, consumable_policy, deep_detection_rod, item_use_route, overweight_departure, realm_spell_book, stone_to_mud_carry, teleport_away_carry
 from hengbot.home_disposal import HomeDisposalCandidate
 from hengbot.home_errand import HomeErrandRequest, HomeErrandState
 from hengbot.model import SV_POTION_EXPERIENCE, SV_POTION_RESTORE_EXP
@@ -3251,6 +3251,9 @@ class HomeMixin:
             # The departure's recall read (_recall_supply_units): one rod is
             # kept on the pack, never sold, shelved or destroyed.
             return min(item.count, 1), "supply-ledger:recall-rod"
+        if kept_restore := casting_stat_drain.retained_count(snapshot, item):
+            # Supervisor 2026-12-05: a Magic-Eater's carried Restore Intelligence (RESERVE).
+            return kept_restore, casting_stat_drain.RETENTION_BRANCH
         if kept_away := teleport_away_carry.retained_count(snapshot, item):
             # Owner 2026-11-14 「1本持ち歩く」: the carried Teleport Other device (a rod first,
             # else the wand with the most charges) is never shelved, sold or destroyed.
@@ -7156,6 +7159,8 @@ class HomeMixin:
             or item.is_digging_tool
             # Owner 2026-11-14 「1本持ち歩く」: the Home Teleport Other device to carry.
             or teleport_away_carry.home_missing(self, snapshot, item) > 0
+            # Supervisor 2026-12-05: a Magic-Eater's Restore Intelligence reserve (casting_stat_drain).
+            or casting_stat_drain.home_missing(self, snapshot, item) > 0
             # Owner 2026-11-26 「50F以降は全感知のロッドを持つ」: the Home Rod of Detection.
             or deep_detection_rod.home_missing(self, snapshot, item) > 0
             # Supervisor 2026-11-29: the Home Staff of Teleportation (blind_teleport_staff).

@@ -2,7 +2,7 @@ from __future__ import annotations
 from hengbot import angband_finale, food_supply, home_take_admission, meal
 from hengbot import combat_answer, destruction_use, goal_route, lamp_fuel, left_cells, me_capability, me_staff_sequence, random_quest_reserve, unseen_strike, wilderness_exit
 from hengbot import heroism_potion, optional_stock, quest_force_rows, quest_supply_gate, torch_release, town_pack_headroom
-from hengbot import blind_teleport_staff, deep_detection_rod, deep_teleport, destruction_means, me_deep_launcher, realm_spell_book, realm_spells, teleport_away_carry
+from hengbot import blind_teleport_staff, casting_stat_drain, deep_detection_rod, deep_teleport, destruction_means, me_deep_launcher, realm_spell_book, realm_spells, teleport_away_carry
 from hengbot.threat_projection import _with_adjusted_speed
 from hengbot.monster_memory import UNSEEN_GAME_TURNS
 from hengbot.policy_constants import UNSEEN_REVERSE_REASON
@@ -1423,6 +1423,11 @@ class SupplyMixin:
             # optional_stock): no Home take past it (n1-a life-546 10:01, the take before each
             # Black Market buy with 11 of 10 carried).
             return resistance
+        if (casting_stat_drain.is_restore(item) and casting_stat_drain.applies(snapshot)
+                and any(item is stock for stock in self._home_knowledge_items)):
+            # Supervisor 2026-12-05: the Home Restore Intelligence up to the Magic-Eater's carried
+            # reserve (casting_stat_drain.RESERVE).
+            return casting_stat_drain.home_missing(self, snapshot, item)
         if (teleport_away_carry.is_device(item)
                 and any(item is stock for stock in self._home_knowledge_items)):
             # Owner 2026-11-14 「1本持ち歩く」: the Home Teleport Other device is taken out when

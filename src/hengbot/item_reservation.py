@@ -539,7 +539,7 @@ def reserved_item_command(policy, snapshot, kind, item, owner=None, *, address=N
     return key + suffix if key is not None else None
 
 
-def purchase_funded(policy, snapshot, item, quantity) -> bool:
+def purchase_funded(policy, snapshot, item, quantity, *, keep: int = 0) -> bool:
     """Whether the purse pays ``quantity`` of the shelf row ``item``: the composer's one test.
 
     ``store_item_key`` composes no purchase this refuses, and the ordinary buy order
@@ -549,12 +549,15 @@ def purchase_funded(policy, snapshot, item, quantity) -> bool:
     n1-b life-424 2026-11-29 21:14: 725 gold less the 500 fare left 225 for a 227-gold Word
     of Recall; the order still named it at quantity 0, the page composed nothing, and the
     town plan walked between the Temple and the Alchemist 547 times.
+
+    ``keep``: gold a want of lower rank leaves on top of the fare (casting_stat_drain's reserve
+    top-up leaves the departure resupply's, 2026-12-05).
     """
     fare = policy._outpost_return_fare(snapshot)
     # A split wand stack rounds charges in purchase-order.cpp; its actual
     # price may exceed the exported full-stack unit price. Without an
     # exact price, that partial purchase cannot spend a reserved fare.
-    return not (quantity <= 0 or item.price * quantity > snapshot.player.gold - fare
+    return not (quantity <= 0 or item.price * quantity > snapshot.player.gold - fare - keep
                 or (fare and item.tval == TVAL_WAND and quantity < item.count))
 
 

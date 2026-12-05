@@ -160,6 +160,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "ammo_carry.py:AmmoCarryPlan.carried_count": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "ammo_carry.py:AmmoCarryPlan.kept_slots": {
     "classification": "data",
     "rows": [
@@ -1871,6 +1878,55 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "casting_stat_drain.py:_held": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "casting_stat_drain.py:applies": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "casting_stat_drain.py:carried_count": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "casting_stat_drain.py:departure_ready": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "casting_stat_drain.py:is_restore": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "casting_stat_drain.py:reserve_purchase": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "casting_stat_drain.py:retained_count": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "character_sheet.py:_cells": {
     "classification": "data",
     "rows": [
@@ -1886,6 +1942,13 @@
     "delegation": "selected child; no independent success"
   },
   "character_sheet.py:name_line_title_prefix": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "class_roles.py:casts_absorbed_powers": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"

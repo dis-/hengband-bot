@@ -27932,5 +27932,38 @@
     ],
     "context": "Possible town/store context: retained conservatively; no module exclusion.",
     "evidence": "Data/selector result; no independent command or effect credit. pure helper: the *Healing* a melee-finale candidate still owes the table's Serpent count (pack and Home); the Black Market's existing optional purchase reads it via angband_finale shortage."
+  },
+  "casting_stat_drain.py:departure_ready": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success",
+    "evidence": "Pure predicate: the departure leaf casting_stat_restored (supervisor 2026-12-05, n1-d life-001), False while the drained INT leaves the Magic-Eater's absorbed offence or escape below RELIABLE_MIN_SUCCESS that the undrained INT reaches; no key or offer."
+  },
+  "casting_stat_drain.py:reserve_purchase": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success",
+    "evidence": "Pure predicate: a regular shop's Restore Intelligence tops the Magic-Eater's carried reserve (casting_stat_drain.RESERVE) up; read by policy_shop._restore_potion_purchase and _purchase_quantity; no key or offer."
+  },
+  "casting_stat_drain.py:retained_count": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success",
+    "evidence": "The retained count of the carried Restore Intelligence (casting_stat_drain.RESERVE, supervisor 2026-12-05); read by the retention authority and consumable_policy.carry_required; no command or independent credit."
   }
 }

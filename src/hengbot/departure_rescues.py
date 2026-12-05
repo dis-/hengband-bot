@@ -60,7 +60,7 @@ from __future__ import annotations
 
 from typing import Any, Callable, NamedTuple
 
-from hengbot.model import SV_STAFF_IDENTIFY, STORE_BLACK, STORE_HOME, STORE_MAGIC, TVAL_STAFF
+from hengbot.model import SV_STAFF_IDENTIFY, STORE_ALCHEMIST, STORE_BLACK, STORE_HOME, STORE_MAGIC, TVAL_STAFF
 
 ATTEMPTS_PER_VISIT = 2
 # Decisions one attempt may run on consecutive boards (a walk across town).
@@ -88,6 +88,9 @@ RESCUES: dict[str, Rescue] = {
     "cure_critical_ready": _SUPPLY,
     "remove_curse_ready": _SUPPLY,
     "identify_staff_ready": Rescue(("supplier-visit", "cross-town")),
+    # Supervisor 2026-12-05 (casting_stat_drain): the Alchemist and the Black Market of this town,
+    # then another town's (owner 2026-11-17 「他の町に買いに行く。」).
+    "casting_stat_restored": Rescue(("supplier-visit", "cross-town")),
     # Weight: Home's deposit answers first (overweight_home_key); then the sale.
     # Owner 2026-11-15: with nothing left to sell, this visit's purchases.  Then the weight's
     # one answer (overweight_departure): depart at no speed lost, else shed (2026-11-28).
@@ -140,9 +143,11 @@ RESCUES: dict[str, Rescue] = {
     "equipment_transfer_clear": Rescue(("equipment-transfer",)),
 }
 
-SUPPLY_LEAVES_STORES = {"identify_staff_ready": (STORE_MAGIC, STORE_BLACK)}
+SUPPLY_LEAVES_STORES = {"identify_staff_ready": (STORE_MAGIC, STORE_BLACK),
+                        "casting_stat_restored": (STORE_ALCHEMIST, STORE_BLACK)}
 # The purchase category (PurchaseMatch.category) of each SUPPLY_LEAVES_STORES leaf.
-SUPPLY_LEAVES_CATEGORIES = {"identify_staff_ready": "identify-staff"}
+SUPPLY_LEAVES_CATEGORIES = {"identify_staff_ready": "identify-staff",
+                            "casting_stat_restored": "stat-restore"}
 
 
 def leaf_of_category(policy: Any, board: Any, category: str) -> str | None:
@@ -248,6 +253,12 @@ def _store_may_supply(policy: Any, board: Any, leaf: str, store: int, kind: str 
     that offers the ware within the gold (``_supply_store_obtainable``)."""
     if store == STORE_HOME:
         return True
+    if leaf == "casting_stat_restored":  # a seen shelf with an affordable Restore Intelligence
+        from hengbot.casting_stat_drain import is_restore
+        from hengbot.item_reservation import purchase_funded
+        page = policy._visit_supplier_pages(board).get(store)
+        return page is None or any(is_restore(item) and purchase_funded(policy, board, item, 1)
+                                   for item in page.items)
     if kind is None:  # an Identify staff store: a seen shelf with an affordable staff
         pages = {page.store_type: page for page in policy._identify_staff_offer_pages(board)}
         page = pages.get(store)
