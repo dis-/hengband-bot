@@ -26,7 +26,7 @@ from hengbot import home_identification, home_pass_charge, home_round_trip, home
 from hengbot.home_full_relief import (
     DESTROY_FIELDS, SALE_DESTROY_FIELDS, SKIP_FIELDS, HomeFullRelief, ReliefAttribute, relief_of,
 )
-from hengbot.town_pack_budget import home_take_fits, round_trip_fits
+from hengbot.town_pack_budget import home_take_fits, pending_purchases, round_trip_fits
 from hengbot.town_pack_headroom import find_deposit, make_room_for_home_take
 from hengbot.policy_constants import ADJ_STR_WEIGHT_LIMIT, AMMO_CARRY_TARGET, HOME_VISIT_LIMIT, TOWN_IDS_WITH_HOME, ZUL_TOWN_ID, SUPPLY_STORES, BUY_KEY, DESTROY_COMMAND, FOOD_MIN_SVAL, FOOD_TYPE_MANA, HOME_BATCH_RESERVED_SLOTS, MANA_FOOD_DEVICE_TARGET, LEAVE_STORE_KEY, MIN_FREE_PACK_SLOTS, MIN_TERMINAL_FREE_PACK_SLOTS, PACK_CAPACITY, PLAYER_CLASS_BERSERKER, READ_KEY, SELL_KEY, STORE_STUCK_LIMIT, TORCH_THROW_TARGET, UNUSED_DIVE_LIMIT, WAIT_KEY
 from hengbot import blind_teleport_staff, casting_stat_drain, consumable_policy, deep_detection_rod, item_use_route, overweight_departure, realm_spell_book, stone_to_mud_carry, teleport_away_carry
@@ -3816,6 +3816,16 @@ class HomeMixin:
             # take of 18), and the Q2 carry of 99 never filled.
             weight -= self._ordinary_weight_relief_surplus(snapshot)
         if not for_retention:
+            # The visit's mandatory purchases still to make keep their weight
+            # (town_pack_budget ``pending_purchases``, the one answer the Home
+            # takes read): the take fills only the room they leave, so the
+            # load after them is the one the overweight retention below keeps.
+            # n1-b life-431 2026-12-06 00:52: bolts taken to 1249/1250 before
+            # the ration (1.0 lb) and the Cure Critical Wounds (0.4 lb) were
+            # bought; each purchase put the pack over, the overweight sale
+            # sold the bolts the take had brought, the take brought them
+            # again, and the visit stopped town:blocked:overweight-surplus-rebuy-loop.
+            weight += (pending_purchases(self, snapshot) or (0, 0))[1]
             # The rounds the plan leaves out go Home (me_deep_launcher ``weak_round``): their
             # weight does not crowd the kept rounds out (the retention branch below sheds
             # every unreserved round of the type the same way).
