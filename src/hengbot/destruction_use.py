@@ -211,6 +211,17 @@ def _carried_key(policy, snapshot) -> str | None:
     return None if staff is None else reserved_item_command(policy, snapshot, "staff", staff)
 
 
+def _scroll_item(policy, snapshot):
+    """A carried *Destruction* scroll the character can read now, else None (``scroll`` only)."""
+    item = destruction_means.Means(policy, snapshot).carried_scroll
+    return item if item is not None and policy._can_read_scrolls(snapshot) else None
+
+
+def _scroll_key(policy, snapshot) -> str | None:
+    item = _scroll_item(policy, snapshot)
+    return None if item is None else policy._read_key(snapshot, item)
+
+
 def owns_charged_staff(policy, snapshot) -> bool:
     """A known staff with a charge, carried or (in town) in the Home, that the worn loadout
     makes reliable (destruction_means ``owns_staff``: the depth condition's staff part, owner
@@ -856,11 +867,13 @@ def scene_holds(policy, snapshot) -> bool:
     return _scene_holds(policy, snapshot)
 
 
-def means_in_hand(policy, snapshot) -> bool:
+def means_in_hand(policy, snapshot, *, scroll=False) -> bool:
     """The means part of ``usable``/``key``: the absorbed cast, else a reliable carried staff
-    (the scene and the item's key not asked; destruction_means ``Means.in_hand``)."""
+    (the scene and the item's key not asked; destruction_means ``Means.in_hand``).  ``scroll``:
+    a readable carried scroll too (the melee finale only, supervisor 2026-12-05)."""
     return (_absorbed_key(policy, snapshot) is not None
-            or _reliable_carried_staff(policy, snapshot) is not None)
+            or _reliable_carried_staff(policy, snapshot) is not None
+            or (scroll and _scroll_item(policy, snapshot) is not None))
 
 
 def _scene_holds(policy, snapshot, in_range=_threat_in_range) -> bool:
@@ -900,7 +913,7 @@ def _powered_key(policy, snapshot) -> str | None:
 
 
 def key(policy, snapshot, *, in_range=_threat_in_range, suffix="", leaving=None,
-        powerful=False) -> str | None:
+        powerful=False, scroll=False) -> str | None:
     """The use before the rung's read, setting ``last_reason``; else None.
 
     ``leaving``: the hostiles a rung leaves on a board that is not 即死 (``_threat_in_reach``,
@@ -909,7 +922,11 @@ def key(policy, snapshot, *, in_range=_threat_in_range, suffix="", leaving=None,
     Teleportation scroll first (owner 2026-11-08, policy_combat ``scroll_first``); with none to
     read (none carried, or blind) it leaves the engagement here too (owner 2026-11-13).  The
     summoner hold's teleport, the immobile summoner's and the item-destroying breeders' floor
-    exits ask it before their scrolls (owner 2026-11-13)."""
+    exits ask it before their scrolls (owner 2026-11-13).
+
+    ``scroll``: after the absorbed power and the reliable staff, a readable carried *Destruction*
+    scroll (the melee finale's sources are the scroll and the staff charges, supervisor
+    2026-12-05; every other rung keeps the owner's 2026-11-04 「巻物は手段にしない」)."""
     # Owner 2026-11-23 「見える敵がいなければ拾いを先に」: in the wait of deep_teleport's Recall with
     # no hostile in view, the reachable items before the use (deep_recall_loot).
     if (wait_loot := deep_recall_loot.key(policy, snapshot)) is not None:
@@ -932,7 +949,8 @@ def key(policy, snapshot, *, in_range=_threat_in_range, suffix="", leaving=None,
         policy.last_reason = REASON + suffix + POWERED_SUFFIX
     else:
         cast = _absorbed_key(policy, snapshot)
-        used = cast or _carried_key(policy, snapshot)
+        used = cast or _carried_key(policy, snapshot) or (
+            _scroll_key(policy, snapshot) if scroll else None)
         if used is None:
             return None
         policy.last_reason = REASON + suffix + (substitutes.CAST_SUFFIX if cast else "")

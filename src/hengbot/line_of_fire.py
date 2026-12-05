@@ -200,6 +200,10 @@ READERS = {
         "the 99F/100F battle's walks and melts keep out of a strong non-target's line of fire "
         "(owner 2026-11-24 「射線を通さないように近づくないし待つのがただしい」; the target's own "
         "line stays the tactic's: 「サーペントには射線を通さなければならない」)",
+    ("melee_finale_battle", "_exposed_to", "cell_exposed"):
+        "the melee finale's covered cells: no line of fire from the target (or where it was) to the "
+        "player's cell nor to a PROJECTION grid beside it (owner 2026-12-05 「寄り直す間はうまく壁を"
+        "挟んで召喚や攻撃魔法を受けないようにしなければならない」)",
     ("line_of_fire", "cell_exposed", "straight_line"):
         "a monster known by telepathy or detection: the danger reading's remembered line, to the "
         "cell the player may stand on",

@@ -3038,6 +3038,20 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "destruction_use.py:_scroll_item": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "destruction_use.py:_scroll_key": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "destruction_use.py:_spared_positions": {
     "classification": "data",
     "rows": [
@@ -8073,6 +8087,167 @@
     "delegation": "selected child; no independent success"
   },
   "melee_finale.py:shortage": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "melee_finale_battle.py:_approach_key": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:_bound_key": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:_buff_key": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:_clear_key": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:_cover_key": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:_cure_key": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:_low_hp_key": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:_planned_star_healing": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:_quaff": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:_recover_key": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:_restore_key": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:_source": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:_summon_key": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:_target_walk.compute": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:_teleport": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:ambush_gap": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:approach_step": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:cover_choice": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:cover_choice.reach": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "melee_finale_battle.py:covered": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:key": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:memory": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "melee_finale_battle.py:restore_due": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"

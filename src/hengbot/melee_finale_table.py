@@ -114,6 +114,11 @@ KEPT_GEAR_PER_ABILITY = 1
 # not played (finale_style ``ACTIVE_STYLES``) until it is.
 BATTLE_LOOP_IMPLEMENTED = False
 BATTLE_LOOP_REASON = "melee battle loop not implemented"
+# Stage S4 (supervisor 2026-12-05): the loop's entry, which angband_finale_battle ``key`` hands the
+# melee board to.  The style is played only once ``BATTLE_LOOP_IMPLEMENTED`` is set and
+# finale_style ``ACTIVE_STYLES`` names MELEE (the supervisor's step after review); the lint fails
+# on ACTIVE_STYLES naming MELEE without this entry written and dispatched.
+BATTLE_LOOP = "melee_finale_battle.key"
 
 # Every row's decision (scripts/finale_style_lint.py).
 DECISION_OF = {

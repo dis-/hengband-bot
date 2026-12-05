@@ -282,6 +282,9 @@ class Battle:
     # the log.  Class defaults: restored checkpoints predate them.
     escape: dict | None = None
     recall_why: tuple = ()
+    # The melee style's floor memory (melee_finale_battle ``Melee``: the fight started, the
+    # *Healing* and Life used, the covered wait).  A class default: restored checkpoints predate it.
+    melee: object | None = None
 
 
 def battle(policy, snapshot) -> Battle:
@@ -299,7 +302,7 @@ def applies(policy, snapshot) -> bool:
     has nothing to fight and is no success to recall on: the expedition goes on down (n1-b
     life-411 2026-11-21 14:25:30 and 14:36:55: Oberon already killed, every arrival on 99F read
     the success recall at once and the 100F was never reached)."""
-    if not (finale_style.device(snapshot) and angband_finale.lifted(policy)
+    if not (finale_style.active(snapshot) and angband_finale.lifted(policy)
             and angband_finale.on_finale_floor(snapshot)):
         return False
     return not battle(policy, snapshot).done_on_arrival
@@ -317,7 +320,7 @@ def keeps_scrolls(policy, snapshot) -> bool:
     empty pack recalled the character with Oberon alive."""
     if applies(policy, snapshot):
         return True
-    return (not snapshot.in_town and finale_style.device(snapshot)
+    return (not snapshot.in_town and finale_style.active(snapshot)
             and angband_finale.lifted(policy)
             and snapshot.floor_key[0] == angband_finale.DUNGEON_ANGBAND
             and snapshot.dungeon_level + 1 in angband_finale.FINALE
@@ -804,7 +807,14 @@ def recall_permitted(policy, snapshot) -> bool:
         # scroll and no absorbed staff charge left, recall and resupply (finale_prep in town).
         or teleports_out(policy, snapshot)
         # Owner 2026-11-21 (LOCKED) 「空腹で死ぬ前に帰還するように修正」: hungry with nothing to eat.
-        or starving_out(policy, snapshot))
+        or starving_out(policy, snapshot)
+        or _melee_abort(policy, snapshot))
+
+
+def _melee_abort(policy, snapshot) -> bool:
+    """The melee style's abort lines (supervisor 2026-12-05, melee_finale_battle ``abort_due``)."""
+    from hengbot import melee_finale_battle  # import cycle
+    return melee_finale_battle.abort_due(policy, snapshot)
 
 
 def starving_out(policy, snapshot) -> bool:
@@ -1015,8 +1025,10 @@ def _destroy(policy, snapshot, subjects, suffix, *, powerful=False) -> str | Non
 
     def in_range(_policy, _snapshot, _target):
         return bool(subject_list)
+    # The melee finale's table carries *Destruction* scrolls (melee_finale_table SUPPLIES): read
+    # one where no staff or absorbed power answers.  The device's battle reads none, as before.
     return destruction_use.key(policy, snapshot, in_range=in_range, suffix=suffix,
-                               powerful=powerful)
+                               powerful=powerful, scroll=not finale_style.device(snapshot))
 
 
 def uncovered(policy, snapshot) -> set:
@@ -1049,7 +1061,8 @@ def _sweep_key(policy, snapshot, held: Battle) -> str | None:
     if mapped is not None:
         return mapped
     left = uncovered(policy, snapshot)
-    if not left or not destruction_use.means_in_hand(policy, snapshot):
+    if not left or not destruction_use.means_in_hand(
+            policy, snapshot, scroll=not finale_style.device(snapshot)):
         held.phase = BATTLE
         return None
     goals = sweep_goals(policy, snapshot, left)
@@ -2147,6 +2160,11 @@ def key(policy, snapshot) -> str | None:
         return None
     held = battle(policy, snapshot)
     _observe(policy, snapshot, held)
+    if finale_style.finale_style(snapshot) == finale_style.MELEE:
+        # The melee style's battle (supervisor 2026-12-05, stage S4): its own order, the recall
+        # among it after its *Healing* line.
+        from hengbot import melee_finale_battle  # import cycle
+        return melee_finale_battle.key(policy, snapshot, held)
     player = snapshot.player
     if recall_permitted(policy, snapshot):
         recall = _recall(policy, snapshot)
@@ -2283,7 +2301,9 @@ def _recall_record(policy, snapshot) -> tuple:
              ("restore-mana-overspent", angband_finale.restore_mana_overspent(policy, snapshot)),
              ("teleports-out", teleports_out(policy, snapshot)),
              ("starving-out", starving_out(policy, snapshot)))
-    return tuple(name for name, holds in cases if holds)
+    from hengbot import melee_finale_battle  # import cycle
+    return (tuple(name for name, holds in cases if holds)
+            + melee_finale_battle.abort_cases(policy, snapshot))
 
 
 def _small_floor(policy, snapshot) -> str | None:
