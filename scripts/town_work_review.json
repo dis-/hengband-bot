@@ -28258,5 +28258,13 @@
     ],
     "context": "Possible town/store context: retained conservatively; no module exclusion.",
     "evidence": "Data/selector result; no independent command or effect credit. pure helper: the carried Staffs of Teleportation a blind character can use (count read only)."
+  },
+  "melee_finale.py:required": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: a melee table row's count for a target, the Serpent's stat restores 5 instead of 20 when the chosen owned set sustains STR and DEX (supervisor 2026-12-05 melee S3, the stat drain)."
   }
 }

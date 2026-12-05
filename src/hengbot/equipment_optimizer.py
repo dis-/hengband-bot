@@ -1575,6 +1575,9 @@ def finale_conditions_met(entry: EvaluatedLoadout) -> bool:
 # the owned gear for the melee finale's readiness (``finale=FINALE_MELEE``), never by the
 # everyday optimisation.
 FINALE_MELEE = "melee"
+# The Serpent's column (supervisor 2026-12-05, the stat drain): sustain STR and DEX rank right
+# after the gates (melee_finale_table ``SERPENT_SUSTAINS``), before the damage.
+FINALE_MELEE_SERPENT = "melee-serpent"
 
 
 def melee_finale_gate_failures(flags: frozenset[int], speed: int, max_hp: int | None) -> tuple[str, ...]:
@@ -1597,21 +1600,40 @@ def melee_finale_missing(entry: EvaluatedLoadout) -> tuple[str, ...]:
                                       reading.max_hp if reading is not None else None)
 
 
-def melee_finale_rank(entry: EvaluatedLoadout) -> tuple:
-    """The melee finale's order of one set: every gate met, the gates met, the melee damage per
-    10 game turns, the permanent speed, the HP."""
+def melee_finale_sustains(entry: EvaluatedLoadout) -> tuple[str, ...]:
+    """The Serpent's sustains (melee_finale_table ``SERPENT_SUSTAINS``) ``entry`` and the
+    character hold."""
+    flags = _finale_flags(entry)
+    return tuple(name for name, flag in melee_finale_table.SERPENT_SUSTAINS if flag in flags)
+
+
+def melee_finale_rank(entry: EvaluatedLoadout, *, serpent: bool = False) -> tuple:
+    """The melee finale's order of one set: every gate met, the gates met, (for the Serpent's
+    column) the sustains of STR and DEX held, the melee damage per 10 game turns, the permanent
+    speed, the HP."""
     table = melee_finale_table
     failures = melee_finale_missing(entry)
     gates = len(table.EQUIPMENT_ABILITIES) + 2
     reading = getattr(entry.metrics, "finale_reading", None)
-    return (not failures, gates - len(failures), time_melee(entry.metrics),
+    sustains = len(melee_finale_sustains(entry)) if serpent else 0
+    return (not failures, gates - len(failures), sustains, time_melee(entry.metrics),
             loadout_speed(entry.metrics), reading.max_hp if reading is not None else 0)
 
 
+def melee_finale_serpent_rank(entry: EvaluatedLoadout) -> tuple:
+    """``melee_finale_rank`` of the Serpent's column."""
+    return melee_finale_rank(entry, serpent=True)
+
+
 def finale_order(finale) -> Callable[[EvaluatedLoadout], tuple]:
-    """The rank of the finale's search: ``melee_finale_rank`` for ``FINALE_MELEE``, else the
-    Magic-Eater's ``finale_rank``."""
-    return melee_finale_rank if finale == FINALE_MELEE else finale_rank
+    """The rank of the finale's search: ``melee_finale_rank`` for ``FINALE_MELEE``,
+    ``melee_finale_serpent_rank`` for ``FINALE_MELEE_SERPENT``, else the Magic-Eater's
+    ``finale_rank``."""
+    if finale == FINALE_MELEE:
+        return melee_finale_rank
+    if finale == FINALE_MELEE_SERPENT:
+        return melee_finale_serpent_rank
+    return finale_rank
 
 
 def _prefer(

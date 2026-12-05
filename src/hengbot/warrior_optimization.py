@@ -19,6 +19,7 @@ from hengbot.policy_constants import SPEED_GATE_MINIMA
 from hengbot.speed_valuation import permanent_player_speed
 from hengbot.equipment_optimizer import (
     FINALE_MELEE,
+    FINALE_MELEE_SERPENT,
     ABILITY_FLAG,
     DEPTH_BANDS,
     _meets_static_requirements,
@@ -1056,7 +1057,12 @@ def prepare_warrior_optimization(
     # a melee character's read-only search over the owned gear ranks by the melee finale's
     # (equipment_optimizer ``melee_finale_rank``) and skips the Magic-Eater's exhaustive seeds.
     if finale and finale_style.finale_style(snapshot) == finale_style.MELEE:
-        finale = FINALE_MELEE
+        # The Serpent's column once Oberon is dead (melee_finale ``next_target``): the sustains of
+        # STR and DEX rank after the gates (supervisor 2026-12-05, the stat drain).
+        from hengbot import melee_finale, melee_finale_table  # import cycle
+        finale = (FINALE_MELEE_SERPENT
+                  if melee_finale.next_target(snapshot) == melee_finale_table.SERPENT
+                  else FINALE_MELEE)
     blockers = optimization_blockers(
         snapshot, items, knowledge, home_scan_complete=home_scan_complete,
         calibration=calibration)

@@ -3748,6 +3748,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "equipment_optimizer.py:melee_finale_sustains": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "equipment_optimizer.py:operational_equipment_candidate": {
     "classification": "data",
     "rows": [
@@ -8115,6 +8122,13 @@
     "delegation": "selected child; no independent success"
   },
   "melee_finale.py:owned_share": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "melee_finale.py:required": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"

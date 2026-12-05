@@ -83,7 +83,31 @@ def measured(policy, snapshot, name: str, kind, *, owned: bool = True) -> int:
              else angband_finale.carried(snapshot, kind))
     if name == "destruction_uses":
         count += _staff_charges(snapshot)
+    elif name == "stat_restore":
+        # A Restore Strength + Restore Dexterity pair stands for one mushroom (supervisor 2026-12-05).
+        pairs = [angband_finale.owned(policy, snapshot, potion) if owned
+                 else angband_finale.carried(snapshot, potion)
+                 for potion in (table.RESTORE_STR, table.RESTORE_DEX)]
+        count += min(pairs)
     return count
+
+
+def set_sustains(policy) -> tuple:
+    """The Serpent's sustains (STR, DEX) the chosen owned set holds (``owned_best``), else ()."""
+    best = _owned_best(policy)
+    if best is None:
+        return ()
+    from hengbot.equipment_optimizer import melee_finale_sustains
+    return melee_finale_sustains(best)
+
+
+def required(policy, name: str, counts: dict, target: str) -> int:
+    """A row's count for ``target``: the table's, the Serpent's stat restores 5 instead of 20 when
+    the chosen set sustains both STR and DEX (melee_finale_table ``SERPENT_STAT_RESTORE_SUSTAINED``)."""
+    if (name == "stat_restore" and target == table.SERPENT
+            and len(set_sustains(policy)) == len(table.SERPENT_SUSTAINS)):
+        return table.SERPENT_STAT_RESTORE_SUSTAINED
+    return counts[target]
 
 
 def supply_rows(policy, snapshot, target: str, *, owned: bool = True) -> dict:
@@ -92,12 +116,14 @@ def supply_rows(policy, snapshot, target: str, *, owned: bool = True) -> dict:
     rows = {}
     for name, kind, counts in table.SUPPLIES:
         count = measured(policy, snapshot, name, kind, owned=owned)
-        required = counts[target]
-        rows[name] = {"measured": count, "required": required, "ready": count >= required}
+        need = required(policy, name, counts, target)
+        rows[name] = {"measured": count, "required": need, "ready": count >= need}
         if name == "star_healing":
             rows[name]["provisional"] = table.STAR_HEALING_PROVISIONAL
         elif name == "destruction_uses":
             rows[name]["provisional"] = table.DESTRUCTION_PROVISIONAL
+        elif name == "stat_restore":
+            rows[name]["provisional"] = table.STAT_RESTORE_PROVISIONAL
     return rows
 
 
@@ -105,12 +131,6 @@ def _row_of(kind):
     """(name, counts) of the SUPPLIES row of ``kind``, else None."""
     return next(((name, counts) for name, row_kind, counts in table.SUPPLIES if row_kind == kind),
                 None)
-
-
-def goal(kind) -> int | None:
-    """The count the purchases and keeps aim at (``PURCHASE_TARGET``'s column), else None."""
-    row = _row_of(kind)
-    return None if row is None else row[1][table.PURCHASE_TARGET]
 
 
 def _count_of(kind) -> int | None:
@@ -137,7 +157,8 @@ def shortage(policy, snapshot, kind) -> int:
     if row is None or not candidate(snapshot):
         return 0
     name, counts = row
-    return max(0, counts[table.PURCHASE_TARGET] - measured(policy, snapshot, name, kind))
+    return max(0, required(policy, name, counts, table.PURCHASE_TARGET)
+               - measured(policy, snapshot, name, kind))
 
 
 def owned_share(policy, snapshot, kind) -> float | None:
@@ -146,7 +167,8 @@ def owned_share(policy, snapshot, kind) -> float | None:
     if row is None or not candidate(snapshot):
         return None
     name, counts = row
-    return min(1.0, measured(policy, snapshot, name, kind) / counts[table.PURCHASE_TARGET])
+    return min(1.0, measured(policy, snapshot, name, kind)
+               / max(1, required(policy, name, counts, table.PURCHASE_TARGET)))
 
 
 def black_market_kind(kind) -> bool:
@@ -210,7 +232,9 @@ def owned_set(policy) -> dict | None:
         return None
     current = getattr(getattr(policy, angband_finale.MEMORY, None), "owned_current", None)
     chosen, everyday = _set_figures(best), _set_figures(current)
-    report = {"missing": list(melee_finale_missing(best)), "set": chosen, "everyday": everyday}
+    from hengbot.equipment_optimizer import melee_finale_sustains
+    report = {"missing": list(melee_finale_missing(best)), "set": chosen, "everyday": everyday,
+              "sustains": list(melee_finale_sustains(best))}
     if everyday is not None:
         report["cost"] = {
             "melee_per_10gt": round(chosen["melee_per_10gt"] - everyday["melee_per_10gt"], 1),

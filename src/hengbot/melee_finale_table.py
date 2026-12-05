@@ -33,6 +33,7 @@ KEEPS_DECISION = "[melee-finale:keeps]"
 RANK_DECISION = "[melee-finale:rank]"
 BATTLE_DECISION = "[melee-finale:battle-loop]"
 PREP_DECISION = "[melee-finale:prep]"
+STAT_DRAIN_DECISION = "[melee-finale:stat-drain]"
 
 # The equipment gates (design 5, the supervisor's list): (ability name of the board, TR flag
 # of tr-types.h, why).  Resist shards: the Serpent's ROCKET (800) with HAND_DOOM killed 64% of
@@ -94,6 +95,9 @@ SUPPLIES = (
     ("destruction_uses", (70, 41), {OBERON: 12, SERPENT: 30}),
     ("stone_to_mud_wand", (65, 6), {OBERON: 3, SERPENT: 3}),
     ("detection_rod", (66, 6), {OBERON: 2, SERPENT: 2}),
+    # The stat restores in uses (``STAT_RESTORE_*`` below): a Mushroom of Restoring, or a pair of
+    # Restore Strength and Restore Dexterity potions for each mushroom short.  Provisional.
+    ("stat_restore", (80, 19), {OBERON: 3, SERPENT: 20}),
 )
 # The *Destruction* uses (supervisor 2026-12-05, replacing the 15 scrolls copied from the
 # Magic-Eater plan): every summon is answered by a teleport away and a *Destruction* of the
@@ -106,6 +110,23 @@ SUPPLIES = (
 DESTRUCTION_STAFF = (55, 29)
 DESTRUCTION_PROVISIONAL = ("summon escapes x 1.3 plus sweeps, simulated; re-measure from "
                            "finale-fights.jsonl")
+
+# The stat drain (supervisor 2026-12-05, after the owner asked for the counts): the Serpent's third
+# blow is BITE LOSE_ALL 10d12 (MonraceDefinitions id 862), process_lose_all_attack -> do_dec_stat
+# on all six stats, a sustain blocks its stat (status/base-status.cpp:209-); about 5-7 points of
+# 18/xxx a bite at n1-a's values, about 75 landed bites over a 150-player-turn fight (rough).
+# Oberon (id 860) drains no stat (UN_BONUS, UN_POWER, BLIND, DR_MANA): 3 against the summoned
+# drainers.  The melee stats STR and DEX: 20 restores for the Serpent unless the finale set
+# sustains both (5 then).  A use is a Mushroom of Restoring (tval 80 sval 19, every stat at once;
+# no store's table: the dungeon and the Black Market) or one Restore Strength + Restore Dexterity
+# pair (tval 75 sval 42 / 45, the Alchemist's random table: store/articles-on-sale.cpp:380-397).
+STAT_RESTORE_PROVISIONAL = ("the Serpent's LOSE_ALL bites, a rough estimate; re-measure from "
+                            "finale-fights.jsonl")
+RESTORE_STR, RESTORE_DEX = (75, 42), (75, 45)
+SERPENT_STAT_RESTORE_SUSTAINED = 5
+# The Serpent's rank term (equipment_optimizer ``melee_finale_rank``): sustain STR and DEX are a
+# strong preference after the gates, not a gate (owner: weigh a gate against the progress).
+SERPENT_SUSTAINS = (("sustain_str", 32), ("sustain_dex", 35))   # tr-types.h TR_SUST_STR/DEX
 
 # 45 instead of 60 once the battle loop uses Berserk against the Serpent (resist curse worn):
 # reported, not required.
@@ -122,6 +143,10 @@ KEPT_SUPPLIES = (
     ("rune_of_protection", (70, 38), 5),
     # Stage S3: the Teleportation scrolls bought past the ordinary carry wait at Home, unsold.
     ("teleport", (70, 9), 40),
+    # The stat restores (the Serpent's 20 without both sustains): the mushrooms and the pairs.
+    ("restoring_mushroom", (80, 19), 20),
+    ("restore_str", (75, 42), 20),
+    ("restore_dex", (75, 45), 20),
 )
 # The equipment kept for the set (resist curse, shards, telepathy): the candidate set's pieces,
 # else this many owned pieces per ability (the table needs one source of each).
@@ -146,6 +171,7 @@ DECISION_OF = {
     "rank": RANK_DECISION,
     "battle_loop": BATTLE_DECISION,
     "prep": PREP_DECISION,
+    "stat_drain": STAT_DRAIN_DECISION,
 }
 
 # -- stage S3: the preparation ---------------------------------------------------------------
@@ -158,7 +184,7 @@ PURCHASE_TARGET = SERPENT
 # (policy_shop ``_black_market_optional_purchase``, its reserve unchanged) buys them while short,
 # on the existing 100,000-gold circuit of every town's market (bm_tour, owner 2026-11-17).
 BLACK_MARKET_SUPPLIES = ("star_healing", "life", "healing", "speed", "restore_mana",
-                         "destruction_uses")
+                         "destruction_uses", "stat_restore")
 # The rows the town stores sell (the Temple's Heroism, the Alchemist's Teleportation): their
 # existing optional errands and rungs (heroism_potion's Temple errand, angband_finale's
 # Teleportation rung) buy toward the count.  Cure Critical Wounds, the Stone to Mud wands and the

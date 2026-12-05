@@ -108,7 +108,7 @@ class N1aReadinessTest(unittest.TestCase):
         self.assertEqual(self.unmet(report, "carried"), {
             "star_healing": (0, 20), "life": (0, 4), "healing": (10, 20), "speed": (9, 15),
             "heroism": (14, 15), "restore_mana": (0, 5), "teleport": (15, 40),
-            "destruction_uses": (3, 12)})
+            "destruction_uses": (3, 12), "stat_restore": (0, 3)})
         self.assertEqual(report["owned"]["star_healing"]["provisional"],
                          table.STAR_HEALING_PROVISIONAL)
         self.assertEqual(report["equipment_worn"]["missing"], ["resist_curse"])
