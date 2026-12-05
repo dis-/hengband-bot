@@ -23,12 +23,16 @@ turn 12767104); the searches are the policy's own (warrior_optimization over its
 DECLARED CONSTRUCTED: ``ACTIVE_STYLES`` patched to play ``MELEE`` (the activation is a later step
 of the supervisor's), the Angband recall depth 95, the supplied Home of
 tests/test_melee_finale_ready_for_1205.py, the pack without five stacks (slots l, m, r, s, w: room for the
-terminal reserve), the Home without its mushrooms (the pairs' test), and the phase's check and loadout searches handed to
+terminal reserve), the pack without four other stacks and the Home cut to 230 stacks (the tidy's
+deposit), a refused deposit, the Home
+without its mushrooms (the pairs' test), and the phase's check and loadout searches handed to
 finale_prep as policy_equipment hands them (``_angband_finale_feasibility``, ``fix_target``).
 """
 import tests  # noqa: F401 -- isolate runtime files for a bare-module run
 
+import contextlib
 import copy
+import io
 import unittest
 from dataclasses import replace
 from pathlib import Path
@@ -37,7 +41,8 @@ from unittest import mock
 
 from hengbot import angband_cap, angband_finale, finale_prep, finale_style
 from hengbot import melee_finale_table as table
-from hengbot.model import DUNGEON_ANGBAND
+from hengbot.home_cap import HOME_CAPACITY
+from hengbot.model import DUNGEON_ANGBAND, STORE_HOME
 from support.town_arrival_fixture import load
 from test_melee_finale_ready_for_1205 import search, supplied
 
@@ -45,6 +50,7 @@ FIXTURE = Path(__file__).with_name("fixtures") / "n1a-546-melee-finale-1205"
 PLAYED = frozenset({finale_style.DEVICE, finale_style.MELEE})
 STAR_HEALING, DESTRUCTION_SCROLL, MUSHROOM = (75, 38), (70, 41), (80, 19)
 ROOM = frozenset("lmrsw")
+TIDY_ROOM = frozenset("abrs")  # two of the spellbooks and the two identify staves (DECLARED)
 
 
 class MeleePhaseTest(unittest.TestCase):
@@ -105,17 +111,25 @@ class MeleePhaseTest(unittest.TestCase):
             held = finale_prep.phase(policy)
             self.assertEqual(held.step, finale_prep.CHECK, held.log)
             self.assertFalse(finale_prep.dedicated_order(policy))
-            # The check step's read-only search (melee rank): every melee gate met, so the
-            # supplies step follows with no ammunition step.
-            policy._angband_finale_feasibility = search(policy, board)
-            finale_prep.check_done(policy, board)
-            self.assertEqual(held.step, finale_prep.SUPPLIES, held.log)
+            # The check step's read-only search (melee rank): every melee gate met.  On the
+            # recorded pack and Home the tidy cannot make the room (test_the_tidy_step_*); with
+            # the room (DECLARED: ``TIDY_ROOM``, ``home_room``) the tidy step follows with no
+            # ammunition step, and here the supplies step is entered directly.
+            roomy = replace(board, inventory=[item for item in board.inventory
+                                              if item.slot not in TIDY_ROOM])
+            saved = policy._home_knowledge_items
+            home_room(policy, roomy, 10)
+            policy._angband_finale_feasibility = search(policy, roomy)
+            finale_prep.check_done(policy, roomy)
+            self.assertEqual(held.step, finale_prep.TIDY, held.log)
+            self.assertEqual(held.log[-1][2], "no-ammo-step")
+            policy._home_knowledge_items = saved
+            finale_prep._go(policy, held, finale_prep.SUPPLIES)
             # The supplies step's first short row is the *Healing* (20 of the column, at Home).
             kind, stack, missing, _addressable = finale_prep._short_stack(policy, board)
             self.assertEqual((kind, missing), (STAR_HEALING, 20))
             # The recorded pack holds 23 stacks (full): the town pack budget refuses the take of
-            # a new kind, no errand is filed (the gap the report names: a pack plan before the
-            # style is played).
+            # a new kind, no errand is filed (the tidy step stands before it for this).
             spare = copy.deepcopy(policy)
             self.assertIsNone(finale_prep.town_key(policy, board))
             self.assertIsNone(policy._home_errand.request)
@@ -150,6 +164,115 @@ class MeleePhaseTest(unittest.TestCase):
             again = frozenset(finale_prep._signature(owned.id)
                               for _slot, owned in restricted.result.best.loadout.slots)
             self.assertEqual(again, target)
+
+    def checked(self, policy, board):
+        """The phase at its tidy step (the check's search as policy_equipment hands it); started
+        on the recorded board (the phase's start reads its readiness there), then the Home given
+        10 free stacks (``home_room``) and the check run on ``board``."""
+        angband_finale.observe(policy, self.board)
+        home_room(policy, board, 10)
+        policy._angband_finale_feasibility = search(policy, board)
+        finale_prep.check_done(policy, board)
+        held = finale_prep.phase(policy)
+        self.assertEqual(held.step, finale_prep.TIDY, held.log)
+        return held
+
+    def test_the_tidy_step_on_the_full_pack_and_home(self):
+        """The recorded 23-of-23 pack: the five new kinds of Oberon's column (the supplies step
+        takes each into a new stack) and the town's reserve of 4 want 9 free slots.  Of the
+        stacks the descent does not carry (i the Resistance potion, l *Remove Curse*, m *Enchant
+        Armour*, v the Orb, w the Halberd; no device: the Rods of Recall and Teleport Other stay)
+        three merge into Home stacks and the Home (240 stacks and more) takes no new one: the
+        check step ends the phase at once by name, ``check:tidy-home-full:9``, nothing lifted,
+        the 95F exploration on."""
+        policy = copy.deepcopy(self.policy)
+        with mock.patch.object(finale_style, "ACTIVE_STYLES", PLAYED):
+            angband_finale.observe(policy, self.board)
+            held = finale_prep.phase(policy)
+            self.assertEqual(held.step, finale_prep.CHECK, held.log)
+            self.assertEqual(finale_prep.room_short(policy, self.board), 9)
+            self.assertEqual([item.slot for item in finale_prep.releases(policy, self.board)],
+                             ["i", "l", "m"])
+            self.assertEqual([item.slot for item in
+                              finale_prep._release_candidates(policy, self.board)],
+                             ["i", "l", "m", "v", "w"])
+            policy._angband_finale_feasibility = search(policy, self.board)
+            finale_prep.check_done(policy, self.board)
+            self.assertEqual((held.step, held.stopped),
+                             (finale_prep.STOPPED, "check:tidy-home-full:9"))
+            self.assertFalse(held.lifted)
+            self.assertFalse(finale_prep.dedicated_order(policy))
+            # Stopped once: a later board neither restarts nor loops the step.
+            angband_finale.observe(policy, self.board)
+            self.assertEqual(held.step, finale_prep.STOPPED)
+            self.assertEqual(sum(1 for entry in held.log if entry[1] == finale_prep.STOPPED), 1)
+        self.assertLessEqual(angband_cap.cap(DUNGEON_ANGBAND, policy), 95)
+
+    def test_the_tidy_step_deposits_then_the_supplies(self):
+        """DECLARED: from the tidy step on, the pack without four stacks (``TIDY_ROOM``: 4 free,
+        5 short) and a Home of 10 free stacks.  The tidy routes the ordinary Home deposit (need
+        ``deposit``), whose candidates are the 5 releases (whole stacks: three merge, two take
+        new Home stacks); with them gone from the pack the supplies step follows."""
+        policy = copy.deepcopy(self.policy)
+        roomy = replace(self.board, inventory=[item for item in self.board.inventory
+                                               if item.slot not in TIDY_ROOM])
+        with mock.patch.object(finale_style, "ACTIVE_STYLES", PLAYED):
+            held = self.checked(policy, roomy)
+            self.assertEqual(finale_prep.room_short(policy, roomy), 5)
+            releases = finale_prep.releases(policy, roomy)
+            self.assertEqual([item.slot for item in releases], ["i", "l", "m", "v", "w"])
+            self.assertTrue(finale_prep.tidy_routed(policy, roomy))
+            self.assertIn((STORE_HOME, "deposit"),
+                          {(need.store_type, need.category)
+                           for need in quiet(lambda: policy._town_need_candidates(roomy))})
+            for item in releases:
+                self.assertTrue(policy._home_deposit_candidate(item, roomy), item.name)
+                self.assertEqual(policy._home_deposit_quantity(roomy, item), item.count)
+            # No device is a release (the Rods of Recall and Teleport Other: the escapes).
+            self.assertFalse(any(item.tval in (55, 65, 66) for item in releases))
+            angband_finale.observe(policy, roomy)
+            self.assertEqual(held.step, finale_prep.TIDY, held.log)
+            deposited = {item.slot for item in releases}
+            done = replace(roomy, inventory=[item for item in roomy.inventory
+                                             if item.slot not in deposited])
+            angband_finale.observe(policy, done)
+            self.assertEqual(held.step, finale_prep.SUPPLIES, held.log)
+            self.assertFalse(finale_prep.tidy_routed(policy, done))
+
+    def test_the_tidy_step_ends_on_a_refused_deposit(self):
+        """A release the Home refused (``_home_rejected_deposits``) ends the phase by name."""
+        policy = copy.deepcopy(self.policy)
+        roomy = replace(self.board, inventory=[item for item in self.board.inventory
+                                               if item.slot not in TIDY_ROOM])
+        with mock.patch.object(finale_style, "ACTIVE_STYLES", PLAYED):
+            held = self.checked(policy, roomy)
+            refused = finale_prep.releases(policy, roomy)[0]
+            policy._home_rejected_deposits.add(policy._item_signature(refused))
+            self.assertFalse(finale_prep.tidy_routed(policy, roomy))
+            angband_finale.observe(policy, roomy)
+            self.assertEqual((held.step, held.stopped),
+                             (finale_prep.STOPPED, "tidy:deposit-refused"))
+
+
+def home_room(policy, board, count):
+    """DECLARED: the Home without ``count`` + its overflow stacks, none a kind of the target's
+    column, equipment, or a stack a pack item merges into (the census filtered, order kept)."""
+    from hengbot.pack_carry import _merges
+    kinds = set(angband_finale.phase_targets(policy, board))
+    drop = len(policy._home_knowledge_items) - (HOME_CAPACITY - count)
+    kept = []
+    for item in policy._home_knowledge_items:
+        if (drop > 0 and (item.tval, item.sval) not in kinds and not item.is_equipment
+                and not any(_merges(item, carried) for carried in board.inventory)):
+            drop -= 1
+            continue
+        kept.append(item)
+    policy._home_knowledge_items = tuple(kept)
+
+
+def quiet(call):
+    with contextlib.redirect_stdout(io.StringIO()):
+        return call()
 
 
 if __name__ == "__main__":

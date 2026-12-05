@@ -1,7 +1,7 @@
 from __future__ import annotations
 from hengbot.class_roles import plays_as_warrior
 from hengbot import equipment_target
-from hengbot import angband_finale, food_supply
+from hengbot import angband_finale, finale_prep, food_supply
 from hengbot import quest_optional_carry
 from hengbot.item_identity import (
     MemorySignatures, display_signature,
@@ -4240,6 +4240,8 @@ class HomeMixin:
         )
 
     def _home_deposit_quantity(self, snapshot: Snapshot, item: InventoryItem) -> int:
+        if finale_prep.tidy_releases(self, snapshot, item):
+            return item.count  # the melee finale's tidy step: the whole stack (finale_prep)
         # This purchase belongs in Home's one-scroll reserve. Ordinary pack
         # retention protects recent purchases from sale/disposal, but must not
         # block the explicitly owned reserve transfer that selected this item.
@@ -4309,6 +4311,9 @@ class HomeMixin:
         # Owner 2026-11-13: what no consumer uses is sold or destroyed, never shelved.
         if snapshot is not None and item_use_route.surplus(self, snapshot, item):
             return False
+        if finale_prep.tidy_releases(self, snapshot, item):
+            # The melee finale's tidy step: the descent does not carry it (finale_prep).
+            return True
         if self._home_reserve_deposit_item(item):
             return True
         # Junk is destroyed, never shelved (#95 step 1b, owner 2026-10-20).
