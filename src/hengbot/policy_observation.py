@@ -289,10 +289,17 @@ class ObservationMixin:
         # fighting (reset by any such progress, or by reaching town) — so a
         # walled-off level triggers a Word-of-Recall escape instead of trapping
         # the bot forever.
-        if not snapshot.in_town and self.last_reason in STUCK_FAMILY_REASONS:
+        # The previous decision's label, as the escape count below reads it: a Magic-Eater menu
+        # label (an absorbed power's ``:absorbed-power``) is dropped at this decision's start
+        # (me_powers.drop_standing_label) before this observation.  Read bare, the absorbed
+        # Stone to Mud of the walled loot's melt (sealed_loot) reset the count it holds, and the
+        # secret-wall walk took the next 60 decisions away from the wall before the stuck escape
+        # walked back for one more cast: n1-c life-232 (Orc cave 23F, 2026-12-06 07:59).
+        previous = self.last_reason or getattr(self, "_decision_entry_reason", "") or ""
+        if not snapshot.in_town and previous in STUCK_FAMILY_REASONS:
             self._stuck_escape_streak += 1
-        elif ((self.last_reason in STUCK_NEUTRAL_REASONS or self.last_reason in sealed_loot.REASONS
-               or self.last_reason in deep_teleport.STUCK_HELD_REASONS)
+        elif ((previous in STUCK_NEUTRAL_REASONS or previous in sealed_loot.REASONS
+               or previous in deep_teleport.STUCK_HELD_REASONS)
               and not snapshot.in_town):
             # Upkeep between searches, the melt into a walled pocket of loot
             # (sealed_loot), or the 50F+ stuck escape's walk or melt toward a
