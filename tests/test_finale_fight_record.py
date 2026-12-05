@@ -16,7 +16,7 @@ from types import SimpleNamespace
 from hengbot import angband_finale, finale_fight_record, life_records
 from hengbot.model import (
     DUNGEON_ANGBAND, InventoryItem, MonsterState, PlayerState, Position, QuestState, Snapshot,
-    SV_POTION_STAR_HEALING, SV_SCROLL_TELEPORT, TVAL_POTION, TVAL_SCROLL,
+    SV_POTION_STAR_HEALING, SV_SCROLL_TELEPORT, TVAL_FOOD, TVAL_POTION, TVAL_SCROLL,
 )
 
 OBERON = 860
@@ -28,9 +28,10 @@ def potion(count, sval=SV_POTION_STAR_HEALING, tval=TVAL_POTION, slot="a"):
 
 
 def board(*, depth=99, floor=7, turn=1000, hp=1100, star=10, teleport=5, oberon_hp=None,
-          messages=(), quest_status=1):
+          messages=(), quest_status=1, stat_use=(), drained=(), extra=()):
     player = PlayerState(position=Position(5, 5), hp=hp, max_hp=1129, mp=0, max_mp=0,
-                         level=50, exp=0, gold=0)
+                         level=50, exp=0, gold=0, stat_use=tuple(stat_use),
+                         drained_stats=tuple(drained))
     monsters = []
     if oberon_hp is not None:
         monsters.append(MonsterState(index=1, position=Position(5, 6), hp=oberon_hp,
@@ -41,7 +42,7 @@ def board(*, depth=99, floor=7, turn=1000, hp=1100, star=10, teleport=5, oberon_
         player=player, grids={}, visible_monsters=monsters, turn=turn,
         floor_key=(0 if in_town else DUNGEON_ANGBAND, depth, 0 if in_town else floor),
         town_flag=in_town, messages=tuple(messages),
-        inventory=[potion(star), potion(teleport, SV_SCROLL_TELEPORT, TVAL_SCROLL, "b")],
+        inventory=[potion(star), potion(teleport, SV_SCROLL_TELEPORT, TVAL_SCROLL, "b"), *extra],
         quests={8: QuestState(id=8, status=quest_status)})
 
 
@@ -87,6 +88,24 @@ class FinaleFightRecordTest(unittest.TestCase):
         self.assertEqual(line["summons"], 1)
         self.assertEqual(line["uses"]["teleport"], 1)
         self.assertEqual([step for _turn, step in line["target_hp"]], [10, 9, 5, 1])
+
+    def test_stat_drains_and_restores_are_counted(self):
+        """Coordinator 2026-12-05: the drains (a drained stat below the previous board) and the
+        restores used, to re-measure the S3 table's mushrooms."""
+        top = (208, 188, 198, 218, 248, 178)
+        mushroom = lambda count: potion(count, sval=19, tval=TVAL_FOOD, slot="c")  # noqa: E731
+        self.observe(board(turn=1000, oberon_hp=10989, stat_use=top, extra=[mushroom(3)]))
+        self.observe(board(turn=1010, oberon_hp=10989, stat_use=(202, 188, 198, 212, 248, 172),
+                           drained=("str", "dex", "chr"), extra=[mushroom(3)]))
+        self.observe(board(turn=1020, oberon_hp=10989, stat_use=top, extra=[mushroom(2)]))
+        # A stat falling without the drained mark (gear taken off) is no drain.
+        self.observe(board(turn=1030, oberon_hp=10989, stat_use=(200, 188, 198, 218, 248, 178),
+                           extra=[mushroom(2)]))
+        self.observe(board(turn=1040, quest_status=2, stat_use=top, extra=[mushroom(2)]))
+        [line] = self.lines()
+        self.assertEqual(line["stat_drains"], 1)
+        self.assertEqual(line["restores"]["mushroom"], 1)
+        self.assertEqual(sum(line["restores"].values()), 1)
 
     def test_a_recall_names_the_battle_cases(self):
         from hengbot import angband_finale_battle

@@ -29,6 +29,10 @@ What one record holds (``Fight.record``):
 * ``uses``: the Teleportation scrolls the pack lost, the *Destruction* uses
   (destruction_use's pending use, as life_records counts them) and the decisions whose reason
   names a banishment;
+* ``stat_drains``: the boards on which a stat the sheet marks drained fell below the previous
+  board's value (the Serpent's BITE LOSE_ALL, MonraceDefinitions id 862); ``restores``: the
+  Mushrooms of Restoring and Restore <stat> potions the pack lost (coordinator 2026-12-05: the
+  S3 table's provisional mushroom counts are re-measured from these);
 * ``game_turns`` / ``player_turns``: the floor's game turns and the boards whose game turn
   advanced;
 * ``target_hp``: the target's health in the game's health-bar steps (tenths of its HP,
@@ -46,8 +50,8 @@ import math
 from pathlib import Path
 
 from hengbot.model import (
-    DUNGEON_ANGBAND, SV_POTION_HEALING, SV_POTION_LIFE, SV_POTION_STAR_HEALING,
-    SV_SCROLL_TELEPORT, TVAL_POTION, TVAL_SCROLL,
+    DUNGEON_ANGBAND, RESTORE_POTION_SVAL_BY_STAT, STAT_NAMES, SV_POTION_HEALING, SV_POTION_LIFE,
+    SV_POTION_STAR_HEALING, SV_SCROLL_TELEPORT, TVAL_FOOD, TVAL_POTION, TVAL_SCROLL,
 )
 
 FILE = "finale-fights.jsonl"
@@ -61,6 +65,9 @@ POTIONS = {"star_healing": (TVAL_POTION, SV_POTION_STAR_HEALING),
            "healing": (TVAL_POTION, SV_POTION_HEALING),
            "life": (TVAL_POTION, SV_POTION_LIFE)}
 TELEPORT = (TVAL_SCROLL, SV_SCROLL_TELEPORT)
+# sv-food-types.h SV_FOOD_RESTORING (angband_finale ``RESTORING``) and the six Restore potions.
+RESTORES = {"mushroom": (TVAL_FOOD, 19),
+            **{f"potion_{stat}": (TVAL_POTION, sval) for stat, sval in RESTORE_POTION_SVAL_BY_STAT.items()}}
 # The bounds of one record: a Serpent fight of the design's estimate is about 150 player turns
 # (section 2); the lists keep a long fight's first rows and the counters go on.
 DAMAGE_ROWS = 4000
@@ -139,6 +146,10 @@ class Fight:
         self.uses = {"banish": 0, "destruction": 0, "teleport": 0}
         self.target_hp: list = []
         self.target_seen = 0
+        self.stat_drains = 0
+        self.stat_use = list(player.stat_use)
+        self.restores = {name: 0 for name in RESTORES}
+        self.restore_carried = {name: _carried(snapshot, kind) for name, kind in RESTORES.items()}
         self.last_reason = ""
 
     def as_record(self) -> dict:
@@ -169,6 +180,7 @@ class Fight:
             if now < self.carried[name]:
                 self.potions[name] += self.carried[name] - now
             self.carried[name] = now
+        self._note_stats(snapshot)
         teleport = _carried(snapshot, TELEPORT)
         if teleport < self.teleport_carried:
             self.uses["teleport"] += self.teleport_carried - teleport
@@ -187,6 +199,27 @@ class Fight:
             self.uses["banish"] += 1
         self.last_reason = text[:REASON_CHARS]
 
+    def _note_stats(self, snapshot) -> None:
+        """A drain event: a stat the sheet marks drained below the previous board's value; the
+        restores: the pack's Restoring mushrooms and Restore potions falling.  A record opened
+        before these counters starts them here."""
+        player = snapshot.player
+        before = getattr(self, "stat_use", None) or []
+        drained = set(player.drained_stats)
+        if len(before) == len(player.stat_use) == len(STAT_NAMES) and any(
+                name in drained and now < was
+                for name, now, was in zip(STAT_NAMES, player.stat_use, before)):
+            self.stat_drains = getattr(self, "stat_drains", 0) + 1
+        self.stat_use = list(player.stat_use)
+        restores = getattr(self, "restores", None) or {name: 0 for name in RESTORES}
+        carried = getattr(self, "restore_carried", None) or {}
+        for name, kind in RESTORES.items():
+            now = _carried(snapshot, kind)
+            if name in carried and now < carried[name]:
+                restores[name] = restores.get(name, 0) + carried[name] - now
+            carried[name] = now
+        self.restores, self.restore_carried = restores, carried
+
     def record(self, abort: str, end_hp: int | None) -> dict:
         """The closed fight's line."""
         turns = self.damage_turns
@@ -201,6 +234,8 @@ class Fight:
                 "p95": _p95(self.damage), "max": self.damage_max if turns else None,
                 "turns": turns},
             "potions": dict(self.potions), "summons": self.summons, "uses": dict(self.uses),
+            "stat_drains": getattr(self, "stat_drains", 0),
+            "restores": dict(getattr(self, "restores", None) or {}),
             "target_seen_boards": self.target_seen, "target_hp": list(self.target_hp),
             "abort": abort,
         }
