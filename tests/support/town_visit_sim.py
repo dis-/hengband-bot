@@ -255,8 +255,9 @@ class TownVisit:
             if (y, x) in self.cells:
                 following["store"] = self.page(self.cells[(y, x)])
             return following
-        if key.startswith("~"):
-            # The knowledge menus (~9 the Home list, ~f the skills): no game time, no move.
+        if key.startswith("~") or key.startswith("Cf"):
+            # The knowledge menus (~9 the Home list, ~f the skills) and the character sheet's
+            # file dump (DECLARED: no dump file written): no game time, no move.
             following["turn"] = raw["turn"]
             return following
         if store is not None:
@@ -290,6 +291,14 @@ class TownVisit:
             following["turn"] = raw["turn"]
             self._pack_item(following, inscribe.group(1))["inscription"] = inscribe.group(2)
             self.events.append(("inscribe", inscribe.group(1), inscribe.group(2)))
+            return following
+        rest = re.fullmatch(r"R(\d+|&)\r", key)
+        if rest:
+            # DECLARED: a rest passes its player turns at normal speed (10 game turns each, '&'
+            # one turn) and recovers nothing else the board shows (no recharge modelled).
+            turns = int(rest.group(1)) if rest.group(1) != "&" else 1
+            following["turn"] = raw["turn"] + 10 * turns
+            self.events.append(("rest", turns))
             return following
         read = re.match(r"r([a-z])", key)
         if read:

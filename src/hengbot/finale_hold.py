@@ -31,7 +31,8 @@ character preparing the finale (``applies``), the town's departure is this modul
   device charges short (the supplies the town's shops sell, store/articles-on-sale.cpp): the
   other towns' circuit and its night at the inn
   (finale_teleport_tour, owner 2026-11-20 「4つの街を回ってテレポートの巻物を買い足す」
-  「一周する毎に宿屋で一泊する」);
+  「一周する毎に宿屋で一泊する」); short of the gold for them (finale_teleport_tour ``funds_short``),
+  the Black Markets' gold line below (``_gold_key``, n1-c life-231 2026-12-06);
 * the Restore Mana the only other row short (n1-b's 21:13 board owned 79 of the 84 and every
   other supply), or any supply only the Black Market sells (the Healing, the *Healing*, the
   Resistance: owner 2026-11-24 「闇市を巡回して買い足す — 魔力復活の薬と同じく」, n1-c life-221
@@ -158,6 +159,24 @@ def _black_market_key(policy, snapshot, short: list) -> str | None:
                  f"{NOT_IN_TOWN}:{','.join(short)}:{finale_bm_tour.why(policy)}")
 
 
+def _gold_key(policy, snapshot, short: list) -> str | None:
+    """The town stores' supplies (the Teleportation, the Scrolls of Recharging) short for want of
+    gold (finale_teleport_tour ``funds_short``): the finale's one gold line, the Black Markets'
+    circuit's (finale_bm_tour ``funds_key``: Home's cash wares, then the dive, owner 2026-11-18
+    「必要な物は買う ... 自宅に大量の換金用アイテムがあるので先に売る」 and 2026-11-25 「1F採掘は明らかに
+    効率が悪いので適当なダンジョンに潜って稼いでくれ」); None while diving (the caller's dive, policy_town
+    ``_finale_funds_dive_key``).  n1-c life-231 2026-12-06 01:07:13 stopped instead under
+    ``town:blocked:finale-supplies-short:teleport:not-due:1:0``: 39 of the 40 owned, 7,411 gold
+    under the 8,389 departure reserve the purchase rung keeps."""
+    from hengbot import finale_bm_tour, finale_teleport_tour  # import cycle
+    key = finale_bm_tour.funds_key(
+        policy, snapshot, finale_teleport_tour.funds_needed(policy, snapshot))
+    if key is not None or finale_bm_tour.diving(policy, snapshot):
+        return key
+    # The circuit closed (an inn, a leg, no town): its named final stop.
+    return _stop(policy, snapshot, f"{BM_CLOSED}:{finale_bm_tour.why(policy)}")
+
+
 def black_market_due(policy, snapshot) -> bool:
     """The departure toward Angband while only supplies the Black Market sells are short (the
     Restore Mana, owner 2026-11-23; the Healing and the others, 2026-11-24), whatever Angband's
@@ -206,6 +225,9 @@ def town_key(policy, snapshot) -> str | None:
         # Everything owned and the phase idle: it did not enter (a census unknown, a swap or a
         # recall under way) though the town has nothing left to do.
         return _stop(policy, snapshot, NOT_ENTERED)
+    if finale_teleport_tour.funds_short(policy, snapshot):
+        # No shelf here or elsewhere sells a short unit for this gold: the finale's gold line.
+        return _gold_key(policy, snapshot, short)
     night = finale_teleport_tour.night_key(policy, snapshot)
     if night is not None:
         return night
@@ -219,6 +241,9 @@ def town_key(policy, snapshot) -> str | None:
     night = finale_teleport_tour.night_key(policy, snapshot)
     if night is not None:
         return night
+    if finale_teleport_tour.funds_short(policy, snapshot):
+        # The circuit ``start`` just ended for the gold.
+        return _gold_key(policy, snapshot, short)
     funds = getattr(policy, "_cross_town_shopping_funds", None) or {}
     why = funds.get("why") if angband_finale.memory(policy).teleport_tour_done else "not-due"
     return _stop(policy, snapshot,

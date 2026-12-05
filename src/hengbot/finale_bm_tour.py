@@ -281,6 +281,19 @@ def _funds_key(policy: Any, snapshot: Any, tour: Tour, needed: int) -> str | Non
     return _wait(policy, f"{FUNDRAISE_REASON}:{needed}", FUNDRAISE_REASON)
 
 
+def funds_key(policy: Any, snapshot: Any, needed: int) -> str | None:
+    """The finale's one gold line for a supply a town store sells (finale_hold: the
+    Teleportation and the Scrolls of Recharging bought above the departure reserve,
+    finale_teleport_tour ``funds_short``), the same as the circuit's own (``_funds_key``): Home's
+    cash wares, then None with the departure yielded to the dive (``diving``).  None with the
+    circuit closed (not diving): the caller's named stop.  n1-c life-231 2026-12-06 01:07:13
+    stopped one Teleportation short of the 40 with the gold below the reserve."""
+    tour = record(policy) or _start(policy, snapshot)
+    if tour.closed is not None:
+        return None
+    return _funds_key(policy, snapshot, tour, needed)
+
+
 def _wait(policy: Any, reason: str, work_id: str) -> str:
     policy.last_reason = reason
     policy._offer_execution(
