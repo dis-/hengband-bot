@@ -158,13 +158,14 @@ class TownVisitTest(unittest.TestCase):
 
     def test_the_played_visit(self):
         """Played: the phase starts, its check step finds the tidy cannot make the supplies'
-        room (the Home 240 of 240 stacks) and ends the phase by name; the visit still departs,
-        buying the owed Teleportation and Heroism."""
+        room (the pack holds too few stacks the descent does not carry, beside the Home's 240 of
+        240 stacks) and ends the phase by name; the visit still departs, buying the owed
+        Teleportation and Heroism."""
         policy, visit, departed, board, _report = simulate(played=True)
         self.assert_visit_answers(policy, visit, departed, board)
         held = finale_prep.phase(policy)
         self.assertEqual(held.step, finale_prep.STOPPED, held.log)
-        self.assertTrue(held.stopped.startswith("check:tidy-home-full:"), held.stopped)
+        self.assertTrue(held.stopped.startswith("check:tidy-pack-short:"), held.stopped)
         self.assertFalse(held.lifted)
         self.assertEqual([step for _turn, step, _note in held.log],
                          [finale_prep.HOME, finale_prep.CHECK, finale_prep.STOPPED])

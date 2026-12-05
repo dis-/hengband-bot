@@ -43,8 +43,9 @@ keys come from ``town_key`` (the objectives ladder, before the ordinary town wor
               under the game's 240).  Done when the room is there; ``tidy:deposit-refused``
               when the Home refused one.  When the Home cannot hold enough of them (n1-a
               life-546: 240 of 240 stacks) the check step ends the phase instead
-              (``check:tidy-home-full:<short>``): the phase ends by name and the 95F
-              exploration goes on.
+              (``check:tidy-home-full:<short>``), and when the pack holds too few stacks the
+              descent does not carry (``check:tidy-pack-short:<short>``): the phase ends by name
+              and the 95F exploration goes on.
 ``supplies``  takes the finale's counts out of the Home, one stack at a time (a Home errand of the
               phase's own purpose, routed by the need ``CATEGORY``; a census another Home take or
               deposit dropped is read again first, and a stack whose slot that take left
@@ -503,10 +504,15 @@ def check_done(policy, snapshot) -> None:
         return
     missing = set_missing(policy, snapshot, best.loadout, best.metrics)
     melee = finale_style.finale_style(snapshot) == finale_style.MELEE
-    if not missing and melee and len(releases(policy, snapshot)) < room_short(policy, snapshot):
-        # The tidy step cannot make the supplies' room: the Home holds too few of the stacks
-        # the descent does not carry (n1-a life-546: 240 of 240 Home stacks).
-        missing = [f"tidy-home-full:{room_short(policy, snapshot)}"]
+    short = room_short(policy, snapshot)
+    if not missing and melee and len(releases(policy, snapshot)) < short:
+        # The tidy step cannot make the supplies' room.  Named by what binds: the Home holds too
+        # few of the stacks the descent does not carry (n1-a life-546: 240 of 240 Home stacks),
+        # or the pack holds too few such stacks at all (the same life's visit once the cap tidy
+        # had freed ten Home stacks: two candidates for six slots).
+        bound = ("tidy-pack-short" if len(_release_candidates(policy, snapshot)) < short
+                 else "tidy-home-full")
+        missing = [f"{bound}:{short}"]
     if missing:
         _stop(policy, held, "check:" + ",".join(missing))
     elif melee:
