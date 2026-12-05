@@ -1,5 +1,5 @@
 """The 99F/100F preparation phase's check step ends on the decision its search runs (finale_prep
-``check_done``), so that decision no longer holds the swap with no town work left.
+``check_done``), so that decision no longer stops the town with no town work left.
 
 Recorded: n1-c life-222 (Zombie Magic-Eater Lv50), the town arrival of 2026-11-26 07:46:26 of the
 process the deploy restarted while the phase stood at its recall step (the phase lives in the
@@ -9,8 +9,12 @@ loadout's search (a 26-action swap from the worn finale set to the ordinary targ
 step's own search in the finale's rank in the same decision, but the step ended only on the next
 board's ``observe``: the swap stayed held (``holds_swap``), ``equipment_departure_ready`` was the
 only unmet departure value and the town stopped with ``town:blocked:unmet:equipment_departure_ready``
-(owner-halted).  Replayed with the fix, the same decision ends the check step and composes the
-swap's first key.
+(owner-halted).  Replayed with the fix, the same decision ends the check step and the town goes
+on.  Since 2026-12-05 (n1-c life-231's livelock: the supplies step's ordinary swap deposited a
+piece the swap step took out again) the steps after the check (ammunition, tidy, supplies) hold
+the swap as well (finale_prep ``BEFORE_SWAP``): this decision no longer composes the swap from the
+worn finale set to the ordinary target, whose pieces the loadout step's search in the finale's rank
+would choose again; it goes on with the ammunition step's town work.
 
 DECLARED CONSTRUCTED:
 * the periodic character dump of row 5 is not taken (``_periodic_dump_requested`` cleared before
@@ -89,7 +93,7 @@ class FinaleCheckStepRecordedTest(unittest.TestCase):
         policy._periodic_dump_requested = False
         return policy, steps[STOP_ROW][1]()
 
-    def test_check_step_ends_on_its_search_and_the_swap_starts(self):
+    def test_check_step_ends_on_its_search_and_the_town_goes_on(self):
         policy, board = self.replay_to_stop()
         self.assertEqual(finale_prep.phase(policy).step, finale_prep.IDLE)
         with contextlib.redirect_stdout(io.StringIO()):
@@ -103,12 +107,14 @@ class FinaleCheckStepRecordedTest(unittest.TestCase):
         target = equipment_target.loadout_target(policy)
         self.assertIsNotNone(target.result.best)
         self.assertNotEqual(target.result.best.loadout.item_ids, target.current.item_ids)
-        # The check step ended in this decision: no swap is held and the town is not stopped.
-        self.assertNotEqual(held.step, finale_prep.CHECK)
-        self.assertFalse(finale_prep.holds_swap(policy))
-        self.assertFalse(reason.startswith("town:blocked"), (key, reason))
-        self.assertIsNotNone(policy._equipment_transaction_session)
-        self.assertTrue(reason.startswith("equipment-transaction:"), (key, reason))
+        # The check step ended in this decision and the town is not stopped; the ammunition step
+        # holds the swap (none starts before the swap step), so the decision is its town work.
+        self.assertEqual(held.step, finale_prep.AMMO)
+        self.assertTrue(finale_prep.holds_swap(policy))
+        self.assertIsNone(policy._equipment_transaction_session)
+        self.assertTrue(key)
+        self.assertFalse(reason.startswith(("town:blocked", "livelock:", "equipment-transaction:")),
+                         (key, reason))
 
 
 if __name__ == "__main__":
