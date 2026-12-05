@@ -153,6 +153,9 @@ class Memory:
     # restored checkpoints predate them.
     owned_best: object | None = None
     owned_searched: bool = False      # searched on this town visit
+    # The worn (everyday) set's entry in that search's field, for the melee finale's report of
+    # what the chosen set costs (melee_finale ``owned_set``).  A class default.
+    owned_current: object | None = None
 
 
 def memory(policy) -> Memory:
@@ -224,8 +227,11 @@ def owned(policy, snapshot, kind) -> int:
 def _keep_home_counts(policy) -> None:
     """Remember the current census's counts of the finale's kinds for the next arrival."""
     if _census_current(policy):
-        memory(policy).home_counts = {kind: home_count(policy, kind)
-                                      for kind in (*CARRY, RESTORE_MANA, RECHARGING)}
+        from hengbot import melee_finale_table  # the melee finale's kinds too
+        kinds = {*CARRY, RESTORE_MANA, RECHARGING,
+                 *(kind for _name, kind, _counts in melee_finale_table.SUPPLIES),
+                 *(kind for _name, kind, _count in melee_finale_table.KEPT_SUPPLIES)}
+        memory(policy).home_counts = {kind: home_count(policy, kind) for kind in kinds}
 
 
 def angband_depth(snapshot) -> int:
@@ -329,8 +335,11 @@ def owned_report_due(policy, snapshot, catalog) -> bool:
     piece of the kept set is no longer owned (``catalog``: the search's owned pieces).  Not while
     the worn loadout's own search is in the finale's rank (``keep_owned_best`` takes its set) nor
     in the check step (its own search)."""
-    from hengbot import finale_prep  # import cycle
-    if (not snapshot.in_town or not preparing(snapshot) or finale_prep.dedicated_order(policy)
+    from hengbot import finale_prep, melee_finale  # import cycle
+    # A melee-finale candidate's set too (melee_finale ``readiness``, supervisor 2026-12-05): the
+    # search ranks it by the melee finale's (warrior_optimization reads finale_style).
+    if (not snapshot.in_town or not (preparing(snapshot) or melee_finale.candidate(snapshot))
+            or finale_prep.dedicated_order(policy)
             or finale_prep.owned_search_due(policy)):
         return False
     held = memory(policy)
@@ -349,6 +358,12 @@ def keep_owned_best(policy, snapshot, preparation) -> None:
         return
     held = memory(policy)
     held.owned_best, held.owned_searched = best, True
+    result = preparation.result
+    current_ids = getattr(getattr(preparation, "current", None), "item_ids", None)
+    field = (*getattr(result, "top_candidates", ()), *getattr(result, "alternatives", ()),
+             *getattr(result, "chosen_band_entries", ()), *getattr(result, "pareto_frontier", ()))
+    held.owned_current = next((entry for entry in field
+                               if entry.loadout.item_ids == current_ids), None)
 
 
 def readiness(policy, snapshot) -> dict:
@@ -384,8 +399,14 @@ def observe(policy, snapshot) -> None:
         held.restore_mana_used = 0
         held.restore_mana_seen = None
         if not preparing(snapshot):
+            from hengbot import melee_finale  # import cycle
             held.supplied = False
             held.report = {}
+            if melee_finale.candidate(snapshot):
+                # The melee finale's readiness (supervisor 2026-12-05, stage S2): reported only;
+                # the phase is not started and the cap not lifted (finale_style ACTIVE_STYLES).
+                held.report = melee_finale.readiness(policy, snapshot)
+                _keep_home_counts(policy)
             finale_prep.observe(policy, snapshot, None)
             return
         held.report = rows = readiness(policy, snapshot)
@@ -518,9 +539,12 @@ def carry_target(policy, snapshot, item) -> int | None:
 
 def shortage(policy, snapshot, kind) -> int:
     """What the purchases still owe the count of ``kind``: the stock owned (pack and Home) while
-    the character prepares."""
+    the character prepares; for a melee-finale candidate the *Healing* short of the Serpent's
+    count (melee_finale ``shortage``, supervisor 2026-12-05), which the Black Market's existing
+    purchase buys (``black_market_wanted``)."""
     if not preparing(snapshot):
-        return 0
+        from hengbot import melee_finale  # import cycle
+        return melee_finale.shortage(policy, snapshot, kind)
     target = (restore_mana_carry(policy, snapshot) if kind == RESTORE_MANA
               else carry_counts(snapshot).get(kind))
     return max(0, (target or 0) - owned(policy, snapshot, kind))
@@ -532,8 +556,12 @@ def owned_share(policy, snapshot, kind) -> float:
     count is met.  The Black Market's pick ranks the shortest supply first (supervisor 2026-12-03,
     healing_reserve: n1-c life-228 owned 1 of the 30 Healing and 68 of the 84 Restore Mana, and
     the pick ranked by the pack's count, which is 0 for the Restore Mana kept at Home)."""
-    if kind not in BLACK_MARKET_KINDS or not preparing(snapshot):
+    if kind not in BLACK_MARKET_KINDS:
         return 1.0
+    if not preparing(snapshot):
+        from hengbot import melee_finale  # import cycle
+        share = melee_finale.owned_share(policy, snapshot, kind)
+        return 1.0 if share is None else share
     target = (restore_mana_carry(policy, snapshot) if kind == RESTORE_MANA
               else carry_counts(snapshot).get(kind))
     if not target:

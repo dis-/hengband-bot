@@ -20,7 +20,8 @@ This module owns the part every one of them must share: why a piece is needed.
   no Black Market fund): every carry reason but the re-arm, the equipment transaction owns it, it is the only
   owned source of a depth-table ability (owner Q3 「深さの条件を満たす唯一の品は全ての深さで
   優先して残し（売らない・闇市の資金にしない）」, ability_sources ``sole_depth_source``), a piece that
-  closes or narrows the unmet depth row the character is held by (depth_gap_gear, 2026-11-28), a bounty,
+  closes or narrows the unmet depth row the character is held by (depth_gap_gear, 2026-11-28), a
+  melee-finale candidate's resist curse / shards / telepathy piece (melee_finale, 2026-12-05), a bounty,
   or a quest's tagged piece (Q34).  A kept piece may still wait at Home (Q3 「自宅・荷物に
   あれば持っている物として数え」).
 * :func:`need` -- the whole verdict: ``CARRY`` / ``KEEP`` with the reason, else the owner's
@@ -157,6 +158,12 @@ def _keep_reason(policy: Any, snapshot: Any, item: Any) -> str | None:
     gap = depth_gap_gear.keep_reason(policy, snapshot, item)
     if gap is not None:
         return gap
+    # The melee finale's resist curse, resist shards and telepathy pieces (supervisor 2026-12-05,
+    # melee_finale ``gear_keep_reason``).
+    from hengbot import melee_finale
+    melee = melee_finale.gear_keep_reason(policy, snapshot, item)
+    if melee is not None:
+        return melee
     if q34_item_tagged(item):
         return "quest-tagged"
     if policy._equipment_transaction_owns_item(item):

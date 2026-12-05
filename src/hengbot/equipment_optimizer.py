@@ -18,7 +18,7 @@ from math import isfinite
 from time import monotonic
 from typing import Callable, Iterable, Iterator, Mapping
 
-from hengbot import caster_mana, deep_admission, me_power_success, torch_release
+from hengbot import caster_mana, deep_admission, me_power_success, melee_finale_table, torch_release
 from hengbot.item_identity import without_player_inscription
 from hengbot.model import (
     ARMOUR_TVALS,
@@ -1567,6 +1567,53 @@ def finale_conditions_met(entry: EvaluatedLoadout) -> bool:
     return finale_rank(entry)[0]
 
 
+# The melee finale's rank (supervisor 2026-12-05, stage S2 of jsonlog/n1a-melee-finale-design-1205.md):
+# the gates of melee_finale_table first (resist shards and curse, telepathy, free action, resist
+# confusion / nether / chaos, equipment speed +25, HP 1100), then the melee damage per 10 game
+# turns (owner 2026-11-19 「10ゲームターンあたりのダメージで評価して」, speed_valuation
+# ``time_melee``), then the permanent speed, then the HP.  Read only by the read-only search over
+# the owned gear for the melee finale's readiness (``finale=FINALE_MELEE``), never by the
+# everyday optimisation.
+FINALE_MELEE = "melee"
+
+
+def melee_finale_gate_failures(flags: frozenset[int], speed: int, max_hp: int | None) -> tuple[str, ...]:
+    """The melee finale's equipment gates (melee_finale_table) ``flags`` (worn and the character's
+    own), the permanent ``speed`` and ``max_hp`` miss; an HP the metrics do not read (None) is
+    not judged."""
+    table = melee_finale_table
+    failures = [name for name, flag, _why in table.EQUIPMENT_ABILITIES if flag not in flags]
+    if speed - BASE_SPEED < table.EQUIPMENT_SPEED:
+        failures.append(table.SPEED_GATE)
+    if max_hp is not None and max_hp < table.MAX_HP:
+        failures.append(table.HP_GATE)
+    return tuple(failures)
+
+
+def melee_finale_missing(entry: EvaluatedLoadout) -> tuple[str, ...]:
+    """The melee finale's gates ``entry`` misses (``melee_finale_gate_failures``)."""
+    reading = getattr(entry.metrics, "finale_reading", None)
+    return melee_finale_gate_failures(_finale_flags(entry), loadout_speed(entry.metrics),
+                                      reading.max_hp if reading is not None else None)
+
+
+def melee_finale_rank(entry: EvaluatedLoadout) -> tuple:
+    """The melee finale's order of one set: every gate met, the gates met, the melee damage per
+    10 game turns, the permanent speed, the HP."""
+    table = melee_finale_table
+    failures = melee_finale_missing(entry)
+    gates = len(table.EQUIPMENT_ABILITIES) + 2
+    reading = getattr(entry.metrics, "finale_reading", None)
+    return (not failures, gates - len(failures), time_melee(entry.metrics),
+            loadout_speed(entry.metrics), reading.max_hp if reading is not None else 0)
+
+
+def finale_order(finale) -> Callable[[EvaluatedLoadout], tuple]:
+    """The rank of the finale's search: ``melee_finale_rank`` for ``FINALE_MELEE``, else the
+    Magic-Eater's ``finale_rank``."""
+    return melee_finale_rank if finale == FINALE_MELEE else finale_rank
+
+
 def _prefer(
     candidate: EvaluatedLoadout,
     incumbent: EvaluatedLoadout,
@@ -1575,7 +1622,8 @@ def _prefer(
     finale: bool = False,
 ) -> bool:
     if finale:
-        candidate_rank, incumbent_rank = finale_rank(candidate), finale_rank(incumbent)
+        rank = finale_order(finale)
+        candidate_rank, incumbent_rank = rank(candidate), rank(incumbent)
         if candidate_rank != incumbent_rank:
             return candidate_rank > incumbent_rank
     cm = candidate.metrics
@@ -2085,8 +2133,9 @@ def optimize_loadout(
         if finale and entries:
             # The finale's order first (``finale_rank``); the ordinary selection only among
             # the loadouts it holds equal.
-            top = max(finale_rank(entry) for entry in entries)
-            entries = [entry for entry in entries if finale_rank(entry) == top]
+            rank = finale_order(finale)
+            top = max(rank(entry) for entry in entries)
+            entries = [entry for entry in entries if rank(entry) == top]
         unscored = launcher_power_unscored is not None and launcher_power_unscored(band)
         return _stable_operational_best(
             entries, current_item_ids, usable_launcher_ids,
@@ -2134,7 +2183,7 @@ def optimize_loadout(
         if finale:
             # The finale's conditions are requirements, ahead of the armour fill: a set meeting
             # them is never dropped for one that fills more armour slots (``finale_conditions_met``).
-            tier += (len(require_armor_slots) + 1) * finale_conditions_met(entry)
+            tier += (len(require_armor_slots) + 1) * finale_order(finale)(entry)[0]
         evaluated_count_by_tier[tier] = evaluated_count_by_tier.get(tier, 0) + 1
         evaluated_by_metrics = evaluated_by_tier.setdefault(tier, {})
         equivalence_key = _selection_equivalence_key(entry, current_item_ids)

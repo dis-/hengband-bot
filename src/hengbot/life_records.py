@@ -339,7 +339,7 @@ def current(policy, snapshot, now: float) -> dict:
     and its lease (alternate_lease), and the finale's unmet rows (angband_finale's readiness of
     the last town board, ``Memory.report``) once the preparation has started (``preparing``).
     cli calls it inside its observer scope."""
-    from hengbot import alternate_lease, angband_finale
+    from hengbot import alternate_lease, angband_finale, melee_finale
     from hengbot.speed_valuation import permanent_player_speed
     player = snapshot.player
     if snapshot.in_town or snapshot.dungeon_level <= 0:
@@ -360,7 +360,7 @@ def current(policy, snapshot, now: float) -> dict:
             "dungeon": alternate, "reason": reason,
             "lease": alternate_lease.length(getattr(policy, "_alternate_lease", 0)) if leased else None,
             "dives": int(getattr(policy, "_alternate_dives", 0) or 0) if leased else None}
-    if angband_finale.preparing(snapshot):
+    if angband_finale.preparing(snapshot) or melee_finale.candidate(snapshot):
         block["finale_unmet"] = finale_unmet(policy)
     return block
 
@@ -377,6 +377,9 @@ def finale_unmet(policy) -> list:
     for side in ("equipment_owned", "equipment_worn"):
         for name in (report.get(side) or {}).get("missing") or ():
             rows.append(f"{side}:{name}")
+    battle = report.get("battle_loop")
+    if battle is not None and not battle.get("ready"):
+        rows.append(f"battle_loop:{battle.get('reason')}")  # the melee finale (melee_finale)
     return rows
 
 
