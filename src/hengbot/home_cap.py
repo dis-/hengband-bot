@@ -233,7 +233,15 @@ def begin(policy: Any, snapshot: Any) -> bool:
             or policy._physical_hostiles(snapshot)
             or policy._inventory_overweight(snapshot)
             or not town_pack_budget.permits(snapshot, 1, reserve_used=MIN_TERMINAL_FREE_PACK_SLOTS)
-            or policy._town_store_blocked_under_applicable_bound(STORE_HOME)):
+            or policy._town_store_blocked_under_applicable_bound(STORE_HOME)
+            # The Home settled for now (policy_shop ``_store_settled_for_visit``: two entries
+            # at one gold, pack and listing): the tidy's take could not walk back in, and the
+            # route's end (``end``, home:cap-tidy-store-unreachable) would close the tidy for
+            # the whole visit although a later purchase releases the settlement.  n1-a
+            # life-546 2026-12-05 (the melee finale fixture's visit): the tidy began on the
+            # General Store's page right after the equipment catalogue's two Home entries and
+            # ended there, so the visit kept its 240 of 240 Home stacks.
+            or policy._store_settled_for_visit(STORE_HOME, snapshot)):
         return False
     policy._home_full_relief = HomeFullRelief(
         remaining=count - HOME_KEEP_CAP, town=policy._effective_town_id(snapshot), cap=True)

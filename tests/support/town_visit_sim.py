@@ -284,6 +284,13 @@ class TownVisit:
             return following
         if key in ("5", "\x1b"):
             return following
+        inscribe = re.fullmatch(r"\{([a-zA-Z])([^\r]*)\r", key)
+        if inscribe:
+            # An inscription outside a store (the pack item's): no game time.
+            following["turn"] = raw["turn"]
+            self._pack_item(following, inscribe.group(1))["inscription"] = inscribe.group(2)
+            self.events.append(("inscribe", inscribe.group(1), inscribe.group(2)))
+            return following
         read = re.match(r"r([a-z])", key)
         if read:
             scroll = next(it for it in following["inventory"] if it["slot"] == read.group(1))

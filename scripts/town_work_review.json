@@ -28301,5 +28301,38 @@
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "item_fate.py:awaits_identification": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success",
+    "context": "Read by item_fate.held and the full-Home relief's discard, take and sale checks (policy_home) in town.",
+    "evidence": "Predicate: the item waits for an identification before any disposal (unknown, or a full identification pending) unless no identification changes its fate (sensed plain, ammunition no worn launcher fires); no command or independent credit."
+  },
+  "policy_identification.py:IdentificationMixin._disposal_protected_by_identification": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success",
+    "context": "Read by item_fate.awaits_identification and the identification and disposal checks in town and dungeon.",
+    "evidence": "Pure predicate: a promising unknown (protected pseudo-feeling) or a known item whose full identification is pending; no command or independent credit."
+  },
+  "policy.py:HengbotPolicy._normal_identification_flow_candidate": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success",
+    "context": "Read by the identification flow's selectors (town device processing, the identification target) in town.",
+    "evidence": "Pure predicate: carried or worn gear, a device or an unaware consumable that plain Identify serves; no command or independent credit."
   }
 }

@@ -831,7 +831,7 @@ class HomeMixin:
                 or self._home_full_merge_reserved(snapshot, item, destroy=True)
                 or recall_short):
             return None
-        needs_id = not item.known or self._disposal_protected_by_identification(item)
+        needs_id = item_fate.awaits_identification(self, snapshot, item)
         if needs_id:
             return item if identify else None
         if identify:
@@ -1412,7 +1412,7 @@ class HomeMixin:
         signature, _store_type, before_count = sale
         if snapshot.store is not None:
             return self._home_full_leave_key("home:full-leave-with-surplus")
-        if not target.known or self._disposal_protected_by_identification(target):
+        if item_fate.awaits_identification(self, snapshot, target):
             return self._home_full_identify_taken_key(snapshot, relief, target)
         if relief.mode == "identify":
             if relief.sweep:
@@ -1582,7 +1582,7 @@ class HomeMixin:
             # once took the next Trump weapon to the same fate.
             return self._town_producer_entry("_home_full_skip_key",
                 lambda: self._home_full_skip_key("sale-item-held"))
-        if (not target.known or self._disposal_protected_by_identification(target)
+        if (item_fate.awaits_identification(self, snapshot, target)
                 or self._retention_reservation(snapshot, target) > 0
                 ):
             return self._town_producer_entry("_home_full_skip_key",
