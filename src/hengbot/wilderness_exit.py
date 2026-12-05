@@ -85,6 +85,32 @@ def meal_key(policy, snapshot, reason: str) -> str | None:
     return reserved_item_command(policy, snapshot, "eat", food)
 
 
+# lib/edit/TerrainDefinitions.jsonc id 97 MOUNTAIN: WALL + CAN_FLY, no MOVE.  src/grid/grid.cpp:1100
+# player_can_enter admits CAN_FLY terrain to a levitating player, so a mountain tile's local map
+# (the global walk crosses '^' levitating) is ground for it; the board's ``passable`` reads MOVE only.
+MOUNTAIN_TERRAIN_ID = 97
+
+
+def levitates(snapshot) -> bool:
+    from hengbot import ability_sources
+    return ability_sources.has_ability(snapshot.player, "levitation")
+
+
+def edge_step_open(snapshot, grid, levitation: bool) -> bool:
+    """Whether a step toward a local map's edge may try ``grid`` (None: not on the board).
+
+    Unseen ground is tried (a bump teaches the wall; the step's own board answers); a known cell is
+    open when the game lets the player enter it (grid.cpp player_can_enter: MOVE, or a mountain
+    while levitating), and no monster stands on it.  The one answer of every edge walk on the
+    surface (policy_supply._wilderness_edge_key, zul_trip._edge_heading_key).
+    """
+    if grid is None:
+        return True
+    if grid.has_monster:
+        return False
+    return not grid.known or grid.passable or (levitation and grid.terrain_id == MOUNTAIN_TERRAIN_ID)
+
+
 def perceived_awake_hostiles(snapshot) -> list:
     """The awake hostile monsters the player sees or senses (telepathy, detection).
 

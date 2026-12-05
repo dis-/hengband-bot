@@ -2211,11 +2211,15 @@ class SupplyMixin:
         def on_edge(position: Position) -> bool:
             return position.y in (0, height - 1) or position.x in (0, width - 1)
 
+        # n1-c life-231 (2026-12-05 07:59): ambushed on a mountain tile while levitating, every
+        # neighbour was a known mountain (passable False) and the rest of the dark tile was not on
+        # the board, so no heading was usable.  wilderness_exit.edge_step_open is the one answer.
+        levitation = wilderness_exit.levitates(snapshot)
         if not on_edge(here):
             for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
                 border = Position(here.y + dy, here.x + dx)
-                grid = snapshot.grid_at(border)
-                if on_edge(border) and (grid is None or not grid.known or grid.passable):
+                if on_edge(border) and wilderness_exit.edge_step_open(
+                        snapshot, snapshot.grid_at(border), levitation):
                     self.last_reason = "wilderness:edge-exit"
                     return self._direction_key(here, border)
         awake = [monster.position for monster in snapshot.detected_monsters
@@ -2230,10 +2234,8 @@ class SupplyMixin:
         usable = []
         for _toward, _distance, (dy, dx) in headings:
             cell = Position(here.y + dy, here.x + dx)
-            grid = snapshot.grid_at(cell)
-            if grid is None or (grid.known and not grid.passable) or grid.has_monster:
-                continue
-            usable.append(cell)
+            if wilderness_exit.edge_step_open(snapshot, snapshot.grid_at(cell), levitation):
+                usable.append(cell)
         attempt = self._wilderness_edge_tries.get(here, 0)
         if attempt >= len(usable):
             step = self._nearest_goal_step(
@@ -2243,9 +2245,13 @@ class SupplyMixin:
                 self.last_reason = "wilderness:edge-route"
                 return self._step_toward(snapshot, step)
             # No way toward an edge is known: wait for the monsters to come
-            # (fought by the combat rules) or to leave, then '<' again.  Never
-            # the ordinary rules' stuck escapes, which read Recall here.
-            self._wilderness_global_refused = False
+            # (fought by the combat rules) or for the board to show a way, and
+            # try the headings again.  The refusal stands until the tile is
+            # left (the ambush flag is cleared only by the border step,
+            # movement-execution.cpp:126), so '<' is not sent again here:
+            # n1-c life-231 answered each refusal with this wait and the next
+            # board with '<', 35 times on [63,179].  Never the ordinary rules'
+            # stuck escapes, which read Recall here.
             self._wilderness_edge_tries.pop(here, None)
             self.last_reason = "wilderness:edge-blocked"
             return WAIT_KEY

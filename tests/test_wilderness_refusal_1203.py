@@ -215,6 +215,8 @@ class SurfaceClassPropertyTest(unittest.TestCase):
        the refusal board and its repeat (「… <x2>」) never answer '<'.
     2. Hungry or worse with food carried, every surface board (the local map with or without a
        refusal, the global map) answers an eat key, and the bite is the Waybread.
+    3. A refusal that only leaving the tile lifts (the ambush, the unseen monster) keeps '<'
+       unsent on the boards after the answer too, whatever the answer was (n1-c life-231).
     """
 
     @classmethod
@@ -237,6 +239,43 @@ class SurfaceClassPropertyTest(unittest.TestCase):
                     board["messages"] = [message if not repeat else f"{message} <x2>"]
                     key = decide(policy, board)
                     self.assertNotEqual(key, UP_STAIRS_KEY, (repeat, policy.last_reason))
+
+    def test_refused_up_is_not_sent_after_the_answer(self):
+        """The board after the bot's answer to a refusal (same square, no message, game time on).
+
+        The ambush flag and an unseen monster outlast any wait; only the border step (a new tile)
+        lifts them, so '<' stays unsent on the tile (n1-c life-231, 2026-12-05: each refusal was
+        answered with a wait and the next board with '<' again, 35 times;
+        tests/test_n1c_231_wilderness_global_1205_recorded.py).  DECLARED CONSTRUCTED from the
+        recorded refusal boards: the message, the turn, and for the n1-c 231 mountain tile
+        without levitation (no heading open: the blocked wait) the levitation sources.
+        """
+        from tests import test_n1c_231_wilderness_global_1205_recorded as n1c_231
+        n1c_boards = n1c_231.load_case()["boards"][:n1c_231.REFUSED + 1]
+        tiles = {
+            "n1b-427 grass": (self.boards[:1], self.boards[-1]),
+            "n1c-231 mountain": (n1c_boards[:-1], n1c_boards[-1]),
+            "n1c-231 mountain, no levitation": (
+                [n1c_231.without_levitation(copy.deepcopy(board)) for board in n1c_boards[:-1]],
+                n1c_231.without_levitation(copy.deepcopy(n1c_boards[-1]))),
+        }
+        for (tile, (before, refused)), kind in itertools.product(tiles.items(),
+                                                                ("ambush", "monsters")):
+            with self.subTest(tile=tile, kind=kind):
+                policy = build_policy()
+                policy.prime(parse_snapshot(before[0], policy._monrace_knowledge))
+                for earlier in before:
+                    decide(policy, copy.deepcopy(earlier))
+                board = copy.deepcopy(refused)
+                board["player"]["food_state"] = "normal"
+                board["messages"] = [REFUSALS[kind]]
+                answers = [decide(policy, board)]
+                for step in range(1, 4):
+                    later = copy.deepcopy(board)
+                    later["messages"] = []
+                    later["turn"] = board["turn"] + 3 * step
+                    answers.append(decide(policy, later))
+                    self.assertNotEqual(answers[-1], UP_STAIRS_KEY, (answers, policy.last_reason))
 
     def test_hungry_surface_boards_eat(self):
         local, global_map = self.boards[-1], self.boards[3]
