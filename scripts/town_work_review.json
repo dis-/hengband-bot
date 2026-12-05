@@ -27923,7 +27923,15 @@
       "data/no-independent-credit"
     ],
     "context": "Possible town/store context: retained conservatively; no module exclusion.",
-    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the share of the melee table's *Healing* count owned (pack and Home) for a melee-finale candidate, None otherwise; the Black Market's optional pick ranks by it."
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the share of a melee table row's goal owned (pack and Home) for a melee-finale candidate, None otherwise; the Black Market's optional pick ranks by it."
+  },
+  "melee_finale.py:owed": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: what a melee table row still lacks for a melee-finale candidate (its Serpent-column goal less the owned stock, the *Destruction* row in uses); shortage and the readiness report's held_purchases read it (supervisor 2026-12-05 melee S3)."
   },
   "melee_finale.py:shortage": {
     "classification": "data",
@@ -27931,7 +27939,7 @@
       "data/no-independent-credit"
     ],
     "context": "Possible town/store context: retained conservatively; no module exclusion.",
-    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the *Healing* a melee-finale candidate still owes the table's Serpent count (pack and Home); the Black Market's existing optional purchase reads it via angband_finale shortage."
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: what a melee-finale candidate's purchases still owe a melee table row (owed), 0 while held (the style not played: no purchase ahead of the descent); the Alchemist's Teleportation rung, the Temple's Heroism and the Black Market's optional purchase read it via angband_finale shortage (supervisor 2026-12-05 melee S2/S3)."
   },
   "casting_stat_drain.py:departure_ready": {
     "classification": "data",
@@ -28218,5 +28226,69 @@
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "angband_finale.py:black_market_units": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the units of a melee-finale candidate's Black Market supply the optional purchase buys (melee_finale black_market_units), 0 for the Magic-Eater (supervisor 2026-12-05 melee S3)."
+  },
+  "melee_finale.py:black_market_units": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the shortage of a melee_finale_table BLACK_MARKET_SUPPLIES ware on a Black Market page, else 0 (policy_shop _purchase_quantity reads it; supervisor 2026-12-05 melee S3)."
+  },
+  "melee_finale.py:measured": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: a melee table row's count in the pack and Home (or the pack), the *Destruction* row in uses: scrolls plus the carried staves' charges (supervisor 2026-12-05 melee S3)."
+  },
+  "policy_shop.py:ShopMixin._heroism_shortage": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the Heroism the Temple's purchases owe: the larger of the carry's shortage (owner 2026-11-11) and a melee-finale candidate's table shortage (angband_finale shortage; supervisor 2026-12-05 melee S3)."
+  },
+  "blind_teleport_staff.py:carried": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the carried Staffs of Teleportation a blind character can use (count read only)."
+  },
+  "melee_finale.py:required": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: a melee table row's count for a target, the Serpent's stat restores 5 instead of 20 when the chosen owned set sustains STR and DEX (supervisor 2026-12-05 melee S3, the stat drain)."
+  },
+  "angband_finale.py:carry_counts": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the supplies counts this character buys and takes out of the Home, {kind: count}; a melee character's are melee_finale carry_counts (supervisor 2026-12-05 melee S3)."
+  },
+  "melee_finale.py:carry_counts": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the next target's column carried down to 99F/100F, {kind: count}: the *Destruction* uses less the carried staves' charges in scrolls, the stat restores as mushrooms then Restore STR/DEX pairs (supervisor 2026-12-05 melee S3)."
   }
 }

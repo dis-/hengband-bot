@@ -32,7 +32,7 @@
       "halts": "town-fuse",
       "note": "finale preparation phase stalled (step limit / not entered)"
     },
-    "finale_hold:_stop: town:blocked:ammo:deposit-refused": {
+    "finale_hold:_stop: town:blocked:*:deposit-refused": {
       "kind": "mechanism",
       "halts": "town-fuse",
       "note": "a store / Home / pack operation failed on the screen"

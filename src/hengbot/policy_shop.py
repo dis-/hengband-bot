@@ -3312,7 +3312,7 @@ class ShopMixin(InStoreMixin):
         # Owner 2026-11-11 「恐怖耐性がないとき…持ち歩く数は仮に15服」: below every departure
         # supply, from the gold above the full departure resupply (owner 2026-10-08), at the
         # Temple's shelf (never the Black Market's).
-        add(rung("tail:heroism", "heroism", lambda: heroism_potion.carry_shortage(snapshot) > 0, lambda i: heroism_potion.is_heroism(i) and self._heroism_purchase_units(snapshot, i) > 0, current=lambda: heroism_potion.carried(snapshot), target=lambda: heroism_potion.carry_target(snapshot)))
+        add(rung("tail:heroism", "heroism", lambda: self._heroism_shortage(snapshot) > 0, lambda i: heroism_potion.is_heroism(i) and self._heroism_purchase_units(snapshot, i) > 0, current=lambda: heroism_potion.carried(snapshot), target=lambda: heroism_potion.carry_target(snapshot)))
         # Owner 2026-11-20 「テレポートの巻物を大量に持つ」 (40): below every departure supply,
         # from the gold above the full departure resupply, like the Heroism stock.
         add(rung("tail:angband-finale", angband_finale.CATEGORY, lambda: angband_finale.shortage(self, snapshot, angband_finale.TELEPORT) > 0, lambda i: i.is_teleport_scroll and self._angband_finale_purchase_units(snapshot, i) > 0, current=lambda: angband_finale.owned(self, snapshot, angband_finale.TELEPORT), target=lambda: angband_finale.CARRY[angband_finale.TELEPORT]))
@@ -4513,16 +4513,20 @@ class ShopMixin(InStoreMixin):
             allowance = optional_stock.purchase_allowance(self, snapshot, item)
             needed = item.count if allowance is None else min(item.count, allowance)
         elif heroism_potion.is_heroism(item):
-            needed = heroism_potion.carry_shortage(snapshot)
+            needed = self._heroism_shortage(snapshot)
         elif casting_stat_drain.reserve_purchase(
                 snapshot, snapshot.store.store_type if snapshot.store is not None else None, item):
             needed = casting_stat_drain.RESERVE - casting_stat_drain.carried_count(snapshot)
         elif angband_finale.black_market_wanted(self, snapshot, item):
             needed = (angband_finale.shortage(self, snapshot, (item.tval, item.sval))
-                      if (item.tval, item.sval) in angband_finale.BLACK_MARKET_KINDS else 1)
+                      if (item.tval, item.sval) in angband_finale.black_market_kinds(snapshot)
+                      else 1)
         else:
             needed = 1
-        needed = max(needed, quest_needed)
+        # A melee-finale candidate's Black Market supply (supervisor 2026-12-05, melee_finale
+        # ``black_market_units``): its shortage, under the optional reserve cap below.
+        needed = max(needed, quest_needed,
+                     angband_finale.black_market_units(self, snapshot, item))
         launcher = self._equipped_launcher(snapshot)
         if (item.is_ammo and launcher is not None and item.tval == launcher.ammo_tval
                 and not damage_ammo):
@@ -4555,7 +4559,7 @@ class ShopMixin(InStoreMixin):
         """The Temple errand for the Heroism stock (owner 2026-11-11): short of the carry, and
         the gold above the full departure resupply buys one at the remembered Temple price (the
         base cost before the shelf was seen)."""
-        if heroism_potion.carry_shortage(snapshot) <= 0:
+        if self._heroism_shortage(snapshot) <= 0:
             return False
         reserve = self._full_departure_resupply_reserve(snapshot)
         if reserve is None:
@@ -4615,6 +4619,15 @@ class ShopMixin(InStoreMixin):
             return None
         return STORE_ALCHEMIST
 
+    def _heroism_shortage(self, snapshot: Snapshot) -> int:
+        """The Potions of Heroism the Temple's purchases still owe: the carry's (owner 2026-11-11,
+        heroism_potion ``carry_shortage``), or a melee-finale candidate's owned count (pack and
+        Home) short of the table's (angband_finale ``shortage``, supervisor 2026-12-05 stage S3),
+        the larger.  The pack keeps the carry; the rest waits at Home, unsold (item_fate
+        ``supply_kept``)."""
+        return max(heroism_potion.carry_shortage(snapshot),
+                   angband_finale.shortage(self, snapshot, heroism_potion.POTION))
+
     def _heroism_purchase_units(self, snapshot: Snapshot, item: StoreItem) -> int:
         """Potions of Heroism this shelf sells toward the carry (owner 2026-11-11).
 
@@ -4626,7 +4639,7 @@ class ShopMixin(InStoreMixin):
         store = snapshot.store
         if store is not None and store.store_type == STORE_BLACK:
             return 0
-        shortage = heroism_potion.carry_shortage(snapshot)
+        shortage = self._heroism_shortage(snapshot)
         if shortage <= 0 or item.price <= 0:
             return 0
         reserve = self._full_departure_resupply_reserve(snapshot)

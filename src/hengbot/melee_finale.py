@@ -20,10 +20,14 @@ style is not played (finale_style ``ACTIVE_STYLES``) and the readiness is never 
   Home) falls short of the table's count without this stack.
 * ``gear_keep_reason`` (item_need ``keep_reason``): the pieces of the candidate set that give
   resist curse, resist shards or telepathy, else the first owned source of each.
-* ``shortage`` / ``owned_share`` (angband_finale's Black Market answers): the *Healing* the
-  visited Black Market's existing purchase path buys (policy_shop
-  ``_black_market_optional_purchase``, its departure reserve and gold rules unchanged), up to
-  the Serpent's count.
+* ``shortage`` / ``owned_share`` / ``black_market_units`` (stage S3, ``[melee-finale:prep]``):
+  every table row is owed up to its ``goal`` (the Serpent's column, ``PURCHASE_TARGET``) less the
+  owned stock (the *Destruction* row in uses: the scrolls and the carried staves' charges).  The
+  existing town paths buy it: the Alchemist's Teleportation rung and errand (angband_finale), the
+  Temple's Heroism errand and rung (policy_shop ``_heroism_shortage``), the visited Black
+  Market's optional purchase for ``BLACK_MARKET_SUPPLIES`` (its departure reserve unchanged) on
+  the existing 100,000-gold circuit (bm_tour).  All optional town work: no shortage holds the
+  departure.
 
 The Home: every keep is an owned stack staying where it is, bounded by the table (six kinds, at
 most their counts; three abilities' pieces).  home_cap's rule holds: what the fate keeps stays,
@@ -34,6 +38,7 @@ from __future__ import annotations
 
 from hengbot import finale_style
 from hengbot import melee_finale_table as table
+from hengbot.model import STORE_BLACK
 
 # Lv50 (the supervisor's 「Lv50 non-ME with the finale target alive」): the readiness, the keeps
 # and the purchase start there.
@@ -63,19 +68,95 @@ def next_target(snapshot) -> str:
 
 # -- the supplies ---------------------------------------------------------------------------
 
+def _staff_charges(snapshot) -> int:
+    """The charges of the carried Staffs of *Destruction* whose charges are known."""
+    from hengbot import destruction_means
+    return sum(destruction_means.stack_charges(item)
+               for item in destruction_means.known_staves(snapshot.inventory))
+
+
+def measured(policy, snapshot, name: str, kind, *, owned: bool = True) -> int:
+    """A row's count in the pack and the Home (``owned``) or in the pack alone; the *Destruction*
+    row in uses: the scrolls plus the carried staves' charges (supervisor 2026-12-05)."""
+    from hengbot import angband_finale  # import cycle
+    count = (angband_finale.owned(policy, snapshot, kind) if owned
+             else angband_finale.carried(snapshot, kind))
+    if name == "destruction_uses":
+        count += _staff_charges(snapshot)
+    elif name == "stat_restore":
+        # A Restore Strength + Restore Dexterity pair stands for one mushroom (supervisor 2026-12-05).
+        pairs = [angband_finale.owned(policy, snapshot, potion) if owned
+                 else angband_finale.carried(snapshot, potion)
+                 for potion in (table.RESTORE_STR, table.RESTORE_DEX)]
+        count += min(pairs)
+    return count
+
+
+def set_sustains(policy) -> tuple:
+    """The Serpent's sustains (STR, DEX) the chosen owned set holds (``owned_best``), else ()."""
+    best = _owned_best(policy)
+    if best is None:
+        return ()
+    from hengbot.equipment_optimizer import melee_finale_sustains
+    return melee_finale_sustains(best)
+
+
+def required(policy, name: str, counts: dict, target: str) -> int:
+    """A row's count for ``target``: the table's, the Serpent's stat restores 5 instead of 20 when
+    the chosen set sustains both STR and DEX (melee_finale_table ``SERPENT_STAT_RESTORE_SUSTAINED``)."""
+    if (name == "stat_restore" and target == table.SERPENT
+            and len(set_sustains(policy)) == len(table.SERPENT_SUSTAINS)):
+        return table.SERPENT_STAT_RESTORE_SUSTAINED
+    return counts[target]
+
+
 def supply_rows(policy, snapshot, target: str, *, owned: bool = True) -> dict:
     """The table's supplies for ``target``: ``{name: {measured, required, ready}}``, counted in
     the pack and the Home (``owned``) or in the pack alone."""
-    from hengbot import angband_finale  # import cycle
     rows = {}
     for name, kind, counts in table.SUPPLIES:
-        measured = (angband_finale.owned(policy, snapshot, kind) if owned
-                    else angband_finale.carried(snapshot, kind))
-        required = counts[target]
-        rows[name] = {"measured": measured, "required": required, "ready": measured >= required}
+        count = measured(policy, snapshot, name, kind, owned=owned)
+        need = required(policy, name, counts, target)
+        rows[name] = {"measured": count, "required": need, "ready": count >= need}
         if name == "star_healing":
             rows[name]["provisional"] = table.STAR_HEALING_PROVISIONAL
+        elif name == "destruction_uses":
+            rows[name]["provisional"] = table.DESTRUCTION_PROVISIONAL
+        elif name == "stat_restore":
+            rows[name]["provisional"] = table.STAT_RESTORE_PROVISIONAL
     return rows
+
+
+def carry_counts(policy, snapshot) -> dict:
+    """What goes down to 99F/100F in the pack (``CARRIED_DOWN``): the next target's column,
+    {kind: count}.  The *Destruction* row is its uses less the carried staves' charges in scrolls
+    (the staves stay carried); the stat restores are the mushrooms owned up to the count, then one
+    Restore Strength and one Restore Dexterity potion for each mushroom short (``measured``'s
+    pairs).  ``policy`` None: the table's counts without the sustains' lower count, and every
+    restore as mushrooms."""
+    target = next_target(snapshot)
+    counts = {}
+    for name, kind, column in table.SUPPLIES:
+        if name not in table.CARRIED_DOWN:
+            continue
+        need = column[target] if policy is None else required(policy, name, column, target)
+        if name == "destruction_uses":
+            need = max(0, need - _staff_charges(snapshot))
+        elif name == "stat_restore" and policy is not None:
+            from hengbot import angband_finale  # import cycle
+            mushrooms = min(need, angband_finale.owned(policy, snapshot, kind))
+            if need > mushrooms:
+                counts[table.RESTORE_STR] = counts[table.RESTORE_DEX] = need - mushrooms
+            need = mushrooms
+        if need:
+            counts[kind] = need
+    return counts
+
+
+def _row_of(kind):
+    """(name, counts) of the SUPPLIES row of ``kind``, else None."""
+    return next(((name, counts) for name, row_kind, counts in table.SUPPLIES if row_kind == kind),
+                None)
 
 
 def _count_of(kind) -> int | None:
@@ -95,22 +176,61 @@ def kept_supply(policy, snapshot, item) -> bool:
     return angband_finale.owned(policy, snapshot, kind) - item.count < count
 
 
-def shortage(policy, snapshot, kind) -> int:
-    """The *Healing* the candidate's purchases still owe: the Serpent's count less the owned."""
-    if kind != STAR_HEALING or not candidate(snapshot):
+def owed(policy, snapshot, kind) -> int:
+    """What a table row still lacks for the candidate: its ``goal`` less the owned count (pack
+    and Home; the *Destruction* row in uses).  0 for any other kind or character."""
+    row = _row_of(kind)
+    if row is None or not candidate(snapshot):
         return 0
+    name, counts = row
+    return max(0, required(policy, name, counts, table.PURCHASE_TARGET)
+               - measured(policy, snapshot, name, kind))
+
+
+def held(policy, snapshot, kind) -> bool:
+    """A row owed whose purchase waits (supervisor 2026-12-05, before landing S3): while the style
+    is not played (no preparation phase: angband_finale ``preparing``) nothing is bought ahead of
+    the descent.  The simulated town visit of n1-a life-546 (tests/test_melee_finale_town_visit_1205.py)
+    showed why: the Teleportation scrolls bought past the ordinary carry stayed in the pack even
+    beside a Home stack of their kind (the ordinary deposit keeps the kept supplies carried), and
+    the Home holds 240 of 240 stacks.  The row is reported (``held_purchases``), never a stop; the
+    ordinary carries (the Heroism's 15, the Teleportation's departure count) buy as before."""
     from hengbot import angband_finale  # import cycle
-    target = dict((name, counts) for name, _kind, counts in table.SUPPLIES)["star_healing"]
-    return max(0, target[table.SERPENT] - angband_finale.owned(policy, snapshot, kind))
+    return owed(policy, snapshot, kind) > 0 and not angband_finale.preparing(snapshot)
+
+
+def shortage(policy, snapshot, kind) -> int:
+    """What the candidate's purchases still owe a table row (``owed``), 0 while it is ``held``."""
+    if held(policy, snapshot, kind):
+        return 0
+    return owed(policy, snapshot, kind)
 
 
 def owned_share(policy, snapshot, kind) -> float | None:
-    """The share of the *Healing* count owned (below 1.0 while short), else None."""
-    if kind != STAR_HEALING or not candidate(snapshot):
+    """The share of a table row's ``goal`` owned (below 1.0 while short), else None."""
+    row = _row_of(kind)
+    if row is None or not candidate(snapshot):
         return None
-    from hengbot import angband_finale  # import cycle
-    target = dict((name, counts) for name, _kind, counts in table.SUPPLIES)["star_healing"]
-    return min(1.0, angband_finale.owned(policy, snapshot, kind) / target[table.SERPENT])
+    name, counts = row
+    return min(1.0, measured(policy, snapshot, name, kind)
+               / max(1, required(policy, name, counts, table.PURCHASE_TARGET)))
+
+
+def black_market_kind(kind) -> bool:
+    """A row the Black Market sells and no town store does (``BLACK_MARKET_SUPPLIES``)."""
+    row = _row_of(kind)
+    return row is not None and row[0] in table.BLACK_MARKET_SUPPLIES
+
+
+def black_market_units(policy, snapshot, item) -> int:
+    """The units of a Black Market ware of ``BLACK_MARKET_SUPPLIES`` the candidate still owes
+    (``shortage``), else 0: the optional purchase's quantity (bounded by its reserve cap)."""
+    store = getattr(snapshot, "store", None)
+    kind = (item.tval, item.sval)
+    if (store is None or store.store_type != STORE_BLACK or not getattr(item, "aware", True)
+            or not black_market_kind(kind)):
+        return 0
+    return shortage(policy, snapshot, kind)
 
 
 # -- the equipment --------------------------------------------------------------------------
@@ -157,7 +277,9 @@ def owned_set(policy) -> dict | None:
         return None
     current = getattr(getattr(policy, angband_finale.MEMORY, None), "owned_current", None)
     chosen, everyday = _set_figures(best), _set_figures(current)
-    report = {"missing": list(melee_finale_missing(best)), "set": chosen, "everyday": everyday}
+    from hengbot.equipment_optimizer import melee_finale_sustains
+    report = {"missing": list(melee_finale_missing(best)), "set": chosen, "everyday": everyday,
+              "sustains": list(melee_finale_sustains(best))}
     if everyday is not None:
         report["cost"] = {
             "melee_per_10gt": round(chosen["melee_per_10gt"] - everyday["melee_per_10gt"], 1),
@@ -198,9 +320,38 @@ def gear_keep_reason(policy, snapshot, item) -> str | None:
 
 # -- the readiness --------------------------------------------------------------------------
 
+def _gear_missing(policy, snapshot) -> list:
+    """The equipment gates the owned gear misses: the chosen owned set's (``owned_set``), else
+    the worn board's (no set chosen yet)."""
+    chosen = owned_set(policy)
+    return board_missing(policy, snapshot) if chosen is None else list(chosen["missing"])
+
+
+def ready_for(policy, snapshot, target: str) -> tuple[bool, list]:
+    """The one answer the descent asks (stage S3): is the character ready to fight ``target``
+    (``OBERON`` or ``SERPENT``), and the reasons it is not.
+
+    * ``order:oberon-first``: the Serpent while Oberon is alive (its column is fought only after);
+    * ``supply:<row>:<measured>/<required>``: a table row short in the pack and the Home;
+    * ``gear:<gate>``: a gate the owned gear's chosen set (else the worn board) misses -- the set
+      is worn for the descent by the preparation phase's swap, not before;
+    * ``BATTLE_LOOP_REASON`` while the battle loop (stage S4) is not written, so never ready
+      before it: with the supplies and the gear met it is the only reason left."""
+    reasons = []
+    if target == table.SERPENT and not _done(snapshot, OBERON_QUEST):
+        reasons.append("order:oberon-first")
+    for name, row in supply_rows(policy, snapshot, target).items():
+        if not row["ready"]:
+            reasons.append(f"supply:{name}:{row['measured']}/{row['required']}")
+    reasons.extend(f"gear:{gate}" for gate in _gear_missing(policy, snapshot))
+    if not table.BATTLE_LOOP_IMPLEMENTED:
+        reasons.append(table.BATTLE_LOOP_REASON)
+    return not reasons, reasons
+
+
 def readiness(policy, snapshot) -> dict:
     """The table's rows on this board (record and report only: never ready while the battle
-    loop is not written)."""
+    loop is not written), with each target's column (``targets``: ``ready_for``)."""
     target = next_target(snapshot)
     owned_rows = supply_rows(policy, snapshot, target)
     worn = board_missing(policy, snapshot)
@@ -218,13 +369,17 @@ def readiness(policy, snapshot) -> dict:
                             "set": chosen},
         "equipment_worn": {"missing": list(worn), "ready": not worn},
         "battle_loop": battle,
+        "targets": {name: dict(zip(("ready", "reasons"), ready_for(policy, snapshot, name)))
+                    for name in table.TARGETS},
+        "held_purchases": [name for name, kind, _counts in table.SUPPLIES
+                           if held(policy, snapshot, kind)],
     }
     report["ready"] = ready(report)
     return report
 
 
 def ready(report: dict) -> bool:
-    """Every row met, the battle loop's among them (so never, before stage S4)."""
-    return bool(report.get("battle_loop", {}).get("ready")
-                and all(row["ready"] for row in report["owned"].values())
-                and report["equipment_owned"]["ready"] and report["equipment_worn"]["ready"])
+    """The next target's column is ready (``ready_for``), the battle loop's row among it (so
+    never, before stage S4)."""
+    column = report.get("targets", {}).get(report.get("target"), {})
+    return bool(report.get("battle_loop", {}).get("ready") and column.get("ready"))

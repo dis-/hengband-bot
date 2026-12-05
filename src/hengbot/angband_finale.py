@@ -182,7 +182,12 @@ def recharging_wanted(snapshot) -> bool:
     return finale_prep.food_wanted(snapshot)
 
 
-def carry_counts(snapshot) -> dict:
+def _melee(snapshot) -> bool:
+    """The melee finale's plan (finale_style ``MELEE``, stage S3): its table, carry and gates."""
+    return finale_style.finale_style(snapshot) == finale_style.MELEE
+
+
+def carry_counts(snapshot, policy=None) -> dict:
     """The supplies this character buys and takes out of the Home, {kind: count}: ``CARRY`` and,
     for a race that eats device charges, the ``RECHARGING_CARRY`` Scrolls of Recharging (owner
     2026-11-26).  The Restore Mana's computed count is the callers' own.
@@ -191,7 +196,14 @@ def carry_counts(snapshot) -> dict:
     出発しない（他の町も回る）」): bought at the Alchemist (policy_shop
     ``tail:angband-finale-recharging``), at the other towns' Alchemists when this one's shelf is
     short (finale_teleport_tour, ``RECHARGING_CATEGORY``), kept once found in the dungeon
-    (``carry_target``)."""
+    (``carry_target``).
+
+    A melee character's are the melee table's next column (melee_finale ``carry_counts``,
+    supervisor 2026-12-05 stage S3: ``policy`` lowers the Serpent's stat restores and splits them
+    between the mushrooms and the potion pairs)."""
+    if _melee(snapshot):
+        from hengbot import melee_finale  # import cycle
+        return melee_finale.carry_counts(policy, snapshot)
     if recharging_wanted(snapshot):
         return {**CARRY, RECHARGING: RECHARGING_CARRY}
     return dict(CARRY)
@@ -307,7 +319,11 @@ def _missing(policy, snapshot, abilities, *, speed_met: bool, means_held: bool) 
 
 
 def board_missing(policy, snapshot) -> list:
-    """The equipment conditions the board itself does not meet (the gear worn)."""
+    """The equipment conditions the board itself does not meet (the gear worn); a melee
+    character's are the melee table's gates (melee_finale ``board_missing``)."""
+    if _melee(snapshot):
+        from hengbot import melee_finale  # import cycle
+        return melee_finale.board_missing(policy, snapshot)
     worn = policy._missing_required_abilities(snapshot, FINALE_DEPTHS[0])
     from hengbot.policy_constants import DESTRUCTION_GATE_LABEL, SPEED_GATE_LABEL
     return _missing(policy, snapshot, _board_abilities(snapshot) - set(worn),
@@ -368,7 +384,11 @@ def keep_owned_best(policy, snapshot, preparation) -> None:
 
 def readiness(policy, snapshot) -> dict:
     """The owner's conditions on this board: ``owned`` and ``carried`` supply rows, the
-    equipment owned (``owned_missing``, else the board's) and worn (``board_missing``)."""
+    equipment owned (``owned_missing``, else the board's) and worn (``board_missing``); a melee
+    character's are the melee table's (melee_finale ``readiness``: the next target's column)."""
+    if _melee(snapshot):
+        from hengbot import melee_finale  # import cycle
+        return melee_finale.readiness(policy, snapshot)
     worn = board_missing(policy, snapshot)
     chosen = owned_missing(policy, snapshot)
     owned_gear = worn if chosen is None else chosen
@@ -524,6 +544,9 @@ def carry_target(policy, snapshot, item) -> int | None:
         return RECHARGING_CARRY if recharging_wanted(snapshot) else None
     if not carrying(policy):
         return None
+    if _melee(snapshot):
+        # The melee table's next column (melee_finale ``carry_counts``, stage S3).
+        return carry_counts(snapshot, policy).get(kind)
     if kind == RESTORE_MANA:
         return restore_mana_carry(policy, snapshot)
     from hengbot import finale_prep  # import cycle
@@ -542,7 +565,7 @@ def shortage(policy, snapshot, kind) -> int:
     the character prepares; for a melee-finale candidate the *Healing* short of the Serpent's
     count (melee_finale ``shortage``, supervisor 2026-12-05), which the Black Market's existing
     purchase buys (``black_market_wanted``)."""
-    if not preparing(snapshot):
+    if not preparing(snapshot) or _melee(snapshot):
         from hengbot import melee_finale  # import cycle
         return melee_finale.shortage(policy, snapshot, kind)
     target = (restore_mana_carry(policy, snapshot) if kind == RESTORE_MANA
@@ -556,12 +579,15 @@ def owned_share(policy, snapshot, kind) -> float:
     count is met.  The Black Market's pick ranks the shortest supply first (supervisor 2026-12-03,
     healing_reserve: n1-c life-228 owned 1 of the 30 Healing and 68 of the 84 Restore Mana, and
     the pick ranked by the pack's count, which is 0 for the Restore Mana kept at Home)."""
+    if not preparing(snapshot) or _melee(snapshot):
+        # A melee-finale candidate's Black Market rows (melee_finale_table
+        # BLACK_MARKET_SUPPLIES, supervisor 2026-12-05 stage S3).
+        from hengbot import melee_finale  # import cycle
+        share = (melee_finale.owned_share(policy, snapshot, kind)
+                 if melee_finale.black_market_kind(kind) else None)
+        return 1.0 if share is None else share
     if kind not in BLACK_MARKET_KINDS:
         return 1.0
-    if not preparing(snapshot):
-        from hengbot import melee_finale  # import cycle
-        share = melee_finale.owned_share(policy, snapshot, kind)
-        return 1.0 if share is None else share
     target = (restore_mana_carry(policy, snapshot) if kind == RESTORE_MANA
               else carry_counts(snapshot).get(kind))
     if not target:
@@ -597,7 +623,7 @@ def missing(policy, snapshot, item) -> int | None:
     potions answer through ``potion_target``), else None."""
     if _kind(item) != TELEPORT or not preparing(snapshot) or not carrying(policy):
         return None
-    return max(0, CARRY[TELEPORT] - carried(snapshot, TELEPORT))
+    return max(0, carry_counts(snapshot, policy).get(TELEPORT, 0) - carried(snapshot, TELEPORT))
 
 
 def stone_to_mud_wanted(policy, snapshot, row) -> bool:
@@ -620,8 +646,31 @@ def black_market_wanted(policy, snapshot, item) -> bool:
     if reset_recall.is_reset_recall(item):
         return reset_recall.wanted(policy, snapshot) and reset_recall.carried(snapshot) is None
     kind = _kind(item)
-    return (kind in BLACK_MARKET_KINDS and getattr(item, "aware", True)
+    return (kind in black_market_kinds(snapshot) and getattr(item, "aware", True)
             and shortage(policy, snapshot, kind) > 0)
+
+
+def black_market_kinds(snapshot) -> frozenset:
+    """The finale supplies the Black Market buys for this character: ``BLACK_MARKET_KINDS``, or
+    for a melee-finale candidate the table's ``BLACK_MARKET_SUPPLIES`` (supervisor 2026-12-05,
+    stage S3: *Healing*, Life, Healing, Speed, Restore Mana, the *Destruction* scrolls)."""
+    if preparing(snapshot) and not _melee(snapshot):
+        return frozenset(BLACK_MARKET_KINDS)
+    from hengbot import melee_finale, melee_finale_table  # import cycle
+    if not melee_finale.candidate(snapshot):
+        return frozenset(BLACK_MARKET_KINDS)
+    return frozenset(kind for name, kind, _counts in melee_finale_table.SUPPLIES
+                     if name in melee_finale_table.BLACK_MARKET_SUPPLIES)
+
+
+def black_market_units(policy, snapshot, item) -> int:
+    """The units of a melee-finale candidate's Black Market supply the visited market's optional
+    purchase buys (melee_finale ``black_market_units``: the shortage), else 0 (the Magic-Eater's
+    quantities are unchanged)."""
+    if preparing(snapshot) and not _melee(snapshot):
+        return 0
+    from hengbot import melee_finale  # import cycle
+    return melee_finale.black_market_units(policy, snapshot, item)
 
 
 # -- the weight ---------------------------------------------------------------------
@@ -678,6 +727,15 @@ def town_recall_key(policy, snapshot, key) -> str | None:
             or angband_depth(snapshot) < PREPARE_DEPTH):
         return None
     return small_floor_key(policy, snapshot)
+
+
+def phase_targets(policy, snapshot) -> dict:
+    """The counts the preparation phase's supplies step takes out of the Home (finale_prep
+    ``_short_stack``): ``carry_counts`` and the Restore Mana's computed carry; a melee
+    character's are its table's column alone (melee_finale ``carry_counts``)."""
+    if _melee(snapshot):
+        return carry_counts(snapshot, policy)
+    return {**carry_counts(snapshot), RESTORE_MANA: restore_mana_carry(policy, snapshot) or 0}
 
 
 def describe(policy) -> dict | None:

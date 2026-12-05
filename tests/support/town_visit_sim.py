@@ -1,0 +1,301 @@
+"""A town visit driven to its departure through the public ``choose_key`` (melee S3, 2026-12-05).
+
+The recorded town tests replay their journal rows: after the first decision that differs from the
+recording the boards no longer follow the decisions.  ``TownVisit`` answers every decided key
+itself instead (DECLARED CONSTRUCTED, store.cpp's observable effects only): a travel enters its
+store, ``Escape`` leaves it, a Home deposit or take moves the stack (pages of the Home's
+``page_size``), a purchase moves the units and the gold, a sale removes the units (no gold: the
+sale price is not modelled), an inscription writes the pack item's inscription, ``~9`` answers the
+Home list of the current shelf, a read of the Scroll of Word of Recall starts the recall.  Stacks
+of a potion, scroll or food kind merge (object_similar for an aware, unenchanted kind); the pack
+holds 23 stacks and the Home ``capacity``: an acquisition past them is refused and recorded.
+
+Each key is acknowledged as the recorded replays acknowledge it (``confirm_key_posted`` and the
+staged prompt chain), the live CLI's rewrites applied (replay_town_arrival.cli_driver).  The town
+has no monster (DECLARED); the speed and the turn advance are constructed (10 game turns a key).
+"""
+import contextlib
+import copy
+import io
+import json
+import re
+
+from hengbot.model import parse_snapshot
+from hengbot.policy import staged_prompt_chain_matches
+from hengbot.policy_constants import PACK_CAPACITY, STORE_HOME, TOWN_TRAVEL_STORE_SYMBOLS
+
+LETTERS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+DIRECTIONS = {"1": (1, -1), "2": (1, 0), "3": (1, 1), "4": (0, -1),
+              "6": (0, 1), "7": (-1, -1), "8": (-1, 0), "9": (-1, 1)}
+MERGING_TVALS = frozenset({70, 75, 80})  # scrolls, potions, food
+WORD_OF_RECALL = (70, 11)
+
+
+class UnknownKey(AssertionError):
+    pass
+
+
+def post(policy, key):
+    if key:
+        policy.confirm_key_posted(key)
+        chain = policy.peek_staged_prompt_chain()
+        if chain is not None and staged_prompt_chain_matches(chain, key):
+            policy.commit_staged_prompt_chain({"outcome": "released", "posted": key})
+
+
+def _kind(item):
+    return item["tval"], item["sval"]
+
+
+def _merges(left, right):
+    return (left["tval"] in MERGING_TVALS and _kind(left) == _kind(right)
+            and left.get("aware") and right.get("aware"))
+
+
+class TownVisit:
+    def __init__(self, policy, raw, *, pages, shelf, home_answer, driver, scratch):
+        self.policy, self.raw, self.driver = policy, copy.deepcopy(raw), driver
+        self.ledger = scratch / "knowledge.jsonl"
+        self.pages = {int(store): copy.deepcopy(page) for store, page in pages.items()}
+        self.shelf = [{key: value for key, value in item.items() if key not in ("slot", "letter")}
+                      for item in shelf]
+        self.home_answer = copy.deepcopy(home_answer)
+        self.cells = {(cell["y"], cell["x"]): cell["s"]
+                      for cell in self.raw["grid_map"]["cells"] if "s" in cell}
+        self.entrance = {}
+        for cell, store in sorted(self.cells.items()):
+            self.entrance.setdefault(store, cell)
+        self.capacity = 240
+        self.page_size = 52
+        self.events, self.refusals, self.rows = [], [], []
+        self._quiet(self.raw)
+
+    # ------------------------------------------------------------ the loop
+    @staticmethod
+    def _quiet(raw):
+        raw["visible_monsters"] = []
+        raw["detected_monsters"] = []
+        raw["messages"] = []
+
+    def decide(self):
+        policy = self.policy
+        policy._periodic_dump_requested = policy._periodic_save_requested = False
+        board = policy.with_known_skill_exp(
+            parse_snapshot(copy.deepcopy(self.raw), policy._monrace_knowledge))
+        policy.observe_store_screen(board.store is not None)
+        self.driver.visit_before = copy.copy(policy._store_visit)
+        with contextlib.redirect_stdout(io.StringIO()):
+            key = self.driver(policy, board, policy.choose_key(board))
+        self.rows.append((key, policy.last_reason))
+        return board, key
+
+    def run(self, limit):
+        """Decide and answer until the recall is read (True) or ``limit`` decisions (False)."""
+        for _ in range(limit):
+            _board, key = self.decide()
+            if self.raw["player"]["recalling"]:
+                return True
+            if not key:
+                continue
+            following = self.reply(key)
+            post(self.policy, key)
+            self.raw = following
+            if key.startswith("~9"):
+                self.consume_home_answer()
+        return False
+
+    # ------------------------------------------------------------ answers
+    def home_page(self, number=0):
+        items = copy.deepcopy(self.shelf[number * self.page_size:(number + 1) * self.page_size])
+        for index, item in enumerate(items):
+            item["letter"] = LETTERS[index]
+        return dict(store_type=STORE_HOME, page_size=self.page_size, capacity=self.capacity,
+                    page_top=number * self.page_size, stock_num=len(self.shelf), items=items)
+
+    def page(self, store, number=0):
+        if store == STORE_HOME:
+            return self.home_page(number)
+        page = copy.deepcopy(self.pages.get(store) or dict(
+            store_type=store, page_size=self.page_size, page_top=0, stock_num=0, items=[],
+            max_cost=30000, owner_name="", owner_race="", store_name=""))
+        # DECLARED: a store shows its recorded first page only (the Black Market's 197 wares
+        # were recorded on page 0 alone).
+        page["stock_num"] = len(page["items"])
+        return page
+
+    def consume_home_answer(self):
+        from hengbot.cli import _consume_response_sequence
+        answer = copy.deepcopy(self.home_answer)
+        answer["turn"] = self.raw["turn"]
+        answer["knowledge"]["items"] = [dict(item, slot=LETTERS[index % 52])
+                                        for index, item in enumerate(self.shelf)]
+        _consume_response_sequence([json.dumps(answer, ensure_ascii=False) + "\n"], self.policy,
+                                   lambda _key: True, self.policy._monrace_knowledge,
+                                   parse_snapshots=False, knowledge_ledger_path=self.ledger)
+
+    def relabel(self, raw):
+        for index, item in enumerate(raw["inventory"]):
+            item["slot"] = LETTERS[index]
+
+    def _into_pack(self, raw, item, count, source):
+        moved = {key: value for key, value in item.items() if key not in ("letter", "price", "slot")}
+        moved["count"] = count
+        stack = next((it for it in raw["inventory"] if _merges(it, moved)), None)
+        if stack is not None:
+            stack["count"] += count
+        elif len(raw["inventory"]) >= PACK_CAPACITY:
+            self.refusals.append(("pack-full", source, item["name"]))
+            return False
+        else:
+            raw["inventory"].append(moved)
+        self.relabel(raw)
+        return True
+
+    def _into_home(self, item, count):
+        moved = {key: value for key, value in item.items() if key not in ("letter", "price", "slot")}
+        moved["count"] = count
+        stack = next((it for it in self.shelf if _merges(it, moved)), None)
+        if stack is not None:
+            stack["count"] += count
+        elif len(self.shelf) >= self.capacity:
+            self.refusals.append(("home-full", "deposit", item["name"]))
+            return False
+        else:
+            self.shelf.append(moved)
+        return True
+
+    def _pack_item(self, raw, selector):
+        if selector.isdigit():
+            return next(it for it in raw["inventory"] if f"@{selector}" in it.get("inscription", "")
+                        or re.search(rf"@\w*{selector}", it.get("inscription", "")))
+        return next(it for it in raw["inventory"] if it["slot"] == selector)
+
+    def _take_out(self, raw, item, count):
+        item["count"] -= count
+        raw["inventory"] = [it for it in raw["inventory"] if it["count"] > 0]
+        self.relabel(raw)
+
+    def store_ops(self, raw, store, body):
+        """The in-store commands of ``body`` (one key may hold several)."""
+        page_number = 0
+        rest = body
+        while rest:
+            if rest[0] == " ":
+                page_number += 1
+                rest = rest[1:]
+                continue
+            if rest[0] in "\x1b\r":
+                rest = rest[1:]
+                continue
+            match = re.match(r"([dps])([a-zA-Z0-9])(?:(\d+)\r)?(\r?y?)", rest)
+            inscribe = re.match(r"\{([a-zA-Z])([^\r]*)\r", rest)
+            if inscribe:
+                item = self._pack_item(raw, inscribe.group(1))
+                item["inscription"] = inscribe.group(2)
+                rest = rest[inscribe.end():]
+                continue
+            if not match:
+                raise UnknownKey((body, rest, self.policy.last_reason))
+            command, selector, quantity, _confirm = match.groups()
+            rest = rest[match.end():]
+            if store == STORE_HOME and command == "d":
+                item = self._pack_item(raw, selector)
+                count = int(quantity or item["count"])
+                if self._into_home(item, count):
+                    self._take_out(raw, item, count)
+                    self.events.append(("deposit", item["name"], count))
+            elif store == STORE_HOME and command == "p":
+                index = page_number * self.page_size + LETTERS.index(selector)
+                ware = self.shelf[index]
+                count = int(quantity or 1)
+                if self._into_pack(raw, ware, count, "home-take"):
+                    ware["count"] -= count
+                    self.shelf = [it for it in self.shelf if it["count"] > 0]
+                    self.events.append(("withdraw", ware["name"], count))
+            elif command == "p":
+                shelf = self.pages[store]["items"]
+                ware = next(it for it in shelf if it["letter"] == selector)
+                count = int(quantity or 1)
+                if self._into_pack(raw, ware, count, f"buy:{store}"):
+                    raw["player"]["gold"] -= ware["price"] * count
+                    ware["count"] -= count
+                    self.pages[store]["items"] = [it for it in shelf if it["count"] > 0]
+                    for index, item in enumerate(self.pages[store]["items"]):
+                        item["letter"] = LETTERS[index]
+                    self.events.append(("buy", store, ware["name"], count))
+            else:  # a sale (d or s outside the Home)
+                item = self._pack_item(raw, selector)
+                count = int(quantity or 1)
+                self._take_out(raw, item, count)
+                self.events.append(("sell", store, item["name"], count))
+        return page_number
+
+    def reply(self, key):
+        raw = self.raw
+        following = copy.deepcopy(raw)
+        following["turn"] += 10
+        self._quiet(following)
+        here = (raw["player"]["y"], raw["player"]["x"])
+        store = raw.get("store")
+        body = key
+        travel = re.match(r"\x1b?`n(.)\.", key)
+        if travel and travel.group(1) in TOWN_TRAVEL_STORE_SYMBOLS:
+            target = TOWN_TRAVEL_STORE_SYMBOLS.index(travel.group(1))
+            following["player"]["y"], following["player"]["x"] = self.entrance[target]
+            following["store"] = self.page(target)
+            return following
+        walk = re.fullmatch(r"\x1b?`n([1-46-9]+)\.", key)
+        if walk:
+            # A travel along its path of steps: the walk ends on its last grid.
+            y, x = here
+            for step in walk.group(1):
+                dy, dx = DIRECTIONS[step]
+                y, x = y + dy, x + dx
+            following["player"]["y"], following["player"]["x"] = y, x
+            if (y, x) in self.cells:
+                following["store"] = self.page(self.cells[(y, x)])
+            return following
+        if key.startswith("~"):
+            # The knowledge menus (~9 the Home list, ~f the skills): no game time, no move.
+            following["turn"] = raw["turn"]
+            return following
+        if store is not None:
+            if key == "\x1b":
+                following["store"] = None
+                return following
+            store_type = store["store_type"]
+            self.store_ops(following, store_type, body)
+            following["store"] = None if key.endswith("\x1b") else self.page(store_type)
+            return following
+        if key.startswith("5") and here in self.cells:
+            store_type = self.cells[here]
+            if len(key) == 1:
+                following["store"] = self.page(store_type)
+                return following
+            self.store_ops(following, store_type, key[1:])
+            following["store"] = None if key.endswith("\x1b") else self.page(store_type)
+            return following
+        if key in DIRECTIONS:
+            dy, dx = DIRECTIONS[key]
+            cell = (here[0] + dy, here[1] + dx)
+            following["player"]["y"], following["player"]["x"] = cell
+            if cell in self.cells:
+                following["store"] = self.page(self.cells[cell])
+            return following
+        if key in ("5", "\x1b"):
+            return following
+        read = re.match(r"r([a-z])", key)
+        if read:
+            scroll = next(it for it in following["inventory"] if it["slot"] == read.group(1))
+            self._take_out(following, scroll, 1)
+            if _kind(scroll) == WORD_OF_RECALL:
+                following["player"]["recalling"] = True
+            self.events.append(("read", scroll["name"]))
+            return following
+        use = re.match(r"([qE])([a-z])$", key)
+        if use:
+            item = next(it for it in following["inventory"] if it["slot"] == use.group(2))
+            self._take_out(following, item, 1)
+            self.events.append(("use", item["name"]))
+            return following
+        raise UnknownKey((key, self.policy.last_reason, self.rows[-8:]))

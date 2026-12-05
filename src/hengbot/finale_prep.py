@@ -32,6 +32,19 @@ keys come from ``town_key`` (the objectives ladder, before the ordinary town wor
               ``deposit`` routes the visit there while this step runs: ``ammo_routed``).  Done when
               the pack holds no ammunition; a deposit the Home refused stops the phase as
               ``ammo:deposit-refused``.
+``tidy``      the melee finale's (supervisor 2026-12-05, before landing S3): the supplies step
+              takes new kinds into the pack one stack at a time, each beside the town's pack
+              reserve (town_pack_budget ``home_take_fits``).  With too few free slots for them
+              (``room_short``) the pack stacks the descent does not carry (``releases``: not a
+              kind of the target's column, no spellbook, no magic device, none a departure row
+              needs) go to the Home through the ordinary deposit (the need ``deposit``:
+              ``tidy_routed``; policy_home ``_find_home_deposit`` takes ``tidy_releases``), only
+              as many as the Home can hold (merging into a Home stack, else into its free stacks
+              under the game's 240).  Done when the room is there; ``tidy:deposit-refused``
+              when the Home refused one.  When the Home cannot hold enough of them (n1-a
+              life-546: 240 of 240 stacks) the check step ends the phase instead
+              (``check:tidy-home-full:<short>``): the phase ends by name and the 95F
+              exploration goes on.
 ``supplies``  takes the finale's counts out of the Home, one stack at a time (a Home errand of the
               phase's own purpose, routed by the need ``CATEGORY``; a census another Home take or
               deposit dropped is read again first, and a stack whose slot that take left
@@ -60,12 +73,13 @@ enter again.  The departure's read of the recall while a step before ``recall`` 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from hengbot import ability_sources
+from hengbot import ability_sources, finale_style
 
 IDLE = "idle"
 HOME = "home"
 CHECK = "check"
 AMMO = "ammo"
+TIDY = "tidy"
 SUPPLIES = "supplies"
 FOOD = "food"
 LOADOUT = "loadout"
@@ -73,11 +87,11 @@ SWAP = "swap"
 RECALL = "recall"
 DONE = "done"
 STOPPED = "stopped"
-STEPS = (HOME, CHECK, AMMO, SUPPLIES, FOOD, LOADOUT, SWAP, RECALL)
+STEPS = (HOME, CHECK, AMMO, TIDY, SUPPLIES, FOOD, LOADOUT, SWAP, RECALL)
 
 # Decisions a step may take before it stops the phase (a step that makes no progress for this
 # long will not finish this visit).
-STEP_LIMIT = {HOME: 60, CHECK: 80, AMMO: 300, SUPPLIES: 400, FOOD: 200, LOADOUT: 80, SWAP: 600,
+STEP_LIMIT = {HOME: 60, CHECK: 80, AMMO: 300, TIDY: 200, SUPPLIES: 400, FOOD: 200, LOADOUT: 80, SWAP: 600,
               RECALL: 300}
 
 # Owner 2026-11-21 (verbatim, LOCKED) 「99F 100Fでは謎の魔法棒を銘を分けて3本持って食料とする」: a MANA
@@ -199,6 +213,102 @@ def ammo_routed(policy, snapshot) -> bool:
                 and carried_ammo(snapshot) and not ammo_refused(policy, snapshot))
 
 
+# -- the tidy step (the melee finale) ---------------------------------------------------------
+
+def _new_kinds(policy, snapshot) -> int:
+    """The supplies step's kinds the pack holds none of: each takes a new stack."""
+    from hengbot import angband_finale
+    return sum(1 for kind, target in angband_finale.phase_targets(policy, snapshot).items()
+               if target > 0 and angband_finale.carried(snapshot, kind) <= 0)
+
+
+def room_short(policy, snapshot) -> int:
+    """The pack slots the supplies step lacks: one per new kind beside the town's pack reserve
+    (town_pack_budget ``MIN_TERMINAL_FREE_PACK_SLOTS``, the reserve ``home_take_fits`` keeps)."""
+    from hengbot.policy_constants import MIN_TERMINAL_FREE_PACK_SLOTS
+    from hengbot.town_pack_budget import free_slots
+    return max(0, _new_kinds(policy, snapshot) + MIN_TERMINAL_FREE_PACK_SLOTS
+               - free_slots(snapshot))
+
+
+def _home_merges(policy, item) -> bool:
+    from hengbot.pack_carry import _merges
+    return any(_merges(stack, item) for stack in policy._home_knowledge_items or ())
+
+
+def _release_candidates(policy, snapshot) -> list:
+    """The pack stacks the descent does not carry: no kind of the target's column, no spellbook,
+    no magic device (the Rods of Recall and Teleport Other are the descent's escapes; the
+    *Destruction* staves its uses), no equipment-transaction piece, and none a departure row needs
+    (policy_home ``_carried_disposal_preserves_departure``); the ones merging into a Home stack
+    first."""
+    from hengbot import angband_finale, destruction_means
+    from hengbot.model import TVAL_CRUSADE_BOOK, TVAL_LIFE_BOOK, TVAL_ROD, TVAL_STAFF, TVAL_WAND
+    kinds = set(angband_finale.phase_targets(policy, snapshot))
+    found = [item for item in snapshot.inventory
+             if (item.tval, item.sval) not in kinds and not destruction_means.is_item(item)
+             and not TVAL_LIFE_BOOK <= item.tval <= TVAL_CRUSADE_BOOK
+             and item.tval not in (TVAL_STAFF, TVAL_WAND, TVAL_ROD)
+             and not policy._equipment_transaction_owns_item(item)
+             and policy._carried_disposal_preserves_departure(snapshot, item, item.count)]
+    return sorted(found, key=lambda item: not _home_merges(policy, item))
+
+
+def releases(policy, snapshot) -> list:
+    """The stacks the tidy deposits: as many of ``_release_candidates`` as ``room_short`` asks
+    and the Home holds (a merging one takes no Home stack; the others its free stacks)."""
+    from hengbot.home_cap import HOME_CAPACITY
+    short = room_short(policy, snapshot)
+    free = HOME_CAPACITY - len(policy._home_knowledge_items or ())
+    chosen = []
+    for item in _release_candidates(policy, snapshot):
+        if len(chosen) >= short:
+            break
+        if not _home_merges(policy, item):
+            if free <= 0:
+                continue
+            free -= 1
+        chosen.append(item)
+    return chosen
+
+
+def tidy_releases(policy, snapshot, item) -> bool:
+    """``item`` is one of the tidy step's deposits (policy_home ``_find_home_deposit``)."""
+    held = getattr(policy, STATE, None)
+    if held is None or held.step != TIDY or snapshot is None or not snapshot.in_town:
+        return False
+    signature = policy._item_signature(item)
+    return any(policy._item_signature(stack) == signature for stack in releases(policy, snapshot))
+
+
+def tidy_refused(policy, snapshot) -> bool:
+    rejected = policy._home_rejected_deposits
+    return bool(policy._home_deposit_abandoned or any(
+        policy._item_signature(item) in rejected for item in releases(policy, snapshot)))
+
+
+def tidy_routed(policy, snapshot) -> bool:
+    """The tidy step's deposit is owed: the town need ``deposit`` routes the visit to the Home."""
+    held = getattr(policy, STATE, None)
+    return bool(held is not None and held.step == TIDY and snapshot.in_town
+                and releases(policy, snapshot) and not tidy_refused(policy, snapshot))
+
+
+def tidy_done(policy, snapshot, held) -> None:
+    """The room made: the supplies step.  A refused deposit ends the phase by name; otherwise the
+    deposits go on (the check step found the Home able to hold enough of them; ``STEP_LIMIT``
+    bounds the step)."""
+    if room_short(policy, snapshot) <= 0:
+        _go(policy, held, SUPPLIES)
+    elif tidy_refused(policy, snapshot):
+        _deposit_refused(policy, held)
+
+
+def _deposit_refused(policy, held) -> None:
+    """A deposit step's Home refused one of its stacks: ``ammo:`` / ``tidy:deposit-refused``."""
+    _stop(policy, held, f"{held.step}:deposit-refused")
+
+
 def dedicated_order(policy) -> bool:
     """The worn loadout's search is in the finale's rank: from the phase's loadout step on, and on
     the expedition."""
@@ -305,6 +415,10 @@ def set_missing(policy, snapshot, loadout, metrics) -> list:
     (the absorbed power unless the set wears a NO_MAGIC, else a staff the board makes reliable)."""
     from hengbot import angband_finale, destruction_means, destruction_use
     from hengbot.equipment_optimizer import ABILITY_FLAG, EvaluatedLoadout, finale_missing
+    if finale_style.finale_style(snapshot) == finale_style.MELEE:
+        # The melee finale's gates (melee_finale_table, supervisor 2026-12-05 stage S3).
+        from hengbot.equipment_optimizer import melee_finale_missing
+        return sorted(melee_finale_missing(EvaluatedLoadout(loadout, metrics)))
     from hengbot.me_power_success import TR_NO_MAGIC
     from hengbot.speed_valuation import loadout_speed, meets_speed_gate
     flags = loadout.flags
@@ -376,8 +490,17 @@ def check_done(policy, snapshot) -> None:
             _stop(policy, held, "check:no-set")
         return
     missing = set_missing(policy, snapshot, best.loadout, best.metrics)
+    melee = finale_style.finale_style(snapshot) == finale_style.MELEE
+    if not missing and melee and len(releases(policy, snapshot)) < room_short(policy, snapshot):
+        # The tidy step cannot make the supplies' room: the Home holds too few of the stacks
+        # the descent does not carry (n1-a life-546: 240 of 240 Home stacks).
+        missing = [f"tidy-home-full:{room_short(policy, snapshot)}"]
     if missing:
         _stop(policy, held, "check:" + ",".join(missing))
+    elif melee:
+        # The melee finale keeps its launcher and rounds (the opening shots, design 2): no
+        # ammunition step (supervisor 2026-12-05 stage S3); the pack's room first.
+        _go(policy, held, TIDY, "no-ammo-step")
     else:
         _go(policy, held, AMMO)
 
@@ -386,7 +509,7 @@ def departure_reached(policy, snapshot) -> None:
     """The town's Word of Recall read while a step before ``recall`` runs: the town had nothing
     left to do for that step, so the phase stops and the 95F departure goes on."""
     held = getattr(policy, STATE, None)
-    if held is not None and held.step in (HOME, CHECK, AMMO, SUPPLIES, LOADOUT, SWAP):
+    if held is not None and held.step in (HOME, CHECK, AMMO, TIDY, SUPPLIES, LOADOUT, SWAP):
         _stop(policy, held, f"{held.step}:unfinished-at-departure")
 
 
@@ -453,7 +576,10 @@ def observe(policy, snapshot, rows: dict | None) -> None:
         if not stacks:
             _go(policy, held, SUPPLIES)
         elif ammo_refused(policy, snapshot):
-            _stop(policy, held, "ammo:deposit-refused")
+            _deposit_refused(policy, held)
+        return
+    if held.step == TIDY:
+        tidy_done(policy, snapshot, held)
         return
     if held.step == SUPPLIES:
         errand = policy._home_errand
@@ -480,7 +606,7 @@ def observe(policy, snapshot, rows: dict | None) -> None:
         if missing:
             _stop(policy, held, "swap:" + ",".join(missing))
             return
-        if carried_ammo(snapshot):
+        if carried_ammo(snapshot) and finale_style.finale_style(snapshot) != finale_style.MELEE:
             # Owner 2026-11-23 「全て自宅に預ける」: no expedition with a round in the pack (the
             # ammunition step deposited them; nothing takes them out again: ``no_ammunition``).
             _stop(policy, held, "swap:ammo-carried")
@@ -506,8 +632,7 @@ def _short_stack(policy, snapshot):
     errand reads itself: n1-c life-217 2026-11-21 11:31:14, the *Healing* take at slot 4 left the
     Restore Mana at slots 6-7 unaddressed and the step stopped as if none were at Home)."""
     from hengbot import angband_finale
-    targets = {**angband_finale.carry_counts(snapshot),
-               angband_finale.RESTORE_MANA: angband_finale.restore_mana_carry(policy, snapshot) or 0}
+    targets = angband_finale.phase_targets(policy, snapshot)
     for kind, target in targets.items():
         missing = target - angband_finale.carried(snapshot, kind)
         if missing <= 0:
@@ -522,8 +647,8 @@ def _short_stack(policy, snapshot):
             return kind, found[0][1], missing, False
         return kind, None, missing, False
     # Owner 2026-11-21 「全復活のキノコをあるだけ持っていく」: every one at Home, no count; none at
-    # Home is no shortage.
-    found = _restoring_at_home(policy)
+    # Home is no shortage.  The Magic-Eater's (the melee table counts its own: stage S3).
+    found = _restoring_at_home(policy) if finale_style.finale_style(snapshot) != finale_style.MELEE else []
     if found:
         index, item = found[0]
         return (angband_finale.RESTORING, item, item.count,

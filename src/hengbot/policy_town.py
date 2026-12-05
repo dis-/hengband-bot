@@ -3643,6 +3643,12 @@ class TownMixin:
                 and not any(need.store_type == STORE_HOME and need.category == "deposit"
                             for need in needs)):
             add(STORE_HOME, "deposit", "home-first")
+        # The melee finale's tidy step: the stacks the descent does not carry, to the Home
+        # through the ordinary deposit (finale_prep ``tidy_routed``).
+        if (finale_prep.tidy_routed(self, snapshot) and self._home_available(snapshot)
+                and not any(need.store_type == STORE_HOME and need.category == "deposit"
+                            for need in needs)):
+            add(STORE_HOME, "deposit", "home-first")
         # The 99F/100F preparation phase's supplies step: its Home withdrawal (finale_prep).
         if finale_prep.routed(self):
             add(STORE_HOME, finale_prep.CATEGORY, "home-first")
