@@ -275,9 +275,38 @@ def gear_keep_reason(policy, snapshot, item) -> str | None:
 
 # -- the readiness --------------------------------------------------------------------------
 
+def _gear_missing(policy, snapshot) -> list:
+    """The equipment gates the owned gear misses: the chosen owned set's (``owned_set``), else
+    the worn board's (no set chosen yet)."""
+    chosen = owned_set(policy)
+    return board_missing(policy, snapshot) if chosen is None else list(chosen["missing"])
+
+
+def ready_for(policy, snapshot, target: str) -> tuple[bool, list]:
+    """The one answer the descent asks (stage S3): is the character ready to fight ``target``
+    (``OBERON`` or ``SERPENT``), and the reasons it is not.
+
+    * ``order:oberon-first``: the Serpent while Oberon is alive (its column is fought only after);
+    * ``supply:<row>:<measured>/<required>``: a table row short in the pack and the Home;
+    * ``gear:<gate>``: a gate the owned gear's chosen set (else the worn board) misses -- the set
+      is worn for the descent by the preparation phase's swap, not before;
+    * ``BATTLE_LOOP_REASON`` while the battle loop (stage S4) is not written, so never ready
+      before it: with the supplies and the gear met it is the only reason left."""
+    reasons = []
+    if target == table.SERPENT and not _done(snapshot, OBERON_QUEST):
+        reasons.append("order:oberon-first")
+    for name, row in supply_rows(policy, snapshot, target).items():
+        if not row["ready"]:
+            reasons.append(f"supply:{name}:{row['measured']}/{row['required']}")
+    reasons.extend(f"gear:{gate}" for gate in _gear_missing(policy, snapshot))
+    if not table.BATTLE_LOOP_IMPLEMENTED:
+        reasons.append(table.BATTLE_LOOP_REASON)
+    return not reasons, reasons
+
+
 def readiness(policy, snapshot) -> dict:
     """The table's rows on this board (record and report only: never ready while the battle
-    loop is not written)."""
+    loop is not written), with each target's column (``targets``: ``ready_for``)."""
     target = next_target(snapshot)
     owned_rows = supply_rows(policy, snapshot, target)
     worn = board_missing(policy, snapshot)
@@ -295,13 +324,15 @@ def readiness(policy, snapshot) -> dict:
                             "set": chosen},
         "equipment_worn": {"missing": list(worn), "ready": not worn},
         "battle_loop": battle,
+        "targets": {name: dict(zip(("ready", "reasons"), ready_for(policy, snapshot, name)))
+                    for name in table.TARGETS},
     }
     report["ready"] = ready(report)
     return report
 
 
 def ready(report: dict) -> bool:
-    """Every row met, the battle loop's among them (so never, before stage S4)."""
-    return bool(report.get("battle_loop", {}).get("ready")
-                and all(row["ready"] for row in report["owned"].values())
-                and report["equipment_owned"]["ready"] and report["equipment_worn"]["ready"])
+    """The next target's column is ready (``ready_for``), the battle loop's row among it (so
+    never, before stage S4)."""
+    column = report.get("targets", {}).get(report.get("target"), {})
+    return bool(report.get("battle_loop", {}).get("ready") and column.get("ready"))
