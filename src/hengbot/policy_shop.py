@@ -9,7 +9,7 @@ from hengbot import home_take_admission, sale_progress, store_settlement
 from hengbot.shop_purchase_dispatch import next_purchase_key
 from hengbot.equipment_route_handoff import equipment_route_key, refuses_route
 from hengbot.town_pack_headroom import acquisition_waits
-from hengbot import heroism_potion, realm_spell_book, torch_release, town_pack_headroom
+from hengbot import casting_stat_drain, heroism_potion, realm_spell_book, torch_release, town_pack_headroom
 from hengbot import bm_destruction_fund, bm_tour, destruction_means, purchase_source_journal
 from hengbot.item_reservation import (
     item_available, purchase_funded, reserved_item_command, store_item_key,
@@ -832,7 +832,15 @@ class ShopMixin(InStoreMixin):
             )
             if item is not None:
                 return item
-        return None
+        # Supervisor 2026-12-05 (casting_stat_drain.RESERVE): a Magic-Eater keeps Restore
+        # Intelligence on the pack, topped up from a regular shop's shelf above the departure
+        # resupply's gold, so a drain on the floor is answered there.
+        reserve = self._required_departure_supply_reserve(snapshot)
+        if reserve is None:
+            return None
+        return next((it for it in store.items
+                     if casting_stat_drain.reserve_purchase(snapshot, store.store_type, it)
+                     and purchase_funded(self, snapshot, it, 1, keep=reserve)), None)
 
     def _admitted_restore_potion_purchase(
         self, snapshot: Snapshot, excluded_classes
@@ -4506,6 +4514,9 @@ class ShopMixin(InStoreMixin):
             needed = item.count if allowance is None else min(item.count, allowance)
         elif heroism_potion.is_heroism(item):
             needed = heroism_potion.carry_shortage(snapshot)
+        elif casting_stat_drain.reserve_purchase(
+                snapshot, snapshot.store.store_type if snapshot.store is not None else None, item):
+            needed = casting_stat_drain.RESERVE - casting_stat_drain.carried_count(snapshot)
         elif angband_finale.black_market_wanted(self, snapshot, item):
             needed = (angband_finale.shortage(self, snapshot, (item.tval, item.sval))
                       if (item.tval, item.sval) in angband_finale.BLACK_MARKET_KINDS else 1)

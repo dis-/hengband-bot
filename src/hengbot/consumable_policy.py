@@ -196,8 +196,10 @@ def carry_required(policy, snapshot, item) -> bool:
     if item.tval == TVAL_POTION and item.sval == SV_POTION_RESTORE_EXP:
         return bool(snapshot.player.exp_drained)
     if item.tval == TVAL_POTION:
-        return any(RESTORE_POTION_SVAL_BY_STAT.get(stat) == item.sval
-                   for stat in snapshot.player.drained_stats)
+        from hengbot import casting_stat_drain  # supervisor 2026-12-05: the Magic-Eater's reserve
+        return (casting_stat_drain.retained_count(snapshot, item) > 0
+                or any(RESTORE_POTION_SVAL_BY_STAT.get(stat) == item.sval
+                       for stat in snapshot.player.drained_stats))
     return False
 
 

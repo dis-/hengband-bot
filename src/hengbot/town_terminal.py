@@ -866,6 +866,9 @@ _DEPARTURE_LEAF_SERVERS: dict[str, tuple[Server, ...]] = {
     "cure_critical_ready": (Server("shop-buy", "cure-critical"),),
     # #76: the staff is bought, or the stock-out mining run (fundraising).
     "identify_staff_ready": (Server("shop-buy", "identify-staff"), Server("fundraising")),
+    # casting_stat_drain (supervisor 2026-12-05): the Restore Intelligence bought, or another
+    # town's.
+    "casting_stat_restored": (Server("shop-buy", "stat-restore"), Server("cross-town")),
     "teleport_items_safe": _TRANSACTION_SERVERS,
     "free_pack_slots_ready": _SPACE_SERVERS,
     "inventory_weight_ready": (

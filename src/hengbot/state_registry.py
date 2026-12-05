@@ -327,6 +327,11 @@ REGISTRY = (
       "cli: unseen attack path (no comment at its definition)"),
     S("_warning_cell_record_path", "cli", LIFE,
       "Both collections' restart record (warning_cell_record);"),
+    # casting_stat_drain
+    S("_casting_stat_left_unrestored", "casting_stat_drain", LIFE,
+      "casting_stat_drain: the game turn of the last town board that stood with the Magic-Eater's "
+      "INT drained, its absorbed powers unreliable and no Restore Intelligence carried (None: "
+      "not so); the next return for the drain waits for the shops' restock (2026-12-05, n1-d)"),
     # curse_cure
     S("_curse_cure", "curse_cure", LIFE,
       "curse_cure: curse cure (no comment at its definition)"),
@@ -2516,6 +2521,11 @@ RESTART = {
     # destruction_loot: the scene's walk, its danger bound's first board and the withheld latch
     # (supervisor 2026-11-28, the n1-c life-224 danger bound) live in the policy only.
     # meal: a new process starts no meal; the next hungry board starts one (one bite at worst).
+    # casting_stat_drain (2026-12-05): a new process may make one more return for the drain
+    # before the shops' restock window; its next town board sets the mark again.
+    "_casting_stat_left_unrestored": Restart(MAY_BE_LOST, "casting_stat_drain",
+                                             "lost: at most one more return for the drain, then the "
+                                             "next town board sets it again"),
     "_meal": Restart(MAY_BE_LOST, "meal",
                      "a restart mid-meal ends it; the next hungry board starts the next one"),
     "_destruction_loot_memory": Restart(MAY_BE_LOST, "destruction_loot",

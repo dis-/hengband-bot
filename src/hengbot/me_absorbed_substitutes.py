@@ -70,6 +70,16 @@ DETECTION = (("rod", SV_ROD_DETECTION), ("staff", SV_STAFF_DETECT_EVIL))
 RESTORATION = ("rod", 10)
 
 
+# The utility powers ``cast_key`` sends only when ``me_powers.settles``: me_powers' rows not cast at
+# a hostile (detection, mapping, light, disarming) and Remove Curse.  The recoveries, the escapes,
+# *Destruction*, Speed and Restoration keep their own gates (an emergency's cast is not held back
+# by the utility line: healing_reserve, status_cure, threat_tiers, destruction_use, haste).
+# Read lazily (``utility``): me_powers may still be initializing when this module is imported.
+def utility(ident: tuple) -> bool:
+    row = me_powers.BY_KEY.get(tuple(ident))
+    return ident == REMOVE_CURSE or (row is not None and not row.against_hostile)
+
+
 def _build_powers() -> dict:
     """The powers cast in place of an item (me_device_attacks_input answers them)."""
     powers = {ident: _cast_power(ident) for ident in me_capability.substitute_powers()}
@@ -130,6 +140,11 @@ def cast_key(policy, snapshot, power, direction: str = "", *, blind_ok: bool = F
     blocked = cast_blocked(snapshot) and not (blind_ok and blind_castable(snapshot))
     if (not me_capability.has(policy, snapshot, power.kind, power.sval) or blocked
             or me_capability.charges(policy, snapshot, power.kind, power.sval) <= 0):
+        return None
+    if utility(power.ident) and not me_powers.settles(policy, snapshot, power):
+        # Supervisor 2026-12-05: a utility cast sent from here (the Anaguma pocket's and the
+        # kill-all patrol's detections, a quest's light, the Remove Curse before a rest) reads
+        # the one line me_powers' own triggers read (``settles``, RELIABLE_MIN_SUCCESS).
         return None
     return power.key + (direction if power.aimed else "")
 
