@@ -60,7 +60,7 @@ enter again.  The departure's read of the recall while a step before ``recall`` 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from hengbot import ability_sources
+from hengbot import ability_sources, finale_style
 
 IDLE = "idle"
 HOME = "home"
@@ -305,6 +305,10 @@ def set_missing(policy, snapshot, loadout, metrics) -> list:
     (the absorbed power unless the set wears a NO_MAGIC, else a staff the board makes reliable)."""
     from hengbot import angband_finale, destruction_means, destruction_use
     from hengbot.equipment_optimizer import ABILITY_FLAG, EvaluatedLoadout, finale_missing
+    if finale_style.finale_style(snapshot) == finale_style.MELEE:
+        # The melee finale's gates (melee_finale_table, supervisor 2026-12-05 stage S3).
+        from hengbot.equipment_optimizer import melee_finale_missing
+        return sorted(melee_finale_missing(EvaluatedLoadout(loadout, metrics)))
     from hengbot.me_power_success import TR_NO_MAGIC
     from hengbot.speed_valuation import loadout_speed, meets_speed_gate
     flags = loadout.flags
@@ -378,6 +382,10 @@ def check_done(policy, snapshot) -> None:
     missing = set_missing(policy, snapshot, best.loadout, best.metrics)
     if missing:
         _stop(policy, held, "check:" + ",".join(missing))
+    elif finale_style.finale_style(snapshot) == finale_style.MELEE:
+        # The melee finale keeps its launcher and rounds (the opening shots, design 2): no
+        # ammunition step (supervisor 2026-12-05 stage S3).
+        _go(policy, held, SUPPLIES, "no-ammo-step")
     else:
         _go(policy, held, AMMO)
 
@@ -480,7 +488,7 @@ def observe(policy, snapshot, rows: dict | None) -> None:
         if missing:
             _stop(policy, held, "swap:" + ",".join(missing))
             return
-        if carried_ammo(snapshot):
+        if carried_ammo(snapshot) and finale_style.finale_style(snapshot) != finale_style.MELEE:
             # Owner 2026-11-23 「全て自宅に預ける」: no expedition with a round in the pack (the
             # ammunition step deposited them; nothing takes them out again: ``no_ammunition``).
             _stop(policy, held, "swap:ammo-carried")
@@ -506,8 +514,7 @@ def _short_stack(policy, snapshot):
     errand reads itself: n1-c life-217 2026-11-21 11:31:14, the *Healing* take at slot 4 left the
     Restore Mana at slots 6-7 unaddressed and the step stopped as if none were at Home)."""
     from hengbot import angband_finale
-    targets = {**angband_finale.carry_counts(snapshot),
-               angband_finale.RESTORE_MANA: angband_finale.restore_mana_carry(policy, snapshot) or 0}
+    targets = angband_finale.phase_targets(policy, snapshot)
     for kind, target in targets.items():
         missing = target - angband_finale.carried(snapshot, kind)
         if missing <= 0:
@@ -522,8 +529,8 @@ def _short_stack(policy, snapshot):
             return kind, found[0][1], missing, False
         return kind, None, missing, False
     # Owner 2026-11-21 「全復活のキノコをあるだけ持っていく」: every one at Home, no count; none at
-    # Home is no shortage.
-    found = _restoring_at_home(policy)
+    # Home is no shortage.  The Magic-Eater's (the melee table counts its own: stage S3).
+    found = _restoring_at_home(policy) if finale_style.finale_style(snapshot) != finale_style.MELEE else []
     if found:
         index, item = found[0]
         return (angband_finale.RESTORING, item, item.count,

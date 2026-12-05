@@ -127,6 +127,32 @@ def supply_rows(policy, snapshot, target: str, *, owned: bool = True) -> dict:
     return rows
 
 
+def carry_counts(policy, snapshot) -> dict:
+    """What goes down to 99F/100F in the pack (``CARRIED_DOWN``): the next target's column,
+    {kind: count}.  The *Destruction* row is its uses less the carried staves' charges in scrolls
+    (the staves stay carried); the stat restores are the mushrooms owned up to the count, then one
+    Restore Strength and one Restore Dexterity potion for each mushroom short (``measured``'s
+    pairs).  ``policy`` None: the table's counts without the sustains' lower count, and every
+    restore as mushrooms."""
+    target = next_target(snapshot)
+    counts = {}
+    for name, kind, column in table.SUPPLIES:
+        if name not in table.CARRIED_DOWN:
+            continue
+        need = column[target] if policy is None else required(policy, name, column, target)
+        if name == "destruction_uses":
+            need = max(0, need - _staff_charges(snapshot))
+        elif name == "stat_restore" and policy is not None:
+            from hengbot import angband_finale  # import cycle
+            mushrooms = min(need, angband_finale.owned(policy, snapshot, kind))
+            if need > mushrooms:
+                counts[table.RESTORE_STR] = counts[table.RESTORE_DEX] = need - mushrooms
+            need = mushrooms
+        if need:
+            counts[kind] = need
+    return counts
+
+
 def _row_of(kind):
     """(name, counts) of the SUPPLIES row of ``kind``, else None."""
     return next(((name, counts) for name, row_kind, counts in table.SUPPLIES if row_kind == kind),

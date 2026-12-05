@@ -8100,6 +8100,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "melee_finale.py:carry_counts": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "melee_finale.py:gear_keep_reason": {
     "classification": "data",
     "rows": [

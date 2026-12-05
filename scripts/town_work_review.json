@@ -28266,5 +28266,21 @@
     ],
     "context": "Possible town/store context: retained conservatively; no module exclusion.",
     "evidence": "Data/selector result; no independent command or effect credit. pure helper: a melee table row's count for a target, the Serpent's stat restores 5 instead of 20 when the chosen owned set sustains STR and DEX (supervisor 2026-12-05 melee S3, the stat drain)."
+  },
+  "angband_finale.py:carry_counts": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the supplies counts this character buys and takes out of the Home, {kind: count}; a melee character's are melee_finale carry_counts (supervisor 2026-12-05 melee S3)."
+  },
+  "melee_finale.py:carry_counts": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the next target's column carried down to 99F/100F, {kind: count}: the *Destruction* uses less the carried staves' charges in scrolls, the stat restores as mushrooms then Restore STR/DEX pairs (supervisor 2026-12-05 melee S3)."
   }
 }

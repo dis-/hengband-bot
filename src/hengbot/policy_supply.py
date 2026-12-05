@@ -659,7 +659,8 @@ class SupplyMixin:
                 if angband_finale.lifted(self) and angband_finale.preparing(snapshot):
                     # Owner 2026-11-20: the dive the readiness opened takes its 40.
                     required_departure = max(
-                        required_departure, angband_finale.CARRY[angband_finale.TELEPORT])
+                        required_departure,
+                        angband_finale.carry_counts(snapshot, self).get(angband_finale.TELEPORT, 0))
             if kind == "oil" and self._owns_usable_permanent_light(snapshot):
                 # Permanent lights consume no fuel. Oil therefore stops being
                 # expedition stock as soon as a usable permanent light is in
