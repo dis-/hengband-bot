@@ -146,6 +146,39 @@ def _refused_hand_step(
     return None
 
 
+# equipment_optimizer ``_is_weapon``: a combat weapon is a melee weapon that is no digging tool.
+_COMBAT_WEAPON_TVALS = frozenset({21, 22, 23})
+
+
+def _unarms_main_hand(
+    group: Iterable[EquipmentTransaction],
+    worn: dict[str, OwnedEquipment],
+    catalog: dict[str, OwnedEquipment],
+    target_main: OwnedEquipment | None,
+) -> bool:
+    """A staged batch that moves a hand and ends with no combat weapon in the main hand while the
+    target puts one there (equipment_optimizer ``holds_combat_weapon``, the town's departure leaf
+    ``combat_weapon_ready``).  The hands are one unit: the batch that arms the main hand goes
+    first, and without room for it no hand moves, so the town re-arm (policy_equipment
+    ``_town_restore_weapon_key``) still finds the carried weapon.
+
+    n1-a life-546 2026-12-05 03:12 (build bot-310fb1e20): back from the mining run with the
+    ドワーフのつるはし in the main hand and the war hammer carried (21 of 23 slots), the target's
+    main-hand batch (withdraw the Home's quarterstaff, take the pick off) did not fit the pack's
+    reserve; its sub-hand batch alone wielded the hammer ('wuy': do_cmd_wield asks 「二刀流で
+    戦いますか？」 beside the pick) and the town end stopped on
+    town:blocked:survival:combat_weapon_ready with the pick in the main hand."""
+    if target_main is None or target_main.item.tval not in _COMBAT_WEAPON_TVALS:
+        return False
+    if not any(action.kind in {"takeoff", "equip", "reposition"}
+               and action.target_slot in {SLOT_MAIN_HAND, SLOT_SUB_HAND} for action in group):
+        return False
+    after = dict(worn)
+    _refused_hand_step(group, after, catalog)
+    main = after.get(SLOT_MAIN_HAND)
+    return main is None or main.item.tval not in _COMBAT_WEAPON_TVALS
+
+
 def _depth_flags() -> frozenset[int]:
     """The object flags of the depth table's abilities (ability_sources ``_depth_abilities``)."""
     from hengbot.ability_sources import _depth_abilities, ability_flags
@@ -512,6 +545,9 @@ def plan_equipment_transactions(
                 if not candidate_group:
                     continue
                 if _refused_hand_step(candidate_group, dict(staged_worn), catalog) is not None:
+                    continue
+                if _unarms_main_hand(candidate_group, staged_worn, catalog,
+                                     target_slots.get(SLOT_MAIN_HAND)):
                     continue
                 count = peak = pack
                 for action in candidate_group:

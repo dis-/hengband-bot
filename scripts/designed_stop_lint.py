@@ -571,8 +571,55 @@ MUST_HAVE_PRODUCERS: dict[str, tuple[str, ...]] = {
 }
 
 
-def must_have_producer_failures(sources: dict[str, str], producers=None) -> list[str]:
-    """Every MUST_HAVE leaf names the town producers that satisfy it, and each exists."""
+# MUST_HAVE leaf -> the property test that drives its producers over the states the town's own
+# rules leave behind (a swap's hand batch, the mining digger, a deposit, a take), or 'debt: <why>'.
+# A listed test must exist and name the leaf and one of its producers (2026-12-05, n1-a life-546
+# 03:12: the swap's off-hand batch wore the war hammer beside the digger, and
+# _town_restore_weapon_key -- a listed producer -- read only the pack and answered nothing).
+MUST_HAVE_RESTORE_PROPERTIES: dict[str, str] = {
+    'combat_weapon_ready': 'tests/test_combat_weapon_restore_property.py',
+    'inventory_weight_ready': 'tests/test_weight_answer_property.py',
+    'teleport_items_safe': 'debt: no town rule wears an anti-teleport piece (equipment_rules: '
+                           'NO_TELE is forbidden for exploration); Q25 wears it in the dungeon',
+    'depth_abilities': 'debt: the equipment swap of a missing ability is its own recovery '
+                       '(equipment_capacity survival_room); no property drives the fundraising',
+    'destruction_carried': 'debt: the Home settle is the only producer; no property yet drives '
+                           'the deposits of carried staves',
+}
+REPOSITORY = SCRIPTS.parent
+
+
+def must_have_restore_failures(leaves, producers, properties=None, root=None) -> list[str]:
+    """Every MUST_HAVE leaf lists the property of its restoring producers, or its debt."""
+    properties = MUST_HAVE_RESTORE_PROPERTIES if properties is None else properties
+    root = REPOSITORY if root is None else root
+    failures = []
+    for leaf in leaves:
+        entry = properties.get(leaf)
+        if not entry:
+            failures.append(f'departure_leaf_classes.MUST_HAVE {leaf}: list in '
+                            'MUST_HAVE_RESTORE_PROPERTIES the property test that drives its '
+                            'producers over the states town rules leave (or its debt)')
+            continue
+        if entry.startswith('debt:'):
+            if not entry.removeprefix('debt:').strip():
+                failures.append(f'MUST_HAVE_RESTORE_PROPERTIES[{leaf!r}]: a debt says why')
+            continue
+        path = root / entry
+        if not path.is_file():
+            failures.append(f'MUST_HAVE_RESTORE_PROPERTIES[{leaf!r}]: {entry} does not exist')
+            continue
+        text = path.read_text(encoding='utf-8')
+        if leaf not in text or not any(name in text for name in producers.get(leaf, ())):
+            failures.append(f'MUST_HAVE_RESTORE_PROPERTIES[{leaf!r}]: {entry} names neither the '
+                            'leaf nor one of its MUST_HAVE_PRODUCERS')
+    return failures
+
+
+def must_have_producer_failures(sources: dict[str, str], producers=None,
+                                properties=None) -> list[str]:
+    """Every MUST_HAVE leaf names the town producers that satisfy it, and each exists; and the
+    property test that drives them (``must_have_restore_failures``)."""
     producers = MUST_HAVE_PRODUCERS if producers is None else producers
     try:
         classes = ast.parse(sources.get('departure_leaf_classes', ''))
@@ -594,7 +641,7 @@ def must_have_producer_failures(sources: dict[str, str], producers=None) -> list
         for name in producers[leaf]:
             if name not in defined:
                 failures.append(f'MUST_HAVE_PRODUCERS[{leaf!r}]: producer {name} no longer exists')
-    return failures
+    return failures + must_have_restore_failures(leaves, producers, properties)
 # ==== end of the survival-halt class check ==========================================================
 
 

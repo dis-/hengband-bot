@@ -226,6 +226,23 @@ def stray_off_hand_digger(snapshot):
     return sub
 
 
+def off_hand_weapon_beside_digger(policy, snapshot):
+    """The combat weapon worn in the off hand beside a main-hand digger, else None.
+
+    Taking the digger off the main hand is the whole re-arm: do_cmd_takeoff ends with
+    verify_equip_slot(INVEN_MAIN_HAND), which moves an uncursed melee weapon from the sub hand
+    into the emptied main hand (action/weapon-shield.cpp:23-51).  A cursed one stays (no move),
+    and an anti-teleport one is no weapon to depart on.  n1-a life-546 2026-12-05 03:12: the
+    ドワーフのつるはし in the main hand, the war hammer worn in the sub hand and none carried;
+    the re-arm read only the pack, and the town end stopped on
+    town:blocked:survival:combat_weapon_ready."""
+    main, sub = worn_in_slot(snapshot, "main_hand"), worn_in_slot(snapshot, "sub_hand")
+    if (main is None or not main.is_digging_tool or sub is None or not sub.is_melee_weapon
+            or sub.is_cursed or sub.is_broken or policy._blocks_teleport(sub)):
+        return None
+    return sub
+
+
 def empty_main_hand_weapon(policy, snapshot):
     """The carried weapon an empty main hand takes, or None (no digger held).
 

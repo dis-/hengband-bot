@@ -17,9 +17,19 @@ dropped, or one-slot fillers added), with and without the recovery room (equipme
 walked step by step (tests/support/transaction_walk.py): no takeoff, wear, Home withdrawal or
 release refuses it for the pack.
 
+The hands (2026-12-05, n1a-546-combat-weapon-1205): each admitted plan that moves a hand ends,
+by the game's own hand rules (do_cmd_wield's slot and 「二刀流で戦いますか？」, do_cmd_takeoff's
+verify_equip_slot), with a combat weapon in the main hand whenever its target puts one there
+(equipment_optimizer ``holds_combat_weapon``, the departure's combat_weapon_ready).  n1-a
+life-546 2026-12-05 03:12: back from the mining run with the ドワーフのつるはし in the main hand, the
+reserve plan's sub-hand batch alone wielded the carried war hammer beside it ('wuy'), the main
+hand's batch (the Home's quarterstaff) did not fit, and the town end stopped on
+town:blocked:survival:combat_weapon_ready.  The sweep adds that arrival and two-weapon targets
+(main and off hand from the carried and Home weapons).
+
 DECLARED CONSTRUCTED: the fills (the recorded stacks dropped or one-slot fillers of no weight) and
-the targets (any wearable owned piece per slot; the optimizer's choice is not asked).  The Home
-accepts every deposit (a full Home is the deposit's own refusal, step-1.5a).
+the targets (any wearable owned piece per slot, and the two-weapon pairs; the optimizer's choice is
+not asked).  The Home accepts every deposit (a full Home is the deposit's own refusal, step-1.5a).
 """
 import tests  # noqa: F401 -- isolate runtime files for a bare-module run
 
@@ -33,7 +43,9 @@ from tempfile import TemporaryDirectory
 
 from hengbot import equipment_capacity
 from hengbot.model import STORE_HOME
-from hengbot.equipment_optimizer import Loadout, OwnedEquipment, current_loadout, slot_for
+from hengbot.equipment_optimizer import (
+    Loadout, OwnedEquipment, current_loadout, equipment_identity, equipment_move_identity, slot_for,
+)
 from support.town_arrival_fixture import load
 from support.transaction_walk import walk
 
@@ -44,10 +56,14 @@ SOURCES = (
     "n1a-546-equip-atomic-1201",
     "n1b-411-equipment-departure-1120",
     "n1c-224-mainhand-flipflop-1128",
+    "n1a-546-combat-weapon-1205",
 )
 FILLS = range(17, 24)
 SINGLE_LIMIT = 10
 PAIR_LIMIT = 6
+DUAL_LIMIT = 4
+COMBAT_WEAPON_TVALS = frozenset({21, 22, 23})  # equipment_optimizer ``_is_weapon``
+GAME_MELEE_TVALS = frozenset({20, 21, 22, 23})  # BaseitemKey::is_melee_weapon (digger included)
 
 
 def wear_slots(item) -> tuple[str, ...]:
@@ -137,6 +153,54 @@ def targets(catalog, current):
         yield Loadout(tuple(sorted(slots.items())), current.hand_mode)
 
 
+def dual_targets(catalog, current):
+    """The two-weapon targets: a carried or Home combat weapon in each hand, the rest worn."""
+    weapons = [owned for owned in catalog if owned.origin in ("pack", "home")
+               and owned.item.tval in COMBAT_WEAPON_TVALS][:DUAL_LIMIT]
+    for main, sub in itertools.permutations(weapons, 2):
+        slots = dict(current.slots)
+        slots["main_hand"], slots["sub_hand"] = main, sub
+        yield Loadout(tuple(sorted(slots.items())), "dual_wield")
+
+
+def _names(action, owned) -> bool:
+    return (equipment_identity(owned.item) == action.item_identity
+            or bool(action.move_identity)
+            and equipment_move_identity(owned.item) == action.move_identity)
+
+
+def hands_after(plan, current, catalog):
+    """The hands after the game runs ``plan``'s hand steps from ``current``: {slot: owned}."""
+    hands = {slot: owned for slot, owned in current.slots if slot in ("main_hand", "sub_hand")}
+    for action in plan.actions:
+        if action.target_slot not in ("main_hand", "sub_hand"):
+            continue
+        if action.kind == "takeoff":
+            hands.pop(action.target_slot, None)
+            sub = hands.get("sub_hand")
+            if (action.target_slot == "main_hand" and sub is not None
+                    and sub.item.tval in GAME_MELEE_TVALS and not sub.item.is_cursed):
+                hands["main_hand"] = hands.pop("sub_hand")  # verify_equip_slot
+        elif action.kind in {"equip", "reposition"}:
+            owned = next((piece for piece in catalog if _names(action, piece)), None)
+            for slot in [slot for slot, piece in hands.items() if piece is owned]:
+                del hands[slot]
+            hands[action.target_slot] = owned
+    return hands
+
+
+def unarmed_hands(plan, current, target, catalog):
+    """The plan moves a hand and leaves no combat weapon in the main hand its target arms."""
+    armed = target.item_at("main_hand")
+    if armed is None or armed.item.tval not in COMBAT_WEAPON_TVALS:
+        return False
+    if not any(action.target_slot in ("main_hand", "sub_hand")
+               and action.kind in {"takeoff", "equip", "reposition"} for action in plan.actions):
+        return False
+    main = hands_after(plan, current, catalog).get("main_hand")
+    return main is None or main.item.tval not in COMBAT_WEAPON_TVALS
+
+
 class TransactionRoomPropertyTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -150,14 +214,14 @@ class TransactionRoomPropertyTest(unittest.TestCase):
 
     @classmethod
     def _sweep(cls, policy, board, home):
-        walked, refusals = 0, []
+        walked, refusals, unarmed = 0, [], []
         catalog = catalog_of(policy, board, home)
         current = current_loadout(catalog)
         for fill, recovery in itertools.product(FILLS, (False, True)):
             sized = filled(board, fill)
             if sized is None:
                 continue
-            for target in targets(catalog, current):
+            for target in [*targets(catalog, current), *dual_targets(catalog, current)]:
                 with equipment_capacity.survival_room(recovery):
                     plan = equipment_capacity.plan_equipment_transactions(
                         catalog, current, target, current_pack_items=len(sized.inventory),
@@ -165,22 +229,30 @@ class TransactionRoomPropertyTest(unittest.TestCase):
                 if not plan.executable or not any(
                         action.kind in {"takeoff", "withdraw"} for action in plan.actions):
                     continue
+                if unarmed_hands(plan, current, target, catalog):
+                    unarmed.append((fill, recovery, [(action.kind, action.target_slot)
+                                                     for action in plan.actions]))
                 walked += 1
                 for refusal in walk(policy, sized, plan, home):
                     if refusal[2] != "missing":
                         refusals.append((fill, recovery, plan.peak_pack_items,
                                          getattr(plan, "reserve_use", None), refusal))
-        return walked, refusals
+        return walked, refusals, unarmed
 
     def test_every_admitted_plan_passes_every_step(self):
         total = 0
-        for name, (walked, refusals) in self.results.items():
+        for name, (walked, refusals, _unarmed) in self.results.items():
             with self.subTest(source=name):
                 self.assertGreater(walked, 0)
                 self.assertEqual(refusals, [])
             total += walked
         # The sweep is wide enough to mean something (boards x targets x fills x room).
         self.assertGreaterEqual(total, 200)
+
+    def test_no_admitted_plan_leaves_the_main_hand_without_its_weapon(self):
+        for name, (_walked, _refusals, unarmed) in self.results.items():
+            with self.subTest(source=name):
+                self.assertEqual(unarmed, [])
 
 
 if __name__ == "__main__":
