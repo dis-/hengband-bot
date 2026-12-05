@@ -5,7 +5,8 @@ recording the boards no longer follow the decisions.  ``TownVisit`` answers ever
 itself instead (DECLARED CONSTRUCTED, store.cpp's observable effects only): a travel enters its
 store, ``Escape`` leaves it, a Home deposit or take moves the stack (pages of the Home's
 ``page_size``), a purchase moves the units and the gold, a sale removes the units (no gold: the
-sale price is not modelled), an inscription writes the pack item's inscription, ``~9`` answers the
+sale price is not modelled), an inscription writes the pack item's inscription, a wield or take-off
+of a slot one kind fills alone moves the piece (``TownVisit.wear``), ``~9`` answers the
 Home list of the current shelf, a read of the Scroll of Word of Recall starts the recall.  Stacks
 of a potion, scroll or food kind merge (object_similar for an aware, unenchanted kind); the pack
 holds 23 stacks and the Home ``capacity``: an acquisition past them is refused and recorded.
@@ -22,13 +23,19 @@ import re
 
 from hengbot.model import parse_snapshot
 from hengbot.policy import staged_prompt_chain_matches
-from hengbot.policy_constants import PACK_CAPACITY, STORE_HOME, TOWN_TRAVEL_STORE_SYMBOLS
+from hengbot.policy_constants import (
+    EQUIPMENT_SLOT_KEY, PACK_CAPACITY, STORE_HOME, TOWN_TRAVEL_STORE_SYMBOLS,
+)
 
 LETTERS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 DIRECTIONS = {"1": (1, -1), "2": (1, 0), "3": (1, 1), "4": (0, -1),
               "6": (0, 1), "7": (-1, -1), "8": (-1, 0), "9": (-1, 1)}
 MERGING_TVALS = frozenset({70, 75, 80})  # scrolls, potions, food
 WORD_OF_RECALL = (70, 11)
+# The slot a kind fills alone (object/object-info.cpp wield_slot): bow, boots, gloves, helm,
+# crown, cloak, the three armours, light, amulet.
+SINGLE_SLOTS = {19: "bow", 30: "feet", 31: "arms", 32: "head", 33: "head", 35: "outer",
+                36: "body", 37: "body", 38: "body", 39: "light", 40: "neck"}
 
 
 class UnknownKey(AssertionError):
@@ -175,17 +182,48 @@ class TownVisit:
         raw["inventory"] = [it for it in raw["inventory"] if it["count"] > 0]
         self.relabel(raw)
 
-    def store_ops(self, raw, store, body):
-        """The in-store commands of ``body`` (one key may hold several)."""
-        page_number = 0
+    def wear(self, raw, command, selector):
+        """``w`` a pack item into its one slot (the worn piece there to the pack), ``t`` a slot's
+        piece to the pack.  DECLARED CONSTRUCTED: only the slots one kind fills alone
+        (``SINGLE_SLOTS``; a hand or a ring asks which one and is not modelled), no weight."""
+        if command == "w":
+            item = self._pack_item(raw, selector)
+            slot = SINGLE_SLOTS.get(item["tval"])
+            if slot is None:
+                raise UnknownKey((command + selector, item["name"], self.policy.last_reason))
+            self._take_out(raw, item, 1)
+            worn = next((it for it in raw["equipment"] if it.get("slot") == slot), None)
+            if worn is not None:
+                raw["equipment"].remove(worn)
+                self._into_pack(raw, worn, 1, "wield-swap")
+            raw["equipment"].append(dict(item, slot=slot, count=1))
+            self.events.append(("wield", item["name"], slot))
+            return
+        slot = next(name for name, key in EQUIPMENT_SLOT_KEY.items() if key == selector)
+        worn = next(it for it in raw["equipment"] if it.get("slot") == slot)
+        raw["equipment"].remove(worn)
+        self._into_pack(raw, worn, 1, "takeoff")
+        self.events.append(("takeoff", worn["name"], slot))
+
+    def store_ops(self, raw, store, body, page_number=0):
+        """The in-store commands of ``body`` (one key may hold several) from the shown page
+        ``page_number``; the page shown after them.  The Home's ``' '`` shows the next page, the
+        first after the last (store.cpp ``store_process_command``: ``store_top`` back to 0)."""
         rest = body
         while rest:
             if rest[0] == " ":
                 page_number += 1
+                if store == STORE_HOME and page_number * self.page_size >= len(self.shelf):
+                    page_number = 0
                 rest = rest[1:]
                 continue
             if rest[0] in "\x1b\r":
                 rest = rest[1:]
+                continue
+            wear = re.match(r"([wt])([a-zA-Z])", rest)
+            if wear:
+                self.wear(raw, *wear.groups())
+                rest = rest[wear.end():]
                 continue
             match = re.match(r"([dps])([a-zA-Z0-9])(?:(\d+)\r)?(\r?y?)", rest)
             inscribe = re.match(r"\{([a-zA-Z])([^\r]*)\r", rest)
@@ -228,6 +266,8 @@ class TownVisit:
                 count = int(quantity or 1)
                 self._take_out(raw, item, count)
                 self.events.append(("sell", store, item["name"], count))
+        if store == STORE_HOME and page_number * self.page_size >= len(self.shelf):
+            page_number = 0
         return page_number
 
     def reply(self, key):
@@ -265,16 +305,17 @@ class TownVisit:
                 following["store"] = None
                 return following
             store_type = store["store_type"]
-            self.store_ops(following, store_type, body)
-            following["store"] = None if key.endswith("\x1b") else self.page(store_type)
+            shown = (store.get("page_top") or 0) // self.page_size
+            shown = self.store_ops(following, store_type, body, shown)
+            following["store"] = None if key.endswith("\x1b") else self.page(store_type, shown)
             return following
         if key.startswith("5") and here in self.cells:
             store_type = self.cells[here]
             if len(key) == 1:
                 following["store"] = self.page(store_type)
                 return following
-            self.store_ops(following, store_type, key[1:])
-            following["store"] = None if key.endswith("\x1b") else self.page(store_type)
+            shown = self.store_ops(following, store_type, key[1:])
+            following["store"] = None if key.endswith("\x1b") else self.page(store_type, shown)
             return following
         if key in DIRECTIONS:
             dy, dx = DIRECTIONS[key]
@@ -291,6 +332,10 @@ class TownVisit:
             following["turn"] = raw["turn"]
             self._pack_item(following, inscribe.group(1))["inscription"] = inscribe.group(2)
             self.events.append(("inscribe", inscribe.group(1), inscribe.group(2)))
+            return following
+        wear = re.fullmatch(r"([wt])([a-zA-Z])", key)
+        if wear:
+            self.wear(following, *wear.groups())
             return following
         rest = re.fullmatch(r"R(\d+|&)\r", key)
         if rest:

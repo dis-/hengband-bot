@@ -28378,5 +28378,13 @@
     "delegation": "selected child; no independent success",
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)"
+  },
+  "policy_equipment.py:EquipmentMixin._equipment_finale_key": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the finale preparation phase's key of the visit target context (order, lifted, feasibility, phase target), read by _visit_context and the search signature (n1-a life-546 2026-12-06)."
   }
 }
