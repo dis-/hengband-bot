@@ -48,6 +48,10 @@ BASELINE = {
         1, False, "the lethal escape a blindness/confusion cure pre-empted (2026-10-03): the loss "
                   "carried is the one that latched the escape on the board before the cure, "
                   "already judged there"),
+    "ongoing_damage.py:lethal: snapshot.player.hp <= LETHAL_LOSSES * _episode(policy, snapshot)[3]": (
+        1, False, "the loss that goes on across boards (2026-12-05, n1-b life-429 on the deep lava): "
+                  "only after a rest it broke, any source (terrain, poison, an attacker); it drinks "
+                  "the heal before a standstill and never starts an escape"),
 }
 
 _COMPARE = (ast.GtE, ast.Gt, ast.LtE, ast.Lt)

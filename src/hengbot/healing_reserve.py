@@ -23,7 +23,8 @@ Owner 2026-12-03 (verbatim): 「n1-cのプレイタイムを考えると体力�
     read); the larger.
 
 Neither holds where the instant death does (threat_tiers ``instant_death``: the next action's p95
-reaches the HP; then the potion is the way to survive the turn) nor on a quest floor (its plan's
+reaches the HP; then the potion is the way to survive the turn), nor where a loss that goes on
+would kill within a few more (ongoing_damage ``lethal``, 2026-12-05), nor on a quest floor (its plan's
 own budget, quest_entry_supply and the plans' heal lines).  The emergency ladder's blind or
 confused cure (absorbed first already), the unseen-attacker relocation and the escape's sustain
 heal are not ordinary and still drink.
@@ -116,8 +117,12 @@ def prefer_cheaper(policy, snapshot, item) -> bool:
         return False
     if _on_quest_floor(policy, snapshot):
         return False
-    from hengbot import threat_tiers  # import cycle at load
-    return not threat_tiers.instant_death(policy, snapshot).holds
+    from hengbot import ongoing_damage, threat_tiers  # import cycle at load
+    # A loss that goes on and would kill within ongoing_damage.LETHAL_LOSSES more is the same
+    # board for the potion: n1-b life-429 (Angband 89F, 2026-12-05) kept its 8 Healing (gate 30)
+    # on the deep lava from HP 393 to death.
+    return not (threat_tiers.instant_death(policy, snapshot).holds
+                or ongoing_damage.lethal(policy, snapshot))
 
 
 def withheld(policy, snapshot, item) -> bool:

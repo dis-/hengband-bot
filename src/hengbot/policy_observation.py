@@ -14,7 +14,7 @@ from hengbot.town_hold import (
     LOOT_OWNERS as CLAIM_LOOT_OWNERS,
 )
 from hengbot.policy_constants import DESTRUCTION_GATE_LABEL, destruction_dive_permitted, required_depth_gates, speed_gate, EMERGENCY_ESCAPE_REASONS, EMERGENCY_RETURN_COUNT, RELOCATING_ESCAPE_REASONS, EMPTY_DIVE_LIMIT, ExplorationPathOutcome, HOME_PLAN_OWNED_PROCESSING_REASONS, NO_DEPTH_PROGRESS_DIVE_LIMIT, STORE_RETRY_TURNS, STUCK_FAMILY_REASONS, STUCK_NEUTRAL_REASONS, TOWN_CYCLE_IGNORED_REASONS, TOWN_NO_PROGRESS_LIMIT, TOWN_WANDER_LIMIT, TOWN_WANDER_REASONS
-from hengbot import kill_drops, threat_projection
+from hengbot import kill_drops, ongoing_damage, threat_projection
 from hengbot import bm_destruction_fund, bm_tour, finale_bm_tour, home_cap, home_cash_sale, home_ledger, deep_teleport, detected_loot, launcher_upgrade, me_powerful_activation, random_quest_hold, recall_wait_reach, sealed_loot, sellable_artifacts, torch_release
 from hengbot.model import DUNGEON_ANGBAND, DUNGEON_YEEK_CAVE, STORE_FULL_SALE_MESSAGES, STORE_HOME, SV_SCROLL_TELEPORT, TVAL_SCROLL, Snapshot
 from hengbot.policy_constants import QUEST_STATUS_FINISHED, QUEST_STATUS_REWARDED
@@ -1335,6 +1335,8 @@ class ObservationMixin:
             else getattr(self, "_unexplained_damage_streak_loss", 0)
             + self._last_damage_amount
         )
+        # The loss that goes on across the boards (the rests it breaks; ongoing_damage).
+        ongoing_damage.observe(self, snapshot)
         self._last_hp = hp
 
         position = snapshot.player.position

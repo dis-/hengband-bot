@@ -8815,6 +8815,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "ongoing_damage.py:heal_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "optional_stock.py:at_home": {
     "classification": "data",
     "rows": [

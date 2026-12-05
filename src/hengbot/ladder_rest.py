@@ -10,7 +10,7 @@ on to the descent.  scripts/dungeon_ladder_lint.py reads the rows here
 """
 from __future__ import annotations
 
-from hengbot import me_powers
+from hengbot import me_powers, ongoing_damage
 from hengbot.dungeon_ladder import PASS
 from hengbot.policy_constants import REST_MACRO, REST_TARGET_HP_RATIO
 
@@ -68,6 +68,8 @@ def key(policy, snapshot, *, strategic_hostiles):
          or realm_spells.mana_rest_due(policy, snapshot))
         and not policy._physical_hostiles(snapshot)
         and not policy._took_damage
+        # A rest a loss broke is not sent again while the loss goes on (ongoing_damage).
+        and not ongoing_damage.ongoing(policy, snapshot)
         and not player.poisoned
         and not player.cut
         and not player.confused
