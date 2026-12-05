@@ -32,6 +32,12 @@ store.cpp store_maintenance); then this town's suppliers are shopped again and t
 starts, until the 40 are owned.  Only the funds stop it (the expedition's rule), or an inn the
 walk cannot reach.
 
+The gold is no end (n1-c life-231 2026-12-06, 39 of the 40 and 7,411 gold under a 8,389 departure
+reserve: ``town:blocked:finale-supplies-short:teleport:not-due:1:0``): while no short unit can be
+bought for want of gold (``funds_short``, the purchase rung's own rule) or the circuit ended for it,
+the town takes the finale's one gold line (finale_hold, finale_bm_tour ``funds_key``: Home's cash
+wares, then the dive, owner 2026-11-18 and 2026-11-25) instead of a stop.
+
 Owner 2026-11-26 (verbatim) 「そろうまで出発しない（他の町も回る）」: the ten Scrolls of Recharging of a
 race that eats device charges (angband_finale ``RECHARGING``, a readiness row) are the circuit's
 too.  Only the Alchemist sells them (store/articles-on-sale.cpp, its regular stock of a few a
@@ -158,6 +164,48 @@ def _shortage_costs(policy: Any, snapshot: Any) -> dict:
             for category, missing in shortages(policy, snapshot).items()}
 
 
+def _ended_for_gold(policy: Any) -> dict | None:
+    """This trip's circuit's record when ``start`` ended it for the gold, else None."""
+    funds = getattr(policy, "_cross_town_shopping_funds", None) or {}
+    if (angband_finale.memory(policy).teleport_tour_done
+            and funds.get("circuit") == "angband-finale-teleport" and funds.get("why") == "funds"):
+        return funds
+    return None
+
+
+def funds_short(policy: Any, snapshot: Any) -> bool:
+    """No short unit of the circuit's supplies can be bought for want of gold, so neither this
+    town's shelf nor another town's can make progress (n1-c life-231 2026-12-06 01:07:13).
+
+    The purchase rung buys them from the gold above the full departure resupply only (policy_shop
+    ``_angband_finale_purchase_units``, owner 2026-10-08): with that gold below one unit at the
+    cheapest remembered price, the Alchemist with 31 on its shelf sold none and the errand never
+    routed to the General Store (``_angband_finale_errand_store``'s own funds rule), so ``due``
+    never held.  A circuit this trip ``start`` ended for the gold (``_end`` ``funds``) is short
+    the same way while the gold is below its requirement and the next leg's fare."""
+    short = shortages(policy, snapshot) if snapshot.in_town else {}
+    if not short:
+        return False
+    ended = _ended_for_gold(policy)
+    if ended is not None and snapshot.player.gold < ended.get("needed", 0):
+        return True
+    reserve = policy._full_departure_resupply_reserve(snapshot)
+    if reserve is None:
+        return False  # the reserve's price unknown: no verdict (the rung buys nothing either)
+    spare = snapshot.player.gold - reserve
+    return all(spare < _category_cost(policy, category, 1) for category in short)
+
+
+def funds_needed(policy: Any, snapshot: Any) -> int:
+    """The gold that buys every short unit above the full departure resupply (the purchase
+    rung's rule) at the cheapest remembered price, or the ended circuit's requirement and next
+    fare, the larger: the target of the finale's gold line (finale_bm_tour ``funds_key``)."""
+    reserve = policy._full_departure_resupply_reserve(snapshot) or 0
+    needed = reserve + sum(_shortage_costs(policy, snapshot).values())
+    ended = _ended_for_gold(policy)
+    return max(needed, ended.get("needed", 0)) if ended is not None else needed
+
+
 def _end(policy: Any, record: dict, why: str) -> bool:
     policy._cross_town_shopping = None
     setattr(policy, STATE, False)
@@ -212,7 +260,9 @@ def start(policy: Any, snapshot: Any) -> bool:
         policy._cross_town_shopping_funds = {**record, "fallback": "inn-night", "why": "all-towns-tried"}
         return False
     if snapshot.player.gold < expedition.required_gold + fare(remaining[0]):
-        return _end(policy, record, "funds")
+        # The gold this circuit needs is the finale's gold line's target (``funds_needed``).
+        return _end(policy, {**record, "needed": expedition.required_gold + fare(remaining[0])},
+                    "funds")
     policy._cross_town_shopping = expedition
     setattr(policy, STATE, True)
     policy._cross_town_shopping_funds = record
