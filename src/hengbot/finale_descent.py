@@ -45,6 +45,7 @@ way down.  99F/100F keep 「99F 100Fはサーチ禁止」 (search_ban): the desc
 """
 from __future__ import annotations
 
+from hengbot import finale_style
 from hengbot.model import DUNGEON_ANGBAND
 from hengbot.policy_constants import DESCEND_MIN_HP_RATIO, DOWN_STAIRS_KEY
 from hengbot.stair_destination import down_destination
@@ -78,7 +79,7 @@ def applies(policy, snapshot) -> bool:
     floor_key = getattr(snapshot, "floor_key", None)
     if not floor_key or floor_key[0] != DUNGEON_ANGBAND or floor_key[2]:
         return False
-    if not (angband_finale.magic_eater(snapshot) and angband_finale.lifted(policy)):
+    if not (finale_style.device(snapshot) and angband_finale.lifted(policy)):
         return False
     target = target_depth(snapshot)
     return target is not None and FIRST_FLOOR <= floor_key[1] < target

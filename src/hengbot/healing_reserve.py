@@ -42,7 +42,7 @@ own tables (no second ledger).
 """
 from __future__ import annotations
 
-from hengbot import angband_finale, deep_admission
+from hengbot import angband_finale, deep_admission, finale_style
 from hengbot.model import SV_POTION_HEALING, SV_POTION_STAR_HEALING, TVAL_POTION
 
 # The kinds a gate counts (the finale's carry rows of the Healing family; a quest force's
@@ -88,7 +88,7 @@ def finale_won(snapshot) -> bool:
 def finale_reserve(snapshot) -> bool:
     """The finale's carry is the gate: a Magic-Eater whose finale is not won, preparing (the 95F
     recall depth) or on a 50F+ floor (deep_admission ``verdict(..., "stand").deep``)."""
-    if not angband_finale.magic_eater(snapshot) or finale_won(snapshot):
+    if not finale_style.device(snapshot) or finale_won(snapshot):
         return False
     return angband_finale.preparing(snapshot) or (not snapshot.in_town and deep_admission.verdict(
         snapshot.floor_key[0], snapshot.dungeon_level, "stand").deep)

@@ -129,15 +129,20 @@ def supply_kept(policy: Any, snapshot: Any, item: Any) -> bool:
     the stat restores, *Healing*, Life, Runes of Protection, *Destruction* scrolls ...,
     consumable_policy ``shelved_at_home``) unless no consumer uses the kind (item_use_route),
     and the never-disposed items (never_dispose ``disposal_refused``: the Restore Mana, the Staff of
-    *Destruction* of a class that uses it, owner 2026-12-01).  Owner 2026-11-19 「上限を置かない」 and
+    *Destruction* of a class that uses it, owner 2026-12-01), and a melee-finale candidate's
+    *Healing*, Life, Heroism, Speed, *Destruction* scrolls and Runes of Protection up to the melee
+    finale table's counts (melee_finale ``kept_supply``, supervisor 2026-12-05).  Owner 2026-11-19 「上限を置かない」 and
     2026-11-20 「絶対に売ってはならない」: n1-b life-411's full-Home relief sold its Restore Mana
     (11-20 02:57, 03:59, 05:36) and a Potion of Restore Life Levels (03:33).
     """
-    from hengbot import consumable_policy
+    from hengbot import consumable_policy, melee_finale
     from hengbot.never_dispose import disposal_refused
     return bool(disposal_refused(snapshot, item)
                 or (consumable_policy.shelved_at_home(item)
-                    and not item_use_route.surplus(policy, snapshot, item)))
+                    and not item_use_route.surplus(policy, snapshot, item))
+                # The melee finale's kept supplies up to the table's counts (supervisor
+                # 2026-12-05, melee_finale ``kept_supply``).
+                or melee_finale.kept_supply(policy, snapshot, item))
 
 
 def held(policy: Any, snapshot: Any, item: Any, owner: str, sink: str, *, known: bool = True) -> bool:

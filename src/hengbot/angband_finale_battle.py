@@ -82,7 +82,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from hengbot import angband_finale, destruction_use, me_capability, me_device_attacks
+from hengbot import angband_finale, destruction_use, finale_style, me_capability, me_device_attacks
 from hengbot.model import Position, game_distance
 
 REASON = "angband-finale"
@@ -299,7 +299,7 @@ def applies(policy, snapshot) -> bool:
     has nothing to fight and is no success to recall on: the expedition goes on down (n1-b
     life-411 2026-11-21 14:25:30 and 14:36:55: Oberon already killed, every arrival on 99F read
     the success recall at once and the 100F was never reached)."""
-    if not (angband_finale.magic_eater(snapshot) and angband_finale.lifted(policy)
+    if not (finale_style.device(snapshot) and angband_finale.lifted(policy)
             and angband_finale.on_finale_floor(snapshot)):
         return False
     return not battle(policy, snapshot).done_on_arrival
@@ -317,7 +317,7 @@ def keeps_scrolls(policy, snapshot) -> bool:
     empty pack recalled the character with Oberon alive."""
     if applies(policy, snapshot):
         return True
-    return (not snapshot.in_town and angband_finale.magic_eater(snapshot)
+    return (not snapshot.in_town and finale_style.device(snapshot)
             and angband_finale.lifted(policy)
             and snapshot.floor_key[0] == angband_finale.DUNGEON_ANGBAND
             and snapshot.dungeon_level + 1 in angband_finale.FINALE

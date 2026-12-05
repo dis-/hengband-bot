@@ -27772,5 +27772,165 @@
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
+  },
+  "ability_sources.py:lent_hands_abilities": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the object abilities of the carried pieces a lent mining hand returns to (mining_loadout hands_lent), read by the destination gates."
+  },
+  "angband_finale.py:feasibility_due": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: whether policy_equipment runs the read-only owned search in the finale rank during the preparation (finale_prep owned_search_due)."
+  },
+  "angband_finale.py:preparing": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: whether the played finale style (finale_style active) has reached the 95F exploration."
+  },
+  "angband_finale.py:stone_to_mud_wanted": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: whether a Stone to Mud wand row is still wanted while preparing (owner 2026-11-20 Q7)."
+  },
+  "anti_magic_watch.py:worn_identities": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the sorted identities of the worn pieces."
+  },
+  "blind_teleport_staff.py:owned": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: whether a teleport staff is carried or at Home."
+  },
+  "deep_detection_rod.py:owned": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: whether a detection rod is carried, at Home or absorbed."
+  },
+  "equipment_transaction_session.py:EquipmentTransactionSession.reconcile_carried.matches": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: whether a carried item is the action's piece by move identity or identity."
+  },
+  "finale_style.py:finale_style": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the finale style of the class (device for the Magic-Eater, melee for the classes played as the Warrior, None otherwise; supervisor 2026-12-05 melee S1)."
+  },
+  "healing_reserve.py:owned": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the pack's and the Home's count of a kind (angband_finale owned)."
+  },
+  "magic_eater_devices.py:wonder_purchase_room": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: how many more Wands of Wonder may be bought (hold limit, three while preparing)."
+  },
+  "policy_equipment.py:EquipmentMixin._equipment_exclusion_telemetry": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: bounded diagnostics of a search exclusion set."
+  },
+  "policy_equipment.py:EquipmentMixin._equipment_memory_contains": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: whether a piece is in a visit-scoped memory set."
+  },
+  "policy_equipment.py:EquipmentMixin._equipment_memory_keys": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the visit-scoped memory keys of a piece (id and identity)."
+  },
+  "policy_observation.py:ObservationMixin._current_pinned_identities": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the slots and identities of the worn cursed pieces."
+  },
+  "warrior_optimization.py:optimization_blockers": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: why the loadout search cannot run on this board (prepare_warrior_optimization and the visit target read them)."
+  },
+  "melee_finale.py:gear_keep_reason": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the melee-finale-gear keep reason of a resist curse / shards / telepathy piece of a melee-finale candidate (item_need keep_reason; supervisor 2026-12-05 melee S2)."
+  },
+  "melee_finale.py:next_target": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the melee finale's next target (Oberon first, the Serpent once quest 8 is done)."
+  },
+  "melee_finale.py:owned_share": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the share of the melee table's *Healing* count owned (pack and Home) for a melee-finale candidate, None otherwise; the Black Market's optional pick ranks by it."
+  },
+  "melee_finale.py:shortage": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the *Healing* a melee-finale candidate still owes the table's Serpent count (pack and Home); the Black Market's existing optional purchase reads it via angband_finale shortage."
   }
 }

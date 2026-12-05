@@ -18,6 +18,7 @@ from hengbot.equipment_encounters import (
 from hengbot.policy_constants import SPEED_GATE_MINIMA
 from hengbot.speed_valuation import permanent_player_speed
 from hengbot.equipment_optimizer import (
+    FINALE_MELEE,
     ABILITY_FLAG,
     DEPTH_BANDS,
     _meets_static_requirements,
@@ -42,7 +43,7 @@ from hengbot.equipment_transaction_planner import (
 )
 from hengbot.equipment_class_profile import EQUIPMENT_CLASS_PROFILES
 from hengbot.equipment_utility import with_destruction_means
-from hengbot import angband_cap, equipment_rules
+from hengbot import angband_cap, equipment_rules, finale_style
 from hengbot.me_loadout_offense import (
     finale_power_success, offense_inputs as magic_eater_offense_inputs,
 )
@@ -1045,11 +1046,17 @@ def prepare_warrior_optimization(
     like a known cursed item.
 
     ``finale`` (angband_finale ``preparing``, owner 2026-11-20): the 99F/100F loadout's order
-    (equipment_optimizer ``finale_rank``) decides; ``cap_lifted``: the 95F cap is lifted, so
+    (equipment_optimizer ``finale_rank``; ``melee_finale_rank`` for a melee character, the
+    read-only search of the melee finale's readiness, supervisor 2026-12-05) decides; ``cap_lifted``: the 95F cap is lifted, so
     the destination's monsters are read past it.
     """
     current = current_loadout(items)
     player = snapshot.player
+    # The finale's rank by the way the character fights it (finale_style, supervisor 2026-12-05):
+    # a melee character's read-only search over the owned gear ranks by the melee finale's
+    # (equipment_optimizer ``melee_finale_rank``) and skips the Magic-Eater's exhaustive seeds.
+    if finale and finale_style.finale_style(snapshot) == finale_style.MELEE:
+        finale = FINALE_MELEE
     blockers = optimization_blockers(
         snapshot, items, knowledge, home_scan_complete=home_scan_complete,
         calibration=calibration)
@@ -1287,7 +1294,7 @@ def prepare_warrior_optimization(
                 intrinsic_abilities=intrinsic_abilities.intersection(ABILITY_FLAG),
                 has_destruction=has_destruction, staff_gate=staff_gate,
                 deadline=min(closure_deadline, monotonic() + FINALE_SEARCH_SECONDS))
-            if finale else ())
+            if finale is True else ())
         if search_factory is enumerate_single_slot_variants:
             result = optimize_single_slot_closure(
                 current, lambda seed: search(seed), optimize,

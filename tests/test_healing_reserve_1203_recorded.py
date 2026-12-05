@@ -198,7 +198,7 @@ class HealingReservePropertyTest(unittest.TestCase):
         for me, won, preparing, town, depth, quest in itertools.product(
                 (False, True), (False, True), (False, True), (False, True), (30, 49, 50, 84), (0, 10, 40)):
             snapshot = SimpleNamespace(in_town=town, dungeon_level=depth, floor_key=(1, depth, 0))
-            with self.subTest(me=me, won=won, preparing=preparing, town=town, depth=depth, quest=quest),                     mock.patch.object(finale, "magic_eater", return_value=me),                     mock.patch.object(healing_reserve, "finale_won", return_value=won),                     mock.patch.object(finale, "preparing", return_value=preparing),                     mock.patch.object(finale, "carry_counts", return_value={kind: 30}),                     mock.patch.object(healing_reserve, "_quest_gate", return_value=quest):
+            with self.subTest(me=me, won=won, preparing=preparing, town=town, depth=depth, quest=quest),                     mock.patch.object(healing_reserve.finale_style, "device", return_value=me),                     mock.patch.object(healing_reserve, "finale_won", return_value=won),                     mock.patch.object(finale, "preparing", return_value=preparing),                     mock.patch.object(finale, "carry_counts", return_value={kind: 30}),                     mock.patch.object(healing_reserve, "_quest_gate", return_value=quest):
                 reserve = me and not won and (preparing or (not town and depth >= 50))
                 self.assertEqual(healing_reserve.gate(mock.Mock(), snapshot, kind),
                                  max(30 if reserve else 0, quest))

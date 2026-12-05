@@ -34,6 +34,9 @@ capabilities those rules already have (``casts_realm_spells``, realm_spells).
   absorbs it (its own rules: me_device_policy, the capped staff destroyed by home_fate), and the
   Berserker, which cannot use a device (destruction_means ``device_success`` 0).  Its Staff of
   *Destruction* is never sold, destroyed or dropped (never_dispose ``kept_staff``).
+* ``fights_finale_with_devices``: the class whose 99F/100F finale is the absorbed devices' plan
+  (the Magic-Eater); every other class the bot plays as the Warrior fights it in melee
+  (finale_style, supervisor 2026-12-05).
 * ``class_row``: a strategy's ``*_by_class`` row for the class, the Warrior's row for a
   class played as the Warrior when the file names no row of its own (strategy/quests).
 """
@@ -77,6 +80,12 @@ def refused_by_anti_magic(class_id: Any) -> bool:
 def keeps_device_staves(class_id: Any) -> bool:
     """The class uses a staff as the carried item (not absorbed, not unusable)."""
     return class_id not in (PLAYER_CLASS_MAGIC_EATER, PLAYER_CLASS_BERSERKER)
+
+
+def fights_finale_with_devices(class_id: Any) -> bool:
+    """The class fights the 99F/100F finale with its absorbed devices (the Magic-Eater: the
+    angband_finale plan, owner 2026-11-20); finale_style reads it."""
+    return class_id == PLAYER_CLASS_MAGIC_EATER
 
 
 def class_row(rows: Mapping[str, Any] | None, class_id: Any, default: Any = None) -> Any:
