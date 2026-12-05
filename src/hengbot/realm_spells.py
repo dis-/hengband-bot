@@ -59,7 +59,7 @@ from dataclasses import dataclass
 
 from hengbot import anti_magic_watch
 from hengbot.class_roles import casts_realm_spells
-from hengbot.policy_constants import IDENTIFY_FAIL_LIMIT
+from hengbot.policy_constants import IDENTIFY_FAIL_LIMIT, RELIABLE_MIN_SUCCESS_PERCENT
 from hengbot.model import (
     SV_SCROLL_IDENTIFY, SV_SCROLL_PHASE_DOOR, SV_SCROLL_STAR_IDENTIFY, SV_SCROLL_TELEPORT,
     SV_SCROLL_TELEPORT_LEVEL, SV_SCROLL_WORD_OF_RECALL, TVAL_SCROLL, TVAL_SORCERY_BOOK,
@@ -169,8 +169,9 @@ ESCAPE_SPELLS = {SV_SCROLL_TELEPORT: TELEPORT, SV_SCROLL_PHASE_DOOR: PHASE_DOOR}
 # Teleport Away below this success is not a means.
 ESCAPE_MIN_SUCCESS = 50
 # me_capability's RELIABLE_MIN_SUCCESS (policy_constants 80): a utility cast (detection, mapping,
-# light) and the haste (owner 2026-11-04 「成功率8割以上のときに限定して」 for the absorbed Speed).
-RELIABLE_MIN_SUCCESS = 80
+# light) and the haste (owner 2026-11-04 「成功率8割以上のときに限定して」 for the absorbed Speed).  The
+# Magic-Eater's utility rows hold the same line (me_powers ``settles``).
+RELIABLE_MIN_SUCCESS = RELIABLE_MIN_SUCCESS_PERCENT
 
 POLICY_LISTS = "_realm_spell_lists"
 STATUS_LEARNED = frozenset({"available", "untried"})

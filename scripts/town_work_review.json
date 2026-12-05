@@ -11182,6 +11182,17 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
   },
+  "me_powers.py:settles": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "A utility row's success on this board (me_powers.stunned_success, the game's rate) against me_capability.RELIABLE_MIN_SUCCESS; against_hostile rows pass; returns a bool, no command.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
   "me_powers.py:power_key": {
     "classification": "dungeon-only",
     "rows": [
