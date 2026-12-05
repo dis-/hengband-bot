@@ -2902,8 +2902,13 @@ class CombatMixin:
                 # Owner 2026-11-13: on the 即死 board with no Teleportation scroll to read (none
                 # carried, or blind) the same set counts (n1-b life-391: Fafnir and Smaug only
                 # sensed at 12 and 15 cells, the absorbed *Destruction* at 87%).
+                # Beside a follower (no teleport is an escape, owner 2026-11-09 「*破壊*>テレポート
+                # アウェイ>戦闘」) a failed cast is asked again here (destruction_use ``retry_key``,
+                # n1-e life-002); else its fallback is the teleport below as before (11-04).
                 if not guardian_reposition and not scroll_first and not blind_teleport_first and (
                         used := destruction_use.key(self, snapshot, leaving=engagement)
+                        or (destruction_use.retry_key(self, snapshot, leaving=engagement)
+                            if followers else None)
                 ) is not None:
                     return used
                 if (pack_teleport or survivable_teleport) and (
