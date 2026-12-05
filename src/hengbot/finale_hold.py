@@ -59,6 +59,7 @@ preparation phase idle and only supplies the Black Market sells short, the circu
 """
 from __future__ import annotations
 
+from hengbot import finale_style
 from hengbot.model import DUNGEON_ANGBAND
 from hengbot.policy_constants import WAIT_KEY
 
@@ -84,7 +85,7 @@ def relay_floor(policy, snapshot) -> bool:
     """The floor the finale's regeneration climbed to and will go down from: one floor above the
     99F/100F floor whose quest the regeneration runs, on the expedition (the cap lifted)."""
     from hengbot import angband_finale  # import cycle
-    if (snapshot.in_town or not angband_finale.magic_eater(snapshot)
+    if (snapshot.in_town or not finale_style.device(snapshot)
             or not angband_finale.lifted(policy)):
         return False
     dungeon_id, level, quest_id = snapshot.floor_key

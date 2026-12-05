@@ -33,6 +33,7 @@ What one record holds (``Fight.record``):
   advanced;
 * ``target_hp``: the target's health in the game's health-bar steps (tenths of its HP,
   monster-status display's ten stars), one ``[game turn, tenths]`` row per change;
+* ``style``: how the character fights it (finale_style: ``device``, ``melee``);
 * ``abort``: why it ended -- ``killed``, ``death``, ``recall:<the battle's recall cases>``
   (angband_finale_battle ``Battle.recall_why``) or ``left-floor:<the last decision's reason>``.
 
@@ -116,9 +117,11 @@ class Fight:
     """One open fight (persisted in the life summary while it lasts)."""
 
     def __init__(self, snapshot, depth: int) -> None:
+        from hengbot import finale_style  # the S1 seam
         quest, race = TARGETS[depth]
         player = snapshot.player
         self.depth, self.quest, self.race = depth, quest, race
+        self.style = finale_style.finale_style(snapshot)
         self.floor = list(snapshot.floor_key)
         self.start_turn = self.last_turn = snapshot.turn
         self.hp_start = player.hp
@@ -189,6 +192,7 @@ class Fight:
         turns = self.damage_turns
         return {
             "version": VERSION, "depth": self.depth, "quest": self.quest, "target": self.race,
+            "style": getattr(self, "style", None),
             "floor": self.floor, "start_turn": self.start_turn, "end_turn": self.last_turn,
             "game_turns": self.last_turn - self.start_turn, "player_turns": self.player_turns,
             "hp_start": self.hp_start, "hp_end": end_hp, "max_hp": self.max_hp,

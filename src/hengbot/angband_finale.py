@@ -57,14 +57,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from hengbot import ability_sources
+from hengbot import ability_sources, finale_style
 from hengbot import restore_mana_target
 from hengbot.model import (
     DUNGEON_ANGBAND, SV_POTION_HEALING, SV_POTION_RESISTANCE, SV_POTION_RESTORE_MANA,
     SV_POTION_STAR_HEALING, SV_SCROLL_TELEPORT, TVAL_FOOD, TVAL_POTION, TVAL_SCROLL,
 )
 
-PLAYER_CLASS_MAGIC_EATER = 16
 # The floor the 95F exploration happens on (angband_cap.ANGBAND_DEPTH_CAP): a character whose
 # Angband recall depth reached it prepares the finale.
 PREPARE_DEPTH = 95
@@ -164,10 +163,6 @@ def memory(policy) -> Memory:
     return held
 
 
-def magic_eater(snapshot) -> bool:
-    return snapshot.player.class_id == PLAYER_CLASS_MAGIC_EATER
-
-
 def _kind(item) -> tuple[int, int]:
     return item.tval, item.sval
 
@@ -242,9 +237,10 @@ def angband_depth(snapshot) -> int:
 
 
 def preparing(snapshot) -> bool:
-    """A Magic-Eater whose Angband recall depth reached the 95F exploration: the supply plan and
-    the dedicated loadout hold from here on."""
-    return magic_eater(snapshot) and angband_depth(snapshot) >= PREPARE_DEPTH
+    """A character whose finale is played (finale_style ``active``: the Magic-Eater's) and whose
+    Angband recall depth reached the 95F exploration: the supply plan and the dedicated loadout
+    hold from here on."""
+    return finale_style.active(snapshot) and angband_depth(snapshot) >= PREPARE_DEPTH
 
 
 def restore_mana_goal(policy, snapshot) -> int | None:
@@ -483,8 +479,7 @@ def no_ammunition(policy, snapshot) -> bool:
     so none is picked up; the unused-ammo junk class (policy_helpers ``_junk_class``), so a stack
     another launcher fires is deposited too, not destroyed.  The launcher itself stays worn for
     its abilities (owner 2026-11-18 「弓枠は追加能力や耐性のみで評価する」)."""
-    player = getattr(snapshot, "player", None)
-    if getattr(player, "class_id", None) != PLAYER_CLASS_MAGIC_EATER:
+    if not finale_style.device(snapshot):
         return False
     from hengbot import finale_prep  # import cycle
     if finale_prep.ammo_barred(policy):
@@ -632,7 +627,7 @@ def small_floor_due(policy, snapshot) -> bool:
     """The cap is lifted and the option was not set yet this life: before the descent."""
     held = memory(policy)
     return bool(lifted(policy) and not held.small_floor_set
-                and held.small_floor_pending is None and magic_eater(snapshot))
+                and held.small_floor_pending is None and finale_style.active(snapshot))
 
 
 def small_floor_key(policy, snapshot) -> str | None:

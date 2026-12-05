@@ -27781,6 +27781,30 @@
     "context": "Possible town/store context: retained conservatively; no module exclusion.",
     "evidence": "Data/selector result; no independent command or effect credit. pure helper: the object abilities of the carried pieces a lent mining hand returns to (mining_loadout hands_lent), read by the destination gates."
   },
+  "angband_finale.py:feasibility_due": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: whether policy_equipment runs the read-only owned search in the finale rank during the preparation (finale_prep owned_search_due)."
+  },
+  "angband_finale.py:preparing": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: whether the played finale style (finale_style active) has reached the 95F exploration."
+  },
+  "angband_finale.py:stone_to_mud_wanted": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: whether a Stone to Mud wand row is still wanted while preparing (owner 2026-11-20 Q7)."
+  },
   "anti_magic_watch.py:worn_identities": {
     "classification": "data",
     "rows": [
@@ -27796,6 +27820,22 @@
     ],
     "context": "Possible town/store context: retained conservatively; no module exclusion.",
     "evidence": "Data/selector result; no independent command or effect credit. pure helper: whether a carried item is the action's piece by move identity or identity."
+  },
+  "finale_style.py:finale_style": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the finale style of the class (device for the Magic-Eater, melee for the classes played as the Warrior, None otherwise; supervisor 2026-12-05 melee S1)."
+  },
+  "magic_eater_devices.py:wonder_purchase_room": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: how many more Wands of Wonder may be bought (hold limit, three while preparing)."
   },
   "policy_equipment.py:EquipmentMixin._equipment_exclusion_telemetry": {
     "classification": "data",
