@@ -62,7 +62,7 @@ keys come from ``town_key`` (the objectives ladder, before the ordinary town wor
               recall counts down.
 ``done``      the expedition: the mark holds until the next town board.
 
-No equipment swap starts while ``home``, ``check`` or ``loadout`` runs (``holds_swap``), and the
+No equipment swap starts while a step before ``swap`` runs (``holds_swap``), and the
 phase enters ``home`` and ``loadout`` only with no swap under way: the order of the worn loadout's search never
 changes under a swap (n1-b life-411 2026-11-20 22:29-22:32: a swap through Home failed half done
 when the order changed mid-visit).  A step that cannot complete stops the phase with a named reason
@@ -370,10 +370,22 @@ def owned_search_due(policy) -> bool:
     return bool(held is not None and held.step == CHECK)
 
 
+# The steps before the swap step: no equipment swap starts while one of them runs (``holds_swap``).
+BEFORE_SWAP = STEPS[:STEPS.index(SWAP)]
+
+
 def holds_swap(policy) -> bool:
-    """No equipment swap starts before the phase's swap step (policy_equipment)."""
+    """No equipment swap starts before the phase's swap step (policy_equipment): every step before
+    it (``BEFORE_SWAP``).
+
+    The ammunition, tidy and supplies steps were missing from the list.  n1-c life-231 (2026-12-05
+    21:47:35, Zombie Magic-Eater Lv50, bot-a853b568c): the ordinary-order search of the check step
+    started a swap in the supplies step that deposited the 強力射のロング・ボウ (the worn loadout's
+    ordinary order does not wear it); the loadout step's search in the finale's rank then took it
+    out again, and the visit's second exit from the Home met the first one's board
+    (livelock:exhausted).  The swap step's own search decides what is worn and carried."""
     held = getattr(policy, STATE, None)
-    return bool(held is not None and held.step in (HOME, CHECK, FOOD, LOADOUT))
+    return bool(held is not None and held.step in BEFORE_SWAP)
 
 
 def routed(policy) -> bool:

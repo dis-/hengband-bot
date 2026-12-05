@@ -41,7 +41,9 @@ class CheckDoneTest(unittest.TestCase):
         with mock.patch.object(finale_prep, "set_missing", return_value=[]):
             finale_prep.check_done(policy, snapshot=None)
         self.assertEqual(held.step, finale_prep.AMMO)
-        self.assertFalse(finale_prep.holds_swap(policy))
+        # The ammunition step still holds the swap: none starts before the swap step (n1-c
+        # life-231 2026-12-05, the supplies step's ordinary swap undone by the swap step).
+        self.assertTrue(finale_prep.holds_swap(policy))
 
     def test_a_set_missing_a_condition_stops_the_phase_by_name(self):
         policy, held = _policy(finale_prep.CHECK, _search(CHOSEN))
