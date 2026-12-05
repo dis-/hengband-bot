@@ -430,6 +430,11 @@ EQUIPMENT_TRANSACTION_FINAL_STOP_REASONS = frozenset(
 # Home route failure of the transaction recurred on an unchanged board: the swap waits for the
 # next visit and the town plan goes on (n1-a life-546 2026-12-01 17:37:31).
 HOME_ROUTE_REPEAT_CLOSURE = "home-route-repeat"
+# The visit closure's reason (policy_equipment ``_close_equipment_home_full_route``) when the
+# visit's full-Home record (the equipment deposit tombstone) refuses a swap's route to its deposit:
+# the swap ends for the visit instead of waiting on a refusal its abandonment regenerates; the
+# record's release (a Home page with room, a new visit) reopens it (n1-a life-546 2026-12-05).
+HOME_FULL_ROUTE_CLOSURE = "home-full-route"
 
 # Reasons on which the driver stops instead of deciding again.  It lives here,
 # not in cli.py, so a reader of recorded rows can name a

@@ -4,6 +4,7 @@ requirement stop carries its debt (MAINTAINABILITY.md rule 2, 2026-11-27)."""
 import tests  # noqa: F401
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
@@ -185,6 +186,49 @@ class HomeMixin:
         sites = lint.stop_sites(lint.repository_sources())
         self.assertEqual(lint.equipment_terminal_failures(sites), ([], []))
         self.assertNotIn('equipment-transaction:home-route-repeat-terminal', lint.FINAL_REASONS)
+
+    def test_an_equipment_refusal_without_failure_memory_needs_a_closing_resolver(self):
+        """Equipment refusal class check (n1-a life-546 2026-12-05 11:13:47): the swap's Home route
+        refused while the full-Home record stood, the abandoned swap planned again unchanged, 16
+        alternating waits until town:blocked:stage-deadline:equipment."""
+        source = '''
+class EquipmentMixin:
+    def _abandon_blocked_equipment_transaction(self, snapshot=None):
+        session = self._equipment_transaction_session
+        route_blocked = "route-gone" in getattr(session, "blockers", ())
+        retired = "never-sent" in session.blockers
+    def _town_key(self, snapshot):
+        self._block_equipment_transaction("route-gone")
+        self._block_equipment_transaction("piece-refused")
+    def _close_route(self, snapshot):
+        self._equipment_transaction_visit_closure = {"reason": "x"}
+    def _not_a_closer(self, snapshot):
+        self._equipment_transaction_session = None
+'''
+        sources = {'policy_equipment': source}
+        with TemporaryDirectory() as raw:
+            root = Path(raw)
+            # Unlisted: the exempt blocker a block sends; the one nobody sends and the one with
+            # failure memory are not of the class.
+            failures = lint.equipment_refusal_failures(sources, resolutions={}, root=root)
+            self.assertEqual(len(failures), 1, failures)
+            self.assertIn("'route-gone'", failures[0])
+            # Listed with a resolver that does not close, and a missing property test.
+            failures = lint.equipment_refusal_failures(
+                sources, resolutions={'route-gone': (('_not_a_closer',), 'p.py')}, root=root)
+            self.assertEqual(len(failures), 2, failures)
+            (root / 'p.py').write_text('route-gone _close_route', encoding='utf-8')
+            self.assertEqual(lint.equipment_refusal_failures(
+                sources, resolutions={'route-gone': (('_close_route',), 'p.py')}, root=root), [])
+            # A listed blocker no longer exempt or no longer sent is stale.
+            failures = lint.equipment_refusal_failures(
+                sources, resolutions={'route-gone': (('_close_route',), 'p.py'),
+                                      'never-sent': (('_close_route',), 'p.py')}, root=root)
+            self.assertEqual(len(failures), 1, failures)
+            self.assertIn('never-sent', failures[0])
+
+    def test_the_repository_equipment_refusals_close_the_swap(self):
+        self.assertEqual(lint.equipment_refusal_failures(lint.repository_sources()), [])
 
 
     def test_a_quest_block_meaning_nothing_left_never_halts_unlisted(self):

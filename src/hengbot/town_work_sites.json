@@ -11019,6 +11019,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "policy_equipment.py:EquipmentMixin._close_equipment_home_full_route": {
+    "classification": "adapter",
+    "rows": [
+      "equipment-transaction"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "policy_equipment.py:EquipmentMixin._closed_visit_failure_preparation": {
     "classification": "data",
     "rows": [

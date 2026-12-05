@@ -119,6 +119,7 @@ from hengbot.policy_types import (
 )
 from hengbot.policy_constants import (
     AMMO_CARRY_TARGET,
+    HOME_FULL_ROUTE_CLOSURE,
     HOME_ROUTE_REPEAT_CLOSURE,
     DEEP_FLOOR_DEPTH,
     DESTRUCTION_GATE_LABEL,
@@ -2932,6 +2933,41 @@ class EquipmentMixin:
             "turn": None if snapshot is None else snapshot.turn,
         }
 
+    def _close_equipment_home_full_route(
+        self, snapshot: Snapshot, session: EquipmentTransactionSession,
+    ) -> str | None:
+        """The visit's full-Home record refuses the swap's route to its deposit: close the swap.
+
+        The record (``_equipment_home_deposit_tombstone``) is this visit's one answer to "may an
+        equipment deposit go to the Home"; the full-Home relief's earned slot keeps it standing
+        (the slot is the relief's own retry deposits', step 1.5a pin4).  A swap the optimizer
+        planned while it stands (the planners read the Home's capacity fact, which the relief's
+        end drops) is ended for the visit here, the way the repeated route failure is
+        (``_close_equipment_route_repeat``): the abandonment rebuilds the restoration of anything
+        taken off (exempt from the closure), the closure keeps the optimizer from planning the
+        same swap again, and the worn kit departs (departure_leaf_classes OPTIONAL
+        ``equipment_departure_ready``).  The record's release
+        (``_clear_equipment_home_deposit_tombstone``: a Home page with room, a new visit) reopens
+        it.  Before 2026-12-05 the route was refused as ``home-route-unavailable`` with a wait,
+        the next decision abandoned the blocked session, the optimizer planned it again, and the
+        repeat closure that ends such a cycle is off while the record stands: n1-a life-546
+        2026-12-05 11:13, 16 alternating waits, town:blocked:stage-deadline:equipment.
+        Returns the town key (a wait under ``equipment-transaction:home-full-route-closed``).
+        """
+        target = session.target_loadout_id
+        # A route refusal, not a failure of the swap's pieces: no failure memory (the abandonment
+        # reads the blocker), so the reopened Home may plan the same swap.
+        self._block_equipment_transaction("home-route-unavailable")
+        self._abandon_blocked_equipment_transaction(snapshot)
+        self._equipment_transaction_visit_closure = {
+            "epoch": self._town_visit_epoch,
+            "reason": HOME_FULL_ROUTE_CLOSURE,
+            "target_loadout_id": target,
+            "turn": snapshot.turn,
+        }
+        self.last_reason = "equipment-transaction:home-full-route-closed"
+        return self._equipment_town_outcome(WAIT_KEY, label="home-full-route-closed")
+
     def _equipment_transaction_deposit_owns_item(self, item: InventoryItem) -> bool:
         """Reserve every remaining deposit for its registered session owner."""
         session = self._equipment_transaction_session
@@ -3158,6 +3194,10 @@ class EquipmentMixin:
         """An external capacity change or new visit reopens equipment search."""
         if self._equipment_home_full_refused_this_visit():
             self._equipment_home_deposit_tombstone = None
+            closure = getattr(self, "_equipment_transaction_visit_closure", None)
+            if closure is not None and closure.get("reason") == HOME_FULL_ROUTE_CLOSURE:
+                # The closure stood on the record (_close_equipment_home_full_route).
+                self._equipment_transaction_visit_closure = None
             self._equipment_retired_worn_item_ids = frozenset()
             self._equipment_optional_failure_pending = None
             equipment_target.clear_loadout_target(self)
@@ -3778,13 +3818,16 @@ class EquipmentMixin:
             # Once this town visit refused a deposit into a full Home, no new
             # equipment session may route back there (whatever ended the last
             # one); only restoration of removed gear may still use Home.
-            home_route_blocked = (
+            if (
                 self._equipment_home_full_refused_this_visit()
                 and not self._equipment_transaction_restoring
                 and any(a.kind == "deposit" for a in session.plan.actions[session.index:])
-            )
+            ):
+                # The record refuses the route for the rest of the visit: the swap ends here
+                # (one answer), never a blocked wait whose abandonment the optimizer re-plans.
+                return self._close_equipment_home_full_route(snapshot, session)
             action = session.current_action
-            if not home_route_blocked and action is not None and action.kind == "deposit":
+            if action is not None and action.kind == "deposit":
                 retained_target = next((
                     item for item in snapshot.inventory
                     if item.is_equipment
@@ -3814,8 +3857,7 @@ class EquipmentMixin:
                 self._shopping_approach_step(
                     snapshot, STORE_HOME, requester='equipment-txn'
                 )
-                if not home_route_blocked
-                and self._ensure_home_visit_request(snapshot)
+                if self._ensure_home_visit_request(snapshot)
                 else None
             )
             if step is None or self._shopping_approach_store_type != STORE_HOME:

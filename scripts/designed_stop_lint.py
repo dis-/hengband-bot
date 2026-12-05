@@ -70,6 +70,14 @@ optional: the worn kit departs) and never halt.  A stop site, or a member of
 or a ``repeat`` fails unless listed in ``EQUIPMENT_TERMINAL_HALTS`` with why an essential
 invariant is broken.  Not a ratchet.
 
+Equipment refusal class check (2026-12-05, n1-a life-546 11:13:47, town:blocked:stage-deadline:
+equipment: the swap's Home route refused while the visit's full-Home record stood, the blocked
+session abandoned and planned again, 16 waits): a blocker ``_abandon_blocked_equipment_transaction``
+keeps no failure memory for (the next plan is unchanged) and some ``_block_equipment_transaction``
+sends must be listed in ``EQUIPMENT_REFUSAL_RESOLUTIONS`` with resolving functions that close the
+swap for the visit (assign ``_equipment_transaction_visit_closure``) and a property test naming the
+blocker and the resolvers.  Not a ratchet.
+
 Quest give-up class check (2026-12-01, n1-b life-424 19:57:24, quest:blocked:sweep-nothing-comes: three
 Dagons asleep in a room the plan's walk may not enter, the room sweep's seventh stop of one meaning): a
 quest block meaning "nothing left to do here" (no monster comes, nothing found, no route, the rounds
@@ -394,6 +402,93 @@ def equipment_terminal_failures(sites: dict[str, tuple], final_reasons=None,
             'transaction for the visit (the worn kit departs) and go on, or list it in '
             'EQUIPMENT_TERMINAL_HALTS with the essential invariant it protects (MAINTAINABILITY.md 2)')
     return failures, sorted(reason for reason in halting if reason not in used)
+
+
+# ==== Equipment refusal class check (n1a-546-equip-home-route-1205, 2026-12-05) =====================
+# n1-a life-546 2026-12-05 11:13:47, town:blocked:stage-deadline:equipment: the town key refused the
+# swap's Home route (``home-route-unavailable``, a wait) because the visit's full-Home record stood,
+# the next decision abandoned the blocked session (``abandon-blocked``, a wait) and the optimizer
+# planned the same swap again, 16 times.  An abandonment on most blockers records the failed pieces
+# (``_equipment_transaction_failed_items``), so the next plan leaves them out and the cycle cannot
+# return.  The blockers ``_abandon_blocked_equipment_transaction`` exempts from that memory (a refused
+# route is no failure of the pieces) leave the next plan unchanged: such a blocker, once some
+# ``_block_equipment_transaction`` sends it, must be ended by a resolving action that closes the
+# swap for the visit (assigns ``_equipment_transaction_visit_closure``), and a property test must
+# drive every cause of it to that end.  blocker -> (resolving functions, property test).
+EQUIPMENT_ABANDON_SEAM = '_abandon_blocked_equipment_transaction'
+EQUIPMENT_BLOCK_CALL = '_block_equipment_transaction'
+EQUIPMENT_REFUSAL_RESOLUTIONS: dict[str, tuple[tuple[str, ...], str]] = {
+    'home-route-unavailable': (
+        # The record's refusal closes at once; another route refusal closes on its repeat.
+        ('_close_equipment_home_full_route', '_close_equipment_route_repeat'),
+        'tests/test_equipment_route_refusal_property.py'),
+}
+
+
+def _exempt_blockers(sources: dict[str, str]) -> set[str]:
+    """The blockers the abandonment tests with ``'<blocker>' in ...blockers...`` (no failure memory)."""
+    exempt = set()
+    for source in sources.values():
+        for node in ast.walk(ast.parse(source)):
+            if not (isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+                    and node.name == EQUIPMENT_ABANDON_SEAM):
+                continue
+            for test in ast.walk(node):
+                if (isinstance(test, ast.Compare) and len(test.ops) == 1
+                        and isinstance(test.ops[0], ast.In)
+                        and isinstance(test.left, ast.Constant) and isinstance(test.left.value, str)
+                        and 'blockers' in ast.unparse(test.comparators[0])):
+                    exempt.add(test.left.value)
+    return exempt
+
+
+def equipment_refusal_failures(sources: dict[str, str], resolutions=None, root=None) -> list[str]:
+    """Every failure-memory-exempt blocker a block sends has a registered closing resolver and
+    a property test naming the blocker and its resolvers (module comment above)."""
+    resolutions = EQUIPMENT_REFUSAL_RESOLUTIONS if resolutions is None else resolutions
+    root = REPOSITORY if root is None else root
+    sent, closers = set(), set()
+    for source in sources.values():
+        for node in ast.walk(ast.parse(source)):
+            if (isinstance(node, ast.Call) and _called_name(node) == EQUIPMENT_BLOCK_CALL
+                    and node.args and isinstance(node.args[0], ast.Constant)):
+                sent.add(node.args[0].value)
+            elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and any(
+                    isinstance(inner, ast.Assign) and any(
+                        isinstance(target, ast.Attribute)
+                        and target.attr == '_equipment_transaction_visit_closure'
+                        for target in inner.targets)
+                    for inner in ast.walk(node)):
+                closers.add(node.name)
+    exempt = _exempt_blockers(sources)
+    failures = []
+    for blocker in sorted(exempt & sent):
+        entry = resolutions.get(blocker)
+        if entry is None:
+            failures.append(
+                f'{EQUIPMENT_ABANDON_SEAM} keeps no failure memory for {blocker!r}, which a block '
+                'sends: the abandoned swap is planned again unchanged.  List it in '
+                'EQUIPMENT_REFUSAL_RESOLUTIONS with the action that closes the swap for the visit '
+                'and the property test that drives it (MAINTAINABILITY.md 2)')
+            continue
+        resolvers, test = entry
+        for name in resolvers:
+            if name not in closers:
+                failures.append(f'EQUIPMENT_REFUSAL_RESOLUTIONS[{blocker!r}]: {name} does not '
+                                'exist or does not close the swap for the visit '
+                                '(_equipment_transaction_visit_closure)')
+        path = root / test
+        if not path.is_file():
+            failures.append(f'EQUIPMENT_REFUSAL_RESOLUTIONS[{blocker!r}]: {test} does not exist')
+            continue
+        text = path.read_text(encoding='utf-8')
+        missing = [name for name in (blocker, *resolvers) if name not in text]
+        if missing:
+            failures.append(f'EQUIPMENT_REFUSAL_RESOLUTIONS[{blocker!r}]: {test} does not name '
+                            + ', '.join(missing))
+    failures += [f'EQUIPMENT_REFUSAL_RESOLUTIONS entry no longer names an exempt blocker a block '
+                 f'sends (remove it): {blocker}' for blocker in sorted(set(resolutions) - (exempt & sent))]
+    return failures
 
 
 # ==== Quest give-up class check (q33-sweep-1201, 2026-12-01; a block of its own) ====================
@@ -846,6 +941,8 @@ def main(argv: list[str] | None = None) -> int:
     failures += terminal_failures
     failures += [f'EQUIPMENT_TERMINAL_HALTS entry no longer names a halting reason (remove it): '
                  f'{reason}' for reason in terminal_stale]
+    # Equipment refusal class check (n1a-546-equip-home-route-1205).
+    failures += equipment_refusal_failures(sources)
     # Quest give-up class check (q33-sweep-1201).
     give_up_failures, give_up_stale = quest_give_up_failures(sites)
     failures += give_up_failures
