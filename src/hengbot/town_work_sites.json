@@ -8128,6 +8128,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "melee_finale.py:owed": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "melee_finale.py:owned_share": {
     "classification": "data",
     "rows": [

@@ -176,15 +176,34 @@ def kept_supply(policy, snapshot, item) -> bool:
     return angband_finale.owned(policy, snapshot, kind) - item.count < count
 
 
-def shortage(policy, snapshot, kind) -> int:
-    """What the candidate's purchases still owe a table row: its ``goal`` less the owned count
-    (pack and Home; the *Destruction* row in uses).  0 for any other kind or character."""
+def owed(policy, snapshot, kind) -> int:
+    """What a table row still lacks for the candidate: its ``goal`` less the owned count (pack
+    and Home; the *Destruction* row in uses).  0 for any other kind or character."""
     row = _row_of(kind)
     if row is None or not candidate(snapshot):
         return 0
     name, counts = row
     return max(0, required(policy, name, counts, table.PURCHASE_TARGET)
                - measured(policy, snapshot, name, kind))
+
+
+def held(policy, snapshot, kind) -> bool:
+    """A row owed whose purchase waits (supervisor 2026-12-05, before landing S3): while the style
+    is not played (no preparation phase: angband_finale ``preparing``) nothing is bought ahead of
+    the descent.  The simulated town visit of n1-a life-546 (tests/test_melee_finale_town_visit_1205.py)
+    showed why: the Teleportation scrolls bought past the ordinary carry stayed in the pack even
+    beside a Home stack of their kind (the ordinary deposit keeps the kept supplies carried), and
+    the Home holds 240 of 240 stacks.  The row is reported (``held_purchases``), never a stop; the
+    ordinary carries (the Heroism's 15, the Teleportation's departure count) buy as before."""
+    from hengbot import angband_finale  # import cycle
+    return owed(policy, snapshot, kind) > 0 and not angband_finale.preparing(snapshot)
+
+
+def shortage(policy, snapshot, kind) -> int:
+    """What the candidate's purchases still owe a table row (``owed``), 0 while it is ``held``."""
+    if held(policy, snapshot, kind):
+        return 0
+    return owed(policy, snapshot, kind)
 
 
 def owned_share(policy, snapshot, kind) -> float | None:
@@ -352,6 +371,8 @@ def readiness(policy, snapshot) -> dict:
         "battle_loop": battle,
         "targets": {name: dict(zip(("ready", "reasons"), ready_for(policy, snapshot, name)))
                     for name in table.TARGETS},
+        "held_purchases": [name for name, kind, _counts in table.SUPPLIES
+                           if held(policy, snapshot, kind)],
     }
     report["ready"] = ready(report)
     return report

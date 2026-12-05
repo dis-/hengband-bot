@@ -102,7 +102,9 @@ class StatRestoreRowTest(unittest.TestCase):
             replace(strength, sval=table.RESTORE_DEX[1], count=7))
         serpent = melee_finale.supply_rows(policy, self.board, table.SERPENT)["stat_restore"]
         self.assertEqual(serpent["measured"], 7)
-        self.assertEqual(angband_finale.shortage(policy, self.board, MUSHROOM), 13)
+        # 20 - 7 owed; the hold (not played) keeps the purchase's shortage at 0 (was 13).
+        self.assertEqual(melee_finale.owed(policy, self.board, MUSHROOM), 13)
+        self.assertEqual(angband_finale.shortage(policy, self.board, MUSHROOM), 0)
 
     def test_both_sustains_lower_the_serpent_count(self):
         angband_finale.memory(self.policy).owned_best = entry({SUST_STR, SUST_DEX}, 400)

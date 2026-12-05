@@ -160,14 +160,18 @@ class N1aReadinessTest(unittest.TestCase):
                                                   home[STAR_HEALING]))
 
     def test_the_black_market_star_healing(self):
-        """The visited Black Market's optional purchase (policy_shop) buys *Healing* up to the
-        Serpent's 60: 32 short of the owned 28."""
-        self.assertEqual(angband_finale.shortage(self.policy, self.board, STAR_HEALING), 32)
+        """The *Healing* row is owed up to the Serpent's 60: 32 short of the owned 28.  The
+        hold (supervisor 2026-12-05): the style is not played on this board, so the purchase's
+        shortage is 0 (was 32 before the hold) and the row is listed as held."""
+        self.assertEqual(melee_finale.owed(self.policy, self.board, STAR_HEALING), 32)
+        self.assertEqual(angband_finale.shortage(self.policy, self.board, STAR_HEALING), 0)
+        self.assertIn("star_healing",
+                      melee_finale.readiness(self.policy, self.board)["held_purchases"])
         self.assertAlmostEqual(angband_finale.owned_share(self.policy, self.board, STAR_HEALING),
                                28 / 60)
         # Stage S3: every table row is owed to its Serpent count (the Heroism 30 - 14).
-        self.assertEqual(angband_finale.shortage(self.policy, self.board, HEROISM), 16)
-        self.assertEqual(angband_finale.shortage(self.policy, self.variant(level=49), STAR_HEALING), 0)
+        self.assertEqual(melee_finale.owed(self.policy, self.board, HEROISM), 16)
+        self.assertEqual(melee_finale.owed(self.policy, self.variant(level=49), STAR_HEALING), 0)
 
     def test_no_melee_board_reaches_the_battle(self):
         """Property: on every Angband depth 95-100 with a recall depth 95-100, in the dungeon
