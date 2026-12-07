@@ -1886,6 +1886,9 @@ REGISTRY = (
     # policy_shop
     S("_cross_town_shopping_funds", "policy_shop", LIFE,
       "policy_shop: cross town shopping funds (no comment at its definition)"),
+    S("_cross_town_funds_set_epoch", "policy_shop", LIFE,
+      "The town visit (its epoch) whose cross-town trip opened the fundraising set for its gold; "
+      "the set opens once a visit (_cross_town_funds_short)."),
     S("_fundraising_affordable_food_seen", "policy_shop", LIFE,
       "policy_shop: fundraising affordable food seen (no comment at its definition)"),
     S("_home_digger_seen_pages", "policy_shop", VISIT,
@@ -2545,6 +2548,10 @@ RESTART = {
     # quest_absorbed_attack (2026-12-07): a new process may rest up to RECHARGE_REST_LIMIT more.
     "_final_target_recharge_rests": Restart(MAY_BE_LOST, "quest_absorbed_attack",
                                             "lost: a new process may rest the floor's bound again"),
+    # policy_shop 2026-12-07 (n1-b life-435): the cross-town trip's fundraising set of a visit.
+    "_cross_town_funds_set_epoch": Restart(MAY_BE_LOST, "policy_shop",
+                                           "lost: a new process may open the visit's set once "
+                                           "more, then the town end settles the short leaf"),
     "_meal": Restart(MAY_BE_LOST, "meal",
                      "a restart mid-meal ends it; the next hungry board starts the next one"),
     "_destruction_loot_memory": Restart(MAY_BE_LOST, "destruction_loot",

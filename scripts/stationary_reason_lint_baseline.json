@@ -124,7 +124,6 @@
     "policy_quest.py:QuestMixin._quest_sweep_pack_space_key: unregistered wait 'quest:sweep:defer-full-pack-loot'": 1,
     "policy_shop.py:ShopMixin._atomic_shop_transaction_key: unregistered wait 'shop:one-shot-buy'": 1,
     "policy_shop.py:ShopMixin._atomic_shop_transaction_key: unregistered wait 'shop:one-shot-sell'": 1,
-    "policy_shop.py:ShopMixin._cross_town_shopping_key: unregistered wait 'town:cross-town-shopping-needs-funds'": 1,
     "policy_shop.py:ShopMixin._shop_core: unregistered wait 'home:atomic-queue-withdraw-await-confirmation'": 1,
     "policy_shop.py:ShopMixin._shop_core: unregistered wait 'home:atomic-queue-withdraw-pending-hold'": 1,
     "policy_shop.py:ShopMixin._shop_core: unregistered wait 'home:full-skip:surplus-queue-withdraw-failed'": 1,
