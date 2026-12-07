@@ -88,6 +88,12 @@ CONFUSION_ENDED = frozenset({"やっと混乱がおさまった。", "You feel l
 _CONFUSION_PENDING = "_confusion_cure_turn"     # (floor, turn) of the last confusion cure
 _CONFUSION_LATCH = "_confusion_relapse_floor"    # floor whose confusion came back after a cure
 RELAPSE_SPEED_REASON = "emergency:reconfused-speed"
+# (floor, count) of the cures undone beside a faster confuser on that floor (confusion_cure_futile).
+_CONFUSION_RELAPSES = "_confusion_relapse_count"
+# Supervisor 2026-12-07 (the request's 「2 such re-confusions」): the second undone cure shows the
+# confuser outpaces every cure; the first may be a single unlucky claw.
+CONFUSION_RELAPSE_FIGHT_COUNT = 2
+CONFUSION_FIGHT_REASON = "confused:fight-through"
 BLINDED = "目が見えなくなってしまった！"   # status/bad-status-setter.cpp set_blindness
 _PENDING = "_blind_cure_turn"         # (floor, turn) of the last blindness cure
 _LATCH = "_blind_cure_futile_floor"   # floor whose current blindness is not cured
@@ -209,10 +215,14 @@ def attacker_gone(policy, snapshot) -> bool:
 
 
 def _observe_confusion(policy, snapshot) -> None:
-    """Latch the confusion when the board after a cure shows it ended and back again."""
+    """Latch the confusion when the board after a cure shows it ended and back again; count
+    such a relapse beside a faster confuser (``confusion_cure_futile``)."""
     player = snapshot.player
     if not player.confused or getattr(policy, _CONFUSION_LATCH, None) != snapshot.floor_key:
         setattr(policy, _CONFUSION_LATCH, None)
+    relapses = getattr(policy, _CONFUSION_RELAPSES, None)
+    if relapses is not None and relapses[0] != snapshot.floor_key:
+        setattr(policy, _CONFUSION_RELAPSES, None)
     pending = getattr(policy, _CONFUSION_PENDING, None)
     if pending is None or snapshot.turn <= pending[1]:
         return
@@ -220,6 +230,48 @@ def _observe_confusion(policy, snapshot) -> None:
     if (pending[0] == snapshot.floor_key and player.confused
             and any(message in CONFUSION_ENDED for message in snapshot.messages)):
         setattr(policy, _CONFUSION_LATCH, snapshot.floor_key)
+        if outpacing_confusers(policy, snapshot):
+            count = getattr(policy, _CONFUSION_RELAPSES, None)
+            setattr(policy, _CONFUSION_RELAPSES,
+                    (snapshot.floor_key, (count[1] if count is not None else 0) + 1))
+
+
+def outpacing_confusers(policy, snapshot) -> list:
+    """The awake hostiles beside the player that confuse faster than it acts
+    (confuser_contact ``outpacing_confuser``, the one race test): such a monster acts again between
+    a cure and the player's next action, so the cure is undone before it buys anything."""
+    from hengbot import confuser_contact, teleport_follower  # import cycle
+
+    return [monster for monster in teleport_follower.adjacent(snapshot)
+            if not monster.asleep and confuser_contact.outpacing_confuser(policy, snapshot, monster)]
+
+
+def confusion_cure_futile(policy, snapshot) -> bool:
+    """Confused, and on this floor a cure was undone ``CONFUSION_RELAPSE_FIGHT_COUNT`` times by a
+    faster confuser beside the player, one of which is still there.
+
+    Supervisor 2026-12-07 (refining owner 2026-11-14 「混乱した後は今のまま（治療の薬→尽きたら戦う）」
+    as the blindness rule does, owner 2026-11-01 「回復後即盲目になった場合は戦闘による状況打開を試み
+    る」): n1-d life-003 (オークの洞窟19階, 667833-667948) drank ten Cure Critical Wounds and two
+    Healing into the <スラーネッシュ>の女悪魔 (speed +10 against +0), each undone by her next claws."""
+    relapses = getattr(policy, _CONFUSION_RELAPSES, None)
+    return bool(snapshot.player.confused and not snapshot.player.blind
+                and relapses is not None and relapses[0] == snapshot.floor_key
+                and relapses[1] >= CONFUSION_RELAPSE_FIGHT_COUNT
+                and outpacing_confusers(policy, snapshot))
+
+
+def confusion_fight_key(policy, snapshot, *, instant_death: bool = False) -> str | None:
+    """While ``confusion_cure_futile``: strike the faster confuser beside the player instead of the
+    confusion cure (the fight the 11-14 rule answers once the cures are spent), else None.  None
+    where the HP recovery potion is the cure (``_hp_recovery_first``: the 即死 board's heavy loss,
+    owner 2026-11-09 D): that heal stays, as the Speed dose and the low-HP heal before it."""
+    if (not confusion_cure_futile(policy, snapshot)
+            or _hp_recovery_first(policy, snapshot, instant_death=instant_death)):
+        return None
+    answer = combat_answer.adjacent_attack(
+        policy, snapshot, outpacing_confusers(policy, snapshot), CONFUSION_FIGHT_REASON)
+    return None if answer is None else answer.key
 
 
 def confusion_relapsed(policy, snapshot) -> bool:
@@ -750,6 +802,8 @@ def status_cure_key(policy, snapshot, *, blind_only: bool = False) -> str | None
         return None if blind_only else poison_cure_key(policy, snapshot)
     if (speed := speed_first_key(policy, snapshot)) is not None:
         return speed
+    if (strike := confusion_fight_key(policy, snapshot)) is not None:
+        return strike  # supervisor 2026-12-07: the cure is undone by a faster confuser
     # Supervisor 2026-12-03 (healing_reserve): the HP recovery potion a heavy loss would cure with
     # waits for the absorbed Healing (it cures and heals as much) always, and while a gate ahead
     # counts it, it is not drunk at all: the absorbed Cure Light Wounds and the Cure Critical

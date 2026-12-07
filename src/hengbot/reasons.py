@@ -512,6 +512,10 @@ _rows(None, "status_cure", _RULE_ATTACK + " (a short light/darkness blindness, n
 # blow (status_cure.dungeon_unseen_blow_key).
 _rows(None, "status_cure", _RULE_ATTACK + " (blind, an unseen blow on the board)",
       "blind:unseen-strike", "blind:unseen-strike:absorbed-power", attack=True)
+# Supervisor 2026-12-07 (n1-d life-003): two confusion cures undone by a faster confuser beside the
+# player; that confuser is struck instead of a third cure (status_cure.confusion_fight_key).
+_rows(None, "status_cure", _RULE_ATTACK + " (confusion cures undone by a faster confuser)",
+      "confused:fight-through", attack=True)
 _rows(None, ("policy_combat", "policy", "magic_eater", "me_device_attacks", "me_q1_torch", "breeder_area_attack",
              "policy_quest", "quest25_battle", "summon_response", "policy_supply"), _RULE_ATTACK,
       "ranged:fire", "ranged:fire-offset", "ranged:fire-target", "ranged:aim-wand", "ranged:throw-oil",

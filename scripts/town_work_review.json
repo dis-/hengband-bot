@@ -12096,6 +12096,17 @@
     "evidence": "Owner 2026-11-01 (#47 D57) 「回復後即盲目になった場合は戦闘による状況打開を試みる」: blind, latched by status_cure.observe (the board right after a blindness cure shows 「やっと目が見えるようになった。」 and the player blind again), a remembered adjacent attacker (blind_strike.remembered_cells), not afraid, HP at or above the low-HP walk threshold and fighting allowed in this dungeon: blind_strike.strike_key ('+' and a direction) under blind:fight-through, else None. Called only from _emergency_item right after the status cure; dungeon only (blind_strike memory is per floor); no independent progress.",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "status_cure.py:confusion_fight_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "evidence": "Supervisor 2026-12-07 (refining owner 2026-11-14 「混乱する前に離れるだけ」, mirroring the blindness fight-through of owner 2026-11-01 D57; n1-d life-003 667833-667948, 12 cures undone): confused, not blind, two confusion cures on this floor undone by an adjacent awake confuser faster than the player (status_cure._confusion_relapse_count), and HP recovery not first (_hp_recovery_first, the instant-death rule and the low-HP ladder unchanged): combat_answer.adjacent_attack on that confuser under confused:fight-through, else None. Called only from status_cure_key and _emergency_item's status block; dungeon survival only; no independent progress.",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "me_capability.py:_migrated": {
     "classification": "data",
     "evidence": "Data/selector result; no independent command or effect credit. pure key: an old int record key (a stage staff's sval) as record_key('staff', sval); other keys unchanged."

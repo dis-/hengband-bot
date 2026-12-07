@@ -57,6 +57,7 @@ VISIT_MEMORIES = (
     ("_blind_cure_turn", None, "status_cure"),
     ("_confusion_cure_turn", None, "status_cure"),
     ("_confusion_relapse_floor", None, "status_cure"),
+    ("_confusion_relapse_count", None, "status_cure"),
     ("_blind_cure_futile_floor", None, "status_cure"),
     ("_blind_attacker_floor", None, "status_cure"),
     ("_quest_sweep_engage_commit", None, "quest_sweep_target"),
