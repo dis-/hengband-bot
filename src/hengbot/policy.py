@@ -2,7 +2,7 @@ from __future__ import annotations
 from hengbot.home_full_relief import relief_of
 from hengbot import ability_sources, action_count, class_roles, home_take_admission, item_need
 from hengbot import equipment_target, food_supply, quest_entry_supply, quest_value
-from hengbot import angband_finale, haste_sustain, healing_reserve, me_deep_launcher
+from hengbot import angband_finale, haste_sustain, healing_reserve, me_deep_launcher, upkeep_substitute
 from hengbot import anti_magic_watch, casting_stat_drain, melee_finale_battle, strategy_profile
 from hengbot import approach_answer, fundraising_route, restock_wait, return_start
 from hengbot import me_power_success, ongoing_damage, safety_watch
@@ -6634,6 +6634,9 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         self._remember_swarm_distances(snapshot)
         if key is None and self._warning_prompt_stops_decision:
             return None
+        # The ladder's answer, as the stuck count reads an upkeep posted in its place
+        # (upkeep_substitute, n1-c life-232).
+        decided_key, decided_reason = key, self.last_reason
         key = self._flee_sustain_key(snapshot, key)
         # USER DECISION 2026-10-03 06:2x: Speed at a strong fight's start, in
         # place of the fighting action only.
@@ -6663,6 +6666,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         # A caster's study and the read of a list shown at another level (realm_spell_book).
         from hengbot import realm_spell_book
         key = realm_spell_book.periodic_key(self, snapshot, key)
+        upkeep_substitute.note(self, decided_key, decided_reason, key)
         if key is not selected:
             # The replaced key is never posted: what its owner waits for
             # cannot arrive, so its expectation of this decision is withdrawn.
