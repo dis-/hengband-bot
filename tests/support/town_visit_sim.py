@@ -6,7 +6,8 @@ itself instead (DECLARED CONSTRUCTED, store.cpp's observable effects only): a tr
 store, ``Escape`` leaves it, a Home deposit or take moves the stack (pages of the Home's
 ``page_size``), a purchase moves the units and the gold, a sale removes the units (no gold: the
 sale price is not modelled), an inscription writes the pack item's inscription, a wield or take-off
-of a slot one kind fills alone moves the piece (``TownVisit.wear``), ``~9`` answers the
+of a slot one kind fills alone or of a hand weapon (with the game's hand prompts and the take-off's
+shift of the other hand, n1-b life-435 2026-12-07) moves the piece (``TownVisit.wear``), ``~9`` answers the
 Home list of the current shelf, a read of the Scroll of Word of Recall starts the recall, a force-mode destroy
 (``0<count>k<letter>``) removes the units (one on an item inscribed ``!k``/``!*`` raises the game's
 confirmation, which the simulation reports as a stuck prompt).  Stacks
@@ -36,6 +37,8 @@ MERGING_TVALS = frozenset({70, 75, 80})  # scrolls, potions, food
 WORD_OF_RECALL = (70, 11)
 # The slot a kind fills alone (object/object-info.cpp wield_slot): bow, boots, gloves, helm,
 # crown, cloak, the three armours, light, amulet.
+# The hand weapons (do_cmd_wield's DIGGING, HAFTED, POLEARM, SWORD).
+WEAPON_TVALS = frozenset({20, 21, 22, 23})
 SINGLE_SLOTS = {19: "bow", 30: "feet", 31: "arms", 32: "head", 33: "head", 35: "outer",
                 36: "body", 37: "body", 38: "body", 39: "light", 40: "neck"}
 
@@ -77,6 +80,9 @@ class TownVisit:
         self.capacity = 240
         self.page_size = 52
         self.events, self.refusals, self.rows = [], [], []
+        cache = getattr(policy, "_skill_exp_cache", None)
+        self.skills = (None if cache is None else
+                       (cache[0], cache[1], getattr(policy, "_skill_exp_at_max", (False, False))))
         self._quiet(self.raw)
 
     # ------------------------------------------------------------ the loop
@@ -111,6 +117,8 @@ class TownVisit:
             self.raw = following
             if key.startswith("~9"):
                 self.consume_home_answer()
+            if key.startswith("~f"):
+                self.consume_skill_answer()
         return False
 
     # ------------------------------------------------------------ answers
@@ -141,6 +149,17 @@ class TownVisit:
         _consume_response_sequence([json.dumps(answer, ensure_ascii=False) + "\n"], self.policy,
                                    lambda _key: True, self.policy._monrace_knowledge,
                                    parse_snapshots=False, knowledge_ledger_path=self.ledger)
+
+    def consume_skill_answer(self):
+        """``~f``: the skill list (two-weapon and shield exp) as the policy last read it
+        (DECLARED: the values of its cache at the start; a visit gains no skill)."""
+        if self.skills is None:
+            raise UnknownKey(("~f", "no skill list read before the visit", self.policy.last_reason))
+        two_weapon, shield, at_max = self.skills
+        self.policy.consume_skill_knowledge({
+            "knowledge": {"skills": [{"id": 1, "exp": two_weapon, "at_max": at_max[0]},
+                                     {"id": 3, "exp": shield, "at_max": at_max[1]}]},
+            "player": {"level": self.raw["player"]["level"]}})
 
     def relabel(self, raw):
         for index, item in enumerate(raw["inventory"]):
@@ -184,15 +203,20 @@ class TownVisit:
         raw["inventory"] = [it for it in raw["inventory"] if it["count"] > 0]
         self.relabel(raw)
 
-    def wear(self, raw, command, selector):
+    def wear(self, raw, command, selector, answer=""):
         """``w`` a pack item into its one slot (the worn piece there to the pack), ``t`` a slot's
-        piece to the pack.  DECLARED CONSTRUCTED: only the slots one kind fills alone
-        (``SINGLE_SLOTS``; a hand or a ring asks which one and is not modelled), no weight."""
+        piece to the pack.  DECLARED CONSTRUCTED: the slots one kind fills alone
+        (``SINGLE_SLOTS``) and the two hands' weapons (``_wield_weapon``); a ring, a shield or a
+        weight is not modelled."""
         if command == "w":
             item = self._pack_item(raw, selector)
+            if item["tval"] in WEAPON_TVALS:
+                self._wield_weapon(raw, item, answer)
+                return
             slot = SINGLE_SLOTS.get(item["tval"])
-            if slot is None:
-                raise UnknownKey((command + selector, item["name"], self.policy.last_reason))
+            if slot is None or answer:
+                raise UnknownKey((command + selector + answer, item["name"],
+                                  self.policy.last_reason))
             self._take_out(raw, item, 1)
             worn = next((it for it in raw["equipment"] if it.get("slot") == slot), None)
             if worn is not None:
@@ -201,11 +225,76 @@ class TownVisit:
             raw["equipment"].append(dict(item, slot=slot, count=1))
             self.events.append(("wield", item["name"], slot))
             return
+        if answer:
+            raise UnknownKey((command + selector + answer, self.policy.last_reason))
         slot = next(name for name, key in EQUIPMENT_SLOT_KEY.items() if key == selector)
         worn = next(it for it in raw["equipment"] if it.get("slot") == slot)
         raw["equipment"].remove(worn)
         self._into_pack(raw, worn, 1, "takeoff")
         self.events.append(("takeoff", worn["name"], slot))
+        self._verify_equip_slot(raw, slot)
+
+    @staticmethod
+    def _worn(raw, slot):
+        return next((it for it in raw["equipment"] if it.get("slot") == slot), None)
+
+    def _verify_equip_slot(self, raw, slot):
+        """The hand left empty by a take-off (do_cmd_takeoff -> verify_equip_slot,
+        cmd-item/cmd-equipment.cpp:394-395, action/weapon-shield.cpp:23-80): an emptied main hand
+        takes the sub hand's uncursed weapon; an emptied sub hand takes a main hand's uncursed
+        piece that is no weapon."""
+        main, sub = self._worn(raw, "main_hand"), self._worn(raw, "sub_hand")
+        if slot == "main_hand" and main is None and sub is not None \
+                and sub["tval"] in WEAPON_TVALS and not sub.get("is_cursed"):
+            sub["slot"] = "main_hand"
+            self.events.append(("shift", sub["name"], "main_hand"))
+        elif slot == "sub_hand" and sub is None and main is not None \
+                and main["tval"] not in WEAPON_TVALS and not main.get("is_cursed"):
+            main["slot"] = "sub_hand"
+            self.events.append(("shift", main["name"], "sub_hand"))
+
+    def _wield_weapon(self, raw, item, answer):
+        """A hand weapon (do_cmd_wield, cmd-item/cmd-equipment.cpp:138-199, 224-290, wield_slot
+        object/object-info.cpp:41-56): the main hand when it is empty or both are held, else the
+        sub hand after 「二刀流で戦いますか？」 (``y``; ``n`` the main hand); an empty main hand
+        beside a sub-hand weapon asks the same (``n`` the sub hand); both hands held ask which
+        (``a``/``b``).  A cursed occupant refuses the wield."""
+        main, sub = self._worn(raw, "main_hand"), self._worn(raw, "sub_hand")
+        slot = "main_hand" if main is None or sub is not None else "sub_hand"
+        switch = None
+        if slot == "sub_hand":
+            if answer not in ("y", "n"):
+                raise UnknownKey(("dual-wield-prompt", item["name"], answer, self.policy.last_reason))
+            slot = "sub_hand" if answer == "y" else "main_hand"
+        elif main is None and sub is not None and sub["tval"] in WEAPON_TVALS:
+            if answer not in ("y", "n"):
+                raise UnknownKey(("dual-wield-prompt", item["name"], answer, self.policy.last_reason))
+            slot = "main_hand" if answer == "y" else "sub_hand"
+        elif main is not None and sub is not None:
+            chosen = {EQUIPMENT_SLOT_KEY["main_hand"]: "main_hand",
+                      EQUIPMENT_SLOT_KEY["sub_hand"]: "sub_hand"}.get(answer)
+            if chosen is None:
+                raise UnknownKey(("hand-prompt", item["name"], answer, self.policy.last_reason))
+            slot = chosen
+            if slot == "sub_hand" and main["tval"] not in WEAPON_TVALS:
+                switch = "main_hand"
+        elif answer:
+            raise UnknownKey(("no-prompt", item["name"], answer, self.policy.last_reason))
+        occupant = self._worn(raw, slot)
+        if occupant is not None and occupant.get("is_cursed"):
+            self.refusals.append(("cursed-hand", slot, item["name"]))
+            return
+        if switch is not None and not self._worn(raw, switch).get("is_cursed"):
+            # need_switch_wielding: the two hands' pieces swap, the wield goes to the other.
+            occupant["slot"], self._worn(raw, switch)["slot"] = switch, slot
+            slot = switch
+            occupant = self._worn(raw, slot)
+        self._take_out(raw, item, 1)
+        if occupant is not None:
+            raw["equipment"].remove(occupant)
+            self._into_pack(raw, occupant, 1, "wield-swap")
+        raw["equipment"].append(dict(item, slot=slot, count=1))
+        self.events.append(("wield", item["name"], slot))
 
     def store_ops(self, raw, store, body, page_number=0):
         """The in-store commands of ``body`` (one key may hold several) from the shown page
@@ -335,7 +424,7 @@ class TownVisit:
             self._pack_item(following, inscribe.group(1))["inscription"] = inscribe.group(2)
             self.events.append(("inscribe", inscribe.group(1), inscribe.group(2)))
             return following
-        wear = re.fullmatch(r"([wt])([a-zA-Z])", key)
+        wear = re.fullmatch(r"([wt])([a-zA-Z])([a-zA-Z]?)", key)
         if wear:
             self.wear(following, *wear.groups())
             return following

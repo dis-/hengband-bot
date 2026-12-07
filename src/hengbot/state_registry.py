@@ -2190,6 +2190,11 @@ REGISTRY = (
     # town_end_mining
     S("_town_end_mining_cycle", "town_end_mining", LIFE,
       "The town end's mining cycle for unmet departure conditions (town_end_mining) and its record beside the decision log."),
+    # unwieldable_digger
+    S("_unwieldable_digger_runs", "unwieldable_digger", LIFE,
+      "Consecutive 1F mining runs that left their floor without the digger in hand; at "
+      "RUN_LIMIT no mining set opens and the open one ends on the return (refuses); a run that "
+      "wears its digger or a dive floor sets it back to 0 (n1-b life-435 2026-12-07)."),
     # town_pack_headroom
     S("_pack_headroom_visit", "town_pack_headroom", LIFE,
       "town_pack_headroom: pack headroom visit (no comment at its definition)"),
@@ -2668,6 +2673,10 @@ RESTART = {
     # town_end_mining.
     "_town_end_mining_cycle": Restart(PERSISTED, "town_end_mining",
                                       "same or later game turn"),
+    # unwieldable_digger 2026-12-07 (n1-b life-435).
+    "_unwieldable_digger_runs": Restart(MAY_BE_LOST, "unwieldable_digger",
+                                        "lost: a new process may send RUN_LIMIT more runs down, "
+                                        "then the stay refuses mining again"),
     # policy_identification._apply_unseen_attack_restore.
     "_unseen_last_hit_floor": Restart(PERSISTED, "policy_identification",
                                       "same floor, inside UNSEEN_LOOT_QUIET_TURNS"),

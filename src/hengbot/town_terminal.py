@@ -36,7 +36,7 @@ from hengbot.policy_constants import (
 from hengbot.departure_readiness import readiness_table
 from hengbot.item_identity import sale_identity_of_signature
 from hengbot.departure_rescues import rescue_key
-from hengbot import sale_progress, store_settlement
+from hengbot import sale_progress, store_settlement, unwieldable_digger
 from hengbot.home_visit import HomeVisitKind
 from hengbot.town_pack_budget import permits
 from hengbot.quest_entry_requirements import allows_overweight_travel
@@ -2515,7 +2515,9 @@ def gather_town_end(policy: Any, board: Any, *, waive_top_ups: bool = False) -> 
             all(minimum["values"][name] is True for name in MINING_START_TRANSFER_LEAVES)
             and not policy._opening_q34_holds_fundraising(board)
             and not town_end_mining.closed_in_town(policy)
-            and not town_end_mining.closed_unfinishable(policy)))
+            and not town_end_mining.closed_unfinishable(policy)
+            # The stay's runs could not wield their digger (unwieldable_digger, the one answer).
+            and not unwieldable_digger.refuses(policy)))
 
 
 def verdict_town_end(material: TownEndMaterial) -> TownEnd:
