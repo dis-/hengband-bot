@@ -56,6 +56,7 @@ from hengbot.character_sheet import (
     SHEET_ENCODINGS, ArenaStanding, CharacterSheetUnavailable, _decode_sheet, arena_standing,
 )
 from hengbot.item_reservation import reserved_item_command
+from hengbot.magic_eater_devices import power_command_refused
 from hengbot.model import SV_STAFF_SPEED
 from hengbot.policy_constants import LEAVE_STORE_KEY, TOWN_TELEPORT_COST, WAIT_KEY
 from hengbot.quest_navigator import PICKUP_KEY
@@ -349,7 +350,7 @@ def _heal_key(policy, snapshot) -> str | None:
     (no potion works here)."""
     player = snapshot.player
     if (player.hp >= policy._low_hp_walk_threshold(player.max_hp) or player.blind
-            or player.confused or player.hallucinated):
+            or player.confused or player.hallucinated or power_command_refused(snapshot)):
         return None
     for kind, sval, _amount, _success in arena_odds.healing_rows(policy):
         if me_capability.charges(policy, snapshot, kind, sval) > 0:

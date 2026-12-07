@@ -118,9 +118,9 @@ class OverExtensionDeepestTest(AlternateDeepestVisit):
         # cave (30) is never a fallback.
         self.assertEqual(policy._missing_required_abilities(board, LANDINGS[MOUNTAIN]),
                          frozenset({"destruction"}))
-        self.assertFalse(policy._fallback_destination_allowed(ANTI_MELEE))
+        self.assertFalse(policy._fallback_destination_allowed(board, ANTI_MELEE))
         self.assertFalse(policy._can_fight_in_dungeon(ANTI_MELEE))
-        self.assertFalse(policy._fallback_destination_allowed(CHAMELEON_CAVE))
+        self.assertFalse(policy._fallback_destination_allowed(board, CHAMELEON_CAVE))
         self.assertEqual(policy._missing_required_abilities(board, LANDINGS[CASTLE]), frozenset())
         # Angband's recall depth is never lowered (「鉄獄の階は下げない」).
         self.assertEqual(board.dungeon_recall_depths[DUNGEON_ANGBAND], 70)

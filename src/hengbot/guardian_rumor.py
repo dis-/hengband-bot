@@ -40,7 +40,7 @@ def _openable(policy, snapshot) -> tuple[int, ...]:
         info.id for info in policy._dungeon_knowledge.values()
         if 0 < info.min_depth <= RUMOR_MAX_ENTRY_DEPTH
         and info.id not in snapshot.entered_dungeon_ids
-        and policy._fallback_destination_allowed(info.id)
+        and policy._fallback_destination_allowed(snapshot, info.id)
         and policy._fallback_landing_allowed(snapshot, info.id, info.min_depth))
 
 

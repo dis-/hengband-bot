@@ -9,7 +9,6 @@ from hengbot.quest_entry_requirements import allows_overweight, allows_overweigh
 from hengbot.policy_opening import OpeningRouteMixin
 from hengbot.quest_opening_readiness import q34_readiness_rejection_key, released as q34_opening_released
 
-from hengbot.dungeon_knowledge import exploration_destination_allowed
 from hengbot.item_reservation import reserved_item_command, decision_memo
 from hengbot.magic_eater import absorb_key, planned_throw_key
 from hengbot import quest_opening_light
@@ -6432,7 +6431,7 @@ class QuestMixin(OpeningRouteMixin):
         if committed is not None:
             info = self._dungeon_knowledge.get(committed)
             if (
-                not exploration_destination_allowed(committed)
+                not self._destination_allowed(snapshot, committed)
                 or committed == DUNGEON_CHAMELEON_CAVE
                 or committed in conquered
                 # Its budget spent (conquest_budget, 2026-11-26).
@@ -6455,7 +6454,7 @@ class QuestMixin(OpeningRouteMixin):
             info = self._dungeon_knowledge.get(did)
             if (
                 info is None
-                or not exploration_destination_allowed(did)
+                or not self._destination_allowed(snapshot, did)
                 or did == DUNGEON_CHAMELEON_CAVE
                 or did in conquered
                 # No final guardian (the Glass castle, id 20): nothing to conquer, the game

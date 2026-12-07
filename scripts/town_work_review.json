@@ -28551,5 +28551,38 @@
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
+  },
+  "magic_absorption.py:_completed_command": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success",
+    "context": "Pure: the first key of the board's completed operation receipt, read by the absorption observation.",
+    "evidence": "Predicate/data helper of magic_absorption (NO_MAGIC floors); no command or independent credit."
+  },
+  "magic_absorption.py:annotate": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success",
+    "context": "Pure: the board with magic_refused_here set at the decision's start (policy choose_key).",
+    "evidence": "Predicate/data helper of magic_absorption (NO_MAGIC floors); no command or independent credit."
+  },
+  "magic_absorption.py:destination_refused": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success",
+    "context": "Pure: whether a NO_MAGIC dungeon is no destination for a magic-dependent class, read by policy_helpers._destination_allowed and the return trigger.",
+    "evidence": "Predicate/data helper of magic_absorption (NO_MAGIC floors); no command or independent credit."
   }
 }

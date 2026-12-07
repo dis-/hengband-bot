@@ -93,6 +93,10 @@ REGISTRY = (
     S("_anti_magic_watch", "anti_magic_watch", LIFE,
       "anti_magic_watch: the anti-magic culprits the barrier message revealed, the worn set at the "
       "last barrier and at the last cast that passed a game turn (2026-11-29)"),
+    # magic_absorption
+    S("_magic_absorbed", "magic_absorption", LIFE,
+      "magic_absorption: the dungeons whose absorption message (NO_MAGIC) the game printed and "
+      "the arena floor that refused a magic command (n1-e life-004, 2026-12-08)"),
     # life_records
     S("_life_summary", "life_records", LIFE,
       "life_records: the life's rolling summary per depth band, the last decisions and the "
@@ -2612,6 +2616,10 @@ RESTART = {
     # anti_magic_watch: the life's culprits (a life has its own decision log directory).
     "_anti_magic_watch": Restart(PERSISTED, "anti_magic_watch", "same or later game turn"),
     "_anti_magic_watch_record": Restart(MAY_BE_LOST, "anti_magic_watch", _CACHE),
+    # magic_absorption: the NO_MAGIC dungeons are static data; only a message-learned one is lost.
+    "_magic_absorbed": Restart(MAY_BE_LOST, "magic_absorption",
+                               "lost: the dungeon's static NO_MAGIC flag answers again; a learned "
+                               "one is learned again from its next absorption message"),
     "_anti_magic_watch_record_path": Restart(PERSISTED, "cli",
                                              "configuration, not state: cli points it beside the "
                                              "decision log again at start"),

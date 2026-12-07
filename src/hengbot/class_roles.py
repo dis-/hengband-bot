@@ -29,6 +29,12 @@ capabilities those rules already have (``casts_realm_spells``, realm_spells).
   (racial/racial-switcher.cpp:208 cmd_limit_cast).  The study ``G`` (:372-383), the race powers,
   scrolls and devices are not (equipment_rules ``search_banned_flags``, item_fate
   ``anti-magic``, realm_spells ``anti_magic_worn``).
+* ``plays_by_magic_commands``: the classes whose fight and escape are the commands a NO_MAGIC
+  dungeon absorbs (the Magic-Eater: its attacks, detections, heals and escapes are the absorbed
+  powers ``m`` and the Powerful Activation ``U``; n1-e life-004 2026-12-08 in the Anti-magic
+  cave).  The Rogue plays as the Warrior (melee, scrolls, devices) and its spells are one more
+  means, so it is not one.  Such a class takes no NO_MAGIC dungeon as a destination and leaves
+  one (magic_absorption).
 * ``keeps_device_staves``: the classes that use a staff as the carried item (coordinator
   2026-12-01, owner 「破壊の杖を守るような動きを入れる」): every class but the Magic-Eater, which
   absorbs it (its own rules: me_device_policy, the capped staff destroyed by home_fate), and the
@@ -81,6 +87,12 @@ def casts_absorbed_powers(class_id: Any) -> bool:
     """The class casts the absorbed device powers (the Magic-Eater; its spell stat is the INT,
     ClassMagicDefinitions.jsonc MAGIC_EATER "magic_status")."""
     return class_id == PLAYER_CLASS_MAGIC_EATER
+
+
+def plays_by_magic_commands(class_id: Any) -> bool:
+    """The class's fight and escape are the commands a NO_MAGIC dungeon absorbs (the
+    Magic-Eater)."""
+    return casts_absorbed_powers(class_id)
 
 
 def keeps_device_staves(class_id: Any) -> bool:

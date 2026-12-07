@@ -56,6 +56,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from hengbot import magic_absorption
 from hengbot.class_roles import refused_by_anti_magic
 
 STATE = "_anti_magic_watch"
@@ -171,9 +172,10 @@ def _wears_culprit(watch, snapshot) -> bool:
 
 
 def spells_blocked(policy, snapshot) -> bool:
-    """The character's ``m`` is refused on this board (the module docstring's rule)."""
+    """The character's ``m`` is refused on this board (the module docstring's rule, and a
+    NO_MAGIC dungeon's: magic_absorption ``refused_here``)."""
     from hengbot.realm_spells import anti_magic_worn
-    if anti_magic_worn(snapshot):
+    if magic_absorption.refused_here(snapshot) or anti_magic_worn(snapshot):
         return True
     watch = getattr(policy, STATE, None)
     if watch is None or (not watch["culprits"] and watch["blocked_worn"] is None):

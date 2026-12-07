@@ -3,7 +3,7 @@ from hengbot.home_full_relief import relief_of
 from hengbot import ability_sources, action_count, class_roles, home_take_admission, item_need
 from hengbot import equipment_target, food_supply, quest_entry_supply, quest_value
 from hengbot import angband_finale, haste_sustain, healing_reserve, me_deep_launcher, upkeep_substitute
-from hengbot import anti_magic_watch, casting_stat_drain, melee_finale_battle, strategy_profile
+from hengbot import anti_magic_watch, casting_stat_drain, magic_absorption, melee_finale_battle, strategy_profile
 from hengbot import approach_answer, fundraising_route, restock_wait, return_start
 from hengbot import me_power_success, ongoing_damage, safety_watch
 from hengbot import angband_cap, angband_hold, equipment_rules, item_identity
@@ -2798,6 +2798,10 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         realm_spell_book.observe(self, snapshot)
         # The anti-magic the board does not show: the barrier message and its culprit (2026-11-29).
         anti_magic_watch.observe(self, snapshot)
+        # The floors where the game absorbs ``m`` and ``U`` (magic_absorption, n1-e life-004
+        # 2026-12-08): every producer of this decision reads the board's answer.
+        magic_absorption.observe(self, snapshot)
+        snapshot = magic_absorption.annotate(self, snapshot)
         # The door detections that landed on this floor visit (door_detect_cover, owner 2026-11-25).
         door_detect_cover.observe(self, snapshot)
         # The Rod of Detection's last zap on 50F+ (deep_detection_rod, owner 2026-11-26).
