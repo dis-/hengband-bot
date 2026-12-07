@@ -1586,6 +1586,8 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         # _town_travel_state, _town_travel_fallback, _town_hunt_target and the
         # other town hold flags live in town_visit.TownHolds (stage 3-2a).
         self._digger_wield_attempts = 0  # consecutive un-taking digging-tool wields
+        # Consecutive mining runs that left their floor without the digger (unwieldable_digger).
+        self._unwieldable_digger_runs = 0
         # (floor, asker's reason) of a digger swap whose combat hand is stripped and whose digger
         # is not worn yet (mining_loadout.swap_in_progress)
         self._digger_swap: tuple | None = None
@@ -12209,8 +12211,8 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                 self._has_withdrawable_digging_tool(snapshot)
                 and self._has_withdrawable_treasure_detection(snapshot)
             )
-            if owned_kit:
-                fundraising_route.open_set(self, snapshot, fundraising_route.RECALL_STOCKOUT)
+            if owned_kit and fundraising_route.open_set(
+                    self, snapshot, fundraising_route.RECALL_STOCKOUT):
                 self._planned_mining_runs = 1
                 self._identify_staff_mining_plan = False
                 self._recall_stockout_mining_plan = True
@@ -12254,7 +12256,8 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                 (STORE_TEMPLE, STORE_ALCHEMIST)
             )
             return True
-        fundraising_route.open_set(self, snapshot, fundraising_route.RECALL_STOCKOUT)
+        if not fundraising_route.open_set(self, snapshot, fundraising_route.RECALL_STOCKOUT):
+            return False
         self._planned_mining_runs = 1
         self._identify_staff_mining_plan = False
         self._recall_stockout_mining_plan = True
@@ -12387,9 +12390,15 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         )
 
     @claims(ClaimOwner.FUNDRAISING)
-    def _identify_staff_stockout_key(self, snapshot: Snapshot) -> str:
-        """Pass one Yeek Cave 1F mining run, then retry Home and Magic."""
-        fundraising_route.open_set(self, snapshot, fundraising_route.IDENTIFY_STAFF_STOCKOUT)
+    def _identify_staff_stockout_key(self, snapshot: Snapshot) -> str | None:
+        """Pass one Yeek Cave 1F mining run, then retry Home and Magic.
+
+        None when no mining set opens (fundraising_route ``open_set``: the stay's runs could not
+        wield their digger, unwieldable_digger): the board goes on to the town's other owners
+        and the town end."""
+        if not fundraising_route.open_set(
+                self, snapshot, fundraising_route.IDENTIFY_STAFF_STOCKOUT):
+            return None
         self._planned_mining_runs = 1
         self._identify_staff_mining_plan = True
         self._recall_stockout_mining_plan = False
@@ -12763,7 +12772,8 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             return False
         if self._opening_q34_active(snapshot):
             return False
-        fundraising_route.open_set(self, snapshot, fundraising_route.NO_SAFE_DESTINATION)
+        if not fundraising_route.open_set(self, snapshot, fundraising_route.NO_SAFE_DESTINATION):
+            return False
         self._no_safe_destination_set = True
         self._planned_mining_runs = None
         self._identify_staff_mining_plan = False
@@ -12784,7 +12794,8 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         """
         if not self._identification_deadlock_recoverable(snapshot):
             return False
-        fundraising_route.open_set(self, snapshot, fundraising_route.IDENTIFICATION_RETRY)
+        if not fundraising_route.open_set(self, snapshot, fundraising_route.IDENTIFICATION_RETRY):
+            return False
         self._planned_mining_runs = None
         self._identify_staff_mining_plan = False
         self._recall_stockout_mining_plan = False

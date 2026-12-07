@@ -201,10 +201,19 @@ def _effect_observed(snapshot, expected: tuple | None) -> bool:
                 )
             )
         )
-    # Takeoff: the slot no longer holds that item, and the item is in the pack.
+    # Takeoff: the item is in the pack, and the slot no longer holds it -- or one fewer of
+    # its kind is worn.  Taking off the main hand's weapon moves the sub hand's weapon into
+    # the main hand (do_cmd_takeoff -> verify_equip_slot, cmd-item/cmd-equipment.cpp:394-395,
+    # action/weapon-shield.cpp:26-50), so with two weapons of one kind the main hand holds
+    # "the same item" again after a takeoff that worked.  n1-b life-435 2026-12-07: the
+    # mining loadout's 'ta' of タルワール {Q34} left タルワール (+1,+3) in the main hand,
+    # the effect stayed unobserved, the digger was never wielded and the run was abandoned
+    # as unwieldable, 56 runs from 14:41 to 17:08.
+    if _pack_count(snapshot, identity) <= pack_before:
+        return False
     return (
         not same_item(identity, _worn(snapshot, slot))
-        and _pack_count(snapshot, identity) > pack_before
+        or _worn_count(snapshot, identity) < worn_before
     )
 
 

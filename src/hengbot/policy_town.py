@@ -15,7 +15,7 @@ from hengbot import bm_destruction_fund, casting_stat_drain, destruction_means
 from hengbot.town_pack_budget import explicit_pickup_cells_now, home_take_fits, native_travel_fits
 from hengbot import destruction_use, ability_gear, consumable_policy, me_capability, town_pack_headroom
 from hengbot import item_use_route
-from hengbot import guardian_rumor, home_identification, home_pass_charge, town_end_mining, town_travel
+from hengbot import guardian_rumor, home_identification, home_pass_charge, town_end_mining, town_travel, unwieldable_digger
 from hengbot import recall_wait_reach, status_cure, unseen_strike, walkout_dig
 from hengbot import combat_answer, disenchant_avoid
 from hengbot import random_quest_reserve, search_ban
@@ -6561,7 +6561,9 @@ class TownMixin:
             (self._fundraising_mode is None
              and snapshot.player.gold < FUNDRAISING_START_GOLD
              # Owner 2026-11-25 「帰還の深さ50F以上なら潜る」: no poverty set from 50F.
-             and not fundraising_route.dives(self, snapshot, fundraising_route.POVERTY))
+             and not fundraising_route.dives(self, snapshot, fundraising_route.POVERTY)
+             # Nor while the stay's mining runs could not wield (unwieldable_digger).
+             and not unwieldable_digger.refuses(self))
             or self._fundraising_mode == "prepare"
             or (self._fundraising_mode == "mine"
                 and not self._fundraising_departure_ready(snapshot))
@@ -7483,7 +7485,10 @@ class TownMixin:
             )
             and self._identify_staff_procurement_impossible(snapshot)
         ):
-            return self._identify_staff_stockout_key(snapshot)
+            stockout_key = self._identify_staff_stockout_key(snapshot)
+            # None: no mining set opens for the stay (unwieldable_digger); the board goes on.
+            if stockout_key is not None:
+                return stockout_key
 
         restock = self._town_restock_wait_key(snapshot)
         if restock is not None:
@@ -7570,6 +7575,10 @@ class TownMixin:
                 return WAIT_KEY
             rumor_reserve = max(RUMOR_GOLD_RESERVE, self._outpost_return_fare(snapshot))
             if player.gold < rumor_reserve + RUMOR_COST:
+                if unwieldable_digger.refuses(self):
+                    # No mining set opens for the stay: no wait for its gold either; the
+                    # town's other owners and the town end settle the board.
+                    return None
                 if not guardian_rumor.pending(self) or self._fundraising_mode != "prepare":
                     # For a dungeon, once per set: the next boards belong to the
                     # kit's shops, and what they could not sell stays attempted.
@@ -8099,7 +8108,10 @@ class TownMixin:
                     # supplier have no executable procurement left. A generic
                     # prepare mode is not yet the one-run stockout time-pass;
                     # install that plan before declaring departure impossible.
-                    return self._identify_staff_stockout_key(snapshot)
+                    # None: no mining set opens for the stay (unwieldable_digger).
+                    stockout_key = self._identify_staff_stockout_key(snapshot)
+                    if stockout_key is not None:
+                        return stockout_key
                 # The supplier/terminal evaluators above can install a remedy
                 # on this very board, after the early restock check already ran.
                 # Offer its existing producer before declaring no owner left.
@@ -8312,10 +8324,12 @@ class TownMixin:
         # unaffordable ware still needs the same bounded funding run. In either
         # case, declining this owner leaves departure with no state-changing
         # remedy, so use the one-run funding retry below.
-        if getattr(self, "_supply_stockout_cycles", 0) >= 3:
+        # No mining set opens for the stay either (unwieldable_digger): the mandatory supply has
+        # no route left, the same named stop as the spent cycles.
+        if (getattr(self, "_supply_stockout_cycles", 0) >= 3
+                or not fundraising_route.open_set(self, snapshot, fundraising_route.SUPPLY_STOCKOUT)):
             self._town_blocked_reason = "departure-unsatisfiable"
             return self._town_blocked_key(snapshot)
-        fundraising_route.open_set(self, snapshot, fundraising_route.SUPPLY_STOCKOUT)
         self._supply_stockout_gold_target = snapshot.player.gold + 5_000
         self._planned_mining_runs = 1
         self._mining_runs_completed = 0

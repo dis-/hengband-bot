@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from hengbot import ability_sources, haste_sustain, loot_memory, overextend_ceiling, reasons, ring_band
 from hengbot import equipment_target
-from hengbot import approach_answer, deep_stairs, mining_loadout, return_start
+from hengbot import approach_answer, deep_stairs, mining_loadout, return_start, unwieldable_digger
 from hengbot import guardian_rumor, heal_offset, quest_attempt_ledger, quest_entry_supply, quest_plan_record, warning_cell_record
 from hengbot.dungeon_knowledge import exploration_destination_allowed
 from hengbot import alternate_dungeon_record, angband_cap, conquest_budget, angband_hold, alternate_lease,destruction_loot, destruction_use, dive_floor, dive_haul, escape_count, disenchant_avoid, fallback_depth_floor, fled_floor_stairs, floor_visit_memory, q2_kill_credit, quest_force_rows, blind_strike, breeder_floor_record, breeder_stalemate, dark_recall, hunt_target, immobile_threat_memory, lamp_fuel, left_cells, line_of_fire, oneshot_breath, over_extension, retreat_enclosure, retreat_veto_life, sleeper_loot_block, sleeper_reach_memory, status_cure, summon_response, summoner_wait, threat_tiers, town_end_mining
@@ -904,6 +904,9 @@ class ObservationMixin:
             if not aborted_run:
                 # The town end's cycle is one run: its set ends on return.
                 town_end_mining.finish_run(self, snapshot)
+            # A run that could not wield its digger is counted: at the stay's limit the set
+            # ends here and no other opens (unwieldable_digger).
+            unwieldable_digger.close_on_return(self)
             self._mining_scroll_used_floor = None
             self._mining_detection_centers.clear()
             self._town_store_attempted.clear()
@@ -1272,6 +1275,8 @@ class ObservationMixin:
         warning_cell_record.restore(self, snapshot)
         # The same for the town end's mining cycle.
         town_end_mining.carry(self, snapshot, previous_floor is None, previous_floor)
+        # A dive floor ends the stay's count of runs that could not wield their digger.
+        unwieldable_digger.observe(self, snapshot)
         # The same for the recall-target switch (restored at the start).
         alternate_dungeon_record.record(self, snapshot, force=previous_floor is None)
         conquest_budget.record(self, snapshot, force=previous_floor is None)

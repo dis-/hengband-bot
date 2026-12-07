@@ -31,6 +31,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from hengbot import unwieldable_digger
+
 # Owner 2026-11-25 「帰還の深さ50F以上なら潜る」.
 DIVE_RECALL_DEPTH = 50
 
@@ -90,8 +92,13 @@ def dives(policy: Any, snapshot: Any, cause: str) -> bool:
 def open_set(policy: Any, snapshot: Any, cause: str) -> bool:
     """Open the mining set (fundraising mode ``"prepare"``) unless ``cause`` dives.
 
-    False: nothing changed, the caller yields its board to the ordinary departure."""
+    False: nothing changed, the caller yields its board to the ordinary departure.  Also False
+    while the stay's mining runs could not wield their digger (unwieldable_digger ``refuses``):
+    the set would send one more run down to leave its floor undug."""
     if dives(policy, snapshot, cause):
+        return False
+    if unwieldable_digger.refuses(policy):
+        print(f"<mining-set-refused> cause={cause} {unwieldable_digger.REFUSED_REASON}", flush=True)
         return False
     policy._fundraising_mode = "prepare"
     return True

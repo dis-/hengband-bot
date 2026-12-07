@@ -1,5 +1,5 @@
 from __future__ import annotations
-from hengbot import return_start, search_ban
+from hengbot import return_start, search_ban, unwieldable_digger
 from hengbot import damaging_ground, locked_doors, me_capability, mining_loadout, status_cure, tunnel_feasibility, walkout_dig
 from hengbot.item_reservation import reserved_item_command
 
@@ -2230,6 +2230,7 @@ class FundraisingMixin:
                         and self._digger_wield_attempts >= DIGGER_WIELD_LIMIT
                     ):
                         self._digger_wield_attempts = 0
+                        unwieldable_digger.note_abandoned(self, snapshot, report)
                         return_start.start(self)
                         leave = self._leave_fundraising_floor(snapshot)
                         if not self.last_reason.startswith("fundraise:recall"):
@@ -2246,6 +2247,9 @@ class FundraisingMixin:
                         cause=f"wield-deferred:{report}",
                     )
                     return None
+                # A cursed hand that cannot be emptied, or no digger the wield may take: the
+                # run leaves undug like the abandon above.
+                unwieldable_digger.note_abandoned(self, snapshot, "no-wield-composable")
                 return_start.start(self)
                 return self._leave_fundraising_floor(snapshot)
             self._offer_execution(
@@ -2255,6 +2259,8 @@ class FundraisingMixin:
             )
             return wield
         self._digger_wield_attempts = 0
+        if equipped_diggers:
+            unwieldable_digger.note_wielded(self)
 
         needs_initial_detection = self._mining_scroll_used_floor != snapshot.floor_key
         if needs_initial_detection:
