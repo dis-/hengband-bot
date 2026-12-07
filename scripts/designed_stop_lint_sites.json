@@ -517,12 +517,6 @@
       "halts": "blocked",
       "note": "no route"
     },
-    "policy_quest:QuestMixin._quest_execute_key: quest:blocked:placement-sweep-exhausted": {
-      "kind": "requirement",
-      "halts": "blocked",
-      "note": "unsure: a quest plan ran out of rounds with the quest unwon",
-      "debt": "unsure; the plan should abandon the quest and leave instead of stopping"
-    },
     "policy_quest:QuestMixin._quest_execute_key: quest:blocked:placement-sweep-route": {
       "kind": "mechanism",
       "halts": "blocked",

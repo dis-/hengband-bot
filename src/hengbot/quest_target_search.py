@@ -154,7 +154,7 @@ from hengbot.model import (
     SV_ROD_DETECT_DOOR, SV_ROD_DETECTION, SV_SCROLL_DETECT_DOOR, SV_STAFF_DETECT_DOOR,
     SV_STAFF_DETECT_EVIL, TVAL_ROD, TVAL_SCROLL, TVAL_STAFF, Position, Snapshot, game_distance,
 )
-from hengbot.policy_constants import NEIGHBOR_OFFSETS, SEARCH_KEY, SEARCH_LIMIT
+from hengbot.policy_constants import NEIGHBOR_OFFSETS, SEARCH_KEY
 
 
 LOOP_REASON = "quest-search:loop"
@@ -806,8 +806,8 @@ def _door_search_key(policy, snapshot: Snapshot, memory: Memory, routes: dict) -
         # The dead ends first (the likelier place), then the walls a door can be in: a grid
         # beside one whose search rounds are not spent, from there or a neighbour.
         left = [cell for cell in spots
-                if policy._search_counts[(cell.y, cell.x)] < SEARCH_LIMIT
-                and any(policy._wall_search_counts[(wall.y, wall.x)] < SEARCH_LIMIT
+                if policy._search_counts[(cell.y, cell.x)] < policy._secret_search_limit()
+                and any(policy._wall_search_counts[(wall.y, wall.x)] < policy._secret_search_limit()
                         for wall in _beside(cell, uncovered))]
     if not left:
         memory.door_search, memory.toward_done = False, toward

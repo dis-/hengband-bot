@@ -519,9 +519,6 @@ QUEST_GIVE_UP_DEBT: dict[str, str] = {
     'quest:blocked:quest25-sealed-pocket-no-line': (
         'Q25: remembered monsters only in sealed cells no melted wall opens a line to; debt: leave by '
         'quest_give_up (owner 2026-11-15 「手段が無ければ帰還」 is done there for the no-melt case only)'),
-    'quest:blocked:placement-sweep-exhausted': (
-        'the placement sweep of an approved plan visited every placement with the quest open; debt: '
-        'leave by quest_give_up'),
     'quest:blocked:placement-sweep-route': (
         'the placement sweep has no route to the next placement; debt: leave by quest_give_up'),
     'quest:blocked:q2-breach-route': (

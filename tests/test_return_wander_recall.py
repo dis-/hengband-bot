@@ -15,7 +15,7 @@ from hengbot.model import (
     parse_snapshot,
 )
 from hengbot.policy import HengbotPolicy, READ_KEY, UP_STAIRS_KEY
-from hengbot.policy_constants import SEARCH_LIMIT, STUCK_ESCAPE_LIMIT
+from hengbot.policy_constants import SEARCH_LIMIT, STUCK_ESCAPE_LIMIT, secret_search_limit
 from policy_fixtures import item
 
 FIXTURE = Path(__file__).parent / "fixtures/return-wander-20261016.jsonl.gz"
@@ -26,8 +26,8 @@ def captured_rows():
         return [json.loads(line) for line in stream]
 
 
-def replay_captured_wander(record, snapshot=None):
-    """Replay the public policy with the recorded return owner/search state."""
+def replay_captured_wander(record, snapshot=None, rounds=SEARCH_LIMIT):
+    """Replay the public policy with the recorded return owner/search state (``rounds`` a wall)."""
     snapshot = snapshot or parse_snapshot(record["board"], {})
     policy = HengbotPolicy()
     policy.prime(snapshot)
@@ -38,8 +38,8 @@ def replay_captured_wander(record, snapshot=None):
     # wall-search budgets and frontier exploration had already been exhausted;
     # those per-process counters are not part of a protocol board.
     for position in snapshot.grids:
-        policy._search_counts[(position.y, position.x)] = SEARCH_LIMIT
-        policy._wall_search_counts[(position.y, position.x)] = SEARCH_LIMIT
+        policy._search_counts[(position.y, position.x)] = rounds
+        policy._wall_search_counts[(position.y, position.x)] = rounds
     # Without a digger: one tunnels first (11-02, tests.test_n1b_claim_return_search_1102_recorded).
     snapshot = replace(
         snapshot,
@@ -75,11 +75,19 @@ class ReturnWanderRecallTest(unittest.TestCase):
                     ),
                     (2, 2, 0),
                 )
+                snapshot = parse_snapshot(record["board"], {})
+                self.assertIsNone(HengbotPolicy()._find_recall_scroll(snapshot))
+                # The recorded SEARCH_LIMIT rounds are no longer the spent search: the rounds come
+                # from the skill (secret_search_limit, n1-b life-433 2026-12-07), so the walls are
+                # searched on ...
                 policy, _key = replay_captured_wander(record)
-                self.assertIsNone(policy._find_recall_scroll(
-                    parse_snapshot(record["board"], {})
-                ))
-                self.assertEqual(policy.last_reason, "return:wander")
+                self.assertIn(policy.last_reason, {"return:search-upstairs", "return:seek-secret-wall"})
+                # ... and once they are spent too, with no Recall, the no-progress escape answers
+                # (its visible stop) instead of the wander that ended in loop-detected.
+                spent = secret_search_limit(snapshot.player.search_skill)
+                self.assertGreater(spent, SEARCH_LIMIT)
+                policy, _key = replay_captured_wander(record, rounds=spent)
+                self.assertEqual(policy.last_reason, "livelock:exhausted")
 
     def test_stuck_bound_reads_constructed_readable_recall(self):
         record = self.records[0]

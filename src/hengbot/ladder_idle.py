@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from hengbot import damaging_ground, door_detect_cover, engagement_avoid_seal, explored_floor, goal_route, immobile_ranged_kill, me_powers, quest_target_search, retreat_enclosure, sealed_loot, sealed_pocket, search_ban
 from hengbot.item_reservation import reserved_item_command
-from hengbot.policy_constants import NEIGHBOR_OFFSETS, SEARCH_KEY, SEARCH_LIMIT, STUCK_ESCAPE_LIMIT, UP_STAIRS_KEY
+from hengbot.policy_constants import NEIGHBOR_OFFSETS, SEARCH_KEY, STUCK_ESCAPE_LIMIT, UP_STAIRS_KEY
 from hengbot.town_terminal import town_end_key
 
 
@@ -87,7 +87,7 @@ def key(policy, snapshot, *, strategic_hostiles, physical_hostiles, here):
         if (
             not snapshot.in_town
             and not forgetting_maze
-            and policy._search_counts[here_key] < SEARCH_LIMIT
+            and policy._search_counts[here_key] < policy._secret_search_limit()
             and not damaging_ground.hurts_here(policy, snapshot)
             # A door detection that reached every grid around showed any secret door there
             # (door_detect_cover, owner 2026-11-25 「感知が届いた壁はサーチせず溶かして出る」).
@@ -237,7 +237,7 @@ def key(policy, snapshot, *, strategic_hostiles, physical_hostiles, here):
         if (
             not snapshot.in_town
             and not forgetting_maze
-            and policy._search_counts[here_key] < SEARCH_LIMIT
+            and policy._search_counts[here_key] < policy._secret_search_limit()
             and not damaging_ground.hurts_here(policy, snapshot)
             # A door detection that reached every grid around showed any secret door there
             # (door_detect_cover, owner 2026-11-25 「感知が届いた壁はサーチせず溶かして出る」).

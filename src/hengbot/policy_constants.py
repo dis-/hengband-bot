@@ -535,6 +535,22 @@ SEARCH_KEY = "s"
 
 SEARCH_LIMIT = 8
 
+
+def secret_search_limit(search_skill: int | None) -> int:
+    """Search rounds spent on a wall (and at a spot) before its secret door counts as absent.
+
+    The same search finds an adjacent secret door as a chest trap (player-move.cpp search ->
+    discover_hidden_things at skill_srh% a direction), so a reported skill searches until the
+    door is missed about CHEST_SEARCH_MISS_TARGET of the time (chest_search_presses), never
+    fewer than SEARCH_LIMIT; an unreported skill keeps SEARCH_LIMIT.  n1-b life-433 (2026-12-07,
+    Yeek cave 2F, skill_srh 19): eight rounds left a corridor stub's secret door hidden 18% of the
+    time (0.81^8); every wall at the limit, the up-stairs walk wandered a sealed room to
+    loop-detected.  Seventeen rounds leave 3%.
+    """
+    if search_skill is None:
+        return SEARCH_LIMIT
+    return max(SEARCH_LIMIT, chest_search_presses(search_skill))
+
 STUCK_ESCAPE_LIMIT = 60
 
 EAT_KEY = "E"

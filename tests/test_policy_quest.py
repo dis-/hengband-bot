@@ -2411,14 +2411,14 @@ class Q22Q31StrategyExecutionTest(unittest.TestCase):
         self.assertNotEqual(key, WAIT_KEY)
         self.assertEqual(key, self._direction_key_for(policy, snapshot, Position(1, 2)))
 
-    def test_q22_exhausted_sweep_waits_only_when_no_frontier_remains(self):
+    def test_q22_exhausted_sweep_hands_the_floor_on_when_no_frontier_remains(self):
         policy, snapshot = self._q22_exhausted_sweep_policy()
-        # Fully-explored floor, no frontier: degrade to the loop-guarded wait.
+        # Fully-explored floor, no frontier: the plan has ended with the quest
+        # open, and the navigator's KILL_ALL patrol takes the floor (n1-b
+        # life-432, Q34 2026-12-07: the old WAIT held '5' until loop-detected).
         policy._explore_step = lambda _snapshot: None
-        self.assertEqual(
-            policy._approved_quest_strategy_key(snapshot, [], []), WAIT_KEY
-        )
-        self.assertEqual(policy.last_reason, "quest:blocked:placement-sweep-exhausted")
+        self.assertIsNone(policy._approved_quest_strategy_key(snapshot, [], []))
+        self.assertNotEqual(policy.last_reason, "quest:blocked:placement-sweep-exhausted")
 
     @staticmethod
     def _direction_key_for(policy, snapshot, step):

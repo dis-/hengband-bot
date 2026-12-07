@@ -309,6 +309,7 @@ from hengbot.quest_final_room import (
     door_open,
     final_door_open,
     final_door_sequence,
+    final_escape_area,
     final_search_area,
     in_main_room,
     next_sequence_door,
@@ -4395,11 +4396,21 @@ class QuestMixin(OpeningRouteMixin):
             search_area = final_search_area(
                 battlefield.terrain, profile.engagement_plan
             )
+            escape_targets: set[Position] = set()
             if sweep_scope == "battlefield" and search_area is not None:
-                # The mobile final target cannot open doors: search only the
-                # rooms it can occupy, never the outer corridor.
+                # The mobile final target cannot open doors: search the rooms
+                # it can occupy first, and then only the cells outside them it
+                # reaches through a door open on this board (the opening door
+                # the approved route opened, final_escape_area).
                 sweep_targets &= search_area
-            for position in sweep_targets:
+                escape_targets = {
+                    position
+                    for position in final_escape_area(
+                        battlefield.terrain, profile.engagement_plan, snapshot
+                    )
+                    if navigator._static_walkable(position)
+                }
+            for position in sweep_targets | escape_targets:
                 candidate = snapshot.grid_at(position)
                 if (
                     candidate is not None
@@ -4422,7 +4433,8 @@ class QuestMixin(OpeningRouteMixin):
                 self, snapshot, profile.engagement_plan
             ))
             sweep_targets.difference_update(blocked)
-            unsurveyed = sweep_targets - surveyed
+            escape_targets.difference_update(blocked)
+            unsurveyed = (sweep_targets - surveyed) or (escape_targets - surveyed)
             if not unsurveyed:
                 rounds = self._quest_strategy_sweep_rounds.get(profile.quest_id, 0) + 1
                 self._quest_strategy_sweep_rounds[profile.quest_id] = rounds
@@ -4432,16 +4444,20 @@ class QuestMixin(OpeningRouteMixin):
                     # wandered off their placements. Waiting here just deadlocks
                     # until the loop guard stops the bot, so fall back to ordinary
                     # floor exploration to bring the strays into view. Combat
-                    # and the shared hold decision still handle new threats;
-                    # an unsafe next step or an exhausted frontier produces
-                    # the existing visible blocked reason.
+                    # and the shared hold decision still handle new threats.
                     step = self._explore_step(snapshot)
                     if step is not None and step not in blocked:
                         self.last_reason = "quest-strategy:placement-sweep-explore"
                         self._declare_explore_goal()
                         return self._step_toward(snapshot, step)
-                    self.last_reason = "quest:blocked:placement-sweep-exhausted"
-                    return WAIT_KEY
+                    # Nothing left to explore either: the plan has ended with the
+                    # quest open.  Every placement-sweep plan is a KILL_ALL one
+                    # (QUEST_22/31/32/34), so the navigator hands the floor to the
+                    # KILL_ALL patrol (kill_all_patrol, owner 2026-11-13
+                    # 「作戦を完了しても終了しない場合、周回して敵を探す」), whose spent
+                    # rounds give the quest up (quest_sweep_end).  n1-b life-432
+                    # (Q34, 2026-12-07): a WAIT here held '5' until loop-detected.
+                    return None
                 surveyed.clear()
                 self.last_reason = "quest-strategy:placement-sweep-repeat"
                 return WAIT_KEY

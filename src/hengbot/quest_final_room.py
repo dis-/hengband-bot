@@ -143,3 +143,47 @@ def final_search_area(
                 area.add(nxt)
                 queue.append(nxt)
     return frozenset(area)
+
+
+def final_escape_area(
+    terrain: Mapping[tuple[int, int], str],
+    plan: Mapping[str, Any],
+    snapshot: Snapshot,
+) -> frozenset[Position]:
+    """Cells outside ``final_search_area`` the final mobile target reaches through doors open now.
+
+    The target cannot open a door, but it walks through one the player opened: the approved
+    opening route itself opens ``opening_door`` (Q34 [11,2], the lower-left door to the outer
+    corridor) and nothing closes it again.  n1-b life-432 (2026-12-07 12:36-12:38, Q34): the
+    killer bee left the house through the open [11,2] into the outer corridor (first seen there
+    at [2,1], turn 205345) and every later fight was in the corridor; the sweep, kept inside the
+    rooms, ran out of rounds and held ``quest:blocked:placement-sweep-exhausted`` until
+    loop-detected, three times.  These cells are swept after the rooms (policy_quest).
+    The walk spreads from the area's cells through floor cells and doors observed open on this
+    board (``door_open``); a closed door, open or locked glass, stops it.  Empty without a search
+    area.
+    """
+    area = final_search_area(terrain, plan)
+    if area is None:
+        return frozenset()
+
+    def passes(position: Position) -> bool:
+        kind = terrain.get((position.y, position.x))
+        if kind in quest_exposure.STAND_KINDS:
+            return True
+        return kind == "door" and door_open(snapshot, position)
+
+    escaped: set[Position] = set()
+    queue = deque(cell for cell in area if passes(cell))
+    seen = set(area)
+    while queue:
+        current = queue.popleft()
+        for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            nxt = Position(current.y + dy, current.x + dx)
+            if nxt in seen:
+                continue
+            seen.add(nxt)
+            if passes(nxt):
+                escaped.add(nxt)
+                queue.append(nxt)
+    return frozenset(escaped)

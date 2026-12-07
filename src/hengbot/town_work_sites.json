@@ -12011,6 +12011,13 @@
     ],
     "delegation": "_leave_fundraising_floor; no independent progress"
   },
+  "policy_fundraising.py:FundraisingMixin._searched_out_escape": {
+    "classification": "dungeon-only",
+    "rows": [
+      "loot-exploration"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "policy_fundraising.py:FundraisingMixin._secret_wall_exit": {
     "classification": "data",
     "rows": [
@@ -17156,6 +17163,13 @@
     "delegation": "selected child; no independent success"
   },
   "quest_final_room.py:door_gates": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "quest_final_room.py:final_escape_area": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
