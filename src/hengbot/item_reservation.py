@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from hengbot.model import TVAL_STAFF, TVAL_WAND
-from hengbot.never_dispose import DISPOSAL_SINKS, disposal_refused
+from hengbot.never_dispose import DISPOSAL_SINKS, sink_refused
 from hengbot.town_pack_budget import home_take_fits, permits, purchase_fits, survival_food_fits
 
 from contextvars import ContextVar
@@ -373,9 +373,11 @@ def _view(policy, snapshot):
 def item_reserved_by_other(policy, snapshot, item, work) -> ReservationVerdict | None:
     """Pure ownership predicate. work is (owner, sink); None means unreserved."""
     owner, sink = work
-    if sink in DISPOSAL_SINKS and not isinstance(item, str) and disposal_refused(snapshot, item):
+    if sink in DISPOSAL_SINKS and not isinstance(item, str) and sink_refused(snapshot, item, sink):
         # Owner 2026-11-20 「絶対に売ってはならない」 and 2026-12-01 「破壊の杖を守るような動き」:
-        # no owner sells, destroys or drops it.
+        # no owner sells, destroys or drops it.  Nor an item whose inscription protects it from
+        # this sink's command (never_dispose ``inscription_refused``, 2026-12-07): its key would
+        # raise a confirmation no rule answers.
         return ReservationVerdict(sink, NEVER_DISPOSED_OWNER)
     if sink == 'buy':
         # Merchant stock is external to the bot's reservations. Home stock

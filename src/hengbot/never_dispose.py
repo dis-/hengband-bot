@@ -54,3 +54,34 @@ def kept_staff(snapshot: Any, item: Any) -> bool:
 def disposal_refused(snapshot: Any, item: Any) -> bool:
     """No owner sells, destroys or drops ``item`` (``never_disposed`` or ``kept_staff``)."""
     return never_disposed(snapshot, item) or kept_staff(snapshot, item)
+
+
+# The command key each disposal sink sends (item_reservation ``item_command``): the destroy
+# ``0<n>k<letter>`` for ``destroy`` and the relief's ``overweight-surplus``, ``d`` for the drop and
+# for a store sale (policy_constants ``SELL_KEY``; the store also takes ``s``).
+SINK_COMMANDS = {"destroy": "k", "overweight-surplus": "k", "drop": "d",
+                 "sell": "ds", "home-full-sale": "ds"}
+
+
+def inscription_refused(item: Any, sink: str) -> bool:
+    """``item``'s inscription asks the game to confirm the command ``sink`` sends: ``!<command>`` or
+    ``!*`` (inventory/inventory-util.cpp:155-184 get_item_allow: 「本当に...ですか? [y/n]」, even in
+    the destroy's force mode).
+
+    An inscribed protection is a decision not to dispose of the item (the bot writes ``!k`` on
+    its cast books, realm_spells ``@ma!k``); no rule answers that prompt, so no rule picks such an
+    item for the sink.  n1-a life-546 2026-12-07 14:38: the overweight relief sent ``01ka`` for a
+    spare 仙術の魔法書[入門書] {@ma!k}, the game asked 「本当に2冊の Lv1 仙術の魔法書[入門書]
+    {@ma!k}ですか? [y/n]」 and nobody answered (stuck-prompt, store-settled stop)."""
+    inscription = getattr(item, "inscription", "") or ""
+    commands = SINK_COMMANDS.get(sink, "")
+    return bool(commands) and any(
+        inscription[index + 1:index + 2] in ("*", *commands)
+        for index, char in enumerate(inscription) if char == "!")
+
+
+def sink_refused(snapshot: Any, item: Any, sink: str) -> bool:
+    """No owner sends ``sink``'s disposal for ``item``: the hard rule (``disposal_refused``) or its
+    inscribed protection (``inscription_refused``).  The item reservation's one answer."""
+    return sink in DISPOSAL_SINKS and (disposal_refused(snapshot, item)
+                                      or inscription_refused(item, sink))
