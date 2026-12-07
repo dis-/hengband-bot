@@ -24,6 +24,17 @@ from hengbot.town_visit import floor_holds, is_fresh_visit, town_holds
 from hengbot.warrior_optimization import character_intrinsic_flags
 from hengbot.equipment_optimizer import equipment_identity
 from hengbot.unwanted_kinds import own_book_tvals
+from hengbot import upkeep_substitute
+
+
+def _stuck_answer(reason: str | None) -> bool:
+    """``reason`` is one the stuck count counts or holds: the stuck family, the upkeep between
+    searches, the walled loot's melt (sealed_loot) and the 50F+ stuck escape's walk or melt
+    (deep_teleport.stuck_key)."""
+    return reason is not None and (
+        reason in STUCK_FAMILY_REASONS or reason in STUCK_NEUTRAL_REASONS
+        or reason in sealed_loot.REASONS or reason in deep_teleport.STUCK_HELD_REASONS)
+
 
 class ObservationMixin:
     def observe_town_visit_epoch(self, in_town: bool, turn: int) -> None:
@@ -304,6 +315,11 @@ class ObservationMixin:
             # Upkeep between searches, the melt into a walled pocket of loot
             # (sealed_loot), or the 50F+ stuck escape's walk or melt toward a
             # goal (deep_teleport.stuck_key): hold the streak, do not reset it.
+            pass
+        elif not snapshot.in_town and _stuck_answer(upkeep_substitute.replaced_reason(self, previous)):
+            # An upkeep posted in place of the ladder's stuck answer (the haste dose in place of
+            # the stuck escape's melt walk) is no progress: hold the streak (upkeep_substitute,
+            # n1-c life-232 Angband 90F: the dose reset it at 60 every time, an hour of wander).
             pass
         else:
             self._stuck_escape_streak = 0

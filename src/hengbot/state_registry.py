@@ -378,6 +378,9 @@ REGISTRY = (
     # dive_floor
     S("_haste_sustain_last_dose", "haste_sustain", FLOOR,
       "(floor, turn) of the upkeep's last Speed dose: a recast waits out its shortest haste (supervisor 2026-11-27)."),
+    # upkeep_substitute
+    S("_upkeep_substitute", "upkeep_substitute", DECISION,
+      "(decision sequence, the ladder's reason, the substitute's reason) of the last decision whose upkeep filters posted another key: the stuck count reads the ladder's reason (n1-c life-232, 2026-12-07)."),
     S("_angband_speed_ceiling", "angband_cap", DECISION,
       "The floor above the unmet depth speed row of the board's permanent speed, or None (angband_cap: Angband's cap, supervisor 2026-11-27)."),
     S("_climb_recall_reset", "dive_floor", DECISION,
@@ -2657,6 +2660,9 @@ RESTART = {
     "_futile_rest": Restart(MAY_BE_LOST, "ladder_rest",
                             "a new process asks the futile rest FUTILE_REST_LIMIT times again "
                             "before it gives the board back"),
+    "_upkeep_substitute": Restart(MAY_BE_LOST, "upkeep_substitute",
+                                  "a new process starts its decision sequence again; the first "
+                                  "board reads no substitute and counts the stuck streak as before"),
     "_haste_sustain_last_dose": Restart(MAY_BE_LOST, "haste_sustain",
                                         "a new process recasts at once on a hasted board only "
                                         "after the haste ends"),

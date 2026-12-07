@@ -22495,6 +22495,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "upkeep_substitute.py:replaced_reason": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "no independent success"
+  },
   "walk_vetoes.py:explore": {
     "classification": "data",
     "rows": [
