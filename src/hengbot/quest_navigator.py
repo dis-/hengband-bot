@@ -475,8 +475,18 @@ class QuestFloorNavigator:
             # Owner 2026-11-13: a KILL_ALL plan that ended with the quest not won patrols,
             # detecting, for what is left (kill_all_patrol).
             patrolled = kill_all_patrol.key(owner, snapshot)
-            if patrolled is not None:
+            if patrolled is not None and owner.last_reason != kill_all_patrol.STOP_REASON:
                 return patrolled
+            if patrolled is not None:
+                # The patrol's rounds found nothing: the quest is given up, as the room sweep's
+                # floors give it up (quest_room_sweep ``_advance``, quest_sweep_end; owner
+                # 2026-11-17 「固定クエストの失敗処理（諦めて帰還）はそんなに手厚くしなくていい」).
+                # n1-b life-432 (Q34, 2026-12-07): the plan's held '5' ended in loop-detected.
+                from hengbot import quest_sweep_end   # it imports this module
+
+                left = quest_sweep_end.give_up_key(owner, snapshot)
+                if left is not None:
+                    return left
             owner.last_reason = "quest:blocked:execute"
             return "5"
 

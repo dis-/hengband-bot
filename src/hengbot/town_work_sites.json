@@ -17162,6 +17162,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "quest_final_room.py:final_escape_area": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "quest_final_room.py:post_clear_pickup": {
     "classification": "data",
     "rows": [
