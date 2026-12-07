@@ -825,13 +825,16 @@ def _unbeatable_in_range(ctx, power):
     elsewhere, and where the tiers do not decide (T3, past the cost cap), today's winnability.
     Not while stunned with a surer Teleportation scroll to read (``_stunned_scroll_first``), nor
     at a left monster that resists the beam too often while the leave's scroll can be read
-    (``_resisted_scroll_first``)."""
+    (``_resisted_scroll_first``), nor on a faster confuser in contact that the confuser leave
+    teleports away from (confuser_contact ``leaves``)."""
     monster, policy = ctx.target_hostile, ctx.policy
     if monster is None or ctx.aim is None or _resists_teleport_surely(ctx, monster):
         return False
     if _stunned_scroll_first(ctx, power):
         return False
-    from hengbot import threat_tiers
+    from hengbot import confuser_contact, threat_tiers  # import cycle
+    if confuser_contact.leaves(policy, ctx.snapshot, monster):
+        return False  # the confuser leave's own teleport (owner 2026-11-12, 11-14)
     leave = threat_tiers.leave_due(policy, ctx.snapshot, [monster])
     if leave and _status_rung_first(policy, ctx.snapshot, monster):
         return False
