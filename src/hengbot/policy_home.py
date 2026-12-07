@@ -236,6 +236,27 @@ class HomeMixin:
                       if self._sale_item_identity(i) == identity)
         return carried > min(after)
 
+    def _overweight_surplus_sold(self, item) -> bool:
+        """Whether this visit's weight relief sold ``item``'s kind (the visit's sale ledger).
+
+        The relief's sale is the visit's trim of a weight-bound demand: no owner takes or buys the
+        kind back in the same visit (``home_take_admission`` ``SOLD_THIS_VISIT``, the launcher
+        ammunition's ``_ammo_procurement_target``).  n1-b life-437 2026-12-08 04:13: 32 plain
+        bolts sold at 119.6 lb of a 110.0 lb limit, 5 taken from Home again at 109.5 lb, a
+        Restore Constitution bought, and the relief chose the bolts again
+        (town:blocked:overweight-surplus-rebuy-loop).
+        """
+        return (self._sale_item_identity(item)
+                in {tuple(sold) for sold in self._overweight_surplus_ledger.get("sold", [])})
+
+    def _overweight_surplus_sold_ammo(self, snapshot) -> bool:
+        """Whether this visit's weight relief sold rounds of the worn launcher's ammunition."""
+        launcher = self._equipped_launcher(snapshot)
+        return launcher is not None and any(
+            tval == launcher.ammo_tval
+            for _name, tval, _sval in (tuple(sold) for sold
+                                       in self._overweight_surplus_ledger.get("sold", [])))
+
     def _save_overweight_surplus_ledger(self) -> None:
         path = self._overweight_surplus_ledger_path
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -3816,11 +3837,19 @@ class HomeMixin:
         if me_deep_launcher.ammo_unneeded(self, snapshot):
             return 0
         if not me_deep_launcher.judged(self, snapshot):
-            return self._ammo_carry_target(snapshot, item, for_retention=for_retention)
-        if item is not None and me_deep_launcher.weak_round(self, snapshot, item):
+            target = self._ammo_carry_target(snapshot, item, for_retention=for_retention)
+        elif item is not None and me_deep_launcher.weak_round(self, snapshot, item):
             return 0
-        return min(self._ammo_carry_target(snapshot, item, for_retention=for_retention),
-                   self._count_matching_ammo(snapshot))
+        else:
+            target = min(self._ammo_carry_target(snapshot, item, for_retention=for_retention),
+                         self._count_matching_ammo(snapshot))
+        if not for_retention and snapshot.in_town and self._overweight_surplus_sold_ammo(snapshot):
+            # The visit's weight relief already trimmed the rounds (``_overweight_surplus_sold``):
+            # every take and purchase reads the carried count as the target for the rest of the
+            # visit, so nothing brings the sold rounds back for the relief to sell again
+            # (n1-b life-437 2026-12-08, town:blocked:overweight-surplus-rebuy-loop).
+            target = min(target, self._count_matching_ammo(snapshot))
+        return target
 
     def _ammo_carry_target(
         self, snapshot: Snapshot, item=None, *, for_retention: bool = False
@@ -4987,6 +5016,27 @@ class HomeMixin:
             return self._town_entrance_step_off_key(
                 snapshot, "home:atomic-withdraw-no-longer-needed"
             )
+        worn_launcher = self._equipped_launcher(snapshot)
+        if (selecting_branch == "home-pending-item" and worn_launcher is not None
+                and item.is_ammo and item.tval == worn_launcher.ammo_tval):
+            # A queued take of the worn launcher's rounds is the ammunition target's answer on
+            # this board (``_home_ammo_shortage``), not on the board it was queued on.  n1-b
+            # life-437 2026-12-08 04:13: a take of 11 bolts queued before the recall was made at
+            # 119.2 lb of a 110.0 lb limit, and the weight relief sold 32 of the bolts at once.
+            shortage = self._home_ammo_shortage(snapshot, item)
+            if shortage <= 0:
+                self._home_pending_item = None
+                self._home_pending_slot = None
+                self._home_pending_quantity = None
+                self._home_pending_quantities.pop(signature, None)
+                self._home_procurement_probe = None
+                self._home_withdrawal_queued = False
+                return self._town_entrance_step_off_key(
+                    snapshot, "home:atomic-withdraw-no-longer-needed"
+                )
+            take_quantity = min(take_quantity, shortage)
+            self._home_pending_quantity = take_quantity
+            self._home_pending_quantities[signature] = take_quantity
         if (
             selecting_branch == "home-pending-item"
             and (refused := home_take_admission.refusal(
@@ -5015,7 +5065,8 @@ class HomeMixin:
                 snapshot, "home:atomic-withdraw-no-pack-slot"
                 if refused == home_take_admission.NO_PACK_SLOT
                 else "home:atomic-withdraw-round-trip"
-                if refused == home_take_admission.ROUND_TRIP
+                # A kind this visit's weight relief sold comes back no more than a deposited one.
+                if refused in (home_take_admission.ROUND_TRIP, home_take_admission.SOLD_THIS_VISIT)
                 else "home:atomic-withdraw-identify-staff-overweight"
             )
         observed_address = self._home_observed_addresses.get(signature)
@@ -7036,7 +7087,7 @@ class HomeMixin:
             return None
         launcher = self._equipped_launcher(snapshot)
         plan = self._ammo_plan(snapshot, AMMO_CARRY_TARGET, launcher)
-        shortage = self._ammo_procurement_target(snapshot) - plan.carried_count
+        shortage = self._home_ammo_shortage(snapshot)
         if launcher is None or shortage <= 0 or not plan.kept_slots:
             return None
         kept = [
@@ -7063,7 +7114,7 @@ class HomeMixin:
                 None,
             )
             if candidate is not None:
-                shortage = self._ammo_procurement_target(snapshot, candidate) - plan.carried_count
+                shortage = self._home_ammo_shortage(snapshot, candidate)
                 if shortage > 0:
                     return candidate, min(candidate.count, shortage)
         if plan.plain_slot is None and len(plan.kept_slots) < 2:
@@ -7082,10 +7133,17 @@ class HomeMixin:
                 None,
             )
             if candidate is not None:
-                shortage = self._ammo_procurement_target(snapshot, candidate) - plan.carried_count
+                shortage = self._home_ammo_shortage(snapshot, candidate)
                 if shortage > 0:
                     return candidate, min(candidate.count, shortage)
         return None
+
+    def _home_ammo_shortage(self, snapshot: Snapshot, item=None) -> int:
+        """The rounds of the worn launcher's ammunition a Home take adds on ``snapshot`` (the
+        procurement target less the carried plan's rounds): the one answer of the take's filing
+        (``_home_ammo_top_up``) and of the take itself (``_atomic_home_withdraw_dispatch_key``)."""
+        plan = self._ammo_plan(snapshot, AMMO_CARRY_TARGET)
+        return self._ammo_procurement_target(snapshot, item) - plan.carried_count
 
     def _queue_home_ammo_top_up(self, snapshot: Snapshot) -> bool:
         top_up = self._home_ammo_top_up(snapshot)

@@ -15,6 +15,11 @@ Home list of the current shelf, an identification spell (``m<book><spell><item>`
 confirmation, which the simulation reports as a stuck prompt).  Stacks of a potion, scroll, food
 or spell book kind merge (object_similar for an aware, unenchanted kind); the pack
 holds 23 stacks and the Home ``capacity``: an acquisition past them is refused and recorded.
+A take or purchase of a kind the visit's weight relief sold (a ``town:overweight-surplus-sold``
+decision) raises ``SaleReacquired`` (the machine check that the relief and a buyer do not disagree
+about one kind in one visit; ``sold`` may be seeded with the kinds a recorded visit's relief sold
+before the simulation starts).  Other sales (a full Home's errand that takes a stack out to sell it
+again) are not the relief's trim and are not checked.
 
 Each key is acknowledged as the recorded replays acknowledge it (``confirm_key_posted`` and the
 staged prompt chain), the live CLI's rewrites applied (replay_town_arrival.cli_driver).  The town
@@ -26,6 +31,7 @@ import io
 import json
 import re
 
+from hengbot.item_identity import memory_identity_of_signature
 from hengbot.model import SPELLBOOK_TVALS, parse_snapshot
 from hengbot.policy import staged_prompt_chain_matches
 from hengbot.policy_constants import (
@@ -48,6 +54,21 @@ SINGLE_SLOTS = {19: "bow", 30: "feet", 31: "arms", 32: "head", 33: "head", 35: "
 
 class UnknownKey(AssertionError):
     pass
+
+
+class SaleReacquired(AssertionError):
+    """The visit took or bought back a kind its weight relief had sold (the machine check of the
+    one-visit rule: the relief's sale trims the demand, so no kind goes pack -> store -> pack in one
+    town visit, n1-b life-437 2026-12-08 04:13 town:blocked:overweight-surplus-rebuy-loop).  A kind is its remembered identity
+    (item_identity ``memory_identity_of_signature``: an inscription or a discount aside)."""
+
+
+# The weight relief's sale decisions (policy_home ``_overweight_surplus_sale_key``).
+RELIEF_SALE = "town:overweight-surplus-sold"
+
+
+def sold_kind(name, tval, sval):
+    return memory_identity_of_signature((name, tval, sval))
 
 
 def post(policy, key):
@@ -92,6 +113,8 @@ class TownVisit:
         self.capacity = 240
         self.page_size = 52
         self.events, self.refusals, self.rows = [], [], []
+        # The kinds this visit's weight relief sold (``SaleReacquired``).
+        self.sold = set()
         cache = getattr(policy, "_skill_exp_cache", None)
         self.skills = (None if cache is None else
                        (cache[0], cache[1], getattr(policy, "_skill_exp_at_max", (False, False))))
@@ -205,6 +228,12 @@ class TownVisit:
         else:
             self.shelf.append(moved)
         return True
+
+    def _check_not_sold(self, ware, source):
+        """``SaleReacquired`` when this visit's weight relief sold ``ware``'s kind earlier."""
+        kind = sold_kind(ware["name"], ware["tval"], ware["sval"])
+        if kind in self.sold:
+            raise SaleReacquired((source, kind, self.policy.last_reason, self.events))
 
     def _pack_item(self, raw, selector):
         if selector.isdigit():
@@ -351,6 +380,7 @@ class TownVisit:
                 index = page_number * self.page_size + LETTERS.index(selector)
                 ware = self.shelf[index]
                 count = int(quantity or 1)
+                self._check_not_sold(ware, "withdraw")
                 if self._into_pack(raw, ware, count, "home-take"):
                     ware["count"] -= count
                     self.shelf = [it for it in self.shelf if it["count"] > 0]
@@ -359,6 +389,7 @@ class TownVisit:
                 shelf = self.pages[store]["items"]
                 ware = next(it for it in shelf if it["letter"] == selector)
                 count = int(quantity or 1)
+                self._check_not_sold(ware, f"buy:{store}")
                 if self._into_pack(raw, ware, count, f"buy:{store}"):
                     raw["player"]["gold"] -= ware["price"] * count
                     ware["count"] -= count
@@ -373,6 +404,8 @@ class TownVisit:
                     raw["player"]["gold"] += self.sale_price(item) * count
                 self._take_out(raw, item, count)
                 self.events.append(("sell", store, item["name"], count))
+                if str(self.policy.last_reason).startswith(RELIEF_SALE):
+                    self.sold.add(sold_kind(item["name"], item["tval"], item["sval"]))
         if store == STORE_HOME and page_number * self.page_size >= len(self.shelf):
             page_number = 0
         return page_number

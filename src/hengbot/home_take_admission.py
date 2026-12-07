@@ -27,6 +27,10 @@ NO_PACK_SLOT = "no-pack-slot"
 REFUSED_THIS_VISIT = "refused-this-visit"
 # The stack went into the Home this visit (home_round_trip): not taken out again.
 ROUND_TRIP = "round-trip"
+# This visit's weight relief sold the kind (policy_home ``_overweight_surplus_sold``): the sale
+# trimmed the demand for the visit, so no take brings it back for the relief to sell again
+# (n1-b life-437 2026-12-08 04:13, town:blocked:overweight-surplus-rebuy-loop).
+SOLD_THIS_VISIT = "sold-this-visit"
 
 
 def _refusals(policy: Any) -> dict:
@@ -41,6 +45,9 @@ def refusal(policy: Any, board: Any, item: Any, quantity: int | None = None) -> 
     """Why a take of ``quantity`` of the Home stack ``item`` cannot happen on ``board``, or None."""
     if home_round_trip.take_refused(policy, item):
         return ROUND_TRIP
+    sold = getattr(policy, "_overweight_surplus_sold", None)
+    if sold is not None and sold(item):
+        return SOLD_THIS_VISIT
     signature = policy._item_signature(item)
     refused = _refusals(policy).get(signature)
     if refused is not None and policy._inventory_weight(board) >= refused[1]:
