@@ -45,8 +45,7 @@ def refusal(policy: Any, board: Any, item: Any, quantity: int | None = None) -> 
     """Why a take of ``quantity`` of the Home stack ``item`` cannot happen on ``board``, or None."""
     if home_round_trip.take_refused(policy, item):
         return ROUND_TRIP
-    sold = getattr(policy, "_overweight_surplus_sold", None)
-    if sold is not None and sold(item):
+    if policy._overweight_surplus_sold(item):
         return SOLD_THIS_VISIT
     signature = policy._item_signature(item)
     refused = _refusals(policy).get(signature)
