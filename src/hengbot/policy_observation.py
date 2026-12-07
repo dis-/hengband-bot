@@ -3,7 +3,7 @@ from __future__ import annotations
 from hengbot import ability_sources, haste_sustain, loot_memory, overextend_ceiling, reasons, ring_band
 from hengbot import equipment_target
 from hengbot import approach_answer, deep_stairs, mining_loadout, return_start, unwieldable_digger
-from hengbot import guardian_rumor, heal_offset, quest_attempt_ledger, quest_entry_supply, quest_plan_record, warning_cell_record
+from hengbot import guardian_bounce_fallback, guardian_rumor, heal_offset, quest_attempt_ledger, quest_entry_supply, quest_plan_record, warning_cell_record
 from hengbot.dungeon_knowledge import exploration_destination_allowed
 from hengbot import alternate_dungeon_record, angband_cap, conquest_budget, angband_hold, alternate_lease,destruction_loot, destruction_use, dive_floor, dive_haul, escape_count, disenchant_avoid, fallback_depth_floor, fled_floor_stairs, floor_visit_memory, q2_kill_credit, quest_force_rows, blind_strike, breeder_floor_record, breeder_stalemate, dark_recall, hunt_target, immobile_threat_memory, lamp_fuel, left_cells, line_of_fire, oneshot_breath, over_extension, retreat_enclosure, retreat_veto_life, sleeper_loot_block, sleeper_reach_memory, status_cure, summon_response, summoner_wait, threat_tiers, town_end_mining
 import json
@@ -504,7 +504,6 @@ class ObservationMixin:
         # whose landing depth satisfies the required abilities. ---
         prev_dungeon = previous_floor[0] if previous_floor else 0
         judged_dungeon = None  # the dungeon of a dive that ends on this board
-        guardian_terminal = False  # the guardian valve found no alternate
         if not snapshot.in_town:
             if prev_dungeon == 0:  # descended from town: a fresh dive begins
                 self._dive_dungeon = snapshot.floor_key[0]
@@ -721,17 +720,13 @@ class ObservationMixin:
                 # It may be selected again after the existing alternate period,
                 # but must not immediately override the alternate below.
                 self._conquest_committed = None
-            elif guardian_bounces_only and not guardian_rumor.arm(
-                self, snapshot, bounced_dungeon
-            ):
-                # User decision 2026-09-25 (guardian-recall-pingpong-r3,
-                # 「見える形で停止する」): every other entered dungeon lands on
-                # a guardian floor the kit cannot pass (or is never a
-                # fallback), so another round trip can only bounce again.
-                # Stop visibly, the way the unsafe-recall fallback does with
-                # no-safe-recall-destination.  Latched below, after the
-                # floor-change reset that releases blocked-town reasons.
-                guardian_terminal = True
+            elif guardian_bounces_only:
+                # No alternate landing: a rumor may open one.  Without one the
+                # town's recall read point gives the switch's last answers
+                # (guardian_bounce_fallback: the Yeek cave, else the mining
+                # set), not a stop (supervisor 2026-12-07, n1-b life-435; it
+                # replaces the 2026-09-25 「見える形で停止する」 latched here).
+                guardian_rumor.arm(self, snapshot, bounced_dungeon)
             self._target_empty_dives = 0
             self._guardian_bounce_dives = 0
         if (
@@ -766,6 +761,9 @@ class ObservationMixin:
         # Owner 2026-11-13: a held fallback switch landing under the floor ends the same way.
         fallback_depth_floor.settle(self, snapshot)
         guardian_rumor.settle(self, snapshot)
+        # Supervisor 2026-12-07: the guardian switch's Yeek cave ends on every return, so the
+        # guardian is asked again (guardian_bounce_fallback).
+        guardian_bounce_fallback.settle(self, snapshot, prev_dungeon != 0)
         # A switched target overrides the ordinary selection until its lifecycle
         # ends through conquest, loadout-fallback completion, replacement, or the
         # end of an over-extension switch's lease (alternate_lease, owner 2026-11-11).
@@ -1167,8 +1165,6 @@ class ObservationMixin:
         # The floor plans' state the previous process left on this floor, once per process, after the
         # floor change cleared the floor's memories (quest_plan_record, review K1 (b)-4).
         quest_plan_record.restore(self, snapshot)
-        if guardian_terminal:
-            self._town_blocked_reason = "guardian-bounce-no-alternate"
 
         if self._descent_block_countdown > 0:
             self._descent_block_countdown -= 1
