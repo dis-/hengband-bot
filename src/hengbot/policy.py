@@ -10988,6 +10988,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
     def _activate_safe_recall_fallback(
         self, snapshot: Snapshot, unsafe_depth: int, *,
         guardian_bounced_dungeon: int | None = None,
+        allow_yeek_cave: bool = False,
     ) -> int | None:
         """Select the deepest entered dungeon below an unsafe destination.
 
@@ -11004,12 +11005,15 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         recall would be a guardian bounce, so the choice is the guardian
         valve's (user decision 2026-09-25, 「倒せない階でなければ深くても可」):
         any landing that is not a blocked guardian floor, deeper allowed,
-        never the refused dungeon itself.
+        never the refused dungeon itself.  ``allow_yeek_cave``: the Yeek cave is
+        a candidate too (guardian_bounce_fallback, after the pick without it
+        and the inn rumor found nothing, supervisor 2026-12-07).
         """
         refused_dive = False
         if guardian_bounced_dungeon is not None:
             alternate = self._pick_alternate_dungeon(
-                snapshot, guardian_bounced_dungeon=guardian_bounced_dungeon
+                snapshot, guardian_bounced_dungeon=guardian_bounced_dungeon,
+                allow_yeek_cave=allow_yeek_cave,
             )
         else:
             # Owner 2026-11-10 「収まる中で一番深い所へ」: the refused landing was
@@ -12743,7 +12747,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
 
     def _start_no_safe_destination_fundraising(
         self, snapshot: Snapshot, destination_depth: int, *,
-        any_missing: bool = False,
+        any_missing: bool = False, guardian_bounce: bool = False,
     ) -> bool:
         """Enter the ordinary fundraising set when no recall landing is safe.
 
@@ -12765,14 +12769,19 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         Owner 2026-11-10 (n1-b life-365, Castle 51 lacking *Destruction* and
         telepathy, three town:blocked stops in a row and retired):
         「どこも満たさなければ資金集め」 -- whatever ability is missing.
+
+        ``guardian_bounce``: the landing is a guardian floor the kit cannot pass
+        and no other landing, Yeek cave included, takes the character
+        (guardian_bounce_fallback, supervisor 2026-12-07); no ability need be
+        missing.
         """
         if self._fundraising_mode in {"prepare", "mine", "scavenge"}:
             return False
         missing = self._missing_required_abilities(snapshot, destination_depth, owned=True)
-        if not missing or (
+        if not guardian_bounce and (not missing or (
             not any_missing
             and missing & {DESTRUCTION_GATE_LABEL, *SPEED_GATE_LABELS}
-        ):
+        )):
             return False
         if self._opening_q34_active(snapshot):
             return False

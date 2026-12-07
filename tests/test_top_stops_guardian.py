@@ -87,6 +87,24 @@ class TopStopsGuardianTest(executor_harness.ProductionHarness):
         self.assertEqual("".join(game.accepted), str(key))
         return game
 
+    def assert_departs_to_the_mining_set(self, policy, board, key):
+        """Supervisor 2026-12-07 (guardian_bounce_fallback, replaces 2026-09-25 「見える形で停止する」):
+        with no alternate landing and no rumor the visit opens the no-safe-destination mining set
+        once; the later boards neither stop nor switch again."""
+        self.assertEqual((str(key), policy.last_reason), (WAIT_KEY, "town:unsafe-recall-fallback"))
+        self.assertEqual(policy._fundraising_mode, "prepare")
+        self.assertIsNone(policy._town_blocked_reason)
+        self.assertIsNone(policy._alternate_dungeon)
+        self.assertFalse(guardian_rumor.pending(policy))
+        self.send(board, key, policy.last_reason)
+        for _turn in range(3):
+            board = replace(board, turn=board.turn + 1)
+            policy.choose_key(board)
+            self.assertFalse(policy.last_reason.startswith("town:blocked"), policy.last_reason)
+            self.assertNotEqual(policy.last_reason, "town:unsafe-recall-fallback")
+            self.assertIsNone(policy._town_blocked_reason)
+            self.assertEqual(policy._fundraising_mode, "prepare")
+
     def test_public_guardian_refusal_selects_angband_then_rumor_then_recall(self):
         for case in json.loads(FIXTURE.read_text(encoding="utf-8")):
             with self.subTest(source=case["source"]):
@@ -144,20 +162,14 @@ class TopStopsGuardianTest(executor_harness.ProductionHarness):
         self.assertEqual(policy.last_reason, "town:recall-to-angband")
         self.send(board, key, policy.last_reason, recall=True)
 
-    def test_public_unsafe_angband_stops_without_rumor_or_repeated_switch(self):
+    def test_public_unsafe_angband_departs_without_rumor_or_repeated_switch(self):
+        # CHANGED 2026-12-07 (supervisor, n1-b life-435): was the named stop latched.
         for landing in (21, 81, 100):
             with self.subTest(landing=landing):
                 policy, board = self.scene(landing=landing)
-                for turn in range(3):
-                    key = policy.choose_key(board)
-                    self.assertEqual(policy.last_reason, "town:blocked:guardian-bounce-no-alternate")
-                    self.assertIsNone(policy._alternate_dungeon)
-                    self.assertFalse(policy._rumor_unlock_pending)
-                    self.assertEqual(str(key), WAIT_KEY)
-                    game = self.send(board, key, policy.last_reason)
-                    # Apply the WAIT effect confirmed by follow: time advances,
-                    # the position stays put, and the named stop stays latched.
-                    board = replace(board, turn=game.state["turn"])
+                key = policy.choose_key(board)
+                self.assertFalse(policy._rumor_unlock_pending)
+                self.assert_departs_to_the_mining_set(policy, board, key)
 
     def test_public_rumor_funds_use_existing_reserve(self):
         policy, board = self.scene()
@@ -206,9 +218,10 @@ class TopStopsGuardianTest(executor_harness.ProductionHarness):
         self.assertFalse(policy._rumor_unlock_pending)
         self.send(board, key, policy.last_reason)
 
-    def test_public_angband_guardian_or_no_melee_landing_stays_stopped(self):
+    def test_public_angband_guardian_or_no_melee_landing_departs_to_the_mining_set(self):
         # The landing (1) is the guardian floor when it is the last floor (owner 2026-11-11
         # C2: the floor above the guardian floor is explored, not refused).
+        # CHANGED 2026-12-07 (supervisor, n1-b life-435): was the named stop.
         for change in (dict(max_depth=1, guardian_id=237), dict(flags=frozenset({"NO_MELEE"}))):
             with self.subTest(change=change):
                 policy, board = self.scene()
@@ -216,9 +229,7 @@ class TopStopsGuardianTest(executor_harness.ProductionHarness):
                 # normal static-facts input; no guardian verdict is mocked.
                 policy._dungeon_knowledge[1] = replace(policy._dungeon_knowledge[1], **change)
                 key = policy.choose_key(board)
-                self.assertEqual(policy.last_reason, "town:blocked:guardian-bounce-no-alternate")
-                self.assertIsNone(policy._alternate_dungeon)
-                self.send(board, key, policy.last_reason)
+                self.assert_departs_to_the_mining_set(policy, board, key)
 
     def test_public_forced_departure_other_alternative_keeps_its_recall(self):
         policy, board = self.scene()
@@ -362,19 +373,17 @@ class TopStopsGuardianTest(executor_harness.ProductionHarness):
         self.assertEqual(policy.last_reason, "town:rumor")
         self.assertEqual(str(key), "6")
 
-    def test_before_q2_no_dungeon_left_to_open_stays_the_visible_stop(self):
+    def test_before_q2_no_dungeon_left_to_open_departs_to_the_mining_set(self):
         # DECLARED CONSTRUCTED: every other dungeon a rumor can open is refused by
         # the static facts, so no read can help.
+        # CHANGED 2026-12-07 (supervisor, n1-b life-435): was the visible stop.
         policy, board = self.scene()
         for did in (3, 4, 12, 14):
             policy._dungeon_knowledge[did] = replace(
                 policy._dungeon_knowledge[did], flags=frozenset({"NO_MELEE"}))
         board = replace(board, quests=BEFORE_Q2)
         key = policy.choose_key(board)
-        self.assertEqual(policy.last_reason, "town:blocked:guardian-bounce-no-alternate")
-        self.assertFalse(guardian_rumor.pending(policy))
-        self.assertEqual(str(key), WAIT_KEY)
-        self.send(board, key, policy.last_reason)
+        self.assert_departs_to_the_mining_set(policy, board, key)
 
     def test_before_q2_rumors_cannot_open_a_dungeon_entered_deeper_than_30(self):
         # DECLARED CONSTRUCTED: with every ability a deeper dungeon's landing would
@@ -385,8 +394,9 @@ class TopStopsGuardianTest(executor_harness.ProductionHarness):
                 policy._dungeon_knowledge[did], flags=frozenset({"NO_MELEE"}))
         board = replace(board, quests=BEFORE_Q2, player=replace(board.player, abilities=frozenset(
             required_depth_gates(49))))
-        policy.choose_key(board)
-        self.assertEqual(policy.last_reason, "town:blocked:guardian-bounce-no-alternate")
+        key = policy.choose_key(board)
+        # CHANGED 2026-12-07 (supervisor, n1-b life-435): no read, the mining set (was the stop).
+        self.assert_departs_to_the_mining_set(policy, board, key)
 
     def test_before_q2_a_landing_the_kit_may_not_arrive_on_is_not_worth_reading_for(self):
         # DECLARED CONSTRUCTED: left are the Castle (20F) and the Mountain (25F),
@@ -397,8 +407,9 @@ class TopStopsGuardianTest(executor_harness.ProductionHarness):
                 policy._dungeon_knowledge[did], flags=frozenset({"NO_MELEE"}))
         board = replace(board, quests=BEFORE_Q2,
             player=replace(board.player, abilities=frozenset()))
-        policy.choose_key(board)
-        self.assertEqual(policy.last_reason, "town:blocked:guardian-bounce-no-alternate")
+        key = policy.choose_key(board)
+        # CHANGED 2026-12-07 (supervisor, n1-b life-435): no read, the mining set (was the stop).
+        self.assert_departs_to_the_mining_set(policy, board, key)
 
     def test_before_q2_the_reads_are_only_settled_in_town(self):
         # DECLARED CONSTRUCTED: the mining set's floor, on a kit that reads passable.
@@ -407,21 +418,27 @@ class TopStopsGuardianTest(executor_harness.ProductionHarness):
         policy.choose_key(replace(board, town_flag=False, floor_key=(2, 1, 0)))
         self.assertTrue(guardian_rumor.pending(policy))
 
-    def test_before_q2_reads_end_in_the_stop_when_nothing_is_left_to_open(self):
+    def test_before_q2_reads_end_in_the_mining_set_when_nothing_is_left_to_open(self):
+        # CHANGED 2026-12-07 (supervisor, n1-b life-435): was the stop.
         policy, board = self.bounced_before_q2()
         for did in (3, 4, 12, 14):
             policy._dungeon_knowledge[did] = replace(
                 policy._dungeon_knowledge[did], flags=frozenset({"NO_MELEE"}))
         policy.choose_key(board)
         self.assertFalse(guardian_rumor.pending(policy))
-        self.assertEqual(policy.last_reason, "town:blocked:guardian-bounce-no-alternate")
+        self.assertEqual(policy.last_reason, "town:unsafe-recall-fallback")
+        self.assertEqual(policy._fundraising_mode, "prepare")
+        self.assertIsNone(policy._town_blocked_reason)
 
-    def test_before_q2_no_way_to_the_inn_is_the_visible_stop(self):
+    def test_before_q2_no_way_to_the_inn_departs_to_the_mining_set(self):
         # DECLARED CONSTRUCTED: no route from the goal search.
+        # CHANGED 2026-12-07 (supervisor, n1-b life-435): was the visible stop.
         policy, board = self.bounced_before_q2()
         policy._nearest_goal_step = lambda _snapshot, _predicate: None
         key = policy.choose_key(board)
-        self.assertEqual(policy.last_reason, "town:blocked:guardian-bounce-no-alternate")
+        self.assertEqual((str(key), policy.last_reason), (WAIT_KEY, "town:unsafe-recall-fallback"))
+        self.assertEqual(policy._fundraising_mode, "prepare")
+        self.assertIsNone(policy._town_blocked_reason)
         self.assertFalse(guardian_rumor.pending(policy))
         self.send(board, key, policy.last_reason)
 

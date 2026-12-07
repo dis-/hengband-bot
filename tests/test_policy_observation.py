@@ -945,33 +945,38 @@ class GuardianBounceRoundTripBoundTest(unittest.TestCase):
                         self.assertIsNone(policy._town_blocked_reason)
 
     @floor_lifted()  # DECLARED WALL: see the class docstring (the fallback depth floor)
-    def test_no_qualifying_alternate_ends_the_run_visibly(self):
+    def test_no_qualifying_alternate_departs_to_the_mining_set(self):
         # Round 2 bounced 13 times on the Orc cave here (the drive ceiling).
+        # Supervisor 2026-12-07 (guardian_bounce_fallback) replaces the 2026-09-25
+        # 「見える形で停止する」: the valve picks nothing and latches no stop; the town's
+        # recall read point gives the switch's last answers.  The Yeek cave's landing is
+        # its blocked guardian floor here, so the mining set.
         landings = self.ALL_BLOCKED
         for role, attribute in self.ROLES.items():
             for angband_unlocked in (True, False):
                 with self.subTest(role=role, angband_unlocked=angband_unlocked):
                     policy = self._policy(landings)
                     setattr(policy, attribute, self.ORC_CAVE)
-                    trips = self._drive(
-                        policy, landings,
-                        angband_unlocked=angband_unlocked, start=self.ORC_CAVE,
-                    )
+                    self._town(policy, self.ORC_CAVE, landings,
+                               angband_unlocked=angband_unlocked)
+                    trips = [self._trip(policy, landings, angband_unlocked=angband_unlocked)
+                             for _ in range(EMPTY_DIVE_LIMIT)]
                     self.assertEqual(
                         trips, [(self.ORC_CAVE, True)] * EMPTY_DIVE_LIMIT
                     )
-                    self.assertEqual(policy._town_blocked_reason, self.TERMINAL)
-                    town = self._board(
-                        (0, 0, 0), self.ORC_CAVE, landings,
-                        angband_unlocked=angband_unlocked,
+                    self.assertIsNone(policy._town_blocked_reason)
+                    policy._deepest_level = landings[self.ORC_CAVE]
+                    policy._char_dump_done_this_visit = True
+                    town = self._recall_ready_town(
+                        landings, angband_unlocked=angband_unlocked
                     )
-                    # The town router's blocked branch names the final stop the
-                    # driver ends the run on.
-                    policy._town_special_key(town)
+                    policy._observe(town)
+                    key = policy._town_special_key(town)
                     self.assertEqual(
-                        policy.last_reason, f"town:blocked:{self.TERMINAL}"
+                        (key, policy.last_reason), ("5", "town:unsafe-recall-fallback")
                     )
-                    self.assertIn(policy.last_reason, POLICY_FINAL_STOP_REASONS)
+                    self.assertEqual(policy._fundraising_mode, "prepare")
+                    self.assertIsNone(policy._town_blocked_reason)
 
     @floor_lifted()  # DECLARED WALL: see the class docstring (the fallback depth floor)
     def test_restored_checkpoint_latch_keeps_the_terminal(self):
@@ -1308,8 +1313,10 @@ class GuardianBounceRoundTripBoundTest(unittest.TestCase):
         current kit cannot pass.  It switches the way the guardian valve does
         (user decision 2026-09-25, 「倒せない階でなければ深くても可」: the
         shallowest landing that is not a blocked guardian floor, deeper
-        allowed) and recalls there; with no such landing it ends the run
-        visibly (「見える形で停止する」, town:blocked:guardian-bounce-no-alternate).
+        allowed) and recalls there; with no such landing (the Yeek cave's own
+        landing is its blocked guardian floor here) it opens the mining set
+        (supervisor 2026-12-07, guardian_bounce_fallback; it replaces the
+        2026-09-25 「見える形で停止する」 stop).
         """
         self._use_castle_destination()
         worlds = {
@@ -1343,13 +1350,19 @@ class GuardianBounceRoundTripBoundTest(unittest.TestCase):
                         key = policy._town_special_key(board)
                         self.assertNotEqual(key, orc_cave_recall)
                         if productive is None:
+                            # Supervisor 2026-12-07 (guardian_bounce_fallback): the
+                            # Yeek cave's landing is its blocked guardian floor too,
+                            # so the switch opens the mining set instead of the stop.
                             self.assertEqual(
-                                policy.last_reason,
-                                f"town:blocked:{self.TERMINAL}",
+                                (key, policy.last_reason),
+                                ("5", "town:unsafe-recall-fallback"),
                             )
-                            self.assertIn(
-                                policy.last_reason, POLICY_FINAL_STOP_REASONS
-                            )
+                            self.assertEqual(policy._fundraising_mode, "prepare")
+                            self.assertEqual(policy._town_blocked_reason, None)
+                            # The next board: the set owns the departure (its shops,
+                            # then its walk-in); the refused landing is no recall target.
+                            self.assertIsNone(policy._town_special_key(board))
+                            self.assertIsNone(policy._town_blocked_reason)
                             continue
                         self.assertEqual(
                             (key, policy.last_reason),
@@ -1403,15 +1416,13 @@ class GuardianBounceRoundTripBoundTest(unittest.TestCase):
                     self.assertIsNone(policy._descent_step(board))
                     key = policy._town_special_key(board)
                     if productive is None:
+                        # Supervisor 2026-12-07 (guardian_bounce_fallback): the mining
+                        # set, not the stop.
                         self.assertEqual(
-                            policy.last_reason, f"town:blocked:{self.TERMINAL}"
+                            policy.last_reason, "town:unsafe-recall-fallback"
                         )
-                        self.assertEqual(
-                            policy._town_blocked_reason, self.TERMINAL
-                        )
-                        self.assertIn(
-                            policy.last_reason, POLICY_FINAL_STOP_REASONS
-                        )
+                        self.assertIsNone(policy._town_blocked_reason)
+                        self.assertEqual(policy._fundraising_mode, "prepare")
                         continue
                     self.assertEqual(
                         policy.last_reason, "town:repetition-depart:recall"
@@ -1573,7 +1584,8 @@ class GuardianBounceRoundTripBoundTest(unittest.TestCase):
         """Round 2 (R3): a recall is read either way (to the switched landing),
         so the departure scroll stays in the recall stock target, and the
         refused landing is the failed leaf of the departure block -- also on
-        the visible guardian-bounce-no-alternate stop.
+        the mining set's departure (supervisor 2026-12-07; formerly the visible
+        guardian-bounce-no-alternate stop).
         """
         for world, landings in (
             ("deeper-only", self.DEEPER_ONLY),
@@ -1599,8 +1611,10 @@ class GuardianBounceRoundTripBoundTest(unittest.TestCase):
                     ["recall_landing_not_guardian_blocked"],
                 )
                 if world == "all-blocked":
+                    # Supervisor 2026-12-07 (guardian_bounce_fallback): the
+                    # mining set, not the stop.
                     self.assertEqual(
-                        policy.last_reason, f"town:blocked:{self.TERMINAL}"
+                        policy.last_reason, "town:unsafe-recall-fallback"
                     )
 
     @floor_lifted()  # DECLARED WALL: see the class docstring (the fallback depth floor)

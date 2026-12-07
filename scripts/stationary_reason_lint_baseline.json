@@ -138,6 +138,7 @@
     "policy_supply.py:SupplyMixin._wilderness_survival_key: unregistered wait 'wilderness:no-safe-route'": 1,
     "policy_town.py:TownMixin._bounty_route_nonprogress_transition: unregistered wait 'town:blocked:*'": 1,
     "policy_town.py:TownMixin._dungeon_recall_confirmation_key: unregistered wait 'return:await-recall-confirmation'": 1,
+    "policy_town.py:TownMixin._guardian_rumor_no_inn_step_key: unregistered wait 'town:unsafe-recall-fallback'": 1,
     "policy_town.py:TownMixin._mining_walk_in_return_key: unregistered wait 'town:blocked:*'": 1,
     "policy_town.py:TownMixin._outpost_fare_recovery_key: unregistered wait 'town:blocked:outpost-fare-no-sale'": 1,
     "policy_town.py:TownMixin._outpost_fare_recovery_key: unregistered wait 'town:blocked:outpost-fare-recall-active'": 1,

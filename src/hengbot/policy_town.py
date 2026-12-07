@@ -15,7 +15,7 @@ from hengbot import bm_destruction_fund, casting_stat_drain, destruction_means
 from hengbot.town_pack_budget import explicit_pickup_cells_now, home_take_fits, native_travel_fits
 from hengbot import destruction_use, ability_gear, consumable_policy, me_capability, town_pack_headroom
 from hengbot import item_use_route
-from hengbot import guardian_rumor, home_identification, home_pass_charge, town_end_mining, town_travel, unwieldable_digger
+from hengbot import guardian_bounce_fallback, guardian_rumor, home_identification, home_pass_charge, town_end_mining, town_travel, unwieldable_digger
 from hengbot import recall_wait_reach, status_cure, unseen_strike, walkout_dig
 from hengbot import combat_answer, disenchant_avoid
 from hengbot import random_quest_reserve, search_ban
@@ -7293,27 +7293,41 @@ class TownMixin:
         The one switch both recall-reading rungs use: the guardian valve's
         choice (user decision 2026-09-25, 「倒せない階でなければ深くても可」),
         never the refused dungeon.  With no landing it may be a rumor away
-        (guardian_rumor).  False when that cannot help either; the caller then
-        stops visibly on guardian-bounce-no-alternate.
+        (guardian_rumor); with no rumor the Yeek cave, else the mining set
+        (guardian_bounce_fallback, supervisor 2026-12-07: never a stop).  False
+        only when none of them can start; the caller then stops visibly on
+        guardian-bounce-no-alternate.
         """
         return self._activate_safe_recall_fallback(
             snapshot,
             self._dungeon_entry_depth(snapshot, dungeon_id, via_recall=True),
             guardian_bounced_dungeon=dungeon_id,
-        ) is not None or guardian_rumor.arm(self, snapshot, dungeon_id)
+        ) is not None or guardian_rumor.arm(self, snapshot, dungeon_id) or (
+            guardian_bounce_fallback.switch(self, snapshot, dungeon_id))
 
     def _guardian_rumor_no_inn_step_key(self, snapshot: Snapshot) -> str:
         """The rumor owner has no step: leave the inn tile, or stop visibly.
 
         Leaving the inn stands the character on its tile, and only walking on
         again opens the menu for the next batch.  With no way to the inn at all
-        nothing else can open a dungeon, so the visible stop stays.
+        no rumor opens a dungeon: the guardian switch's last answers
+        (guardian_bounce_fallback), and the visible stop only when none starts.
         """
         here = snapshot.grid_at(snapshot.player.position)
         if here is not None and here.building_type == INN_BUILDING_TYPE:
             self.last_reason = "town:rumor"
             return self._town_entrance_step_off_key(snapshot, self.last_reason)
+        bounced = self._guardian_rumor_bounced
         guardian_rumor.release(self)
+        if bounced is not None and guardian_bounce_fallback.switch(self, snapshot, bounced):
+            self.last_reason = "town:unsafe-recall-fallback"
+            self._offer_execution(
+                WAIT_KEY, producer="departure",
+                work_id="town:guardian-recall-fallback",
+                next_step="recall.observe-fallback",
+                expected_effect="safe-destination-selected",
+            )
+            return WAIT_KEY
         self._town_blocked_reason = "guardian-bounce-no-alternate"
         return self._town_blocked_key(snapshot)
 
@@ -7687,7 +7701,10 @@ class TownMixin:
         # as a failed departure leaf. Switch at the recall read point, or after
         # the other remedies have no remaining step, before a terminal verdict.
         guardian_blocked = False
-        if recall_dest is None:
+        # An open mining set owns the departure (its walk-in): a refused landing is no recall
+        # target then, as for the no-safe-destination set (guardian_bounce_fallback opens one
+        # for a guardian bounce with no other landing, supervisor 2026-12-07).
+        if recall_dest is None and self._fundraising_mode not in {"prepare", "mine", "scavenge"}:
             gated_dest, gated_dungeon = self._town_recall_destination(
                 snapshot, guardian_gate=False
             )
