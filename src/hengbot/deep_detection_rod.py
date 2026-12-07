@@ -48,6 +48,20 @@ stands on, is 50F or deeper):
   shown says it is ready, so a use back is read from the game, not from the old list.  Past the bound, or with no bound
   (a fainting character, nothing shed), the cell is given up: the step goes on undetected (the
   last resort, ``GIVE_UP_EVENT`` on stderr).
+* wait only while the rest goes on (n1-e life-003, zombie Magic-Eater CL47, Angband 85F,
+  2026-12-06 15:30, stall:deep-detection-rod:wait-recharge): its absorbed rod charging, it rested
+  ``R10`` on (39,83) 170+ times from turn 4253411, each rest ending after one player turn (2-4
+  game turns at speed +25..+35, of the 25-29 an uninterrupted ``R10`` lasts), until the server
+  watchdog stopped it (50 identical decisions).  19 awake チロン・ローカスト (a breeder, level 68,
+  speed +20), 勇者『イケタ』 and a 巨大タコ were sensed by telepathy only, 9-15 cells off, of races
+  never killed (the board's level null, bot-json-output.cpp:400): each move of one disturbs
+  (monster-floor/monster-move.cpp:458-464, ``disturb_unknown``, on by default; core/disturbance.cpp:54
+  ends the rest), so the rod sheds at the unrested rate and the wait is one decision a player
+  turn.  The rest each wait decision sends is measured from the game time the next board shows
+  (``_rests_interrupted``): ``INTERRUPTED_REST_LIMIT`` rests in a row that gained under half their
+  player turns give the wait up as at the deadline (the floor's ``given_up``, until a detection
+  lands), and the ladder below answers the board (the sensed pack's own rules, the walk with the
+  step gate's detections).
 
 The step gate (``step_key``, 2026-12-01): every walk of a 50F+ floor, whichever layer answers it,
 detects before the step it is about to take onto a cell not trap-detected, when a detection can be
@@ -91,9 +105,12 @@ from __future__ import annotations
 import sys
 
 from hengbot import door_detect_cover, fundraising_route, me_capability, rod_recharge
+from hengbot.action_count import ENERGY_NEED_MEAN
 from hengbot.deep_admission import DEEP_FLOOR_DEPTH
+from hengbot.ladder_rest import FUTILE_REST_LIMIT
 from hengbot.magic_eater_devices import PLAYER_CLASS_MAGIC_EATER
 from hengbot.model import SV_ROD_DETECTION, TVAL_ROD
+from hengbot.policy_constants import speed_energy
 
 REASON = "deep-detection-rod"
 ZAP_REASON = f"{REASON}:zap"
@@ -111,6 +128,10 @@ WAIT_PLAYER_TURNS = 10
 # 1584 a cast adds: 84 and 42 ticks.
 MAX_WAIT_TICKS = rod_recharge.DETECTION_ROD_PVAL
 GIVE_UP_EVENT = f"{REASON}:wait-given-up"
+# The rests in a row the game cut short before the wait is given up (n1-e life-003, the module
+# docstring's "interrupted"): ladder_rest's futile-rest count, the same allowance for a rest
+# disturbed before its first regeneration tick.
+INTERRUPTED_REST_LIMIT = FUTILE_REST_LIMIT
 # me_powers' trigger of the trap detections cast before a step out of the detected area.
 TRIGGER = "deep-undetected-step"
 FAILED = frozenset({"うまくロッドを使えなかった。", "You failed to use the rod properly."})
@@ -205,6 +226,8 @@ def _memory(policy, snapshot) -> dict:
     # (a record pickled before 2026-11-28 lacks them).
     memory.setdefault("wait", None)
     memory.setdefault("given_up", set())
+    # The last rest's measure (``_rests_interrupted``; a record pickled before 2026-12-07 lacks it).
+    memory.setdefault("rest", None)
     return memory
 
 
@@ -295,12 +318,40 @@ def wait_deadline(policy, snapshot, memory, rod, recharge):
     return wait[0] + rod_recharge.game_turns(min(ticks))
 
 
-def _give_up(memory, snapshot, deadline) -> None:
+def _rest_game_turns(snapshot) -> int:
+    """The game turns one uninterrupted ``R{WAIT_PLAYER_TURNS}`` rest lasts at the board's speed
+    (a player turn is ENERGY_NEED 100 energy, gained extract_energy[speed] a game turn)."""
+    energy = max(1, speed_energy(snapshot.player.speed))
+    return -(-WAIT_PLAYER_TURNS * ENERGY_NEED_MEAN // energy)
+
+
+def _rests_interrupted(policy, snapshot, memory) -> int:
+    """The consecutive rests of this wait the game cut short, this decision's rest counted from
+    the game time the previous one gained.  The previous decision must be this wait's rest on
+    this cell (the policy's decision sequence; a policy without one measures nothing); a rest
+    that gained less than half its player turns was interrupted, a longer one resets the count.
+    The record is ``memory["rest"]``: (decision sequence, turn, cell, interrupted)."""
+    sequence = getattr(policy, "_decision_sequence", None)
+    here = snapshot.player.position
+    last = memory.get("rest")
+    interrupted = 0
+    if (isinstance(sequence, int) and last is not None and last[0] == sequence - 1
+            and last[2] == here):
+        gained = snapshot.turn - last[1]
+        interrupted = last[3] + 1 if 2 * gained < _rest_game_turns(snapshot) else 0
+    memory["rest"] = (sequence, snapshot.turn, here, interrupted)
+    return interrupted
+
+
+def _give_up(memory, snapshot, deadline, cause="deadline") -> None:
     memory["given_up"] = True
     memory["wait"] = None
+    memory["rest"] = None
     position = snapshot.player.position
-    print(f"<{GIVE_UP_EVENT}> turn {snapshot.turn} at ({position.y},{position.x}): the rod held "
-          f"was not ready by turn {deadline}; stepping on undetected", file=sys.stderr)
+    why = (f"{INTERRUPTED_REST_LIMIT} rests in a row ended by the game before half their turns"
+           if cause == "interrupted" else f"the rod held was not ready by turn {deadline}")
+    print(f"<{GIVE_UP_EVENT}> turn {snapshot.turn} at ({position.y},{position.x}): {why}; "
+          "stepping on undetected", file=sys.stderr)
 
 
 def _zap_key(policy, snapshot, rod, memory) -> str | None:
@@ -404,6 +455,9 @@ def key(policy, snapshot) -> str | None:
     deadline = wait_deadline(policy, snapshot, memory, rod, recharge)
     if deadline is None or snapshot.turn > deadline:
         _give_up(memory, snapshot, deadline)
+        return None
+    if _rests_interrupted(policy, snapshot, memory) >= INTERRUPTED_REST_LIMIT:
+        _give_up(memory, snapshot, deadline, cause="interrupted")
         return None
     # The rod recharges: rest in place (a monster coming into view cuts the rest short, and the
     # ladder above answers it).
