@@ -609,18 +609,31 @@ def relief_order(policy: Any, snapshot: Any, item: Any, *, carried: bool = False
 
 
 def weight_relief_order(policy: Any, snapshot: Any, candidates: list) -> list:
-    """The overweight rows: gear first when it alone clears the excess.
+    """The overweight rows: what a buyer takes first, the most weight first; then what is
+    destroyed, cheapest first.
 
-    ``candidates`` are the relief's cheapest-first (value, signature, item,
-    count, stores) rows; each group keeps that order.
+    ``candidates`` are the relief's cheapest-first (value, signature, item, count, stores) rows.
+    A row is sold when it has a known sale value and a buyer the sale may still walk to this visit
+    (store_settlement ``open_sale_stores``); the relief destroys only the rest (owner 2026-11-22
+    「売値が付けば売る・壊すのは売れない品だけ」).  Selling the heaviest first brings the load
+    under the departure's tolerated weight (overweight_departure ``give_way``) in the fewest sales.
+
+    Until 2026-12-07 the rows kept the cheapest-first order unless the gear alone cleared the
+    whole excess over the limit: n1-a life-546 2026-12-07 14:38 (227.5 lb of a 185.0 lb limit,
+    221.9 lb tolerated) destroyed a ration and walked a spare realm book to two shops before the
+    25.0 lb ウルクのスプリント・メイル (value 18,100), whose sale alone departs.
     """
-    limit = policy._inventory_weight_limit(snapshot)
-    gear = [entry for entry in candidates
-            if entry[2].is_equipment and not entry[2].is_ammo]
-    if limit is None or sum(entry[2].weight * entry[3] for entry in gear) < (
-            policy._inventory_weight(snapshot) - limit):
-        return candidates
-    return [*gear, *(entry for entry in candidates if entry not in gear)]
+    from hengbot import store_settlement
+
+    sold, destroyed = [], []
+    for entry in candidates:
+        value, _signature, item, count, stores = entry
+        if value > 0 and store_settlement.open_sale_stores(policy, snapshot, item, stores):
+            sold.append(entry)
+        else:
+            destroyed.append(entry)
+    sold.sort(key=lambda entry: -entry[2].weight * entry[3])
+    return [*sold, *destroyed]
 
 
 def home_take_blocked(snapshot: Any) -> bool:

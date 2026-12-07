@@ -160,13 +160,21 @@ class HomeMixin:
             count = self._retention_surplus(snapshot, item)
             if (count <= 0 or item.weight <= 0 or item.is_artifact
                     or item is standard or self._overweight_mining_kit_reserved(snapshot, item)
+                    # The character's own realm books are never the weight's (n1-a life-546
+                    # 2026-12-07: a spare [入門書] {@ma!k} was chosen for destruction).
+                    or realm_spell_book.own_book(self, snapshot, item)
                     or item_fate.held(self, snapshot, item, "shop-sell", "overweight-surplus")
                     or not self._carried_disposal_preserves_departure(snapshot, item, count)
                     or not item_fate.gear_surplus(self, snapshot, item)):
                 continue
+            # A ware the sale cannot tag (another ``@`` binding, policy_shop ``_sale_tag_bindable``)
+            # has no buyer: the composer leaves every shop without a sale
+            # (shop:sale-inscription-unavailable-leave, n1-a life-546 2026-12-07 at the Magic shop
+            # and the Bookstore).
             stores = tuple(s for s in (STORE_ALCHEMIST, STORE_MAGIC, STORE_WEAPON,
                 STORE_ARMOURY, STORE_GENERAL, STORE_TEMPLE, STORE_BOOK, STORE_BLACK)
-                if self._store_accepts_sale(s, item) and s not in self._store_sale_refused)
+                if self._store_accepts_sale(s, item) and s not in self._store_sale_refused
+                and self._sale_tag_bindable(item))
             # A store's refusal is a store fact; try the remaining buyers.
             value = known_sale_value(item, item_base_cost(item, self._baseitem_costs)) or 0
             candidates.append((max(0, value)*count, self._item_signature(item), item, count, stores))

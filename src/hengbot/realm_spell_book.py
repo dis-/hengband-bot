@@ -72,6 +72,20 @@ def retained_count(policy, snapshot, item) -> int:
     return min(item.count, max(1, SPARE_COPIES - elsewhere))
 
 
+def own_book(policy, snapshot, item) -> bool:
+    """A book of the character's own realm: a cast book while the character casts
+    (``retained_count``'s), or a book of a realm the character sheet shows (policy
+    ``_own_book_tvals``).  The weight's relief never sheds one (policy_home
+    ``_overweight_surplus_candidates``, overweight_departure ``shed_candidates``): n1-a life-546
+    2026-12-07 14:38 chose the spare 仙術の魔法書[入門書] {@ma!k} for destruction."""
+    if getattr(item, "count", 0) <= 0:
+        return False
+    if is_cast_book(item) and realm_spells.applies(policy, snapshot):
+        return True
+    own = getattr(policy, "_own_book_tvals", None) or ()
+    return getattr(item, "tval", None) in own
+
+
 def _carried_books(snapshot) -> list:
     return [book for book in realm_spells.CAST_BOOKS
             if realm_spells.book_item(snapshot, book) is not None]

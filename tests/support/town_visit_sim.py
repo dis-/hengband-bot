@@ -7,7 +7,9 @@ store, ``Escape`` leaves it, a Home deposit or take moves the stack (pages of th
 ``page_size``), a purchase moves the units and the gold, a sale removes the units (no gold: the
 sale price is not modelled), an inscription writes the pack item's inscription, a wield or take-off
 of a slot one kind fills alone moves the piece (``TownVisit.wear``), ``~9`` answers the
-Home list of the current shelf, a read of the Scroll of Word of Recall starts the recall.  Stacks
+Home list of the current shelf, a read of the Scroll of Word of Recall starts the recall, a force-mode destroy
+(``0<count>k<letter>``) removes the units (one on an item inscribed ``!k``/``!*`` raises the game's
+confirmation, which the simulation reports as a stuck prompt).  Stacks
 of a potion, scroll or food kind merge (object_similar for an aware, unenchanted kind); the pack
 holds 23 stacks and the Home ``capacity``: an acquisition past them is refused and recorded.
 
@@ -352,6 +354,17 @@ class TownVisit:
             if _kind(scroll) == WORD_OF_RECALL:
                 following["player"]["recalling"] = True
             self.events.append(("read", scroll["name"]))
+            return following
+        destroy = re.fullmatch(r"0(\d+)k([a-zA-Z])", key)
+        if destroy:
+            # The force-mode destroy (cmd-destroy.cpp: ``0<count>`` primes command_arg, no
+            # confirmation, no quantity prompt).  An inscription ``!k`` or ``!*`` still asks
+            # 「本当に...ですか?」 (get_item_allow): no key here answers it, so it is a stuck prompt.
+            item = self._pack_item(following, destroy.group(2))
+            if re.search(r"!(k|\*)", item.get("inscription", "")):
+                raise UnknownKey(("stuck-confirm", key, item["name"], self.policy.last_reason))
+            self._take_out(following, item, int(destroy.group(1)))
+            self.events.append(("destroy", item["name"], int(destroy.group(1))))
             return following
         use = re.match(r"([qE])([a-z])$", key)
         if use:
