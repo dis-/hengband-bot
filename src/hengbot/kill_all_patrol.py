@@ -9,13 +9,16 @@ floor has ended -- no step left (``_quest_execute_key`` answered None, the navig
 over:
 
  1. a hostile known (seen, detected, or by telepathy, ESP shows it as detected): beside the player
-    the blow, else a shot at one in view (quest_plan_base._shot, as the plans shoot), else the walk
-    to it.  On an approved quest floor the navigator's answer ends the ladder (dungeon_ladder's
+    the blow, else a shot at one in view (quest_plan_base._shot, as the plans shoot).  On an
+    approved quest floor the navigator's answer ends the ladder (dungeon_ladder's
     plan-approved-quest layer), so no ordinary combat rung fights for this rung; else the walk to
     the cell a hostile was last seen or detected at (``_remember``: a detection shows it for one
-    board only), forgotten when reached empty, the detection then asked again.  A walk the
-    remembered map does not carry passes the cells it does not know inside the known walls
-    (``_toward_unmapped``: a room behind a door never opened);
+    board only, so the cells of the hostiles on the board and the ones remembered are one list, the
+    nearest walked to first: ``_hunt_remembered``), forgotten when reached empty, the detection then
+    asked again.  A target whose walk comes back onto its own trail ``ROUNDS`` times is written off
+    for the floor (``_walked_back``).  A walk the remembered map does not carry passes the cells
+    it does not know inside the known walls (``_toward_unmapped``: a room behind a door never
+    opened);
  2. a monster detection the character holds, once per round (asked again after a cast that failed,
     and after one whose prompt the menu walk closed, the list showing it charging or empty):
     the absorbed Rod of Detection, then the absorbed Staff of Detect Evil, then a carried rod or
@@ -64,6 +67,34 @@ class Patrol:
     targets: dict = field(default_factory=dict)
     # the round whose detection read the rod list again (``_rod_read_key``)
     rod_read_round: int = -1
+    # The hunt's walk (``_hunt_remembered``): the target index this board walks to (None when it
+    # walks to none), the cell the player stood on the previous board, each target's race
+    # (``_remember``), its trail (``Trail``), and the targets written off for the floor (index ->
+    # race, ``_walked_back``).
+    hunting: int | None = None
+    last_cell: tuple | None = None
+    races: dict = field(default_factory=dict)
+    trails: dict = field(default_factory=dict)
+    written_off: dict = field(default_factory=dict)
+
+
+@dataclass
+class Trail:
+    """The cells the hunt stood on while walking to one target's cell ``cell`` on the remembered map
+    of ``known`` cells, and the boards it came back onto one of them (``returns``)."""
+    cell: tuple
+    known: int
+    stood: set = field(default_factory=set)
+    returns: int = 0
+
+
+def _patrol_fields(patrol: Patrol) -> Patrol:
+    """A patrol restored from a checkpoint older than the hunt's memory gets it empty."""
+    for name, default in (("hunting", None), ("last_cell", None), ("races", {}), ("trails", {}),
+                          ("written_off", {})):
+        if not hasattr(patrol, name):
+            setattr(patrol, name, type(default)() if isinstance(default, dict) else default)
+    return patrol
 
 
 def applies(policy, snapshot) -> bool:
@@ -80,7 +111,7 @@ def _memory(policy, snapshot) -> Patrol:
     if patrol is None or patrol.floor != tuple(snapshot.floor_key):
         patrol = Patrol(tuple(snapshot.floor_key))
         policy._kill_all_patrol = patrol
-    return patrol
+    return _patrol_fields(patrol)
 
 
 def _plan_running(policy, snapshot) -> bool:
@@ -108,13 +139,15 @@ def key(policy, snapshot) -> str | None:
     hostiles = [monster for monster in (*snapshot.visible_monsters, *snapshot.detected_monsters)
                 if monster.hostile]
     _remember(patrol, snapshot, hostiles)
+    walked_from, patrol.last_cell = patrol.last_cell, (here.y, here.x)
+    patrol.hunting = None
+    if hostiles and (struck := _hunt(policy, snapshot, hostiles)) is not None:
+        return struck
     # One no walk reaches is passed for the others remembered, the detection and the round (a None
     # here once ended the room sweep by name; it gives the quest up since 2026-12-01, quest_sweep_end);
     # it is asked again on every board that shows it.
-    if hostiles and (hunted := _hunt(policy, snapshot, hostiles)) is not None:
-        return hunted
     if patrol.targets:
-        hunted = _hunt_remembered(policy, snapshot, patrol)
+        hunted = _hunt_remembered(policy, snapshot, patrol, walked_from)
         if hunted is not None:
             return hunted
     if patrol.detected_round < patrol.round and (read := _rod_read_key(policy, snapshot, patrol)) is not None:
@@ -170,33 +203,90 @@ def _remember(patrol: Patrol, snapshot, hostiles) -> None:
     (2026-11-09) keeps an awake enemy's last cell.  A cell reached empty (the quylthulg blinks
     when the player comes in view) is forgotten and the detection is asked again this round."""
     for monster in hostiles:
+        if patrol.written_off.get(monster.index, -1) == monster.race_id:
+            continue   # written off for the floor (``_walked_back``)
         patrol.targets[monster.index] = (monster.position.y, monster.position.x)
+        patrol.races[monster.index] = monster.race_id
     known = {monster.index for monster in hostiles}
     here = snapshot.player.position
     lost = [index for index, (y, x) in patrol.targets.items()
             if index not in known and max(abs(y - here.y), abs(x - here.x)) <= 1]
     for index in lost:
         del patrol.targets[index]
+        patrol.trails.pop(index, None)
     if lost:
         patrol.detected_round = min(patrol.detected_round, patrol.round - 1)
 
 
-def _hunt_remembered(policy, snapshot, patrol: Patrol) -> str | None:
-    """The step toward the nearest remembered hostile's cell; one no remembered walk reaches is
-    forgotten."""
+def _hunt_remembered(policy, snapshot, patrol: Patrol, walked_from=None) -> str | None:
+    """The step toward the nearest known hostile's cell, on the board or remembered (``_remember``
+    keeps both in one list); the target walked to is ``patrol.hunting``.  One no remembered walk
+    reaches is forgotten; one whose walk keeps coming back onto its own trail is written off for the
+    floor (``_walked_back``).
+
+    n1-c life-232 (2026-12-07 23:30-23:42, Quest 33, Zombie Magic-Eater CL46, HP 924/924): the
+    patrol remembered a hostile at [9,67] (the cell of its last shot, ``UCz@9,67``, not shown since)
+    and saw two Ultimate Dungeon Cleaners (race 451, asleep, EMPTY_MIND: no telepathy) at [14,76]
+    and [15,76] only from [8,60].  The walk took the hostiles on the board first: from [8,60] the
+    remembered walk to the Cleaners ('7', north round the centre and along the corridor of row 14),
+    from [7,59] (no Cleaner on the board) the walk to [9,67] ('3', back to [8,60]).  The pair
+    alternated, the ping-pong guard's escalation read a Teleport scroll ('rl', livelock:teleport-
+    explore), the walk came back by the same way to [8,60], three times, until the driver's
+    navigation-exhausted stop (``loop-detected`` at turn 4428102).  In one list [9,67] is the
+    nearest from both cells: the walk goes on east to it, reached empty it is forgotten, and the
+    Cleaners are walked to."""
     here = snapshot.player.position
-    for index, (y, x) in sorted(patrol.targets.items(),
-                                key=lambda item: max(abs(item[1][0] - here.y), abs(item[1][1] - here.x))):
+    order = sorted(patrol.targets.items(),
+                   key=lambda item: max(abs(item[1][0] - here.y), abs(item[1][1] - here.x)))
+    for index, (y, x) in order:
         step = _toward_beside(policy, snapshot, (y, x))
-        if step is not None:
-            policy.last_reason = HUNT_REASON
-            return policy._step_toward(snapshot, step)
-        del patrol.targets[index]
+        if step is None:
+            del patrol.targets[index]
+            patrol.trails.pop(index, None)
+            continue
+        if _walked_back(policy, snapshot, patrol, index, walked_from):
+            continue
+        patrol.hunting = index
+        policy.last_reason = HUNT_REASON
+        return policy._step_toward(snapshot, step)
     return None
 
 
+def _walked_back(policy, snapshot, patrol: Patrol, index: int, walked_from) -> bool:
+    """Whether the walk to target ``index`` is written off for the floor: it came back onto a cell of
+    its own trail ``ROUNDS`` times (the patrol's own bound: the rounds a floor is walked before the
+    quest is given up) with the target's cell and the remembered map unchanged.
+
+    The walk to a cell that does not move, on a map that learns nothing, is the shortest one and
+    never stands on a cell twice; a step that comes back onto the trail is a walk that went round
+    (two answers taking turns, a teleport's landing walked back the same way).  The trail's cells
+    are started again, its returns kept, when the target's cell moves or the map learns a cell (a
+    door opened, an unknown cell found a wall: the walk turns back for a reason), and a board that
+    stands where the previous one stood (a door opened, a blow, a cast) is no step.  The written-off target is no walk's goal on
+    this floor (``_remember`` passes it); the blow beside and the shot in view still take it
+    (``_hunt``), and the patrol goes on to the others, the detection and the rounds, whose end gives
+    the quest up (quest_sweep_end ``give_up_key``) -- supervisor 2026-12-07 (n1-c life-232)."""
+    here = snapshot.player.position
+    cell = patrol.targets[index]
+    known = len(policy._remembered_known_t)
+    trail = patrol.trails.get(index)
+    if trail is None or trail.cell != cell or trail.known != known:
+        returns = 0 if trail is None else trail.returns
+        trail = patrol.trails[index] = Trail(cell, known, returns=returns)
+    stood = (here.y, here.x)
+    if stood in trail.stood and stood != walked_from:
+        trail.returns += 1
+    trail.stood.add(stood)
+    if trail.returns < ROUNDS:
+        return False
+    patrol.written_off[index] = patrol.races.get(index, -1)
+    del patrol.targets[index]
+    del patrol.trails[index]
+    return True
+
+
 def _hunt(policy, snapshot, hostiles) -> str | None:
-    """The blow beside, else the shot in view, else the step toward the nearest.
+    """The blow beside, else the shot in view; the walk is ``_hunt_remembered``'s.
 
     n1-c life-208 (2026-11-15 04:48, Quest 25, every phase over): the Nexus quylthulg left
     (MonraceDefinitions 480: NEVER_MOVE, INVISIBLE, BLINK and TELE_AWAY 1_IN_1; the player sees
@@ -219,12 +309,7 @@ def _hunt(policy, snapshot, hostiles) -> str | None:
         shot = quest_plan_base._shot(policy, snapshot, target)
         if shot is not None:
             return shot
-    nearest = min(hostiles, key=lambda monster: here.distance_to(monster.position))
-    step = _toward_beside(policy, snapshot, (nearest.position.y, nearest.position.x))
-    if step is None:
-        return None
-    policy.last_reason = HUNT_REASON
-    return policy._step_toward(snapshot, step)
+    return None
 
 
 def _toward_beside(policy, snapshot, target: tuple[int, int]) -> Position | None:
