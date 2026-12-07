@@ -114,6 +114,11 @@ class HomeFullRelief:
     carried: tuple = ()
     # The batch is being sold: no take until every carried ware is sold or gone.
     draining: bool = False
+    # The supply rows past their kind's Home keep chosen while the pack was short of its carry
+    # target, by signature: the display signatures of the stacks of the row's sale identity
+    # carried when it was chosen.  Taken out, the row is released from the shortfall
+    # (home_supply_cap ``release`` / ``released``, n1-a life-546 2026-12-07 23:01).
+    restock_released: dict = field(default_factory=_dict)
 
     # --- Resetting ------------------------------------------------------------------------------
     def reset(self, *names: str) -> None:
