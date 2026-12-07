@@ -25,6 +25,8 @@ ladder (the 即死 board and the tiers' rules answer there first) and above the 
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from hengbot import ability_sources
 from hengbot import paralyzer_contact, teleport_follower
 from hengbot.threat_escape import STAFF_REASON_SUFFIX
@@ -35,23 +37,44 @@ STAFF_REASON = REASON + STAFF_REASON_SUFFIX
 CONFUSE_EFFECT = "CONFUSE"
 
 
+def outpacing_confuser(policy, snapshot, monster) -> bool:
+    """The one race test of this module: the player lacks resist_conf, and ``monster`` has a
+    confusing blow (not NEVER_BLOW) and is faster than the player
+    (threat_projection.adjusted_speed).  Asleep or awake: the callers add that."""
+    if ability_sources.has_ability(snapshot.player, "resist_conf"):
+        return False
+    if adjusted_speed(monster) <= snapshot.player.speed:
+        return False
+    knowledge = policy._monrace_knowledge.get(monster.race_id)
+    if knowledge is None or "NEVER_BLOW" in knowledge.flags:
+        return False
+    return any(blow.effect == CONFUSE_EFFECT for blow in knowledge.blows)
+
+
+def _reaches(policy, snapshot, monster) -> bool:
+    """``monster``, awake, lands its blow before the player's next action
+    (paralyzer_contact.in_contact at its adjusted speed)."""
+    return paralyzer_contact.in_contact(policy, snapshot, _with_adjusted_speed(monster))
+
+
 def confusers(policy, snapshot, hostiles) -> list:
     """The awake hostiles faster than the player whose confusing blow reaches it before its
     next action; none with resist_conf."""
-    if ability_sources.has_ability(snapshot.player, "resist_conf"):
-        return []
-    found = []
-    for monster in hostiles:
-        if monster.asleep or adjusted_speed(monster) <= snapshot.player.speed:
-            continue
-        knowledge = policy._monrace_knowledge.get(monster.race_id)
-        if knowledge is None or "NEVER_BLOW" in knowledge.flags:
-            continue
-        if not any(blow.effect == CONFUSE_EFFECT for blow in knowledge.blows):
-            continue
-        if paralyzer_contact.in_contact(policy, snapshot, _with_adjusted_speed(monster)):
-            found.append(monster)
-    return found
+    return [monster for monster in hostiles
+            if not monster.asleep and outpacing_confuser(policy, snapshot, monster)
+            and _reaches(policy, snapshot, monster)]
+
+
+def sleeper_not_to_wake(policy, snapshot, monster) -> bool:
+    """A sleeping confuser (``outpacing_confuser``) that, once awake, would land its blow before
+    the player's next action: no shot wakes it (policy ``_sleeper_not_to_wake``).
+
+    Supervisor 2026-12-07 (refining owner 2026-11-14 「混乱する前に離れるだけ」, under the owner's
+    2026-12-02 freedom for in-game specs): n1-d life-003 (オークの洞窟19階, turn 667820) shot the
+    sleeping <スラーネッシュ>の女悪魔 two cells off with the Powerful Activation; awake, she reached
+    the player at once and confused it.  The awake rule (``confusers``, the leave) is unchanged."""
+    return (monster.asleep and outpacing_confuser(policy, snapshot, monster)
+            and _reaches(policy, snapshot, replace(monster, asleep=False)))
 
 
 def _leave(policy, snapshot, hostiles) -> tuple[list, tuple] | None:

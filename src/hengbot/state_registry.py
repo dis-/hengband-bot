@@ -2151,6 +2151,8 @@ REGISTRY = (
       "(floor, turn) of the last confusion cure"),
     S("_confusion_relapse_floor", "status_cure", FLOOR,
       "floor whose confusion came back after a cure"),
+    S("_confusion_relapse_count", "status_cure", FLOOR,
+      "(floor, count) of the confusion cures undone beside a faster confuser on that floor"),
     S("_poison_estimate", "status_cure", LIFE,
       "(estimated poison timer, game turn of the estimate) while poisoned; None when not"),
     S("_short_blind_onset", "status_cure", FLOOR,
@@ -2303,6 +2305,7 @@ RESET_BY = {
         "only the current visit's entries when it writes (no whole reset)"
     )),
     "_me_device_list_boards": Reset(("me_power_success.forget_list_boards",)),
+    "_confusion_relapse_count": Reset(("status_cure._observe_confusion", "floor_visit_memory.forget")),
     "_realm_spell_resume_attempts": Reset(note=(
         "per process; realm_spell_book.resume_read_key only adds reads, bounded by "
         "RESUME_READ_ATTEMPTS per book, and a book whose list arrived is no longer asked"
@@ -2767,6 +2770,10 @@ RESTART = {
                                      "same readiness and releases again"),
     # status_cure.observe_poison (2026-11-26): a new process poisoned has no estimate until the
     # next poisoning; meanwhile the cure waits for HP below half (poison_cure_due).
+    # status_cure (2026-12-07): a new process counts the undone confusion cures afresh (at most
+    # CONFUSION_RELAPSE_FIGHT_COUNT more cures before it fights the confuser again).
+    "_confusion_relapse_count": Restart(MAY_BE_LOST, "status_cure",
+                                        "None in a new process: two more undone cures are counted"),
     "_poison_estimate": Restart(MAY_BE_LOST, "status_cure",
                                 "None in a new process: only the HP line cures the poison"),
     # realm_spells / policy_identification: a new process retries the 鑑定 afresh (at most

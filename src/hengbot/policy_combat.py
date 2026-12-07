@@ -5,7 +5,7 @@ from hengbot.magic_eater_devices import PLAYER_CLASS_MAGIC_EATER
 from hengbot.policy_constants import ESP_THREAT_HEAL_REASON, ESP_THREAT_LEAVE_PREFIX, ITEM_DESTROYING_BREEDER_STAIR_DISTANCE
 from hengbot.summoner_wait import wait_expired
 from hengbot import deep_fall_guard, drop_hunt, escape_count, finale_prep, fled_floor_stairs, healing_reserve, ongoing_damage, return_start
-from hengbot import anaguma, attack_expectation, quest_summoner_light, me_ranged_first, blind_strike, damaging_ground, esp_tier_hold, glass_reach, breeder_area_attack, combat_answer, breeder_floor_record, destruction_use, breeder_quest, breeder_stalemate, deep_teleport, haste_read, immobile_ranged_kill, immobile_threat_memory, line_of_fire, mining_loadout, once_quest_recall, paralyzer_contact, quest25_battle, quest_find_exit, quest_no_teleport, quest_room_sweep, quest_summon_answer, return_yield, sleeper_reach_memory, speed_dose, status_breeder_avoid, status_cure, summoner_loot, survival_preemption, teleport_follower, threat_projection, threat_tiers, town_last_stand, unseen_strike, worsens_kill
+from hengbot import anaguma, attack_expectation, quest_summoner_light, me_ranged_first, blind_strike, damaging_ground, esp_tier_hold, glass_reach, breeder_area_attack, combat_answer, confuser_contact, breeder_floor_record, destruction_use, breeder_quest, breeder_stalemate, deep_teleport, haste_read, immobile_ranged_kill, immobile_threat_memory, line_of_fire, mining_loadout, once_quest_recall, paralyzer_contact, quest25_battle, quest_find_exit, quest_no_teleport, quest_room_sweep, quest_summon_answer, return_yield, sleeper_reach_memory, speed_dose, status_breeder_avoid, status_cure, summoner_loot, survival_preemption, teleport_follower, threat_projection, threat_tiers, town_last_stand, unseen_strike, worsens_kill
 from collections import Counter, deque
 from dataclasses import dataclass, replace
 from heapq import heappop, heappush
@@ -320,8 +320,13 @@ class CombatMixin:
         asleep: the shot would only start a fight the tiers leave at once.  n1-a life-514
         (2026-11-12, Angband 49F): the sleeping あつくもえるてき (Lv59, NEVER_MOVE, BA_FIRE /
         BR_FIRE) was shot awake at distance 10 and its fire balls took 1168 -> 714 HP."""
-        if (not monster.asleep or snapshot.floor_key[2] != 0
-                or not threat_tiers.leave_decided_here(self, snapshot)):
+        if not monster.asleep or snapshot.floor_key[2] != 0:
+            return False
+        # Supervisor 2026-12-07 (n1-d life-003): a sleeping faster confuser that would reach the
+        # player at once is left asleep (confuser_contact.sleeper_not_to_wake).
+        if confuser_contact.sleeper_not_to_wake(self, snapshot, monster):
+            return True
+        if not threat_tiers.leave_decided_here(self, snapshot):
             return False
         memo = getattr(self, "_sleeper_wake_memo", None)
         key = (id(snapshot), snapshot.turn, monster.index)
@@ -1021,8 +1026,12 @@ class CombatMixin:
         if means_spent_read:
             return key
 
+        # The step away from a sleeping confuser left asleep (supervisor 2026-12-07,
+        # confuser_contact.sleeper_not_to_wake) drinks no Speed dose for it: it is no contact
+        # while it sleeps (monster-processor.cpp: a sleeping monster's turn ends at awake_monster).
         faster_melee = any(
-            monster.max_melee_damage > 0
+            not confuser_contact.sleeper_not_to_wake(self, snapshot, monster)
+            and monster.max_melee_damage > 0
             and monster.speed >= snapshot.player.speed
             for monster in hostiles
         )
@@ -2812,6 +2821,11 @@ class CombatMixin:
                     return speed  # the cure, and the escape it owes, on the next board
                 potion = status_cure.low_hp_heal(self, snapshot, hostiles,
                                                  observed_loss=observed_loss)
+                # Supervisor 2026-12-07 (n1-d life-003): a cure undone twice by a faster confuser
+                # beside the player is not drunk again; that confuser is fought (status_cure).
+                if potion is None and (strike := status_cure.confusion_fight_key(
+                        self, snapshot, instant_death=instant_death)) is not None:
+                    return strike
                 # Owner 2026-11-07: the absorbed Cure Light Wounds before the
                 # cheap cure potion (status_cure.absorbed_cure_key).
                 cast = None if potion is not None else status_cure.absorbed_cure_key(

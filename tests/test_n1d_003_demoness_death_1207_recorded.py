@@ -128,10 +128,11 @@ class N1d003DemonessDeathTest(unittest.TestCase):
         self.assertTrue(any(item["tval"] == TVAL_SCROLL and item["sval"] == SV_SCROLL_TELEPORT
                             and item["count"] == 14 for item in beside["inventory"]))
 
-    def test_the_shot_board_is_unchanged(self):
-        # The demoness slept two cells off: no leave is asked (owner 2026-11-14: a confuser that
-        # reaches before the next action); the shot stays (see the report's owner question).
-        self.assertEqual(self.by_turn[SHOT_TURN], ("UBp@6,93", "ranged:magic-eater-powerful"))
+    def test_the_sleeping_demoness_is_not_shot(self):
+        # The demoness slept two cells off: no leave is asked, and since the supervisor's
+        # 2026-12-07 follow-up she is not shot awake either (confuser_contact
+        # sleeper_not_to_wake; tests/test_n1d_003_confuser_followup_1207_recorded.py).
+        self.assertEqual(self.by_turn[SHOT_TURN], ("3", "threat:reposition"))
 
     def test_beside_the_awake_confuser_the_scroll_is_read(self):
         key, reason = self.by_turn[BESIDE_TURN]
