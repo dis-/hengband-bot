@@ -9,9 +9,12 @@ PROPOSAL (C:\\hengband-backups\\pdca\\home-full-root-1119, 3-2 and 3-6 stage 2):
    top ``item_fate.KEPT_RANKS`` always stay (owner 2026-11-21 「部位ごとに残す数を5位までに減らす」:
    five, ranks 6-20 for room; it was ten, ranks 11-20).
 3. 「一気に片づける」: one town visit clears the Home down to the cap (no per-visit bound).
-4. 「上限を置かない」: supplies' spares are not sold to meet the cap.
+4. 「上限を置かない」: supplies' spares are not sold to meet the cap -- refined by the supervisor
+   2026-12-07 for a nearly full Home: from 230 of 240 rows the tidy also sells the supply rows
+   past their kind's keep until the Home is under 220 (home_supply_cap).
 
-What leaves is what ``item_fate.fate`` moves (``sheds``: destroy, sell, room-sale); everything
+What leaves is what ``item_fate.fate`` moves (``sheds``: destroy, sell, room-sale, and the supply
+surplus of a nearly full Home); everything
 the fate keeps stays, and a Home of only kept stock stays over the cap without a stop.  The tidy
 is the full-Home relief (policy_home ``_home_full_relief_key``) with ``cap`` set: it takes no
 deposits, frees ``remaining`` stacks (the count over the cap), and takes its wares in batches:
@@ -27,7 +30,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from hengbot import item_fate, town_pack_budget
+from hengbot import home_supply_cap, item_fate, town_pack_budget
 from hengbot.home_full_relief import SALE_DESTROY_FIELDS, HomeFullRelief, relief_of
 from hengbot.home_ledger import HOME_DEPOSIT_ROOM, HOME_KEEP_CAP, SHED_ORDER
 from hengbot.item_identity import same_memory
@@ -45,6 +48,8 @@ IDENTIFY_FIRST = 12
 # The Home errand purposes of the relief's takes (policy_home ``_home_full_relief_key``).
 RELIEF_PURPOSES = frozenset({"full-home-sale", "full-home-discard"})
 SHED_FATES = frozenset(SHED_ORDER)
+# ``shed_rank``'s group of the supply surplus (home_supply_cap), after the fates' groups.
+SUPPLY_RANK = len(SHED_ORDER)
 
 # --- the Home's one gate for the visit's equipment work (supervisor 2026-12-02) ------------------
 # While the visit's equipment transaction is open (``equipment_work_open``) no other owner takes
@@ -124,8 +129,11 @@ def deposit_needs_entry(policy: Any, snapshot: Any, item: Any, quantity: int | N
 
 
 def sheds(policy: Any, snapshot: Any, item: Any) -> bool:
-    """A Home stack the cap tidy moves out (its fate is destroy, sell or room-sale)."""
-    return item_fate.fate(policy, snapshot, item, item_fate.SHELF) in SHED_FATES
+    """A Home stack the cap tidy moves out: its fate is destroy, sell or room-sale, or it is a
+    supply row past its kind's keep while the Home is nearly full (home_supply_cap ``sheds``,
+    supervisor 2026-12-07)."""
+    return (item_fate.fate(policy, snapshot, item, item_fate.SHELF) in SHED_FATES
+            or home_supply_cap.sheds(policy, snapshot, item))
 
 
 def shed_count(policy: Any, snapshot: Any) -> int:
@@ -151,11 +159,25 @@ def begin_for_full_home(policy: Any, snapshot: Any, needed: int) -> bool:
     return needed > 0 and shed_count(policy, snapshot) >= needed and begin(policy, snapshot)
 
 
-def shed_rank(policy: Any, snapshot: Any, item: Any) -> int:
+def shed_rank(policy: Any, snapshot: Any, item: Any) -> tuple:
     """The cap's order of fates: destroy, sell, then the room ranks (6-20) (owner 2026-11-19 「安い順に
-    売ってよい」: the room ranks (6-20) only once the sellable stock is gone)."""
+    売ってよい」: the room ranks (6-20) only once the sellable stock is gone); then the supply
+    surplus, the kinds that free the most rows first (home_supply_cap ``shed_rank``)."""
     fate = item_fate.fate(policy, snapshot, item, item_fate.SHELF)
-    return SHED_ORDER.index(fate) if fate in SHED_ORDER else len(SHED_ORDER)
+    if fate in SHED_ORDER:
+        return (SHED_ORDER.index(fate), 0)
+    return (SUPPLY_RANK, home_supply_cap.shed_rank(policy, snapshot, item))
+
+
+def one_supply_kind(policy: Any, snapshot: Any, planned: list) -> list:
+    """The tidy's planned ``(candidate, item)`` entries, sorted by ``shed_rank``: when the supply
+    surplus comes first, only its first kind's (supervisor 2026-12-07: the kinds that free the
+    most rows go first).  The take then picks the last of them on the shelf (policy_home
+    ``_home_full_relief_key``), never a row of a kind that frees fewer rows."""
+    first = shed_rank(policy, snapshot, planned[0][1])
+    if first[0] != SUPPLY_RANK:
+        return planned
+    return [entry for entry in planned if shed_rank(policy, snapshot, entry[1]) == first]
 
 
 def equipment_work_open(policy: Any, snapshot: Any = None) -> bool:
@@ -244,7 +266,8 @@ def begin(policy: Any, snapshot: Any) -> bool:
             or policy._store_settled_for_visit(STORE_HOME, snapshot)):
         return False
     policy._home_full_relief = HomeFullRelief(
-        remaining=count - HOME_KEEP_CAP, town=policy._effective_town_id(snapshot), cap=True)
+        remaining=count - HOME_KEEP_CAP, town=policy._effective_town_id(snapshot), cap=True,
+        supply=home_supply_cap.begins_with(policy, snapshot))
     return True
 
 

@@ -133,12 +133,26 @@ CAP_TIDY = [step for slot, count in CAP_TIDY_SALES for step in (
 # 3. After the tidy the Home is no longer settled, so the catalogue's owed Speed potion is taken
 #    (main's claim stayed unfulfilled), and main's later fruitless Home walks (steps 35-36 and
 #    38-43: route-claim-unfulfilled twice, the Weaponsmith look) are not made.
+# 4. The supply cap (supervisor 2026-12-07, home_supply_cap): the Home still holds 230 of 240
+#    stacks, so the tidy also sells the one Staff of Identify (21 charges) past the kind's keep of
+#    two spares (the pack carries the kind) at the Magic shop (the Home 230 -> 229).
+SUPPLY_TIDY = [
+    ("\x1b`n(.", "shop:travel"),
+    ("\x1b", "home:cap-tidy-withdraw"),
+    ("5 pi\x1b", "home-errand:atomic-withdraw:full-home-sale"),
+    ("\x1b`n&.", "shop:approach"),
+    ("{u@0\r", "shop:in-store-inscribe"),
+    ("d0y", "shop:in-store-sell"),
+    ("\x1b", "home:scan-leave-store"),
+    ("~9\x1b", "home:request-knowledge-scan"),
+]
+SUPPLY_TIDY_WARES = ["鑑定の杖 (21回分)"]
 CATALOGUE_TAKE = [
     ("\x1b`n(.", "shop:travel"),
     ("\x1b", "home:queue-catalogue-shortage"),
     ("5px1\r\x1b", "home:atomic-withdraw"),
 ]
-NEXT_DECISIONS = [*FIRST_RELIEF, *MAIN_DECISIONS[4:25], *CAP_TIDY, *CATALOGUE_TAKE,
+NEXT_DECISIONS = [*FIRST_RELIEF, *MAIN_DECISIONS[4:25], *CAP_TIDY, *SUPPLY_TIDY, *CATALOGUE_TAKE,
                   *MAIN_DECISIONS[26:35], MAIN_DECISIONS[37], *MAIN_DECISIONS[44:]]
 
 
@@ -191,20 +205,20 @@ class TownVisitTest(unittest.TestCase):
     def test_the_next_visit(self):
         """Not played (n1-a's next visit): the main line's 46 decisions with the Home-space
         fix's differences (``NEXT_DECISIONS``: a different first relief ware, the cap tidy's ten
-        sales, the owed Speed potion taken, two fruitless walks gone), the Temple's Heroism
-        potion the ordinary carry's one; the table's rows owed and held."""
+        sales and the supply cap's one, the owed Speed potion taken, two fruitless walks gone),
+        the Temple's Heroism potion the ordinary carry's one; the table's rows owed and held."""
         policy, visit, departed, board, report = simulate()
         self.assert_visit_answers(policy, visit, departed, board)
         self.assertEqual(visit.rows, NEXT_DECISIONS)
         sold = [event[2] for event in visit.events if event[0] == "sell"]
-        self.assertEqual(sold, ["丸い小石 (1d2)", *CAP_TIDY_WARES])
+        self.assertEqual(sold, ["丸い小石 (1d2)", *CAP_TIDY_WARES, *SUPPLY_TIDY_WARES])
         self.assertLessEqual(len(policy._home_knowledge_items), 231)
         self.assertEqual(report["held_purchases"], ["star_healing", "heroism", "teleport"])
         self.assertEqual(finale_prep.phase(policy).step, finale_prep.IDLE)
         self.assertEqual(visit.refusals, [])
 
     def test_the_played_visit(self):
-        """Played: the cap tidy frees ten Home stacks (240 -> 230) before the phase starts (it
+        """Played: the cap tidy frees eleven Home stacks (240 -> 229) before the phase starts (it
         starts once the owed Teleportation and Heroism are bought); its check step then finds
         the Home able to take them but the pack holding two stacks the descent does not carry
         (the Resistance potion, *Remove Curse*) for six slots, and ends the phase by that name,
@@ -214,7 +228,7 @@ class TownVisitTest(unittest.TestCase):
         self.assert_visit_answers(policy, visit, departed, board)
         self.assertLessEqual(len(policy._home_knowledge_items), 231)
         sold = [event[2] for event in visit.events if event[0] == "sell"]
-        self.assertEqual(sold, ["丸い小石 (1d2)", *CAP_TIDY_WARES])
+        self.assertEqual(sold, ["丸い小石 (1d2)", *CAP_TIDY_WARES, *SUPPLY_TIDY_WARES])
         held = finale_prep.phase(policy)
         self.assertEqual(held.step, finale_prep.STOPPED, held.log)
         self.assertEqual(held.stopped, "check:tidy-pack-short:6")
