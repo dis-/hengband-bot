@@ -13,7 +13,9 @@ simulated visit.  The store pages are the ones the same arrival recorded
 (``pages.json.xz``, tests/extract_n1a_546_melee_finale_visit_1205_fixture.py).
 
 DECLARED CONSTRUCTED: every answer after the start (tests/support/town_visit_sim.py: the store's
-observable effects; no town monster; the sale price and the turn advance not modelled), and for the
+observable effects; no town monster; the turn advance not modelled; a sale pays
+``item_fate.sale_value`` a unit since 2026-12-07 23:01, so the sell stage's deadline sees the gold
+of the supply tidy's eleven sales), and for the
 played visit ``ACTIVE_STYLES`` patched to play ``MELEE`` with the Angband recall depth 95 (the
 activation is a later step of the supervisor's).
 
@@ -36,7 +38,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import mock
 
-from hengbot import finale_prep, finale_style, melee_finale, overweight_departure
+from hengbot import finale_prep, finale_style, item_fate, melee_finale, overweight_departure
 from hengbot.model import parse_snapshot
 from replay_town_arrival import cli_driver
 from support.town_arrival_fixture import load
@@ -134,26 +136,37 @@ CAP_TIDY = [step for slot, count in CAP_TIDY_SALES for step in (
 #    (main's claim stayed unfulfilled), and main's later fruitless Home walks (steps 35-36 and
 #    38-43: route-claim-unfulfilled twice, the Weaponsmith look) are not made.
 # 4. The supply cap (supervisor 2026-12-07, home_supply_cap): the Home still holds 230 of 240
-#    stacks, so the tidy also sells the one Staff of Identify (21 charges) past the kind's keep of
-#    two spares (the pack carries the kind) at the Magic shop (the Home 230 -> 229).
-SUPPLY_TIDY = [
+#    stacks, so the tidy also sells the supply rows past their kind's keep, the kinds that free
+#    the most rows first: ten rows of 99 Potions of Speed {50%引き} at the Alchemist (the pack
+#    carries 9 of its 10 under another discount; since the live fix of 2026-12-07 23:01 that
+#    shortfall bars no row, home_supply_cap ``release``), then the one Staff of Identify (21
+#    charges) past the kind's keep of two spares (the pack carries the kind) at the Magic shop
+#    (the Home 230 -> 219, under the floor of 220).
+SPEED_SLOTS = "ponmlkjihg"
+SUPPLY_TIDY = [step for slot, store, take, sale in (
+    *((slot, "%", f"5p{slot}99\r\x1b", "d099\ry") for slot in SPEED_SLOTS),
+    ("Y", "&", "5pY\x1b", "d0y")) for step in (
     ("\x1b`n(.", "shop:travel"),
     ("\x1b", "home:cap-tidy-withdraw"),
-    ("5 pi\x1b", "home-errand:atomic-withdraw:full-home-sale"),
-    ("\x1b`n&.", "shop:approach"),
+    (take, "home-errand:atomic-withdraw:full-home-sale"),
+    (f"\x1b`n{store}.", "shop:approach"),
     ("{u@0\r", "shop:in-store-inscribe"),
-    ("d0y", "shop:in-store-sell"),
+    (sale, "shop:in-store-sell"),
     ("\x1b", "home:scan-leave-store"),
     ("~9\x1b", "home:request-knowledge-scan"),
-]
-SUPPLY_TIDY_WARES = ["鑑定の杖 (21回分)"]
+)]
+SUPPLY_TIDY_WARES = [*["スピードの薬 {50%引き}"] * len(SPEED_SLOTS), "鑑定の杖 (21回分)"]
+# 5. The catalogue's owed Speed potion is taken; the walk to the Alchemist for the Teleportation
+#    scroll starts from the Home's entrance (one decision, as main's step-off and travel).
 CATALOGUE_TAKE = [
     ("\x1b`n(.", "shop:travel"),
     ("\x1b", "home:queue-catalogue-shortage"),
-    ("5px1\r\x1b", "home:atomic-withdraw"),
+    ("5pn1\r\x1b", "home:atomic-withdraw"),
+    ("\x1b`n%.", "town-progress-invariant:defect:shop:observed-operation-uncomposable"
+                 "=>town-progress-invariant:approach"),
 ]
 NEXT_DECISIONS = [*FIRST_RELIEF, *MAIN_DECISIONS[4:25], *CAP_TIDY, *SUPPLY_TIDY, *CATALOGUE_TAKE,
-                  *MAIN_DECISIONS[26:35], MAIN_DECISIONS[37], *MAIN_DECISIONS[44:]]
+                  *MAIN_DECISIONS[28:35], MAIN_DECISIONS[37], *MAIN_DECISIONS[44:]]
 
 
 def simulate(*, played=False):
@@ -173,8 +186,14 @@ def simulate(*, played=False):
         answer = next(json.loads(line) for line in journal[START]["inputs"]
                       if json.loads(line).get("type") == "knowledge")
         pages = json.loads(lzma.decompress((FIXTURE / "pages.json.xz").read_bytes()))
+        prices = {}
+        for item in policy._home_knowledge_items:
+            prices.setdefault((item.tval, item.sval), item_fate.sale_value(policy, item))
+
+        def price(item):  # DECLARED CONSTRUCTED: the bot's own known value of the kind a unit
+            return prices.get((item["tval"], item["sval"]), 0)
         visit = TownVisit(policy, raw, pages=pages, shelf=answer["knowledge"]["items"],
-                          home_answer=answer, driver=driver, scratch=scratch)
+                          home_answer=answer, driver=driver, scratch=scratch, sale_price=price)
         with contextlib.ExitStack() as stack:
             if played:
                 stack.enter_context(mock.patch.object(finale_style, "ACTIVE_STYLES", PLAYED))
@@ -205,20 +224,20 @@ class TownVisitTest(unittest.TestCase):
     def test_the_next_visit(self):
         """Not played (n1-a's next visit): the main line's 46 decisions with the Home-space
         fix's differences (``NEXT_DECISIONS``: a different first relief ware, the cap tidy's ten
-        sales and the supply cap's one, the owed Speed potion taken, two fruitless walks gone),
+        sales and the supply cap's eleven, the owed Speed potion taken, two fruitless walks gone),
         the Temple's Heroism potion the ordinary carry's one; the table's rows owed and held."""
         policy, visit, departed, board, report = simulate()
         self.assert_visit_answers(policy, visit, departed, board)
         self.assertEqual(visit.rows, NEXT_DECISIONS)
         sold = [event[2] for event in visit.events if event[0] == "sell"]
         self.assertEqual(sold, ["丸い小石 (1d2)", *CAP_TIDY_WARES, *SUPPLY_TIDY_WARES])
-        self.assertLessEqual(len(policy._home_knowledge_items), 231)
+        self.assertEqual(len(policy._home_knowledge_items), 219)
         self.assertEqual(report["held_purchases"], ["star_healing", "heroism", "teleport"])
         self.assertEqual(finale_prep.phase(policy).step, finale_prep.IDLE)
         self.assertEqual(visit.refusals, [])
 
     def test_the_played_visit(self):
-        """Played: the cap tidy frees eleven Home stacks (240 -> 229) before the phase starts (it
+        """Played: the cap tidy frees 21 Home stacks (240 -> 219) before the phase starts (it
         starts once the owed Teleportation and Heroism are bought); its check step then finds
         the Home able to take them but the pack holding two stacks the descent does not carry
         (the Resistance potion, *Remove Curse*) for six slots, and ends the phase by that name,
@@ -226,7 +245,7 @@ class TownVisitTest(unittest.TestCase):
         release rule (no spellbook, no magic device) is the coordinator's to widen."""
         policy, visit, departed, board, _report = simulate(played=True)
         self.assert_visit_answers(policy, visit, departed, board)
-        self.assertLessEqual(len(policy._home_knowledge_items), 231)
+        self.assertEqual(len(policy._home_knowledge_items), 219)
         sold = [event[2] for event in visit.events if event[0] == "sell"]
         self.assertEqual(sold, ["丸い小石 (1d2)", *CAP_TIDY_WARES, *SUPPLY_TIDY_WARES])
         held = finale_prep.phase(policy)

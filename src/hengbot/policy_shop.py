@@ -5267,7 +5267,16 @@ class ShopMixin(InStoreMixin):
     ) -> dict[str, object] | None:
         """Classify one tagged sale from the snapshot being composed."""
         signature = self._sale_item_identity(item)
+        # The stack itself first: another stack of the sale identity with the same inscription
+        # (a carried uninscribed stack beside the full-Home relief's taken supply row, both
+        # ``スピードの薬`` under different discounts) is not the ware, and its retention refused
+        # the sale (the melee finale visit of tests/test_melee_finale_town_visit_1205.py once the
+        # pack's shortfall no longer bars the Speed rows, home_supply_cap ``release``).
         item = next((
+            current for current in snapshot.inventory
+            if current.slot == item.slot
+            and self._item_signature(current) == self._item_signature(item)
+        ), None) or next((
             current for current in snapshot.inventory
             if self._sale_item_identity(current) == signature
             and (

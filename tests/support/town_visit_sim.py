@@ -9,7 +9,8 @@ sale price is not modelled unless the caller gives ``sale_price``), an inscripti
 pack item's inscription, a wield or take-off
 of a slot one kind fills alone or of a hand weapon (with the game's hand prompts and the take-off's
 shift of the other hand, n1-b life-435 2026-12-07) moves the piece (``TownVisit.wear``), ``~9`` answers the
-Home list of the current shelf, a read of the Scroll of Word of Recall starts the recall, a force-mode destroy
+Home list of the current shelf, an identification spell (``m<book><spell><item>`` decided as
+``identify:*``) makes the pack item fully known, a read of the Scroll of Word of Recall starts the recall, a force-mode destroy
 (``0<count>k<letter>``) removes the units (one on an item inscribed ``!k``/``!*`` raises the game's
 confirmation, which the simulation reports as a stuck prompt).  Stacks of a potion, scroll, food
 or spell book kind merge (object_similar for an aware, unenchanted kind); the pack
@@ -469,6 +470,14 @@ class TownVisit:
                 raise UnknownKey(("stuck-confirm", key, item["name"], self.policy.last_reason))
             self._take_out(following, item, int(destroy.group(1)))
             self.events.append(("destroy", item["name"], int(destroy.group(1))))
+            return following
+        cast = re.fullmatch(r"m[a-z][a-z]([a-z])", key)
+        if cast and (self.policy.last_reason or "").startswith("identify:"):
+            # An identification spell on a pack item (DECLARED CONSTRUCTED: the item becomes fully
+            # known under its shown name; no MP is spent and no flag is revealed).
+            item = self._pack_item(following, cast.group(1))
+            item["known"] = item["fully_known"] = True
+            self.events.append(("identify", item["name"]))
             return following
         use = re.match(r"([qE])([a-z])$", key)
         if use:

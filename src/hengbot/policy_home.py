@@ -699,7 +699,11 @@ class HomeMixin:
         # the standing digger retention and the ammunition reservations.
         useless = item_fate.clearly_useless(self, snapshot, item, carried=carried) is not None
         if (item_fate.held(self, snapshot, item, "home-visit", "home-full-sale")
-                or (not useless and item_fate.stock_reserved(self, snapshot, probe, item))
+                or (not useless and item_fate.stock_reserved(
+                    self, snapshot, probe, item,
+                    # A supply row past its keep that the pack's shortfall alone reserves: the
+                    # kept rows hold the restock (home_supply_cap ``restock_take``).
+                    restock=home_supply_cap.restock_take(self, snapshot, probe, item)))
                 or same_memory(signature, self._home_pending_item)
                 or signature in self._home_pending_batch
                 or self._home_full_merge_reserved(snapshot, item, destroy=False)
@@ -2209,6 +2213,11 @@ class HomeMixin:
             relief.pack_only = True
             return self._home_full_relief_key(snapshot)
         relief.stock_count = counts[signature]
+        if relief.mode == "sale" and home_supply_cap.restock_take(
+                self, snapshot, replace(snapshot, inventory=(*snapshot.inventory, item)), item):
+            # A supply row past its keep that only the pack's shortfall reserves: taken out, it
+            # is released from the shortfall and sold whole (home_supply_cap ``release``).
+            home_supply_cap.release(self, snapshot, relief, signature)
         if not self._file_home_errand(snapshot, HomeErrandRequest(
                 signature, item.count, "home-catalog",
                 "full-home-sale" if relief.mode == "sale" else "full-home-discard"),
@@ -3139,6 +3148,11 @@ class HomeMixin:
         """Return retention plus the narrow weakest-ammo fallback."""
         if item_fate.relief_useless(self, snapshot, item):
             # Owner 2026-11-17: the full-Home relief's clearly useless ware is sold.
+            return 0, None
+        if home_supply_cap.released(self, snapshot, item):
+            # The relief's supply row past its kind's Home keep, taken out while the pack is
+            # short of its carry target: the kept rows hold the pack's restock (supervisor
+            # 2026-12-07, home_supply_cap ``release``).
             return 0, None
         if item_use_route.surplus(self, snapshot, item):
             # Owner 2026-11-13 「アイテムが整理できていない」: no consumer uses it, so no

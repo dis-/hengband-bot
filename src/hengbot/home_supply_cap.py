@@ -13,9 +13,11 @@ cap tidy also sheds the supply surplus above ``keep_amount`` -- sold through the
 capacity - ``FLOOR_MARGIN`` rows, the kinds that free the most rows first (``window_open``,
 ``shed_rank``).  A row goes only when its whole stack lies past the kind's keep (a part of a stack
 frees no row), and only a row the sale can carry through: not one the pack would keep in part
-(``_pack_wants``), not one named like a carried stack (``_carried_name``), not one the sale cannot
-tag (policy_shop ``_sale_tag_bindable``).  Its take may load the pack to the no-slowdown line
-(``take_fits``).
+beyond its shortfall (``_pack_wants``), not one named like a carried stack (``_carried_name``),
+not one the sale cannot tag (policy_shop ``_sale_tag_bindable``).  A pack short of its carry
+target bars no row: the keep holds its restock, and the taken row is released from the shortfall
+and sold whole (``release``, n1-a life-546 2026-12-07 23:01).  Its take may load the pack to the
+no-slowdown line (``take_fits``).
 
 ``keep_amount`` is the one answer: the tidy reads it, and the full-Home relief's pile guard reads
 ``past_keep`` (policy_home ``_home_full_merge_reserved``).  No rule that stocks the Home asks for
@@ -94,14 +96,70 @@ def _carried_name(policy: Any, snapshot: Any, row: Any) -> bool:
     return any(policy._item_signature(stack) == signature for stack in snapshot.inventory)
 
 
+def shortfall_only(policy: Any, snapshot: Any, item: Any) -> bool:
+    """``item`` (a stack of ``snapshot``'s pack, or a Home row probed into it) is retained only
+    for the pack's shortfall: a part of it, and a second stack like it after it nothing.
+
+    The retention allocates the kind's carry target in pack order (policy_home
+    ``_retention_reservation``), so a pack short of its target reserves the shortfall from the
+    first stack past the carried ones and none from the next; a kind whose retention holds each
+    stack (the Potion of Resistance's 10 a stack) reserves from the second too."""
+    reserved = policy._retention_reservation(snapshot, item)
+    if reserved <= 0 or reserved >= item.count:
+        return False
+    second = replace(item, slot=f"{item.slot}-second")
+    probe = replace(snapshot, inventory=(*snapshot.inventory, second))
+    return policy._retention_reservation(probe, second) == 0
+
+
 def _pack_wants(policy: Any, snapshot: Any, row: Any) -> bool:
-    """Taken out, the row would be kept carried in part (its retention, as the sale's admission
-    reads it after the take: policy_home ``_home_full_sell_taken_key`` skips a reserved ware
-    ``sale-item-now-reserved``): the pack is short of its carry target (the Home-first take's
-    units), or the kind's retention holds each stack (the Potion of Resistance's 10 a stack)."""
+    """Taken out, the row would be kept carried (its retention, as the sale's admission reads it
+    after the take: policy_home ``_home_full_sell_taken_key`` skips a reserved ware
+    ``sale-item-now-reserved``) for more than the pack's shortfall: the kind's retention holds
+    each stack (the Potion of Resistance's 10 a stack), or the shortfall takes the whole row.
+
+    The pack's shortfall alone bars no row: the kind's Home keep (``keep_amount``, at least three
+    carry targets) holds the pack's restock, and the taken row is released from it
+    (``released``).  n1-a life-546 2026-12-07 23:01: the pack carried 7 of its 10 Potions of
+    Speed, the 3 short were reserved from every probed row, and none of the 19 rows was shed."""
     probe_item = replace(row, slot="home-surplus")
     probe = replace(snapshot, inventory=(*snapshot.inventory, probe_item))
-    return policy._retention_reservation(probe, probe_item) > 0
+    return (policy._retention_reservation(probe, probe_item) > 0
+            and not shortfall_only(policy, probe, probe_item))
+
+
+def restock_take(policy: Any, snapshot: Any, probe: Any, item: Any) -> bool:
+    """A Home row past its kind's keep (``past_keep``) that the retention reserves only for the
+    pack's shortfall (``shortfall_only`` on ``probe``, the pack with the row): the relief may
+    choose it, and its take is released from the shortfall (``release``)."""
+    return past_keep(policy, snapshot, item) and shortfall_only(policy, probe, item)
+
+
+def release(policy: Any, snapshot: Any, relief: Any, signature: Any) -> None:
+    """Release the relief's chosen supply row ``signature`` from the pack's shortfall: the carried
+    stacks of its sale identity now (their display signatures) stay the retention's, any other
+    carried stack of the identity -- the taken row, under any sale tag -- is not (``released``)."""
+    identity = policy._sale_signature_identity(signature)
+    relief.restock_released[signature] = tuple(sorted(
+        {policy._item_signature(item) for item in snapshot.inventory
+         if policy._sale_item_identity(item) == identity}))
+
+
+def released(policy: Any, snapshot: Any, item: Any) -> bool:
+    """``item`` is the relief's current supply ware released from the pack's shortfall
+    (``release``): a stack of ``snapshot``'s pack (no probe of a Home row) of the ware's sale
+    identity that none of the stacks carried before its take shows.  Its retention is 0
+    (policy_home ``_retention_reservation_detail``), as it was for a pack at its carry target: the
+    whole row is sold, and the pack's restock is the kept rows' (``keep_amount``)."""
+    relief = relief_of(policy)
+    if relief is None or relief.sale is None or not relief.restock_released:
+        return False
+    before = relief.restock_released.get(relief.sale[0])
+    return (before is not None
+            and policy._sale_item_identity(item) == policy._sale_signature_identity(relief.sale[0])
+            and policy._item_signature(item) not in before
+            and any(stack.slot == item.slot for stack in snapshot.inventory)
+            and str(item.slot).isalpha())
 
 
 def excluded(policy: Any, snapshot: Any, item: Any) -> bool:
