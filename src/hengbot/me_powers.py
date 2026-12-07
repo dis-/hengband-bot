@@ -43,7 +43,10 @@ powerful=false, cmd-item/cmd-magiceat.cpp:577):
    射程内にいればいつでも使って良い」: aimed at a visible hostile the
    engagement judgement (``_engagement_is_winnable`` on that monster, with the
    damage per action me_ranged_first would deal beside it) says cannot be
-   beaten, whether or not a scroll could be read.  ``threat_key`` asks the
+   beaten, whether or not a scroll could be read, but a left target the beam sends away less
+   often than ``me_capability.RELIABLE_MIN_SUCCESS`` (RES_TELE by its level) gives way to the
+   leave's readable Teleportation (``_resisted_scroll_first``, n1-d life-002 2026-12-07), as a
+   stunned cast gives way to a surer scroll (``_stunned_scroll_first``).  ``threat_key`` asks the
    THREAT occasion once per visible hostile, nearest first, from the dungeon
    ladder after the emergency consumables.  Owner 2026-11-02 「テレポート
    アウェイがあるなら初手でフォルンをどかす。」: the QUEST_OPENING occasion is
@@ -595,10 +598,24 @@ def _light_sensitive_adjacent(ctx, power):
         for monster in ctx.snapshot.detected_monsters)
 
 
+def teleport_resist_chance(knowledge) -> float:
+    """The chance the Teleport Away's beam leaves a monster of this race where it stands
+    (effect_monster_away_resist, effect/effect-monster-evil.cpp:7-20, reads
+    judge_teleport_resistance, monster/monster-info.cpp:206-223): 0 without RES_TELE (or with no
+    race knowledge); 1 for a RES_TELE race that is UNIQUE or RES_ALL
+    (MonraceDefinition::is_teleport_immune, system/monrace/monrace-definition.cpp:185-192); else
+    it resists when ``level > randint1(100)``, (level - 1) / 100."""
+    flags = getattr(knowledge, "flags", frozenset())
+    if "RES_TELE" not in flags:
+        return 0.0
+    if flags & {"UNIQUE", "RES_ALL"}:
+        return 1.0
+    return min(max(getattr(knowledge, "level", 0) - 1, 0), 100) / 100
+
+
 def _resists_teleport_surely(ctx, monster) -> bool:
     """effect_monster_away_resist: a RES_TELE race that is UNIQUE or RES_ALL."""
-    flags = getattr(ctx.policy._monrace_knowledge.get(monster.race_id), "flags", frozenset())
-    return "RES_TELE" in flags and bool(flags & {"UNIQUE", "RES_ALL"})
+    return teleport_resist_chance(ctx.policy._monrace_knowledge.get(monster.race_id)) >= 1.0
 
 
 def _cast_radius(ctx, use) -> int:
@@ -776,13 +793,39 @@ def _stunned_scroll_first(ctx, power) -> bool:
     return success is None or 100 - STUN_ITEM_PENALTY[_stun_rank(snapshot.player)] > success
 
 
+def _resisted_scroll_first(ctx, monster) -> bool:
+    """The tiers leave ``monster`` and the Teleportation the leave reads is surer than the beam:
+    the beam sends it away (``teleport_resist_chance``) less often than the bot's reliable line
+    (me_capability ``RELIABLE_MIN_SUCCESS``), a Teleportation scroll can be read
+    (policy ``_escape_scroll``, teleport only: none beside a teleport follower) and the
+    self-teleport may be read on this board (deep_teleport ``allows``: on 50F+ only on the 即死
+    board, owner 2026-11-14).  The THREAT power gives way, as for the stun
+    (``_stunned_scroll_first``), and the leave reads the scroll.
+
+    n1-d life-002 (鉄獄 49F, 2026-12-07 16:52, decisions 15487-15488): the absorbed Teleport Away
+    was aimed twice at ナイトクローラー (race 744, RES_TELE, level 54: resists 53%) beside the
+    player; the game answered 「ナイトクローラーには耐性がある！」 both times while its stings
+    drained CON (max HP 620 to 593) and a second one closed in.  13 Teleportation scrolls were
+    carried and the tiers' leave of it was decided (T1)."""
+    from hengbot import deep_teleport  # import cycle
+    policy, snapshot = ctx.policy, ctx.snapshot
+    sends_away = 1.0 - teleport_resist_chance(policy._monrace_knowledge.get(monster.race_id))
+    if sends_away * 100 >= me_capability.RELIABLE_MIN_SUCCESS:
+        return False
+    if policy._escape_scroll(snapshot, teleport_only=True) is None:
+        return False
+    return deep_teleport.allows(policy, snapshot)
+
+
 def _unbeatable_in_range(ctx, power):
     """A visible hostile on a beam's line that this character cannot beat.
 
     Threat tiers plan step 6 (inventory 2.4): where the tiers act, it is a monster the tiers
     leave, T1 or a T2 that is not a selected target (``threat_tiers.leave_due`` on it alone);
     elsewhere, and where the tiers do not decide (T3, past the cost cap), today's winnability.
-    Not while stunned with a surer Teleportation scroll to read (``_stunned_scroll_first``)."""
+    Not while stunned with a surer Teleportation scroll to read (``_stunned_scroll_first``), nor
+    at a left monster that resists the beam too often while the leave's scroll can be read
+    (``_resisted_scroll_first``)."""
     monster, policy = ctx.target_hostile, ctx.policy
     if monster is None or ctx.aim is None or _resists_teleport_surely(ctx, monster):
         return False
@@ -791,6 +834,8 @@ def _unbeatable_in_range(ctx, power):
     from hengbot import threat_tiers
     leave = threat_tiers.leave_due(policy, ctx.snapshot, [monster])
     if leave and _status_rung_first(policy, ctx.snapshot, monster):
+        return False
+    if leave and _resisted_scroll_first(ctx, monster):
         return False
     if leave is not None:
         return leave
