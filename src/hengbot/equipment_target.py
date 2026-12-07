@@ -415,11 +415,22 @@ def redecide_events(held: VisitTarget, candidates: tuple, context: tuple,
 def mapped_visit_target(held: VisitTarget, items, curse_pinned_ids=frozenset()):
     """(the held result with its target on the catalogue's ids, the events that forbid it).
 
-    A piece of the target is found by the identity a move keeps: first the same catalogue id,
-    then the piece worn in that slot, then a worn, a pack and a Home one (ids in order); a stack
+    A piece of the target is found by the identity a move keeps: first the piece worn in that
+    slot, then the same catalogue id, then a worn, a pack and a Home one (ids in order); a stack
     serves as many slots as its count.  None and ``target-piece-lost`` when one is owned no more;
     None and ``worn-curse-found`` when a worn piece the player saw cursed sits in a slot the
-    target fills with another."""
+    target fills with another.
+
+    The worn piece comes before the id: two copies of one piece (the same move identity) share
+    the catalogue's content hash, so a Home copy keeps the id ``home:<hash>:0`` the target named
+    whichever copy is on the shelf.  n1-c life-232 2026-12-06 14:33 (Zombie Magic-Eater Lv39,
+    the Outpost Home): the visit's target wore the Home's 耐混乱の指輪 (``home:b802...:0``) in
+    sub_ring and shelved the worn one; after that swap the shelved copy carried the id again, the
+    id-first mapping chose it over the copy now worn in sub_ring, and the visit withdrew it, took
+    the worn ring off, wore the withdrawn one and shelved the other -- the same no-op swap four
+    times until town:blocked:stage-deadline:equipment.  Every slot first keeps its own worn piece
+    (a pass of its own, so another slot's id cannot take it), then the rest are found as
+    before."""
     best = getattr(held.result, "best", None)
     loadout = getattr(best, "loadout", None)
     if not isinstance(loadout, Loadout):
@@ -429,19 +440,31 @@ def mapped_visit_target(held: VisitTarget, items, curse_pinned_ids=frozenset()):
     by_identity: dict = {}
     for owned in items:
         by_identity.setdefault(equipment_move_identity(owned.item), []).append(owned)
-    slots = []
-    for slot, piece in loadout.slots:
-        pool = [owned for owned in by_identity.get(equipment_move_identity(piece.item), ())
+
+    def available(piece):
+        return [owned for owned in by_identity.get(equipment_move_identity(piece.item), ())
                 if used[owned.id] < max(1, getattr(owned.item, "count", 1) or 1)]
+
+    chosen_by_slot: dict = {}
+    for slot, piece in loadout.slots:
+        worn = next((owned for owned in available(piece)
+                     if owned.origin == "equipped" and owned.equipped_slot == slot), None)
+        if worn is not None:
+            used[worn.id] += 1
+            chosen_by_slot[slot] = worn
+    for slot, piece in loadout.slots:
+        if slot in chosen_by_slot:
+            continue
+        pool = available(piece)
         if not pool:
             return None, (EVENT_TARGET_PIECE_LOST,)
-        chosen = min(pool, key=lambda owned, slot=slot, piece=piece: (
-            owned.id != piece.id,
-            not (owned.origin == "equipped" and owned.equipped_slot == slot),
-            origin_rank.get(owned.origin, 3), owned.id))
+        chosen = min(pool, key=lambda owned, piece=piece: (
+            owned.id != piece.id, origin_rank.get(owned.origin, 3), owned.id))
         used[chosen.id] += 1
-        slots.append((slot, chosen))
-    mapped = Loadout(tuple(slots), loadout.hand_mode)  # the search's own slot order
+        chosen_by_slot[slot] = chosen
+    # The search's own slot order.
+    mapped = Loadout(tuple((slot, chosen_by_slot[slot]) for slot, _piece in loadout.slots),
+                     loadout.hand_mode)
     for owned in items:
         if (owned.id in curse_pinned_ids and owned.origin == "equipped"
                 and getattr(mapped.item_at(owned.equipped_slot), "id", None) != owned.id):
