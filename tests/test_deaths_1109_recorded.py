@@ -525,7 +525,12 @@ class SentAwayT1RecordedTest(DeathsRecordedHarness):
         def change(raw):
             from_turn(1623935, free_action)(raw)
             at_turn(1623951, vanished)(raw)
-        policy, answers = self.replay("life-346", 1623951, change)
+        # DECLARED CONSTRUCTED too: the recorded beam of 1623935 at the クトーニアン (race 619,
+        # RES_TELE level 39: the beam sends it away 62%) is kept.  Since 2026-12-07 (n1-d life-002,
+        # me_powers ``_resisted_scroll_first``) that board takes the leave's own escape (the
+        # stairs underfoot), and the recorded boards after it would no longer follow.
+        with mock.patch("hengbot.me_powers._resisted_scroll_first", lambda *args, **kwargs: False):
+            policy, answers = self.replay("life-346", 1623951, change)
         raw, key, reason = answers[1623943]
         self.assertEqual(reason, sent_away_t1.THREAT_REASON)
         target = next(m for m in raw["visible_monsters"] if m["race_id"] == 504)
