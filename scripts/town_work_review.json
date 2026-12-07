@@ -4762,6 +4762,17 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "policy_fundraising.py:FundraisingMixin._searched_out_escape": {
+    "classification": "dungeon-only",
+    "rows": [
+      "loot-exploration"
+    ],
+    "context": "Excluded by in_town predicate (_searched_out_escape returns None when snapshot.in_town, and _navigation_livelock_key does too); see evidence.",
+    "evidence": "Adapter of _navigation_livelock_key for the walk out whose secret-wall search is spent (n1-b life-433): marks the navigation bound exhausted and returns that escape's key to _return_to_town_key and _leave_fundraising_floor's callers; no independent command or effect credit.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
   "policy_fundraising.py:FundraisingMixin._secret_wall_exit": {
     "classification": "data",
     "rows": [

@@ -78,7 +78,7 @@ from hengbot.policy_constants import (
     RECALL_MIN_DEPTH,
     REFILL_KEY,
     SEARCH_KEY,
-    SEARCH_LIMIT,
+    secret_search_limit,
     SELL_KEY,
     STAFF_IDENTIFY_MIN_SUCCESS,
     STORE_RESTOCK_WAIT_TURNS,
@@ -2120,15 +2120,21 @@ class NavigationMixin:
             and len(set(recent[-EXTENDED_STUCK_WINDOW:])) <= 6
         )
 
+    def _secret_search_limit(self) -> int:
+        """The search rounds a spot and a wall get on this board (secret_search_limit of its skill)."""
+        board = getattr(self, "_map_predicate_snapshot", None)
+        return secret_search_limit(None if board is None else board.player.search_skill)
+
     def _undersearched_walls(self, position: Position) -> list[tuple[int, int]]:
-        if self._search_counts[(position.y, position.x)] >= SEARCH_LIMIT:
+        limit = self._secret_search_limit()
+        if self._search_counts[(position.y, position.x)] >= limit:
             return []
         return [
             key
             for dy, dx in NEIGHBOR_OFFSETS
             if (key := (position.y + dy, position.x + dx))
             in self._remembered_wall_t
-            and self._wall_search_counts[key] < SEARCH_LIMIT
+            and self._wall_search_counts[key] < limit
             # No secret door is left in the player's own *Destruction* (area_mapping.wrecked).
             and not area_mapping.wrecked(self, key)
             # Nor within a door detection of this floor visit: it showed every secret door

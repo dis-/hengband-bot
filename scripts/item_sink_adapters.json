@@ -233,6 +233,9 @@
   "policy_fundraising.py:_mining_unbeatable_unique_abort_key": {
     "self._leave_fundraising_floor(snapshot) @ ": 1
   },
+  "policy_fundraising.py:_searched_out_escape": {
+    "self._navigation_livelock_key(snapshot) @ ": 1
+  },
   "policy_fundraising.py:_start_fundraising_return": {
     "self._leave_fundraising_floor(snapshot) @ ": 1
   },

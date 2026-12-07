@@ -64,7 +64,6 @@ from hengbot.policy_constants import (
     RECALL_MIN_DEPTH,
     REFILL_KEY,
     SEARCH_KEY,
-    SEARCH_LIMIT,
     SECRET_WALL_DETECT,
     SECRET_WALL_SEARCH,
     SECRET_WALL_WALK,
@@ -1091,7 +1090,7 @@ class FundraisingMixin:
                         work_id="fundraise:return:probe",
                     )
                 here_key = (snapshot.player.position.y, snapshot.player.position.x)
-                if (self._search_counts[here_key] < SEARCH_LIMIT
+                if (self._search_counts[here_key] < self._secret_search_limit()
                         and not search_ban.banned(snapshot)):
                     self._search_counts[here_key] += 1
                     self.last_reason = "fundraise:search"
@@ -1100,6 +1099,9 @@ class FundraisingMixin:
                         work_id="fundraise:return:search",
                         expected_effect="wall-observation",
                     )
+            searched_out = self._searched_out_escape(snapshot)
+            if searched_out is not None:
+                return searched_out
             step = self._least_visited_neighbor(snapshot)
             if step is not None and (
                 not oscillation_cells or step not in oscillation_cells
@@ -2502,6 +2504,25 @@ class FundraisingMixin:
         finally:
             target = self._take_claim_target()
         return None if step is None else (SECRET_WALL_WALK, step, target)
+
+    def _searched_out_escape(self, snapshot: Snapshot) -> str | None:
+        """The no-progress escape of a walk out whose secret-wall search is spent.
+
+        Asked where ``_secret_wall_exit`` answered None with nothing left to explore and no dig:
+        every reachable wall has its rounds (``secret_search_limit``), so a least-visited wander
+        only circles the known cells.  The navigation bound's escape answers at once (recall, an
+        up stair, a Teleportation, else the visible ``livelock:exhausted``) instead of after the
+        driver's loop guard.  n1-b life-433 (2026-12-07, Yeek cave 2F, no Recall, no Teleportation,
+        no digger): ``fundraise:seek-upstairs-wander`` circled a sealed room until loop-detected
+        and the character was replaced.  None where the search was not spent but refused (blind,
+        confused, a forgetting maze, the 99F/100F search ban), in town, or where the escape
+        stands down (a recall counting down): the walk goes on as before."""
+        player = snapshot.player
+        if (snapshot.in_town or player.blind or player.confused
+                or self._is_forgetting_maze(snapshot) or search_ban.banned(snapshot)):
+            return None
+        self._nav_exhausted = True
+        return self._navigation_livelock_key(snapshot)
 
     def _secret_wall_search_step(self, snapshot: Snapshot) -> Position | None:
         if search_ban.banned(snapshot):

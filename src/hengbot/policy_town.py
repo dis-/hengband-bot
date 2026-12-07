@@ -9517,6 +9517,11 @@ class TownMixin:
                 step="return.seek-secret-wall",
                 work_id="return:secret-wall-route",
             )
+        # Every reachable wall searched: the navigation bound's escape, not a wander
+        # (_searched_out_escape, n1-b life-433).
+        searched_out = self._searched_out_escape(snapshot)
+        if searched_out is not None:
+            return searched_out
 
         step = self._least_visited_neighbor(snapshot)
         if step is not None:
