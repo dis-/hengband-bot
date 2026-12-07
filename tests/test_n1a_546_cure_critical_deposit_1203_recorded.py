@@ -236,7 +236,9 @@ class CrossTownShortfallPropertyTest(unittest.TestCase):
                     self.assertTrue(reason.startswith(TRAVEL), reason)
                     self.assertIn("cure-critical", funds["blocking_categories"])
                 else:
-                    self.assertEqual(reason, "town:cross-town-shopping-needs-funds")
+                    # n1-b life-435 2026-12-07: the gold is the fundraising set's, never a hold.
+                    self.assertIsNone(key, reason)
+                    self.assertFalse(funds["funds_sufficient"])
                 self.assertGreaterEqual(funds["shortage_costs"]["cure-critical"], price * need)
                 self.assertNotIn(TOWN, funds["candidate_order"])
 

@@ -1971,20 +1971,7 @@ class ShopMixin(InStoreMixin):
                 "tried_towns": [],
             }
             if snapshot.player.gold < required_gold:
-                # This is intentionally the ordinary fundraising owner and
-                # target; the existing mining kit/departure/walk-in rules apply.
-                fundraising_route.open_set(self, snapshot, fundraising_route.CROSS_TOWN_FUNDS)
-                self._planned_mining_runs = None
-                self._town_store_attempted.clear()
-                self.last_reason = "town:cross-town-shopping-needs-funds"
-                self._offer_execution(
-                    WAIT_KEY, producer="cross-town",
-                    work_id="cross-town-shopping:funds",
-                    next_step="cross-town.wait-for-funds",
-                    arguments=(required_gold,),
-                    expected_effect="travel-funds-available",
-                )
-                return WAIT_KEY
+                return self._cross_town_funds_short(snapshot)
             expedition = CrossTownShoppingExpedition(
                 trigger_town_id=self._effective_town_id(snapshot),
                 blocking_categories=unobtainable,
@@ -2048,6 +2035,36 @@ class ShopMixin(InStoreMixin):
         self._offer_execution_no_step(
             producer="cross-town", work_id="cross-town-shopping",
             cause="candidate-towns-exhausted",
+        )
+        return None
+
+    def _cross_town_funds_short(self, snapshot: Snapshot) -> None:
+        """The trip's gold is short: hand the gold to the fundraising owner, never hold for it.
+
+        The ordinary fundraising owner and target (the mining set's kit, walk-in and gold return,
+        the town end's mining cycle; MAINTAINABILITY.md rule 2): this owner opens the set at most
+        once a visit, and only that opening re-arms the stores for the kit.  The decision goes on
+        to the town's other owners, and when the set cannot start the town end settles the short
+        leaf (its 1F mining cycle, else ``departs_when_spent`` for a provision such as the Identify staff, owner 2026-11-30
+        「採掘をもう1回許す」).  n1-b life-435 2026-12-07 14:41 (Lv8 Magic-Eater, build
+        bot-cc63d7620): the Identify staff for Q14 priced 814 and 950 against 613 gold, the set
+        refused for want of its Treasure Detection (Home's 5 not taken while the visit's equipment
+        swap held the Home), and this owner's WAIT ``town:cross-town-shopping-needs-funds``
+        cleared the stores' attempts and held on each of 95 decisions until
+        town:blocked:repetition.
+        """
+        epoch = self._town_visit_epoch
+        if (self._fundraising_mode not in {"prepare", "mine", "scavenge"}
+                and getattr(self, "_cross_town_funds_set_epoch", None) != epoch
+                and fundraising_route.open_set(self, snapshot, fundraising_route.CROSS_TOWN_FUNDS)):
+            # Once a visit: a set the town end closed unfinished (town_end_mining
+            # ``close_unfinishable``) is not re-opened, the short leaf is the town end's.
+            self._cross_town_funds_set_epoch = epoch
+            self._planned_mining_runs = None
+            self._town_store_attempted.clear()
+        self._offer_execution_no_step(
+            producer="cross-town", work_id="cross-town-shopping:funds",
+            cause="funds-short:fundraising-owns",
         )
         return None
 

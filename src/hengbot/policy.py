@@ -2299,6 +2299,8 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         self._observed_departure_prices: dict[str, tuple[int, int]] = {}
         self._cross_town_shopping: CrossTownShoppingExpedition | None = None
         self._cross_town_shopping_funds: dict[str, object] = {}
+        # The visit whose cross-town trip opened the fundraising set (_cross_town_funds_short).
+        self._cross_town_funds_set_epoch: int | None = None
         self._morivant_full_identify: MorivantFullIdentifyExpedition | None = None
         self._morivant_full_identify_attempted: set[
             tuple[tuple[str, int, int], ...]

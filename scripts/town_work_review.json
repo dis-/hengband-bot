@@ -6588,6 +6588,17 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
   },
+  "policy_shop.py:ShopMixin._cross_town_funds_short": {
+    "classification": "producer",
+    "rows": [
+      "cross-town"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "n1-b life-435 2026-12-07 14:41 (town:blocked:repetition, 95 holds of town:cross-town-shopping-needs-funds): the cross-town trip's gold short opens the ordinary fundraising set once a visit (fundraising_route.open_set CROSS_TOWN_FUNDS, the stores re-armed for its kit only then) and offers no step (cause funds-short:fundraising-owns); the decision goes on to the town's other owners and the town end (mining cycle, else departs_when_spent). Never a key.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "policy_shop.py:ShopMixin._cross_town_shopping_key": {
     "classification": "producer",
     "rows": [
