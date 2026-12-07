@@ -9,6 +9,7 @@ from hengbot import random_quest_hold
 from hengbot import angband_finale, angband_hold, deep_admission, deep_climb, deep_fall_guard, dive_floor, fallback_depth_floor
 from hengbot import hunt_items, me_capped_pickup, sellable_artifacts
 from hengbot import destruction_means
+from hengbot import magic_absorption
 from hengbot.dungeon_knowledge import exploration_destination_allowed
 
 from dataclasses import replace
@@ -677,11 +678,11 @@ class PolicyHelpersMixin:
             info = self._dungeon_knowledge.get(did)
             if info is None or did == refused_dungeon:
                 continue
-            if not self._fallback_destination_allowed(did) and not (
+            if not self._fallback_destination_allowed(snapshot, did) and not (
                 refused_dungeon is not None
                 and did == DUNGEON_ANGBAND
                 and snapshot.angband_recall_unlocked
-                and exploration_destination_allowed(did)
+                and self._destination_allowed(snapshot, did)
                 and self._can_fight_in_dungeon(did)
             ):
                 continue
@@ -778,14 +779,25 @@ class PolicyHelpersMixin:
                 or dive_floor.angband_valve_dive(self, snapshot, landing)
             )
         )
-    def _fallback_destination_allowed(self, dungeon_id: int) -> bool:
+    def _fallback_destination_allowed(self, snapshot: Snapshot, dungeon_id: int) -> bool:
         """Whether ``dungeon_id`` can ever be the fallback of ``_pick_alternate_dungeon``.
 
-        A melee character is never switched into a no-melee dungeon.
+        A melee character is never switched into a no-melee dungeon, nor a Magic-Eater into a
+        NO_MAGIC one (``_destination_allowed``).
         """
-        return (exploration_destination_allowed(dungeon_id)
+        return (self._destination_allowed(snapshot, dungeon_id)
                 and dungeon_id not in (DUNGEON_ANGBAND, DUNGEON_CHAMELEON_CAVE)
                 and self._can_fight_in_dungeon(dungeon_id))
+
+    def _destination_allowed(self, snapshot: Snapshot, dungeon_id: int) -> bool:
+        """Whether ``dungeon_id`` may be a voluntary destination of this character: not an
+        excluded exploration dungeon (dungeon_knowledge, the Forest) and not a dungeon that
+        absorbs the commands this class fights and escapes with (magic_absorption
+        ``destination_refused``: a NO_MAGIC dungeon for the Magic-Eater, n1-e life-004
+        2026-12-08).  Every destination pick asks this one question."""
+        return (exploration_destination_allowed(dungeon_id)
+                and not magic_absorption.destination_refused(
+                    self, snapshot.player.class_id, dungeon_id))
 
     def _fallback_landing_allowed(
         self, snapshot: Snapshot, dungeon_id: int, landing_depth: int, *,
@@ -840,8 +852,10 @@ class PolicyHelpersMixin:
         2026-10-23 21:23, the Anti-melee cave 45F, a Lv40 warrior posted
         melee ~80 times while casters and breathers killed it.  NO_MAGIC only
         blocks spell casting (input-key-processor.cpp, action-limited.cpp),
-        which a warrior never uses.  Unknown dungeons answer True (the
-        previous behaviour).
+        which a warrior never uses; the class whose fight is those commands
+        (the Magic-Eater) is kept out by ``_destination_allowed``
+        (magic_absorption).  Unknown dungeons answer True (the previous
+        behaviour).
         """
         info = self._dungeon_knowledge.get(dungeon_id)
         return info is None or "NO_MELEE" not in info.flags

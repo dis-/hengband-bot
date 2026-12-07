@@ -57,7 +57,7 @@ stun (cmd-building/cmd-inn.cpp back_to_health), while the fight asks the board's
 
 from __future__ import annotations
 
-
+from hengbot import magic_absorption
 
 INT = 1  # model.STAT_NAMES ("str", "int", ...)
 TR_EASY_SPELL = 39
@@ -235,7 +235,7 @@ def fail_percent(policy, snapshot, kind: str, base_level: int | None, *,
                  row: dict | None = None, stun: int | None = None) -> int | None:
     """The fail% of an absorbed power of ``kind`` at ``base_level`` under ``stun`` (None: the
     board's current stun); None when neither the board nor a displayed ``row`` tells it."""
-    if worn_anti_magic(snapshot):
+    if worn_anti_magic(snapshot) or magic_absorption.refused_here(snapshot):
         return REFUSED_FAILURE
     player = snapshot.player
     rank = stun_rank(player) if stun is None else _clamped(stun)

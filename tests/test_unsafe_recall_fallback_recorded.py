@@ -234,7 +234,7 @@ class UnsafeRecallFallbackRecordedTest(unittest.TestCase):
             {12: 22, 14: 25},
         )
         for did in (12, 14):
-            self.assertTrue(policy._fallback_destination_allowed(did))
+            self.assertTrue(policy._fallback_destination_allowed(board, did))
             self.assertTrue(policy._fallback_landing_allowed(
                 board, did, board.dungeon_recall_depths[did]))
         self.assertFalse(policy._fallback_landing_allowed(board, 3, 23))

@@ -1105,6 +1105,10 @@ class Snapshot:
     magic_eater_power_list: dict | None = None
     # The completed operation's ``m`` was refused with no turn passing (me_menu).
     magic_eater_command_refused: bool = False
+    # The game refuses the magic commands (``m``, the class power ``U``) on this floor: a
+    # NO_MAGIC dungeon or the absorption message seen here.  Set by the policy at the
+    # decision's start (magic_absorption.annotate); the state line does not carry it.
+    magic_refused_here: bool = False
     protocol_version: int = PROTOCOL_LEGACY
     # Protocol-3 screen values (None when the emitter predates them).
     dungeon_name: str | None = None

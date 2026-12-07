@@ -4,7 +4,6 @@ from hengbot import ability_sources, haste_sustain, loot_memory, overextend_ceil
 from hengbot import equipment_target
 from hengbot import approach_answer, deep_stairs, mining_loadout, return_start, unwieldable_digger
 from hengbot import guardian_bounce_fallback, guardian_rumor, heal_offset, quest_attempt_ledger, quest_entry_supply, quest_plan_record, warning_cell_record
-from hengbot.dungeon_knowledge import exploration_destination_allowed
 from hengbot import alternate_dungeon_record, angband_cap, conquest_budget, angband_hold, alternate_lease,destruction_loot, destruction_use, dive_floor, dive_haul, escape_count, disenchant_avoid, fallback_depth_floor, fled_floor_stairs, floor_visit_memory, q2_kill_credit, quest_force_rows, blind_strike, breeder_floor_record, breeder_stalemate, dark_recall, hunt_target, immobile_threat_memory, lamp_fuel, left_cells, line_of_fire, oneshot_breath, over_extension, retreat_enclosure, retreat_veto_life, sleeper_loot_block, sleeper_reach_memory, status_cure, summon_response, summoner_wait, threat_tiers, town_end_mining
 import json
 
@@ -459,17 +458,17 @@ class ObservationMixin:
         # work computes its departure needs; the ordinary fallback remains when
         # none exists. Exclusion is not evidence of excessive dungeon depth.
         excluded_destination = (
-            not exploration_destination_allowed(self._target_dungeon_id)
+            not self._destination_allowed(snapshot, self._target_dungeon_id)
             or (self._alternate_dungeon is not None
-                and not exploration_destination_allowed(self._alternate_dungeon))
+                and not self._destination_allowed(snapshot, self._alternate_dungeon))
             or (self._conquest_committed is not None
-                and not exploration_destination_allowed(self._conquest_committed))
+                and not self._destination_allowed(snapshot, self._conquest_committed))
         )
         if (self._alternate_dungeon is not None
-                and not exploration_destination_allowed(self._alternate_dungeon)):
+                and not self._destination_allowed(snapshot, self._alternate_dungeon)):
             self._alternate_dungeon = None
             self._alternate_dungeon_reason = None
-        if not exploration_destination_allowed(self._target_dungeon_id):
+        if not self._destination_allowed(snapshot, self._target_dungeon_id):
             self._target_dungeon_id = DUNGEON_YEEK_CAVE
             self._target_dungeon_reason = "initial_yeek_cave"
         pursued_target = self._target_dungeon_id

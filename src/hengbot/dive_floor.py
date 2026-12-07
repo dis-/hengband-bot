@@ -116,7 +116,7 @@ def pick(policy, snapshot, *, too_hard: int) -> int | None:
         if (info is None or did not in (snapshot.entered_dungeon_ids or ())
                 or did == policy._alternate_dungeon
                 or not reaches(policy, snapshot, did)
-                or not policy._fallback_destination_allowed(did)):
+                or not policy._fallback_destination_allowed(snapshot, did)):
             continue
         landing = _landing(snapshot, info)
         if (landing > target
@@ -143,7 +143,7 @@ def pick_refused(policy, snapshot, *, refused_depth: int) -> int | None:
         return None
     for did in REFUSED_DIVE_ORDER:
         if (did in (snapshot.entered_dungeon_ids or ())
-                and policy._fallback_destination_allowed(did)
+                and policy._fallback_destination_allowed(snapshot, did)
                 and reaches_band(policy, snapshot, did)):
             return did
     return None

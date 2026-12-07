@@ -1,7 +1,7 @@
 from __future__ import annotations
 from hengbot.class_roles import plays_as_warrior
 from hengbot.home_full_relief import relief_of
-from hengbot import equipment_target, store_potion_stock, store_settlement
+from hengbot import equipment_target, magic_absorption, store_potion_stock, store_settlement
 from hengbot.quest_strategies import heal_potion_svals
 from hengbot.item_identity import same_memory
 from hengbot import equipment_rules, finale_bm_tour, finale_descent, finale_hold, finale_prep, finale_teleport_tour
@@ -26,7 +26,6 @@ from hengbot.town_visit_plan import (
 )
 
 from hengbot.departure_readiness import readiness_table
-from hengbot.dungeon_knowledge import exploration_destination_allowed
 from functools import partial, wraps
 from weakref import WeakKeyDictionary
 from hengbot.item_reservation import (
@@ -7236,7 +7235,7 @@ class TownMixin:
         departure read point, which still reads one recall.
         """
         def safe(dungeon_id: int) -> bool:
-            if not exploration_destination_allowed(dungeon_id):
+            if not self._destination_allowed(snapshot, dungeon_id):
                 return False
             if not safety_gate:
                 return True
@@ -7248,13 +7247,13 @@ class TownMixin:
 
         recall_dest = None
         recall_dungeon_id = self._target_dungeon_id
-        if not exploration_destination_allowed(recall_dungeon_id):
+        if not self._destination_allowed(snapshot, recall_dungeon_id):
             # A retained destination can be queried for departure supplies
             # before observe replaces it. Budget the scroll read for the same
             # safe alternate; exclusion does not turn that trip into a walk.
             alternate = self._alternate_dungeon
             if (alternate is None
-                    or not exploration_destination_allowed(alternate)
+                    or not self._destination_allowed(snapshot, alternate)
                     or alternate not in snapshot.entered_dungeon_ids):
                 alternate = self._pick_alternate_dungeon(
                     snapshot, require_shallower=False,
@@ -8888,6 +8887,11 @@ class TownMixin:
                 return_start.set_trigger(self, finale_descent.HEALING_TRIGGER)
                 return True
             return False
+        # n1-e life-004 (2026-12-08): a Magic-Eater in the Anti-magic cave fights and escapes
+        # with nothing the dungeon lets through; it goes back to town (magic_absorption).
+        if magic_absorption.return_due(self, snapshot):
+            return_start.set_trigger(self, magic_absorption.RETURN_TRIGGER)
+            return True
         if self._guardian_descent_blocked(snapshot):
             return_start.set_trigger(self, "guardian-kit-insufficient")
             # Read by the dive judgement in _observe: this dive's own return.

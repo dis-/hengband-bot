@@ -52,7 +52,6 @@ the over-extended depth and the lease length stay.
 from __future__ import annotations
 
 from hengbot import angband_hold, dive_floor, fallback_depth_floor, random_quest_hold
-from hengbot.dungeon_knowledge import exploration_destination_allowed
 from hengbot.model import DUNGEON_ANGBAND, DUNGEON_CHAMELEON_CAVE, DUNGEON_YEEK_CAVE
 
 NO_DEPTH_PROGRESS_REASON = "no_depth_progress"
@@ -145,7 +144,7 @@ def deepest_destination(policy, snapshot) -> int | None:
 def _destination_takeable(policy, snapshot, did) -> bool:
     """``did``'s recall landing passes every landing check but the fallback depth floor."""
     info = policy._dungeon_knowledge.get(did)
-    return not (info is None or not exploration_destination_allowed(did)
+    return not (info is None or not policy._destination_allowed(snapshot, did)
                 or did in (DUNGEON_CHAMELEON_CAVE, DUNGEON_YEEK_CAVE)
                 or (did == DUNGEON_ANGBAND and not snapshot.angband_recall_unlocked)
                 or not policy._can_fight_in_dungeon(did)

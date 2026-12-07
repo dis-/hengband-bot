@@ -154,7 +154,7 @@ class KeptHaulTest(N1c214Dives):
         self.assertEqual(policy._last_overextended_depth, 49)
         self.assertEqual(fallback_depth_floor.floor(policy, arrival), 29)
         self.assertEqual(arrival.dungeon_recall_depths[CHAMELEON_CAVE], 30)
-        self.assertFalse(policy._fallback_destination_allowed(CHAMELEON_CAVE))
+        self.assertFalse(policy._fallback_destination_allowed(arrival, CHAMELEON_CAVE))
         self.assertEqual((policy._alternate_dungeon, dive_floor.target(policy)), (MOUNTAIN, 29))
 
     @floor_lifted()  # DECLARED WALL (tests/support/fallback_floor.py): the floor refuses every landing

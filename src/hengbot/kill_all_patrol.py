@@ -35,6 +35,7 @@ from dataclasses import dataclass, field
 
 from hengbot import combat_answer, me_absorbed_substitutes, me_capability
 from hengbot.item_reservation import reserved_item_command
+from hengbot.magic_eater_devices import power_command_refused
 from hengbot.model import (
     Position, SV_ROD_DETECTION, SV_STAFF_DETECT_EVIL, TVAL_ROD, TVAL_STAFF)
 from hengbot.quest_knowledge import QUEST_TYPE_KILL_ALL
@@ -450,7 +451,8 @@ def _powered_detect_all_key(policy, snapshot) -> str | None:
     me_powerful_activation_input answers the racial, kind and power prompts (a power the list shows
     charging is closed with ESC, no HP paid)."""
     player = snapshot.player
-    if player.blind or player.confused or player.hallucinated or player.paralyzed:
+    if (player.blind or player.confused or player.hallucinated or player.paralyzed
+            or power_command_refused(snapshot)):
         return None
     kind, sval = me_absorbed_substitutes.DETECTION[0]
     from hengbot import me_powerful_activation   # it imports the device tables
