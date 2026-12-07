@@ -61,7 +61,9 @@ where the producer already counts its holds in decisions.  The values and why:
   recharge (rod_recharge: a carried rod's pval 99 ticks, an absorbed one from its last list), at
   most ``deep_detection_rod.MAX_WAIT_TICKS`` from the first rest on the cell, and reads an absorbed
   rod's list again once it should be ready (n1-c life-224 2026-11-28: a list left stale since the
-  last cast held the wait 1360 game turns, to this bound).  The bound, that longest wait plus one
+  last cast held the wait 1360 game turns, to this bound), and gives it up early when the game
+  keeps cutting its rests short (``INTERRUPTED_REST_LIMIT``, n1-e life-003 2026-12-06: telepathy-
+  sensed monsters of unknown level disturbing every rest).  The bound, that longest wait plus one
   rest of slack, is reached only when that mechanism breaks.
 """
 
