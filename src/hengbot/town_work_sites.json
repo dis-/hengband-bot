@@ -6647,7 +6647,49 @@
     ],
     "delegation": "no independent success"
   },
+  "line_of_fire.py:_note": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "line_of_fire.py:_stops": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "line_of_fire.py:counting": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "line_of_fire.py:counting_reaches": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "line_of_fire.py:counts": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "line_of_fire.py:danger": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "line_of_fire.py:known_causes": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -7791,6 +7833,13 @@
       "survival"
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "me_ranged_first.py:plan_counts": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
   },
   "me_ranged_first.py:quest_device_key": {
     "classification": "producer",
@@ -16963,6 +17012,27 @@
     "classification": "producer",
     "rows": [
       "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "quest_absorbed_attack.py:_rest_cell": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "quest_absorbed_attack.py:counts": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "quest_absorbed_attack.py:final_target_recharge_key": {
+    "classification": "dungeon-only",
+    "rows": [
+      "quest-service"
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
