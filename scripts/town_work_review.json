@@ -28584,5 +28584,16 @@
     "delegation": "selected child; no independent success",
     "context": "Pure: whether a NO_MAGIC dungeon is no destination for a magic-dependent class, read by policy_helpers._destination_allowed and the return trigger.",
     "evidence": "Predicate/data helper of magic_absorption (NO_MAGIC floors); no command or independent credit."
+  },
+  "policy_home.py:HomeMixin._home_ammo_shortage": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success",
+    "context": "Pure: the worn launcher's rounds a Home take adds on the board (the procurement target less the carried plan), read by _home_ammo_top_up and the queued take in _atomic_home_withdraw_dispatch_key.",
+    "evidence": "Data/selector result of the ammunition target (n1-b life-437 rebuy loop); no command or independent credit."
   }
 }
