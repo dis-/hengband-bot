@@ -28529,5 +28529,16 @@
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
+  },
+  "kill_all_patrol.py:_patrol_fields": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Dungeon quest floors only: kill_all_patrol.applies requires a taken KILL_ALL quest on this floor, asked by quest_navigator.decide after the approved plan answered None.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the hunt's memory fields of a patrol restored from an older checkpoint.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
   }
 }

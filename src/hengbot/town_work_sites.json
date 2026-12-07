@@ -6244,6 +6244,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "kill_all_patrol.py:_patrol_fields": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "kill_all_patrol.py:_powered_detect_all_key": {
     "classification": "producer",
     "rows": [
