@@ -53,6 +53,10 @@ class HomeFullRelief:
     # ``remaining`` stacks down to home_ledger.HOME_KEEP_CAP in one visit, no deposits
     # (policy_home ``_begin_home_cap_tidy``).
     cap: bool = False
+    # The cap tidy began on a nearly full Home holding supply surplus (home_supply_cap
+    # ``begins_with``, supervisor 2026-12-07): it also sells the supply rows past the kind's keep
+    # until the Home is under home_supply_cap.FLOOR_MARGIN rows short of full.
+    supply: bool = False
 
     # --- The current ware (``end_sale`` forgets these) -----------------------------------------
     # The ware handled now: (signature, store type it is sold to, carried count before the take).

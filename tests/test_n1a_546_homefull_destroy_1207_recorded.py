@@ -26,8 +26,10 @@ forever) and ends when the visit leaves this town's stores (the cross-town shopp
    ``weight_relief_order``), not the ration and the book (cheapest first).
 5. A ware the sale cannot tag has no buyer (policy_shop ``_sale_tag_bindable``): no walk that
    ends in shop:sale-inscription-unavailable-leave.
-6. The visit from decision 964's board: the mail is sold, the load (202.5 lb) departs under the
-   waiver, no book is touched, no stop; the Home's cap tidy finds nothing to shed.
+6. The visit from decision 964's board: the mail is sold, the load departs under the waiver, no
+   book is sold or destroyed, no stop.  Since the supervisor's 2026-12-07 supply cap
+   (home_supply_cap) the full-Home relief and the cap tidy also sell rows of 99 Potions of Speed
+   past the kind's keep (pinned with sale prices in tests/test_home_supply_cap_1207_recorded.py).
 """
 import tests  # noqa: F401 -- isolate runtime files for a bare-module run
 
@@ -45,7 +47,7 @@ from unittest import mock
 from hengbot import home_cap, item_fate, overweight_departure, realm_spell_book
 from hengbot.cli import _consume_response_sequence
 from hengbot.item_reservation import NEVER_DISPOSED_OWNER, reservation_verdict
-from hengbot.model import STORE_ARMOURY, parse_snapshot
+from hengbot.model import STORE_ALCHEMIST, STORE_ARMOURY, STORE_MAGIC, parse_snapshot
 from replay_town_arrival import cli_driver
 from support.town_arrival_fixture import load
 from support.town_visit_sim import TownVisit, UnknownKey, post
@@ -192,15 +194,27 @@ class HomeFullDestroy546RecordedTest(unittest.TestCase):
         self.assertNotIn("shop:sale-inscription-unavailable-leave", reasons)
         self.assertFalse([event for event in visit.events if event[0] == "destroy"], visit.events)
         sold = [event for event in visit.events if event[0] == "sell"]
+        # The mail; and (supervisor 2026-12-07, home_supply_cap) the Speed rows of 99 past the
+        # kind's keep, which pile onto no carried stack: three by the full-Home relief, then
+        # the cap tidy's until the sell stage closes (this simulation pays no gold, so no sale
+        # is progress); the ring and the amulet the freed rows let the deposits move.
         self.assertEqual([(event[1], event[2].split(" ")[0]) for event in sold],
-                         [(STORE_ARMOURY, "ウルクのスプリント・メイル")])
+                         [(STORE_ALCHEMIST, "スピードの薬"), (STORE_ARMOURY, "ウルクのスプリント・メイル"),
+                          (STORE_MAGIC, "器用さの指輪"), (STORE_ALCHEMIST, "スピードの薬"),
+                          (STORE_ALCHEMIST, "スピードの薬"), (STORE_MAGIC, "知能のアミュレット"),
+                          *[(STORE_ALCHEMIST, "スピードの薬")] * 3])
+        self.assertEqual(visit.refusals, [])
+        self.assertEqual(len(visit.shelf), 235)
+        # No book is sold or destroyed; the spare [入門書] goes onto the Home's row of it.
         books = [(entry["sval"], entry["count"]) for entry in visit.raw["inventory"]
                  if entry["tval"] == BOOK_TVAL]
-        self.assertEqual(books, [(0, 2), (1, 1), (2, 1), (3, 2)])
+        self.assertEqual(books, [(0, 1), (1, 1), (2, 1), (3, 2)])
+        self.assertIn(("deposit", "Lv1 仙術の魔法書[入門書] {@ma!k}", 1),
+                      [event[:3] for event in visit.events])
         waiver = getattr(policy, overweight_departure.NAME)
         self.assertEqual((waiver["weight"], waiver["limit"], waiver["allowed"], waiver["cause"]),
-                         (2025, 1850, 2219, "no-legal-relief"))
-        # The Home's cap tidy ran this visit and found nothing to shed (see test_the_home_rows).
+                         (2023, 1850, 2219, "no-legal-relief"))   # 202.3 lb: the ring sold too
+        # The Home's cap tidy ran this visit (tests/test_home_supply_cap_1207_recorded.py pins it).
         self.assertEqual(home_cap._state(policy)["ended"], policy._town_visit_epoch)
 
     def test_the_home_rows(self):
@@ -211,7 +225,10 @@ class HomeFullDestroy546RecordedTest(unittest.TestCase):
         fates = [item_fate.fate(policy, heavy, entry, item_fate.SHELF) for entry in items]
         self.assertEqual({fate: fates.count(fate) for fate in set(fates)},
                          {"home": 234, "identify": 4, "sell": 2})
-        self.assertEqual(home_cap.shed_count(policy, heavy), 2)
+        # The two cursed artifacts, and (supervisor 2026-12-07, home_supply_cap) the ten
+        # uninscribed rows of 99 Potions of Speed past the kind's keep of 99
+        # (tests/test_home_supply_cap_1207_recorded.py).
+        self.assertEqual(home_cap.shed_count(policy, heavy), 2 + 10)
         artifacts = [entry for entry in items if entry.is_artifact]
         self.assertEqual(len(artifacts), 122)
         speed = [entry for entry in items if (entry.tval, entry.sval) == (75, 29)]

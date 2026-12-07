@@ -7,7 +7,7 @@ from hengbot.item_identity import (
     MemorySignatures, display_signature,
     remembered_stack, same_memory,
 )
-from hengbot import bm_destruction_fund, destruction_means, home_cap, home_cash_sale, item_fate, mining_oil_sale, slot_lending, spare_gear, torch_release
+from hengbot import bm_destruction_fund, destruction_means, home_cap, home_cash_sale, home_supply_cap, item_fate, mining_oil_sale, slot_lending, spare_gear, torch_release
 from hengbot.item_reservation import (
     item_available,
     reservation_query_memo,
@@ -792,12 +792,19 @@ class HomeMixin:
         Two stacks inscribed differently never merge (item-entity.cpp
         ``is_similar_part``; combine_pack asks the same): n1-a life-530
         2026-11-18 03:06, the full Home's surplus {@1} bolts were barred by
-        the carried {@0} bolts they cannot join.
+        the carried {@0} bolts they cannot join.  Nor do two stacks whose total passes 99
+        (item-entity.cpp:996-998 is_similar: total <= max_num, max_stack_size 99), read for a
+        supply row past its kind's Home keep (home_supply_cap ``past_keep``, supervisor
+        2026-12-07): n1-a life-546 2026-12-07, every Home row of 99 Potions of Speed was barred by
+        the carried 10 {@2}, so no relief could sell one of the 1,832.
         """
+        supply_row = home_supply_cap.past_keep(self, snapshot, item)
         for carried in snapshot.inventory:
             if self._sale_item_identity(carried) != self._sale_item_identity(item):
                 continue
             if carried.inscription and item.inscription and carried.inscription != item.inscription:
+                continue
+            if supply_row and carried.count + item.count > 99:
                 continue
             sig = self._item_signature(carried)
             relief = relief_of(self)
@@ -1953,10 +1960,12 @@ class HomeMixin:
             snapshot, stock, probes)
         candidates = [] if junk or relief.sweep or cap_identify else [
             (result, item) for item in sale_stock
-            # The cap tidy sells only what the fate moves (home_cap.sheds: never the
-            # supplies' spares, owner 2026-11-19 「上限を置かない」), a ware the pack can carry.
+            # The cap tidy sells only what the fate moves (home_cap.sheds: the supplies' spares
+            # only past their keep in a nearly full Home, owner 2026-11-19 「上限を置かない」 as
+            # refined 2026-12-07, home_supply_cap), a ware the pack can carry.
             if (not relief.cap or (home_cap.sheds(self, snapshot, item)
-                                   and self._can_add_item_without_overweight(snapshot, item)))
+                                   and (self._can_add_item_without_overweight(snapshot, item)
+                                        or home_supply_cap.take_fits(self, snapshot, item))))
             and (result := self._home_full_sale_candidate(probes[id(item)], item))]
         if relief.cap and pack_bound and not junk and not cap_identify and not candidates:
             # A pack at the reserve floor carries the tidy's ware only on its way to the next
@@ -2111,6 +2120,7 @@ class HomeMixin:
             planned = sorted(candidates, key=lambda entry: (
                 home_cap.shed_rank(self, snapshot, entry[1]),
                 item_fate.relief_order(self, snapshot, entry[0][0])))[:max(1, relief.remaining)]
+            planned = home_cap.one_supply_kind(self, snapshot, planned)
             (item, store_type, _value), source = max(
                 planned, key=lambda entry: shelf_index.get(id(entry[1]), -1))
             relief.mode = "sale"

@@ -36,7 +36,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import mock
 
-from hengbot import home_cap, item_fate
+from hengbot import home_cap, home_supply_cap, item_fate
 from hengbot.model import TVAL_CHEST
 from hengbot.policy import staged_prompt_chain_matches
 from replay_town_arrival import cli_driver
@@ -86,10 +86,12 @@ class HomeHeadroom546Test(unittest.TestCase):
             cls.arrival = (board, quiet(lambda: driver(policy, board, policy.choose_key(board))),
                            policy.last_reason, policy._home_full_relief, policy)
         cls.rows = []
-        with TemporaryDirectory() as scratch,                 mock.patch.object(item_fate, "settled_at_home", return_value=None),                 mock.patch.object(item_fate, "sensed_plain", return_value=False),                 mock.patch.object(home_cap, "batch_grows", _reserve_bound_batch):
+        with TemporaryDirectory() as scratch,                 mock.patch.object(item_fate, "settled_at_home", return_value=None),                 mock.patch.object(item_fate, "sensed_plain", return_value=False),                 mock.patch.object(home_cap, "batch_grows", _reserve_bound_batch),                 mock.patch.object(home_supply_cap, "begins_with", return_value=False),                 mock.patch.object(home_supply_cap, "sheds", return_value=False),                 mock.patch.object(home_supply_cap, "past_keep", return_value=False):
             # DECLARED CONSTRUCTED: the Home fates and the tidy's batch bound as recorded (the
-            # arrival's tidy take, asserted above, leaves the recorded path at once), so the
-            # replay follows the recorded visit to the tour and the swap.
+            # arrival's tidy take, asserted above, leaves the recorded path at once), and no
+            # supply cap (supervisor 2026-12-07, home_supply_cap: the Home's 240 would begin a
+            # tidy of the Speed potions' surplus at the arrival), so the replay follows the
+            # recorded visit to the tour and the swap.
             driver = cli_driver(Path(scratch))
             policy, _journal, steps = load(FIXTURE, Path(scratch), driver=driver)
             for index, (recorded, supply) in enumerate(steps[:SWAP_STEP + 1]):

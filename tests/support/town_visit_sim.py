@@ -5,13 +5,14 @@ recording the boards no longer follow the decisions.  ``TownVisit`` answers ever
 itself instead (DECLARED CONSTRUCTED, store.cpp's observable effects only): a travel enters its
 store, ``Escape`` leaves it, a Home deposit or take moves the stack (pages of the Home's
 ``page_size``), a purchase moves the units and the gold, a sale removes the units (no gold: the
-sale price is not modelled), an inscription writes the pack item's inscription, a wield or take-off
+sale price is not modelled unless the caller gives ``sale_price``), an inscription writes the
+pack item's inscription, a wield or take-off
 of a slot one kind fills alone or of a hand weapon (with the game's hand prompts and the take-off's
 shift of the other hand, n1-b life-435 2026-12-07) moves the piece (``TownVisit.wear``), ``~9`` answers the
 Home list of the current shelf, a read of the Scroll of Word of Recall starts the recall, a force-mode destroy
 (``0<count>k<letter>``) removes the units (one on an item inscribed ``!k``/``!*`` raises the game's
-confirmation, which the simulation reports as a stuck prompt).  Stacks
-of a potion, scroll or food kind merge (object_similar for an aware, unenchanted kind); the pack
+confirmation, which the simulation reports as a stuck prompt).  Stacks of a potion, scroll, food
+or spell book kind merge (object_similar for an aware, unenchanted kind); the pack
 holds 23 stacks and the Home ``capacity``: an acquisition past them is refused and recorded.
 
 Each key is acknowledged as the recorded replays acknowledge it (``confirm_key_posted`` and the
@@ -24,7 +25,7 @@ import io
 import json
 import re
 
-from hengbot.model import parse_snapshot
+from hengbot.model import SPELLBOOK_TVALS, parse_snapshot
 from hengbot.policy import staged_prompt_chain_matches
 from hengbot.policy_constants import (
     EQUIPMENT_SLOT_KEY, PACK_CAPACITY, STORE_HOME, TOWN_TRAVEL_STORE_SYMBOLS,
@@ -33,7 +34,8 @@ from hengbot.policy_constants import (
 LETTERS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 DIRECTIONS = {"1": (1, -1), "2": (1, 0), "3": (1, 1), "4": (0, -1),
               "6": (0, 1), "7": (-1, -1), "8": (-1, 0), "9": (-1, 1)}
-MERGING_TVALS = frozenset({70, 75, 80})  # scrolls, potions, food
+# Scrolls, potions, food; the spell books (item-entity.cpp is_similar_part's default: known).
+MERGING_TVALS = frozenset({70, 75, 80}) | SPELLBOOK_TVALS
 WORD_OF_RECALL = (70, 11)
 # The slot a kind fills alone (object/object-info.cpp wield_slot): bow, boots, gloves, helm,
 # crown, cloak, the three armours, light, amulet.
@@ -60,13 +62,22 @@ def _kind(item):
 
 
 def _merges(left, right):
+    """object_similar for these kinds: the same aware kind, the inscriptions pile (equal, or one
+    uninscribed: item-entity.cpp:1146-1152 with stack_force_notes), the total at most 99
+    (item-entity.cpp:996-998)."""
+    inscriptions = (left.get("inscription") or "", right.get("inscription") or "")
     return (left["tval"] in MERGING_TVALS and _kind(left) == _kind(right)
-            and left.get("aware") and right.get("aware"))
+            and left.get("aware") and right.get("aware")
+            and (not all(inscriptions) or inscriptions[0] == inscriptions[1])
+            and left["count"] + right["count"] <= 99)
 
 
 class TownVisit:
-    def __init__(self, policy, raw, *, pages, shelf, home_answer, driver, scratch):
+    def __init__(self, policy, raw, *, pages, shelf, home_answer, driver, scratch, sale_price=None):
         self.policy, self.raw, self.driver = policy, copy.deepcopy(raw), driver
+        # ``sale_price(item) -> gold per unit`` pays a sale (DECLARED CONSTRUCTED by the caller);
+        # None: a sale pays nothing (the stores' purchase price is not modelled).
+        self.sale_price = sale_price
         self.ledger = scratch / "knowledge.jsonl"
         self.pages = {int(store): copy.deepcopy(page) for store, page in pages.items()}
         self.shelf = [{key: value for key, value in item.items() if key not in ("slot", "letter")}
@@ -171,6 +182,7 @@ class TownVisit:
         stack = next((it for it in raw["inventory"] if _merges(it, moved)), None)
         if stack is not None:
             stack["count"] += count
+            stack["inscription"] = stack.get("inscription") or moved.get("inscription", "")
         elif len(raw["inventory"]) >= PACK_CAPACITY:
             self.refusals.append(("pack-full", source, item["name"]))
             return False
@@ -185,6 +197,7 @@ class TownVisit:
         stack = next((it for it in self.shelf if _merges(it, moved)), None)
         if stack is not None:
             stack["count"] += count
+            stack["inscription"] = stack.get("inscription") or moved.get("inscription", "")
         elif len(self.shelf) >= self.capacity:
             self.refusals.append(("home-full", "deposit", item["name"]))
             return False
@@ -355,6 +368,8 @@ class TownVisit:
             else:  # a sale (d or s outside the Home)
                 item = self._pack_item(raw, selector)
                 count = int(quantity or 1)
+                if self.sale_price is not None:
+                    raw["player"]["gold"] += self.sale_price(item) * count
                 self._take_out(raw, item, count)
                 self.events.append(("sell", store, item["name"], count))
         if store == STORE_HOME and page_number * self.page_size >= len(self.shelf):
