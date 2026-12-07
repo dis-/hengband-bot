@@ -221,7 +221,12 @@ class HomeCapTidyRecordedTest(unittest.TestCase):
         self.assertIsNone(policy._home_full_relief_key(self.arrival))
         self.assertIsNone(policy._home_full_relief)
         self.assertEqual(policy.last_reason, "home:cap-tidy-done")
-        # Not again this visit.
+        # The board still shows the 239 stacks (``remaining`` was set, nothing freed): a nearly
+        # full Home with rows to shed begins its ended tidy again (home_cap ``_reopens``,
+        # 2026-12-08), at most REOPEN_LIMIT times; then not again this visit.
+        for _ in range(home_cap.REOPEN_LIMIT):
+            self.assertTrue(policy._begin_home_cap_tidy(self.arrival))
+            home_cap.end(policy)
         self.assertFalse(policy._begin_home_cap_tidy(self.arrival))
 
     def test_a_room_piece_brought_home_is_sold_not_shelved_at_the_cap(self):

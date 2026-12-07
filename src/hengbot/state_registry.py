@@ -1385,7 +1385,8 @@ REGISTRY = (
     S("_claim_home_knowledge_observed", "policy_home", LIFE,
       "policy_home: claim home knowledge observed (no comment at its definition)"),
     S("_home_cap_tidy", "home_cap", LIFE,
-      "the Home cap tidy's memory: the visit it ended in (no second begin that visit), the "
+      "the Home cap tidy's memory: the visit it ended in (no second begin that visit but on a "
+      "nearly full Home with rows to shed), the begins after an end (home_cap._reopens), the "
       "Home's last seen stack count, the visit a census was asked in (Home root fix stage 2)"),
     S("_home_ledger", "home_ledger", LIFE,
       "the Home ledger's record of this town visit: {epoch, note: (decision sequence, summary)}, "
@@ -2789,6 +2790,10 @@ RESTART = {
     "_identify_spell_watch": Restart(MAY_BE_LOST, "policy_identification",
                                      "None in a new process: the count starts again"),
     # home_round_trip: a new process has no record; one reverse transfer more can happen.
+    # home_cap (2026-12-08): the tidy's memory is the policy's own state; lost, a new process
+    # may begin the tidy once more in the visit and counts its begins after an end afresh.
+    "_home_cap_tidy": Restart(MAY_BE_LOST, "home_cap",
+                              "fresh in a new process: the tidy may begin again in the visit"),
     "_home_round_trips": Restart(MAY_BE_LOST, "home_round_trip",
                                  "empty in a new process: the visit records again from there"),
     # home_take_admission: a new process has no refusal; the take itself refuses again once and

@@ -23,7 +23,8 @@ pack keeps its reserve (``batch_grows``; a pack at its reserve floor takes a bat
 to the next store, 2026-12-01), then the batch is sold store by store (``drain``) before the next
 take.  The tidy ends (``end``) when the Home is at the cap and the batch is
 sold, when nothing more is to shed, or when its store cannot be reached; it does not begin
-again in the same town visit (``STATE``).  A Home seen over the cap on an earlier visit asks
+again in the same town visit (``STATE``) unless the Home stays nearly full with rows to shed
+(``_reopens``, 2026-12-08).  A Home seen over the cap on an earlier visit asks
 for one census per visit (``census_wanted``) so the tidy can begin.
 """
 from __future__ import annotations
@@ -40,8 +41,11 @@ from hengbot.policy_constants import MIN_TERMINAL_FREE_PACK_SLOTS
 # powerup_home's Home (store.cpp store_get_stock_capacity, STORE_INVEN_MAX * 10).
 HOME_CAPACITY = HOME_KEEP_CAP + HOME_DEPOSIT_ROOM
 # The policy attribute: {"ended": the town visit epoch whose tidy ended, "count": the Home's
-# stack count last seen (it outlives a stale census), "census": the visit a census was asked in}.
+# stack count last seen (it outlives a stale census), "census": the visit a census was asked in,
+# "reopened": (the visit, the begins after an end in it, ``_reopens``)}.
 STATE = "_home_cap_tidy"
+# The begins after an end in one town visit of a nearly full Home (``_reopens``).
+REOPEN_LIMIT = 3
 # Owner 2026-11-19 「12件を超えたら先に鑑定」: past this many unidentified Home stacks the tidy
 # identifies what a carried means identifies now before it sells.
 IDENTIFY_FIRST = 12
@@ -242,7 +246,6 @@ def begin(policy: Any, snapshot: Any) -> bool:
     """Begin the cap tidy when the Home stands over its cap; True when it began."""
     count = stock_count(policy, snapshot)
     if (count is None or count <= HOME_KEEP_CAP
-            or _state(policy)["ended"] == policy._town_visit_epoch
             or not snapshot.in_town or snapshot.player.recalling
             or not policy._home_knowledge_current
             or not policy._home_available(snapshot)
@@ -263,7 +266,8 @@ def begin(policy: Any, snapshot: Any) -> bool:
             # life-546 2026-12-05 (the melee finale fixture's visit): the tidy began on the
             # General Store's page right after the equipment catalogue's two Home entries and
             # ended there, so the visit kept its 240 of 240 Home stacks.
-            or policy._store_settled_for_visit(STORE_HOME, snapshot)):
+            or policy._store_settled_for_visit(STORE_HOME, snapshot)
+            or not _reopens(policy, snapshot, count)):
         return False
     policy._home_full_relief = HomeFullRelief(
         remaining=count - HOME_KEEP_CAP, town=policy._effective_town_id(snapshot), cap=True,
@@ -326,35 +330,78 @@ def yield_to_equipment(policy: Any) -> None:
     """Drop a tidy that has taken nothing yet, for the visit's equipment work
     (``equipment_work_open``): its filed take is withdrawn and the visit is not marked ended, so
     the tidy begins again once the equipment work is done."""
+    _drop(policy)
+
+
+def _drop(policy: Any) -> None:
+    """Drop the tidy (``yield_to_equipment``, ``end``): its pending take and its errand go."""
     relief = relief_of(policy)
     if (relief is not None and relief.sale is not None
             and same_memory(policy._home_pending_item, relief.sale[0])):
         policy._home_pending_item = None
         policy._home_pending_quantity = None
     policy._home_full_relief = None
+    _withdraw_take(policy)
+
+
+def _withdraw_take(policy: Any) -> None:
+    """Withdraw the dropped tidy's Home take: a done or failed take is settled (``finish``) and a
+    take filed but not posted is withdrawn (``cancel_unposted``).  Only the tidy's own take:
+    another owner's errand is not this tidy's to end.
+
+    ``finish`` alone settles only a done or failed take: n1-a life-546 2026-12-02 03:01 the
+    yielded tidy's take stayed filed and its step-off home:atomic-withdraw-target-unobserved ran
+    inside the swap; until 2026-12-08 ``end`` left its filed take active, so no tidy could begin
+    again in the visit (``begin`` refuses on an active errand) and the take was left to the
+    visit's other owners (home:leave-for-pending-withdraw,
+    tests/test_n1a_546_home_cap_live2_1208_recorded.py)."""
     request = policy._home_errand.request
     if (policy._home_errand.active and request is not None
             and request.purpose in RELIEF_PURPOSES):
-        # Nothing was taken: the filed take is withdrawn (``finish`` only settles a done take;
-        # n1-a life-546 2026-12-02 03:01 the yielded tidy's take stayed filed and its step-off
-        # home:atomic-withdraw-target-unobserved ran inside the swap).
         policy._home_errand.cancel_unposted()
         policy._home_errand.finish()
 
 
+def _reopens(policy: Any, snapshot: Any, count: int) -> bool:
+    """The tidy may begin: it has not ended this town visit, or it ended while the Home stays
+    nearly full (home_supply_cap ``BEGIN_MARGIN``) with a row it sheds (``shed_count``), at most
+    ``REOPEN_LIMIT`` times a visit.
+
+    A nearly full Home leaves the visit only after the tidy ran (supervisor 2026-12-08: a visit
+    that ends at 230 rows or more without one shed while shed rows exist is the defect; the town
+    end does not halt, owner 2026-11-30, so the tidy runs instead).  n1-a life-546 2026-12-08
+    02:10 (build bot-cf1e6a8e6): the tidy's take of a shield was filed on a Home of 238 rows; the
+    departure's purchases (food, Teleportation, Word of Recall) went first, a Home-first take of
+    a ration replaced the shield's (home-visit:legacy-withdrawal:superseded-before-operation), no
+    tidy key followed, a weight deposit made 239 rows and the visit left for the dungeon.  The
+    records hold no board, so the end itself is not seen (its reason is overwritten by the same
+    decision's next producer); an ended tidy never began again in the visit on any later board.
+    A tidy that ends again on an unchanged board takes nothing, so the limit bounds the begins."""
+    state = _state(policy)
+    epoch = policy._town_visit_epoch
+    if state["ended"] != epoch:
+        return True
+    if not _may_reopen(policy, count) or shed_count(policy, snapshot) <= 0:
+        return False
+    reopened = state.get("reopened") or (None, 0)
+    state["reopened"] = (epoch, (reopened[1] if reopened[0] == epoch else 0) + 1)
+    state["ended"] = None
+    return True
+
+
+def _may_reopen(policy: Any, count: int | None) -> bool:
+    """An ended tidy of this visit may begin again on a Home of ``count`` stacks (``_reopens``):
+    the Home stays nearly full and the visit's begins after an end are under the limit."""
+    if count is None or count < HOME_CAPACITY - home_supply_cap.BEGIN_MARGIN:
+        return False
+    reopened = _state(policy).get("reopened") or (None, 0)
+    return reopened[0] != policy._town_visit_epoch or reopened[1] < REOPEN_LIMIT
+
+
 def end(policy: Any) -> None:
-    """End the cap tidy for this town visit."""
-    relief = relief_of(policy)
-    if (relief is not None and relief.sale is not None
-            and same_memory(policy._home_pending_item, relief.sale[0])):
-        policy._home_pending_item = None
-        policy._home_pending_quantity = None
-    policy._home_full_relief = None
-    request = policy._home_errand.request
-    if (policy._home_errand.active and request is not None
-            and request.purpose in RELIEF_PURPOSES):
-        # Only the tidy's own take: another owner's errand is not this tidy's to end.
-        policy._home_errand.finish()
+    """End the cap tidy for this town visit (``_reopens``: a nearly full Home's tidy with rows to
+    shed begins again)."""
+    _drop(policy)
     _state(policy)["ended"] = policy._town_visit_epoch
 
 
@@ -375,7 +422,8 @@ def census_wanted(policy: Any, snapshot: Any) -> bool:
                 and not policy._home_knowledge_current
                 and not getattr(policy, "_home_knowledge_scan_inflight", False)
                 and (state["count"] or 0) > HOME_KEEP_CAP
-                and state["ended"] != epoch and state["census"] != epoch
+                and (state["ended"] != epoch or _may_reopen(policy, state["count"]))
+                and state["census"] != epoch
                 and policy._home_available(snapshot)
                 and not policy._town_store_blocked_under_applicable_bound(STORE_HOME)
                 # Only when the tidy could begin on it: the census never goes before a
