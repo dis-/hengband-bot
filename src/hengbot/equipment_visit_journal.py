@@ -83,6 +83,11 @@ STOP_ROUND_TRIPS = 2
 # The visit closure's reason (policy ``_equipment_transaction_visit_closure``) and the row kind.
 SETTLED_CLOSURE = "slot-flipflop"
 FLIPFLOP_SETTLED_EVENT = "equipment-slot-flipflop-settled"
+# A transaction session that ran to its end (``note_completed``), and the closure of a plan that
+# repeats one on the same inputs (``refuses_repeat``; n1-c life-232 2026-12-06).
+COMPLETED_EVENT = "equipment-transaction-completed"
+REPEAT_EVENT = "equipment-transaction-repeat"
+REPEAT_CLOSURE = "repeated-plan"
 _AMMUNITION = frozenset({TVAL_SHOT, TVAL_ARROW, TVAL_BOLT})
 # policy_equipment's search signature: its leading positional fields, then tagged pairs.
 SIGNATURE_FIELDS = ("owned-catalog", "identification-exempt", "home-scan-complete", "worn",
@@ -103,7 +108,8 @@ def _matches(left: tuple | None, right: tuple | None) -> bool:
 
 def _new(epoch) -> dict:
     return {"epoch": epoch, "worn": None, "trail": {}, "taken_off": [], "rows": [],
-            "prepared": None, "settle": None, "searches": 0, "posts": 0, "round_trips": {}}
+            "prepared": None, "settle": None, "searches": 0, "posts": 0, "round_trips": {},
+            "completed": []}
 
 
 def journal(policy: Any) -> dict:
@@ -366,6 +372,95 @@ def settle(policy: Any, snapshot: Any) -> bool:
     print(f"<{name}> the slot {slot} made its second round trip in one town visit; the "
           "visit's equipment transaction is closed and the worn kit kept (equipment-visit.jsonl "
           f"{FLIPFLOP_SETTLED_EVENT})", file=sys.stderr)
+    return True
+
+
+def _worn_key(items: Any) -> list:
+    """The worn set by the identity a move keeps, slot by slot (the catalogue's filter: worn
+    equipment without ammunition)."""
+    from hengbot.equipment_optimizer import equipment_move_identity
+    return sorted([slot, equipment_move_identity(item)] for slot, item in items
+                  if slot and getattr(item, "is_equipment", True)
+                  and getattr(item, "tval", None) not in _AMMUNITION)
+
+
+def _plan_key(session: Any) -> list:
+    """A plan by its moves: kind, the identity a move keeps, slot (no catalogue ids: a Home
+    copy keeps one id whichever copy is on the shelf)."""
+    return [[action.kind, action.move_identity or action.item_identity, action.target_slot]
+            for action in getattr(getattr(session, "plan", None), "actions", ())]
+
+
+def _decision_inputs(policy: Any, worn: list) -> Any:
+    """What a plan of this visit is decided on: the worn set and the visit's fixed target
+    (equipment_target: the census it was decided on, its context, its pieces).  A named event
+    (``redecide_events``) decides a new target; anything else re-reads the same one."""
+    from hengbot import equipment_target
+    held = equipment_target.visit_target(policy, getattr(policy, "_town_visit_epoch", None))
+    target = None if held is None else (
+        held.candidates, held.context,
+        sorted(getattr(getattr(getattr(held.result, "best", None), "loadout", None),
+                       "item_ids", ()) or ()))
+    return jsonable([worn, target])
+
+
+def note_completed(policy: Any, snapshot: Any, session: Any) -> None:
+    """A transaction session ran to its end: remember its plan and the inputs it left
+    (``refuses_repeat``)."""
+    if getattr(policy, "_town_visit_epoch", None) is None or session is None:
+        return
+    plan = _plan_key(session)
+    if not plan:
+        return
+    worn = _worn_key((getattr(item, "slot", None), item)
+                     for item in getattr(snapshot, "equipment", ()))
+    state = journal(policy)
+    state.setdefault("completed", []).append(
+        {"plan": jsonable(plan), "inputs": _decision_inputs(policy, worn)})
+    del state["completed"][:-VISIT_ROWS]
+    _journal_row(policy, snapshot, COMPLETED_EVENT, plan=plan,
+                 target_loadout_id=getattr(session, "target_loadout_id", None))
+
+
+def refuses_repeat(policy: Any, session: Any) -> bool:
+    """Whether ``session`` repeats a plan this visit already ran to its end, on the same inputs
+    (the worn set it left and the same visit target); then the visit's transaction is closed.
+
+    Such a plan changes no slot: it takes off what its own first run put on and wears it again
+    (a plan from the worn set it left can only take off and wear the same identities), so a
+    second run is the first one's board again, forever.  n1-c life-232 2026-12-06 14:33 (Zombie
+    Magic-Eater Lv39, the Outpost Home): the visit's target, mapped on the board by catalogue id
+    (equipment_target ``mapped_visit_target``), withdrew the Home's copy of the worn
+    耐混乱の指輪, took the worn one off, wore the copy and shelved the other, four times, until
+    town:blocked:stage-deadline:equipment.  Whatever decider composes it next, the repeat is
+    closed for the visit like the slot's second round trip (``settle``,
+    ``_equipment_transaction_visit_closure``): no plan is made again, the worn kit departs (the
+    optional equipment leaf), and the next visit decides afresh.  No count: the first repeat
+    already proves it (the inputs are the same)."""
+    epoch = getattr(policy, "_town_visit_epoch", None)
+    state = getattr(policy, STATE, None)
+    if (epoch is None or not isinstance(state, dict) or state.get("epoch") != epoch
+            or not state.get("completed")):
+        return False
+    plan = jsonable(_plan_key(session))
+    if not plan:
+        return False
+    worn = _worn_key((owned.equipped_slot, owned.item)
+                     for owned in policy._equipment_catalog.items if owned.origin == "equipped")
+    inputs = _decision_inputs(policy, worn)
+    if not any(done.get("plan") == plan and done.get("inputs") == inputs
+               for done in state["completed"]):
+        return False
+    policy._equipment_transaction_visit_closure = {
+        "epoch": epoch, "reason": REPEAT_CLOSURE,
+        "target_loadout_id": getattr(session, "target_loadout_id", None),
+        "decision": getattr(policy, "_decision_sequence", None),
+    }
+    _journal_row(policy, None, REPEAT_EVENT, plan=plan,
+                 target_loadout_id=getattr(session, "target_loadout_id", None))
+    print(f"<{REPEAT_EVENT}> the equipment transaction {plan} already ran to its end in this "
+          "town visit on the same worn set and target; the visit's equipment transaction is "
+          f"closed and the worn kit kept (equipment-visit.jsonl {REPEAT_EVENT})", file=sys.stderr)
     return True
 
 
