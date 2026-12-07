@@ -2644,7 +2644,15 @@ class TownMixin:
         return PACK_CAPACITY - len(snapshot.inventory) < MIN_FREE_PACK_SLOTS
 
     def _town_space_deposit_actionable(self, snapshot: Snapshot) -> bool:
-        """Whether an identified surplus can restore the town-work pack reserve."""
+        """Whether an identified surplus can restore the town-work pack reserve.
+
+        Only into a Home with room: the relief that carries the deposit (town_pack_headroom
+        ``key``) walks no deposit to a full Home, and ``acquisition_waits`` holds every unstarted
+        purchase on this answer.  n1-a life-546 2026-12-07 12:35 (Home 240/240, pack 23/23):
+        the deposit read as actionable, no owner made it, every purchase was held (Word of Recall
+        3 of 11 on two stocked shelves, 6.4M gold), and the recall restock wait passed time 13
+        times until town:blocked:stage-deadline:buy.
+        """
         return (
             snapshot.in_town
             and not snapshot.player.recalling
@@ -2656,6 +2664,7 @@ class TownMixin:
             and (self._town_pack_space_shortage(snapshot)
                  or town_pack_headroom.organizing(self, snapshot))
             and self._home_available(snapshot)
+            and not self._home_is_full(snapshot)
             and self._find_home_deposit(snapshot) is not None
         )
 
