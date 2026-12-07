@@ -904,6 +904,11 @@ _stationary(EXEMPT, "RECHARGE_REST_LIMIT per phase (owner 2026-11-06)",
 # rests continue its episode.
 _stationary(EXEMPT, "stationary_bounds.SUMMONED_RECHARGE_REST_MAX_DECISIONS (owner 2026-11-25)",
             "quest-strategy:summoned-rest-recharge")
+# The final target's recharge rest (quest_absorbed_attack.final_target_recharge_key, owner 2026-11-25
+# 「休憩して魔法道具の使用回数を戻せる場合はその限りではない」, n1-b life-434): each 'R100' advances the game;
+# at most RECHARGE_REST_LIMIT a floor.
+_stationary(EXEMPT, "quest_absorbed_attack.RECHARGE_REST_LIMIT per floor (owner 2026-11-25)",
+            "quest-strategy:final-target-recharge")
 _stationary(EXEMPT, "the once-quest floor's rest (policy_constants.ONCE_QUEST_TICK_REST_REASON)",
             "once-quest:recover")
 # Exact policy-registered escape WAIT terminals (policy.ESCAPE_BUDGETED_WAIT_LIMITS).  Each owns

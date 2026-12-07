@@ -28408,5 +28408,82 @@
     ],
     "context": "Possible town/store context: retained conservatively; no module exclusion.",
     "evidence": "Data/selector result; no independent command or effect credit. pure helper: the finale preparation phase's key of the visit target context (order, lifted, feasibility, phase target), read by _visit_context and the search signature (n1-a life-546 2026-12-06)."
+  },
+  "me_ranged_first.py:plan_counts": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: plan_counts returns bool (the active fixed quest's approved absorbed_attack row names the race of the monster beside the player) read by attack_key to pass quest_floor to the adjacent and first-key option builders (n1-b life-434 2026-12-07)",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "quest_absorbed_attack.py:final_target_recharge_key": {
+    "classification": "dungeon-only",
+    "rows": [
+      "quest-service"
+    ],
+    "context": "Excluded by active quest floor predicate; see evidence.",
+    "evidence": "Q34 final-target absorbed-attack recharge rest (R100) / step back to the last throwing stand, called only from the approved quest strategy final-target phase in policy_quest (n1-b life-434 2026-12-07); bounded by RECHARGE_REST_LIMIT per floor.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "line_of_fire.py:_stops": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: bool, whether a grid stops a projection path in the counting reading (unknown grid or a projection-blocking grid); no command (made reachable by the Q34 final-target recharge, n1-b life-434 2026-12-07)",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "line_of_fire.py:counting_reaches": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: bool, the counting reading of a projectable path from a source grid to the player over the known board; no command (made reachable by the Q34 final-target recharge, n1-b life-434 2026-12-07)",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "line_of_fire.py:counting": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: bool, the counting reading that a monster has a line of fire to the player (counting_reaches from its grid); no command (made reachable by the Q34 final-target recharge, n1-b life-434 2026-12-07)",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "line_of_fire.py:_note": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: records on the policy the bool whether an escape's causes have a line of fire (the count's own reading without the observer consult); no command (made reachable by the Q34 final-target recharge, n1-b life-434 2026-12-07)",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "line_of_fire.py:counts": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: bool, whether a relocating escape reason has its line of fire for the escape count (read through escape_count joins); no command (made reachable by the Q34 final-target recharge, n1-b life-434 2026-12-07)",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
   }
 }

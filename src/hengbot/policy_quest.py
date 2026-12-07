@@ -13,7 +13,7 @@ from hengbot.dungeon_knowledge import exploration_destination_allowed
 from hengbot.item_reservation import reserved_item_command, decision_memo
 from hengbot.magic_eater import absorb_key, planned_throw_key
 from hengbot import quest_opening_light
-from hengbot import breeder_area_attack, breeder_quest, locked_doors, me_q1_torch, me_ranged_first, once_quest_recall, quest25_battle, quest_early_sweep, quest_find_exit, quest_firing_cells, quest_force_rows, quest_light_areas, quest_one_turn_kill, quest_opening_away, quest_value, quest_ranged_force, quest_room_sweep, quest_summon_answer, quest_summoner_light, quest_sweep_target, quest_target_search, random_quest_reserve, speed_dose, threat_tiers, town_travel, tunnel_feasibility
+from hengbot import breeder_area_attack, breeder_quest, locked_doors, me_q1_torch, me_ranged_first, once_quest_recall, quest25_battle, quest_absorbed_attack, quest_early_sweep, quest_find_exit, quest_firing_cells, quest_force_rows, quest_light_areas, quest_one_turn_kill, quest_opening_away, quest_value, quest_ranged_force, quest_room_sweep, quest_summon_answer, quest_summoner_light, quest_sweep_target, quest_target_search, random_quest_reserve, speed_dose, threat_tiers, town_travel, tunnel_feasibility
 from hengbot.me_absorbed_substitutes import CAST_SUFFIX as ABSORBED_CAST_SUFFIX, carry_cast_key
 from hengbot.me_capability import Carry, replaced_by_absorbed, replacing_charges
 from hengbot.magic_eater_devices import PLAYER_CLASS_MAGIC_EATER
@@ -3960,6 +3960,13 @@ class QuestMixin(OpeningRouteMixin):
         group = breeder_area_attack.key(self, snapshot, hostiles)
         if group is not None:
             return group
+
+        # The plan's absorbed attack row is met at the fight too: short of its uses before the
+        # final target, the Magic-Eater rests them back (quest_absorbed_attack, n1-b life-434).
+        if final_target_phase:
+            recharge = quest_absorbed_attack.final_target_recharge_key(self, snapshot, profile, adjacent)
+            if recharge is not None:
+                return recharge
 
         immediate_targets = self._immediate_quest_targets(profile, hostiles)
         combat_hostiles = immediate_targets or hostiles
