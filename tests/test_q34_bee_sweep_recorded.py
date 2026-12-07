@@ -75,9 +75,15 @@ class Q34BeeSweepRecordedTest(_executor_support.ProductionHarness):
         following["turn"] = raw["turn"] + 10
         self.assertEqual(self.post(policy, raw, following), "6")
         self.assertEqual(policy.last_reason, "quest-strategy:placement-sweep")
-        self.assertEqual(self.post(policy, following,
-                                   dict(following, turn=following["turn"] + 10)), "6")
-        self.assertEqual(policy.last_reason, "quest-strategy:melee")
+        # Beside the bee the Magic-Eater weighs its absorbed missile with the blows (QUEST_34's
+        # absorbed_attack row names the bee; n1-b life-434 2026-12-07) and shoots: decided here,
+        # not posted (the hook game draws no Magic-Eater menu).
+        policy.consume_skill_knowledge({
+            "player": {"level": following["player"]["level"]},
+            "knowledge": {"skills": [{"id": 1, "exp": 0}, {"id": 3, "exp": 0}]},
+        })
+        key = policy.choose_key(parse_snapshot(following, policy._monrace_knowledge))
+        self.assertEqual((str(key), policy.last_reason), ("mBp6", "quest-strategy:ranged-fire:magic-eater"))
 
     def test_failed_door_is_abandoned_after_existing_open_bound(self):
         raw = copy.deepcopy(self.data["board"])

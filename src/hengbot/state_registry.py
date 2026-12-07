@@ -2029,6 +2029,9 @@ REGISTRY = (
       "q34_recharge: q34 recharge attempted (no comment at its definition)"),
     S("_q34_recharge_pending", "q34_recharge", LIFE,
       "q34_recharge: q34 recharge pending (no comment at its definition)"),
+    # quest_absorbed_attack (n1-b life-434, 2026-12-07)
+    S("_final_target_recharge_rests", "quest_absorbed_attack", LIFE,
+      "the counted rests before a plan's final target, per floor (final_target_recharge_key)"),
     # quest_attempt_ledger
     S("_quest_outcome_statuses", "quest_attempt_ledger", LIFE,
       "the fixed quests' statuses and the quest floor last seen, to write a row on each change"),
@@ -2539,6 +2542,9 @@ RESTART = {
                                "lost: one more rest may be broken before the next is refused"),
     "_damage_rest_sent": Restart(MAY_BE_LOST, "ongoing_damage",
                                  "lost: the rest sent before the restart is not counted as broken"),
+    # quest_absorbed_attack (2026-12-07): a new process may rest up to RECHARGE_REST_LIMIT more.
+    "_final_target_recharge_rests": Restart(MAY_BE_LOST, "quest_absorbed_attack",
+                                            "lost: a new process may rest the floor's bound again"),
     "_meal": Restart(MAY_BE_LOST, "meal",
                      "a restart mid-meal ends it; the next hungry board starts the next one"),
     "_destruction_loot_memory": Restart(MAY_BE_LOST, "destruction_loot",

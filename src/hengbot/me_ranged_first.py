@@ -216,7 +216,7 @@ def _launcher_ammo(policy, snapshot):
     return chosen[1] if chosen is not None and chosen[0] == "fire" else None
 
 
-def _first_key(policy, snapshot, target, direction) -> str | None:
+def _first_key(policy, snapshot, target, direction, *, quest_floor=False) -> str | None:
     """A target that is not adjacent: the fixed order, unless the launcher is stronger.
 
     Owner 2026-11-12 「射撃と取り込んだ魔法道具は常に威力比較して期待値の高い方を使用
@@ -224,7 +224,7 @@ def _first_key(policy, snapshot, target, direction) -> str | None:
     launcher (attack_expectation.launcher_shot); the launcher is used when its expected
     damage per action is strictly larger (a tie keeps the fixed order), through the
     ranged rung (``_ranged_attack_key``, which weighs the same answers the other way)."""
-    options = _fixed_options(policy, snapshot, target, direction)
+    options = _fixed_options(policy, snapshot, target, direction, quest_floor=quest_floor)
     ammo = _launcher_ammo(policy, snapshot) if options else None
     launcher = 0.0 if ammo is None else _timed(
         policy, snapshot, attack_expectation.launcher_shot(policy, snapshot, target, ammo))
@@ -399,8 +399,11 @@ def _device_over(policy, snapshot, target, ammo, *, quest_floor=False, thrown=No
     return None
 
 
-def _adjacent_options(policy, snapshot, target, direction) -> list:
+def _adjacent_options(policy, snapshot, target, direction, *, quest_floor=False) -> list:
     """(expected damage per action, key sender) of each ranged answer, in the fixed order.
+
+    ``quest_floor``: on a quest floor too (``applies``), for a target the quest's plan counts the
+    absorbed attack against (quest_absorbed_attack ``counts``).
 
     While melee answers nothing beside ``target`` (attack_expectation.melee_answers_none_of),
     the Magic-Eater's launcher comes last (owner 2026-11-01 21h 「近接できない時だけ使う」:
@@ -412,7 +415,7 @@ def _adjacent_options(policy, snapshot, target, direction) -> list:
         best = me_device_attacks.strongest(policy, snapshot, target, direction)
         if best is not None:
             options.append((best[0], lambda: me_device_attacks.device_key(policy, best[1], direction, snapshot)))
-    if applies(snapshot):
+    if applies(snapshot, quest_floor=quest_floor):
         if _missile_ready(policy, snapshot):
             options.append(_missile_option(policy, snapshot, target, direction,
                                            lambda: _fire_missile(policy, direction)))
@@ -435,11 +438,12 @@ def _adjacent_options(policy, snapshot, target, direction) -> list:
     return attack_expectation.effective(options)
 
 
-def _strongest_adjacent_key(policy, snapshot, target, direction) -> str | None:
+def _strongest_adjacent_key(policy, snapshot, target, direction, *, quest_floor=False) -> str | None:
     """The answer with the larger expected damage per action; None is melee."""
     melee = _timed(policy, snapshot, attack_expectation.melee(policy, snapshot, target))
     # sorted() is stable: a tie keeps the fixed order.
-    for score, send in sorted(_adjacent_options(policy, snapshot, target, direction),
+    for score, send in sorted(_adjacent_options(policy, snapshot, target, direction,
+                                                quest_floor=quest_floor),
                               key=lambda option: -option[0]):
         if _timed(policy, snapshot, score) < melee:
             return None
@@ -461,17 +465,40 @@ def best_expected(policy, snapshot, target) -> float:
                + [attack_expectation.melee(policy, snapshot, target)])
 
 
+def plan_counts(policy, snapshot, target) -> bool:
+    """The approved plan of the fixed quest on this floor counts the absorbed attack against
+    ``target``'s race (quest_absorbed_attack ``counts``: QUEST_34's killer bee), so every rung that
+    answers it here weighs the absorbed Magic Missile and the rest of the fixed order on the quest
+    floor too (``applies``' ``quest_floor``): the quest's melee rung and the combat rungs below the
+    plan alike.  n1-b life-434 (Q34, 2026-12-07): beside the killer bee the Magic-Eater's missile
+    was never weighed, by the plan's melee rung nor, under its HP line, by the combat rung, and
+    the blows (1.76 expected damage an action at the bee's AC 34, 0.10 once STR was drained to
+    3) fought it to the death."""
+    from hengbot import quest_absorbed_attack
+    if snapshot.floor_key[2] == 0:
+        return False
+    try:
+        quest_id = policy._active_fixed_quest_id(snapshot)
+        profile = policy.approved_quest_strategy(quest_id) if quest_id is not None else None
+        force = policy._strategy_force_for_snapshot(snapshot, profile) if profile is not None else None
+    except AttributeError:   # a policy stand-in without the quest readers: no plan
+        return False
+    return force is not None and quest_absorbed_attack.counts(force, target.race_id)
+
+
 def attack_key(policy, snapshot, target) -> str | None:
     """The ranged answer to ``target`` (adjacent or ray-aligned), else None.
 
     Every class: when ``target`` or a hostile beside the player breeds, an
     area attack that out-damages every one-target answer over the group comes
-    first (breeder_area_attack, owner 2026-11-01)."""
+    first (breeder_area_attack, owner 2026-11-01).  On a quest floor whose plan counts the
+    absorbed attack against ``target`` the fixed order is weighed there too (``plan_counts``)."""
+    quest_floor = plan_counts(policy, snapshot, target)
     beside = [monster for monster in snapshot.visible_monsters if monster.distance <= 1]
     if (group := breeder_area_attack.key(policy, snapshot, [target, *beside])) is not None:
         return group
     origin, cell = snapshot.player.position, target.position
     direction = _aim(snapshot, target)
     if origin.distance_to(cell) <= 1:
-        return _strongest_adjacent_key(policy, snapshot, target, direction)
-    return _first_key(policy, snapshot, target, direction)
+        return _strongest_adjacent_key(policy, snapshot, target, direction, quest_floor=quest_floor)
+    return _first_key(policy, snapshot, target, direction, quest_floor=quest_floor)

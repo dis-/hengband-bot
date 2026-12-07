@@ -92,6 +92,7 @@ NOT_CARRIED = {
     "_quest_strategy_recovery_pickup_posted": "the process's own posted key",
     "_quest_strategy_throw_exp": "the experience expected after the process's own posted throw",
     "_q2_tower_recharge": "a town trip, not a floor's plan",
+    "_final_target_recharge_rests": "the Magic-Eater's counted rests, bounded per process (state_registry)",
     "_q34_recharge_attempted": "the Magic-Eater's recharge, not a floor's plan",
     "_q34_recharge_pending": "the Magic-Eater's recharge, not a floor's plan",
     "_q34_opening_released": "the town's Q34-first opening, not a floor's plan (rebuilt: the "
