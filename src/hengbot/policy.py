@@ -5826,6 +5826,9 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                     equipment_target.invalidate_loadout_search(self)
                 else:
                     self._complete_equipment_transaction_claim()
+                    # The plan ran to its end (equipment_visit_journal ``refuses_repeat``).
+                    equipment_visit_journal.note_completed(
+                        self, snapshot, self._equipment_transaction_session)
                     self._equipment_transaction_session = None
                     self._equipment_transaction_restoring = False
                     self._equipment_transaction_restore_terminal = None
@@ -10091,8 +10094,14 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
     def _set_equipment_transaction_session(
         self, session: EquipmentTransactionSession | None
     ) -> None:
-        """Install a plan; the plan may request but never re-arm a Home visit."""
+        """Install a plan; the plan may request but never re-arm a Home visit.
+
+        A plan this visit already ran to its end on the same inputs is not installed: the visit's
+        transaction closes (equipment_visit_journal ``refuses_repeat``, n1-c life-232)."""
         previous = self._equipment_transaction_session
+        if (session is not None and session is not previous
+                and equipment_visit_journal.refuses_repeat(self, session)):
+            session = None
         if session is not previous:
             self._equipment_transaction_posted_catalog_update = None
             self._equipment_transaction_home_pages = None
