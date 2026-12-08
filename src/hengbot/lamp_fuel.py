@@ -48,7 +48,7 @@ import re
 
 from hengbot.equipment_optimizer import q34_item_tagged
 from hengbot.item_identity import without_trailing_block_loose
-from hengbot.policy_constants import LANTERN_FULL_FUEL, LANTERN_REFILL_FUEL
+from hengbot.policy_constants import LANTERN_FULL_FUEL, LANTERN_REFILL_FUEL, TORCH_REFILL_FUEL
 from hengbot.town_arbiter import HENGBAND_TURNS_PER_TICK
 
 LAMP_FULL_MESSAGES = frozenset({"ランプの油は一杯だ。", "Your lamp is full."})
@@ -59,6 +59,37 @@ EAT_LITE_MAX_FUEL = 500  # monster-eating.cpp process_eat_lite: 250 + randint1(2
 _MEMORY = "_lamp_full_memory"
 _SEEN_OUT = "_lamp_seen_out_identity"
 _REPEAT_SUFFIX = re.compile(r" <x([1-9]\d*)>$")
+
+
+def spent_without_refill(item, carried, *, worn: bool) -> bool:
+    """Whether a known torch or lantern is at or under its refill line with no refill in ``carried``
+    (the pack; ``worn``: ``item`` is the worn light, else one of ``carried``).
+
+    The one fuel question of the light choice (policy ``_light_to_wield`` asks it of the worn
+    light and of the candidate alike; the town search leaves such a carried light out,
+    policy_equipment ``_operational_equipment_catalog``).  A lantern's refill is a flask of oil
+    (LANTERN_REFILL_FUEL), a torch's another fuelled torch (TORCH_REFILL_FUEL; the rest of its own
+    stack counts): the same lines and refills as policy_supply ``_light_refill_item``.  A light
+    whose fuel is not shown (unidentified) or that burns no fuel is never spent here.
+
+    n1-b life-441 (2026-12-08 20:41, Lv9 Magic-Eater): only the worn light was asked.  The ego
+    不朽の眼の松明 (89 turns, no spare torch) was the visit target's light over the 真鍮のランタン
+    (5112 turns, five flasks): worn lantern, the target put the torch on; worn torch, the low-fuel
+    rule put the lantern back -- 19 swaps, town:blocked:stage-deadline:equipment three times.
+    """
+    if not getattr(item, "known", False) or not item.is_light:
+        return False
+    if item.is_lantern:
+        line = LANTERN_REFILL_FUEL
+        refills = any(other.is_oil and other.fuel > 0 for other in carried)
+    elif item.is_torch:
+        line = TORCH_REFILL_FUEL
+        # A carried torch is counted among its own fuelled torches: one of them is not a refill.
+        fuelled = sum(other.count for other in carried if other.is_torch and other.fuel > 0)
+        refills = fuelled > (0 if worn else 1)
+    else:
+        return False
+    return item.fuel <= line and not refills
 
 
 def _worn_lantern(snapshot):

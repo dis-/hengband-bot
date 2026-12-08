@@ -9238,20 +9238,6 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             if self._unknown_light_last_resort(snapshot):
                 return self._find_light(snapshot)
             return None
-        # A low-fuel lantern that has no carried oil must not displace a
-        # working torch. When the lantern is worn, the low_without_refill
-        # branch below still lets a fueled torch replace it; excluding the
-        # same lantern as a replacement candidate keeps both directions of
-        # that decision stable.
-        if (
-            candidate.is_lantern
-            and candidate.known
-            and candidate.fuel <= LANTERN_REFILL_FUEL
-            and self._first_item(
-                snapshot, lambda item: item.is_oil and item.fuel > 0
-            ) is None
-        ):
-            return None
         # A nearly exhausted known lantern can strand the character in town:
         # native travel consumes the last fuel before reaching the General
         # Store, while the ordinary rank comparison refuses to replace the
@@ -9261,18 +9247,21 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         # An unidentified lantern hides its fuel; the player sees it out when
         # it no longer lights them (lamp_fuel, n1-c life-085: drained by a
         # light-eating jelly, the carried fueled lantern stayed unworn).
-        low_without_refill = (
-            (
-                equipped.known
-                and (
-                    (equipped.is_lantern and equipped.fuel <= LANTERN_REFILL_FUEL)
-                    or (equipped.sval == SV_LITE_TORCH and equipped.fuel <= TORCH_REFILL_FUEL)
-                )
-                or not equipped.known and equipped.is_lantern
-                and lamp_fuel.unidentified_lantern_out(snapshot) is True
-            )
+        low_without_refill = lamp_fuel.spent_without_refill(
+            equipped, snapshot.inventory, worn=True) or (
+            not equipped.known and equipped.is_lantern
+            and lamp_fuel.unidentified_lantern_out(snapshot) is True
             and self._light_refill_item(snapshot) is None
         )
+        # The fuel question is asked of both lights alike (lamp_fuel ``spent_without_refill``),
+        # ahead of the visit target and the rank: a spent light displaces only a worn light that
+        # is spent too and holds less fuel.  Asked of the worn light alone, the two boards of one
+        # pair answered differently (n1-b life-441 2026-12-08: worn lantern, the target wore the
+        # spent ego torch; worn torch, this rule wore the lantern back; 19 swaps).
+        if lamp_fuel.spent_without_refill(candidate, snapshot.inventory, worn=False) and (
+            not low_without_refill or candidate.fuel <= equipped.fuel
+        ):
+            return None
         if not low_without_refill:
             # The light is the visit target's (n1-a life-534, equipment_target
             # ``compared_target_piece``): when the target compared this candidate and the

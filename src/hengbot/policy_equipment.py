@@ -1032,7 +1032,7 @@ class EquipmentMixin:
         # An unidentified lantern the board showed out is as empty as a known
         # one at 0 turns: without carried oil it is no light to choose (n1-b
         # life-330, the optimizer took the torch off for it 26 times).
-        return tuple(
+        operational = tuple(
             item
             for item in self._equipment_catalog.items
             if operational_equipment_candidate(item, oil_carried=oil_carried)
@@ -1042,6 +1042,26 @@ class EquipmentMixin:
                 and lamp_fuel.unidentified_lantern_seen_out(self, item.item)
             )
         )
+        # A carried torch or lantern spent with no refill (lamp_fuel ``spent_without_refill``,
+        # the light ranker's fuel question) is no light to choose while a carried light that is
+        # not spent can take the slot: the search would wear it for its abilities and the ranker
+        # take it off for its fuel (n1-b life-441 2026-12-08, the ego 不朽の眼の松明 at 89 turns
+        # over the 真鍮のランタン at 5112).  With no such light it stays: the slot is not emptied.
+        spent = {
+            item.id for item in operational
+            if item.origin in {"pack", "equipped"}
+            and isinstance(item.item, InventoryItem) and item.item.is_light
+            and lamp_fuel.spent_without_refill(
+                item.item, snapshot.inventory, worn=item.origin == "equipped")
+        }
+        if spent and any(
+            item.origin in {"pack", "equipped"} and item.id not in spent
+            and isinstance(item.item, InventoryItem) and item.item.is_light
+            and self._is_usable_light(item.item)
+            for item in operational
+        ):
+            operational = tuple(item for item in operational if item.id not in spent)
+        return operational
 
     def _usable_unidentified_candidate(self, owned: OwnedEquipment) -> bool:
         """An unidentified piece this town cannot identify now (allowed unidentified)."""
