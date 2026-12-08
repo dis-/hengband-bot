@@ -11,7 +11,10 @@ powerful=false, cmd-item/cmd-magiceat.cpp:577):
    (spell-kind/spells-floor.cpp:153-199).
  - ドア/階段感知 (13): detect_doors + detect_stairs (30), discloses secret doors.
  - 邪悪存在感知 (15): detect_monsters_evil (30); the marked monsters go to the
-   existing detected-threat rungs (no new retreat rule).
+   existing detected-threat rungs (no new retreat rule).  It is also cast before the floor's other
+   utility powers (traps, map, light) on a cell no fresh monster detection covers
+   (``undetected-before-utility``, n1-e life-006 2026-12-09: a teleport's landing cast three of
+   them before it looked for monsters).
  - トラップ感知 (12): detect_traps (30, known): CAVE_IN_DETECT within range - 1
    (spells-detection.cpp:73-77).  The area is not on the board, so it is
    remembered here from the use points (trap-detect-rod-only, 2026-10-23).
@@ -247,10 +250,12 @@ POWERS = (
     # 安全なら強力発動で使う。」: the rod serves the Detect Evil row's triggers.
     # Owner 2026-11-02 「対象が邪悪であることに拘らない」: the rod's own trigger
     # searches for any hunted race; the Detect Evil row's only for an EVIL one.
+    # n1-e life-006 (``UNDETECTED_BEFORE_UTILITY``): also before a floor utility cast on a cell no
+    # fresh monster detection covers.
     Power("staff", SV_STAFF_DETECT_EVIL, POWER_NAMES[SV_STAFF_DETECT_EVIL],
           "detect-evil", DETECT_RAD, 10,
           ("new-floor", "before-rest", "hunt-target-unseen", "deep-explore-redetect",
-           "quest-remaining-unseen"),
+           "quest-remaining-unseen", "undetected-before-utility"),
           preferred=(("rod", SV_ROD_DETECTION),)),
     Power("rod", SV_ROD_DETECTION, devices()[(TVAL_ROD, SV_ROD_DETECTION)].names,
           "detect-all", DETECT_RAD, 10, ("hunt-target-unseen", "quest-remaining-unseen",
@@ -919,6 +924,68 @@ def all_monster_detection_due(policy, snapshot, landed=()) -> bool:
     return not any(game_distance(place, here) < DEEP_REDETECT_WALK for place in places)
 
 
+UNDETECTED_BEFORE_UTILITY = "undetected-before-utility"
+# The floor triggers that answer a hostile the board already shows (the light at a detected
+# light-sensitive neighbour): no stand-still utility cast to look around before.
+HOSTILE_ANSWER_TRIGGERS = frozenset({"light-sensitive-adjacent"})
+
+
+def monster_detection_covers(ctx) -> bool:
+    """A landed monster detection of this floor visit (``MONSTER_DETECTIONS``: the Detect Evil row,
+    the rod, a caster's Detect Monsters) still covers the player's cell: cast within its radius
+    (``_cast_radius``) less than HUNT_REDETECT_GAME_TURNS ago (the hunt's 「一定の時間ごとに使い直す」,
+    owner 2026-11-02: what it showed has moved since).  Each cast is weighed by its own age: an old
+    cast near the cell is not freshened by a newer one elsewhere (``redetect_due`` reads the hunt's
+    spacing, where the newest cast decides)."""
+    return any(ctx.distance(use.position) < _cast_radius(ctx, use)
+               and ctx.snapshot.turn - use.turn < HUNT_REDETECT_GAME_TURNS
+               for use in ctx.memory.uses if _used_row(use.used).effect in MONSTER_DETECTIONS)
+
+
+def floor_utility_due(ctx) -> bool:
+    """A utility row of this character's table (not ``against_hostile``, not a monster detection)
+    is due on ``ctx.occasion`` and would be served now: the cast ``power_key`` would make in its
+    place (its hostile rule, its serving power, its trigger)."""
+    if casts_realm_spells(ctx.snapshot.player.class_id):
+        from hengbot import realm_spells  # import cycle
+        rows, serving = realm_spells._rows(), realm_spells._serving
+    else:
+        rows, serving = POWERS, _serving
+    for row in rows:
+        if row.against_hostile or row.effect in MONSTER_DETECTIONS or not _hostiles_allow(ctx, row):
+            continue
+        for name in row.triggers:
+            trigger = TRIGGERS[name]
+            if name in HOSTILE_ANSWER_TRIGGERS or ctx.occasion not in trigger.occasions:
+                continue
+            if serving(ctx, row, name) is not None and trigger.due(ctx, row):
+                return True
+    return False
+
+
+def _undetected_before_utility(ctx, power):
+    """The monster detection before the floor's other utility casts (traps, map, light) on a cell no
+    fresh monster detection covers (``monster_detection_covers``): each of them stands still a turn,
+    and the light wakes the sleepers it reaches (spells-lite.cpp cave_temp_room_lite).
+
+    n1-e life-006 (Mountain 42F, 2026-12-09 00:26, bot-7f18df9a8): after the escape's Teleportation
+    (1556545, HP 236/457) the landing (43,102) cast Detect Traps (``left-detected-trap-area``),
+    Magic Mapping (``stairs-needed-and-unknown``) and Light (``dark-room``) before Detect Evil came
+    for the rest (``before-rest``); the floor's last monster detection was the arrival's 1875 game
+    turns before, 12 cells away.  The next board was HP 15: a flock of 大鷲 and 『グワイヒア』 had
+    grabbed and dropped the player among ドラウグル・スカージ and their kin.  What the detection shows
+    goes to the existing threat rungs (no new rule)."""
+    return (not monster_detection_covers(ctx) and not _detection_given_up_here(ctx)
+            and floor_utility_due(ctx))
+
+
+def _detection_given_up_here(ctx) -> bool:
+    """A monster detection already failed FAILURES_PER_PLACE times at this place for some trigger
+    (owner 2026-10-31 「最大5回まで同じ場所で試す」): this trigger does not start another five."""
+    return any(count >= FAILURES_PER_PLACE for (used, _trigger, place), count in ctx.memory.failed.items()
+               if place == ctx.position and _used_row(used).effect in MONSTER_DETECTIONS)
+
+
 def _deep_monsters_undetected(ctx, power):
     """``all_monster_detection_due`` on this board: the rod row's cast in place of the Detect Evil
     fallback's (deep_detection_rod waits for the rod's recharge when it has no use)."""
@@ -967,6 +1034,7 @@ TRIGGERS = {trigger.name: trigger for trigger in (
     # Owner 2026-11-13 named 周辺感知: its Door/Stairs fallback does not map.
     Trigger("loot-unreachable", frozenset({FLOOR}), _loot_unreachable, takes_fallback=False),
     Trigger("before-rest", frozenset({REST}), _before_rest),
+    Trigger(UNDETECTED_BEFORE_UTILITY, frozenset({FLOOR}), _undetected_before_utility),
     Trigger("before-secret-search", frozenset({SECRET_SEARCH}), _before_secret_search),
     Trigger("left-detected-trap-area", frozenset({FLOOR}), _left_detected_trap_area),
     Trigger("light-radius-zero", frozenset({DARK}), _light_radius_zero),

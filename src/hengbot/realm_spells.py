@@ -795,7 +795,8 @@ def _rows():
         # The Magic-Eater's Detect Evil row's triggers, the all-detection preferred (as the rod).
         # Not "quest-remaining-unseen": its trigger serves the Magic-Eater's own rows.
         Power("spell", DETECT_MONSTERS, names(DETECT_MONSTERS), "detect-monsters", DETECT_RAD, 10,
-              ("new-floor", "before-rest", "hunt-target-unseen", "deep-explore-redetect"),
+              ("new-floor", "before-rest", "hunt-target-unseen", "deep-explore-redetect",
+               me_powers.UNDETECTED_BEFORE_UTILITY),
               preferred=(("spell", DETECTION_TRUE),)),
         Power("spell", DETECTION_TRUE, names(DETECTION_TRUE), "detect-all", DETECT_RAD, 10,
               ("hunt-target-unseen", "deep-undetected-step")),
