@@ -7568,24 +7568,31 @@ class TownMixin:
         rumor_needed = (
             self._rumor_unlock_pending and not snapshot.angband_recall_unlocked
         ) or self._town_travel_rumor_pending is not None or guardian_rumor.pending(self)
+        if rumor_needed and self._defer_town_errand("rumor", "read-rumor"):
+            return None
+        # Revealing a destination is a town prerequisite, not an expedition: the travel and
+        # guardian rumors are read before the dive loadout is complete.  The Angband-unlock
+        # rumor keeps the departure's supplies first, but it does not wait for them: every
+        # owner above has declined this board, so a wait here had no producer and held the
+        # board until the repetition guard.  The departure below (its gate, its rescues, the
+        # town end) settles the unready leaf, and the rumor is read on the board where the
+        # departure is ready.  n1-e life-006 2026-12-08 22:14 (Mind Flayer Magic-Eater Lv24):
+        # the mining run's hands were still lent (mining_loadout.hands_lent), so the visit's
+        # swap (5 actions) could not start and equipment_departure_ready stayed False; only a
+        # departure question ends the lending (departure_asks_weapon), and the 45 waits
+        # (town:rumor-wait-supplies) never reached one before town:blocked:repetition.
+        if (
+            rumor_needed
+            and self._town_travel_rumor_pending is None
+            and not guardian_rumor.pending(self)
+            and not self._town_departure_ready(snapshot)
+        ):
+            self._offer_execution_no_step(
+                producer="rumor", work_id="rumor:supplies",
+                cause="departure-unready:departure-decides",
+            )
+            rumor_needed = False
         if rumor_needed:
-            if self._defer_town_errand("rumor", "read-rumor"):
-                return None
-            # Revealing a destination is a town prerequisite, not an expedition.
-            # Do not require a complete dive loadout before reading the rumors
-            # needed to make the inn's travel destination selectable.
-            if (
-                self._town_travel_rumor_pending is None
-                and not guardian_rumor.pending(self)
-                and not self._town_departure_ready(snapshot)
-            ):
-                self.last_reason = "town:rumor-wait-supplies"
-                self._offer_execution(
-                    WAIT_KEY, producer="rumor", work_id="rumor:supplies",
-                    next_step="rumor.wait-for-supplies",
-                    expected_effect="departure-supplies-ready",
-                )
-                return WAIT_KEY
             rumor_reserve = max(RUMOR_GOLD_RESERVE, self._outpost_return_fare(snapshot))
             if player.gold < rumor_reserve + RUMOR_COST:
                 if unwieldable_digger.refuses(self):

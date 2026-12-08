@@ -157,7 +157,6 @@
     "policy_town.py:TownMixin._town_special_key: unregistered wait 'town:blocked:no-ac-worn'": 1,
     "policy_town.py:TownMixin._town_special_key: unregistered wait 'town:cycle-break'": 1,
     "policy_town.py:TownMixin._town_special_key: unregistered wait 'town:rumor-needs-funds'": 1,
-    "policy_town.py:TownMixin._town_special_key: unregistered wait 'town:rumor-wait-supplies'": 1,
     "policy_town.py:TownMixin._town_special_key: unregistered wait 'town:unsafe-recall-fallback'": 3,
     "policy_town.py:TownMixin._town_unseen_descent_wait_key: unregistered wait 'town:unseen-attack-quiet-wait'": 1,
     "policy_town.py:TownMixin.force_visit_departure: unregistered wait 'fundraising:no-safe-destination'": 1,
