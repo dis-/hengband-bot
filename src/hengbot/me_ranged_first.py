@@ -143,7 +143,39 @@ def _missile_ready(policy, snapshot) -> bool:
         policy._me_missile_empty_turn = snapshot.turn
     return (getattr(policy, "_me_missile_unlearned_floor", None) != snapshot.floor_key
             and getattr(policy, "_me_missile_empty_turn", None) != snapshot.turn
+            and not missile_regaining(policy, snapshot)
             and not power_command_refused(snapshot))
+
+
+def missile_regaining(policy, snapshot) -> bool:
+    """The last displayed wand list showed the absorbed Magic Missile with no use, and less game
+    time has passed since than one use takes to come back: it is not fired until then.
+
+    regenmagic (hpmp/hp-mp-regenerator.cpp:119-141) adds charge to an absorbed wand every world
+    tick, a use in at most ``rod_recharge.absorbed_refill_ticks(count, 1, ...)`` ticks at the
+    unrested rate (the player walks or fights; a rest only shortens it).  The list is read again
+    when the missile is next asked for (me_menu ``keep_list``).  Without the count, the INT index or
+    a food state that regenerates, the per-turn note above (``_me_missile_empty_turn``) answers as
+    before.  n1-b life-439 and life-440 (Mindflayer Magic-Eater Lv7-8, Yeek cave 1F, 2026-12-08):
+    with the missile empty, every player turn of the mouse fight sent 'mBp<dir>' first, the menu
+    showed it empty without a turn passing, and the same turn's next decision fought (51 and 41
+    such pairs)."""
+    from hengbot import rod_recharge
+    from hengbot.magic_eater_devices import SV_WAND_MAGIC_MISSILE
+    from hengbot.me_capability import observed_row
+    from hengbot.me_power_success import int_index
+    entry = (getattr(policy, "_me_device_lists", None) or {}).get("wand")
+    row = observed_row(policy, "wand", SV_WAND_MAGIC_MISSILE)
+    if entry is None or row is None or row.get("current") != 0:
+        return False
+    if "wand" in me_device_attacks.stale_kinds(policy):
+        return False
+    count, index = row.get("max"), int_index(snapshot.player)
+    regen = rod_recharge.regen_amount(snapshot.player.food_state, resting=False)
+    if not isinstance(count, int) or count <= 0 or index is None or regen is None:
+        return False
+    ticks = rod_recharge.absorbed_refill_ticks(count, 1, index, regen)
+    return ticks is not None and snapshot.turn < entry[0] + rod_recharge.game_turns(ticks)
 
 
 def _fire_missile(policy, direction) -> str:

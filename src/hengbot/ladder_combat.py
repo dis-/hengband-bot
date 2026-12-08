@@ -176,8 +176,23 @@ def key(
                 else "flee:stairs"
             )
             return escape
+        # Threat tiers step 6 (design 3.2): a leave the tiers decide walks only while no awake
+        # hostile is faster and none reaches at range; else the relocation below (n1-c
+        # life-168: 闇の審判『デス』, speed 120 against 110, walked to its death).
+        tiers_leave = threat_tiers.leave_due(policy, snapshot, strategic_hostiles)
+        tiers_walk = not tiers_leave or threat_tiers.walk_leaves(
+            policy, snapshot, strategic_hostiles)
+        # A declared walk-out whose up-stair the player reaches before any hostile comes beside
+        # the route walks on to it rather than away from the hostiles (n1-c life-209, Yeek cave
+        # 1F: the flee step walked away from a stair two steps off into the mouse swarm).  The
+        # open route is read before a blocker is bumped: a bump only answers a closed route (n1-b
+        # life-440, 2026-12-08 turn 24557: with the route to the stair five steps off open, the
+        # bump would strike the mouse beside the player away from the route, and in a swarm some
+        # mouse always stands beside it).
+        toward = walkout_stairs.step(policy, snapshot) if tiers_walk else None
         if (
-            (
+            toward is None
+            and (
                 policy._fruitless_disengage_floor == snapshot.floor_key
                 or policy._returning_to_town
                 or policy._escape_state.owner in {"disengage", "return"}
@@ -198,16 +213,6 @@ def key(
             return stand
         if (ranged := me_ranged_first.outpaced_afraid_key(policy, snapshot, strategic_adjacent)) is not None:
             return ranged  # a faster attacker follows every step away
-        # Threat tiers step 6 (design 3.2): a leave the tiers decide walks only while no awake
-        # hostile is faster and none reaches at range; else the relocation below (n1-c
-        # life-168: 闇の審判『デス』, speed 120 against 110, walked to its death).
-        tiers_leave = threat_tiers.leave_due(policy, snapshot, strategic_hostiles)
-        tiers_walk = not tiers_leave or threat_tiers.walk_leaves(
-            policy, snapshot, strategic_hostiles)
-        # A declared walk-out whose up-stair the player reaches before any hostile comes beside
-        # the route walks on to it rather than away from the hostiles (n1-c life-209, Yeek cave
-        # 1F: the flee step walked away from a stair two steps off into the mouse swarm).
-        toward = walkout_stairs.step(policy, snapshot) if tiers_walk else None
         if toward is not None:
             policy.last_reason = "flee:seek-upstairs"  # walkout_stairs.REASON
             policy._declare_reach(toward[1])
