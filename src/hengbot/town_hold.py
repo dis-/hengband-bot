@@ -1154,7 +1154,6 @@ GOAL_TYPING: tuple[GoalTypingRow, ...] = (
         ("town:rumor", R, ENTRANCE),
         ("town:rumor-batch", T, EFFECT),
         ("town:rumor-needs-funds", T, EFFECT),
-        ("town:rumor-wait-supplies", T, EFFECT),
     ),
     *_rows(
         "quest-request",
