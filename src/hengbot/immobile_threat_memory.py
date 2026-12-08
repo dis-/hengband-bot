@@ -121,6 +121,25 @@ def never_moves(policy, monster: MonsterState) -> bool:
     return knowledge is not None and "NEVER_MOVE" in knowledge.flags
 
 
+# The race's own spells that move it (mspell/assign-monster-spell.cpp:106-109: spell_RF6_BLINK,
+# spell_RF6_TPORT; spell_RF6_SPECIAL teleports some races).
+SELF_MOVING_ABILITIES = frozenset({"BLINK", "TPORT", "SPECIAL"})
+
+
+def stays_put(policy, monster: MonsterState) -> bool:
+    """``never_moves`` and no spell of its own moves it (SELF_MOVING_ABILITIES): it closes no
+    distance by its own actions.  monster-move.cpp:425-430 refuses every step of a NEVER_MOVE race
+    (riding: movement-execution.cpp:186; dodging an earthquake: earthquake.cpp:160 returns no cell),
+    and MOVE_BODY is refused to the mover that is NEVER_MOVE (monster-attack-processor.cpp:138).
+    Not ruled out (as for every monster, none of the readers model it): another monster's MOVE_BODY
+    swaps with it one cell (:138-146 does not ask the pushed race), and a projection's teleport
+    (effect-monster.cpp:549, nexus, gravity or teleport other: a breath is PROJECT_KILL,
+    mspell-checker.cpp:215, as is the player's) moves it anywhere."""
+    knowledge = policy._monrace_knowledge.get(monster.race_id)
+    return (knowledge is not None and "NEVER_MOVE" in knowledge.flags
+            and not SELF_MOVING_ABILITIES & set(knowledge.abilities))
+
+
 def has_ranged_attack(knowledge) -> bool:
     """The race casts or shoots something at the player from a distance."""
     return any(ability not in NON_ATTACK_ABILITIES and ability not in SUMMON_ABILITIES
