@@ -73,6 +73,13 @@ def settle(policy, snapshot) -> None:
         policy._conquest_committed = None
         release(policy)
     elif (not _can_open(policy, snapshot)
-          or not policy._guardian_floor_blocked(
+          or not policy._recall_landing_guardian_blocked(
               snapshot, bounced, snapshot.dungeon_recall_depths.get(bounced, 0))):
+        # The landing is still refused by the one question the switch armed this work on
+        # (policy ``_recall_landing_guardian_blocked``: a guardian the kit cannot pass, or the
+        # T1 guardian's last floor, owner 2026-11-10).  Asking only the kit half released the
+        # work the switch had just armed whenever the kit could beat the guardian but the floor
+        # was refused as a T1 landing: n1-b life-443 2026-12-09 01:08/01:09 (Labyrinth 18F,
+        # 迷宮のミノタウロス) re-armed and released it on every board, 107 waits
+        # town:unsafe-recall-fallback, until town:blocked:stage-deadline:departure.
         release(policy)

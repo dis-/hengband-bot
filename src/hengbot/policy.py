@@ -2262,6 +2262,9 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         # The dungeon that bounced a character whose next destination is a rumor
         # away (guardian_rumor).
         self._guardian_rumor_bounced: int | None = None
+        # (town visit epoch, bounced dungeon, switches made): the guardian switch's
+        # bounded waits (guardian_bounce_fallback.SWITCH_WAITS).
+        self._guardian_switch_waits: tuple[int | None, int, int] | None = None
         # Inn travel only lists towns marked as visited by the game.  Rumors can
         # reveal those towns, so keep the intended destination latched until the
         # exported progress confirms that the service can actually select it.

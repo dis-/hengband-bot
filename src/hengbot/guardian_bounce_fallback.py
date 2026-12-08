@@ -33,12 +33,58 @@ already have:
 guardian again: the switch ends as a lease does (``alternate_lease.end``) and the ordinary
 selection runs; while a selected landing is still a blocked guardian floor the recall read point
 switches again (policy_town ``_guardian_blocked_recall_switch``).
+
+The switch's wait is bounded (``SWITCH_WAITS``, n1-b life-443 2026-12-09).  Each switch the read
+point makes is followed by one wait ('5', ``town:unsafe-recall-fallback``) so the next board sees
+the selection; a selection that holds is never asked again on that visit (the recall is read, or
+the rumor owner above the read point takes the board).  A selection that the next observation
+undoes asks the switch again, and the wait had no producer: n1-b life-443's rumor work was
+re-armed and released on every board (107 waits, town:blocked:stage-deadline:departure).  So the
+waits are counted per town visit and bounced dungeon (``count``); once ``SWITCH_WAITS`` are spent
+the switch takes its last answer, the mining set, directly (``spent_answer``), which no
+observation undoes (it ends by its run count).
 """
 
 from __future__ import annotations
 
-from hengbot import alternate_lease, dive_floor
+from hengbot import alternate_lease, dive_floor, guardian_rumor
 from hengbot.model import DUNGEON_YEEK_CAVE
+
+# The switch has three answers (the valve's pick, the inn rumor, the Yeek cave or the mining set);
+# each may need one board to be observed.  A fourth switch on one visit for one bounced dungeon
+# means a selection did not hold (n1-b life-443 2026-12-09).
+SWITCH_WAITS = 3
+# (town visit epoch, bounced dungeon, switches made); life-long, keyed by the visit's epoch.
+COUNT = "_guardian_switch_waits"
+
+
+def _made(policy, snapshot, bounced_dungeon: int) -> int:
+    record = getattr(policy, COUNT, None)
+    epoch = getattr(policy, "_town_visit_epoch", None)
+    if record is None or record[:2] != (epoch, bounced_dungeon):
+        return 0
+    return record[2]
+
+
+def spent(policy, snapshot, bounced_dungeon: int) -> bool:
+    """This visit's switch waits for ``bounced_dungeon`` are spent (``SWITCH_WAITS``)."""
+    return _made(policy, snapshot, bounced_dungeon) >= SWITCH_WAITS
+
+
+def count(policy, snapshot, bounced_dungeon: int) -> None:
+    """One switch was made (its wait follows) for ``bounced_dungeon`` on this visit."""
+    setattr(policy, COUNT, (getattr(policy, "_town_visit_epoch", None), bounced_dungeon,
+                            _made(policy, snapshot, bounced_dungeon) + 1))
+
+
+def spent_answer(policy, snapshot, bounced_dungeon: int) -> bool:
+    """The switch's last answer once its waits are spent: the mining set (the rumor work, if
+    armed, ends: the set owns the departure).  False: the caller stops visibly as before."""
+    depth = policy._dungeon_entry_depth(snapshot, bounced_dungeon, via_recall=True)
+    if not policy._start_no_safe_destination_fundraising(snapshot, depth, guardian_bounce=True):
+        return False
+    guardian_rumor.release(policy)
+    return True
 
 
 def switch(policy, snapshot, bounced_dungeon: int) -> bool:
