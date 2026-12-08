@@ -16817,18 +16817,17 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         hostiles: list[MonsterState],
         monster: MonsterState,
     ) -> bool:
-        """Use the combat projection, not monster size, to approve a bump."""
-        weapon = next(
-            (
-                item for item in snapshot.equipment
-                if item.slot == "main_hand"
-                and (item.is_melee_weapon or item.is_digging_tool)
-            ),
-            None,
-        )
-        if weapon is None or snapshot.player.main_hand_blows <= 0:
-            return False
-        damage = self._main_hand_dps(snapshot, weapon)
+        """Use the combat projection, not monster size, to approve a bump.
+
+        The blows' damage is melee's one answer against this monster (attack_expectation
+        ``melee``: its race's armour, both hands, fear and touch auras), not the main hand's
+        against the reference armour (AC_REFERENCE 100).  n1-b life-439 (Mindflayer Magic-Eater
+        Lv7, Yeek cave 1F, 2026-12-08, turn 108653): walking out with giant white mice (AC 4,
+        1d3 HP) filling the corridor to the up-stair, the short sword read 0.2 a blow at AC 100
+        (3.6 at the mice's AC 4), so no mouse was a weak blocker and the walk-out turned away
+        into the long way round, where the swarm cornered and killed it."""
+        from hengbot import attack_expectation
+        damage = attack_expectation.melee(self, snapshot, monster)
         if damage <= 0:
             return False
         turns = max(1, ceil(monster.hp / damage))

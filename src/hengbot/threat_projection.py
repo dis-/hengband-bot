@@ -384,7 +384,8 @@ def _missile_ready(policy, snapshot) -> bool:
     observed = snapshot.magic_eater_wand_charges
     return (me_ranged_first.applies(snapshot) and observed not in (-1, 0)
             and getattr(policy, "_me_missile_unlearned_floor", None) != snapshot.floor_key
-            and getattr(policy, "_me_missile_empty_turn", None) != snapshot.turn)
+            and getattr(policy, "_me_missile_empty_turn", None) != snapshot.turn
+            and not me_ranged_first.missile_regaining(policy, snapshot))
 
 
 def _free_devices(policy, snapshot, target) -> float:

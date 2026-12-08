@@ -18,6 +18,20 @@ the route, each hostile that can approach has ``ceil(i * its energy / the player
 then (speed-table.cpp extract_energy; a monster that cannot approach has none), and it must stay
 more than one cell beyond that reach of the route's ``i``-th cell.  Otherwise the flee step
 answers as before.
+
+Breeders that would come beside the route do not refuse it while they cannot kill the player on
+the way (``_breeders_walked_past``): every hostile that wins the race breeds (MULTIPLY, the threat
+tiers' ``worsens_with_time``) and their p95 damage over the route's player turns, each read as
+already beside the player (policy_combat ``threat_prediction`` ``contact``, its
+``operational_total``: the p95 the instant-death rung reads), stays below the HP.  A flee step
+away from the exit only gives the swarm time to grow; the walk ends the exposure at the stair.
+n1-b life-440 (Mindflayer Magic-Eater Lv8, HP 100/104, Yeek cave 1F, 2026-12-08 19:24, turn
+24557): walking out after the breeder choke ended (return:seek-upstairs,
+breeder-choke-attempt-ended), five steps from the up-stair (27,67), nine giant white mice came
+into view; four of them could come beside the route (p95 80 over the five turns), the race refused
+it and the flee step walked '1' away.  A mouse then stood in the only opening to the stair's room
+and the character was cornered beside the swarm for 40 player turns until it died.  n1-b life-439
+died the same way on the same floor two lives before (the walk-out decided at HP 82).
 """
 from __future__ import annotations
 
@@ -36,6 +50,15 @@ def walkout_declared(policy, snapshot) -> bool:
     return (policy._fruitless_disengage_floor == snapshot.floor_key
             or policy._returning_to_town
             or policy._escape_state.owner in {"disengage", "return"})
+
+
+def _breeders_walked_past(policy, snapshot, path, interceptors) -> bool:
+    """Every hostile that wins the race breeds and together they cannot kill the player along
+    ``path`` (p95 over its player turns, each beside the player)."""
+    if not all(monster.can_multiply for monster in interceptors):
+        return False
+    projection = policy.threat_prediction(snapshot, interceptors, turns=len(path), contact=True)
+    return projection["operational_total"] < snapshot.player.hp
 
 
 def _intercepted(policy, snapshot, path, hostiles) -> bool:
@@ -62,6 +85,8 @@ def step(policy, snapshot):
     path = goal_route.committed_path(policy, policy._is_upstairs_target)
     if not path or path[0] != route.first_step or path[-1] != route.target:
         return None
-    if _intercepted(policy, snapshot, path, policy._physical_hostiles(snapshot)):
+    interceptors = [monster for monster in policy._physical_hostiles(snapshot)
+                    if _intercepted(policy, snapshot, path, [monster])]
+    if interceptors and not _breeders_walked_past(policy, snapshot, path, interceptors):
         return None
     return route.first_step, route.target
