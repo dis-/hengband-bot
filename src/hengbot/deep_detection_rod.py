@@ -245,6 +245,7 @@ def observe(policy, snapshot) -> None:
         memory["failed"][position] = memory["failed"].get(position, 0) + 1
     else:
         memory.setdefault("landed", []).append(position)
+        memory.setdefault("landed_at", []).append((position, turn))
 
 
 def landed_places(policy, snapshot) -> tuple:
@@ -253,6 +254,21 @@ def landed_places(policy, snapshot) -> tuple:
     if memory is None or memory.get("floor") != snapshot.floor_key:
         return ()
     return tuple(memory.get("landed", ()))
+
+
+def landed_casts(policy, snapshot) -> tuple:
+    """(cell, radius, turn) of each carried rod's zap that landed on this floor visit (a record
+    pickled before 2026-12-08 has no turns: none).  detect_all's radius is DETECT_RAD_DEFAULT
+    (cmd-zaprod.cpp:107; a zap is never powerful here), a third in a DARKNESS dungeon or one not
+    known (the smaller circle is the safe reading of what it covered)."""
+    from hengbot import me_powers  # import cycle
+
+    memory = getattr(policy, MEMORY, None)
+    if memory is None or memory.get("floor") != snapshot.floor_key:
+        return ()
+    info = getattr(policy, "_dungeon_knowledge", {}).get(snapshot.floor_key[0])
+    radius = me_powers.DETECT_RAD // 3 if info is None or "DARKNESS" in info.flags else me_powers.DETECT_RAD
+    return tuple((position, radius, turn) for position, turn in memory.get("landed_at", ()))
 
 
 def _monsters_undetected(policy, snapshot) -> bool:
@@ -367,6 +383,20 @@ def _zap_key(policy, snapshot, rod, memory) -> str | None:
     memory["wait"], memory["given_up"] = None, False
     policy.last_reason = ZAP_REASON
     return zap
+
+
+def zap_ready(snapshot) -> bool:
+    """A carried rod is ready on a 50F+ floor (deep_t1_verdict's re-detection)."""
+    rod = carried(snapshot)
+    return _deep_floor(snapshot) and rod is not None and _ready(rod) > 0
+
+
+def zap_now_key(policy, snapshot) -> str | None:
+    """The carried rod's zap now (deep_t1_verdict's re-detection), else None; it lands as every
+    zap of ``key`` does (``observe``)."""
+    if not zap_ready(snapshot):
+        return None
+    return _zap_key(policy, snapshot, carried(snapshot), _memory(policy, snapshot))
 
 
 def step_key(policy, snapshot, step) -> str | None:
