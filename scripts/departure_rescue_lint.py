@@ -16,7 +16,9 @@ action or a stop reason.  It also checks that the town terminal's leaf servers
 (``_DEPARTURE_LEAF_SERVERS``) name the same leaves, and that every leaf is in
 exactly one class of hengbot.departure_leaf_classes (TOP_UP, OPTIONAL,
 MUST_HAVE, MECHANISM; MAINTAINABILITY.md rule 2, 2026-11-27) and every class row
-names a gate leaf.  Exit status 1 on a gap.
+names a gate leaf, and that every leaf the town-to-dungeon boundary asks the classes
+about (``boundary_holds`` in ``_dungeon_entry_allowed``) is a gate leaf.  Exit status 1
+on a gap.
 """
 from __future__ import annotations
 
@@ -78,6 +80,22 @@ def class_problems(leaves: set[str]) -> list[str]:
     return problems
 
 
+def boundary_problems(leaves: set[str]) -> list[str]:
+    """Every leaf the town-to-dungeon boundary names (``departure_leaf_classes.boundary_holds``
+    in ``_dungeon_entry_allowed``) is a gate leaf, so the classes decide what holds there too
+    (n1-c life-233 2026-12-08: a refusal on a waived OPTIONAL leaf stopped a committed departure)."""
+    tree = ast.parse((POLICY / "policy_navigation.py").read_text(encoding="utf-8"))
+    named = [node.args[1].value for node in ast.walk(_function(tree, "_dungeon_entry_allowed"))
+             if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+             and node.func.attr == "boundary_holds" and len(node.args) == 2
+             and isinstance(node.args[1], ast.Constant)]
+    problems = [f"_dungeon_entry_allowed: boundary_holds names {leaf!r}, no gate leaf"
+                for leaf in named if leaf not in leaves]
+    if not named:
+        problems.append("_dungeon_entry_allowed: no boundary_holds leaf read (the lint lost it)")
+    return problems
+
+
 def main() -> int:
     sys.path.insert(0, str(POLICY.parent))
     from hengbot.departure_rescues import ACTIONS, RESCUES
@@ -85,7 +103,7 @@ def main() -> int:
 
     gates = gate_leaves()
     leaves = set().union(*gates.values())
-    problems = class_problems(leaves)
+    problems = class_problems(leaves) + boundary_problems(leaves)
     for gate, names in gates.items():
         if not names:
             problems.append(f"{gate}: no leaves read (the lint lost the gate's dict)")

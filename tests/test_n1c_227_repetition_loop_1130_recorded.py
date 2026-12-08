@@ -44,7 +44,7 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest import mock
 
-from hengbot import policy_equipment
+from hengbot import departure_leaf_classes, policy_equipment
 from hengbot.policy import HengbotPolicy, staged_prompt_chain_matches
 from hengbot.policy_constants import DIRECTION_DELTAS
 from replay_town_arrival import cli_driver
@@ -145,12 +145,17 @@ class Fixed227Test(GenericRepetitionRule, unittest.TestCase):
 
 
 class RefusedEntryWalk227Test(unittest.TestCase):
-    """DECLARED CONSTRUCTED: the filer queues the shelved shovel and its refusal leaves the flag."""
+    """DECLARED CONSTRUCTED: the filer queues the shelved shovel and its refusal leaves the flag,
+    and the boundary refuses the entry on it even for a committed departure (the state before
+    n1-c life-233's fix, departure_leaf_classes ``boundary_holds``: the refused entry this class
+    pins)."""
 
     @classmethod
     def setUpClass(cls):
         admits_all = SimpleNamespace(admit=lambda *_args, **_kwargs: True)
         with mock.patch.object(policy_equipment, "home_take_admission", admits_all), \
+                mock.patch.object(departure_leaf_classes, "boundary_holds",
+                                  lambda *_args: True), \
                 mock.patch.object(HengbotPolicy, "_home_digger_withdraw_pending",
                                   sticky_digger_flag(), create=True):
             cls.rows = replay()

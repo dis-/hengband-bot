@@ -4,6 +4,7 @@ from collections import Counter, deque
 from heapq import heappop, heappush
 from itertools import count
 from hengbot import deep_detection_rod, deep_fall_guard, deep_turnback, destruction_means, loot_memory, finale_descent, means_spent_loop, mining_loadout, return_start, ring_band
+from hengbot import departure_leaf_classes
 from hengbot import area_mapping, cross_rules, dive_floor, door_detect_cover, walk_vetoes, dungeon_shop, combat_answer, dark_recall, deep_teleport, fled_floor_stairs, immobile_threat_memory, left_cells, locked_doors, loot_frontier, mapped_area, me_powers, quest_find_exit, sealed_pocket, trap_warning, tunnel_feasibility, unseen_strike
 from hengbot.town_hold import (
     ENTRANCE_OWNERS as CLAIM_ENTRANCE_OWNERS,
@@ -514,12 +515,18 @@ class NavigationMixin:
         # recall-stock mining walk-in exemption below.  A queued Home take owns
         # both native entrance travel and the final entry command until it is
         # confirmed or visibly released to the standing shop fallback.
+        # A departure the town end committed was decided without the take
+        # (digger_withdrawal_resolved is OPTIONAL: departure_leaf_classes
+        # ``boundary_holds``).  n1-c life-233 2026-12-08 17:07: Home settled
+        # for the visit with the second digger queued, the town end waived the
+        # leaf and committed the mining walk-in, and this refusal of it on the
+        # entrance stopped the bot under town:blocked:repetition.
         if (
             self._home_digger_withdraw_pending
             and not self._digger_fallback_bought_this_visit
+            and departure_leaf_classes.boundary_holds(self, "digger_withdrawal_resolved")
         ):
-            if not self._visit_departure_committed:
-                self._town_blocked_reason = "home-digger-withdraw-pending"
+            self._town_blocked_reason = "home-digger-withdraw-pending"
             return False
         mining_walk_in = (
             not via_recall

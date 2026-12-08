@@ -246,6 +246,22 @@ def waived_for_visit(policy: Any) -> frozenset[str]:
     return frozenset(waiver.get("leaves", ()))
 
 
+def boundary_holds(policy: Any, leaf: str) -> bool:
+    """Whether the final town-to-dungeon boundary (``_dungeon_entry_allowed``) may refuse an entry
+    on ``leaf``.
+
+    A departure the town end committed (``_visit_departure_committed``) was decided without its
+    OPTIONAL leaves: the town end waived them (``town_end_waived``) and the forced departure's
+    minimum never reads them, so nothing in the visit works on them any more and the boundary does
+    not ask them again.  Any other leaf, and every leaf of an uncommitted departure, holds.  n1-c
+    life-233 2026-12-08 17:07: the queued second digger (``digger_withdrawal_resolved``) refused
+    the committed mining walk-in on the entrance, and the visit stopped under
+    town:blocked:repetition.  scripts/departure_rescue_lint.py checks that every leaf the boundary
+    names here is a gate leaf.
+    """
+    return not (getattr(policy, "_visit_departure_committed", None) and leaf in OPTIONAL)
+
+
 def adequate_top_ups(policy: Any, board: Any, leaves: tuple[str, ...]) -> tuple[str, ...]:
     """The TOP_UP ``leaves`` adequate on ``board`` (an unknown reads as not adequate), and those
     this visit's waiver departs without (``waived_for_visit``)."""
