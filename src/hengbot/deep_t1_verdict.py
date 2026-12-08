@@ -74,7 +74,7 @@ KINDS = (INSTANT_DEATH, DESTROY, LEAVE, PENDING, CARRY_ON)
 PREFIX = "deep-t1:"
 WAIT_REASON = PREFIX + "recall-wait"
 WAIT_WALK_REASON = PREFIX + "recall-wait-walk"
-# (turn, kind, reason) of the last verdict asked, for the decision row.
+# (turn, kind, reason, the acting T1s) of the last verdict asked, for the decision row (``report``).
 MEMORY = "_deep_t1_verdict"
 # (floor_key, kind, the known T1s' keys, HP, the approach's (subject key, cell)) of the floor visit's
 # committed verdict (``_committed``) and approach (``approach_commit``).
@@ -112,7 +112,7 @@ def verdict(policy, snapshot) -> Verdict | None:
     finally:
         _busy = False
     if found is not None:
-        setattr(policy, MEMORY, (snapshot.turn, found.kind, found.reason))
+        setattr(policy, MEMORY, (snapshot.turn, found.kind, found.reason, found.acting))
     return found
 
 
@@ -507,10 +507,53 @@ def _recall_wait_key(policy, snapshot) -> str | None:
     return search_ban.wait_key(snapshot)
 
 
+# The most T1s the decision row lists (``report``).
+REPORT_T1S = 5
+
+
 def report(policy, snapshot) -> dict:
-    """The decision row's view of this board's verdict ({} when none was asked)."""
+    """The decision row's view of this board's verdict ({} when none was asked): its kind and
+    reason, and ``t1s``, the T1s it was read from (``_reported_t1s``)."""
     memory = getattr(policy, MEMORY, None)
     if memory is None or memory[0] != snapshot.turn:
         return {}
-    return {"kind": memory[1], "reason": memory[2]}
+    found = {"kind": memory[1], "reason": memory[2]}
+    t1s = _reported_t1s(policy, snapshot, memory[3] if len(memory) > 3 else ())
+    if t1s:
+        found["t1s"] = t1s
+    return found
+
+
+def _reported_t1s(policy, snapshot, acting) -> list:
+    """The T1s of the verdict for the decision row (coordinator 2026-12-08): the acting ones it
+    was read from, else the known ones (``CARRY_ON``: all asleep), else the floor visit's
+    remembered ones (``leave-held`` on a board that shows none).  At most REPORT_T1S, the most
+    dangerous first: race, name, game distance, awake, shown on this board or remembered, the
+    casts of one player turn (t1_spell_range ``cast_sum``) and, for an awake one,
+    ``threatens_now``.  Log only.
+
+    n1-d life-004 and n1-c life-232 (Angband 80-95F, 2026-12-08): 126 of 140 and 115 of 142 floor
+    visits left under ``LEAVE`` with no decided T1 in the row's ``threat_tiers.monsters`` (the
+    monsters shown now), so the row could not say which T1 the floor was left for."""
+    from hengbot import monster_memory  # import cycle
+
+    monsters = list(acting) or t1_spell_range.known_t1s(policy, snapshot)
+    if not monsters:
+        monsters = [monster for monster, _turn in monster_memory.entries(
+            policy, snapshot, monster_memory.DEEP_T1).values()]
+    if not monsters:
+        return []
+    shown = {(monster.index, monster.race_id) for monster in monster_memory.shown_by_index(snapshot).values()}
+    here = snapshot.player.position
+    rows = []
+    for monster in monsters:
+        row = {"race": monster.race_id, "name": monster.name,
+               "distance": game_distance(monster.position, here), "awake": not monster.asleep,
+               "shown": (monster.index, monster.race_id) in shown,
+               "casts": t1_spell_range.cast_sum(policy, snapshot, monster)}
+        if not monster.asleep:
+            row["threatens"] = threatens_now(policy, snapshot, monster)
+        rows.append(row)
+    rows.sort(key=lambda row: (not row.get("threatens", False), -row["casts"], row["distance"]))
+    return rows[:REPORT_T1S]
 

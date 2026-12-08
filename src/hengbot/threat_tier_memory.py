@@ -131,12 +131,29 @@ def forget_floor_visit(policy) -> None:
 
 
 def engagement_reading(policy, snapshot, hostiles) -> bool:
-    """A reading of the engagement itself: it holds every strategic hostile in view.  A part of
-    it (one monster on a beam's line, ``me_powers``) is a question about that part, not the
-    decision; it neither reads nor writes the decided side."""
+    """A reading of the engagement itself: it holds every strategic hostile in view, and no
+    monster out of view that is asleep.  A part of it (one monster on a beam's line,
+    ``me_powers``) is a question about that part, not the decision; it neither reads nor writes
+    the decided side.  Nor does a set wider than the engagement: the engagement holds the
+    detected monsters out of view only while awake (design 3, threat_projection ``engagement``),
+    and a set with a sleeper out of view is a question about the whole floor (deep_t1_verdict
+    ``walk_on`` reads every hostile sighted or detected, policy ``_perceived_hostiles``).
+
+    n1-c life-232 (zombie Magic-Eater Lv49, HP 909-953, Angband 85-95F, 2026-12-08): on the board
+    after each all-detect every awake monster detected on the floor was decided T1 and "leave" as
+    one group while the engagement itself read T3 (the decision rows' ``threat_tiers``):
+    虚弱なイーク (race 1395, L1, 1d6 HP) and 22 more of a yeek nest at 90F, 黒豹 at 90F, three
+    ハーフオーク at 85F, five 見習レンジャー at 95F; n1-d life-004 オークの弩弓隊 and ブラック・オーク
+    at 90F.  Shown alone on a later board, each was still held T1 (its group's mates out of view,
+    ``held_tier``), so ``leave_due`` left it.  The sleepers of those boards are not recorded; the
+    recreation (tests/test_tier_hold_sleeper_1208.py) puts a sleeping Amberite out of view in the
+    set, which reads T1 whatever its distance (amberite_curse ``t1_amberites``)."""
     indices = {monster.index for monster in hostiles}
-    return bool(indices) and all(monster.index in indices
-                                 for monster in policy._strategic_hostiles(snapshot))
+    if not indices:
+        return False
+    in_view = {monster.index for monster in policy._strategic_hostiles(snapshot)}
+    return in_view <= indices and not any(
+        monster.asleep and monster.index not in in_view for monster in hostiles)
 
 
 def _past(margin: float | None) -> float:
