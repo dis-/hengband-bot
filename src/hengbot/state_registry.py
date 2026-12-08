@@ -1998,6 +1998,9 @@ REGISTRY = (
     S("_town_hunt_commit", "policy_town", LIFE,
       "(index, race) of the town monster the hunt walks to (class default None); read only "
       "while _town_hunt_target is set, so every release of the hunt cell ends it"),
+    S("_town_hunters", "town_hostile_avoid", LIFE,
+      "(town visit epoch, {monster index: (race, last distance, hunting)}) of the unbeatable "
+      "town hostiles seen this visit; another visit's epoch reads as empty"),
     S("_town_inn_accounting", "policy_town", LIFE,
       "policy_town: town inn accounting (no comment at its definition)", saved=False),
     S("_town_map", "policy_town", LIFE,
@@ -2568,6 +2571,9 @@ RESTART = {
     "_cross_town_funds_set_epoch": Restart(MAY_BE_LOST, "policy_shop",
                                            "lost: a new process may open the visit's set once "
                                            "more, then the town end settles the short leaf"),
+    "_town_hunters": Restart(MAY_BE_LOST, "town_hostile_avoid",
+                             "lost: a new process reads a hunter as approaching from its second "
+                             "board in view again"),
     "_meal": Restart(MAY_BE_LOST, "meal",
                      "a restart mid-meal ends it; the next hungry board starts the next one"),
     "_destruction_loot_memory": Restart(MAY_BE_LOST, "destruction_loot",

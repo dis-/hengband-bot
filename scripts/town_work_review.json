@@ -164,6 +164,28 @@
     "delegation": "selected child; no independent success",
     "evidence": "Binds this board's left cells (left_cells.refused) on the navigator for its walks (walk_path, owner 2026-11-15 Q2) and returns the navigator; emits no key."
   },
+  "town_hostile_avoid.py:_path": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. Consumers/delegations and return expressions are listed in the generated manifest. pure helper: the walk to the store visit's entrance (goal_route.nearest_goal_path) for the hunter race test.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "town_hostile_avoid.py:key": {
+    "classification": "adapter",
+    "rows": [
+      "survival"
+    ],
+    "context": "Town only: requires the emitter's town flag, dungeon level 0 and no store page.",
+    "evidence": "n1-b life-437 2026-12-08: a hunter the town duel reading calls unbeatable releases the store-entry wait within its reach (survival rungs answer) and, approaching with the walk in its reach, latches the store and returns force_visit_departure's key (the town end's forced departure); no key of its own.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
   "walk_vetoes.py:walk": {
     "classification": "data",
     "rows": [
