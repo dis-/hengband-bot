@@ -396,7 +396,7 @@ REGISTRY = (
     S("_deep_t1_commit", "deep_t1_verdict", FLOOR,
       "(floor_key, kind, acting T1 keys, HP) of the floor visit's committed DESTROY or LEAVE verdict (coordinator 2026-12-01, n1-c life-224)."),
     S("_deep_t1_verdict", "deep_t1_verdict", DECISION,
-      "(turn, kind, reason) of this board's verdict on a known 50F+ T1, for the decision row (coordinator 2026-12-01)."),
+      "(turn, kind, reason, acting T1s) of this board's verdict on a known 50F+ T1, for the decision row (coordinator 2026-12-01; the T1s 2026-12-08)."),
     # deep_fall_guard
     S("_deep_fall_guard", "deep_fall_guard", FLOOR,
       "The floor's trap detections (owner 2026-11-22): the pending use (turn, place), the failed uses per place, the places detected from."),
