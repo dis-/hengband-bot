@@ -26,8 +26,8 @@ from hengbot import me_capability, me_powers
 from hengbot.magic_eater_devices import power_command_refused
 from hengbot.me_staff_sequence import cast_blocked
 from hengbot.model import (
-    SV_ROD_DETECTION, SV_ROD_HEALING, SV_ROD_TELEPORT_AWAY, SV_STAFF_CURE_LIGHT,
-    SV_STAFF_DETECT_EVIL, SV_STAFF_REMOVE_CURSE, SV_STAFF_TELEPORTATION, SV_WAND_TELEPORT_AWAY,
+    SV_ROD_CURING, SV_ROD_DETECTION, SV_ROD_HEALING, SV_ROD_TELEPORT_AWAY, SV_STAFF_CURE_LIGHT,
+    SV_STAFF_CURING, SV_STAFF_DETECT_EVIL, SV_STAFF_REMOVE_CURSE, SV_STAFF_TELEPORTATION, SV_WAND_TELEPORT_AWAY,
 )
 
 
@@ -55,6 +55,9 @@ _UNAIMED_RODS = frozenset({SV_ROD_HEALING, 10})  # 10: SV_ROD_RESTORATION (sv-ro
 
 # Cure Light Wounds, the blindness cure a blind player casts (status_cure.absorbed_cure_key).
 CURE_LIGHT = ("staff", SV_STAFF_CURE_LIGHT)
+# Curing (true_healing: cmd-usestaff.cpp:199-204, cmd-zaprod.cpp:119-127), cast for a stun
+# (status_cure.STUN_CURE_POWERS) besides the Healing rows built below.
+STUN_ONLY_CURES = (("staff", SV_STAFF_CURING), ("rod", SV_ROD_CURING))
 # Teleportation, the escape a blind player casts (threat_tiers.blind_teleport_key).
 TELEPORTATION = ("staff", SV_STAFF_TELEPORTATION)
 # Remove Curse, the ordinary use before a rest when the Powerful Activation's cost would reach the
@@ -90,7 +93,9 @@ def _build_powers() -> dict:
         powers[ident] = _cast_power(ident)
     # Healing in the arena, where no potion works (arena.py); neither asks for a direction.
     # The staff's is also a ``cast`` row's (Q25, owner 2026-11-09), built above with its names.
-    for kind, sval in (("rod", 9), ("staff", 18)):
+    # Curing (staff and rod) and Healing are the stun cures (status_cure.STUN_CURE_POWERS); no
+    # Curing or Healing rod is an aiming rod (baseitem-key.cpp is_aiming_rod).
+    for kind, sval in (("rod", 9), ("staff", 18), *STUN_ONLY_CURES):
         if (kind, sval) in powers:
             continue
         powers[(kind, sval)] = me_powers.BY_KEY.get((kind, sval)) or me_powers.Power(

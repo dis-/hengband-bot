@@ -34,6 +34,15 @@ SUMMON_ABILITIES = frozenset(
 )
 
 
+# The race's attacks that stun a player without sound resistance (the one list; arena_odds and
+# status_cure read it): effect-player-resist-hurt.cpp effect_player_plasma :154-156,
+# effect_player_sound :299-301, effect_player_force :361-362, effect_player_rocket :375-376,
+# effect_player_gravity :528-530 (levitation also spares it); the STUN blow,
+# monster-attack-status.cpp process_stun_attack :123-125.
+STUN_ABILITIES = frozenset({"BR_SOUN", "BR_PLAS", "BO_PLAS", "BR_FORC", "BR_GRAV", "ROCKET"})
+STUN_BLOW_EFFECTS = frozenset({"STUN"})
+
+
 @dataclass(frozen=True)
 class MonsterBlow:
     method: str

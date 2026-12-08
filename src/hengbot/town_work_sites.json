@@ -2947,6 +2947,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "destruction_means.py:Means.staff_success": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "destruction_means.py:Means.supplies": {
     "classification": "data",
     "rows": [
@@ -2990,6 +2997,13 @@
     "delegation": "selected child; no independent success"
   },
   "destruction_means.py:stack_charges": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "destruction_means.py:staff_success": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -3136,6 +3150,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "destruction_use.py:absorbed_success": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "destruction_use.py:before_teleport_away": {
     "classification": "data",
     "rows": [
@@ -3229,6 +3250,13 @@
     "delegation": "selected child; no independent success"
   },
   "destruction_use.py:staff_carry_uses": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "destruction_use.py:success": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -7503,6 +7531,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "me_power_success.py:_clamped": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "me_power_success.py:_displayed_fail": {
     "classification": "data",
     "rows": [
@@ -7510,7 +7545,49 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "me_power_success.py:_shown_rate": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "me_power_success.py:fail_percent": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "me_power_success.py:fail_percent_at_index": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "me_power_success.py:int_index": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "me_power_success.py:stun_rank": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "me_power_success.py:success": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "me_power_success.py:success_percent": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -7525,6 +7602,13 @@
     "delegation": "selected child; no independent success"
   },
   "me_power_success.py:worn_anti_magic": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "me_power_success.py:worn_flags": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -7673,6 +7757,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "me_powers.py:_base_level": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "me_powers.py:_cast_radius": {
     "classification": "data",
     "rows": [
@@ -7772,6 +7863,13 @@
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
   "me_powers.py:settles": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "me_powers.py:stunned_success": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -19540,7 +19638,21 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "realm_spells.py:_int_index": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "realm_spells.py:_means": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "realm_spells.py:_row": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -19652,6 +19764,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "realm_spells.py:min_failure": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "realm_spells.py:recall_means": {
     "classification": "data",
     "rows": [
@@ -19673,7 +19792,21 @@
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "realm_spells.py:success": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "realm_spells.py:teleport_level_means": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "realm_spells.py:unstunned_failure": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -20677,6 +20810,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "status_cure.py:_absorbed_stun_cure": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "status_cure.py:_blinding_blow": {
     "classification": "data",
     "rows": [
@@ -20816,6 +20956,13 @@
       "survival"
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "status_cure.py:stun_cure_potion": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
   },
   "status_cure.py:wait_for_sight_key": {
     "classification": "producer",

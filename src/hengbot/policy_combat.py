@@ -2811,7 +2811,11 @@ class CombatMixin:
             # n1-a life-545 (Angband 90F, 2026-11-28 22:51:45): HP 365 after a rocket of 500 from
             # せっかくだから『コンバット越前』 (a deep gash), the 即死 sum 1000; Cure Critical Wounds was
             # drunk, the next rocket killed it with Teleportation scrolls carried.
-            cut_alone = bool(instant_death and player.cut and not player.blind and not player.confused)
+            # Supervisor 2026-12-08 (n1-e life-004): a stun alone is the same -- it stops neither a
+            # read nor a quaff -- so on the 即死 board the escape goes first and the stun's cure
+            # (status_cure.stun_cure_due) waits for the board after it.
+            cut_alone = bool(instant_death and (player.cut or player.stunned)
+                             and not player.blind and not player.confused)
             if (not blind_escape and not stunned_destruction and not cut_alone
                     and status_cure.treats(self, snapshot)):
                 # Owner 2026-11-09 D: confused again right after a cure on the 即死 board, the

@@ -345,6 +345,7 @@ SV_POTION_CURE_CRITICAL = 36
 SV_POTION_HEALING = 37
 SV_POTION_STAR_HEALING = 38
 SV_POTION_LIFE = 39
+SV_POTION_CURING = 61         # sv-definition/sv-potion-types.h (true_healing)
 SV_POTION_RESIST_COLD = 31
 # Restore-stat potions (sv-potion-types.h), sold by the Alchemist. Each undoes the
 # drain on one ability; the character screen shows which stat is drained.
@@ -407,6 +408,7 @@ SV_STAFF_DETECT_TRAP = 12
 SV_STAFF_DETECT_DOOR = 13
 SV_STAFF_DETECT_EVIL = 15
 SV_STAFF_CURE_LIGHT = 16
+SV_STAFF_CURING = 17         # sv-definition/sv-staff-types.h
 SV_STAFF_HEALING = 18        # sv-definition/sv-staff-types.h
 SV_STAFF_SPEED = 22
 SV_STAFF_DESTRUCTION = 29
@@ -422,6 +424,7 @@ SV_ROD_IDENTIFY = 2
 SV_ROD_RECALL = 3
 SV_ROD_MAPPING = 5           # sv-definition/sv-rod-types.h
 SV_ROD_DETECTION = 6         # sv-definition/sv-rod-types.h
+SV_ROD_CURING = 8            # sv-definition/sv-rod-types.h
 SV_ROD_HEALING = 9           # sv-definition/sv-rod-types.h
 SV_ROD_TELEPORT_AWAY = 13     # sv-definition/sv-rod-types.h
 SV_ROD_DISARMING = 14       # sv-definition/sv-rod-types.h
