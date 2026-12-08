@@ -72,13 +72,15 @@ before the Speed dose, as for blindness (owner 2026-11-04 「低い時は体力�
 from math import ceil
 
 from hengbot import ability_sources
-from hengbot import blind_strike, combat_answer, healing_reserve, me_absorbed_substitutes, me_capability, speed_dose, unseen_strike
+from hengbot import blind_strike, combat_answer, healing_reserve, me_absorbed_substitutes, me_capability, me_power_success, speed_dose, unseen_strike
 from hengbot.game_messages import KILL_LINE_DESTROYED, KILL_LINE_KILLED, KILL_LINE_SLAIN
 from hengbot.item_reservation import reserved_item_command
 from hengbot.magic_eater_devices import power_command_refused
 from hengbot.model import (
-    SV_POTION_CURE_CRITICAL, SV_POTION_HEALING, SV_ROD_HEALING, SV_STAFF_HEALING, TVAL_FOOD,
+    SV_POTION_CURE_CRITICAL, SV_POTION_CURING, SV_POTION_HEALING, SV_POTION_LIFE, SV_POTION_STAR_HEALING,
+    SV_ROD_HEALING, SV_STAFF_HEALING, TVAL_FOOD,
 )
+from hengbot.monrace_knowledge import STUN_ABILITIES, STUN_BLOW_EFFECTS
 from hengbot.policy_constants import HEAL_ORDER, REST_MACRO, REST_TARGET_HP_RATIO, WAIT_KEY
 
 
@@ -536,11 +538,107 @@ def poison_cure_key(policy, snapshot) -> str | None:
     return key
 
 
+# --- stun (2026-12-08) ------------------------------------------------------------------------
+# Supervisor 2026-12-08 (n1-e life-004, Magic-Eater Lv44, Angband 90F): プチモアイ's plasma breaths
+# (BR_PLAS, no sound resistance: effect-player-resist-hurt.cpp:154-156) raised the stun from
+# SLIGHT to NORMAL (4896215), HARD (4896250) and UNCONSCIOUS (4896296) over 35 melee decisions with
+# ten Cure Critical Wounds carried and none drunk; the player was knocked out (stun > 200,
+# timed-effect/player-stun.cpp:7-8; a knocked-out player cannot act, core/player-processor.cpp:
+# 310-316) and killed.  Nothing here treated the stun.  The stun is cured before any attack,
+# exploration or loot: at HARD or worse, and at NORMAL when it rose on this board or a hostile in
+# view stuns an unresisting player (``stun_cure_due``).
+STUN_RANK_NORMAL = 2  # PlayerStunRank (timed-effect/player-stun.cpp:19-21, stun > 50)
+STUN_RANK_HARD = 3    # stun > 100 (:15-17); the stun also lowers INT/WIS from here (decrease_int_wis)
+# PlayerStun::get_stun_mes (timed-effect/player-stun.cpp:30-48): printed when the rank rises
+# (status/bad-status-setter.cpp:517-538 process_stun_effect), never when it falls.
+STUN_RISEN = frozenset({
+    "意識が少しもうろうとしてきた。", "You have been slightly stunned.",
+    "意識がもうろうとしてきた。", "You have been stunned.",
+    "意識がひどくもうろうとしてきた。", "You have been heavily stunned.",
+    "頭がクラクラして意識が遠のいてきた。", "You have been unconcious.",
+    "あなたはぶっ倒れた！", "You are knocked out!!",
+})
+# The potions that end a stun, cheapest first (object-use/quaff/quaff-effects.cpp:126-133 and 181:
+# cure_critical_wounds and true_healing set_stun(0), spells-status.cpp:395-448; life_stream :292).
+# Cure Light and Cure Serious Wounds do not (:338-392).
+STUN_CURE_POTIONS = (SV_POTION_CURE_CRITICAL, SV_POTION_CURING, SV_POTION_HEALING,
+                     SV_POTION_STAR_HEALING, SV_POTION_LIFE)
+# The absorbed powers that end a stun, the cheapest first: Curing (true_healing, cmd-usestaff.cpp:
+# 199-204, cmd-zaprod.cpp:119-127), then Healing (cure_critical_wounds, cmd-usestaff.cpp:207-210,
+# cmd-zaprod.cpp:129-132).  The absorbed Cure Light Wounds does not (cure_light_wounds).
+STUN_CURE_POWERS = (*me_absorbed_substitutes.STUN_ONLY_CURES,
+                    ("staff", SV_STAFF_HEALING), ("rod", SV_ROD_HEALING))
+STUN_CURE_REASON = "item:cure-stun"
+EMERGENCY_STUN_CURE_REASON = "emergency:cure-stun"
+# The absorbed stun cure's reason for each caller's absorbed-cure reason (``absorbed_cure_key``).
+STUN_REASONS = {ABSORBED_CURE_REASON: STUN_CURE_REASON,
+                EMERGENCY_ABSORBED_CURE_REASON: EMERGENCY_STUN_CURE_REASON}
+
+
+def _stuns(policy, snapshot, monster) -> bool:
+    """An awake hostile whose race stuns this player (monrace_knowledge ``STUN_ABILITIES`` and
+    ``STUN_BLOW_EFFECTS``, without sound resistance)."""
+    knowledge = policy._monrace_knowledge.get(monster.race_id)
+    return (not monster.asleep and knowledge is not None
+            and bool(knowledge.abilities & STUN_ABILITIES
+                     or any(blow.effect in STUN_BLOW_EFFECTS for blow in knowledge.blows)))
+
+
+def stun_cure_due(policy, snapshot) -> bool:
+    """The stun is worth a cure now: HARD or worse, or NORMAL when it rose on this board
+    (``STUN_RISEN``) or a hostile in view stuns this player (supervisor 2026-12-08)."""
+    player = snapshot.player
+    rank = me_power_success.stun_rank(player)
+    if rank >= STUN_RANK_HARD:
+        return True
+    if rank < STUN_RANK_NORMAL:
+        return False
+    if any(unseen_strike.message_text(message) in STUN_RISEN for message in snapshot.messages):
+        return True
+    return (not ability_sources.has_ability(player, "resist_sound")
+            and any(_stuns(policy, snapshot, monster) for monster in policy._physical_hostiles(snapshot)))
+
+
+def stun_cure_potion(policy, snapshot):
+    """The cheapest carried potion that ends the stun (``STUN_CURE_POTIONS``), not one the
+    healing reserve withholds; None without one."""
+    for sval in STUN_CURE_POTIONS:
+        if ((potion := policy._find_exact_potion(snapshot, sval)) is not None
+                and not healing_reserve.withheld(policy, snapshot, potion)):
+            return potion
+    return None
+
+
+def _absorbed_stun_cure(policy, snapshot) -> tuple | None:
+    """The cheapest absorbed stun cure with a charge whose success under this stun
+    (me_powers ``stunned_success``: the game's rate with the stun's penalty) reaches the owner's
+    80% (me_capability ``RELIABLE_MIN_SUCCESS``).  With no curing potion carried
+    (``cure_potion``), the surest one with a charge and any success (a failed cast keeps the
+    charge and costs the turn; the stun left alone goes on to the knockout).  Else None.
+
+    The stun's own penalty (STUN_MAGIC_PENALTY: 20 at NORMAL, 30 at HARD) keeps a power at the
+    game's 5% floor below 80% from NORMAL on (n1-e life-004's absorbed powers: 96% unstunned,
+    76% at NORMAL), so where a potion is carried the potion answers there."""
+    from hengbot import me_powers  # import cycle at load
+
+    charged = [(me_powers.stunned_success(policy, snapshot, ident) or 0, ident)
+               for ident in STUN_CURE_POWERS
+               if me_capability.has(policy, snapshot, *ident)
+               and me_capability.charges(policy, snapshot, *ident) > 0]
+    reliable = next((ident for success, ident in charged
+                     if success >= me_capability.RELIABLE_MIN_SUCCESS), None)
+    if reliable is not None or cure_potion(policy, snapshot) is not None:
+        return reliable
+    success, ident = max(charged, key=lambda each: each[0], default=(0, None))
+    return ident if success > 0 else None
+
+
 def treats(policy, snapshot, *, blind_only: bool = False) -> bool:
     """Whether the player has a status this module treats now."""
     player = snapshot.player
     blind = player.blind and not cure_futile(policy, snapshot)
-    return blind or (not blind_only and (player.confused or player.cut))
+    return blind or (not blind_only and (player.confused or player.cut
+                                         or stun_cure_due(policy, snapshot)))
 
 
 def note_cure(policy, snapshot) -> None:
@@ -633,7 +731,10 @@ def cure_potion(policy, snapshot, *, instant_death: bool = False):
     ``instant_death``); otherwise the cheap cure first."""
     if _hp_recovery_first(policy, snapshot, instant_death=instant_death):
         return _hp_recovery_cure(policy, snapshot)
-    return policy._find_status_cure_potion(snapshot)
+    potion = policy._find_status_cure_potion(snapshot)
+    if potion is None and stun_cure_due(policy, snapshot):
+        potion = stun_cure_potion(policy, snapshot)  # the stun's own list (supervisor 2026-12-08)
+    return potion
 
 
 def cure_mushroom(policy, snapshot):
@@ -692,7 +793,8 @@ def _absorbed_cure_castable(policy, snapshot) -> bool:
 
 
 def absorbed_cure_key(policy, snapshot, reason: str, *, reserve_held: bool = False) -> str | None:
-    """Blind: cast the absorbed Cure Light Wounds before a potion, else None.
+    """Blind: cast the absorbed Cure Light Wounds before a potion; a stun worth a cure
+    (``stun_cure_due``): the absorbed Curing or Healing; else None.
 
     Owner 2026-11-07 「取り込んだ軽傷の治癒で盲目を治す。」  n1-c life-156
     (迷宮12階) drank its ten Cure Critical Wounds and its Healing into the
@@ -702,11 +804,18 @@ def absorbed_cure_key(policy, snapshot, reason: str, *, reserve_held: bool = Fal
     the Speed dose ahead of it.  ``last_reason`` is ``reason`` with the cast
     suffix, which admits the device key (me_device_attacks_input).  ``reserve_held``: that HP
     recovery potion is withheld (healing_reserve), so the cast cures in its place."""
-    if ((_hp_recovery_first(policy, snapshot) and not reserve_held)
-            or not _absorbed_cure_castable(policy, snapshot)):
+    if _hp_recovery_first(policy, snapshot) and not reserve_held:
         return None
-    policy.last_reason = reason + me_absorbed_substitutes.CAST_SUFFIX
-    return me_absorbed_substitutes.POWERS[me_absorbed_substitutes.CURE_LIGHT].key
+    if _absorbed_cure_castable(policy, snapshot):
+        policy.last_reason = reason + me_absorbed_substitutes.CAST_SUFFIX
+        return me_absorbed_substitutes.POWERS[me_absorbed_substitutes.CURE_LIGHT].key
+    # Supervisor 2026-12-08: a stun worth a cure takes the absorbed Curing or Healing first
+    # (``_absorbed_stun_cure``), as the blindness takes the Cure Light Wounds; blind, the Cure
+    # Light Wounds above answers that first and the stun waits for the next board.
+    if (not snapshot.player.blind and stun_cure_due(policy, snapshot)
+            and (ident := _absorbed_stun_cure(policy, snapshot)) is not None):
+        return me_absorbed_substitutes.cast(policy, snapshot, ident, STUN_REASONS.get(reason, reason))
+    return None
 
 
 # Owner 2026-11-22 (verbatim) 「休息が難しいときに取り込んだ回復の力を使うことは許可する」: the absorbed

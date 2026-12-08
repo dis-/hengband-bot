@@ -57,7 +57,7 @@ from hengbot import ability_sources
 from hengbot import arena_fight_chain, attack_expectation, me_capability, me_device_attacks, ranged_progress, resist_alternatives
 from hengbot.magic_eater_devices import PLAYER_CLASS_MAGIC_EATER
 from hengbot.model import SV_STAFF_SPEED, MonsterState, Position
-from hengbot.monrace_knowledge import SUMMON_ABILITIES
+from hengbot.monrace_knowledge import STUN_ABILITIES, STUN_BLOW_EFFECTS, SUMMON_ABILITIES
 from hengbot.monster_melee_evaluator import melee_action_distribution
 from hengbot.monster_ranged_evaluator import (
     SpellSelectionContext,
@@ -85,12 +85,11 @@ HASTE_SPEED = 10
 HASTE_ACTIONS = 32
 _SHOT_PER_TURN = re.compile(r"(\d+)/turn")  # the game's own figure in the ammunition's name
 
-_STUN_ABILITIES = frozenset({"BR_SOUN", "BR_PLAS", "BO_PLAS", "BR_FORC", "BR_GRAV", "ROCKET"})
 _NEEDS = (
     # effect_player_mind_blast, effect_player_brain_smash: past the saving throw.
     ("paralysis", "free_action", frozenset({"HOLD", "BRAIN_SMASH"}), frozenset({"PARALYZE"})),
     ("confusion", "resist_conf", frozenset({"CONF", "BR_CONF", "MIND_BLAST", "BRAIN_SMASH"}), frozenset({"CONFUSE"})),
-    ("stun", "resist_sound", _STUN_ABILITIES, frozenset({"STUN"})),
+    ("stun", "resist_sound", STUN_ABILITIES, STUN_BLOW_EFFECTS),
 )
 
 
