@@ -160,10 +160,16 @@ class MinimumTest(unittest.TestCase):
             destination_depth=depth, minimum=True))
         self.assertFalse(policy._dungeon_entry_allowed(board, via_recall=True,
             destination_depth=81, minimum=True))
+        # A queued Home digger take holds an uncommitted entry; a committed departure was decided
+        # without it (digger_withdrawal_resolved is OPTIONAL, departure_leaf_classes
+        # boundary_holds; n1-c life-233 2026-12-08) and enters.
         policy._home_digger_withdraw_pending = True
+        self.assertFalse(policy._dungeon_entry_allowed(board, via_recall=False,
+            destination_depth=1, minimum=True))
+        self.assertEqual(policy._town_blocked_reason, "home-digger-withdraw-pending")
         policy._visit_departure_committed = "departure-unsatisfiable"
         policy._town_blocked_reason = "repetition"
-        self.assertFalse(policy._dungeon_entry_allowed(board, via_recall=False,
+        self.assertTrue(policy._dungeon_entry_allowed(board, via_recall=False,
             destination_depth=1, minimum=True))
         self.assertEqual(policy._town_blocked_reason, "repetition")
         policy._home_digger_withdraw_pending = False
