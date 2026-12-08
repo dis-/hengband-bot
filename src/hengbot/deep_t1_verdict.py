@@ -58,7 +58,8 @@ from __future__ import annotations
 from collections import deque
 from dataclasses import dataclass, replace
 
-from hengbot import angband_finale, deep_teleport, destruction_use, search_ban, t1_spell_range, threat_tiers
+from hengbot import (angband_finale, deep_teleport, destruction_use, immobile_threat_memory, search_ban,
+                     t1_spell_range, threat_tiers)
 from hengbot.action_count import ENERGY_NEED_MEAN
 from hengbot.item_reservation import decision_memo
 from hengbot.model import game_distance
@@ -166,12 +167,16 @@ def threatens_now(policy, snapshot, monster) -> bool:
     player's bolts and shots stop at the same 18 cells.  The distance is the least it can be now: a
     remembered one (``DEEP_T1``) may have come one cell nearer for every action it took since it
     was last shown, unless the board proves it farther: beyond the telepathy's reach or outside a
-    detection cast since (``nearest_reading``, coordinator 2026-12-08)."""
+    detection cast since (``nearest_reading``, coordinator 2026-12-08).  One that stays put
+    (``stays_put``: a NEVER_MOVE race shown as itself, no spell of its own that moves it) adds no
+    moves: its reach is the spell range, or the cell beside it."""
     actions = policy._monster_actions(adjusted_speed(monster), snapshot.player.speed, 1)
     casts = t1_spell_range.cast_sum(policy, snapshot, monster)
     if casts >= snapshot.player.hp:
         return True
     nearest = _nearest_distance(policy, snapshot, monster)
+    if stays_put(policy, monster):
+        actions = 0  # it closes no distance (``stays_put``, coordinator 2026-12-08)
     if _has_spells(policy, monster) and nearest <= t1_spell_range.SPELL_RANGE + actions:
         return True
     return nearest <= actions + 1
@@ -199,7 +204,7 @@ def _redetect(policy, snapshot, threatening) -> bool:
     for monster in threatening:
         reading = nearest_reading(policy, snapshot, monster)[1]
         entry = remembered.get((monster.index, monster.race_id))
-        if (reading in (SHOWN, UNKNOWN) or entry is None
+        if (reading in (SHOWN, UNKNOWN, NEVER_MOVE) or entry is None
                 or t1_spell_range.cast_sum(policy, snapshot, monster) >= hp):
             return False
         turns.append(entry[1])
@@ -234,6 +239,8 @@ def _nearest_distance(policy, snapshot, monster) -> int:
 # What bounded ``nearest_reading``: shown on this board; the approach since the last shown cell;
 # out of the telepathy's reach; outside a monster detection cast since; no memory of it at all.
 SHOWN, APPROACH, TELEPATHY, DETECTION, UNKNOWN = "shown", "approach", "telepathy", "detection", "unknown"
+# Remembered and ``stays_put``: at its last shown cell.
+NEVER_MOVE = "never-move"
 # Telepathy's reach (monster-update.cpp:433 decide_sight_invisible_monster: MAX_PLAYER_SIGHT 20,
 # system/gamevalue.h:20; MAX_PLAYER_SIGHT / 4 in a DARKNESS dungeon without see_nocto, :437).
 TELEPATHY_RANGE = 20
@@ -261,7 +268,8 @@ def nearest_reading(policy, snapshot, monster) -> tuple:
     - ``DETECTION`` (``_detection_bound``): outside a monster detection cast since it was last
       shown, less what it can have closed since.
 
-    No memory of it: 0."""
+    Remembered and ``stays_put``: its last shown cell's distance (``NEVER_MOVE``).  No memory of
+    it: 0."""
     from hengbot import monster_memory  # import cycle
     distance = game_distance(monster.position, snapshot.player.position)
     if (monster.index, monster.race_id) in {(shown.index, shown.race_id) for shown in
@@ -271,12 +279,25 @@ def nearest_reading(policy, snapshot, monster) -> tuple:
         (monster.index, monster.race_id))
     if entry is None:
         return 0, UNKNOWN
+    if stays_put(policy, monster):
+        return distance, NEVER_MOVE
     elapsed = max(0, snapshot.turn - entry[1])
     moved = -(-elapsed * policy._speed_energy(adjusted_speed(monster)) // ENERGY_NEED_MEAN) + 1
     readings = [(max(0, distance - moved), APPROACH),
                 (_telepathy_bound(policy, snapshot, monster), TELEPATHY),
                 (_detection_bound(policy, snapshot, monster, entry[1]), DETECTION)]
     return max(readings, key=lambda reading: reading[0])
+
+
+def stays_put(policy, monster) -> bool:
+    """``monster``'s own race is shown (``_race_shown``: not a shadower) and closes no distance by
+    its own actions (immobile_threat_memory ``stays_put``: NEVER_MOVE, no spell that moves it).
+
+    Coordinator 2026-12-08 (owner approved): n1-d life-004 (bot-0ca4c1336, Angband 80-98F), 4 of
+    the 9 LEAVEs after *Destruction* were read from ★シヴァの化身の軟革ブーツ (race 1264, a mimic:
+    NEVER_MOVE, EMPTY_MIND, speed +20, HOLD and breaths) remembered 20 cells off, read 19 by the
+    detection bound's assumed moves and inside the spell range plus its actions."""
+    return _race_shown(policy, monster) and immobile_threat_memory.stays_put(policy, monster)
 
 
 def _race_shown(policy, monster) -> bool:

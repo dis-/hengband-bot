@@ -128,9 +128,9 @@ class DeepT1Pending1203RecordedTest(unittest.TestCase):
         monster = mock.Mock(race_id=1, speed=20, fast=False, slow=False)
         with mock.patch.object(deep_t1_verdict.t1_spell_range, "cast_sum", return_value=0), \
                 mock.patch.object(deep_t1_verdict, "_nearest_distance", return_value=15):
-            policy._monrace_knowledge = {1: mock.Mock(abilities=("S_MONSTERS", "TELE_TO"))}
+            policy._monrace_knowledge = {1: mock.Mock(abilities=("S_MONSTERS", "TELE_TO"), names=())}
             self.assertTrue(deep_t1_verdict.threatens_now(policy, snapshot, monster))
-            policy._monrace_knowledge = {1: mock.Mock(abilities=())}
+            policy._monrace_knowledge = {1: mock.Mock(abilities=(), names=())}
             self.assertFalse(deep_t1_verdict.threatens_now(policy, snapshot, monster))
 
     def test_casts_reaching_the_hp_still_leave(self):
