@@ -306,8 +306,15 @@ def park(policy):
         self.assertTrue(any('_no_such_producer' in failure
                             for failure in lint.must_have_producer_failures(sources, gone)))
         planted = dict(sources)
-        planted['town_terminal'] = planted['town_terminal'].replace('reclaim_at_town_end(', 'reclaim(')
+        planted['departure_rescues'] = planted['departure_rescues'].replace(
+            'reclaim_at_town_end(', 'reclaim(')
         self.assertTrue(any('reclaim_at_town_end' in failure
+                            for failure in lint.survival_halt_failures(planted)))
+        # n1-e life-005 2026-12-08 17:07:36: the weapon leaf without its re-arm rescue.
+        planted = dict(sources)
+        planted['departure_rescues'] = planted['departure_rescues'].replace(
+            '"combat_weapon_ready": Rescue(("combat-rearm",))', '"combat_weapon_ready": Rescue(())')
+        self.assertTrue(any('combat-rearm' in failure
                             for failure in lint.survival_halt_failures(planted)))
 
     def test_every_must_have_leaf_lists_the_property_of_its_restore(self):

@@ -19257,6 +19257,17 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "departure_rescues.py:_combat_rearm": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "The combat_weapon_ready rescue at the town end (n1-e life-005 2026-12-08 17:07:36, after n1-b life-426 2026-12-01): takes back for the visit the hands a mining set still holds (mining_loadout.reclaim_at_town_end), then returns the town re-arm through _town_producer_entry (_town_restore_weapon_key); no command of its own.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "departure_rescues.py:_rest": {
     "classification": "producer",
     "rows": [

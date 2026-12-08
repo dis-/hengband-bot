@@ -2718,6 +2718,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "departure_rescues.py:_combat_rearm": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "departure_rescues.py:_equipment_transfer": {
     "classification": "producer",
     "rows": [
