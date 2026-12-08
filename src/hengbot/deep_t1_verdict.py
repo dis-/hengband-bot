@@ -56,7 +56,7 @@ itself.  No depth, level or HP gate.
 from __future__ import annotations
 
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from hengbot import angband_finale, deep_teleport, destruction_use, search_ban, t1_spell_range, threat_tiers
 from hengbot.action_count import ENERGY_NEED_MEAN
@@ -74,6 +74,8 @@ KINDS = (INSTANT_DEATH, DESTROY, LEAVE, PENDING, CARRY_ON)
 PREFIX = "deep-t1:"
 WAIT_REASON = PREFIX + "recall-wait"
 WAIT_WALK_REASON = PREFIX + "recall-wait-walk"
+# The detection cast before a leave read only from remembered T1s' assumed approach (``_redetect``).
+REDETECT_REASON = PREFIX + "redetect"
 # (turn, kind, reason, the acting T1s) of the last verdict asked, for the decision row (``report``).
 MEMORY = "_deep_t1_verdict"
 # (floor_key, kind, the known T1s' keys, HP, the approach's (subject key, cell)) of the floor visit's
@@ -139,8 +141,11 @@ def _verdict(policy, snapshot) -> Verdict | None:
             return _committed(policy, snapshot, Verdict(DESTROY, PREFIX + "destroy-in-reach", acting, targets))
         if deep_teleport._walk_step(policy, snapshot, list(targets)) is not None:
             return _committed(policy, snapshot, Verdict(DESTROY, PREFIX + "destroy-walk", acting, targets))
-        if not any(threatens_now(policy, snapshot, monster) for monster in acting):
+        threatening = [monster for monster in acting if threatens_now(policy, snapshot, monster)]
+        if not threatening:
             return _committed(policy, snapshot, Verdict(PENDING, PREFIX + PENDING, acting, targets))
+        if _redetect(policy, snapshot, threatening):
+            return _committed(policy, snapshot, Verdict(PENDING, REDETECT_REASON, acting, targets))
     return _committed(policy, snapshot, Verdict(LEAVE, PREFIX + (
         "leave-no-means" if not targets or not destruction_use.approach_gates(policy, snapshot)
         else "leave-no-safe-approach"), acting, targets))
@@ -160,7 +165,8 @@ def threatens_now(policy, snapshot, monster) -> bool:
     RF_ABILITY_INDIRECT_MASK: summons, shriek, haste, heal, blink, time stop, teleport self); the
     player's bolts and shots stop at the same 18 cells.  The distance is the least it can be now: a
     remembered one (``DEEP_T1``) may have come one cell nearer for every action it took since it
-    was last shown (``_nearest_distance``)."""
+    was last shown, unless the board proves it farther: beyond the telepathy's reach or outside a
+    detection cast since (``nearest_reading``, coordinator 2026-12-08)."""
     actions = policy._monster_actions(adjusted_speed(monster), snapshot.player.speed, 1)
     casts = t1_spell_range.cast_sum(policy, snapshot, monster)
     if casts >= snapshot.player.hp:
@@ -171,6 +177,48 @@ def threatens_now(policy, snapshot, monster) -> bool:
     return nearest <= actions + 1
 
 
+def _redetect(policy, snapshot, threatening) -> bool:
+    """Before a leave (``LEAVE`` "leave-no-safe-approach") whose threatening T1s (``threatens_now``)
+    are all remembered, not shown, and threaten only through the approach assumed since their last
+    shown cell (no casts of one player turn reaching the HP): a monster detection is usable now
+    (the absorbed Rod of Detection, me_powers ``detection_ready``, or a carried one ready,
+    deep_detection_rod ``zap_ready``; never a wait for a recharge) and none landed since any of
+    them was last shown.  The fresh board decides (``nearest_reading``'s ``DETECTION`` bound);
+    one cast per such T1 sighting, so the next board answers by the same rules.
+
+    Coordinator 2026-12-08 (owner 2026-11-10 「積極的に*破壊*で消しにいく」 and its P1, after the
+    own *Destruction* the exploration goes on; owner 2026-12-08 「強敵を破壊で消したら探索を続行して
+    よいルールにしたはずだが守られているか？」): n1-d life-004 (Angband 92-95F, 40 min on
+    bot-94cd9e79d) made 175 *Destruction* uses, 61 followed by a LEAVE within 80 decisions, 47 of
+    them with every threatening T1 remembered only (recorded distances median 25)."""
+    from hengbot import deep_detection_rod, me_powers, monster_memory  # import cycle
+
+    remembered = monster_memory.entries(policy, snapshot, t1_spell_range.DEEP_T1)
+    hp = snapshot.player.hp
+    turns = []
+    for monster in threatening:
+        reading = nearest_reading(policy, snapshot, monster)[1]
+        entry = remembered.get((monster.index, monster.race_id))
+        if (reading in (SHOWN, UNKNOWN) or entry is None
+                or t1_spell_range.cast_sum(policy, snapshot, monster) >= hp):
+            return False
+        turns.append(entry[1])
+    if not (me_powers.detection_ready(policy, snapshot) or deep_detection_rod.zap_ready(snapshot)):
+        return False
+    landed = [turn for _centre, _radius, turn in (
+        *me_powers.revealing_casts(policy, snapshot, UNKNOWN_RACE_FLAGS),
+        *deep_detection_rod.landed_casts(policy, snapshot))]
+    return not any(turn >= min(turns) for turn in landed)
+
+
+def _redetect_key(policy, snapshot) -> str | None:
+    """The detection ``_redetect`` asked for, else None (the leave's ladder answers the board)."""
+    from hengbot import deep_detection_rod, me_powers  # import cycle
+
+    key = me_powers.power_key(policy, snapshot, me_powers.DEEP_T1_REDETECT)
+    return key if key is not None else deep_detection_rod.zap_now_key(policy, snapshot)
+
+
 def _has_spells(policy, monster) -> bool:
     """``monster``'s race has any spell known (``threatens_now``; unknown counts as having one)."""
     knowledge = policy._monrace_knowledge.get(monster.race_id)
@@ -178,23 +226,117 @@ def _has_spells(policy, monster) -> bool:
 
 
 def _nearest_distance(policy, snapshot, monster) -> int:
-    """The least game distance ``monster`` can be from the player now (``threatens_now``): shown,
-    its distance; remembered, its last shown cell's distance less one cell for each of its actions
-    since (the game gives it speed_to_energy a game turn and an action costs ENERGY_NEED()
-    ``randnor(100, 25)``, monster-processor.cpp:675-681, core/speed-table.h:6: over the game turns
-    since, the mean need, rounded up, and one action more)."""
+    """The least game distance ``monster`` can be from the player now (``threatens_now``), the
+    distance of ``nearest_reading``."""
+    return nearest_reading(policy, snapshot, monster)[0]
+
+
+# What bounded ``nearest_reading``: shown on this board; the approach since the last shown cell;
+# out of the telepathy's reach; outside a monster detection cast since; no memory of it at all.
+SHOWN, APPROACH, TELEPATHY, DETECTION, UNKNOWN = "shown", "approach", "telepathy", "detection", "unknown"
+# Telepathy's reach (monster-update.cpp:433 decide_sight_invisible_monster: MAX_PLAYER_SIGHT 20,
+# system/gamevalue.h:20; MAX_PLAYER_SIGHT / 4 in a DARKNESS dungeon without see_nocto, :437).
+TELEPATHY_RANGE = 20
+# The game distance (Grid::calc_distance) one step can close (a diagonal: (3, 2) is 4, (2, 1) is 2)
+# and the most it exceeds the sum of two legs (measured over every cell pair within 40).
+STEP_CLOSES = 2
+TRIANGLE_SLACK = 1
+# The flags read for a monster whose race the board does not show (a shadower, read as the worst
+# race of the depth: hidden_race): only Detect All reveals every race (hunt_target ``REVEALS``:
+# Detect Evil needs EVIL, Detect Monsters no INVISIBLE).
+UNKNOWN_RACE_FLAGS = frozenset({"INVISIBLE"})
+
+
+def nearest_reading(policy, snapshot, monster) -> tuple:
+    """(the least game distance ``monster`` can be from the player now, what bounded it).
+
+    Shown on this board: its distance.  Remembered (``DEEP_T1``): the greatest of the bounds the
+    board proves (coordinator 2026-12-08):
+
+    - ``APPROACH``: its last shown cell's distance less one cell for each of its actions since
+      (the game gives it speed_to_energy a game turn and an action costs ENERGY_NEED()
+      ``randnor(100, 25)``, monster-processor.cpp:675-681, core/speed-table.h:6: over the game
+      turns since, the mean need, rounded up, and one action more);
+    - ``TELEPATHY`` (``_telepathy_bound``): beyond the telepathy's reach, since it is not shown;
+    - ``DETECTION`` (``_detection_bound``): outside a monster detection cast since it was last
+      shown, less what it can have closed since.
+
+    No memory of it: 0."""
     from hengbot import monster_memory  # import cycle
     distance = game_distance(monster.position, snapshot.player.position)
     if (monster.index, monster.race_id) in {(shown.index, shown.race_id) for shown in
                                             monster_memory.shown_by_index(snapshot).values()}:
-        return distance
+        return distance, SHOWN
     entry = monster_memory.entries(policy, snapshot, t1_spell_range.DEEP_T1).get(
         (monster.index, monster.race_id))
     if entry is None:
-        return 0
+        return 0, UNKNOWN
     elapsed = max(0, snapshot.turn - entry[1])
     moved = -(-elapsed * policy._speed_energy(adjusted_speed(monster)) // ENERGY_NEED_MEAN) + 1
-    return max(0, distance - moved)
+    readings = [(max(0, distance - moved), APPROACH),
+                (_telepathy_bound(policy, snapshot, monster), TELEPATHY),
+                (_detection_bound(policy, snapshot, monster, entry[1]), DETECTION)]
+    return max(readings, key=lambda reading: reading[0])
+
+
+def _race_shown(policy, monster) -> bool:
+    """The board names ``monster``'s own race: its name is the race's (a shadower's 『あやしい影』 is
+    read as another race, hidden_race ``reading_race``)."""
+    knowledge = policy._monrace_knowledge.get(monster.race_id)
+    return knowledge is not None and monster.name in knowledge.names
+
+
+def _telepathy_bound(policy, snapshot, monster) -> int:
+    """TELEPATHY_RANGE + 1 when the board proves ``monster``, not shown, stands beyond the
+    telepathy's reach, else 0.  The game marks every monster within MAX_PLAYER_SIGHT of a
+    telepathic player ``ml`` (monster-update.cpp:425-439 and update_telepathy_sight :244-280) unless
+    its race is EMPTY_MIND (never) or WEIRD_MIND (one game turn in ten, :222-242), and the board
+    lists every ``ml`` monster (bot-json-output.cpp make_detected_monsters_json, the visible list
+    its in-view part).  So it holds only with telepathy now, not hallucinating (the board does not
+    name what it shows), on a dungeon known not DARKNESS (the reach is a quarter there without
+    see_nocto, which the board does not report), and for a monster whose own race is shown with a
+    mind (a shadower's real race is not known)."""
+    from hengbot import ability_sources  # import cycle
+
+    player = snapshot.player
+    if not ability_sources.has_ability(player, "telepathy") or player.hallucinated:
+        return 0
+    info = getattr(policy, "_dungeon_knowledge", {}).get(snapshot.floor_key[0])
+    if info is None or "DARKNESS" in info.flags or not _race_shown(policy, monster):
+        return 0
+    flags = policy._monrace_knowledge[monster.race_id].flags
+    if "EMPTY_MIND" in flags or "WEIRD_MIND" in flags:
+        return 0
+    return TELEPATHY_RANGE + 1
+
+
+def _detection_bound(policy, snapshot, monster, last_shown: int) -> int:
+    """The least distance ``monster`` can be now when a monster detection that would have shown it
+    landed at or after the board it was last shown on (``last_shown``) and did not show it, else
+    0.  detect_monsters_if (spells-detection.cpp:116-143) marks every monster of its kind within
+    the range of the caster's cell, and the next board lists it (``ml``), so at the cast it stood
+    beyond the radius; since then it may have closed STEP_CLOSES a step for each of its actions,
+    and the legs from the cast's cell add TRIANGLE_SLACK.  The casts: me_powers
+    ``revealing_casts`` (the absorbed powers' and a caster's landed uses, their radius) and
+    deep_detection_rod ``landed_casts`` (a carried Rod of Detection's zaps)."""
+    from hengbot import deep_detection_rod, me_powers  # import cycle
+
+    if getattr(policy, "_dungeon_knowledge", {}).get(snapshot.floor_key[0]) is None:
+        return 0  # me_powers reads an unknown dungeon's radius whole (not a DARKNESS third)
+    knowledge = policy._monrace_knowledge.get(monster.race_id)
+    flags = knowledge.flags if knowledge is not None and _race_shown(policy, monster) else UNKNOWN_RACE_FLAGS
+    casts = [*me_powers.revealing_casts(policy, snapshot, flags),
+             *deep_detection_rod.landed_casts(policy, snapshot)]
+    here = snapshot.player.position
+    speed = policy._speed_energy(adjusted_speed(monster))
+    best = 0
+    for centre, radius, turn in casts:
+        if turn < last_shown:
+            continue
+        actions = -(-max(0, snapshot.turn - turn) * speed // ENERGY_NEED_MEAN) + 1
+        best = max(best, radius + 1 - game_distance(centre, here) - TRIANGLE_SLACK
+                   - STEP_CLOSES * actions)
+    return best
 
 
 def _facts(policy, snapshot) -> frozenset:
@@ -418,6 +560,11 @@ def key(policy, snapshot) -> str | None:
             policy.last_reason = threat_tiers.APPROACH_REASON
             return policy._step_toward(snapshot, step)
         return committed_walk_key(policy, snapshot)
+    if found.reason == REDETECT_REASON:
+        detected = _redetect_key(policy, snapshot)
+        if detected is not None:
+            return detected
+        found = replace(found, kind=LEAVE)
     if found.kind in (CARRY_ON, PENDING):
         # The approach under way, before the floor work, the loot, the descent and the explore
         # below (n1-b life-424 66F: seek-downstairs and the approach alternated).
@@ -529,7 +676,8 @@ def _reported_t1s(policy, snapshot, acting) -> list:
     was read from, else the known ones (``CARRY_ON``: all asleep), else the floor visit's
     remembered ones (``leave-held`` on a board that shows none).  At most REPORT_T1S, the most
     dangerous first: race, name, game distance, awake, shown on this board or remembered, the
-    casts of one player turn (t1_spell_range ``cast_sum``) and, for an awake one,
+    casts of one player turn (t1_spell_range ``cast_sum``), the nearest distance ``threatens_now``
+    read and what bounded it (``nearest_reading``, coordinator 2026-12-08) and, for an awake one,
     ``threatens_now``.  Log only.
 
     n1-d life-004 and n1-c life-232 (Angband 80-95F, 2026-12-08): 126 of 140 and 115 of 142 floor
@@ -551,6 +699,7 @@ def _reported_t1s(policy, snapshot, acting) -> list:
                "distance": game_distance(monster.position, here), "awake": not monster.asleep,
                "shown": (monster.index, monster.race_id) in shown,
                "casts": t1_spell_range.cast_sum(policy, snapshot, monster)}
+        row["nearest"], row["bound"] = nearest_reading(policy, snapshot, monster)
         if not monster.asleep:
             row["threatens"] = threatens_now(policy, snapshot, monster)
         rows.append(row)

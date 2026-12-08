@@ -2403,6 +2403,13 @@
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "deep_detection_rod.py:zap_now_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "deep_fall_guard.py:_detection_key": {
     "classification": "data",
     "rows": [
@@ -2453,6 +2460,13 @@
     "delegation": "selected child; no independent success"
   },
   "deep_t1_verdict.py:_recall_wait_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "deep_t1_verdict.py:_redetect_key": {
     "classification": "producer",
     "rows": [
       "survival"

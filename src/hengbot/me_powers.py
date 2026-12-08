@@ -166,6 +166,9 @@ QUEST_REMAINING = "quest-remaining"
 SEALED = "sealed"        # asked by area_mapping in a sealed pocket
 LOOT_ENCLOSURE = "loot-enclosure"  # asked by area_mapping for loot in unmapped surroundings
 MAP_AREA = "map-area"    # the effect whose area mapped_area reads
+# Asked by deep_t1_verdict before a leave read only from remembered T1s' assumed approach
+# (``REDETECT_REASON``, coordinator 2026-12-08): the Rod of Detection's cast, the fresh board decides.
+DEEP_T1_REDETECT = "deep-t1-redetect"
 
 DETECT_RAD = 30          # spell/spells-util.h DETECT_RAD_DEFAULT / DETECT_RAD_MAP
 LITE_RADIUS = 2          # cmd-usestaff.cpp lite_area(..., 2)
@@ -251,7 +254,8 @@ POWERS = (
           preferred=(("rod", SV_ROD_DETECTION),)),
     Power("rod", SV_ROD_DETECTION, devices()[(TVAL_ROD, SV_ROD_DETECTION)].names,
           "detect-all", DETECT_RAD, 10, ("hunt-target-unseen", "quest-remaining-unseen",
-                                         "deep-undetected-step", "deep-monsters-undetected"),
+                                         "deep-undetected-step", "deep-monsters-undetected",
+                                         DEEP_T1_REDETECT),
           powerful="when-safe"),
     # Owner 2026-11-22 「害の無い敵の横でも唱える」 (as the mapping's 「脅威でなければ感知する」).
     Power("staff", SV_STAFF_DETECT_TRAP, POWER_NAMES[SV_STAFF_DETECT_TRAP],
@@ -980,6 +984,8 @@ TRIGGERS = {trigger.name: trigger for trigger in (
     Trigger("deep-undetected-step", frozenset({FLOOR}), _deep_undetected_step, takes_fallback=False),
     Trigger("deep-monsters-undetected", frozenset({FLOOR}), _deep_monsters_undetected,
             takes_fallback=False),
+    Trigger(DEEP_T1_REDETECT, frozenset({DEEP_T1_REDETECT}), lambda ctx, power: True,
+            takes_fallback=False),
     Trigger("fight-unhasted", frozenset({FIGHT}), _fight_unhasted),
     Trigger("deep-arrival-unhasted", frozenset({FLOOR}), _deep_arrival_unhasted),
     # Owner 2026-11-05 named 周辺感知: its Door/Stairs fallback does not map.
@@ -1237,6 +1243,19 @@ def _destruction_first(ctx) -> str | None:
     from hengbot import destruction_use
 
     return destruction_use.before_teleport_away(ctx.policy, ctx.snapshot, ctx.target_hostile)
+
+
+def detection_ready(policy, snapshot) -> bool:
+    """``power_key`` asked with DEEP_T1_REDETECT would cast the absorbed Rod of Detection now (its
+    checks without its side effects: deep_t1_verdict's re-detection reads it before asking)."""
+    if not _gate(policy, snapshot) or casts_realm_spells(snapshot.player.class_id):
+        return False  # a caster's occasions answer from realm_spells, which has no such row
+    memory = getattr(policy, MEMORY, None)
+    if memory is None or memory.floor != snapshot.floor_key:
+        return False
+    ctx = Context(policy, snapshot, DEEP_T1_REDETECT, memory)
+    return any(_hostiles_allow(ctx, power) and _serving(ctx, power, DEEP_T1_REDETECT) is not None
+               for power in POWERS if DEEP_T1_REDETECT in power.triggers)
 
 
 def threat_key(policy, snapshot) -> str | None:

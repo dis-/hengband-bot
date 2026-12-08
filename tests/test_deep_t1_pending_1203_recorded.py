@@ -22,7 +22,7 @@ Recorded: tests/fixtures/n1c-228-deep-pending-1203 (tests/extract_n1c_228_deep_p
 DECLARED CONSTRUCTED: each floor visit is replayed from a fresh production policy primed with its
 first board, each decision completed with the live key (the boards are live's); the revert
 patches ``deep_t1_verdict.threatens_now`` to True (the 2026-12-01 reading: every acting T1
-threatens).
+threatens) and ``_redetect`` to False (no re-detection before the leave then).
 """
 import tests  # noqa: F401 -- isolate live runtime files
 
@@ -73,6 +73,8 @@ class DeepT1Pending1203RecordedTest(unittest.TestCase):
         with contextlib.ExitStack() as stack:
             if revert:
                 stack.enter_context(mock.patch.object(deep_t1_verdict, "threatens_now", lambda *args: True))
+                # Nor the re-detection before the leave (2026-12-08, ``_redetect``).
+                stack.enter_context(mock.patch.object(deep_t1_verdict, "_redetect", lambda *args: False))
             policy = _policy(Path(directory.name), self.monrace)
             start = parse_snapshot(copy.deepcopy(boards[0]), self.monrace)
             policy.prime(start)

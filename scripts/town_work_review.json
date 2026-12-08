@@ -28595,5 +28595,27 @@
     "delegation": "selected child; no independent success",
     "context": "Pure: the worn launcher's rounds a Home take adds on the board (the procurement target less the carried plan), read by _home_ammo_top_up and the queued take in _atomic_home_withdraw_dispatch_key.",
     "evidence": "Data/selector result of the ammunition target (n1-b life-437 rebuy loop); no command or independent credit."
+  },
+  "deep_detection_rod.py:zap_now_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "context": "Asked by deep_t1_verdict._redetect_key (the safe-now rung's re-detection before a leave) on a 50F+ dungeon floor only (zap_ready: deep_detection_rod._deep_floor); never reached in town.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow",
+    "evidence": "Coordinator 2026-12-08 (owner 2026-11-10 「積極的に*破壊*で消しにいく」): the carried rod's zap now through _zap_key (deep-detection-rod:zap), never a wait for its recharge."
+  },
+  "deep_t1_verdict.py:_redetect_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon only: asked by deep_t1_verdict.key under the deep-t1:redetect verdict (50F+, deep_t1_verdict.in_scope).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow",
+    "evidence": "Coordinator 2026-12-08: before a leave read only from remembered T1s' assumed approach, the absorbed Rod of Detection (me_powers.power_key DEEP_T1_REDETECT) else the carried rod's zap (deep_detection_rod.zap_now_key); None and the leave's ladder answers."
   }
 }
