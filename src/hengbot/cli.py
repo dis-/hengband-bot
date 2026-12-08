@@ -466,7 +466,9 @@ TOWN_FUSE_COMBAT_REASON_PREFIXES = (
 # Outermost town safety net. Policy-level repetition checks deliberately reset
 # when gold, pack, or equipment changes, so transaction ping-pong can evade
 # them forever. A continuous town residence this long is faulty regardless of
-# the recorded reasons (about 25+ minutes at normal decision cadence).
+# the recorded reasons (about 25+ minutes at normal decision cadence).  A step
+# that brings a walk closer to its goal than it has been is not counted
+# (_town_walk_advanced): a trip is one decision as the game's travel makes it.
 TOWN_RESIDENCE_STOP_LIMIT = 1500
 # Defined in policy_constants so a reader of recorded rows can name it without
 # importing the driver; re-exported here, where its operator banner lives.
@@ -1051,14 +1053,51 @@ def _advance_town_blocked_iteration(
     return streak, current_durable_state
 
 
+def _town_walk_advanced(
+    reach: tuple[int, int] | None, best_reach: tuple[int, int] | None
+) -> tuple[bool, tuple[int, int] | None]:
+    """Whether this decision's walk beat its claim's best distance, and the new best.
+
+    ``reach`` is the decision's town-hold Reach progress (``decision_reach``:
+    claim id, distance to the claim's goal on the board the decision was made
+    on).  A decision advances when its claim is the claim of ``best_reach`` and
+    its distance is strictly below the best that claim reached; the first
+    decision of a claim never advances.  A claim therefore advances at most its
+    starting distance times, so a walk is finite however it is cut up: the
+    game's travel goes to the entrance in one decision, but every disturb()
+    with stop_travel ends it after a step (core/disturbance.cpp:46-63; a
+    sensed hostile's move, telepathy included, under disturb_unknown -- a
+    race never killed, on by default -- or disturb_high,
+    monster-floor/monster-move.cpp:457-463), and the bot re-issues it each
+    decision (n1-b life-437 2026-12-08 15:47, a telepathic Mind Flayer and an
+    Ixitxachitl priest in the town's water).
+    """
+    if reach is None:
+        return False, best_reach
+    if best_reach is None or best_reach[0] != reach[0]:
+        return False, reach
+    if reach[1] < best_reach[1]:
+        return True, reach
+    return False, best_reach
+
+
 def _advance_town_residence_streak(
-    streak: int, previous_floor_key: tuple | None, floor_key: tuple
+    streak: int,
+    previous_floor_key: tuple | None,
+    floor_key: tuple,
+    advanced: bool = False,
 ) -> int:
-    """Count decisions in one uninterrupted residence on the town floor."""
+    """Count decisions in one uninterrupted residence on the town floor.
+
+    A decision that ``advanced`` its walk (``_town_walk_advanced``) is the
+    route's length, not another decision of the visit's work: it is not
+    counted, so a trip costs the same whether the game's travel reached the
+    entrance in one decision or was cut after every step.
+    """
     if floor_key != previous_floor_key:
         streak = 0
     if floor_key[0] == 0 and floor_key[1] == 0:
-        return streak + 1
+        return streak if advanced else streak + 1
     return 0
 
 
@@ -4854,6 +4893,7 @@ def _run_follow(
         )
         town_residence_streak = 0
         residence_floor_key = None
+        residence_best_reach = None
         starving_streak = 0
         starving_last_position = None
         cell_guard_last_position = None
@@ -5424,10 +5464,14 @@ def _run_follow(
                             flush=True,
                         )
                         return incident_stop("loop-detected", snapshot)
+                    residence_advanced, residence_best_reach = _town_walk_advanced(
+                        decision_reach(policy), residence_best_reach
+                    )
                     town_residence_streak = _advance_town_residence_streak(
                         town_residence_streak,
                         residence_floor_key,
                         snapshot.floor_key,
+                        residence_advanced,
                     )
                     residence_floor_key = snapshot.floor_key
                     if town_residence_streak >= TOWN_RESIDENCE_STOP_LIMIT:

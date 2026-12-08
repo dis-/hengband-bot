@@ -24,6 +24,18 @@ again) are not the relief's trim and are not checked.
 Each key is acknowledged as the recorded replays acknowledge it (``confirm_key_posted`` and the
 staged prompt chain), the live CLI's rewrites applied (replay_town_arrival.cli_driver).  The town
 has no monster (DECLARED); the speed and the turn advance are constructed (10 game turns a key).
+
+``disturbed_travel``: a monster the player senses keeps moving, so the game's travel stops after
+every step (DECLARED CONSTRUCTED from core/disturbance.cpp:46-63 and
+monster-floor/monster-move.cpp:457-463: a sensed hostile of a race never killed disturbs the travel
+on its every move; n1-b life-437 2026-12-08 15:47).  A travel then moves one step of a shortest
+8-way route to its entrance over the board's enterable grids, and a travel sent while the last one's
+goal is unreached shows the game's 「トラベルを継続しますか？」 (cmd-travel.cpp decide_travel_goal; the
+key's ``n`` declines it).  The sensed monsters of the first board stay on every board.
+
+``residence`` counts the visit's decisions as the live CLI's town-residence net counts them
+(cli ``_town_walk_advanced`` and ``_advance_town_residence_streak``, TOWN_RESIDENCE_STOP_LIMIT):
+the machine check that a cut-up walk costs the net what a whole one costs.
 """
 import contextlib
 import copy
@@ -32,11 +44,12 @@ import json
 import re
 
 from hengbot.item_identity import memory_identity_of_signature
-from hengbot.model import SPELLBOOK_TVALS, parse_snapshot
+from hengbot.model import SPELLBOOK_TVALS, Position, parse_snapshot
 from hengbot.policy import staged_prompt_chain_matches
 from hengbot.policy_constants import (
     EQUIPMENT_SLOT_KEY, PACK_CAPACITY, STORE_HOME, TOWN_TRAVEL_STORE_SYMBOLS,
 )
+from hengbot.town_hold import decision_reach
 
 LETTERS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 DIRECTIONS = {"1": (1, -1), "2": (1, 0), "3": (1, 1), "4": (0, -1),
@@ -62,6 +75,9 @@ class SaleReacquired(AssertionError):
     town visit, n1-b life-437 2026-12-08 04:13 town:blocked:overweight-surplus-rebuy-loop).  A kind is its remembered identity
     (item_identity ``memory_identity_of_signature``: an inscription or a discount aside)."""
 
+
+# The game's question when a travel is sent before the last one reached its goal (cmd-travel.cpp).
+TRAVEL_CONTINUE_PROMPT = "トラベルを継続しますか？[y/n]"
 
 # The weight relief's sale decisions (policy_home ``_overweight_surplus_sale_key``).
 RELIEF_SALE = "town:overweight-surplus-sold"
@@ -95,8 +111,17 @@ def _merges(left, right):
 
 
 class TownVisit:
-    def __init__(self, policy, raw, *, pages, shelf, home_answer, driver, scratch, sale_price=None):
+    def __init__(self, policy, raw, *, pages, shelf, home_answer, driver, scratch, sale_price=None,
+                 disturbed_travel=False):
         self.policy, self.raw, self.driver = policy, copy.deepcopy(raw), driver
+        self.disturbed_travel = disturbed_travel
+        # The sensed monsters that keep disturbing the travel (``disturbed_travel``).
+        self.sensed = copy.deepcopy(raw.get("detected_monsters") or []) if disturbed_travel else []
+        # The goal of a travel the disturbance stopped short of it (Travel::get_goal).
+        self.travel_goal = None
+        self.board = None
+        # The live CLI's town-residence net over this visit.
+        self.residence, self.residence_best = 0, None
         # ``sale_price(item) -> gold per unit`` pays a sale (DECLARED CONSTRUCTED by the caller);
         # None: a sale pays nothing (the stores' purchase price is not modelled).
         self.sale_price = sale_price
@@ -121,10 +146,9 @@ class TownVisit:
         self._quiet(self.raw)
 
     # ------------------------------------------------------------ the loop
-    @staticmethod
-    def _quiet(raw):
+    def _quiet(self, raw):
         raw["visible_monsters"] = []
-        raw["detected_monsters"] = []
+        raw["detected_monsters"] = copy.deepcopy(self.sensed)
         raw["messages"] = []
 
     def decide(self):
@@ -137,7 +161,19 @@ class TownVisit:
         with contextlib.redirect_stdout(io.StringIO()):
             key = self.driver(policy, board, policy.choose_key(board))
         self.rows.append((key, policy.last_reason))
+        self.board = board
+        if key:
+            self.count_residence(board)
         return board, key
+
+    def count_residence(self, board):
+        """The decision as the live CLI's town-residence net counts it (cli.py main loop: a
+        decision without a key returns before the net)."""
+        from hengbot.cli import _advance_town_residence_streak, _town_walk_advanced
+        advanced, self.residence_best = _town_walk_advanced(
+            decision_reach(self.policy), self.residence_best)
+        self.residence = _advance_town_residence_streak(
+            self.residence, board.floor_key, board.floor_key, advanced)
 
     def run(self, limit):
         """Decide and answer until the recall is read (True) or ``limit`` decisions (False)."""
@@ -410,6 +446,48 @@ class TownVisit:
             page_number = 0
         return page_number
 
+    def route_step(self, here, goal):
+        """The first step of a shortest 8-way route from ``here`` to ``goal`` over the enterable
+        grids of the board the key was decided on and, off its window (a town at night shows the
+        lit grids only), the floors and doors the policy knows (``here`` when there is none)."""
+        board, start, end = self.board, Position(*here), Position(*goal)
+        policy = self.policy
+        remembered = (policy._floor_t | policy._door_t
+                      | policy._remembered_floor_t | policy._remembered_door_t)
+        previous, frontier = {start: None}, [start]
+        while frontier and end not in previous:
+            following = []
+            for cell in frontier:
+                for dy, dx in DIRECTIONS.values():
+                    step = Position(cell.y + dy, cell.x + dx)
+                    grid = board.grid_at(step)
+                    walkable = (grid.enterable if grid is not None
+                                else (step.y, step.x) in remembered)
+                    if step in previous or (step != end and not walkable):
+                        continue
+                    previous[step] = cell
+                    following.append(step)
+            frontier = following
+        if end not in previous:
+            return here
+        cell = end
+        while previous[cell] != start:
+            cell = previous[cell]
+        return cell.y, cell.x
+
+    def disturbed_step(self, following, here, entrance, store):
+        """A travel the sensed monster stops after one step (``disturbed_travel``)."""
+        if self.travel_goal is not None and self.travel_goal != here:
+            following["messages"] = [TRAVEL_CONTINUE_PROMPT]
+        cell = self.route_step(here, entrance)
+        following["player"]["y"], following["player"]["x"] = cell
+        if cell == entrance:
+            self.travel_goal = None
+            following["store"] = self.page(store)
+        else:
+            self.travel_goal = entrance
+        return following
+
     def reply(self, key):
         raw = self.raw
         following = copy.deepcopy(raw)
@@ -421,14 +499,17 @@ class TownVisit:
         travel = re.match(r"\x1b?`n(.)\.", key)
         if travel and travel.group(1) in TOWN_TRAVEL_STORE_SYMBOLS:
             target = TOWN_TRAVEL_STORE_SYMBOLS.index(travel.group(1))
+            if self.disturbed_travel:
+                return self.disturbed_step(following, here, self.entrance[target], target)
             following["player"]["y"], following["player"]["x"] = self.entrance[target]
             following["store"] = self.page(target)
             return following
         walk = re.fullmatch(r"\x1b?`n([1-46-9]+)\.", key)
         if walk:
-            # A travel along its path of steps: the walk ends on its last grid.
+            # A travel along its path of steps: the walk ends on its last grid (the first one
+            # when the travel is disturbed).
             y, x = here
-            for step in walk.group(1):
+            for step in walk.group(1)[:1] if self.disturbed_travel else walk.group(1):
                 dy, dx = DIRECTIONS[step]
                 y, x = y + dy, x + dx
             following["player"]["y"], following["player"]["x"] = y, x
