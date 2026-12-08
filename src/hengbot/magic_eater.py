@@ -10,7 +10,8 @@ from hengbot.town_arbiter import claims
 from hengbot.magic_eater_devices import (
     PLAYER_CLASS_MAGIC_EATER, is_absorption_device, power_command_refused,
 )
-from hengbot.me_device_policy import absorb_candidate, town_absorb_candidate
+from hengbot.me_device_attacks import mark_stale
+from hengbot.me_device_policy import KINDS as DEVICE_KINDS, absorb_candidate, town_absorb_candidate
 from hengbot.policy_constants import MAGIC_MISSILE_REASON
 
 
@@ -47,6 +48,12 @@ def absorb_key(policy, snapshot, hostiles):
         return None
     policy.last_reason = ABSORB_REASON
     key = "G" + candidate.slot
+    # The absorbed kind gains uses (mind/mind-magic-eater.cpp gain_magic): its displayed list is
+    # stale until the game shows it again (me_powers_refresh ``resume_read_key`` reads it on the
+    # next board).  n1-b life-438 (Mindflayer Magic-Eater CL1, 2026-12-08 17:53): the lists were
+    # read at the birth, before the birth wand (17 uses) was absorbed, and never again; Q34's
+    # readiness measured the blows alone (0.86 against 3.5, quest_absorbed_attack).
+    mark_stale(policy, {DEVICE_KINDS[candidate.tval]})
     if snapshot.in_town:
         policy._offer_execution(
             key, producer="quest-request", work_id=ABSORB_REASON,
