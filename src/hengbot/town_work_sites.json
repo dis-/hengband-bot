@@ -21926,6 +21926,20 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "town_hostile_avoid.py:_path": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "town_hostile_avoid.py:key": {
+    "classification": "adapter",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "town_last_stand.py:key": {
     "classification": "producer",
     "rows": [

@@ -5283,6 +5283,12 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         # still reaches the same evaluators at the start of ``_decide``.
         if self._store_entry_posted_owner is not None:
             self._evaluate_cross_decision_latches(snapshot)
+        # A hunter the character cannot beat is answered before the store-entry wait re-walks the
+        # errand toward it (n1-b life-437 2026-12-08, town_hostile_avoid).
+        from hengbot import town_hostile_avoid
+        avoided = town_hostile_avoid.key(self, snapshot)
+        if avoided is not None:
+            return avoided
         posted_entry_owner = self._store_entry_posted_owner
         if posted_entry_owner is not None:
             if (
