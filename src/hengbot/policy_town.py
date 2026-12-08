@@ -7296,13 +7296,24 @@ class TownMixin:
         (guardian_bounce_fallback, supervisor 2026-12-07: never a stop).  False
         only when none of them can start; the caller then stops visibly on
         guardian-bounce-no-alternate.
+
+        Each True is followed by the caller's wait; the waits of one visit for one
+        bounced dungeon are bounded (guardian_bounce_fallback ``SWITCH_WAITS``): once
+        spent, a selection did not hold and the switch takes the mining set directly
+        (n1-b life-443 2026-12-09).
         """
-        return self._activate_safe_recall_fallback(
-            snapshot,
-            self._dungeon_entry_depth(snapshot, dungeon_id, via_recall=True),
-            guardian_bounced_dungeon=dungeon_id,
-        ) is not None or guardian_rumor.arm(self, snapshot, dungeon_id) or (
-            guardian_bounce_fallback.switch(self, snapshot, dungeon_id))
+        if guardian_bounce_fallback.spent(self, snapshot, dungeon_id):
+            made = guardian_bounce_fallback.spent_answer(self, snapshot, dungeon_id)
+        else:
+            made = self._activate_safe_recall_fallback(
+                snapshot,
+                self._dungeon_entry_depth(snapshot, dungeon_id, via_recall=True),
+                guardian_bounced_dungeon=dungeon_id,
+            ) is not None or guardian_rumor.arm(self, snapshot, dungeon_id) or (
+                guardian_bounce_fallback.switch(self, snapshot, dungeon_id))
+        if made:
+            guardian_bounce_fallback.count(self, snapshot, dungeon_id)
+        return made
 
     def _guardian_rumor_no_inn_step_key(self, snapshot: Snapshot) -> str:
         """The rumor owner has no step: leave the inn tile, or stop visibly.

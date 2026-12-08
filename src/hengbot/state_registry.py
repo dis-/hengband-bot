@@ -491,6 +491,11 @@ REGISTRY = (
       "fled_floor_stairs: fled floor pending (no comment at its definition)"),
     S("_fled_floor_stairs", "fled_floor_stairs", LIFE,
       "fled_floor_stairs: fled floor stairs (no comment at its definition)"),
+    # guardian_bounce_fallback
+    S("_guardian_switch_waits", "guardian_bounce_fallback", LIFE,
+      "(town visit epoch, bounced dungeon, switches made): the guardian switch's bounded waits "
+      "(SWITCH_WAITS, n1-b life-443 2026-12-09); keyed by the visit's epoch, so a new visit "
+      "counts afresh."),
     # guardian_rumor
     S("_guardian_rumor_bounced", "guardian_rumor", LIFE,
       "The dungeon that bounced a character whose next destination is a rumor away (guardian_rumor)."),
@@ -2543,6 +2548,10 @@ _ONCE = "the record's own once-per-process mark: a new process reads its record 
 _CACHE = "the record's own write cache: a new process writes its first record"
 
 RESTART = {
+    # guardian_bounce_fallback: the guardian switch's waits of this visit; a new process counts
+    # afresh (at most SWITCH_WAITS more waits before its mining set).
+    "_guardian_switch_waits": Restart(MAY_BE_LOST, "guardian_bounce_fallback",
+                                      "a new process counts the visit's switch waits afresh"),
     # Terrain facts (sealed_pocket ``melts``, _stops_player_projection): configuration, not
     # state, read from lib/edit/TerrainDefinitions.jsonc into the policy's constructor at start.
     "_stone_terrain_ids": Restart(PERSISTED, "policy",
