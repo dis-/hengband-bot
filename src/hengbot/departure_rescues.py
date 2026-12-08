@@ -45,6 +45,9 @@ The rescues are the owner rules' remedies, each an existing owner's own key:
                      (town_terminal ``survival_room_swap_key``);
 ``admitted-landing`` depart to the deepest landing the worn kit is admitted to (town_terminal
                      ``admitted_landing_key``, the one owner policy ``_activate_safe_recall_fallback``);
+``combat-rearm``     wield the carried combat weapon in place of a digger or an empty main hand
+                     (the town re-arm ``_town_restore_weapon_key``), taking back for the visit
+                     the hands a mining set still holds (mining_loadout ``reclaim_at_town_end``);
 ``rest``             rest off HP, mana and a temporary status.
 
 Each action starts at most ``ATTEMPTS_PER_VISIT`` times per leaf in a visit
@@ -130,7 +133,9 @@ RESCUES: dict[str, Rescue] = {
     # and the ドラゴン・ブーツ {r乱} at Home): the swap that wears the owned piece, then the
     # deepest landing the worn kit is admitted to.
     "equipment_departure_ready": Rescue(("equipment-transfer", "depth-ability-swap", "admitted-landing")),
-    "combat_weapon_ready": Rescue((), "the equipment transaction owns it; its exhaustion is a named stop"),
+    # n1-b life-426 2026-12-01 23:29:22 and n1-e life-005 2026-12-08 17:07:36: the town end stopped
+    # on it with the weapon in the pack (the re-arm held off while a mining set held the hands).
+    "combat_weapon_ready": Rescue(("combat-rearm",)),
     "teleport_items_safe": Rescue((), "the equipment transaction owns it; its exhaustion is a named stop"),
     "home_catalog_ready": Rescue((), "the Home scan owns it; an unroutable Home defers it"),
     "identification_need_clear": Rescue((), "the identification owner answers before the town end"),
@@ -407,6 +412,24 @@ def _admitted_landing(policy: Any, board: Any, leaf: str) -> str | None:
         policy, board, material, town_terminal.verdict_town_end(material))
 
 
+def _combat_rearm(policy: Any, board: Any, leaf: str) -> str | None:
+    """The town re-arm (``_town_restore_weapon_key``) for ``combat_weapon_ready``.
+
+    The re-arm declines while a mining set holds the hands (mining_loadout ``hands_lent``); at the
+    town end the lending ends for the visit (``reclaim_at_town_end``) and the re-arm answers.  A
+    set the town end closed as unfinishable (town_end_mining ``close_unfinishable``) no longer
+    lends them, and the re-arm answers as well.  n1-e life-005 2026-12-08 17:07:36 (zombie
+    Magic-Eater Lv9, build bot-4121f48f9): a "prepare" set held the hands with シャベル in both,
+    the town end closed it, the 12-01 reclaim (asked only while the hands were lent) no longer
+    applied, and the visit stopped on town:blocked:survival:combat_weapon_ready with タルワール
+    and ショート・ソード in the pack.
+    """
+    from hengbot import mining_loadout
+    mining_loadout.reclaim_at_town_end(policy, board)
+    return policy._town_producer_entry(
+        "_town_restore_weapon_key", lambda: policy._town_restore_weapon_key(board), board=board)
+
+
 def _rest(policy: Any, board: Any, leaf: str) -> str | None:
     from hengbot.policy_constants import REST_MACRO
     player = board.player
@@ -430,6 +453,7 @@ ACTIONS: dict[str, Callable[[Any, Any, str], str | None]] = {
     "equipment-transfer": _equipment_transfer,
     "depth-ability-swap": _depth_ability_swap,
     "admitted-landing": _admitted_landing,
+    "combat-rearm": _combat_rearm,
     "rest": _rest,
 }
 

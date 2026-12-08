@@ -645,9 +645,15 @@ def survival_halt_failures(sources: dict[str, str]) -> list[str]:
                                     f'reads the trip target {trip}: the dive leaves without it '
                                     '(the trip keeps its own gate)')
     failures += must_have_producer_failures(sources)
-    if 'reclaim_at_town_end(' not in terminal:
-        failures.append('town_terminal.py: the town end stops on combat_weapon_ready without taking '
-                        'back the hands a mining set holds (mining_loadout.reclaim_at_town_end)')
+    # The weapon leaf's rescue re-arms before the town end names its stop, taking back the hands a
+    # mining set holds (n1-b life-426 2026-12-01; n1-e life-005 2026-12-08: the set closed as
+    # unfinishable no longer lent them and the stop came with the weapon in the pack).
+    rescues = sources.get('departure_rescues', '')
+    if ('reclaim_at_town_end(' not in rescues
+            or '"combat_weapon_ready": Rescue(("combat-rearm",' not in rescues):
+        failures.append('departure_rescues.py: combat_weapon_ready has no combat-rearm rescue that '
+                        'takes back the hands a mining set holds (mining_loadout.reclaim_at_town_end) '
+                        'before the town end stops')
     return failures
 
 

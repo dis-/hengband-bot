@@ -593,6 +593,16 @@ class TownVisit:
             item["known"] = item["fully_known"] = True
             self.events.append(("identify", item["name"]))
             return following
+        refill = re.fullmatch(r"\\?F([a-z])", key)
+        if refill:
+            # A flask poured into the worn lantern (cmd-refill.cpp do_cmd_refill_lamp: one flask
+            # used, the fuel clamped to FUEL_LAMP with 「ランプの油は一杯だ。」).  DECLARED: the
+            # lantern is reported full (the fuel of an unidentified lantern is not modelled).
+            flask = self._pack_item(following, refill.group(1))
+            self._take_out(following, flask, 1)
+            following["messages"] = ["ランプに油を注いだ。", "ランプの油は一杯だ。"]
+            self.events.append(("refill", flask["name"]))
+            return following
         use = re.match(r"([qE])([a-z])$", key)
         if use:
             item = next(it for it in following["inventory"] if it["slot"] == use.group(2))

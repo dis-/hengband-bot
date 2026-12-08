@@ -3114,6 +3114,12 @@ class ShopMixin(InStoreMixin):
                             and item.sval == SV_WAND_STONE_TO_MUD
                             and item.charges > 0
                             and not self._has_charged_stone_to_mud(snapshot)
+                            # Owner 2026-10-31 (me_device_policy answer 3) Stone to Mud
+                            # 「1本目だけ買う」: the Magic-Eater's absorbed power is its
+                            # carried wand.  n1-e life-005 2026-12-08 17:07: each absorbed
+                            # copy left no wand, so the Black Market sold it four more at
+                            # 1,645 (and each rode a Tower trip of 1,150), 22,003 -> 2,005 gold.
+                            and not me_capability.has(self, snapshot, "wand", SV_WAND_STONE_TO_MUD)
                         )
                     )
                     # The owner's table rules optional buys (consumable_policy).

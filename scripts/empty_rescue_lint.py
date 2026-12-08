@@ -32,7 +32,6 @@ ALLOWED = {
     "digger_withdrawal_resolved": "bounded by the digger's own fallback buy (_digger_buy_fallback_available)",
     "free_pack_slots_ready": "the space owners (Home deposit, sale, destroy) answer before the town end",
     "organization_complete": "the organization sale answers before the town end",
-    "combat_weapon_ready": "the town re-arm answers it in town_end_key (reclaim_at_town_end)",
     "teleport_items_safe": "the equipment transaction owns it; its exhaustion is a named stop",
     "home_catalog_ready": "the Home scan owns it; an unroutable Home defers it",
     "identification_need_clear": "the identification owner answers before the town end",

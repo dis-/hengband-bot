@@ -2916,15 +2916,6 @@ def town_end_key(policy: Any, board: Any) -> str:
             key = waived_departure_key(policy, board, end.conditions, cause=MINING_SPENT_CAUSE)
             if key is not None:
                 return key
-    if (end.kind not in FORCED_KINDS and "combat_weapon_ready" in end.conditions
-            and mining_loadout.reclaim_at_town_end(policy, board)):
-        # The weapon leaf's own rescue (the town re-arm) declined only because a mining set held
-        # the hands: it answers now, before any stop (mining_loadout ``reclaim_at_town_end``).
-        hands = policy._town_producer_entry(
-            "_town_restore_weapon_key",
-            lambda: policy._town_restore_weapon_key(board), board=board)
-        if hands is not None:
-            return hands
     if end.kind not in FORCED_KINDS and "depth_abilities" in end.conditions:
         # An abandoned swap's carried piece is worn before anything else (equipment_capacity
         # ``abort_rewear_key``).
