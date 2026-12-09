@@ -16,8 +16,8 @@ The cash wares (``ware``), Home stock only:
 
 Each ware still passes every gate of the Home sale (``_home_full_sale_candidate``: retention,
 reservations, named keeps, identification) and leaves through the existing Home junk sweep
-(item_fate.sweep_ware, policy_home ``_begin_home_junk_sweep``), most valuable first, past the
-sweep's per-stay bound.  While one is left (``pending``) ``_start_fundraising`` waits; once the gold
+(item_fate.urgent_sweep_ware, policy_home ``_begin_home_junk_sweep``), most valuable first, past the
+sweep's per-stay bound (up to item_fate.SWEEP_URGENT_LIMIT_PER_VISIT wares a visit).  While one is left (``pending``) ``_start_fundraising`` waits; once the gold
 is back over the line, or no ware is left, or the sweep ended without a take this stay
 (``end``), the mining set opens as before.  Nothing else is sold for it: weapons, armour,
 artifacts, survival supplies and *Destruction* staves keep their rules.

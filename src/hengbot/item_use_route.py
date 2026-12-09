@@ -12,7 +12,7 @@ live route is surplus:
    reservation (a Q25 carry, the *Remove Curse* reserve, the Stone to Mud keep-all) holds it;
  * it is never shelved at Home (``_home_deposit_candidate``) -- it is sold at a store that buys
    it (the town organization sale, ``sale_candidate``; a Home copy by the Home sweep,
-   item_fate.sweep_ware), and destroyed when no store buys it (policy_helpers._junk_class's
+   item_fate.ordinary_sweep_ware), and destroyed when no store buys it (policy_helpers._junk_class's
    ``no-use-route`` class: ``disposable``);
  * no purchase rung buys it back (policy_shop._matching_live_purchase_rungs); the departure
    ledger's own requirement buys only kinds whose row holds for every character (the lint).

@@ -12,9 +12,12 @@ Owner 2026-11-15, restating it: 「破壊の杖は最優先で購入、所持金
 
 When the optional reserve (owner 2026-10-08 「必需品1回分の補充代を残す」) leaves the
 staff out of reach, Home's spare melee weapons, launchers and body armour pay for it: the
-existing junk sweep (item_fate.sweep_ware, the full-Home relief's take and sale)
-takes them out and sells them one at a time, rank 21+ first, then 11-20, then
-10..1, cheapest first within a rank.  Every rank is in (11-15 「アーティファクト以外
+existing junk sweep (item_fate.urgent_sweep_ware, the full-Home relief's take and sale)
+takes them out in batches and sells them, rank 21+ first, then 11-20, then
+10..1, cheapest first within a rank; at most item_fate.SWEEP_URGENT_LIMIT_PER_VISIT pieces a
+town visit (n1-b life-443 2026-12-09: one piece a round trip, 22 pieces in 21 minutes, the
+visit retired on the server's surface rule), the rest on a later visit while the shelf keeps
+the staff.  Every rank is in (11-15 「アーティファクト以外
 全て」); artifacts and unidentified pieces are unranked and stay, and the optimizer's
 chosen pieces are not spare (spare_gear.released, asked by ``_home_full_sale_candidate``,
 which also honours every retention, reservation and named keep).  If even every
@@ -68,6 +71,8 @@ deep_detection_rod ``purchase_wanted``).  The owner did not say 「売ってで�
 (``_affordable``, the shortfall's own reading) and no Home spare is ever sold for it.
 """
 from __future__ import annotations
+
+import weakref
 
 from hengbot.home_full_relief import relief_of
 from dataclasses import dataclass
@@ -296,7 +301,42 @@ def plan(policy: Any, snapshot: Any) -> tuple:
     if short is None or short <= 0 or not policy._home_knowledge_current:
         return ()
     return decision_memo(policy, "bm-destruction-fund", snapshot, short,
-                         lambda: _plan(policy, snapshot, short))
+                         lambda: _remembered_plan(policy, snapshot, short))
+
+
+# The plan of the last census, gold and pack, per policy (``_remembered_plan``).  Not policy
+# state: a restored or copied policy plans again on its first read.
+_PLANS: "weakref.WeakKeyDictionary" = weakref.WeakKeyDictionary()
+
+
+def _plan_mark(policy: Any, snapshot: Any, short: int) -> tuple:
+    """What the plan reads: the census (the catalogue object itself), the gold and the pack
+    (``_census_mark``), the equipment and the shortfall it covers."""
+    return (_census_mark(policy, snapshot), short,
+            tuple((item.tval, item.sval, item.count) for item in snapshot.equipment))
+
+
+def _remembered_plan(policy: Any, snapshot: Any, short: int) -> tuple:
+    """``_plan``, read again only when the census, the gold, the pack or the shortfall changed.
+
+    One plan asks the sale gates of every Home stack (``_home_full_sale_candidate``: retention,
+    reservations, the ranking) and cost 18-30 s a decision on the soak server; ``decision_memo``
+    kept it for one decision only, and the decision row's facts (cli
+    ``_capture_decision_facts``, outside any decision) asked it twice more through the departure
+    leaf (``staff_pending``).  n1-b life-443 2026-12-09 20:21-20:43: 1,050 s of the 1,379 s of
+    the visit's walls were those facts, 309 s the choices, between sales of a few gold each.
+    """
+    stock = policy._home_knowledge_items
+    mark = _plan_mark(policy, snapshot, short)
+    try:
+        remembered = _PLANS.get(policy)
+    except TypeError:  # an unhashable test double plans every time
+        return _plan(policy, snapshot, short)
+    if remembered is not None and remembered[0] is stock and remembered[1] == mark:
+        return remembered[2]
+    chosen = _plan(policy, snapshot, short)
+    _PLANS[policy] = (stock, mark, chosen)
+    return chosen
 
 
 def _plan(policy: Any, snapshot: Any, short: int) -> tuple:
