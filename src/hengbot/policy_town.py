@@ -5333,8 +5333,18 @@ class TownMixin:
             if category == "recall":
                 # Recall's suppliers include Home's scrolls only when they
                 # cover the shortage: the time-pass's own judgement is the one
-                # this town's stock-out is (recall_stockout_travel).
-                if self._recall_stockout_persists(snapshot):
+                # this town's stock-out is (recall_stockout_travel).  A supplier the visit did
+                # not enter is still known by the page remembered in its restock window, as for
+                # the other departure supplies (``_cross_town_local_shortfall``): the time-pass's
+                # judgement reads that supplier as a seller (``_supply_store_obtainable``) while
+                # the supply gap and the shopping (``_shelf_stop_tried``) read it as tried.
+                # n1-a life-546 2026-12-09 13:37: Word of Recall 2 of 11, the Alchemist's page
+                # of this visit and the Temple's remembered page without a scroll, 9.5M gold;
+                # no rescue answered (supplier-visit skips a purchase gap, the mining had no
+                # digger) and the visit stopped town:blocked:survival:recall_departure_ready
+                # (tests/test_n1a_546_recall_stockout_halt_1209_recorded.py).
+                if (self._recall_stockout_persists(snapshot)
+                        or self._cross_town_local_shortfall(snapshot, category, quantity)):
                     unobtainable.append(category)
                 continue
             suppliers = set(self._cross_town_supplier_types(snapshot, category))
