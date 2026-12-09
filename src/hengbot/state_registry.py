@@ -445,6 +445,8 @@ REGISTRY = (
       "dive_haul: carried units by kind on the board before"),
     S("_dive_start_units", "dive_haul", LIFE,
       "dive_haul: carried units by kind at the dive's start"),
+    S("_dive_start_stacks", "dive_haul", LIFE,
+      "dive_haul: pack stacks by kind at the dive's start (filled_pack)"),
     # door_detect_cover
     S("_door_detect_cover", "door_detect_cover", FLOOR,
       "door_detect_cover: the door detections of this floor visit (their walls count as searched)"),
@@ -2548,6 +2550,10 @@ _ONCE = "the record's own once-per-process mark: a new process reads its record 
 _CACHE = "the record's own write cache: a new process writes its first record"
 
 RESTART = {
+    # dive_haul ``filled_pack``: without the dive's start stacks a full pack reads filled (the
+    # pack-full return as before the field); the next dive's start records them again.
+    "_dive_start_stacks": Restart(MAY_BE_LOST, "dive_haul",
+                                  "a new process reads a full pack as filled until the next dive starts"),
     # guardian_bounce_fallback: the guardian switch's waits of this visit; a new process counts
     # afresh (at most SWITCH_WAITS more waits before its mining set).
     "_guardian_switch_waits": Restart(MAY_BE_LOST, "guardian_bounce_fallback",

@@ -6,7 +6,7 @@ from hengbot.quest_strategies import heal_potion_svals
 from hengbot.item_identity import same_memory
 from hengbot import equipment_rules, finale_bm_tour, finale_descent, finale_hold, finale_prep, finale_teleport_tour
 from hengbot import angband_finale, home_take_admission, overweight_departure
-from hengbot import deep_climb, departure_leaf_classes, dive_floor, fled_floor_stairs, fundraising_route, return_start
+from hengbot import deep_climb, departure_leaf_classes, dive_floor, dive_haul, fled_floor_stairs, fundraising_route, return_start
 from hengbot import hunt_items, recall_wait_rest, recall_wait_unknown_path, restock_wait
 from hengbot import arena, bm_tour, recall_stockout_travel, zul_trip
 from hengbot import heroism_potion, quest_optional_carry, realm_spell_book, torch_release
@@ -8915,7 +8915,9 @@ class TownMixin:
             # Read by the dive judgement in _observe: this dive's own return.
             self._dive_guardian_return = True
             return True
-        if len(snapshot.inventory) >= PACK_CAPACITY:
+        # Only a pack this dive filled (dive_haul ``filled_pack``): a pack the town sent out full
+        # goes on with the dive (n1-a life-546 2026-12-09).
+        if dive_haul.filled_pack(self, snapshot):
             return_start.set_trigger(self, "pack-full")
             return True
         # Hungry with nothing edible left ends ANY run — including mining and

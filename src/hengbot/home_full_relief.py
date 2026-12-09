@@ -119,6 +119,10 @@ class HomeFullRelief:
     # carried when it was chosen.  Taken out, the row is released from the shortfall
     # (home_supply_cap ``release`` / ``released``, n1-a life-546 2026-12-07 23:01).
     restock_released: dict = field(default_factory=_dict)
+    # The relief found no ware with the pack and the Home both full and now sells its parked
+    # deposits whose pack fate sells them (policy_home ``_home_full_parked_sale_key``, n1-a
+    # life-546 2026-12-09 pack-full churn).
+    parked_sale: bool = False
 
     # --- Resetting ------------------------------------------------------------------------------
     def reset(self, *names: str) -> None:

@@ -26,7 +26,7 @@ from hengbot import home_identification, home_pass_charge, home_round_trip, home
 from hengbot.home_full_relief import (
     DESTROY_FIELDS, SALE_DESTROY_FIELDS, SKIP_FIELDS, HomeFullRelief, ReliefAttribute, relief_of,
 )
-from hengbot.town_pack_budget import home_take_fits, pending_purchases, round_trip_fits
+from hengbot.town_pack_budget import free_slots, home_take_fits, pending_purchases, round_trip_fits
 from hengbot.town_pack_headroom import find_deposit, make_room_for_home_take
 from hengbot.policy_constants import ADJ_STR_WEIGHT_LIMIT, AMMO_CARRY_TARGET, HOME_VISIT_LIMIT, TOWN_IDS_WITH_HOME, ZUL_TOWN_ID, SUPPLY_STORES, BUY_KEY, DESTROY_COMMAND, FOOD_MIN_SVAL, FOOD_TYPE_MANA, HOME_BATCH_RESERVED_SLOTS, MANA_FOOD_DEVICE_TARGET, LEAVE_STORE_KEY, MIN_FREE_PACK_SLOTS, MIN_TERMINAL_FREE_PACK_SLOTS, PACK_CAPACITY, PLAYER_CLASS_BERSERKER, READ_KEY, SELL_KEY, STORE_STUCK_LIMIT, TORCH_THROW_TARGET, UNUSED_DIVE_LIMIT, WAIT_KEY
 from hengbot import blind_teleport_staff, casting_stat_drain, consumable_policy, deep_detection_rod, item_use_route, overweight_departure, realm_spell_book, stone_to_mud_carry, teleport_away_carry
@@ -639,6 +639,10 @@ class HomeMixin:
         time at the same state, the Home was settled for the visit (``_note_home_entry``), and
         the route's ``None`` was named town:blocked:home-full-surplus-store-unreachable.
         """
+        if not store_unreachable:
+            parked = self._home_full_parked_sale_key(snapshot)
+            if parked is not None:
+                return parked
         relief = relief_of(self)
         sale = relief.sale if relief is not None else None
         if sale is not None and same_memory(self._home_pending_item, sale[0]):
@@ -660,6 +664,27 @@ class HomeMixin:
                 "_overweight_surplus_sale_key",
                 lambda: self._overweight_surplus_sale_key(snapshot), family="shop-sell")
         return None
+
+    def _home_full_parked_sale_key(self, snapshot: Snapshot):
+        """The relief's last ware before it closes: a parked deposit whose fate sells it.
+
+        With the pack and the Home both full and no other ware, the relief would park its
+        deposits again (``_defer_home_full_deposit``) and nothing frees a slot (n1-a life-546
+        2026-12-09, ``_home_full_deposit_sold_for_room``).  Once per relief: the relief is
+        latched (``parked_sale``) and chooses again, its parked room-sale pieces now sale wares;
+        None when the latch is set, the pack has room, or no parked piece sells.
+        """
+        relief = relief_of(self)
+        if (relief is None or relief.parked_sale or relief.sweep or relief.cap
+                or free_slots(snapshot) > 0):
+            return None
+        deposits = {entry[0] for entry in relief.deposits}
+        if not any(self._item_signature(item) in deposits
+                   and self._home_full_deposit_sold_for_room(snapshot, item)
+                   for item in snapshot.inventory):
+            return None
+        relief.parked_sale = True
+        return self._home_full_relief_choose_key(snapshot, relief)
 
     @claims(ClaimOwner.HOME_VISIT)
     def _defer_home_full_deposit(self, snapshot: Snapshot, *, store_unreachable: bool = False) -> None:
@@ -704,6 +729,15 @@ class HomeMixin:
         recall_short = self._home_full_relief_leaves_recall_short(snapshot, item)
         # A pack stack (slot a-w) probed as Home stock; the Home's own slots are numbered.
         carried = isinstance(item, InventoryItem) and str(item.slot).isalpha()
+        # A parked deposit the relief sells from a full pack is ranked on a board that holds it
+        # (``_carried_rank_board``).
+        relief = relief_of(self)
+        parked = None
+        if (carried and relief is not None and getattr(relief, "parked_sale", False)
+                and self._item_signature(item) in {entry[0] for entry in relief.deposits}):
+            board = self._carried_rank_board(snapshot, item)
+            if self._home_full_deposit_sold_for_room(board, item):
+                parked = (board, item)
         if not isinstance(item, InventoryItem):
             item = InventoryItem(**{
                 field.name: ("home-surplus" if field.name == "slot"
@@ -742,10 +776,27 @@ class HomeMixin:
                 or store_settlement.item_settled(self, store_settlement.SELL,
                                                  self._sale_item_identity(item))
                 or recall_short
-                or (not useless and not item_fate.gear_surplus(self, snapshot, item))
+                or (not useless and not (
+                    item_fate.gear_surplus(self, *parked)
+                    if parked else item_fate.gear_surplus(self, snapshot, item)))
                 or store_type is None):
             return None
         return item, store_type, item_fate.sale_value(self, item)
+
+    @staticmethod
+    def _carried_rank_board(snapshot: Snapshot, item: InventoryItem) -> Snapshot:
+        """The board a carried sale ware's rank is read on: ``snapshot`` with the stack itself.
+
+        The relief probes a carried ware on the pack without it (so the stack cannot reserve
+        itself), and its probe row (slot ``home-surplus``) is not ranked (item_fate ``_ranks``): the
+        piece read unranked, so kept (item_fate ``gear_tier``), and no parked deposit was ever a
+        sale ware.  Read for the parked deposits the relief sells (``_home_full_parked_sale_key``)
+        only: the other carried gear keeps its order.  n1-a life-546 2026-12-09: the parked Ring
+        of Resist Poison (rank 6 of its slot, fate room-sale) read KEEP on the relief's probe
+        (tests/test_n1a_546_pack_full_churn_1209_recorded.py)."""
+        if any(stack is item for stack in snapshot.inventory):
+            return snapshot
+        return replace(snapshot, inventory=(*snapshot.inventory, item))
 
     def _home_full_buyer(self, item: InventoryItem) -> int | None:
         """The store that pays for the relief's ware, or None when no store buys it.
@@ -799,6 +850,25 @@ class HomeMixin:
         standing = max(self._supply_ledger(snapshot, depth)["recall"].required_departure,
                        self._recall_target(depth))
         return left < standing
+
+    def _home_full_deposit_sold_for_room(self, snapshot: Snapshot, item: InventoryItem) -> bool:
+        """A parked deposit the full-Home relief may sell from a full pack: its pack fate sells it
+        (item_fate ``SELL``, or ``ROOM_SALE``: "sold when the Home needs room", owner 2026-11-19
+        「安い順に売ってよい」 -- a full Home needs room).
+
+        With the Home and the pack both full nothing else frees a slot: the deposit cannot go in,
+        the cap tidy cannot take a ware out (home_cap ``begin`` needs a free slot), and the relief
+        kept its own deposits out of the sale, so it closed and parked them again
+        (``_defer_home_full_deposit``), whose retry reservation then refused their sale anywhere.
+        n1-a life-546 2026-12-09 09:50-12:31 (build bot-32934685b): the pack held 23 of 23 stacks
+        with a parked batch of a Ring of Resist Poison, a Ring of Damage (+5), an Amulet of
+        Intelligence (+1) and a crown {+賢魅r閃} (fate room-sale), the Home 240 of 240; every
+        visit ended home:full-deposit-deferred-no-legal-relief and departed full
+        (tests/test_n1a_546_pack_full_churn_1209_recorded.py).  A deposit the fate keeps at Home
+        (``HOME``: an artifact, the top ranks, a supply) stays out of the sale as before.
+        """
+        return item_fate.fate(self, snapshot, item, item_fate.PACK) in {
+            item_fate.SELL, item_fate.ROOM_SALE}
 
     def _home_full_equipment_reserved(self, snapshot: Snapshot, item: InventoryItem) -> bool:
         # The ordinary Home equipment guard retains every torch. An observed
@@ -1886,10 +1956,16 @@ class HomeMixin:
         # the owner's ranking already calls it surplus.
         pack_bound = item_fate.home_take_blocked(snapshot)
         full_pack = len(snapshot.inventory) >= PACK_CAPACITY
+        # A full pack keeps the relief's own deposits out of the sale (each one is what the
+        # relief makes room for), but not, once the relief found no other ware
+        # (``_home_full_parked_sale_key``), a deposit whose fate sells it for the Home's room.
+        deposits = {entry[0] for entry in relief.deposits}
+        parked_sale = getattr(relief, "parked_sale", False)
         carried_stock = tuple(item for item in snapshot.inventory
                              if self._item_signature(item) not in relief.skipped
-                             and (not full_pack or self._item_signature(item) not in {
-                                 entry[0] for entry in relief.deposits})
+                             and (not full_pack or self._item_signature(item) not in deposits
+                                  or (parked_sale
+                                      and self._home_full_deposit_sold_for_room(snapshot, item)))
                              and self._retention_reservation(snapshot, item) == 0
                              and not self._home_full_equipment_reserved(snapshot, item)
                              and self._carried_disposal_preserves_departure(snapshot, item, item.count)
