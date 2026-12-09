@@ -58,6 +58,14 @@ ORDINARY_PREFIXES = ("melee", "ranged:", "hunt", "summoner:ranged-kill", "explor
                      "search", "rest", "descend", "deep-stairs", "loot", "pickup", "walk")
 # A quest plan's floor keeps its own order (as before: none of its reasons was ordinary).
 QUEST_PREFIX = "quest"
+# The emergency ladder's last answer, a turn spent in place because no rung answered (policy_combat
+# ``_emergency_item``, policy ``_decide``'s end): a wait, not an escape, a heal or a cure, so the
+# owner's 2026-11-27 「逃げ・回復・治療の手はそのまま」 does not keep it.  The registry reads it as a
+# survival reason (the ladder's), which kept it from the dose: n1-d life-006 (Angband 90F,
+# 2026-12-09 22:54:57, permanent speed +2, absorbed Speed 43 charges) waited two boards unhasted
+# while Recall counted down and the awake 『タラスク』 (speed +20, sensed, no line of fire) closed
+# from 16 to 11, then read Teleportation at speed +2 and died on the landing.
+IDLE_WAITS = frozenset({"emergency:wait"})
 
 
 def uses(policy, snapshot) -> int:
@@ -127,10 +135,13 @@ def takes_place_of(reason: str | None) -> bool:
 
     Coordinator 2026-12-04 (n1-c life-230, Angband 89F, permanent speed +0, the row met by 35
     absorbed Speed charges): the deep_t1_verdict leave walk ``stuck:deep-walk`` was in no prefix
-    and none of the floor's 32 decisions was hasted; the leave walk is a ``WALK`` row now."""
+    and none of the floor's 32 decisions was hasted; the leave walk is a ``WALK`` row now.
+    The emergency ladder's idle wait (``IDLE_WAITS``) is a wait too (2026-12-09, n1-d life-006)."""
     from hengbot import reasons  # import cycle
 
     reason = reason or ""
+    if reason in IDLE_WAITS:
+        return True
     if reason.startswith(QUEST_PREFIX) or reasons.survival(reason) or reasons.is_survival(reason):
         return False
     row = reasons.lookup(reason)
