@@ -23160,6 +23160,17 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
   },
+  "bm_destruction_fund.py:_remembered_plan": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "The *Destruction* staff fund's plan, remembered across decisions while the census, gold and pack hold (n1-b life-443 2026-12-09); no command.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
   "bm_destruction_fund.py:plan": {
     "classification": "data",
     "rows": [

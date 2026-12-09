@@ -33,6 +33,18 @@ KEPT_RANKS = 5
 ROOM_RANKS = 20
 # Home wares one town stay takes out and sells with no pressure on the Home.
 SWEEP_LIMIT_PER_STAY = 3
+# Home wares one town visit's sweep takes out while the Black Market's priority-ware fund
+# (bm_destruction_fund) or the poverty cash sale (home_cash_sale) runs it past
+# SWEEP_LIMIT_PER_STAY; the rest waits for a later visit and the departure goes on (policy_home
+# ``_count_home_sweep_ware``).  n1-b life-443 2026-12-09 20:20-20:43 (bot-8cd837ccb): the fund
+# for a 77,921-gold *Destruction* staff sold 22 Home wares one round trip each, about 60 wall
+# seconds a ware, and the visit was retired on the server's 20-minute surface rule with the
+# staff still unbought.  Taken in batches (at most what the pack holds above the sweep's
+# reserve, ``_home_junk_sweep_capacity``: 9 of that pack's 14 free slots), 18 is two full
+# batches; that Magic-Eater's weight held its batches to 1-5 weapons, and the simulated visit
+# (tests/test_n1b_443_junk_sweep_1209_recorded.py) sold the fund's 16 wares (18 with the 2 junk
+# wares before) in 7 batches and about 100 decisions, then read its recall.
+SWEEP_URGENT_LIMIT_PER_VISIT = 18
 
 SLOT_BY_TVAL = {
     19: "launcher", 20: "digger", 21: "melee", 22: "melee", 23: "melee",
@@ -494,7 +506,7 @@ def clearly_useless(policy: Any, snapshot: Any, item: Any, *, carried: bool = Fa
     * ``surplus-ammo``: ``_surplus_ammo``.
 
     Owner 2026-11-19 「不要物の判定をもう少し頑張って。」: four more classes of Home stock, sold
-    whether or not the Home is full (the Home junk sweep, ``sweep_ware``, takes them too):
+    whether or not the Home is full (the Home junk sweep, ``ordinary_sweep_ware``, takes them too):
 
     * ``unused-book``: ``_unused_book`` (「高位魔法書→自宅に溜め込まずに売る」);
     * ``unused-device``: ``_unused_device`` (「使わない魔法道具は売る」);
@@ -694,24 +706,41 @@ def sold_not_shelved(policy: Any, snapshot: Any, item: Any) -> bool:
                 and policy._town_organization_sale_store(snapshot, item) is not None)
 
 
-def sweep_ware(policy: Any, snapshot: Any, stock: Any) -> Any:
-    """The cheapest rank 21+ Home row with a buyer, the pack able to carry it.
+def urgent_sweep_ware(policy: Any, snapshot: Any, stock: Any) -> Any:
+    """The sweep's ware sold for gold the character needs now, or None: under the fundraising
+    line Home's next cash ware (home_cash_sale), else the Black Market fund's next piece
+    (bm_destruction_fund).  These run the sweep past SWEEP_LIMIT_PER_STAY, up to
+    SWEEP_URGENT_LIMIT_PER_VISIT a visit, and come before its junk (policy_home
+    ``_home_full_sweep_choice``): only they pay for what the gold is short of."""
+    wares = urgent_sweep_wares(policy, snapshot, stock, 1)
+    return wares[0] if wares else None
 
-    While the Black Market's *Destruction* staff is short of gold, its fund's
-    next piece first (bm_destruction_fund, owner 2026-11-07).  Under the fundraising line
-    Home's cash wares go first, most valuable first (home_cash_sale, owner 2026-11-18).
-    """
+
+def urgent_sweep_wares(policy: Any, snapshot: Any, stock: Any, count: int) -> list:
+    """The first ``count`` urgent sweep wares (``urgent_sweep_ware``) in their sale order: the
+    batch the sweep takes before its next census (policy_home ``_home_full_sweep_choice`` takes
+    them last-on-shelf first, so every take leaves the others' shelf addresses valid)."""
     from hengbot import bm_destruction_fund, home_cash_sale
-    cash = home_cash_sale.sweep_ware(policy, snapshot, stock)
-    if cash is not None:
-        return cash
+    if home_cash_sale.due(policy, snapshot):
+        cash = home_cash_sale.wares(policy, snapshot, stock)
+        if cash:
+            return cash[:count]
+    rows = []
     for signature in bm_destruction_fund.plan(policy, snapshot):
+        if len(rows) >= count:
+            break
         ware = next(((result, item) for item in stock
                      if policy._item_signature(item) == signature
                      and (result := policy._home_full_sale_candidate(snapshot, item)) is not None
                      and policy._can_add_item_without_overweight(snapshot, item)), None)
         if ware is not None:
-            return ware
+            rows.append(ware)
+    return rows
+
+
+def ordinary_sweep_ware(policy: Any, snapshot: Any, stock: Any) -> Any:
+    """The ordinary sweep's sale ware (SWEEP_LIMIT_PER_STAY a stay): the cheapest rank 21+ Home
+    row with a buyer, a kind no consumer uses or clearly useless stock, the pack able to carry it."""
     rows = [(result, item) for item in stock
             if ((SLOT_BY_TVAL.get(item.tval) is not None
                  and gear_tier(policy, snapshot, item) == ANY)

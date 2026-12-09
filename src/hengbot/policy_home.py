@@ -80,6 +80,12 @@ class _ReliefStep(Enum):
     GO_ON = "go-on"
     # The current ware's removal ended it: the relief chooses its next ware.
     WARE_DONE = "ware-done"
+    # The junk sweep takes no more ware and sells the batch it carries
+    # (``HomeMixin._home_sweep_batch_ends``).
+    SELL_BATCH = "sell-batch"
+
+
+_SWEEP_SELL_BATCH = _ReliefStep.SELL_BATCH
 
 
 @dataclass
@@ -534,16 +540,13 @@ class HomeMixin:
         HOME_BATCH_RESERVED_SLOTS wares per town stay, and a miss ends the
         sweep for the stay.
         """
-        epoch, swept = getattr(self, "_home_junk_sweep_count", None) or (None, 0)
-        if epoch != self._town_visit_epoch:
-            swept = 0
         at_home = snapshot.store is not None and snapshot.store.store_type == STORE_HOME
         # The Black Market's *Destruction* fund sells until the staff is
         # covered (owner 2026-11-07), past the stay's bound.
         # So do Home's cash wares under the fundraising line (owner 2026-11-18).
-        under_bound = (swept < item_fate.SWEEP_LIMIT_PER_STAY
-                       or (snapshot.in_town and bm_destruction_fund.funding(self, snapshot))
-                       or home_cash_sale.pending(self, snapshot))
+        # Both up to the visit's urgent bound (item_fate.SWEEP_URGENT_LIMIT_PER_VISIT).
+        left = self._home_junk_sweep_left(snapshot)
+        under_bound = left > 0
         # Outside, only for a rank 21+ ware (owner 2026-10-04, take surplus out
         # and sell): never with a recall running or a Home this town lacks.
         walks_home = (snapshot.store is None and snapshot.in_town
@@ -551,8 +554,11 @@ class HomeMixin:
                       and self._home_available(snapshot)
                       and self._home_knowledge_current
                       and under_bound
-                      and item_fate.sweep_ware(
-                          self, snapshot, self._home_knowledge_items) is not None)
+                      and (item_fate.urgent_sweep_ware(
+                               self, snapshot, self._home_knowledge_items) is not None
+                           or (self._home_junk_sweep_swept() < item_fate.SWEEP_LIMIT_PER_STAY
+                               and item_fate.ordinary_sweep_ware(
+                                   self, snapshot, self._home_knowledge_items) is not None)))
         if (not (at_home or walks_home)
                 or not under_bound
                 or not self._home_knowledge_current
@@ -566,10 +572,43 @@ class HomeMixin:
                 or self._physical_hostiles(snapshot)
                 or not self._home_junk_sweep_capacity(snapshot)):
             return False
-        self._home_junk_sweep_count = (self._town_visit_epoch, swept + 1)
+        # One relief takes a batch (``_home_cap_tidy_batch_key``): ``remaining`` is the wares
+        # the visit's bound still admits; each filed take counts (``_count_home_sweep_ware``).
         self._home_full_relief = HomeFullRelief(
-            remaining=1, town=self._effective_town_id(snapshot), sweep=True)
+            remaining=left, town=self._effective_town_id(snapshot), sweep=True)
         return True
+
+    def _home_junk_sweep_swept(self) -> int:
+        """The wares the sweep took out this town visit."""
+        epoch, swept = getattr(self, "_home_junk_sweep_count", None) or (None, 0)
+        return swept if epoch == self._town_visit_epoch else 0
+
+    def _home_junk_sweep_urgent(self, snapshot: Snapshot) -> bool:
+        """The sweep sells for gold needed now: the Black Market fund or the poverty cash sale."""
+        return bool((snapshot.in_town and bm_destruction_fund.funding(self, snapshot))
+                    or home_cash_sale.pending(self, snapshot))
+
+    def _home_junk_sweep_left(self, snapshot: Snapshot) -> int:
+        """The wares the sweep may still take out this visit: the ordinary stay bound
+        (item_fate.SWEEP_LIMIT_PER_STAY), or the urgent visit bound while the fund or the cash
+        sale runs it (item_fate.SWEEP_URGENT_LIMIT_PER_VISIT)."""
+        swept = self._home_junk_sweep_swept()
+        if swept < item_fate.SWEEP_URGENT_LIMIT_PER_VISIT and self._home_junk_sweep_urgent(snapshot):
+            return item_fate.SWEEP_URGENT_LIMIT_PER_VISIT - swept
+        return max(0, item_fate.SWEEP_LIMIT_PER_STAY - swept)
+
+    def _count_home_sweep_ware(self) -> None:
+        """Count one filed sweep take against the visit's bound.
+
+        At the urgent bound the fund and the cash sale end for this stay, as a sweep that found
+        no ware ends them (``_end_home_junk_sweep``): the departure no longer waits on them
+        (bm_destruction_fund ``staff_pending``) and what is left is sold on a later visit.
+        """
+        swept = self._home_junk_sweep_swept() + 1
+        self._home_junk_sweep_count = (self._town_visit_epoch, swept)
+        if swept >= item_fate.SWEEP_URGENT_LIMIT_PER_VISIT:
+            home_cash_sale.end(self)
+            self._bm_fund_sweep_ended = self._town_visit_epoch
 
     def _home_junk_sweep_capacity(self, snapshot: Snapshot) -> bool:
         """The sweep's standing gates: pack room and weight, a Home this visit may still enter.
@@ -587,17 +626,27 @@ class HomeMixin:
             or (home_visit is not None
                 and home_visit.attempts_used >= home_visit.attempt_limit))
 
-    def _end_home_junk_sweep(self) -> None:
-        """Retain the sweep's ware and end the sweep for this town stay."""
+    def _end_home_junk_sweep(self, *, keep_batch: bool = False) -> None:
+        """Retain the sweep's ware and end the sweep for this town stay.
+
+        ``keep_batch``: the wares the sweep already carries out (``relief.carried``) are still
+        sold -- the relief stays, takes nothing more (``remaining`` 0) and ends once its batch
+        is sold (``_home_cap_tidy_batch_key``).  Without it (no route to the store) the batch
+        stays in the pack as any carried stack.
+        """
         relief = relief_of(self)
         sale = relief.sale if relief is not None else None
         if sale is not None and same_memory(self._home_pending_item, sale[0]):
             self._home_pending_item = None
             self._home_pending_quantity = None
-        self._home_full_relief = None
+        if keep_batch and relief is not None and relief.carried:
+            relief.remaining = 0
+        else:
+            self._home_full_relief = None
         self._home_errand.finish()
         self._home_junk_sweep_count = (self._town_visit_epoch,
-                                       item_fate.SWEEP_LIMIT_PER_STAY)
+                                       max(self._home_junk_sweep_swept(),
+                                           item_fate.SWEEP_LIMIT_PER_STAY))
         if relief is not None and relief.cash:
             # A cash ware's sweep that found no take (or no route) ends the
             # cash sale this stay: the mining set opens (home_cash_sale).
@@ -1113,7 +1162,7 @@ class HomeMixin:
             self._home_pending_take_confirmed = None
         self.last_reason = f"home:full-skip:{reason}"
         if relief.sweep:
-            self._end_home_junk_sweep()
+            self._end_home_junk_sweep(keep_batch=True)
         self._offer_execution(
             WAIT_KEY, producer="home-visit", work_id="home-full-relief",
             next_step="home.full-relief.select", arguments=(signature, reason),
@@ -1292,7 +1341,7 @@ class HomeMixin:
                 return step
         if self._home_full_relief_yields_to_store_operation(snapshot):
             return None
-        if sale is None and relief.cap:
+        if sale is None and (relief.cap or relief.sweep):
             step = self._home_cap_tidy_batch_key(snapshot, relief)
             if step is not _ReliefStep.GO_ON:
                 return step
@@ -1496,7 +1545,7 @@ class HomeMixin:
             self._home_pending_slot = None
             self._home_pending_quantity = None
             self._home_pending_take_confirmed = None
-        if (relief.cap and relief.mode == "sale" and not relief.pack_only
+        if ((relief.cap or relief.sweep) and relief.mode == "sale" and not relief.pack_only
                 and snapshot.store is None):
             # Owner 2026-11-19 「一気に片づける」: the taken ware waits in the pack
             # while the next one is taken; the batch is sold in one trip.  The take
@@ -1505,8 +1554,12 @@ class HomeMixin:
             # Sold alone, it left the batch carried and each later trip moved one
             # light ware (n1-c life-217 2026-11-19 16:15, six weapons held the pack
             # at 164.6 of 165.0 lb).
+            # The junk sweep's sale wares batch the same way: one at a time, with a Home
+            # census after each sale, n1-b life-443 2026-12-09 20:20-20:43 sold 22 wares in
+            # 22 round trips (``_count_home_sweep_ware``).
             home_cap.take_done(self, relief, signature, store_type)
-            self.last_reason = "home:cap-tidy-batch-take"
+            self.last_reason = ("home:junk-sweep-batch-take" if relief.sweep
+                                else "home:cap-tidy-batch-take")
             return self._town_producer_entry("_home_full_relief_key",
                 lambda: self._home_full_relief_key(snapshot))
         if relief.mode in {"destroy", "identify"}:
@@ -1762,7 +1815,11 @@ class HomeMixin:
                 # The next carried ware's store, without a census between sales.
                 return self._town_producer_entry("_home_full_relief_key",
                 lambda: self._home_full_relief_key(snapshot))
-        elif relief.remaining == 0 and relief.sweep:
+        elif relief.sweep and relief.carried:
+            # The sweep's next carried ware's store, without a census between sales.
+            return self._town_producer_entry("_home_full_relief_key",
+                lambda: self._home_full_relief_key(snapshot))
+        elif relief.remaining <= 0 and relief.sweep:
             # The sweep freed no deposit: no retry batch, no release
             # of the visit bound.
             self._home_full_relief = None
@@ -1877,17 +1934,29 @@ class HomeMixin:
             if errand_was_active else None)
 
     def _home_cap_tidy_batch_key(self, snapshot: Snapshot, relief: HomeFullRelief) -> str | None | _ReliefStep:
-        """The cap tidy between wares: sell its carried batch, or end at the cap or the pack bound."""
+        """Between wares of the cap tidy or the junk sweep: sell the carried batch, or end at
+        the cap (the sweep: its visit bound) or the pack bound."""
         if not relief.carried:
             # The batch is sold: the next one is taken from a fresh census.
             relief.draining = False
-        if relief.carried and (relief.draining
-                               or not home_cap.batch_grows(self, snapshot, relief)):
+        grows = (self._home_sweep_batch_grows(snapshot, relief) if relief.sweep
+                 else home_cap.batch_grows(self, snapshot, relief))
+        if relief.carried and (relief.draining or not grows):
             # The batch is sold store by store before the next take.
             if home_cap.drain(self, snapshot, relief):
-                self.last_reason = "home:cap-tidy-sell-batch"
+                self.last_reason = ("home:junk-sweep-batch-sell" if relief.sweep
+                                    else "home:cap-tidy-sell-batch")
                 return self._town_producer_entry("_home_full_relief_key",
                     lambda: self._home_full_relief_key(snapshot))
+        if relief.sweep:
+            if not relief.carried and not grows:
+                # The batch is sold and no other is taken on this relief: the next sweep
+                # begins from a fresh census while the visit's bound and the pack admit it
+                # (``_begin_home_junk_sweep``).
+                self._home_full_relief = None
+                self.last_reason = "home:junk-sweep-batch-done"
+                return None
+            return _ReliefStep.GO_ON
         if not relief.carried and not home_cap.batch_grows(self, snapshot, relief):
             # At the cap, or the pack keeps its reserve: the tidy ends this visit.
             home_cap.end(self)
@@ -2126,6 +2195,9 @@ class HomeMixin:
             sweep = self._home_full_sweep_choice(snapshot, relief, sale_stock, junk, discard, unidentified, candidates)
             if sweep is None:
                 return None
+            if sweep is _SWEEP_SELL_BATCH:
+                return self._town_producer_entry("_home_full_relief_key",
+                    lambda: self._home_full_relief_key(snapshot))
             discard, unidentified, candidates = sweep
         carried_sale = []
         if not candidates:
@@ -2238,8 +2310,32 @@ class HomeMixin:
     ) -> tuple[list, list, list] | None:
         """The junk sweep's ware: its junk, an unaware ware to identify, or a sale ware.
 
-        None: no ware is left and the sweep ended.
+        None: no ware is left and the sweep ended (or, with a batch carried, sells it first).
+
+        A ware sold for gold needed now (item_fate.urgent_sweep_ware: the cash sale, the
+        Black Market fund) comes first; junk, identification and the ordinary sale ware only
+        within the stay's ordinary bound (item_fate.SWEEP_LIMIT_PER_STAY).  n1-b life-443
+        2026-12-09: with the fund due, 13 junk wares of a few gold each went before its first
+        piece.  A batch in hand (``relief.carried``) grows by sale wares only, taken from the
+        part of the census whose shelf addresses the takes left valid.
         """
+        if self._home_junk_sweep_left(snapshot) <= 0:
+            return self._home_sweep_batch_ends(relief)
+        urgent = self._home_sweep_urgent_take(snapshot, relief, sale_stock)
+        ordinary = self._home_junk_sweep_swept() < item_fate.SWEEP_LIMIT_PER_STAY
+        if urgent is not None:
+            discard, unidentified, candidates = [], [], [urgent]
+            signature = self._item_signature(urgent[0][0])
+            if home_cash_sale.ware(self, snapshot, urgent[0][0]) and home_cash_sale.due(self, snapshot):
+                relief.cash = signature
+            if signature in bm_destruction_fund.plan(self, snapshot):
+                relief.fund = signature
+            return discard, unidentified, candidates
+        if not ordinary:
+            return self._home_sweep_batch_ends(relief)
+        if junk and relief.carried:
+            # Junk is destroyed outside or walked to its buyer alone: the batch is sold first.
+            return self._home_sweep_batch_ends(relief)
         # The sweep destroys junk only, a ware the pack can carry.
         if junk and self._can_add_item_without_overweight(snapshot, junk[0][1]):
             relief.sweep_class = self._junk_class(replace(
@@ -2251,26 +2347,64 @@ class HomeMixin:
             # a sale ware (a sale ware the sweep cannot finish ends
             # the sweep for the stay); the relief's identify mode
             # takes and identifies it.
-            identify_ware = (None if junk
+            identify_ware = (None if junk or relief.carried
                              else item_fate.sweep_identify_ware(self, snapshot, sale_stock))
             ware = (None if junk or identify_ware is not None
-                    else item_fate.sweep_ware(self, snapshot, sale_stock))
+                    else item_fate.ordinary_sweep_ware(
+                        self, snapshot, self._home_sweep_addressable(sale_stock)))
             if identify_ware is not None:
                 discard, unidentified = [], [identify_ware]
                 relief.sweep_class = "identified"
             elif ware is None:
-                self._end_home_junk_sweep()
-                return None
+                return self._home_sweep_batch_ends(relief)
             else:
                 candidates = [ware]
-                signature = self._item_signature(ware[0][0])
-                if home_cash_sale.ware(self, snapshot, ware[0][0]) and home_cash_sale.due(self, snapshot):
-                    relief.cash = signature
-                if signature in bm_destruction_fund.plan(self, snapshot):
-                    # Its take and sale keep the fund's exception after
-                    # the census that chose it is gone.
-                    relief.fund = signature
         return discard, unidentified, candidates
+
+    def _home_sweep_batch_ends(self, relief: HomeFullRelief) -> object | None:
+        """The sweep takes no more ware: with a batch carried it sells the batch
+        (``_SWEEP_SELL_BATCH``), else it ends for the stay (``_end_home_junk_sweep``)."""
+        if relief.carried:
+            relief.remaining = 0
+            return _SWEEP_SELL_BATCH
+        self._end_home_junk_sweep()
+        return None
+
+    def _home_sweep_urgent_take(self, snapshot: Snapshot, relief: HomeFullRelief, stock: tuple) -> Any:
+        """The urgent ware (item_fate.urgent_sweep_wares) the sweep takes now, or None.
+
+        Of the wares the batch can still hold (the visit bound, the relief's ``remaining`` and
+        the pack above the sweep's reserve), the one last on the shelf: a take moves only the
+        rows after it, so the batch's other wares stay addressable and the whole batch goes out
+        on one census (n1-b life-443 2026-12-09: in sale order the batches broke after 1-4
+        takes)."""
+        room = min(self._home_junk_sweep_left(snapshot), relief.remaining,
+                   free_slots(snapshot)
+                   - max(HOME_BATCH_RESERVED_SLOTS, MIN_FREE_PACK_SLOTS))
+        wares = item_fate.urgent_sweep_wares(
+            self, snapshot, self._home_sweep_addressable(stock), max(1, room))
+        if not wares:
+            return None
+        shelf = {id(item): index for index, item in enumerate(self._home_knowledge_items)}
+        return max(wares, key=lambda ware: shelf.get(id(ware[1]), -1))
+
+    def _home_sweep_addressable(self, stock: tuple) -> tuple:
+        """The census rows a take may still address while the sweep's batch is carried.
+
+        A take moves every later shelf row up (``_confirm_home_withdrawal_address``: the
+        catalogue stays valid before ``_home_knowledge_valid_before``), so the batch's next
+        take is chosen there; the rest waits for the census after the batch is sold."""
+        if not self._home_knowledge_current:
+            return stock
+        valid = {id(item) for item in
+                 self._home_knowledge_items[:self._home_knowledge_valid_before]}
+        return tuple(item for item in stock if id(item) in valid)
+
+    def _home_sweep_batch_grows(self, snapshot: Snapshot, relief: HomeFullRelief) -> bool:
+        """The sweep's batch may take another ware: its visit bound (``_home_junk_sweep_left``)
+        and the pack above the sweep's reserve (``_home_junk_sweep_capacity``) admit it."""
+        return bool(relief.remaining > 0 and self._home_junk_sweep_left(snapshot) > 0
+                    and self._home_junk_sweep_capacity(snapshot))
 
     def _home_full_relief_file_take(
         self, snapshot: Snapshot, relief: HomeFullRelief, wares: _ReliefWares, choice: _ReliefChoice,
@@ -2323,6 +2457,8 @@ class HomeMixin:
         relief.sale = (signature, store_type,
             sum(carried.count for carried in snapshot.inventory
                 if self._sale_item_identity(carried) == self._sale_item_identity(item)))
+        if relief.sweep:
+            self._count_home_sweep_ware()
         self._home_pending_item = signature
         self._home_pending_quantity = item.count
         self._rearm_town_store_for_new_work(
