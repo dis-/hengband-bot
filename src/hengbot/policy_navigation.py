@@ -4,7 +4,7 @@ from collections import Counter, deque
 from heapq import heappop, heappush
 from itertools import count
 from hengbot import deep_detection_rod, deep_fall_guard, deep_turnback, destruction_means, loot_memory, finale_descent, means_spent_loop, mining_loadout, return_start, ring_band
-from hengbot import departure_leaf_classes
+from hengbot import departure_leaf_classes, dive_haul
 from hengbot import area_mapping, cross_rules, dive_floor, door_detect_cover, walk_vetoes, dungeon_shop, combat_answer, dark_recall, deep_teleport, fled_floor_stairs, immobile_threat_memory, left_cells, locked_doors, loot_frontier, mapped_area, me_powers, quest_find_exit, sealed_pocket, trap_warning, tunnel_feasibility, unseen_strike
 from hengbot.town_hold import (
     ENTRANCE_OWNERS as CLAIM_ENTRANCE_OWNERS,
@@ -72,7 +72,6 @@ from hengbot.policy_constants import (
     MINING_SWEEP_NO_PROGRESS_LIMIT,
     MINING_THREAT_FREE_LIMIT,
     NEIGHBOR_OFFSETS,
-    PACK_CAPACITY,
     PROBE_LIMIT,
     RANGED_MAX_DISTANCE,
     READ_KEY,
@@ -1045,8 +1044,11 @@ class NavigationMixin:
         # finale expedition's way down a full pack and the next depth's supply ledger refuse no
         # stair; the finale's own recall line is the return (finale_descent).
         finale_way_down = finale_descent.applies(self, snapshot)
+        # The full pack refuses the stairs when this dive filled it (dive_haul ``filled_pack``, the
+        # dive's pack-full return): a pack the town sent out full goes on down (n1-a life-546
+        # 2026-12-09).
         if self._returning_to_town or (
-                len(snapshot.inventory) >= PACK_CAPACITY and not finale_way_down):
+                dive_haul.filled_pack(self, snapshot) and not finale_way_down):
             self._descent_refusal_reason = (
                 "returning-to-town" if self._returning_to_town else "pack-full"
             )

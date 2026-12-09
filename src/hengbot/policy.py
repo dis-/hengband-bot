@@ -1462,6 +1462,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         self._dive_start_units = None  # dive_haul: carried units by kind at the dive's start
         self._dive_pack_units = None  # dive_haul: carried units by kind on the board before
         self._dive_acquisitions = Counter()  # dive_haul: kind -> boards it rose on
+        self._dive_start_stacks = None  # dive_haul: pack stacks by kind at the dive's start
         self._dive_emergencies = 0  # escapes counted on the current floor (escape_count)
         self._dive_escapes_total = 0  # escapes counted on the current dive (over_extension)
         self._floor_escape_causes: list[dict] = []  # each counted escape's causes (escape_count)

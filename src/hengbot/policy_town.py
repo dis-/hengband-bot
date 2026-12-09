@@ -6,7 +6,7 @@ from hengbot.quest_strategies import heal_potion_svals
 from hengbot.item_identity import same_memory
 from hengbot import equipment_rules, finale_bm_tour, finale_descent, finale_hold, finale_prep, finale_teleport_tour
 from hengbot import angband_finale, home_take_admission, overweight_departure
-from hengbot import deep_climb, departure_leaf_classes, dive_floor, fled_floor_stairs, fundraising_route, return_start
+from hengbot import deep_climb, departure_leaf_classes, dive_floor, dive_haul, fled_floor_stairs, fundraising_route, return_start
 from hengbot import hunt_items, recall_wait_rest, recall_wait_unknown_path, restock_wait
 from hengbot import arena, bm_tour, recall_stockout_travel, zul_trip
 from hengbot import heroism_potion, quest_optional_carry, realm_spell_book, torch_release
@@ -5333,8 +5333,18 @@ class TownMixin:
             if category == "recall":
                 # Recall's suppliers include Home's scrolls only when they
                 # cover the shortage: the time-pass's own judgement is the one
-                # this town's stock-out is (recall_stockout_travel).
-                if self._recall_stockout_persists(snapshot):
+                # this town's stock-out is (recall_stockout_travel).  A supplier the visit did
+                # not enter is still known by the page remembered in its restock window, as for
+                # the other departure supplies (``_cross_town_local_shortfall``): the time-pass's
+                # judgement reads that supplier as a seller (``_supply_store_obtainable``) while
+                # the supply gap and the shopping (``_shelf_stop_tried``) read it as tried.
+                # n1-a life-546 2026-12-09 13:37: Word of Recall 2 of 11, the Alchemist's page
+                # of this visit and the Temple's remembered page without a scroll, 9.5M gold;
+                # no rescue answered (supplier-visit skips a purchase gap, the mining had no
+                # digger) and the visit stopped town:blocked:survival:recall_departure_ready
+                # (tests/test_n1a_546_recall_stockout_halt_1209_recorded.py).
+                if (self._recall_stockout_persists(snapshot)
+                        or self._cross_town_local_shortfall(snapshot, category, quantity)):
                     unobtainable.append(category)
                 continue
             suppliers = set(self._cross_town_supplier_types(snapshot, category))
@@ -8915,7 +8925,9 @@ class TownMixin:
             # Read by the dive judgement in _observe: this dive's own return.
             self._dive_guardian_return = True
             return True
-        if len(snapshot.inventory) >= PACK_CAPACITY:
+        # Only a pack this dive filled (dive_haul ``filled_pack``): a pack the town sent out full
+        # goes on with the dive (n1-a life-546 2026-12-09).
+        if dive_haul.filled_pack(self, snapshot):
             return_start.set_trigger(self, "pack-full")
             return True
         # Hungry with nothing edible left ends ANY run — including mining and

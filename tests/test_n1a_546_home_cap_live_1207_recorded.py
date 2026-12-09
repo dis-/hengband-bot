@@ -44,6 +44,7 @@ from unittest import mock
 from hengbot import home_cap, home_supply_cap, item_fate
 from hengbot.home_full_relief import relief_of
 from hengbot.model import SV_POTION_SPEED, TVAL_POTION, parse_snapshot
+from hengbot.policy import HengbotPolicy
 from support.town_visit_sim import TownVisit, post
 from test_n1a_546_homefull_destroy_1207_recorded import BOARDS as HOME_BOARDS, restored
 
@@ -51,6 +52,9 @@ FIXTURE = Path(__file__).with_name("fixtures") / "n1a-546-home-cap-live-1207"
 BOARDS = json.loads(lzma.decompress((FIXTURE / "boards.json.xz").read_bytes()))
 SPEED = (TVAL_POTION, SV_POTION_SPEED)
 LIMIT = 200
+# policy_home ``_home_full_parked_sale_key`` (2026-12-09) off: the relief closes as recorded.
+PARKED_SALE_OFF = mock.patch.object(HengbotPolicy, "_home_full_parked_sale_key",
+                                    lambda self, snapshot: None)
 
 
 def speed(item):
@@ -166,7 +170,14 @@ class HomeCapLive546RecordedTest(unittest.TestCase):
         self.assertEqual(reasons[:4], [
             "shop:travel", "home:full-leave-with-surplus", "identify:full",
             "town:entrance-step-off:home:full-skip:identified-item-protected"])
-        self.assertIn("town:overweight-surplus-sold:home-full", reasons)
+        # The axe is sold.  Since 2026-12-09 the full pack's parked room-sale pieces (two rings,
+        # an amulet, a shield) are sold first where the relief found no ware
+        # (policy_home ``_home_full_parked_sale_key``, n1-a life-546 pack-full churn), and the
+        # axe goes as a relief ware rather than town:overweight-surplus-sold:home-full.
+        sold = [(event[1], event[2].split(" ")[0]) for event in self.town.events
+                if event[0] == "sell"]
+        self.assertIn((2, "ドラゴンスレイヤーのロッホアーバー・アックス"), sold)
+        self.assertIn((5, "耐久力の指輪"), sold)
         self.assertEqual(sold_speed(self.town), [99] * 10)
         self.assertEqual(len(self.town.shelf), 230)
         self.assertEqual(Counter((item["name"], item["count"]) for item in self.town.shelf if speed(item)),
@@ -177,7 +188,10 @@ class HomeCapLive546RecordedTest(unittest.TestCase):
 
     def test_revert_the_shortfall_rule(self):
         """Revert proof: with the shortfall barring the rows again the tidy ends with no row sold."""
-        _policy, town, ended = visit(mock.patch.object(home_supply_cap, "shortfall_only", lambda *_: False))
+        # The parked sale of 2026-12-09 is kept off: these proofs read the full pack as recorded.
+        with PARKED_SALE_OFF:
+            _policy, town, ended = visit(mock.patch.object(home_supply_cap, "shortfall_only",
+                                                           lambda *_: False))
         town.holder.cleanup()
         self.assertTrue(ended)
         self.assertEqual(sold_speed(town), [])
@@ -186,7 +200,10 @@ class HomeCapLive546RecordedTest(unittest.TestCase):
     def test_revert_the_release(self):
         """Revert proof: without the release the taken row is reserved for the 3 short, its sale
         is skipped (``sale-item-now-reserved``) and the 99 potions stay carried."""
-        _policy, town, ended = visit(mock.patch.object(home_supply_cap, "released", lambda *_: False))
+        # The parked sale of 2026-12-09 is kept off: these proofs read the full pack as recorded.
+        with PARKED_SALE_OFF:
+            _policy, town, ended = visit(mock.patch.object(home_supply_cap, "released",
+                                                           lambda *_: False))
         town.holder.cleanup()
         self.assertTrue(ended)
         self.assertIn("town:entrance-step-off:home:full-skip:sale-item-now-reserved",

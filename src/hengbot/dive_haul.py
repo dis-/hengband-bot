@@ -35,10 +35,16 @@ from collections import Counter
 START = "_dive_start_units"
 LAST = "_dive_pack_units"
 ACQUIRED = "_dive_acquisitions"
+# The pack's stacks by kind at the dive's start (``filled_pack``).
+START_STACKS = "_dive_start_stacks"
 
 
 def _kind(item) -> tuple:
     return (item.tval, item.sval)
+
+
+def _stacks(snapshot) -> Counter:
+    return Counter(_kind(item) for item in snapshot.inventory)
 
 
 def _units(snapshot) -> Counter:
@@ -54,6 +60,7 @@ def start(policy, snapshot) -> None:
     setattr(policy, START, units)
     setattr(policy, LAST, units)
     setattr(policy, ACQUIRED, Counter())
+    setattr(policy, START_STACKS, _stacks(snapshot))
     policy._dive_loot = 0
 
 
@@ -97,8 +104,29 @@ def kept(policy, snapshot) -> int:
     return total
 
 
+def filled_pack(policy, snapshot) -> bool:
+    """The pack is full and this dive filled it (the one answer of the dive's pack-full return and
+    of its stairs): a kind holds more pack stacks than at the dive's start.
+
+    A pack the town sent out full holds no stack the dive added, and a return would bring it back
+    to the town that let it leave so: n1-a life-546 2026-12-09 09:50-12:31 (build bot-32934685b),
+    23 of 23 stacks at every departure, ``return:recall`` under pack-full on the dive's first
+    decisions (dive_loot 0) about every 40 seconds for two and a half hours.  The dive goes on
+    with the pack as it is (full_pack_exchange judges a pickup on a full pack) and returns by its
+    other lines.  A dive without a recorded start (a policy restored from an older checkpoint)
+    reads a full pack as filled, as before.
+    """
+    from hengbot.policy_constants import PACK_CAPACITY
+    if len(snapshot.inventory) < PACK_CAPACITY:
+        return False
+    started = getattr(policy, START_STACKS, None)
+    if started is None:
+        return True
+    return any(count > started.get(kind, 0) for kind, count in _stacks(snapshot).items())
+
+
 def end(policy) -> None:
     """The dive is judged: forget its record."""
-    for name in (START, LAST):
+    for name in (START, LAST, START_STACKS):
         setattr(policy, name, None)
     setattr(policy, ACQUIRED, Counter())

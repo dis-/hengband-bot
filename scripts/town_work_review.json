@@ -28804,5 +28804,27 @@
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
+  },
+  "policy_home.py:HomeMixin._home_full_deposit_sold_for_room": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "pure helper: whether a parked full-Home deposit's pack fate (item_fate SELL or ROOM_SALE) lets the relief sell it from a full pack; no command.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "policy_home.py:HomeMixin._home_full_parked_sale_key": {
+    "classification": "producer",
+    "rows": [
+      "home-relief"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Reviewed concrete returns/offers and all consumers in generated manifest; composite/adapters inherit selected child, never independent progress. _home_full_parked_sale_key is the full-Home relief's last ware before its close (n1-a life-546 2026-12-09 pack-full churn): with the pack full and no other ware it latches the relief (parked_sale) and returns _home_full_relief_choose_key's key, the parked room-sale deposits now sale wares; it composes no key of its own, reached only through _home_full_relief_close_key.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
   }
 }
