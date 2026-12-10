@@ -2552,6 +2552,9 @@ _ONCE = "the record's own once-per-process mark: a new process reads its record 
 _CACHE = "the record's own write cache: a new process writes its first record"
 
 RESTART = {
+    # bm_tour ``observe``: a new process's first town board opens this return's record (n1-a
+    # life-546 2026-12-10 21:52, the deploy's restart in town left that visit without a tour).
+    "_bm_tour": Restart(REBUILT, "bm_tour", "a new process's first town board opens the record"),
     # dive_haul ``filled_pack``: without the dive's start stacks a full pack reads filled (the
     # pack-full return as before the field); the next dive's start records them again.
     "_dive_start_stacks": Restart(MAY_BE_LOST, "dive_haul",
