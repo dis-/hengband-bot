@@ -38,6 +38,9 @@ that does not hurt (the fight stands there, damaging_ground 「先に出る」),
 pack's choke (policy ``_detected_threat_key``, ``_summoner_retreat_route``) is never a cell
 that hurts: the wait there was each time a step off it, back and forth with the hunt.
 DECLARED CONSTRUCTED (the walk), as in A.
+Coordinator 2026-12-10 (rest_disturbance): these ogres cannot end the rest (killed before, below the
+player's level, out of line), so B's boards now rest; the hold's tests read every sensed monster as
+ending the rest.
 """
 import tests  # noqa: F401 -- isolate runtime files for a bare-module run
 
@@ -45,13 +48,14 @@ import copy
 import json
 import lzma
 import unittest
+from unittest import mock
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from hengbot import damaging_ground
+from hengbot import damaging_ground, rest_disturbance
 from hengbot.model import Position, parse_snapshot
 from hengbot.monrace_knowledge import load_monrace_knowledge
-from hengbot.policy_constants import DIRECTION_KEYS
+from hengbot.policy_constants import DIRECTION_KEYS, REST_MACRO
 from tests.support.recorded import EDIT, _policy
 
 
@@ -184,6 +188,15 @@ class StepOffSensedOccupantRecordedTest(Replay):
 
 
 class EspTierHoldRecordedTest(Replay):
+    # Coordinator 2026-12-10 (rest_disturbance): the sensed ogres here (levels 9-15, killed before,
+    # the player Lv40, none in line) move without ending the rest, so the real rule rests on these
+    # boards (``test_the_rest_is_taken_since_the_ogres_cannot_end_it``).  The tier hold is pinned
+    # with every sensed monster read as ending the rest (monsters that do, as 2026-11-08 met).
+    def setUp(self):
+        every = mock.patch.object(rest_disturbance, "ends_rest", lambda *_: True)
+        every.start()
+        self.addCleanup(every.stop)
+
     def test_recorded_alternation_and_the_two_readings(self):
         weak, medium = self.board("b", B_FIRST_HUNT), self.board("b", B_BACK)
         self.assertEqual((here(weak), here(medium)), (WEAK_CELL, MEDIUM_CELL))
@@ -215,6 +228,19 @@ class EspTierHoldRecordedTest(Replay):
         self.assertNotIn(STEP_OFF, reasons, rows)
         # It ends standing on ground that does not hurt.
         self.assertFalse(rows[-1][3], rows)
+
+
+class EspQuietOgresRecordedTest(Replay):
+    def test_the_rest_is_taken_since_the_ogres_cannot_end_it(self):
+        policy = self.replay_to("b", B_FIRST_HUNT)
+        board, key = self.decide(policy, self.board("b", B_FIRST_HUNT))
+        awake = [m for m in board.detected_monsters if m.hostile and not m.asleep]
+        self.assertTrue(awake)
+        self.assertTrue(all(m.displayed_level is not None and m.displayed_level < board.player.level
+                            for m in awake))
+        self.assertFalse(any(rest_disturbance.ends_rest(policy, board, m) for m in awake))
+        self.assertIsNone(policy._esp_threat_assessment)
+        self.assertEqual((key, policy.last_reason), (REST_MACRO, "rest"))
 
 
 if __name__ == "__main__":

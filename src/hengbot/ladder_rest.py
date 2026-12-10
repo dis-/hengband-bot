@@ -77,9 +77,9 @@ def key(policy, snapshot, *, strategic_hostiles):
         and policy._rest_count < REST_CAP
         and not rest_futile(policy, snapshot)
     ):
-        # Awake monsters known only by telepathy/detection interrupt every
-        # rest (live Angband 41F loop, 2026-09-21): the user-confirmed
-        # tiers hunt, keep exploring, or leave the floor instead.
+        # Awake monsters known only by telepathy/detection that can end the
+        # rest (rest_disturbance; live Angband 41F loop, 2026-09-21): the
+        # user-confirmed tiers hunt, keep exploring, or leave the floor instead.
         suppress_rest, esp_threat = policy._town_producer_entry("_esp_threat_rest_key", lambda: policy._esp_threat_rest_key(
             snapshot, strategic_hostiles
         ))

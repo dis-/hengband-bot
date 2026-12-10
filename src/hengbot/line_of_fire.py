@@ -133,6 +133,9 @@ READERS = {
     ("me_powers", "_sensed_unbeatable_in_fire", "danger"):
         "the T1 known only by detection the Recall wait sends away (owner 2026-11-22 「撃つ」: "
         "「射線が通っている」 is what may hurt the player)",
+    ("rest_disturbance", "ends_rest", "danger"):
+        "a sensed hostile in the player's line ends the rest (disturb_near, monster-move.cpp:458): "
+        "the line that may hurt the player is the one the ESP-threat rule must answer",
     # projectable: the game's projectable() with the unknown grids open, awake or asleep.
     ("line_of_fire", "danger", "projectable"):
         "the danger reading's awake half",
