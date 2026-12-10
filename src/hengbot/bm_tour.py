@@ -38,6 +38,28 @@ other.
 A Black Market page seen in a town while the tour is open (``observe``) also counts the
 town as seen, so a town whose market was already looked at this return is skipped.  The
 record keeps the towns in the order seen and why the tour closed (``facts``).
+
+**The forced departure reads here too** (n1-a life-546, 2026-12-10).  The read point above is
+the ordinary departure's; a visit whose town end commits a forced departure
+(policy_town ``force_visit_departure``: the top-ups short, ``town:repetition-depart:recall``)
+reads its recall from ``_town_blocked_key`` and never came here.  n1-a (Rogue Lv50, 13.9M gold)
+lost its last Staff of *Destruction* about 2026-12-07; of its 2,522 visit ends recorded from
+2026-12-06 to 12-10 19:51 (keep-running-events) 2,518 were that forced departure and 4 hard
+stops (cause mostly ``top-up-adequate``: Word of Recall 6 of 10 at a Temple stock-out, the
+Identify staff, 2 free pack slots with the Home full), so its tour stayed undecided (``armed`` None) on every return,
+Angband 50F+ stayed refused for the missing staff and it dived the Mountain 43-45F for 39 hours.
+The forced departure's read now asks ``town_key`` first, as the ordinary read does (owner
+2026-11-17 「帰還で町に戻るたび」; 2026-11-18 「必要な物は買う」).
+
+**Not again before a market can have restocked.**  Returns 1-2 minutes apart (that life's
+Mountain dives, about 1,500-2,100 game turns a round) would otherwise tour three towns a return
+to look at shelves that cannot have changed: a store is maintained only on an entry
+TURNS_PER_TICK * STORE_TICKS (10,000) game turns after its last maintenance
+(store/cmd-store.cpp:95-103).  A town whose Black Market page the shelf evidence still holds as
+current (policy_instore ``_shelf_evidence_valid``: the known restock window, else its 5,000-turn
+rule) is passed over; with every unseen town passed over the tour closes
+(``markets-not-restocked``) and the read goes on.  The next return tours the towns whose window
+has run out.
 """
 from __future__ import annotations
 
@@ -58,6 +80,7 @@ GATE_BOUND_MIN_GOLD = 30_000
 # ``row_flags``).
 GATE_WARES = frozenset({"telepathy", "destruction", "speed+10", "resist_shard"})
 FAMILY = "cross-town"  # the claim family of the inn legs (town_arbiter, town_hold)
+UNRESTOCKED_CLOSE = "markets-not-restocked"  # every unseen town's market is as last seen
 TRAVEL_REASON = "town:cross-town-bm-tour:travel"
 
 
@@ -139,10 +162,12 @@ def town_key(policy: Any, snapshot: Any) -> str | None:
             return None
     if town not in tour.seen:
         tour.seen.append(town)
-    following = next((candidate for candidate in policy._cross_town_candidate_order(snapshot)
-                      if candidate not in tour.seen), None)
+    unseen = [candidate for candidate in policy._cross_town_candidate_order(snapshot)
+              if candidate not in tour.seen]
+    following = next((candidate for candidate in unseen
+                      if not _market_unrestocked(policy, snapshot, candidate)), None)
     if following is None:
-        _close(tour, "all-towns-seen")
+        _close(tour, "all-towns-seen" if not unseen else UNRESTOCKED_CLOSE)
         return None
     key = _leg_key(policy, snapshot, following)
     if key is None:
@@ -162,6 +187,16 @@ def _arming(policy: Any, snapshot: Any) -> str | None:
     from hengbot import quest_value
     bound = quest_value.binding_gate_needs(policy, snapshot) & GATE_WARES
     return f"gate-bound:{','.join(sorted(bound))}" if bound else None
+
+
+def _market_unrestocked(policy: Any, snapshot: Any, town: int) -> bool:
+    """``town``'s Black Market page was seen and cannot have restocked since (module docstring).
+
+    The one answer to "is the remembered page still the shelf" (policy_instore
+    ``_shelf_evidence_valid``, the shelf evidence every shop's page is recorded in)."""
+    pages = policy._in_store_attribute("_shelf_evidence").get("pages", {})
+    record = pages.get((town, STORE_BLACK))
+    return record is not None and policy._shelf_evidence_valid(record, snapshot.turn)
 
 
 def _leg_key(policy: Any, snapshot: Any, destination: int) -> str | None:

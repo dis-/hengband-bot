@@ -27,6 +27,11 @@ each ranked on a board holding it (``_carried_rank_board``);
 the pack-full return and descent block fire only when this dive added to the pack (dive_haul
 ``filled_pack``).
 
+DECLARED: the Black Market tour (bm_tour) is held off.  Since 2026-12-10 the forced departure
+asks it before its recall (n1-a life-546 never toured, test_bm_tour_forced_departure_1210_recorded),
+and with 13.9M gold this visit in town 3 would take the inn to the Outpost's market first; these
+tests are about the pack and the Home, as the recorded build ran.
+
 Revert proof: with either policy_home hunk reverted the simulated visit departs with 23 of 23
 stacks again; with the policy_town hunk reverted the dive's last board returns for pack-full.
 """
@@ -42,7 +47,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import mock
 
-from hengbot import dive_haul, item_fate, never_dispose
+from hengbot import bm_tour, dive_haul, item_fate, never_dispose
 from hengbot.model import parse_snapshot
 from hengbot.policy import HengbotPolicy
 from hengbot.policy_constants import PACK_CAPACITY
@@ -69,6 +74,10 @@ class _Base(unittest.TestCase):
         self.root = Path(self._tmp.name)
         self.driver = cli_driver(self.root)
         self.boards = boards()
+        # DECLARED (module docstring): the Black Market tour held off.
+        held = mock.patch.object(bm_tour, "town_key", lambda policy, snapshot: None)
+        held.start()
+        self.addCleanup(held.stop)
 
     def load(self):
         return load(FIXTURE, self.root, driver=self.driver)
