@@ -63,12 +63,12 @@ def absorb_key(policy, snapshot, hostiles):
     return key
 
 
-def q34_missile_key(policy, snapshot, profile, target, direction):
+def q34_missile_key(policy, snapshot, profile, target, direction, *, armed=True):
     if profile.quest_id != 34 or snapshot.player.class_id != PLAYER_CLASS_MAGIC_EATER:
         return None
     from hengbot.q34_recharge import recharge_decision
 
-    rest, follow_up = recharge_decision(policy, snapshot, profile, target)
+    rest, follow_up = recharge_decision(policy, snapshot, profile, target, armed=armed)
     if rest is not None:
         policy.last_reason = MISSILE_REASON
         return rest
@@ -115,7 +115,8 @@ def planned_throw_key(policy, snapshot, profile, planned_throw, torch, *, suffix
         policy.last_reason = "quest-strategy:approach-throw-point"
         policy._declare_reach(stand)
         return policy._step_toward(snapshot, step)
-    magic = q34_missile_key(policy, snapshot, profile, target_monster, suffix)
+    magic = q34_missile_key(policy, snapshot, profile, target_monster, suffix,
+                            armed=torch is not None)
     if magic is not None:
         return magic
     if torch is not None:
@@ -131,4 +132,11 @@ def planned_throw_key(policy, snapshot, profile, planned_throw, torch, *, suffix
         return (
             reserved_item_command(policy, snapshot, "throw", torch, suffix=suffix)
         )
+    if profile.quest_id == 34:
+        # Nothing to throw (none carried, none on the stand: the caller's pickup comes first)
+        # and no missile or counted rest left (q34_recharge): the quest is given up as the
+        # sweep's end gives it up (quest_sweep_end ``give_up_key``, quest_give_up; a failed Q34
+        # loses the Ring of Warning only, quest_opening_light).  n1-b life-453 2026-12-11.
+        from hengbot import quest_sweep_end
+        return quest_sweep_end.give_up_key(policy, snapshot)
     return None

@@ -28519,6 +28519,17 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
   },
+  "q34_recharge.py:_counted_rest": {
+    "classification": "dungeon-only",
+    "rows": [
+      "quest-service"
+    ],
+    "context": "Excluded by active quest floor predicate; see evidence.",
+    "evidence": "Q34 throwing-stand counted recharge rest (R100) when no torch is carried and the absorbed Magic Missile list is observed empty, called only from q34_recharge.recharge_decision via magic_eater.q34_missile_key on the approved Q34 stand (n1-b life-453 2026-12-11); bounded by quest_absorbed_attack.RECHARGE_REST_LIMIT per floor.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "quest_absorbed_attack.py:final_target_recharge_key": {
     "classification": "dungeon-only",
     "rows": [
