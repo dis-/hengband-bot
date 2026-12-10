@@ -1,0 +1,311 @@
+{
+ "lists": {
+  "rod": [
+   {
+    "charging": 0,
+    "fail": 1,
+    "max": 11,
+    "name": "トラップ感知",
+    "success": 99
+   },
+   {
+    "charging": 0,
+    "fail": 1,
+    "max": 15,
+    "name": "光",
+    "success": 99
+   },
+   {
+    "charging": 0,
+    "fail": 1,
+    "max": 16,
+    "name": "ドア/階段感知",
+    "success": 99
+   },
+   {
+    "charging": 0,
+    "fail": 1,
+    "max": 3,
+    "name": "帰還",
+    "success": 99
+   },
+   {
+    "charging": 0,
+    "fail": 1,
+    "max": 19,
+    "name": "イルミネーション",
+    "success": 99
+   },
+   {
+    "charging": 0,
+    "fail": 1,
+    "max": 4,
+    "name": "アシッド・ボルト",
+    "success": 99
+   },
+   {
+    "charging": 0,
+    "fail": 1,
+    "max": 10,
+    "name": "サンダー・ボルト",
+    "success": 99
+   },
+   {
+    "charging": 0,
+    "fail": 1,
+    "max": 6,
+    "name": "ファイア・ボルト",
+    "success": 99
+   },
+   {
+    "charging": 0,
+    "fail": 1,
+    "max": 11,
+    "name": "アイス・ボルト",
+    "success": 99
+   },
+   {
+    "charging": 0,
+    "fail": 1,
+    "max": 1,
+    "name": "サンダー・ボール",
+    "success": 99
+   },
+   {
+    "charging": 0,
+    "fail": 1,
+    "max": 7,
+    "name": "害虫駆除",
+    "success": 99
+   },
+   {
+    "charging": 0,
+    "fail": 1,
+    "max": 1,
+    "name": "アイス・ボール",
+    "success": 99
+   },
+   {
+    "charging": 0,
+    "fail": 1,
+    "max": 3,
+    "name": "トラップ解除",
+    "success": 99
+   },
+   {
+    "charging": 0,
+    "fail": 1,
+    "max": 1,
+    "name": "岩石溶解",
+    "success": 99
+   }
+  ],
+  "staff": [
+   {
+    "current": 35,
+    "fail": 1,
+    "max": 35,
+    "name": "軽傷の治癒",
+    "success": 99
+   },
+   {
+    "current": 16,
+    "fail": 1,
+    "max": 16,
+    "name": "癒し",
+    "success": 99
+   },
+   {
+    "current": 32,
+    "fail": 1,
+    "max": 32,
+    "name": "テレポート",
+    "success": 99
+   },
+   {
+    "current": 98,
+    "fail": 1,
+    "max": 99,
+    "name": "鑑定",
+    "success": 99
+   },
+   {
+    "current": 15,
+    "fail": 1,
+    "max": 15,
+    "name": "解呪",
+    "success": 99
+   },
+   {
+    "current": 32,
+    "fail": 1,
+    "max": 33,
+    "name": "スピード",
+    "success": 99
+   },
+   {
+    "current": 31,
+    "fail": 1,
+    "max": 31,
+    "name": "スターライト",
+    "success": 99
+   },
+   {
+    "current": 62,
+    "fail": 1,
+    "max": 62,
+    "name": "光",
+    "success": 99
+   },
+   {
+    "current": 9,
+    "fail": 1,
+    "max": 9,
+    "name": "邪悪存在退散",
+    "success": 99
+   },
+   {
+    "current": 41,
+    "fail": 1,
+    "max": 41,
+    "name": "周辺感知",
+    "success": 99
+   },
+   {
+    "current": 58,
+    "fail": 1,
+    "max": 58,
+    "name": "財宝感知",
+    "success": 99
+   },
+   {
+    "current": 53,
+    "fail": 1,
+    "max": 53,
+    "name": "アイテム感知",
+    "success": 99
+   },
+   {
+    "current": 94,
+    "fail": 1,
+    "max": 94,
+    "name": "トラップ感知",
+    "success": 99
+   },
+   {
+    "current": 86,
+    "fail": 1,
+    "max": 86,
+    "name": "ドア/階段感知",
+    "success": 99
+   },
+   {
+    "current": 15,
+    "fail": 1,
+    "max": 15,
+    "name": "透明物体感知",
+    "success": 99
+   },
+   {
+    "current": 35,
+    "fail": 1,
+    "max": 36,
+    "name": "邪悪存在感知",
+    "success": 99
+   }
+  ],
+  "wand": [
+   {
+    "current": 22,
+    "fail": 1,
+    "max": 22,
+    "name": "アシッド・ボルト",
+    "success": 99
+   },
+   {
+    "current": 20,
+    "fail": 1,
+    "max": 20,
+    "name": "ファイア・ボルト",
+    "success": 99
+   },
+   {
+    "current": 70,
+    "fail": 1,
+    "max": 70,
+    "name": "テレポート・アウェイ",
+    "success": 99
+   },
+   {
+    "current": 28,
+    "fail": 1,
+    "max": 28,
+    "name": "アイス・ボルト",
+    "success": 99
+   },
+   {
+    "current": 24,
+    "fail": 1,
+    "max": 24,
+    "name": "トラップ解除",
+    "success": 99
+   },
+   {
+    "current": 11,
+    "fail": 1,
+    "max": 11,
+    "name": "アシッド・ボール",
+    "success": 99
+   },
+   {
+    "current": 93,
+    "fail": 1,
+    "max": 93,
+    "name": "トラップ/ドア破壊",
+    "success": 99
+   },
+   {
+    "current": 11,
+    "fail": 1,
+    "max": 11,
+    "name": "サンダー・ボール",
+    "success": 99
+   },
+   {
+    "current": 99,
+    "fail": 1,
+    "max": 99,
+    "name": "岩石溶解",
+    "success": 99
+   },
+   {
+    "current": 5,
+    "fail": 1,
+    "max": 7,
+    "name": "ファイア・ボール",
+    "success": 99
+   },
+   {
+    "current": 52,
+    "fail": 1,
+    "max": 52,
+    "name": "光",
+    "success": 99
+   },
+   {
+    "current": 75,
+    "fail": 1,
+    "max": 75,
+    "name": "悪臭雲",
+    "success": 99
+   },
+   {
+    "current": 78,
+    "fail": 1,
+    "max": 78,
+    "name": "マジック・ミサイル",
+    "success": 99
+   }
+  ]
+ }
+}
