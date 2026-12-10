@@ -46,6 +46,10 @@ BASELINE = {
     "angband_finale_battle.py:shunned.compute: reading.tier in threat_tiers.STRONG_ON_THE_WAY": (
         1, "the 99F/100F walks' strong non-targets (owner 2026-11-24 「射線を通さないように近づく」): "
            "strong alone from contact, T1 or T2, as _sensed_strong's group members are read"),
+    "arrival_record.py:_hostiles: tiers.get('tier') == 'T1'": (
+        1, "record only (supervisor 2026-12-10, the late-game measurement): the decision facts' "
+           "tier (threat_tiers.facts) of a 50F+ landing's first decision, written to "
+           "arrivals.jsonl; no decision reads it"),
     "deep_exposure.py:board_facts: tiers.get('tier') == T1": (
         1, "record only (supervisor 2026-12-04): the decision facts' tier (threat_tiers.facts) of "
            "a landing, counted in life-summary.json; no decision reads it"),

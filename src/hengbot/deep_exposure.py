@@ -115,10 +115,14 @@ def escape_kind(reason: str | None) -> str | None:
 
 def board_facts(policy, snapshot, tiers: dict | None) -> dict:
     """cli's decision facts, in their observer scope: the board's 50F+ teleport reading.  Read
-    only on a band's board with an engagement the tiers assessed (``instant_death`` in
+    only on a band's board -- or any dungeon's 50F+ floor, the arrival record's (arrival_record
+    ``deep_floor``, 2026-12-10) -- with an engagement the tiers assessed (``instant_death`` in
     ``tiers``, threat_tiers ``facts``), where the projection the assessment just made is in the
-    prediction memo; else {} (no monster with a line of fire, nothing to read)."""
-    if band_of(snapshot) is None or not tiers or "instant_death" not in tiers:
+    prediction memo; else {} (no monster with a line of fire, nothing to read).  ``in_fire``:
+    the engagement's monsters with a line of fire (the arrival record's)."""
+    from hengbot.arrival_record import deep_floor
+    if ((band_of(snapshot) is None and not deep_floor(snapshot)) or not tiers
+            or "instant_death" not in tiers):
         return {}
     try:
         from hengbot import deep_teleport
@@ -126,7 +130,8 @@ def board_facts(policy, snapshot, tiers: dict | None) -> dict:
         fire, in_fire = deep_teleport.fire_reading(policy, snapshot)
         return {"instant_death": deep_teleport.lethal(fire, snapshot.player.hp),
                 "awake_t1_in_fire": tiers.get("tier") == T1 and any(not monster.asleep
-                                                                    for monster in in_fire)}
+                                                                    for monster in in_fire),
+                "in_fire": len(in_fire)}
     except Exception as exc:  # noqa: BLE001 -- a record never stops the decision writer
         return {"error": f"{type(exc).__name__}: {exc}"}
 

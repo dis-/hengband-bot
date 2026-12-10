@@ -120,7 +120,8 @@ class AccumulatorTest(unittest.TestCase):
         memory.pending = None
         observe(self.policy, board(depth=60, turn=210, messages=("杖をうまく使えなかった。",)))
         self.assertEqual(life_records.state(self.policy).destruction,
-                         {"uses": 2, "landed": 1, "failed": 1, "unsettled": 0})
+                         {"uses": 2, "landed": 1, "failed": 1, "unsettled": 0,
+                          "cast_failed": 1})
 
     def test_the_ring_is_bounded(self):
         for index in range(life_records.RING_ROWS + 200):

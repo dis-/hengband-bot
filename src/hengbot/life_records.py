@@ -29,6 +29,21 @@ Three files beside the decision log (the life's ``jsonlog/``):
 - ``finale-fights.jsonl`` (finale_fight_record ``FILE``): one line per fight on Angband 99F/100F
   (supervisor 2026-12-05, the melee finale design's stage S0), appended when the fight ends;
   the open fight is kept in the summary (``finale_fights``).
+- ``arrivals.jsonl`` (arrival_record ``FILE``): one line per arrival on a 50F+ floor of any
+  dungeon, appended when the floor is left; the open floor is kept in the summary (``arrivals``).
+  ``speed-items.jsonl`` (speed_item_record ``FILE``): one line per change of the speed items held;
+  the last held set is kept in the summary (``speed_items``).  The town visits' time by reason
+  family, the finale's supply wait and the Restore Mana bought per visit are the summary's
+  ``town_time`` (town_visit_record).  Supervisor 2026-12-10, the late-game measurement.  A failure
+  of these three is counted (``record_errors``) and never stops the others.
+
+*Destruction* (``destruction``): ``uses`` the decisions that used it (destruction_use's
+``Memory.pending``); ``landed`` the flash on a later board of the floor; ``failed`` a later game
+turn on the floor without the flash -- an overstatement (a 151-decision sample: 5 real failures
+against the counter's ~30%), since a use whose flash was not on the next board (a prompt, the
+board after the messages were read) counts there too; ``cast_failed`` (2026-12-10) the game's
+failure message itself (destruction_use ``CAST_FAILED``) on a board while the use is unsettled,
+the true failures; ``unsettled`` the floor left before either.
 
 Every update is O(1) per decision (counters and a bounded ring); every table is bounded
 (``REASON_CAP`` reasons per table, six bands, ``RING_ROWS`` rows).
@@ -42,8 +57,11 @@ import time
 from collections import deque
 from pathlib import Path
 
+from hengbot.arrival_record import Arrivals
 from hengbot.deep_exposure import DeepExposure
 from hengbot.finale_fight_record import FinaleFights
+from hengbot.speed_item_record import SpeedItems
+from hengbot.town_visit_record import TownTime
 from hengbot.game_messages import KILL_LINES, KILL_LINES_EN
 
 PATH = "_life_summary_path"   # policy attribute: life-summary.json (cli: beside the decision log)
@@ -159,7 +177,8 @@ class LifeSummary:
         self.first_entry: dict = {}
         self.recall_reads = {"up": {}, "down": {}}
         self.town_visits = 0
-        self.destruction = {"uses": 0, "landed": 0, "failed": 0, "unsettled": 0}
+        self.destruction = {"uses": 0, "landed": 0, "failed": 0, "unsettled": 0,
+                            "cast_failed": 0}
         self.staff = {name: 0 for name in STAFF_COUNTS}
         self.process_starts = 0
         self.exits: dict = {}
@@ -168,6 +187,10 @@ class LifeSummary:
         self.current: dict = {}
         self.deep = DeepExposure()
         self.finale = FinaleFights()
+        self.arrivals = Arrivals()
+        self.speed_items = SpeedItems()
+        self.town_time = TownTime()
+        self.record_errors: dict = {}
         self.ring: deque = deque(maxlen=RING_ROWS)
         # This process only.
         self.last: dict | None = None
@@ -175,6 +198,7 @@ class LifeSummary:
         self.last_messages: tuple = ()
         self.outstanding: tuple | None = None
         self.seen_pending: tuple | None = None
+        self.failed_seen: tuple | None = None
         self.next_flush = 0.0
 
     # -- the persisted part -------------------------------------------------------------------
@@ -185,7 +209,9 @@ class LifeSummary:
                 "process_starts": self.process_starts,
                 "exits": self.exits, "last_exit": self.last_exit, "ended": self.ended,
                 "current": self.current, "deep_exposure": self.deep.as_record(),
-                "finale_fights": self.finale.as_record()}
+                "finale_fights": self.finale.as_record(),
+                "arrivals": self.arrivals.as_record(), "speed_items": self.speed_items.as_record(),
+                "town_time": self.town_time.as_record(), "record_errors": self.record_errors}
 
     @classmethod
     def from_record(cls, stored: dict) -> "LifeSummary":
@@ -209,6 +235,11 @@ class LifeSummary:
         life.current = dict(stored.get("current") or {})
         life.deep = DeepExposure.from_record(stored.get("deep_exposure"))
         life.finale = FinaleFights.from_record(stored.get("finale_fights"))
+        life.arrivals = Arrivals.from_record(stored.get("arrivals"))
+        life.speed_items = SpeedItems.from_record(stored.get("speed_items"))
+        life.town_time = TownTime.from_record(stored.get("town_time"))
+        life.record_errors = {str(name): int(count) for name, count in
+                              (stored.get("record_errors") or {}).items()}
         return life
 
     # -- one decision -------------------------------------------------------------------------
@@ -260,6 +291,17 @@ class LifeSummary:
         self.ring.append(_ring_row(snapshot, key, reason, facts, now))
         self.deep.note(snapshot, reason, facts)
         self.finale.note(policy, snapshot, reason, fresh)
+        self._guarded("arrivals", self.arrivals.note, snapshot, key, reason, facts, now, fresh)
+        self._guarded("speed_items", self.speed_items.note, snapshot, now)
+        self._guarded("town_time", self.town_time.note, policy, snapshot, reason, now,
+                      WALL_GAP_CAP_SECONDS)
+
+    def _guarded(self, name: str, call, *args) -> None:
+        """The 2026-12-10 records: a failure is counted, never raised into the decision writer."""
+        try:
+            call(*args)
+        except Exception:  # noqa: BLE001 -- a record never stops the decision writer
+            self.record_errors[name] = self.record_errors.get(name, 0) + 1
 
     def _settle_destruction(self, policy, snapshot) -> None:
         """Count a *Destruction* use (destruction_use's ``Memory.pending``, set by the decision
@@ -269,6 +311,10 @@ class LifeSummary:
         outstanding = self.outstanding
         if outstanding is not None:
             floor, turn = outstanding[0], outstanding[1]
+            if (outstanding is not self.failed_seen
+                    and any(message in destruction_use.CAST_FAILED for message in snapshot.messages)):
+                self.destruction["cast_failed"] = self.destruction.get("cast_failed", 0) + 1
+                self.failed_seen = outstanding  # one failure per use
             if snapshot.floor_key != floor:
                 self.destruction["unsettled"] += 1
                 self.outstanding = None
@@ -286,6 +332,7 @@ class LifeSummary:
         if pending is not None and pending != self.seen_pending:
             self.destruction["uses"] += 1
             self.finale.note_destruction()
+            self._guarded("arrivals", self.arrivals.note_destruction)
             self.outstanding = pending
         self.seen_pending = pending
 
@@ -324,6 +371,8 @@ def observe(policy, snapshot, key: str, reason: str, facts: dict | None, now: fl
     life.note(policy, snapshot, key, reason, facts, now)
     life.note_use(policy)
     life.finale.write(getattr(policy, PATH))
+    life.arrivals.write(getattr(policy, PATH))
+    life.speed_items.write(getattr(policy, PATH))
     if life.ended is None and any(message in WIN_MESSAGES for message in snapshot.messages):
         write_end(policy, snapshot, "winner", now)
     if now >= life.next_flush:
@@ -362,6 +411,14 @@ def current(policy, snapshot, now: float) -> dict:
             "dives": int(getattr(policy, "_alternate_dives", 0) or 0) if leased else None}
     if angband_finale.preparing(snapshot) or melee_finale.candidate(snapshot):
         block["finale_unmet"] = finale_unmet(policy)
+    life = state(policy)
+    if life is not None:
+        # The late-game records (2026-12-10): the 50F+ arrivals and the true *Destruction*
+        # failures, so the soak runner's heartbeat (linux_soak ``_life_current``) shows them.
+        arrivals = life.arrivals.heartbeat()
+        block["arrivals_50plus"] = arrivals["count"]
+        block["last_arrival"] = arrivals["open"] or arrivals["last"]
+        block["destruction_cast_failed"] = life.destruction.get("cast_failed", 0)
     return block
 
 
@@ -411,6 +468,8 @@ def write_end(policy, snapshot, outcome: str, now: float) -> None:
         return
     player = snapshot.player if snapshot is not None else None
     if outcome == "death":
+        life._guarded("arrivals", life.arrivals.die, snapshot)
+        life.arrivals.write(path)
         life.deep.note_death(snapshot)
         life.finale.die(snapshot)
         life.finale.write(path)

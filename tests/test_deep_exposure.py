@@ -244,7 +244,8 @@ class LifeSummaryTest(unittest.TestCase):
 class RecordOnlyTest(unittest.TestCase):
     """Nothing on the decision path reads the record back: only the recorders import it."""
 
-    RECORDERS = {"life_records.py", "cli.py", "deep_exposure.py"}
+    # arrival_record (2026-12-10) reads the facts this module adds to the decision facts.
+    RECORDERS = {"life_records.py", "cli.py", "deep_exposure.py", "arrival_record.py"}
     # cli's uses: the facts' schema and the facts' capture, both written for the record.
     CLI_FUNCTIONS = {"_empty_decision_facts", "_capture_decision_facts_unchecked"}
 
@@ -285,7 +286,8 @@ class RecordOnlyTest(unittest.TestCase):
                         names = [alias.name for alias in node.names] + [getattr(node, "module", "") or ""]
                         if any(name.split(".")[-1] == "life_records" for name in names):
                             importers.add(path.name)
-        self.assertEqual(importers, {"cli.py"})
+        # The 2026-12-10 records life_records feeds (record only themselves).
+        self.assertEqual(importers, {"cli.py", "arrival_record.py", "town_visit_record.py"})
 
 
 class ReportTest(unittest.TestCase):

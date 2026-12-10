@@ -37,6 +37,9 @@ ALLOWED: dict[tuple[str, str], tuple[int, str]] = {
                                           "landing (depth_safety's gaps there, n1-c life-221)"),
     ("deep_exposure", "band_of"): (1, "record only (supervisor 2026-12-04, speed-causation-1204 "
                                       "7.3): the measured bands start at 50F; no decision reads it"),
+    ("arrival_record", "deep_floor"): (1, "record only (supervisor 2026-12-10, the late-game "
+                                          "measurement): the per-arrival lines start at 50F; "
+                                          "no decision reads it"),
     ("deep_detection_rod", "<module>"): (1, "owner 2026-11-26 「50F以降は全感知のロッドを持つ」: "
                                            "the rod's rule (DEPTH), not the admission"),
     ("deep_teleport", "applies"): (1, "owner 2026-11-14 「50F以降のテレポートの条件を厳しくする」: "
