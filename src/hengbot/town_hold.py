@@ -2449,14 +2449,44 @@ def advance_hold(policy: Any, snapshot: Any, key: Any) -> None:
     observe_execution_delegations(policy)
     record_execution_declaration(policy, claim, key, reason)
     declared = register.current
-    distance = claim_goal_distance(policy, snapshot, declared.goal)
+    walk = claim_walk_goal(policy, declared)
+    distance = (claim_goal_distance(policy, snapshot, walk)
+                if walk is not None else None)
     hold.last_reason = reason
     hold.last_reach = (
-        (declared.claim_id, distance)
-        if declared.goal.kind == GOAL_REACH and isinstance(distance, int)
-        else None
+        (declared.claim_id, distance) if isinstance(distance, int) else None
     )
     hold.last_rung = rung.name
+
+
+def claim_walk_goal(policy, claim) -> Goal | None:
+    """The Reach this decision walks for ``claim``, or None.
+
+    A Reach claim walks to its own goal.  An open claim whose goal is an
+    observation (an equipment transaction's Home operation: ``claim_goal``
+    keeps the transaction's ``Observe`` across its walk, so the session stays
+    one claim) walks to the cell its own producer named for this decision's
+    step (the ``_decision_goal`` slot of the claim's owner).  The walk's
+    distance is the decision's Reach progress (``decision_reach``) the
+    driver's town fuse and residence net read.  n1-c life-235 (2026-12-10
+    12:06, Zombie Magic-Eater Lv34): the transaction's walk to Home closed
+    the route from 41 to 18 cells in 24 steps, and with no Reach progress
+    every step counted toward the 30-decision fuse a forgiven owner
+    retirement had started: loop-detected 18 cells short of Home.
+    """
+    if claim.goal.kind == GOAL_REACH:
+        return claim.goal
+    slot = getattr(policy, "_decision_goal", None)
+    if (
+        claim.is_open
+        and isinstance(slot, tuple)
+        and len(slot) in (2, 3)
+        and slot[0] == claim.owner.value
+        and isinstance(slot[1], Goal)
+        and slot[1].kind == GOAL_REACH
+    ):
+        return slot[1]
+    return None
 
 
 def errand_hold(policy: Any, family: str, *, enforced: bool = False,
