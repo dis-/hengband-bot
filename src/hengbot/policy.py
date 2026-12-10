@@ -712,6 +712,9 @@ HOME_PAGE_SINGLE_PAGE_MESSAGES = (
     "Entire inventory is shown.",
 )
 STORE_INVEN_MAX = 24
+# The depth from which a standing unseen hit ends the calm of the Recall wait's pickup
+# (``_loot_before_recall_calm``; supervisor 2026-12-10, n1-e life-007).
+UNSEEN_HIT_CALM_DEPTH = 80
 # Derived from store.cpp/store.h and cmd-store.cpp, not a tuning cap: Home has
 # 24 slots, or 24 * 10 with powerup_home, and at least 12 displayed slots.
 # Twenty pages cover every reachable Home; one more SPACE guarantees a wrap.
@@ -14577,6 +14580,15 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         # right after an emergency teleport away from unseen casters.
         if snapshot.player.hp < self._low_hp_walk_threshold(snapshot.player.max_hp):
             return False
+        # Supervisor 2026-12-10 (n1-e life-007, Angband 83F): an unseen caster's Fire Ball hit the
+        # player on the board the Recall was read (5809537); the wait then walked four
+        # ``return:seek-loot-unknown`` steps and the next two unseen hits killed it.  On 80F+ an
+        # unseen hit that still stands (threat_projection ``pressure_hits``: on this floor, within
+        # PRESSURE_PLAYER_TURNS, within spell range of here) leaves the board to the ladder.
+        if snapshot.dungeon_level >= UNSEEN_HIT_CALM_DEPTH:
+            from hengbot import threat_projection  # import cycle
+            if threat_projection.pressure_hits(self, snapshot):
+                return False
         hostiles = [
             monster for monster in snapshot.visible_monsters if monster.hostile
         ]
