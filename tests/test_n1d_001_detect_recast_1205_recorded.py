@@ -35,10 +35,14 @@ import tests  # noqa: F401 -- isolate runtime files for a bare-module run
 import copy
 import json
 import lzma
+import os
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from hengbot import me_capability, me_powers
+from hengbot.home_disposal import HOME_HISTORY_DIR_ENV
 from hengbot.latch_onset_capture import restore_checkpoint_bytes
 from hengbot.me_menu import USE_FAILED
 from hengbot.model import parse_snapshot
@@ -58,8 +62,16 @@ GAME_TURNS_A_CAST = 10
 
 
 def _policy() -> HengbotPolicy:
-    """The arrival checkpoint fed the last two recorded town boards (the Recall read and awaited)."""
-    deciding = restore_checkpoint_bytes(HengbotPolicy, lzma.decompress((FIXTURE / "policy.pkl.xz").read_bytes()))
+    """The arrival checkpoint fed the last two recorded town boards (the Recall read and awaited).
+
+    Each restore gets a Home history directory of its own: the session's shared one may hold a
+    longer history written by an earlier module of the same test process, and the restored
+    policy's first save would then refuse to shrink it (home_disposal._save_history; this module
+    failed only when batched, 2026-12-10).
+    """
+    history = Path(tempfile.mkdtemp(prefix="n1d-001-history-"))
+    with mock.patch.dict(os.environ, {HOME_HISTORY_DIR_ENV: str(history)}):
+        deciding = restore_checkpoint_bytes(HengbotPolicy, lzma.decompress((FIXTURE / "policy.pkl.xz").read_bytes()))
     for raw in CASE["boards"]:
         if raw["floor"].get("in_town"):
             decide(deciding, raw)

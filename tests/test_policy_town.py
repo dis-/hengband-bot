@@ -1,6 +1,7 @@
 import tests  # noqa: F401  -- live runtime-file isolation, also for bare module runs
 
 import ast
+import dataclasses
 
 import gzip
 
@@ -319,6 +320,15 @@ class ReturnToTownTest(unittest.TestCase):
     def _pack(self, count):
         return [item(chr(ord("a") + i), TVAL_RING, 0) for i in range(count)]
 
+    @staticmethod
+    def _dive_filled_the_pack(policy, snap):
+        """The dive started on this floor one stack short, so this dive filled the pack.
+
+        Since 05ee660075 (2026-12-09, dive_haul.filled_pack) a pack the town sent out full no
+        longer returns: the pack-full return fires only when the dive added a stack.
+        """
+        policy.choose_key(dataclasses.replace(snap, inventory=list(snap.inventory)[:-1]))
+
     def _stairs(self):
         return {
             Position(10, 8): grid(10, 8, upstairs=True),
@@ -476,6 +486,7 @@ class ReturnToTownTest(unittest.TestCase):
             inventory=inventory,
         )
         policy = HengbotPolicy()
+        self._dive_filled_the_pack(policy, snap)
 
         self.assertEqual(policy.choose_key(snap), "rw")
         self.assertEqual(policy.last_reason, "return:recall")
@@ -489,6 +500,7 @@ class ReturnToTownTest(unittest.TestCase):
             inventory=self._pack(PACK_CAPACITY),
         )
         policy = HengbotPolicy()
+        self._dive_filled_the_pack(policy, snap)
 
         self.assertEqual(policy.choose_key(snap), "4")
         self.assertEqual(policy.last_reason, "return:seek-upstairs")
@@ -754,6 +766,7 @@ class ReturnToTownTest(unittest.TestCase):
             inventory=self._pack(PACK_CAPACITY),
         )
         policy = HengbotPolicy()
+        self._dive_filled_the_pack(policy, snap)
 
         self.assertEqual(policy.choose_key(snap), "4")
         self.assertEqual(policy.last_reason, "return:seek-upstairs")
@@ -771,6 +784,7 @@ class ReturnToTownTest(unittest.TestCase):
             inventory=inventory,
         )
         policy = HengbotPolicy()
+        self._dive_filled_the_pack(policy, snap)
 
         self.assertEqual(policy.choose_key(snap), "4")
         self.assertEqual(policy.last_reason, "return:seek-upstairs")
@@ -1013,6 +1027,7 @@ class ReturnToTownTest(unittest.TestCase):
             floor_key=self.FLOOR,
             inventory=self._pack(PACK_CAPACITY),
         )
+        self._dive_filled_the_pack(policy, full)
         policy.choose_key(full)
         grids = self._stairs()
         grids[Position(10, 10)] = grid(10, 10, downstairs=True)
