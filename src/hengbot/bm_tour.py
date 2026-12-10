@@ -51,6 +51,16 @@ Angband 50F+ stayed refused for the missing staff and it dived the Mountain 43-4
 The forced departure's read now asks ``town_key`` first, as the ordinary read does (owner
 2026-11-17 「帰還で町に戻るたび」; 2026-11-18 「必要な物は買う」).
 
+**The tour's towns enter their Black Market** (n1-a life-546, 2026-12-10 21:56, the first
+return under the change above).  The tour took the inn to towns 1, 2 and 3 and entered none of
+their Black Markets: the character was in a stock-out fundraising time-pass (the Identify staff
+and Word of Recall short at 13.9M gold), and that time-pass's town need list
+(policy_town ``_town_need_candidates``) returns before the ordinary ``black-market`` need, so
+each town's visit ran out of errands and its read point counted the town as seen.  That list
+now files the market from ``market_wanted``.  The same evening's first visit after the deploy's
+restart (21:52) had no record at all: ``note_recall_return`` is the recall arrival's, and a new
+process starts in town; ``observe`` now opens the record on a new process's first town board.
+
 **Not again before a market can have restocked.**  Returns 1-2 minutes apart (that life's
 Mountain dives, about 1,500-2,100 game turns a round) would otherwise tour three towns a return
 to look at shelves that cannot have changed: a store is maintained only on an entry
@@ -110,6 +120,10 @@ def observe(policy: Any, snapshot: Any) -> None:
     """Every decision: a dungeon floor ends the record; a Black Market page counts its town."""
     tour = record(policy)
     if tour is None:
+        if snapshot.in_town and getattr(policy, "_floor_key", None) is None:
+            # A new process's first board, in town (every deploy restarts the bot; the record
+            # is not kept across it): the visit is a return as any other (module docstring).
+            note_recall_return(policy, snapshot)
         return
     if snapshot.floor_key[1] > 0:
         policy._bm_tour = None
@@ -140,6 +154,19 @@ def holds_town(policy: Any, snapshot: Any) -> bool:
     """The tour is under way: an owner's plain way back to its home town waits."""
     tour = record(policy)
     return tour is not None and bool(tour.armed) and tour.closed is None
+
+
+def market_wanted(policy: Any, snapshot: Any) -> bool:
+    """This town's Black Market is the tour's to look at: the tour is open (or not decided yet
+    and would arm, ``_arming``) and the town is not seen this return.  The town's ordinary
+    ``black-market`` need visits it; a town need list that leaves that need out (the
+    fundraising time-pass's, policy_town ``_town_need_candidates``) files it from here."""
+    tour = record(policy)
+    if tour is None or tour.closed is not None or not snapshot.in_town:
+        return False
+    if policy._effective_town_id(snapshot) in tour.seen:
+        return False
+    return bool(tour.armed) if tour.armed is not None else _arming(policy, snapshot) is not None
 
 
 def _close(tour: BmTour, why: str) -> None:

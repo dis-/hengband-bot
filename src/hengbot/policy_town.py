@@ -3322,6 +3322,11 @@ class TownMixin:
             and not self._recall_departure_shortage(snapshot)
         )
 
+        def add_black_market() -> None:
+            # The ordinary Black Market errand, once a visit (also the tour's, bm_tour).
+            if STORE_BLACK not in self._town_store_attempted:
+                add(STORE_BLACK, "black-market")
+
         def add(store_type: int, category: str, ordering_class: str = "normal") -> None:
             # Part B (SOL-DESIGN-store-reentry-20261003 3.3.3): an ordinary
             # shop's shelf observed while no restock can have happened proves
@@ -3862,6 +3867,11 @@ class TownMixin:
                 # A deep planned departure blocked only on identify charges
                 # needs its supplier route before fundraising can proceed.
                 add_identify_staff_suppliers()
+            if bm_tour.market_wanted(self, snapshot):
+                # The Black Market tour's market (owner 2026-11-17) is no fundraising errand:
+                # n1-a life-546 2026-12-10 21:56 (a stock-out time-pass at 13.9M gold) toured
+                # three towns and entered none of their Black Markets.
+                add_black_market()
             return needs
 
         bindable_home_identification = any(
@@ -4178,8 +4188,7 @@ class TownMixin:
         ability_store = ability_gear.supplier_store(self, snapshot)
         if ability_store is not None:
             add(ability_store, "ability-gear")
-        if STORE_BLACK not in self._town_store_attempted:
-            add(STORE_BLACK, "black-market")
+        add_black_market()
         return needs
 
     def _town_need_registry(self) -> tuple[NeedSpec, ...]:
