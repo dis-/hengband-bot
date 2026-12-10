@@ -125,7 +125,7 @@ class WarriorEquipmentEvaluatorTest(unittest.TestCase):
         inputs = WarriorCombatInputs(level=20, natural_str=17, natural_dex=18, melee_skill=60)
         before = evaluate_warrior_melee(plain, inputs)
         after = evaluate_warrior_melee(boosted, inputs)
-        self.assertGreater(after.expected_dps_ac100, before.expected_dps_ac100)
+        self.assertGreater(after.expected_dps, before.expected_dps)
         self.assertEqual(after.stat_str, 28)
 
     def test_weapon_proficiency_is_measured_from_beginner_4000(self):
@@ -205,7 +205,7 @@ class WarriorEquipmentEvaluatorTest(unittest.TestCase):
             inputs,
             encounters,
         )
-        self.assertGreater(slay_result.expected_dps_ac100, plain_result.expected_dps_ac100)
+        self.assertGreater(slay_result.expected_dps, plain_result.expected_dps)
         self.assertEqual(slay_result.weighted_average_target_hp, 20)
         self.assertLess(slay_result.expected_kill_turns, plain_result.expected_kill_turns)
 

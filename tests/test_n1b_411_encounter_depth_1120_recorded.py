@@ -8,7 +8,8 @@ race up to the deepest known level (127), weighted by rarity alone, and a
 521.8 melee per action.  Now the destination is the recall landing within the
 95F Angband cap, the races are weighted by get_mon_num's highest-of-1-3 draw,
 and the melee side reads the whole ordinary pool (12.5% dragons): the
-Slayer scores 521.2, Icing Death 516.9.  The ★飛行石 set is still chosen:
+Slayer scores 521.2, Icing Death 516.9 (575.1 and 558.7 since 2026-12-11, the hit chance read at
+the pool's armour, equipment_encounters.armour_mix).  The ★飛行石 set is still chosen:
 the Slayer needs Free Action from another slot.
 
 Recorded: the town-arrival checkpoint of the 06:01 visit and journal rows 0-1
@@ -75,8 +76,8 @@ class N1b411EncounterDepth1120RecordedTest(unittest.TestCase):
         dragons = sum(e.weight for e in evaluator.offense_encounters
                       if "DRAGON" in e.knowledge.flags)
         self.assertAlmostEqual(dragons, 0.125, places=3)
-        self.assertAlmostEqual(evaluator(worn).metrics.expected_dps, 516.9, places=1)
-        self.assertAlmostEqual(evaluator(slayer_set).metrics.expected_dps, 521.2, places=1)
+        self.assertAlmostEqual(evaluator(worn).metrics.expected_dps, 558.7, places=1)
+        self.assertAlmostEqual(evaluator(slayer_set).metrics.expected_dps, 575.1, places=1)
         best = preparation.result.best.loadout
         self.assertTrue(best.item_at("light").item.name.startswith(HIKOUSEKI))
         self.assertFalse(best.item_at("main_hand").item.name.startswith(SLAYER))

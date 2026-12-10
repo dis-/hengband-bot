@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from math import isfinite, isinf
 
-from hengbot.equipment_encounters import EncounterTarget
+from hengbot.equipment_encounters import ArmourMix, EncounterTarget, armour_mix
 from hengbot.equipment_class_profile import class_shots_bonus
 from hengbot.equipment_encounters import melee_multiplier
 from hengbot.equipment_optimizer import FinaleReading, Loadout, LoadoutMetrics, SLOT_BOW
@@ -207,7 +207,7 @@ def vampiric_heal_per_turn(
         damage = hand.expected_damage_per_hit
         per_hit = damage / 6 + 7 / 12 if damage > VAMPIRIC_MIN_DRAIN else 0.0
         heal += min(float(MAX_VAMPIRIC_DRAIN),
-                    hand.blows * hand.hit_chance_ac100 * per_hit)
+                    hand.blows * hand.hit_chance * per_hit)
     return heal * living_share
 
 
@@ -280,9 +280,11 @@ def _shooting_misc_to_hit(loadout: Loadout) -> int:
 
 
 def warrior_ranged_offense_dps(
-    loadout: Loadout, inputs: WarriorCombatInputs, target_ac: int = 100
+    loadout: Loadout, inputs: WarriorCombatInputs, armour: ArmourMix = (),
 ) -> float:
-    """The worn launcher's shot with the plain store round of its kind, per player turn.
+    """The worn launcher's shot with the plain store round of its kind, per player turn,
+    hitting at ``armour`` (the evaluation's encounter mix, armour_mix, as the melee; empty:
+    plain_ammo_turn_damage's one target AC).
 
     Owner 2026-11-22 「射撃武器の比較には店で買える並の矢弾を使って。」: the shared figure
     (launcher_damage.plain_ammo_turn_damage), with this loadout's shooter: calc_to_hit_bow's
@@ -315,7 +317,7 @@ def warrior_ranged_offense_dps(
             ammo_tval=LAUNCHER_PROPERTIES[launcher.item.sval][0]),
         xtra_might=(any(TR_XTRA_MIGHT in item.flags for item in others)
                     or TR_XTRA_MIGHT in launcher.flags),
-        target_ac=target_ac,
+        armour=armour,
         lazy=inputs.lazy_personality,
     )
 
@@ -349,12 +351,14 @@ class CachedWarriorLoadoutEvaluator:
             encounter.weight * encounter.knowledge.average_hp
             for encounter in self.offense_encounters
         )
+        self._armour = armour_mix(self.offense_encounters)
 
     @property
     def cache_sizes(self) -> tuple[int, int, int]:
         return len(self._melee), len(self._defense), len(self._ranged)
 
     def __call__(self, loadout: Loadout) -> WarriorLoadoutResult:
+        armour = self._offense_armour()
         melee_key = warrior_melee_signature(loadout)
         melee = self._melee.get(melee_key)
         if melee is None:
@@ -380,6 +384,7 @@ class CachedWarriorLoadoutEvaluator:
                 self.offense_encounters,
                 multiplier_weights_by_item=self._weapon_multipliers,
                 average_target_hp=self._average_target_hp,
+                armour=armour,
             )
             self._melee[melee_key] = melee
 
@@ -433,7 +438,17 @@ class CachedWarriorLoadoutEvaluator:
                 living_cache[melee_key] = living_melee
             heal = vampiric_heal_per_turn(loadout, living_melee, self._living_share)
         return _combine_warrior_results(
-            loadout, self.inputs, melee, defense, ranged, *cached, heal)
+            loadout, self.inputs, melee, defense, ranged, *cached, heal,
+            armour=armour)
+
+    def _offense_armour(self) -> ArmourMix:
+        """The offense encounters' armour mix.  An evaluator restored from a checkpoint pickled
+        before the mix (2026-12-11) holds melee read at AC 100: those caches are dropped."""
+        if "_armour" not in self.__dict__:
+            self._armour = armour_mix(self.offense_encounters)
+            self._melee = {}
+            self._living_melee = {}
+        return self._armour
 
 
 def _speed_bonus(loadout: Loadout) -> int:
@@ -494,7 +509,8 @@ def evaluate_warrior_loadout(
         heal = vampiric_heal_per_turn(
             loadout, evaluate_warrior_melee(loadout, inputs.combat, living), share)
     return _combine_warrior_results(
-        loadout, inputs, melee, defense, ranged, device, factor, heal)
+        loadout, inputs, melee, defense, ranged, device, factor, heal,
+        armour=armour_mix(encounters))
 
 
 def _combine_warrior_results(
@@ -506,6 +522,8 @@ def _combine_warrior_results(
     device_dps: float = 0.0,
     me_survival_factor: float = 1.0,
     vampiric_heal: float = 0.0,
+    *,
+    armour: ArmourMix = (),
 ) -> WarriorLoadoutResult:
     player_speed = inputs.defense.base_speed + _speed_bonus(loadout)
     player_energy = speed_energy(player_speed)
@@ -552,9 +570,9 @@ def _combine_warrior_results(
         combat_margin *= 1.0 + utility
     complete = defense.melee_complete and ranged.ranged_complete
     secondary_value = secondary_risk_value(defense, ranged)
-    ranged_offense_dps = warrior_ranged_offense_dps(loadout, inputs.combat)
+    ranged_offense_dps = warrior_ranged_offense_dps(loadout, inputs.combat, armour)
     metrics = LoadoutMetrics(
-        expected_dps=melee.expected_dps_ac100,
+        expected_dps=melee.expected_dps,
         ranged_dps=ranged_offense_dps,
         survival_turns=survival_turns,
         combat_margin=combat_margin,

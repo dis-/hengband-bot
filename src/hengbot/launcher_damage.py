@@ -108,9 +108,11 @@ def plain_ammo_turn_damage(
     xtra_might: bool = False,
     target_ac: int = 100,
     lazy: bool = False,
+    armour: tuple[tuple[int, float], ...] | None = None,
 ) -> float:
     """Expected damage per player turn (100 energy) of ``launcher`` shooting the plain store
-    round of its kind at a visible target of ``target_ac``.
+    round of its kind at a visible target of ``target_ac``, or at the (AC, weight share) mix
+    ``armour`` (equipment_encounters.armour_mix: the loadout evaluation's encounters).
 
     combat/shoot.cpp exec_shoot: the base (dice + ammo to_d + bow to_d, :489) times tmul -
     the kind's multiplier, +1 for extra might (:511-516), times (100 + adj_str_td - 128) / 100
@@ -132,8 +134,9 @@ def plain_ammo_turn_damage(
     base = dice_num * (dice_sides + 1) / 2 + launcher.to_d
     damage = max(0.0, base * multiplier * (100 + str_td) / 100)
     proficiency = launcher_proficiency_term(launcher)
-    hit = shot_hit_chance(
-        skill_thb + (proficiency + to_h_b + launcher.to_h) * BTH_PLUS_ADJ, target_ac, lazy=lazy)
+    chance = skill_thb + (proficiency + to_h_b + launcher.to_h) * BTH_PLUS_ADJ
+    hit = sum(weight * shot_hit_chance(chance, ac, lazy=lazy)
+              for ac, weight in (armour or ((target_ac, 1.0),)))
     critical = shot_critical_factor(
         skill_thb + (proficiency + to_h_b) * BTH_PLUS_ADJ + launcher.to_h * 8 * 5, weight)
     shots = 100 + 100 * (extra_shots + (TR_XTRA_SHOTS in flags)) + shots_bonus
