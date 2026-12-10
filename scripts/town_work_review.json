@@ -27441,6 +27441,28 @@
     "delegation": "Selected child owns admission and observed effects; no independent success.",
     "evidence": "Pure read: whether an addition stays within the slowdown step the forced give-way departs with while nothing is sheddable (n1-b life-450 2026-12-10); no command."
   },
+  "overweight_departure.py:forced_step_units": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "The weight relief ladder's one weight answer (n1-a life-546 2026-12-01).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "Existing Home inventory, sale, consumption and route effect observers.",
+    "delegation": "Selected child owns admission and observed effects; no independent success.",
+    "evidence": "Pure read: the units of a purchase the forced slowdown step admits (forced_step_admits), at least one (n1-b life-450 2026-12-11); no command."
+  },
+  "town_pack_budget.py:forced_step_claims": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "The town pack budget's forced-step order (n1-b life-450 2026-12-11).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "Existing Home inventory, sale, consumption and route effect observers.",
+    "delegation": "Selected child owns admission and observed effects; no independent success.",
+    "evidence": "Pure read: the ordered weight claims on the forced slowdown step (Restore Strength, mandatory supplies to adequacy, then to target); no command."
+  },
   "overweight_departure.py:relief_cause": {
     "classification": "data",
     "rows": [

@@ -49,7 +49,7 @@ from dataclasses import replace
 from hengbot.policy_instore import InStoreMixin
 from hengbot import launcher_upgrade
 from hengbot import finale_prep, optional_stock, quest_optional_carry
-from hengbot import home_pass_charge
+from hengbot import home_pass_charge, overweight_departure
 from hengbot import ability_gear, approach_answer, approach_walk, consumable_policy, me_capability, me_device_policy, me_staff_sequence, zul_trip
 from hengbot.never_dispose import never_disposed
 from hengbot import finale_bm_tour, fundraising_route, restore_mana_target
@@ -4577,7 +4577,9 @@ class ShopMixin(InStoreMixin):
             quantity = min(quantity, max(0, (snapshot.player.gold - fare) // item.price))
         if fare and item.tval == TVAL_WAND and quantity < item.count:
             return 0  # split charges have no exact exported purchase price
-        return quantity
+        # A load the forced give-way departs with buys the part of the stack its slowdown step
+        # admits (overweight_departure ``forced_step_units``).
+        return overweight_departure.forced_step_units(self, snapshot, item, quantity)
 
     def _heroism_errand_wanted(self, snapshot: Snapshot) -> bool:
         """The Temple errand for the Heroism stock (owner 2026-11-11): short of the carry, and

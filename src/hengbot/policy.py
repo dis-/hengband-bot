@@ -9877,9 +9877,13 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         21F): n1-b life-427 came home from 86F with 9 scrolls, below that line, and the restock
         wait held the visit until town:blocked:stage-deadline:buy.
         """
+        return self._dungeon_recall_units(snapshot) >= self._recall_adequate_line(depth)
+
+    def _recall_adequate_line(self, depth: int | None = None) -> int:
+        """The recall count ``_recall_adequate`` asks: the dive's return line plus the departure's
+        read, at least two (departure_leaf_classes ``adequate_count`` reads it too)."""
         depth = self._planned_depth() if depth is None else depth
-        line = self._recall_shortage_retreat_threshold(depth) + RECALL_DEPARTURE_READS
-        return self._dungeon_recall_units(snapshot) >= max(2, line)
+        return max(2, self._recall_shortage_retreat_threshold(depth) + RECALL_DEPARTURE_READS)
 
     def _recall_departure_shortage(self, snapshot: Snapshot) -> bool:
         status = self._supply_ledger(snapshot, self._planned_depth())["recall"]

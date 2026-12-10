@@ -478,7 +478,7 @@ def shed_candidates(policy: Any, snapshot: Any, chosen: list, *, extra: int = 0,
     return shed
 
 
-def addition_departs(policy: Any, snapshot: Any, added: int) -> bool:
+def addition_departs(policy: Any, snapshot: Any, added: int, *, item: Any = None) -> bool:
     """The one weight answer of a town acquisition (a purchase, a Home take, the mining kit):
     whether the load after adding ``added`` tenths of a pound departs by the relief's ladder.
 
@@ -497,10 +497,11 @@ def addition_departs(policy: Any, snapshot: Any, added: int) -> bool:
     load = policy._inventory_weight(snapshot) + added
     if load <= tolerated_weight(raw):
         return True
-    return swap_departs(policy, snapshot, load, []) or forced_step_admits(policy, snapshot, added)
+    return (swap_departs(policy, snapshot, load, [])
+            or forced_step_admits(policy, snapshot, added, item=item))
 
 
-def forced_step_admits(policy: Any, snapshot: Any, added: int) -> bool:
+def forced_step_admits(policy: Any, snapshot: Any, added: int, *, item: Any = None) -> bool:
     """Whether ``added`` tenths of a pound depart with a load the ladder already leaves with by force.
 
     A load over the tolerated weight with nothing to shed (``sheddable``) departs by the forced
@@ -515,14 +516,41 @@ def forced_step_admits(policy: Any, snapshot: Any, added: int) -> bool:
     forced departure read one more scroll, and at 2 of 10 the town end stopped
     town:blocked:survival:recall_departure_ready
     (tests/test_n1b_450_overweight_recall_1210_recorded.py).
+
+    The step is spent in order (town_pack_budget ``forced_step_claims``): the addition of ``item``
+    leaves free the weight the claims ahead of it still need (``forced_step_reserve``): the
+    Restore Strength that lifts the limit, then the mandatory supplies to their adequacy, then to
+    their targets with Word of Recall first; an optional item leaves room for all of them.  The
+    first admission, without the order, let the Home's oil, 12 Teleportation and a ration take the
+    step's 8.0 lb before the Temple's Word of Recall: n1-b life-450 2026-12-11 01:35:50 stopped
+    town:blocked:survival:recall_departure_ready again at 89.9 lb with 2 scrolls
+    (tests/test_n1b_450_recall_order_1211_recorded.py).
     """
     raw = policy._inventory_weight_limit(snapshot)
     if raw is None:
         return False
     weight = policy._inventory_weight(snapshot)
-    return (weight > tolerated_weight(raw)
-            and weight + added <= waiver_weight(raw, weight)
-            and not sheddable(policy, snapshot))
+    if weight <= tolerated_weight(raw) or sheddable(policy, snapshot):
+        return False
+    from hengbot.town_pack_budget import forced_step_reserve
+    return weight + added + forced_step_reserve(policy, snapshot, item, added) <= waiver_weight(
+        raw, weight)
+
+
+def forced_step_units(policy: Any, snapshot: Any, item: Any, quantity: int) -> int:
+    """The units of a ``quantity`` purchase of ``item`` the forced slowdown step admits
+    (``forced_step_admits``), at least one: outside a forced step, ``quantity`` itself.  A stack
+    the step cannot take whole is bought in the part it can (n1-b life-450 2026-12-11: after
+    Word of Recall's 4.0 lb, 2.0 lb of the step's 8.0 lb was left for the Teleportation short of
+    their adequacy, and 12 of them refused the whole purchase)."""
+    raw = policy._inventory_weight_limit(snapshot)
+    weight = getattr(item, "weight", 0) or 0
+    if (quantity <= 1 or raw is None or weight <= 0
+            or policy._inventory_weight(snapshot) <= tolerated_weight(raw)
+            or sheddable(policy, snapshot)):
+        return quantity
+    return next((units for units in range(quantity, 0, -1)
+                 if forced_step_admits(policy, snapshot, weight * units, item=item)), 1)
 
 
 def take_departs(policy: Any, snapshot: Any, added: int, *, item: Any = None,
@@ -562,7 +590,7 @@ def take_departs(policy: Any, snapshot: Any, added: int, *, item: Any = None,
         return True
     shed = shed_candidates(policy, snapshot, [], extra=added, composable=True)
     return (load - sum(entry[2].weight * entry[3] for entry in shed) <= tolerated_weight(raw)
-            or forced_step_admits(policy, snapshot, added))
+            or forced_step_admits(policy, snapshot, added, item=item))
 
 
 def swap_departs(policy: Any, snapshot: Any, load: int, chosen: list) -> bool:

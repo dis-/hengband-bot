@@ -149,7 +149,7 @@ class OverweightRecall450Test(unittest.TestCase):
 
     def test_revert_stops_on_recall(self):
         with mock.patch.object(overweight_departure, "forced_step_admits",
-                               lambda policy, snapshot, added: False):
+                               lambda policy, snapshot, added, item=None: False):
             _policy, town, _last = self.visit()
         self.assertEqual(town.rows[-1][1], STOP)
 
