@@ -9172,6 +9172,13 @@
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "overweight_departure.py:forced_step_admits": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "Selected child owns admission and observed effects; no independent success."
+  },
   "overweight_departure.py:halt_or_relief": {
     "classification": "producer",
     "rows": [

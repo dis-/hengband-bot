@@ -482,11 +482,12 @@ def addition_departs(policy: Any, snapshot: Any, added: int) -> bool:
     """The one weight answer of a town acquisition (a purchase, a Home take, the mining kit):
     whether the load after adding ``added`` tenths of a pound departs by the relief's ladder.
 
-    It departs when it is within the tolerated weight (``tolerated_weight``: no speed lost), or
-    when the relief can shed what lies above it (``swap_departs``).  The pack's composers ask it
-    through their admissions (town_pack_budget ``purchase_fits`` / ``home_take_fits``) and
-    ``_can_add_item_without_overweight``, so no planner adds weight the ladder cannot leave town
-    with (scripts/weight_halt_lint.py).
+    It departs when it is within the tolerated weight (``tolerated_weight``: no speed lost), when
+    the relief can shed what lies above it (``swap_departs``), or when nothing is sheddable and it
+    stays within the slowdown step the forced give-way departs with (``forced_step_admits``).
+    The pack's composers ask it through their admissions (town_pack_budget ``purchase_fits`` /
+    ``home_take_fits``) and ``_can_add_item_without_overweight``, so no planner adds weight the
+    ladder cannot leave town with (scripts/weight_halt_lint.py).
     """
     if added <= 0 or not getattr(snapshot, "in_town", False):
         return True
@@ -496,7 +497,32 @@ def addition_departs(policy: Any, snapshot: Any, added: int) -> bool:
     load = policy._inventory_weight(snapshot) + added
     if load <= tolerated_weight(raw):
         return True
-    return swap_departs(policy, snapshot, load, [])
+    return swap_departs(policy, snapshot, load, []) or forced_step_admits(policy, snapshot, added)
+
+
+def forced_step_admits(policy: Any, snapshot: Any, added: int) -> bool:
+    """Whether ``added`` tenths of a pound depart with a load the ladder already leaves with by force.
+
+    A load over the tolerated weight with nothing to shed (``sheddable``) departs by the forced
+    give-way (``give_way`` with ``force``, the 2026-11-27 rule), whose waiver keeps the load up to
+    the top of its slowdown step (``waiver_weight``: player-speed.cpp:43-51 counts only the step).
+    An addition within that step costs no speed the departure does not already lose, so the ladder
+    departs with it too.  Refusing it left a mandatory supply unbuyable for good: n1-b life-450
+    2026-12-10 22:46 (Mindflayer Magic-Eater Lv17, bot-17c6b11a8), strength drained 13 -> 3,
+    carried 82.9 lb of a 50.0 lb limit (59.9 lb tolerated, 89.9 lb the step's top), worn gear and
+    reserved supplies only; the Alchemist's Restore Strength (0.4 lb, 364 gold), the Temple's 18
+    Word of Recall scrolls (0.5 lb, 220 gold) and the Home's 6 were refused with 11823 gold, every
+    forced departure read one more scroll, and at 2 of 10 the town end stopped
+    town:blocked:survival:recall_departure_ready
+    (tests/test_n1b_450_overweight_recall_1210_recorded.py).
+    """
+    raw = policy._inventory_weight_limit(snapshot)
+    if raw is None:
+        return False
+    weight = policy._inventory_weight(snapshot)
+    return (weight > tolerated_weight(raw)
+            and weight + added <= waiver_weight(raw, weight)
+            and not sheddable(policy, snapshot))
 
 
 def take_departs(policy: Any, snapshot: Any, added: int, *, item: Any = None,
@@ -535,7 +561,8 @@ def take_departs(policy: Any, snapshot: Any, added: int, *, item: Any = None,
     if load <= tolerated_weight(raw):
         return True
     shed = shed_candidates(policy, snapshot, [], extra=added, composable=True)
-    return load - sum(entry[2].weight * entry[3] for entry in shed) <= tolerated_weight(raw)
+    return (load - sum(entry[2].weight * entry[3] for entry in shed) <= tolerated_weight(raw)
+            or forced_step_admits(policy, snapshot, added))
 
 
 def swap_departs(policy: Any, snapshot: Any, load: int, chosen: list) -> bool:

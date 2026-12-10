@@ -27430,6 +27430,17 @@
     "delegation": "Selected child owns admission and observed effects; no independent success.",
     "evidence": "Pure read: whether the load after an acquisition departs by the relief ladder (tolerated weight or swap_departs); no command."
   },
+  "overweight_departure.py:forced_step_admits": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "The weight relief ladder's one weight answer (n1-a life-546 2026-12-01).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "Existing Home inventory, sale, consumption and route effect observers.",
+    "delegation": "Selected child owns admission and observed effects; no independent success.",
+    "evidence": "Pure read: whether an addition stays within the slowdown step the forced give-way departs with while nothing is sheddable (n1-b life-450 2026-12-10); no command."
+  },
   "overweight_departure.py:relief_cause": {
     "classification": "data",
     "rows": [
