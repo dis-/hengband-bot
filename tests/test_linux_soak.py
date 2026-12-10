@@ -166,5 +166,95 @@ class RunnerCrashTest(unittest.TestCase):
         self.assertIn('crash_copy_error', result)
 
 
+# The caps section of n1-b life-444's death dump (2026-12-10 20:42, template bot_mindflayer-20261207-fixed).
+LOW_CON_DUMP = """現在の体力ランク : 112/100
+
+能力の最大値
+腕力 : 18/80
+知能 : 18/120
+賢さ : 18/130
+器用 : 18/90
+耐久 : 18/80
+魅力 : 18/100
+
+属性 : 小悪(-44)
+"""
+UNKNOWN_CON_DUMP = LOW_CON_DUMP.replace('耐久 : 18/80', '耐久 : ???').replace('魅力 : 18/100', '魅力 : ???')
+
+
+class DumpStatCapsTest(unittest.TestCase):
+    """Owner 2026-12-10: a low CON cap in a death dump is the template's (quick start copies the caps)."""
+
+    def test_known_caps_are_read(self):
+        self.assertEqual(soak.dump_stat_caps(LOW_CON_DUMP),
+                         {'STR': 80, 'INT': 120, 'WIS': 130, 'DEX': 90, 'CON': 80, 'CHR': 100})
+
+    def test_question_marks_are_unknown_not_low(self):
+        caps = soak.dump_stat_caps(UNKNOWN_CON_DUMP)
+        self.assertIsNone(caps['CON'])
+        self.assertIsNone(caps['CHR'])
+        self.assertEqual(caps['INT'], 120)
+
+    def test_english_dump_and_missing_section(self):
+        english = 'Limits of maximum stats\nSTR : 18/130\nINT : 18/100\nWIS : ???\nDEX : 18/70\nCON : 18/120\nCHR : ???\n'
+        self.assertEqual(soak.dump_stat_caps(english)['CON'], 120)
+        self.assertIsNone(soak.dump_stat_caps('no caps here\n'))
+
+
+class TemplateLowStatCapTest(unittest.TestCase):
+    """Drives the real Instance.run() over one death and reads events.jsonl."""
+
+    setUp = RunnerCrashTest.setUp
+    make_life = RunnerCrashTest.make_life
+    events = RunnerCrashTest.events
+
+    def run_one_death(self, dump_text):
+        life = self.make_life(444, 36)
+        (life / 'template').write_text('/home/dis/hengbot-smoke/BOT_PLAY.bot_mindflayer-20261207-fixed',
+                                       encoding='utf-8')
+        instance = soak.Instance(self.args)
+        new_lives = []
+
+        def start_game(fresh):
+            instance.game = FakeProc(None)
+
+        def start_bot():
+            (life / 'bot-stderr.log').write_text(soak.DEATH_TEXT, encoding='utf-8')
+            instance.bot = FakeProc(0)
+            instance.bot_started = soak.time.time()
+
+        def capture_death_dump():
+            (life / 'user' / 'dead.txt').write_text(dump_text, encoding='utf-8')
+            return 'dead.txt'
+
+        def new_life(why):
+            new_lives.append(why)
+            raise StopIteration(why)
+
+        instance.start_game = start_game
+        instance.start_bot = start_bot
+        instance.winner_seen = lambda: False
+        instance.preserve = lambda reason: 'cap-' + reason
+        instance.send_keys = mock.Mock(return_value=True)
+        instance.capture_death_dump = capture_death_dump
+        instance.new_life = new_life
+        with self.assertRaises(StopIteration):
+            instance.run()
+        self.assertEqual(new_lives, ['death'])
+        return [e for e in self.events() if e['event'] == 'template-low-stat-cap']
+
+    def test_low_con_cap_names_the_template(self):
+        events = self.run_one_death(LOW_CON_DUMP)
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]['template'], '/home/dis/hengbot-smoke/BOT_PLAY.bot_mindflayer-20261207-fixed')
+        self.assertEqual(events[0]['caps']['CON'], '18/80')
+
+    def test_unknown_con_cap_logs_nothing(self):
+        self.assertEqual(self.run_one_death(UNKNOWN_CON_DUMP), [])
+
+    def test_high_con_cap_logs_nothing(self):
+        self.assertEqual(self.run_one_death(LOW_CON_DUMP.replace('耐久 : 18/80', '耐久 : 18/130')), [])
+
+
 if __name__ == '__main__':
     unittest.main()
