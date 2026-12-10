@@ -96,7 +96,8 @@ def post(policy, key):
 
 
 def _kind(item):
-    return item["tval"], item["sval"]
+    # An unaware item's row carries no sval (its flavour only); it merges with nothing (_merges).
+    return item["tval"], item.get("sval")
 
 
 def _merges(left, right):
