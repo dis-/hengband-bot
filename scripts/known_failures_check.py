@@ -19,6 +19,8 @@ the modules that ran and now pass are printed (``--update-passing`` removes them
 The file holds one id per line, sorted: ``tests.test_x.Class.test_name``, or
 ``tests.test_x.Class (setUpClass)``, ``tests.test_x (import)``.  Ids below a ``# flaky`` line
 differ between two runs of their module; they are known either way and never offered for removal.
+Ids below a ``# unlisted on <date>, to triage`` line are known (counted, not hidden) failures found
+by the landing gate's baseline (ops/land.py, 2026-12-10) and kept in their section on every rewrite.
 ``--write`` records every failure of this run (after re-running the failing modules once to find
 the flaky ones) as the new file.
 """
@@ -40,6 +42,7 @@ ROOT = SCRIPTS.parent
 TESTS = ROOT / 'tests'
 KNOWN_PATH = TESTS / 'KNOWN_FAILURES.txt'
 FLAKY_MARKER = '# flaky'
+TRIAGE_PREFIX = '# unlisted on '
 MAX_WORKERS = 2
 DEFAULT_BATCH = 40
 BATCH_TIMEOUT = 3600
@@ -97,9 +100,33 @@ def load_known(path: Path = KNOWN_PATH) -> tuple[set[str], set[str]]:
     return known, flaky
 
 
-def write_known(known, flaky, path: Path = KNOWN_PATH, header: str = '') -> None:
+def load_triage(path: Path = KNOWN_PATH) -> dict[str, set[str]]:
+    """``# unlisted on <date>, to triage`` header line -> its ids (also in ``load_known``'s known)."""
+    out: dict[str, set[str]] = {}
+    if not path.exists():
+        return out
+    current: set[str] | None = None
+    for raw in path.read_text(encoding='utf-8').splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        if line.lower().startswith(TRIAGE_PREFIX):
+            current = out.setdefault(line, set())
+        elif line.startswith('#'):
+            current = None
+        elif current is not None:
+            current.add(line)
+    return out
+
+
+def write_known(known, flaky, path: Path = KNOWN_PATH, header: str = '', triage=None) -> None:
+    triage = {title: set(ids) & set(known) for title, ids in (triage or {}).items()}
+    in_triage = set().union(*triage.values()) if triage else set()
     lines = [f'# {row}' for row in header.splitlines() if row] if header else []
-    lines += sorted(set(known) - set(flaky))
+    lines += sorted(set(known) - set(flaky) - in_triage)
+    for title, ids in triage.items():
+        if ids - set(flaky):
+            lines += [title, *sorted(ids - set(flaky))]
     if flaky:
         lines += [FLAKY_MARKER, *sorted(flaky)]
     path.write_text('\n'.join(lines) + '\n', encoding='utf-8', newline='\n')
@@ -283,7 +310,8 @@ def main(argv: list[str] | None = None) -> int:
     for test_id in passing:
         print(f'now passes (remove from {args.known.name}): {test_id}')
     if args.update_passing and passing:
-        write_known(known - set(passing), flaky, args.known, header=_header(args.known))
+        write_known(known - set(passing), flaky, args.known, header=_header(args.known),
+                    triage=load_triage(args.known))
         print(f'known-failures: removed {len(passing)} passing id(s)')
     print(f'known-failures: {len(new)} new, {len(failures) - len(new)} known, '
           f'{len(passing)} listed now passing')
@@ -297,7 +325,8 @@ def _header(path: Path) -> str:
         return ''
     out = []
     for line in lines:
-        if not line.startswith('#') or line.strip().lower() == FLAKY_MARKER:
+        if (not line.startswith('#') or line.strip().lower() == FLAKY_MARKER
+                or line.strip().lower().startswith(TRIAGE_PREFIX)):
             break
         out.append(line[1:].strip())
     return '\n'.join(out)

@@ -66,7 +66,20 @@ class KnownFailuresCheckTest(unittest.TestCase):
             self.assertEqual(lines, ['# Tests failing on main.', 'tests.a.A.t', 'tests.b.B.t',
                                      '# flaky', 'tests.c.C.t'])
             self.assertEqual(check.load_known(path), ({'tests.a.A.t', 'tests.b.B.t'}, {'tests.c.C.t'}))
-            self.assertEqual(check._header(path), 'Tests failing on main.')
+
+    def test_file_round_trip_keeps_the_triage_section(self):
+        title = '# unlisted on 2026-12-10, to triage'
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'KNOWN_FAILURES.txt'
+            path.write_text(f'# Head.\ntests.a.A.t\n{title}\ntests.d.D.t\ntests.e.E.t\n# flaky\ntests.c.C.t\n',
+                            encoding='utf-8')
+            known, flaky = check.load_known(path)
+            self.assertEqual(known, {'tests.a.A.t', 'tests.d.D.t', 'tests.e.E.t'})
+            check.write_known(known - {'tests.e.E.t'}, flaky, path, header='Head.',
+                              triage=check.load_triage(path))
+            self.assertEqual(path.read_text(encoding='utf-8').splitlines(),
+                             ['# Head.', 'tests.a.A.t', title, 'tests.d.D.t', '# flaky', 'tests.c.C.t'])
+            self.assertEqual(check._header(path), 'Head.')
 
     def test_lanes_cap_at_two_and_keep_the_serial_modules_together(self):
         modules = [f'tests.test_m{index:02d}' for index in range(7)] + sorted(check.SERIAL_MODULES)
