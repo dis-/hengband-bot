@@ -21,7 +21,7 @@ The doses (cmd-usestaff.cpp:240 / cmd-zaprod.cpp:147 set_acceleration(randint1(3
 the Magic-Eater casts, quaff-effects.cpp:382 set_acceleration(randint1(25) + 15) for the potion, one
 tick per TURNS_PER_TICK 10 game turns, system/gamevalue.h:13) last at least 16 ticks, 160 game turns
 (me_powers ``HASTE_MIN_GAME_TURNS``).  The upkeep (``after_ladder``) keeps the haste up on such a floor:
-with an awake hostile in view or sensed, a decided ordinary action (a fight, a walk, a rest) gives way
+with an awake hostile in view or sensed, a decided ordinary action (a fight, a walk, a rest, a wait) gives way
 (and so does an attack on sleepers, which wakes them) to the dose when the haste is off, and to a
 recast of the absorbed power once the shortest haste of the last dose has run (a potion drunk while
 hasted adds only 5 ticks, quaff-effects.cpp:378, so it waits for the haste to end).
@@ -31,7 +31,7 @@ from __future__ import annotations
 
 import math
 
-from hengbot import haste_read, me_capability, speed_dose
+from hengbot import haste_read, me_capability, reasons, speed_dose
 from hengbot.model import SV_POTION_SPEED, SV_STAFF_SPEED
 
 # The p90 length of a dive at Angband 70-80F, recall down to recall up: 191 game minutes of the 133
@@ -65,7 +65,11 @@ QUEST_PREFIX = "quest"
 # 2026-12-09 22:54:57, permanent speed +2, absorbed Speed 43 charges) waited two boards unhasted
 # while Recall counted down and the awake 『タラスク』 (speed +20, sensed, no line of fire) closed
 # from 16 to 11, then read Teleportation at speed +2 and died on the landing.
-IDLE_WAITS = frozenset({"emergency:wait"})
+# Owner 2026-12-10 「待つだけの手は全部置き換える」: every pure wait, whatever its reason (flee:wait,
+# return:wait, status-threat:wait, combat:disengage-wait, the Recall waits, the holds, ...).  The rows
+# are the wait table's (reasons.WAIT_ROWS, ``haste_dose_replaces``); the switch is read by the key
+# composed (reasons.replaces_idle_key: the idle key itself, never a rest, a read or a quaff).
+IDLE_WAITS = frozenset(row.pattern for row in reasons.WAIT_ROWS if row.haste_dose_replaces)
 
 
 def uses(policy, snapshot) -> int:
@@ -125,7 +129,7 @@ def _awake_hostile(snapshot) -> bool:
                for monster in (*snapshot.visible_monsters, *snapshot.detected_monsters))
 
 
-def takes_place_of(reason: str | None) -> bool:
+def takes_place_of(reason: str | None, key: str | None = None) -> bool:
     """The upkeep's dose may take the place of the action decided under ``reason``: a fight or an
     ordinary step (``ORDINARY_PREFIXES``, or the registry's attack (``strikes``) and ``WALK``
     rows), but not an escape, a walking retreat or a relocation (reasons ``survival`` /
@@ -136,11 +140,12 @@ def takes_place_of(reason: str | None) -> bool:
     Coordinator 2026-12-04 (n1-c life-230, Angband 89F, permanent speed +0, the row met by 35
     absorbed Speed charges): the deep_t1_verdict leave walk ``stuck:deep-walk`` was in no prefix
     and none of the floor's 32 decisions was hasted; the leave walk is a ``WALK`` row now.
-    The emergency ladder's idle wait (``IDLE_WAITS``) is a wait too (2026-12-09, n1-d life-006)."""
-    from hengbot import reasons  # import cycle
-
+    A wait (``IDLE_WAITS``, the wait table's rows) is replaced when ``key``, the key composed under
+    ``reason``, is the idle key itself (2026-12-09 n1-d life-006; owner 2026-12-10 「どの理由でも」);
+    without ``key`` (unknown) or with another key (a rest, a read, a quaff under the same name) the
+    reason's other rows answer as before."""
     reason = reason or ""
-    if reason in IDLE_WAITS:
+    if reasons.replaces_idle_key(reason, key, IDLE_WAITS):
         return True
     if reason.startswith(QUEST_PREFIX) or reasons.survival(reason) or reasons.is_survival(reason):
         return False
@@ -162,8 +167,6 @@ def _ordinary_prefix(reason: str) -> bool:
 
 def _fight_starts(reason: str) -> bool:
     """The decided action is an attack (the registry's ``strikes``): it wakes the floor."""
-    from hengbot import reasons  # import cycle
-
     return reasons.strikes(reason)
 
 
@@ -175,7 +178,7 @@ def after_ladder(policy, snapshot, key):
     sleeping ストーム・ジャイアント went unhasted, and the next board was the fight with
     『フェミン』's slowing breath at speed -7)."""
     reason = policy.last_reason or ""
-    if (key is None or not _relies_on_doses(policy, snapshot) or not takes_place_of(reason)
+    if (key is None or not _relies_on_doses(policy, snapshot) or not takes_place_of(reason, key)
             or not (_awake_hostile(snapshot) or _fight_starts(reason))):
         return key
     last = getattr(policy, MEMORY, None)

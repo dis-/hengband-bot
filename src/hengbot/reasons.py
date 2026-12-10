@@ -361,6 +361,14 @@ _rows(EXCLUDED, ("policy", "retreat_enclosure", "policy_navigation", "sealed_poc
       "stuck:walled-off-recall", "livelock:ascend", "livelock:recall-escape", "livelock:teleport-explore")
 _rows(WALK, ("policy", "policy_navigation"), _RULE_STUCK,
       "stuck:seek-stairs", "livelock:seek-upstairs", "breakout:dig-to-stairs", "breakout:seek-frontier")
+# 2026-12-10 (UpkeepVocabularyTest, red on main): three ordinary moves recorded at 50F+ that were in no
+# row, so haste_sustain neither dosed nor named them.  The stuck wander (policy ``stuck:wander``, a step
+# to the least visited neighbour), the walk toward the known down staircase (policy_navigation
+# ``approach-descent``) and the walled-off openers' dig and Stone to Mud (retreat_enclosure DIG_REASON /
+# MELT_REASON, the twins of deep_teleport's ``stuck:deep-stone-to-mud``): walks, no relocation.
+_rows(WALK, ("policy", "policy_navigation", "retreat_enclosure"), _RULE_STUCK + " (ordinary moves)",
+      "stuck:wander", "approach-descent", "stuck:walled-off-dig", "stuck:walled-off-stone-to-mud",
+      "stuck:walled-off-stone-to-mud:*")
 _rows(EXCLUDED, "deep_teleport", _RULE_STUCK + " (owner 2026-11-15 「岩石溶解で掘る・だめなら帰還」: the "
       "50F+ stuck escape's Recall in place of the teleport)", "stuck:deep-recall")
 _rows(WALK, "deep_teleport", _RULE_STUCK + " (owner 2026-11-15 「岩石溶解で掘る・だめなら帰還」): the 50F+ "
@@ -986,6 +994,175 @@ _stationary(QUEST_COMBAT, _RULE_QUEST_COMBAT,
 _stationary(ACTION, "using an item in place", "item:")
 _stationary(ACTION, "a ranged attack from one cell", "ranged:")
 _stationary(ACTION, "opening or disarming a chest in place", "chest:")
+
+
+# ---------------------------------------------------------------- the waits (the idle key)
+# Every dungeon reason under which a decision sends the idle key ``IDLE_KEY`` (policy_constants.WAIT_KEY,
+# '5': one turn in place, no item, no spell, no step).  One row a reason (or an ``fnmatch`` pattern for
+# the reasons the source builds); ``wait_row`` takes the exact row first, else the longest pattern.
+#
+# ``idle``                 the reason's idle key is a pure wait: a turn spent in place for time to pass
+#                          (a Recall counting down, a monster coming, a status ending, a refused step).
+#                          False for the two non-waits that also send the key: ``await`` (the
+#                          observation of a command already sent, an owner expectation posted: a second
+#                          command before it is observed breaks the posting, and the command is itself
+#                          an escape or a Recall) and ``stop`` (a designed stop, MAINTAINABILITY.md rule 2:
+#                          the visible terminal of a broken mechanism, not a wait).
+# ``haste_dose_replaces``  haste_sustain's dose takes the place of the idle key (``after_ladder``, its
+#                          conditions unchanged: 70-90F with the row met by doses, an awake hostile seen
+#                          or sensed, the haste down or due).  Owner 2026-12-10 (verbatim option):
+#                          「待つだけの手は全部置き換える — 送るキーが「その場で待つ」だけの手なら、どの理由でも
+#                          加速が切れている時は加速の掛け直しを先にします。テレポートや薬などの実際の逃げ・回復・
+#                          治療の手は今までどおり残します。待ちの理由を1つの表にまとめ、そこで切り替えます。」
+#                          So it is True on every ``idle`` row and False on the others.  The switch is read
+#                          by the key actually composed (``replaces_idle_key``): a reason whose producer
+#                          sends a rest, a search, a read or a quaff under the same name keeps that board.
+#
+# The town, the stores, Home and the wilderness surface send the idle key too (``SURFACE_WAIT_PREFIXES``);
+# the dose is never asked there (haste_sustain ``_relies_on_doses``: a dungeon floor only), so they have
+# no row.  scripts/wait_registry_lint.py fails on a site that sends the idle key under a reason neither
+# has.  haste_sustain.IDLE_WAITS is derived from this table.
+IDLE_KEY = "5"   # policy_constants.WAIT_KEY (tests/test_maint_1210_wait_registry.py pins it)
+ESCAPE_WAIT = "escape-wait"
+RECALL_WAIT = "recall-wait"
+HOLD_WAIT = "hold"
+STATUS_WAIT = "status-wait"
+UNSEEN_WAIT = "unseen-wait"
+REFUSED_STEP = "refused-step"
+UPKEEP_WAIT = "upkeep-wait"
+IDLE_FALLBACK = "idle"
+QUEST_WAIT = "quest-wait"
+AWAIT = "await"
+STOP = "stop"
+WAIT_FAMILIES = (ESCAPE_WAIT, RECALL_WAIT, HOLD_WAIT, STATUS_WAIT, UNSEEN_WAIT, REFUSED_STEP, UPKEEP_WAIT,
+                 IDLE_FALLBACK, QUEST_WAIT, AWAIT, STOP)
+NOT_IDLE_FAMILIES = (AWAIT, STOP)
+
+
+class Wait(NamedTuple):
+    pattern: str
+    family: str
+    idle: bool
+    haste_dose_replaces: bool
+    producers: tuple
+    rule: str
+
+
+WAIT_ROWS: list[Wait] = []
+
+
+def _waits(family, producers, rule, *patterns) -> None:
+    producers = (producers,) if isinstance(producers, str) else tuple(producers)
+    idle = family not in NOT_IDLE_FAMILIES
+    WAIT_ROWS.extend(Wait(pattern, family, idle, idle, producers, rule) for pattern in patterns)
+
+
+# The escape rungs' own waits: no escape step, scroll or relocation answered (the escapes keep their
+# boards; this is the turn spent in place after them).  The 2026-11-27 rule kept these as escapes by
+# their names; the owner's 2026-12-10 answer replaces them by the dose.
+_waits(ESCAPE_WAIT, "ladder_combat", "the status-threat / flee / threat rung's last answer, in place",
+       "status-threat:wait", "flee:wait", "threat:wait")
+_waits(ESCAPE_WAIT, ("policy", "policy_combat"), "the emergency ladder's last answer, in place (n1-d life-006)",
+       "emergency:wait")
+_waits(ESCAPE_WAIT, "policy_town", "the town return with no step toward an exit (_return_to_town_key)",
+       "return:wait")
+_waits(ESCAPE_WAIT, "policy", "the fruitless-combat and inert-unique disengage's wait and hold",
+       "combat:disengage-wait", "combat:disengage-hold",
+       "combat:avoid-unprofitable-unique-wait", "combat:avoid-unprofitable-unique-hold")
+# Waiting in place for Word of Recall to fire (the countdown ends it).
+_waits(RECALL_WAIT, ("no_ac_recall", "policy", "policy_town", "policy_supply", "policy_fundraising",
+                     "deep_fall_guard", "deep_t1_verdict", "policy_combat", "quest25_battle", "blind_strike"),
+       "waiting for the Recall already read",
+       "return:wait-recall", "esp-threat:leave-wait-recall", "fundraise:wait-recall",
+       "fundraise:abort-unbeatable-unique:wait-recall", "deep-fall-guard:wait-recall", "deep-t1:recall-wait",
+       "combat:disengage-wait-recall", "combat:avoid-unprofitable-unique-wait-recall",
+       "breeder-breakthrough:wait-recall", "summoner:wait-recall", "quest25:recall-wait",
+       "unseen-recall:blind-stay")
+# Holding a cell for the enemy to come (a choke, a cover, a planned post).  The coordinator's
+# 2026-12-04 choke-hold exception (the dose taken by the opening strike, not while holding) is replaced
+# by the owner's 2026-12-10 「どの理由でも」.
+_waits(HOLD_WAIT, ("anaguma", "amberite_curse", "policy_combat", "policy_supply", "summoner_wait",
+                   "angband_finale_battle", "melee_finale_battle", "quest25_battle_walk"),
+       "holding a cell for the enemy to come",
+       "anaguma:hold", "amberite:hold", "melee:choke-hold", "summoner:hold-choke", "detected:hold-choke",
+       "angband-finale:hold", "angband-finale:melee-cover-wait", "quest25:hold-out-of-fire")
+_waits(STATUS_WAIT, ("ladder_pre_combat", "status_cure", "policy", "policy_fundraising"),
+       "riding out a status (confusion, blindness): the game's timer ends it",
+       "confused:wait", "blind:short-wait", "blind:wait-sight", "return:wait-sight", "fundraise:wait-sight")
+_waits(UNSEEN_WAIT, ("policy_supply", "unseen_area_seal"), "waiting at a choke or in a sealed area for an unseen attacker",
+       "unseen:choke-wait", "unseen:area-wait")
+# policy_navigation._step_toward's refusals: the one walk refuses the step and the turn passes in place.
+_waits(REFUSED_STEP, ("policy", "policy_navigation"), "a step refused by the step gate",
+       "warning:blocked-step", "nav:confirm-cell-avoided", "threat:paralyzer-avoid:blocked-step",
+       "nav:step-self", "quest-strategy:pull-cell-refused")
+_waits(UPKEEP_WAIT, ("deep_detection_rod", "quest_target_search", "policy_identification"),
+       "waiting for a recharge, a re-detection, the HP to open a chest, an occupant to move off a chest",
+       "deep-detection-rod:wait-recharge", "quest-search:wait-redetect", "chest:wait-health",
+       "chest:await-occupant")
+_waits(IDLE_FALLBACK, ("policy", "policy_fundraising", "policy_quest", "kill_all_patrol"),
+       "nothing else answered: one turn in place",
+       "wait", "policy:none-wait", "fundraise:upstairs-not-found", "fundraise:digging-tool-lost",
+       "quest:sweep:defer-full-pack-light", "quest:sweep:defer-full-pack-loot", "quest-patrol:walk")
+# A quest plan's waits (dosed only on a 70-90F floor of the speed row: no fixed quest is there).
+_waits(QUEST_WAIT, ("policy_quest", "quest25_battle_attack", "quest_find_exit", "quest_lure_approach",
+                    "quest_room_sweep", "quest_summon_answer", "quest_sweep_end", "magic_eater"),
+       "a quest plan's wait or hold",
+       "quest-strategy:hold", "quest-strategy:hold-unreachable", "quest-strategy:avoid-never-move",
+       "quest-strategy:final-source-cleared", "quest-strategy:opening-door-unreachable",
+       "quest-strategy:placement-sweep-repeat", "quest-strategy:q2-blue-clear-confirmed",
+       "quest-strategy:q2-blue-recovery-complete", "quest-strategy:q2-blue-recovery-complete-unroutable",
+       "quest-strategy:q2-final-patrol-round-complete", "quest-strategy:q2-hold-residual-multiplier-vantage",
+       "quest-strategy:q2-residual-*-clear", "quest-strategy:recovery-complete",
+       "quest-strategy:survey-target-cleared", "quest-strategy:sweep-give-up-wait",
+       "quest-strategy:sweep-wake-hold", "quest-strategy:throw-point-unreachable")
+_waits(AWAIT, ("policy_combat", "policy_town", "policy_identification"),
+       "observes a command already sent (an escape item, a Recall read, a chest drop): not a wait",
+       "emergency:await-consumable-confirmation", "return:await-recall-confirmation", "chest:await-drop")
+_waits(STOP, ("policy_quest", "quest_navigator", "q2_tower_recharge", "kill_all_patrol", "quest25_battle_rooms",
+              "quest25_pocket", "quest_room_sweep", "magic_eater", "deep_climb", "policy", "policy_helpers",
+              "policy_navigation", "policy_town"),
+       "a designed stop (MAINTAINABILITY.md rule 2): the visible terminal, not a wait",
+       "quest:blocked:*", "dungeon:blocked:*", "livelock:exhausted", "combat:fruitless", "quest:regen:exhausted",
+       "dark:locomotion-exhausted")
+
+# Where the idle key is sent off a dungeon floor (the town, a store, Home, the wilderness surface, the
+# arena): no dose is asked there (``_relies_on_doses``), so no row.  The lint counts them.
+SURFACE_WAIT_PREFIXES = (
+    "town:", "shop:", "home:", "store:", "equipment-transaction:", "survival:mana-home-", "fixedquest:",
+    "me-staff:", "ownership:", "fundraising:no-safe-destination", "fundraise:departure-blocked",
+    "fundraise:fallback-exhausted-plan", "fundraise:supply-stockout-mining", "quest:enter:",
+    "quest:blocked:enter", "opening-q34:", "policy:none-store-exit", "wilderness:", "arena:",
+)
+
+_WAIT_EXACT: dict[str, Wait] = {row.pattern: row for row in WAIT_ROWS
+                                if not any(mark in row.pattern for mark in "*?[")}
+_WAIT_PATTERNS = sorted((row for row in WAIT_ROWS if row.pattern not in _WAIT_EXACT),
+                        key=lambda row: -len(row.pattern))
+
+
+def wait_row(reason: str | None) -> Wait | None:
+    """The wait row of ``reason``: its exact row, else the longest pattern row that matches."""
+    if not reason:
+        return None
+    row = _WAIT_EXACT.get(reason)
+    if row is not None:
+        return row
+    return next((row for row in _WAIT_PATTERNS if fnmatchcase(reason, row.pattern)), None)
+
+
+def surface_wait(reason: str | None) -> bool:
+    """``reason`` is sent off a dungeon floor (``SURFACE_WAIT_PREFIXES``)."""
+    return bool(reason) and reason.startswith(SURFACE_WAIT_PREFIXES)
+
+
+def replaces_idle_key(reason: str | None, key: str | None, patterns) -> bool:
+    """The dose takes the place of ``key`` decided under ``reason``: ``key`` is the idle key itself
+    (not a rest, a search, a read or the idle key with a tail) and the reason's wait row is one of
+    ``patterns`` (haste_sustain.IDLE_WAITS, the rows with ``haste_dose_replaces``)."""
+    if key != IDLE_KEY:
+        return False
+    row = wait_row(reason)
+    return row is not None and row.pattern in patterns
 
 
 # ---------------------------------------------------------------- bounded waits (lint only)
