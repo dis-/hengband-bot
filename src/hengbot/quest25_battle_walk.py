@@ -14,8 +14,8 @@ from __future__ import annotations
 
 from hengbot import search_ban
 from hengbot import (
-    left_cells, me_powers, quest25_geometry as geo, quest_exposure, quest_plan_base, threat_tiers,
-    trap_warning,
+    left_cells, me_powers, quest25_geometry as geo, quest25_tome_first, quest_exposure, quest_plan_base,
+    threat_tiers, trap_warning,
 )
 from hengbot.item_reservation import reserved_item_command
 from hengbot.model import (
@@ -25,7 +25,7 @@ from hengbot.model import (
 from hengbot.policy_constants import DIRECTION_KEYS, REST_MACRO, SEARCH_KEY, WAIT_KEY
 from hengbot.unseen_strike import message_text
 from hengbot.quest25_battle_board import (
-    _Ctx, _ctx, _druj_done, _ipsissimus_alive, _sights, _tome_done, DISARM_REASON, FIRE_HOLD_REASON,
+    _Ctx, _ctx, _druj_done, _ipsissimus_alive, _placed, _sights, _tome_done, DISARM_REASON, FIRE_HOLD_REASON,
     FIRE_REST_REASON, OPEN_REASON, OUT_OF_FIRE_REASON, SEARCH_REASON, SIGHT_REASON, TRAP_DETECT_REASON,
     WALK_REASON, WITHDRAW_REASON,
 )
@@ -112,7 +112,11 @@ def _path(ctx: _Ctx, goals, taken=frozenset()) -> list[tuple[int, int]]:
     start = ctx.here
     occupied = (frozenset((monster.position.y, monster.position.x) for monster in ctx.seen_hostiles())
                 | taken | refused)
-    exposure = geo.exposure_of(_avoided(ctx))
+    # Supervisor 2026-12-10 (n1-e life-008, S3): the live casters' fire (``_fire``) is crossed as
+    # little as can be, after the traps and the summon cells (``_avoided``) as before: those count
+    # first (the ``pull`` term, least_exposed_path ``pull_first``), the fire next.
+    exposure = quest_exposure.Exposure({tuple(cell): frozenset({(0, 0)}) for cell in _avoided(ctx)},
+                                       {tuple(cell): frozenset({(0, 0)}) for cell in _fire(ctx)})
     return quest_plan_base._least_exposed_walk(
         ctx.navigator, ctx.snapshot, exposure, start, goals, occupied - goals)
 
@@ -183,10 +187,13 @@ def _shunned_hold(ctx: _Ctx, toward) -> str:
     return _engage(ctx, targets) or _hold(ctx)
 
 
-def _walk(ctx: _Ctx, goals, reason: str = WALK_REASON, *, taken=frozenset()) -> str | None:
+def _walk(ctx: _Ctx, goals, reason: str = WALK_REASON, *, taken=frozenset(),
+          for_tome: bool = False) -> str | None:
     """The next step toward ``goals`` (the trap rule first); None there or with no way.
     ``taken``: cells the walk does not cross besides the monsters in view.  Never toward a shunned
-    mover (``_shunned``): with no other way, the hold where the player stands.
+    mover (``_shunned``): with no other way, the hold where the player stands.  Never through the
+    live tome's fire for another target (quest25_tome_first, supervisor 2026-12-10 S1): the tome
+    first instead; ``for_tome``: the walk is the tome's own (its stands, a cell that sees it).
 
     ``battle.no_way``: the cell this walk found no way on from (none at all, or only toward the
     shunned, ``_shunned_hold``'s hold), else None; a phase's wait counts there as on its stand
@@ -203,6 +210,10 @@ def _walk(ctx: _Ctx, goals, reason: str = WALK_REASON, *, taken=frozenset()) -> 
     if len(path) < 2:
         ctx.battle.no_way = ctx.here
         return None
+    if not for_tome and quest25_tome_first.crosses(ctx, path):
+        first = quest25_tome_first.key(ctx)
+        if first is not None:
+            return first
     nxt = path[1]
     trap = _trap_key(ctx, nxt)
     if trap is not None:
@@ -301,23 +312,64 @@ def _leave_fire(ctx: _Ctx, reason: str = WITHDRAW_REASON) -> str | None:
     return _step(ctx, path[1], reason, guard=False)
 
 
+# Supervisor 2026-12-10 (n1-e life-008, S3): the withdrawals out of the fire one phase starts
+# before the plan stops going back in and reads Word of Recall to restock (survival first, owner
+# 2026-11-09; 「尽きる前に帰還」 2026-11-16).  Each withdrawal is the walk out and the rest there to
+# the rest line, so a caster that drops the player below it every time he comes back in is left.
+FIRE_WITHDRAW_LIMIT = 3
+
+
 def _out_of_fire_key(policy, snapshot) -> str | None:
-    """「一歩で安全圏に移動して休息できる」: damaged in the fire with no enemy in view, one step out."""
+    """「一歩で安全圏に移動して休息できる」, widened by the supervisor 2026-12-10 (n1-e life-008, S3):
+    damaged in the fire with no enemy in view, out of it -- one step when one does it, else the
+    least exposed walk (``_leave_fire``, a step a board) -- and the rest there until the plan's rest
+    line (``battle.fire_withdraw``, ``_rest_out_of_fire``).
+
+    n1-e life-008 (2026-12-10 11:33, decisions 203793-203811): the unseen tome's fire left the
+    board quiet from [10,15] to [4,7]; no cell beside was out of the fire, this rung answered
+    None, and the plan's walk went on deeper while HP fell 693 -> 66.
+
+    Not on a stand the tome is being shot from while its kill is within the quest's horizon
+    (quest25_tome_first ``fighting``, the tome phase's own 「倒しきれなければ下がる」).  The
+    withdrawals this phase started (``battle.fire_withdrawals``) beyond ``FIRE_WITHDRAW_LIMIT``:
+    Word of Recall (the plan's restock leave, once_quest_recall ``read_key`` ``deliberate``), so
+    no rest / re-enter loop runs on."""
+    from hengbot import once_quest_recall
+
     ctx = _ctx(policy, snapshot)
-    if ctx is None or not _damaged(ctx) or ctx.seen_hostiles():
+    if ctx is None:
+        return None
+    battle = ctx.battle
+    if not _damaged(ctx):
+        battle.fire_withdraw = False
+        return None
+    if ctx.seen_hostiles():
         return None
     fire = _fire(ctx)
     if ctx.here not in fire:
+        return _rest_out_of_fire(ctx) if battle.fire_withdraw else None
+    if quest25_tome_first.fighting(ctx):
         return None
+    if not battle.fire_withdraw:
+        phase, count = battle.fire_withdrawals or (battle.phase, 0)
+        count = count + 1 if phase == battle.phase else 1
+        battle.fire_withdrawals = (battle.phase, count)
+        battle.fire_withdraw = True
+    if battle.fire_withdrawals[1] > FIRE_WITHDRAW_LIMIT and not snapshot.player.recalling:
+        from hengbot.quest25_battle_board import RESTOCK_RECALL_REASON
+
+        recall = once_quest_recall.read_key(policy, snapshot, RESTOCK_RECALL_REASON, deliberate=True)
+        if recall is not None:
+            return recall
     occupied = {(monster.position.y, monster.position.x) for monster in ctx.hostiles()}
     traps = {cell for cell in (*ctx.navigator.battlefield.trap_cells,
                                *ctx.navigator.battlefield.maybe_trap_cells)
              if cell not in ctx.battle.cleared}
     beside = sorted(cell for cell in _safe_cells(ctx, fire) - occupied - traps - _refused(ctx)
                     if quest_exposure.game_distance(cell, ctx.here) == 1)
-    if not beside:
-        return None
-    return _step(ctx, beside[0], OUT_OF_FIRE_REASON, guard=False)
+    if beside:
+        return _step(ctx, beside[0], OUT_OF_FIRE_REASON, guard=False)
+    return _leave_fire(ctx, OUT_OF_FIRE_REASON)
 
 
 def _direction(origin, cell) -> str:
@@ -529,7 +581,7 @@ def _walk_to_sight(ctx: _Ctx, target, sights) -> str | None:
     if ctx.here in sights:
         ctx.battle.blind_sights = ctx.battle.blind_sights | {(target, ctx.here)}
         sights = sights - {ctx.here}
-    return _walk(ctx, sights, SIGHT_REASON)
+    return _walk(ctx, sights, SIGHT_REASON, for_tome=target == _placed(ctx, geo.TOME))
 
 
 def _unseen_fire(ctx: _Ctx, grid, race: int, *, seen: bool, piercing: bool = False,

@@ -275,19 +275,26 @@ def healing_spent(ctx: _Ctx) -> bool:
 
 
 def _restock_recall(policy, snapshot) -> str | None:
-    """Phase 2's leave to restock (``LOOKOUT_LIMIT`` / the healing budget's floor): Word of Recall, read past
-    the ONCE floor's hold (once_quest_recall ``read_key`` ``deliberate``); then, Recall active,
-    the plan's own wait (``_recall_wait``: the start stair, else out of the casters' fire).  None
-    off phase 2, within both counts (``healing_spent``), or with Recall already active."""
+    """The leave to restock: Word of Recall, read past the ONCE floor's hold (once_quest_recall
+    ``read_key`` ``deliberate``); then, Recall active, the plan's own wait (``_recall_wait``: the
+    start stair, else out of the casters' fire).  The healing budget's floor (``healing_spent``)
+    holds in every phase, the sealed-room plans (quest25_sealed_room, read in ``_phase_key``
+    after this rung) included; ``LOOKOUT_LIMIT`` is phase 2's own count.  None with no phase
+    left, within both counts, or with Recall already active.
+
+    n1-e life-008 (2026-12-10 11:33): the floor was phase 2's only.  The quest drank its Healing
+    potions from 5 to 2 (decision 203667) and on to 0 in phase 0 and the 右 sealed room, and died
+    in the hall at HP 66 with none left (supervisor 2026-12-10 S4: every phase)."""
     from hengbot import quest25_battle  # its phase table (``PHASES``) imports this module
 
     ctx = _ctx(policy, snapshot)
     if ctx is None or snapshot.player.recalling:
         return None
     phase = quest25_battle.current_phase(ctx)
-    if phase is None or phase.name != "ipsissimus":
+    if phase is None:
         return None
-    if ctx.battle.lookouts < LOOKOUT_LIMIT and not healing_spent(ctx):
+    lookouts_spent = phase.name == "ipsissimus" and ctx.battle.lookouts >= LOOKOUT_LIMIT
+    if not lookouts_spent and not healing_spent(ctx):
         return None
     return once_quest_recall.read_key(policy, snapshot, RESTOCK_RECALL_REASON, deliberate=True)
 
