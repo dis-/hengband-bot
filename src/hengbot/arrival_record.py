@@ -1,0 +1,268 @@
+"""One line per arrival on a 50F+ dungeon floor, kept for the whole life.  Record only.
+
+Nothing here is read on the decision path, and no key depends on it: life_records (the
+recorder) feeds it after each written decision, and ``scripts/arrival_report.py`` reads the
+file off the server.  tests/test_arrival_record.py checks that no decision module imports it.
+
+Why (supervisor 2026-12-10, the late-game measurement): of 31 Magic-Eater lives that reached
+Angband 80F, 13 died on 80-90F, 7 of them within 5 game minutes of arriving, all at Lv<=42, while
+the winners survived 2,117 arrivals in the same condition.  What separates a fatal arrival from a
+survived one could not be measured: deep_exposure keeps counters per bucket and the detail of
+the deaths only, and the decision log rotates in about 20 minutes on those floors.
+
+``FILE`` (``arrivals.jsonl`` beside the life summary) gets one line per floor, appended when the
+floor is left (or the life ends on it).  The open floor is kept in the life summary
+(``as_record``), so a restart goes on with it: the summary is written every game save period
+(cli ``DUMP_INTERVAL_SECONDS``) and at the process's exit, so a killed process loses at most that
+period of the open floor's counters, never the line.  A first board after a restart on another
+floor than the stored one closes the stored line with ``end`` ``"gap"`` and opens the new floor
+with ``how`` ``"unknown"``.
+
+The line (short keys: ~15,000 arrivals per life stay under ``SIZE_BUDGET_BYTES``):
+
+- ``t`` / ``w``: the arrival's game turn and wall-clock time (epoch seconds); ``dg`` / ``d``:
+  dungeon id and depth; ``how``: ``TRANSITIONS`` (how the previous floor was left);
+- ``lv``, ``hp``, ``mhp``; ``sp`` the permanent speed (+N, speed_valuation), ``cs`` the board's
+  speed (+N, a timed haste included); ``ab``: the ``KEY_ABILITIES`` the character lacks
+  (``resist_`` left off); ``bar``:
+  the status bar (the timed buffs) of the first board;
+- ``h``: the first decision's hostiles -- ``v`` seen, ``s`` sensed (telepathy/detection), ``ml``
+  their highest level, ``aw`` any awake, ``nd`` the nearest distance, ``t1`` the engagement read
+  T1 and ``id`` 即死 (threat_tiers ``facts``), ``idf`` the 50F+ teleport's 即死 and ``lof`` the
+  engagement's monsters with a line of fire (deep_exposure ``board_facts``);
+- ``fd``: the first ``FIRST_DECISIONS`` decisions as [reason, key, HP after the board];
+- at the leave: ``lt`` the last game turn, ``gt`` the game turns spent, ``dec`` the decisions,
+  ``end`` (``TRANSITIONS`` or ``death``), ``lr`` the leave's reason (the floor's last decision),
+  ``mh`` the lowest HP ratio seen, ``k`` kill lines, ``pk`` pick-up lines, ``esc`` the escapes by
+  kind (deep_exposure ``escape_kind``; ``destruction`` the *Destruction* uses, life_records
+  ``note_use``).
+"""
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+from hengbot.deep_admission import DEEP_FLOOR_DEPTH
+
+FILE = "arrivals.jsonl"
+VERSION = 1
+FIRST_DECISIONS = 3
+REASON_CHARS = 60
+KEY_CHARS = 8
+BAR_ITEMS = 8
+# The supervisor's order 2026-12-10: ~15,000 arrivals per life under ~10 MB.  Measured
+# 2026-12-10 on the two recorded deep landings (tests/test_late_game_records_recorded.py): 552 and
+# 608 bytes a line, so 15,000 lines are about 9 MB.  Past the budget a line drops ``HEAVY``.
+SIZE_BUDGET_BYTES = 10_000_000
+HEAVY = ("fd", "bar", "ab")
+# The abilities whose absence the line names (the emitter's ability names, model.PlayerState
+# ``abilities``; ``oppose_elements`` the running opposition).
+KEY_ABILITIES = ("free_action", "see_invisible", "telepathy", "reflect", "hold_exp",
+                 "resist_pois", "resist_conf", "resist_blind", "resist_neth", "resist_chaos",
+                 "resist_disen", "resist_sound", "resist_shard", "resist_nexus", "resist_dark",
+                 "resist_lite", "resist_time", "resist_fear")
+TRANSITIONS = ("recall", "stairs_down", "stairs_up", "trapdoor", "teleport_level", "other",
+               "unknown", "gap")
+DEATH = "death"
+# trap.cpp:307 msg_print(_("落とし戸に落ちた！", "You have fallen through a trap door!")).
+TRAPDOOR_MESSAGES = ("落とし戸に落ちた！", "You have fallen through a trap door!")
+TELEPORT_LEVEL_WORD = "teleport-level"
+# player-inventory.cpp print_pickup_message: 「…(x)を拾った。」, 「…拾って、…(x)を持っている。」,
+# plain_pickup 「…(x)を持っている。」, English "You have … (x).".
+_PICKUP = re.compile(r"\([a-w]\)(を拾った|を持っている)。$|^You have .+ \([a-w]\)\.$")
+
+
+def deep_floor(snapshot) -> bool:
+    """A dungeon floor at ``DEEP_FLOOR_DEPTH`` or deeper (every dungeon)."""
+    return (not snapshot.in_town and snapshot.floor_key[0] != 0
+            and snapshot.dungeon_level >= DEEP_FLOOR_DEPTH)
+
+
+def pickups(messages) -> int:
+    return sum(1 for message in messages if _PICKUP.search(message))
+
+
+def transition(prev: dict, snapshot) -> str:
+    """How the floor of ``prev`` (the last board's facts) was left for ``snapshot``'s."""
+    if any(message in TRAPDOOR_MESSAGES for message in snapshot.messages):
+        return "trapdoor"
+    if TELEPORT_LEVEL_WORD in (prev.get("r") or ""):
+        return "teleport_level"
+    if prev.get("rc") and (snapshot.in_town or prev.get("town")
+                           or snapshot.floor_key[0] != prev["f"][0]):
+        return "recall"
+    if snapshot.floor_key[0] == prev["f"][0] and not prev.get("town") and not snapshot.in_town:
+        step = snapshot.dungeon_level - prev["f"][1]
+        if step > 0:
+            return "stairs_down"
+        if step < 0:
+            return "stairs_up"
+    return "other"
+
+
+def _speeds(snapshot) -> tuple:
+    from hengbot.speed_valuation import BASE_SPEED, permanent_player_speed
+    return permanent_player_speed(snapshot) - BASE_SPEED, snapshot.player.speed - BASE_SPEED
+
+
+def _hostiles(snapshot, facts: dict | None) -> dict:
+    seen = [monster for monster in snapshot.visible_monsters if monster.hostile]
+    sensed = [monster for monster in snapshot.detected_monsters if monster.hostile]
+    both = seen + sensed
+    tiers = (facts or {}).get("threat_tiers") or {}
+    from hengbot.deep_exposure import FACTS
+    board = (facts or {}).get(FACTS) or {}
+    row = {"v": len(seen), "s": len(sensed),
+           "ml": max((monster.level for monster in both), default=0),
+           "aw": any(not monster.asleep for monster in both),
+           "nd": min((monster.distance for monster in both), default=None),
+           "t1": tiers.get("tier") == "T1", "id": bool(tiers.get("instant_death"))}
+    if "instant_death" in board:
+        row["idf"] = bool(board["instant_death"])
+    if "in_fire" in board:
+        row["lof"] = board["in_fire"]
+    return row
+
+
+class Arrivals:
+    """The life's arrivals: the open floor and the last board's facts (persisted), the closed
+    lines not written yet (this process only)."""
+
+    def __init__(self) -> None:
+        self.count = 0            # 50F+ arrivals opened this life
+        self.open: dict | None = None
+        self.prev: dict | None = None
+        self.last: dict | None = None   # the last closed line's summary (the heartbeat's)
+        self.errors = 0
+        # This process only.
+        self.closed: list = []
+        self.restarted = False
+        self.last_escape: tuple | None = None
+
+    def as_record(self) -> dict:
+        return {"version": VERSION, "count": self.count, "open": self.open, "prev": self.prev,
+                "last": self.last, "errors": self.errors}
+
+    @classmethod
+    def from_record(cls, stored) -> "Arrivals":
+        arrivals = cls()
+        if not isinstance(stored, dict) or int(stored.get("version", 0)) != VERSION:
+            return arrivals
+        arrivals.count = int(stored.get("count", 0))
+        arrivals.open = stored.get("open") if isinstance(stored.get("open"), dict) else None
+        arrivals.prev = stored.get("prev") if isinstance(stored.get("prev"), dict) else None
+        arrivals.last = stored.get("last") if isinstance(stored.get("last"), dict) else None
+        arrivals.errors = int(stored.get("errors", 0))
+        arrivals.restarted = True
+        return arrivals
+
+    # -- one decision -----------------------------------------------------------------------
+    def note(self, snapshot, key: str, reason: str, facts: dict | None, now: float,
+             fresh: bool) -> None:
+        prev = self.prev
+        moved = prev is None or list(snapshot.floor_key) != prev["f"]
+        if moved:
+            # A restart's first board on another floor: how it got there is not known.
+            how = "unknown" if prev is None or self.restarted else transition(prev, snapshot)
+            if self.open is not None:
+                self._close("gap" if self.restarted else how, (prev or {}).get("r"))
+            if deep_floor(snapshot):
+                self._open(snapshot, how, facts, now)
+        self.restarted = False
+        line = self.open
+        if line is not None:
+            self._go_on(line, snapshot, key, reason, fresh)
+        self.prev = {"f": list(snapshot.floor_key), "town": bool(snapshot.in_town),
+                     "rc": bool(snapshot.player.recalling), "r": str(reason or "")[:REASON_CHARS]}
+
+    def _open(self, snapshot, how: str, facts: dict | None, now: float) -> None:
+        player = snapshot.player
+        permanent, current = _speeds(snapshot)
+        from hengbot.ability_sources import held_abilities
+        abilities = held_abilities(player)
+        self.count += 1
+        self.open = {"t": snapshot.turn, "w": int(now), "dg": snapshot.floor_key[0],
+                     "d": snapshot.dungeon_level, "how": how, "lv": player.level,
+                     "hp": player.hp, "mhp": player.max_hp, "sp": permanent, "cs": current,
+                     "ab": [name.removeprefix("resist_") for name in KEY_ABILITIES
+                            if name not in abilities],
+                     "bar": list(player.status_bar or ())[:BAR_ITEMS],
+                     "h": _hostiles(snapshot, facts), "fd": [], "lt": snapshot.turn, "dec": 0,
+                     "mh": 1.0, "k": 0, "pk": 0, "esc": {}}
+
+    def _go_on(self, line: dict, snapshot, key: str, reason: str, fresh: bool) -> None:
+        from hengbot import deep_exposure
+        from hengbot.life_records import kill_lines
+        player = snapshot.player
+        line["dec"] += 1
+        line["lt"] = max(line["lt"], snapshot.turn)
+        if len(line["fd"]) < FIRST_DECISIONS:
+            line["fd"].append([str(reason or "")[:REASON_CHARS], str(key or "")[:KEY_CHARS],
+                               player.hp])
+        if player.max_hp > 0:
+            line["mh"] = min(line["mh"], round(player.hp / player.max_hp, 3))
+        if fresh:
+            line["k"] += kill_lines(snapshot.messages)
+            line["pk"] += pickups(snapshot.messages)
+        kind = deep_exposure.escape_kind(reason)
+        if kind not in (None, "destruction") and (snapshot.turn, reason) != self.last_escape:
+            line["esc"][kind] = line["esc"].get(kind, 0) + 1
+            self.last_escape = (snapshot.turn, reason)
+
+    def note_destruction(self) -> None:
+        """A *Destruction* use this decision made (life_records ``note_use``)."""
+        if self.open is not None:
+            self.open["esc"]["destruction"] = self.open["esc"].get("destruction", 0) + 1
+
+    def _close(self, end: str, leave_reason: str | None) -> None:
+        line = self.open
+        if line is None:
+            return
+        line["gt"] = line["lt"] - line["t"]
+        line["end"] = end
+        line["lr"] = str(leave_reason or "")[:REASON_CHARS]
+        self.closed.append(line)
+        self.last = summary(line)
+        self.open = None
+
+    def die(self, snapshot) -> None:
+        """The life ended (life_records ``write_end``): the open floor's line ends in death."""
+        if self.open is not None and snapshot is not None:
+            self.open["lt"] = max(self.open["lt"], snapshot.turn)
+            hp = snapshot.player.hp
+            if snapshot.player.max_hp > 0:
+                self.open["mh"] = min(self.open["mh"], round(max(hp, 0) / snapshot.player.max_hp, 3))
+        self._close(DEATH, (self.prev or {}).get("r"))
+
+    def write(self, summary_path) -> None:
+        """Append the closed lines to ``FILE`` beside the life summary."""
+        if not self.closed:
+            return
+        path = Path(summary_path).with_name(FILE)
+        try:
+            over = path.stat().st_size >= SIZE_BUDGET_BYTES
+        except OSError:
+            over = False
+        # Past the budget the lines go on without their longest fields (``HEAVY``).
+        text = "".join(json.dumps({name: value for name, value in line.items()
+                                   if not (over and name in HEAVY)},
+                                  ensure_ascii=False, separators=(",", ":")) + "\n"
+                       for line in self.closed)
+        try:
+            with path.open("a", encoding="utf-8") as file:
+                file.write(text)
+        except OSError:
+            return  # kept for the next decision's write
+        self.closed = []
+
+    def heartbeat(self) -> dict:
+        """The heartbeat's block (life_records ``current``)."""
+        return {"count": self.count, "open": None if self.open is None else summary(self.open),
+                "last": self.last, "errors": self.errors}
+
+
+def summary(line: dict) -> dict:
+    """A short copy of a line: where, how, who, and how it ended."""
+    return {name: line[name] for name in ("t", "dg", "d", "how", "lv", "mhp", "sp", "cs", "gt",
+                                          "end", "mh") if name in line}

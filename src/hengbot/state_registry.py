@@ -100,7 +100,9 @@ REGISTRY = (
     # life_records
     S("_life_summary", "life_records", LIFE,
       "life_records: the life's rolling summary per depth band, the last decisions and the "
-      "heartbeat's current block, record only (2026-12-01, the Magic-Eater win-rate measurement)"),
+      "heartbeat's current block, record only (2026-12-01, the Magic-Eater win-rate measurement); "
+      "the open 50F+ arrival line (arrival_record), the speed items held (speed_item_record) and "
+      "the town visits' time (town_visit_record) in it (2026-12-10, the late-game measurement)"),
     S("_anti_magic_watch_record", "anti_magic_watch", LIFE,
       "anti_magic_watch: the watch last written to its restart record (write cache)"),
     # conquest_budget
@@ -2649,8 +2651,14 @@ RESTART = {
                                             "decision log again at start"),
     # life_records: the life's summary (a life has its own decision log directory); the last
     # board's facts in it (the previous turn, wall time, pending use) start again in a new process.
+    # 2026-12-10: the open 50F+ arrival line and the last board's floor (arrival_record), the
+    # speed items held (speed_item_record) and the open town visit (town_visit_record) are in the
+    # summary: persisted at each game save period and at the exit, so a killed process loses at
+    # most that period of the open line's counters (a restart on another floor closes the stored
+    # line as "gap"); the previous town decision's wall time is rebuilt (not counted across).
     "_life_summary": Restart(PERSISTED, "life_records",
-                             "life-summary.json and last-decisions.jsonl, reloaded at start"),
+                             "life-summary.json and last-decisions.jsonl, reloaded at start; "
+                             "the arrival, speed-item and town-time records in it"),
     "_life_summary_path": Restart(PERSISTED, "cli",
                                   "configuration, not state: cli points it beside the "
                                   "decision log again at start"),
