@@ -9179,6 +9179,13 @@
     ],
     "delegation": "Selected child owns admission and observed effects; no independent success."
   },
+  "overweight_departure.py:forced_step_units": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "Selected child owns admission and observed effects; no independent success."
+  },
   "overweight_departure.py:halt_or_relief": {
     "classification": "producer",
     "rows": [
@@ -22065,6 +22072,13 @@
       "data/no-independent-credit"
     ],
     "delegation": "selected child; no independent success"
+  },
+  "town_pack_budget.py:forced_step_claims": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "Selected child owns admission and observed effects; no independent success."
   },
   "town_pack_budget.py:identify_floor_reserve_use": {
     "classification": "data",

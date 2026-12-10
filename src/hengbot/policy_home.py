@@ -4187,7 +4187,7 @@ class HomeMixin:
             # ladder (overweight_departure ``addition_departs``, the one weight answer of an
             # acquisition).  It admitted any weight before (n1-a life-546 2026-12-01, the halt
             # of 190.1 lb on a 180.0 lb limit).
-            return overweight_departure.addition_departs(self, snapshot, added_weight)
+            return overweight_departure.addition_departs(self, snapshot, added_weight, item=item)
         return current_weight + added_weight <= limit
 
     def _weight_deposit_candidates(

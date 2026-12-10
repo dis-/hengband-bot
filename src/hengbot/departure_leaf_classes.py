@@ -96,14 +96,27 @@ def _hp_adequate(policy: Any, board: Any) -> bool:
     return player.max_hp > 0 and player.hp >= player.max_hp * REST_TARGET_HP_RATIO
 
 
+def adequate_count(policy: Any, board: Any, kind: str) -> int | None:
+    """The count of a ledger supply at which its leaf is adequate short of the target (``TOP_UP``),
+    or None for a kind whose adequacy is not a count (food's trip, light's fuel).
+
+    Recall: the dive's return line plus the departure's read (policy ``_recall_adequate_line``).
+    Teleport: the dive's own return line, at least one escape.  Cure: its return line."""
+    if kind == "recall":
+        return policy._recall_adequate_line()
+    if kind == "teleport":
+        return max(1, _supply(policy, board, "teleport").required_return)
+    if kind == "cure":
+        return _supply(policy, board, "cure").required_return
+    return None
+
+
 def _teleport_adequate(policy: Any, board: Any) -> bool:
-    status = _supply(policy, board, "teleport")
-    return status.count >= max(1, status.required_return)
+    return _supply(policy, board, "teleport").count >= adequate_count(policy, board, "teleport")
 
 
 def _cure_adequate(policy: Any, board: Any) -> bool:
-    status = _supply(policy, board, "cure")
-    return status.count >= status.required_return
+    return _supply(policy, board, "cure").count >= adequate_count(policy, board, "cure")
 
 
 # leaf -> its adequacy short of the target: (policy, board) -> bool.  At the line the town end

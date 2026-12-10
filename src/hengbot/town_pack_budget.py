@@ -244,6 +244,93 @@ def pending_purchases(policy, snapshot) -> tuple[int, int] | None:
     return slots, weight
 
 
+def _limit_restore_row(policy, snapshot):
+    """The shelf row of the Restore Strength that ends a drained strength's lowered weight limit
+    (``_inventory_weight_limit`` reads the strength index): one of this town's pages the visit saw,
+    else one remembered in its restock window (policy_instore ``_shelf_evidence``); None when the
+    strength is not drained, a restore is carried, or no page offers one."""
+    from hengbot.model import RESTORE_POTION_SVAL_BY_STAT
+    if "str" not in snapshot.player.drained_stats or policy._carried_restore_potion(snapshot, "str"):
+        return None
+    sval = RESTORE_POTION_SVAL_BY_STAT["str"]
+    pages = list(policy._visit_supplier_pages(snapshot).values())
+    town = policy._effective_town_id(snapshot)
+    for (record_town, _store), record in policy._in_store_attribute("_shelf_evidence").get(
+            "pages", {}).items():
+        if record_town == town and policy._shelf_evidence_valid(record, snapshot.turn):
+            pages.append(policy._shelf_page_after_trades(record))
+    return next((item for page in pages for item in page.items
+                 if item.tval == TVAL_POTION and item.sval == sval and item.count > 0), None)
+
+
+def forced_step_claims(policy, snapshot) -> list[tuple[str, int]]:
+    """The order in which a load the forced give-way departs with spends its slowdown step
+    (overweight_departure ``forced_step_admits``), as (kind, weight) claims, first first:
+
+    1. the Restore Strength that lifts the limit (``_limit_restore_row``): it ends the overload;
+    2. each mandatory supply row (``MANDATORY_PURCHASE_LEAVES``, ``pending_purchases``' rows) up to
+       its adequacy count (departure_leaf_classes ``adequate_count``), below which the town end
+       cannot waive the leaf;
+    3. the same rows on to their departure targets, in the leaves' order (Word of Recall first).
+
+    A row whose carried unit weight is unknown claims nothing (``pending_purchases`` answers None
+    for it).  Coordinator 2026-12-11, n1-b life-450 01:35: the step's 8.0 lb went to the Home's
+    oil, 12 Teleportation and a ration before the Temple's Word of Recall."""
+    from hengbot.departure_leaf_classes import adequate_count
+    from hengbot.departure_readiness import readiness_table
+
+    claims: list[tuple[str, int]] = []
+    restore = _limit_restore_row(policy, snapshot)
+    if restore is not None:
+        claims.append(("stat-restore:str", max(0, restore.weight)))
+    table = readiness_table(policy, snapshot)
+    rows = []
+    for leaf in MANDATORY_PURCHASE_LEAVES:
+        for row in table.leaves[leaf].items:
+            if row.kind is None or not row.short or not row.obtainable:
+                continue
+            unit = next((item.weight for item in snapshot.inventory
+                         if item.tval != TVAL_ROD and policy._store_item_is_supply(item, row.kind)),
+                        None)
+            if unit is not None:
+                rows.append((row, unit, adequate_count(policy, snapshot, row.kind)))
+    for row, unit, line in rows:
+        if line is not None and row.have < line:
+            claims.append((row.kind, unit * (min(line, row.need) - row.have)))
+    for row, unit, line in rows:
+        start = row.have if line is None else max(row.have, min(line, row.need))
+        if row.need > start:
+            claims.append((row.kind, unit * (row.need - start)))
+    return claims
+
+
+def forced_step_reserve(policy, snapshot, item, added: int) -> int:
+    """The weight an acquisition of ``added`` tenths of a pound of ``item`` leaves free in the forced
+    slowdown step: the other kinds' claims (``forced_step_claims``) ahead of where its own weight
+    ends, its own kind's claims taking it in their order.  An item no claim names (an optional
+    supply, or no item known) leaves room for every claim, and so does weight beyond its own claims
+    (12 Teleportation fill the teleport adequacy claim with one scroll; the other eleven wait behind
+    Word of Recall's target)."""
+    from hengbot.model import RESTORE_POTION_SVAL_BY_STAT
+    claims = forced_step_claims(policy, snapshot)
+    kinds = set()
+    if item is not None:
+        if (getattr(item, "tval", None) == TVAL_POTION
+                and getattr(item, "sval", None) == RESTORE_POTION_SVAL_BY_STAT["str"]):
+            kinds.add("stat-restore:str")
+        kinds |= {kind for kind, _weight in claims
+                  if kind != "stat-restore:str" and policy._store_item_is_supply(item, kind)}
+    left, reserve = added, 0
+    for kind, weight in claims:
+        if kind in kinds:
+            if left <= 0:
+                continue
+            left -= weight
+        else:
+            reserve += weight if left > 0 else 0
+    return reserve
+
+
 def take_leaves_purchase_room(policy, snapshot, item, quantity: int) -> bool:
     """Whether a Home take of ``quantity`` of ``item`` that waits for nothing (the empty *Destruction*
     staves a recharge trip fills, destruction_means ``home_recharge_take_now``) leaves the room the
@@ -274,7 +361,7 @@ def weight_departs(policy, snapshot, item, quantity: int) -> bool:
     if policy is None:
         return True
     return overweight_departure.addition_departs(
-        policy, snapshot, max(0, getattr(item, "weight", 0) or 0) * max(1, quantity))
+        policy, snapshot, max(0, getattr(item, "weight", 0) or 0) * max(1, quantity), item=item)
 
 
 def take_weight_departs(policy, snapshot, item, quantity: int) -> bool:
