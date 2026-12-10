@@ -23,8 +23,10 @@ Pinned, through the public choose_key:
   longer the named stop; the detection at [7,72] alone writes nobody off (it covers part of the map);
 * the floor's casts at 45 are [15,39] then a neighbour for the two far corners (quest_detect_remaining
   ``_Cover``); out of the pocket the bot walks to [15,39] (``WALK_REASON`` of quest_detect_remaining);
-* there the detection is cast, then the second from the neighbour; the board after them, with no It
-  and no Bokrug shown, credits the missing ones dead, and the lure of 段2 is active.
+* there the detection is cast; its board, with no It and no Bokrug shown, credits the missing ones dead
+  (with the [7,72] cast, every detection read: n1-e life-009 2026-12-11, quest_detect_remaining
+  ``_unseen_room``; before, the second cast from the neighbour was needed within the fresh window), and
+  the lure of 段2 is active.
 
 DECLARED CONSTRUCTED: the policy is n1-c life-217's town arrival (tests/test_quest33_alignment_split
 ``recorded``), not life-221's; the board's skill lists are given as in the other Q33 records.  Past
@@ -177,26 +179,16 @@ class N1c221Q33SweepTest(unittest.TestCase):
         self.recorded_boards()
         navigator = self.navigator()
         turn = STOP_TURN + 200   # the [7,72] detection stale; the bot's walk brought it to [15,39]
-        key = self.policy.choose_key(self.board(self.moved(FIRST_CAST, turn)))
+        self.policy.choose_key(self.board(self.moved(FIRST_CAST, turn)))
         self.assertTrue(self.policy.last_reason.startswith("me-power:quest-remaining-unseen:detect-all:powerful"),
                         self.policy.last_reason)
         self.assertEqual(navigator.remain_detections[-1][:3], (FIRST_CAST, turn, quest_detect_remaining.POWERFUL_RAD))
-        # Its board: the two corners are left, so nobody is written off yet; on to a cell covering them.
+        # Its board (n1-e life-009, 2026-12-11: every detection is read, quest_detect_remaining
+        # ``_unseen_room``): the two corners [15,39] leaves lie inside the [7,72] cast of 4492304, whose
+        # outside (the west rooms) is 40 and more king's moves off; an It or a Bokrug makes 23 moves in
+        # the 218 game turns between: no It and no Bokrug shown, they are dead on this board already.
         turn += 3
-        key = self.policy.choose_key(self.board(self.moved(FIRST_CAST, turn, shown=True)))
-        self.assertEqual(navigator.split_kills, CREDITED)
-        self.assertIn(key, STEP_KEYS)
-        dy, dx = STEP_KEYS[key]
-        here = (FIRST_CAST[0] + dy, FIRST_CAST[1] + dx)
-        cover = quest_detect_remaining._cover(navigator)
-        self.assertEqual(cover.area(here) & cover.steps[1][1], cover.steps[1][1])
-        turn += 3
-        self.policy.choose_key(self.board(self.moved(here, turn)))
-        self.assertTrue(self.policy.last_reason.startswith("me-power:quest-remaining-unseen:detect-all:powerful"),
-                        self.policy.last_reason)
-        # Its board: the whole map covered within the bound, no It and no Bokrug shown: they are dead.
-        turn += 3
-        shown = self.board(self.moved(here, turn, shown=True))
+        shown = self.board(self.moved(FIRST_CAST, turn, shown=True))
         self.policy.choose_key(shown)
         self.assertEqual(navigator.split_kills, {IT: 3, BOKRUG: 3, DAGON: 3})
         self.assertEqual(quest_alignment_split.living(self.policy, shown, navigator, self.plan, IT), 0)

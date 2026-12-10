@@ -1326,6 +1326,31 @@ def detection_ready(policy, snapshot) -> bool:
                for power in POWERS if DEEP_T1_REDETECT in power.triggers)
 
 
+def quest_remaining_radius(policy, snapshot, shows) -> int | None:
+    """The widest radius ``power_key`` would cast a detection for the QUEST_REMAINING occasion at now
+    (each row's serving power whose effect ``shows`` (effect -> bool), through Powerful Activation when
+    it would be so cast), 0 with none; None for a caster (realm_spells answers its occasions).  Its
+    checks without its side effects: quest_detect_remaining's walk to the next cast's cell reads it."""
+    if casts_realm_spells(snapshot.player.class_id):
+        return None
+    if not _gate(policy, snapshot):
+        return 0
+    memory = getattr(policy, MEMORY, None)
+    if memory is None or memory.floor != snapshot.floor_key:
+        return 0
+    ctx = Context(policy, snapshot, QUEST_REMAINING, memory)
+    widest = 0
+    for power in POWERS:
+        if "quest-remaining-unseen" not in power.triggers or not _hostiles_allow(ctx, power):
+            continue
+        used = _serving(ctx, power, "quest-remaining-unseen")
+        if used is None or not shows(used.effect):
+            continue
+        radius = ctx.radius(used)
+        widest = max(widest, radius * 3 // 2 if _powerful(ctx, used) else radius)
+    return widest
+
+
 def threat_key(policy, snapshot) -> str | None:
     """The THREAT occasion aimed at each visible hostile, nearest first."""
     for monster in sorted(policy._physical_hostiles(snapshot), key=lambda each: each.distance):

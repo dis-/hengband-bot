@@ -174,10 +174,12 @@ class QuestFloorNavigator:
     opened_cells = frozenset()
     open_tries = ()
     # The tracked monsters' last cells and game turns the boards showed (quest_detect_remaining):
-    # index -> (race, cell, turn), replaced whole; and the plan's detections, ((cell, turn), ...).
-    # Same rule.
+    # index -> (race, cell, turn), replaced whole; and the plan's detections, ((cell, turn), ...);
+    # and the last game turn a board showed a member of each tracked race (race -> turn, replaced
+    # whole: the detections after it bound the members unseen since).  Same rule.
     remain_seen = {}
     remain_detections = ()
+    remain_shown = {}
     # A hostile the plan answered in the current round of the sweep's stops; the last round answered
     # none (quest_room_sweep ``_note_contact``: the walk hands the floor to kill_all_patrol).  Same rule.
     sweep_round_contact = False
@@ -269,6 +271,7 @@ class QuestFloorNavigator:
         self.open_tries = ()
         self.remain_seen = {}
         self.remain_detections = ()
+        self.remain_shown = {}
         self.sweep_round_contact = False
         self.sweep_found_nothing = False
         self.mixed_assault = False
