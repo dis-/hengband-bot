@@ -52,7 +52,7 @@ from hengbot import finale_prep, optional_stock, quest_optional_carry
 from hengbot import home_pass_charge, overweight_departure
 from hengbot import ability_gear, approach_answer, approach_walk, consumable_policy, me_capability, me_device_policy, me_staff_sequence, zul_trip
 from hengbot.never_dispose import never_disposed
-from hengbot import finale_bm_tour, fundraising_route, restore_mana_target
+from hengbot import deep_detection_rod, finale_bm_tour, fundraising_route, restore_mana_target, teleport_away_carry
 from hengbot import item_fate, item_use_route
 from hengbot import fundraising_survival, mining_loadout, mining_oil_sale, slot_lending
 from hengbot.magic_eater_devices import is_mana_food_ware
@@ -782,6 +782,13 @@ class ShopMixin(InStoreMixin):
                 # A Rod of Light is redundant beside the lantern; sell it too. Only
                 # this sval is listed, so useful rods (e.g. Identify) are kept.
                 or (item.tval == TVAL_ROD and item.sval == SV_ROD_LITE)
+                # The rods past a carried rod keeper's count (teleport_away_carry and
+                # deep_detection_rod ``CARRY_RODS``): what a dive picked up onto the kept
+                # stack is sold at the next visit, so the stack never grows again (n1-a
+                # life-546 2026-12-11: 44 and 17 rods, every one picked up, none sold).
+                or (item.tval == TVAL_ROD
+                    and (teleport_away_carry.retained_count(snapshot, item) > 0
+                         or deep_detection_rod.retained_count(snapshot, item) > 0))
             )
             and (item.slot != reserve_slot or item.slot == surplus_slot)
             and item_available(self, snapshot, item, "shop-sell", "sell")

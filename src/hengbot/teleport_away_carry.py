@@ -15,9 +15,10 @@ The rule, through the carry tables every keeper already reads (no special case):
   kind stack), then the most charges.  Owner 2026-11-16 (n1-a life-528, a Lv41 warrior at device
   skill 33 carried the rod, 3%, with seven wands, 85%, on the Home shelf), verbatim
   「実際の成功率が高い方」.
-  The retention authority (policy_home ``_retention_reservation_baseline_detail``) reserves that
-  whole stack under ``RETENTION_BRANCH``, so no deposit, sale or destruction selector picks it:
-  a carried rod is never shelved.
+  The retention authority (policy_home ``_retention_reservation_baseline_detail``) reserves of
+  that stack ``CARRY_RODS`` rods (a wand stack whole) under ``RETENTION_BRANCH``, so no deposit,
+  sale or destruction selector picks them: the carried rod is never shelved.  The rods past it
+  are surplus, sold by the weight relief (2026-12-11, ``CARRY_RODS``).
 * ``home_missing``: the Home item to take out (policy_home ``_home_procurement_batch_member`` /
   policy_supply ``_procurement_missing_amount``, the Home catalogue shortage binder): the Home
   device ``_best`` picks while the pack keeps none or one ``_best`` ranks below it.  Nothing is
@@ -46,6 +47,15 @@ from hengbot.magic_eater_devices import PLAYER_CLASS_MAGIC_EATER
 from hengbot.model import SV_ROD_TELEPORT_AWAY, SV_WAND_TELEPORT_AWAY, TVAL_ROD, TVAL_WAND
 
 RETENTION_BRANCH = "away-device-carry"
+# The rods of the kept stack the retention keeps: the owner's 「1本」.  A rod stack of N zaps N times
+# a recharge (inventory/recharge-processor.cpp:81-100: each charging rod of a stack takes one off the
+# stack's timeout a turn), so the rods past one were extra zaps nobody asked for, and the whole stack
+# kept was a hoard: n1-a life-546 (Rogue Lv50) carried 1 rod on 2026-11-30 and 44 (66.0 lb) on
+# 2026-12-11, every one picked up on the Mountain 45F dives and none sellable (the stack reserved
+# whole), at 332.4 lb of a 185.0 lb limit (3 speed).  Its realm's Teleport Other spell answered
+# the threats meanwhile (realm-spell:unbeatable-in-range:teleport-away).  The rods past it are
+# surplus: the weight relief sells them (item_fate, policy_home ``_overweight_surplus_candidates``).
+CARRY_RODS = 1
 # BaseitemDefinitions.jsonc: Rod of Teleport Other id 364 level 45, Wand id 285 level 20.
 LEVELS = {TVAL_ROD: 45, TVAL_WAND: 20}
 USABLE_MIN_SUCCESS = 50.0
@@ -116,17 +126,15 @@ def recharge_due(snapshot):
 
 
 def retained_count(snapshot, item) -> int:
-    """The count the retention keeps of ``item``: the whole ``carried_device`` stack, and while
-    that is an empty wand (``recharge_due``) the best ready device's stack too; else 0."""
+    """The count the retention keeps of ``item``: of the ``carried_device`` stack, and while that
+    is an empty wand (``recharge_due``) of the best ready device's stack too, ``CARRY_RODS`` of a
+    rod stack and the whole of a wand stack (its charges are the stack's); else 0."""
     best = carried_device(snapshot)
-    if best is None:
+    kept = (best is item or (best is not None and recharge_due(snapshot) is not None
+                             and _best(snapshot.inventory, snapshot, ready_only=True) is item))
+    if not kept:
         return 0
-    if best is item:
-        return item.count
-    if recharge_due(snapshot) is not None and _best(
-            snapshot.inventory, snapshot, ready_only=True) is item:
-        return item.count
-    return 0
+    return min(item.count, CARRY_RODS) if item.tval == TVAL_ROD else item.count
 
 
 def home_missing(policy, snapshot, item) -> int:
