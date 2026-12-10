@@ -1,4 +1,19 @@
-"""Bounded recharge at Q34's approved, isolated throwing stands."""
+"""Bounded recharge at Q34's approved, isolated throwing stands.
+
+While a torch is carried (the plan's weapon, owner 2026-10-30/31) an emptied Magic Missile list
+gets one rest a fixed target, at full HP (2026-10-29, #47).  Once the stand has nothing else to
+fire -- no torch carried, none on the stand (policy_quest ``_quest_stand_torch_pickup_key``) and
+the list observed empty -- the rest is the stand's answer (owner 2026-11-25 「休憩して魔法道具の
+使用回数を戻せる場合はその限りではない」): the floor's counted rests
+(quest_absorbed_attack ``RECHARGE_REST_LIMIT``, the same count the final target's rests draw on),
+taken below full HP too, since the rest is what restores it.  Past them the stand gives the quest
+up (magic_eater ``planned_throw_key``).
+
+n1-b life-453 (Mindflayer Magic-Eater CL6, 2026-12-11 05:09:43): the 17 uses spent on the cloaker
+and two death swords and the 20 torches thrown at the second (IM_FIRE, AC 40: one hit), HP 67/86
+on [9,9] with the sword wounded at [11,9]; the single rest waited for full HP and never came, the
+stand fell through to quest:blocked:fixed-target-not-visible three times in 18 seconds.
+"""
 
 from hengbot import safety_watch
 from hengbot.model import Position
@@ -8,9 +23,9 @@ REST_KEY = "R100\r"
 
 
 @safety_watch.watched("q34_recharge.safe_to_recharge")  # record only (owner 2026-11-15 Q9)
-def safe_to_recharge(policy, snapshot, profile, target):
+def safe_to_recharge(policy, snapshot, profile, target, *, full_hp=True):
     player = snapshot.player
-    if (player.hp < player.max_hp or player.hungry or player.blind
+    if ((full_hp and player.hp < player.max_hp) or player.hungry or player.blind
             or player.confused or player.poisoned or player.cut or player.stunned
             or player.paralyzed or player.hallucinated or player.afraid):
         return False
@@ -36,11 +51,16 @@ def safe_to_recharge(policy, snapshot, profile, target):
         for monster in snapshot.visible_monsters)
 
 
-def recharge_decision(policy, snapshot, profile, target):
-    """Return (rest key, follow-up): at most one R100 per fixed target/life."""
+def recharge_decision(policy, snapshot, profile, target, *, armed=True):
+    """Return (rest key, follow-up).  ``armed`` (a torch carried): at most one R100 per fixed
+    target/life, at full HP.  Not armed: the floor's counted rests (module docstring)."""
     pending = getattr(policy, "_q34_recharge_pending", None)
     if pending is not None:
         policy._q34_recharge_pending = None
+        if not armed:
+            # Nothing else to fire: the list itself answers whether the rest gave a use back
+            # (an empty 'mBp' takes no game time, cmd-magiceat.cpp:409-412).
+            return None, "recheck"
         turn, messages = pending
         # A refusal or immediate visible-monster disturbance never provides
         # two regeneration ticks. Messages (cancellation, hunger, damage) also
@@ -51,6 +71,8 @@ def recharge_decision(policy, snapshot, profile, target):
         return None, "recheck" if recheck else "fallback"
     if snapshot.magic_eater_wand_charges != 0:
         return None, ""
+    if not armed:
+        return _counted_rest(policy, snapshot, profile, target), ""
     identity = (snapshot.floor_key, target.race_id, target.position)
     attempted = getattr(policy, "_q34_recharge_attempted", set())
     if identity in attempted or not safe_to_recharge(policy, snapshot, profile, target):
@@ -58,3 +80,20 @@ def recharge_decision(policy, snapshot, profile, target):
     policy._q34_recharge_attempted = attempted | {identity}
     policy._q34_recharge_pending = (snapshot.turn, frozenset(snapshot.messages))
     return REST_KEY, ""
+
+
+def _counted_rest(policy, snapshot, profile, target):
+    """One of the floor's counted rests for a stand with nothing else to fire, else None."""
+    from hengbot import me_device_attacks
+    from hengbot.quest_absorbed_attack import RECHARGE_REST_LIMIT
+
+    rests = dict(getattr(policy, "_final_target_recharge_rests", None) or {})
+    count = rests.get(snapshot.floor_key, 0)
+    if count >= RECHARGE_REST_LIMIT or not safe_to_recharge(
+            policy, snapshot, profile, target, full_hp=False):
+        return None
+    rests[snapshot.floor_key] = count + 1
+    policy._final_target_recharge_rests = rests
+    policy._q34_recharge_pending = (snapshot.turn, frozenset(snapshot.messages))
+    me_device_attacks.mark_stale(policy, {"wand"})
+    return REST_KEY
