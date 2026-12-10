@@ -123,6 +123,7 @@ def main() -> int:
         findings.append(f"row {row} names nothing the source has")
     for finding in findings:
         print(finding)
+    print(f"finale-hunt-gate-lint: {len(findings)} finding(s)")
     return 1 if findings else 0
 
 

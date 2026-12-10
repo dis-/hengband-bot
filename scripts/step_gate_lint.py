@@ -24,10 +24,19 @@ MOVEMENT_BYPASSES = {
     ("policy.py", "_town_holder_wait_key"): (2, "Entrance/store resume fallbacks check confirms only; offer bare steps."),
     ("policy.py", "_break_livelock"): (1, "Breakout selection and confirm check precede a bare replacement key."),
     ("policy_fundraising.py", "_mining_tunnel_key"): (1, "Unmarked non-enterable wall receives a bare mark-bump key."),
+    # Baselined 2026-12-10 (the lint had no __main__, so these joined unseen).  Surface edge walks
+    # (wilderness_exit.edge_step_open) deliberately try unseen ground and a levitated mountain; the
+    # gate would tunnel a known mountain (can_dig, not enterable) and runs dungeon-only guards.
+    ("policy_supply.py", "_wilderness_edge_key"): (2, "Wilderness ambush: border step and unseen/levitated edge heading the gate would tunnel or refuse."),
+    ("zul_trip.py", "ambush_key"): (1, "Zul trip ambush: the border step that changes the wilderness tile (movement-execution.cpp)."),
+    ("zul_trip.py", "_edge_heading_key"): (1, "Zul trip ambush: edge heading over unseen ground, same answer as _wilderness_edge_key."),
 }
 WARNING_READ_BYPASSES = {
     ("policy_navigation.py", "_step_toward"): (1, "After predicate refusal, membership selects the sanctioned forced walk."),
-    ("policy_navigation.py", "_explore_step"): (2, "Exploration merges the latch into avoidance even when supplies are exhausted."),
+    ("policy_navigation.py", "_explore_step"): (1, "Exploration merges the latch into avoidance even when supplies are exhausted."),
+    ("walk_vetoes.py", "explore"): (1, "The explore's avoided set (moved out of _explore_step by 31900ea18d) holds every latched cell."),
+    ("t1_spell_range.py", "refresh_zone"): (1, "T1 zone cleanup keeps latched warning cells in the shared avoid set."),
+    ("warning_cell_record.py", "_carried"): (1, "Restart record serialises the latched cells; no step is chosen from it."),
     ("policy_combat.py", "_refresh_paralyzer_avoidance"): (1, "Paralyzer-ring cleanup preserves latched warning avoidance."),
     ("policy_supply.py", "_unseen_reverse_choke_step"): (1, "The refused set of the first-step and BFS filters holds every latched cell unconditionally (b3817ca1ca)."),
     ("policy_town.py", "_town_entrance_step_off_key"): (1, "Entrance exit candidates exclude every latched cell unconditionally."),
@@ -160,3 +169,15 @@ def analyze_repository(root: Path = POLICY_ROOT) -> tuple[int, int, list[str]]:
         + census_findings(movement, {GATE: 1, **expected_steps})
         + census_findings(reads, {**WARNING_OWNERS, **expected_reads})
     )
+
+
+def main() -> int:
+    steps, reads, findings = analyze_repository()
+    for finding in findings:
+        print(f"step-gate-lint: {finding}")
+    print(f"step-gate-lint: {steps} movement site(s), {reads} warning read(s), {len(findings)} finding(s)")
+    return 1 if findings else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

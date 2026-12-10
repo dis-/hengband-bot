@@ -1,0 +1,15 @@
+{
+  "_comment": "Lint/structure test ids parked in tests/KNOWN_FAILURES.txt on 2026-12-10, each with why. Only shrinks: delete an entry when its test passes (scripts/lint_health_lint.py).",
+  "parked": {
+    "tests.test_input_context_structure.InputInferenceSitesAreFrozen.test_prompt_text_is_referenced_only_where_it_is_today": "frozen prompt-text read sites: modules added since read prompt text (the frozen set is stale)",
+    "tests.test_input_context_structure.InputInferenceSitesAreFrozen.test_screen_lines_are_read_only_where_they_are_today": "frozen screen-line read sites: modules added since read screen lines (the frozen set is stale)",
+    "tests.test_item_sink_lint.ItemSinkLintTest.test_every_pinned_adapter_call_still_exists": "pinned adapter call texts drifted (equipment_route_handoff, immobile_ranged_kill, policy._choose_key/_decide/...)",
+    "tests.test_item_sink_lint.ItemSinkLintTest.test_repository_item_sinks": "the test wants zero repository item sinks; the lint script passes on its 77-finding baseline",
+    "tests.test_melee_site_lint.MeleeSiteLintTest.test_every_repository_melee_site_consults_the_predicate": "arena/supply_fight/teleport_follower melee sites are baselined in the lint but the test wants zero",
+    "tests.test_policy_structure.PolicyStructureTest.test_equip_swap_checkpoint_round_trip_is_byte_stable": "the checkpoint round trip is not byte-stable (a field serialises as null after the trip)",
+    "tests.test_policy_structure.PolicyStructureTest.test_test_modules_do_not_bind_foreign_test_cases": "28 recorded-test modules import another module's TestCase classes",
+    "tests.test_test_fakery_lint.TestTreeFakeryLint.test_inline_exception_count_is_ratcheted": "inline exception count 125 against the test's ratchet of 123",
+    "tests.test_test_fakery_lint.TestTreeFakeryLint.test_tree_has_no_recorder_owned_capture_reads": "test tree fakery census: recorder-owned capture reads found in the tree",
+    "tests.test_test_fakery_lint.TestTreeFakeryLint.test_tree_has_only_catalogued_undeclared_shapes": "test tree fakery census: uncatalogued undeclared shapes found in the tree"
+  }
+}

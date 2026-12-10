@@ -67,7 +67,7 @@ def _xz(name):
     return lzma.decompress((DIRECTORY / name).read_bytes()).decode("utf-8")
 
 
-def _old_takes_place_of(reason):
+def _old_takes_place_of(reason, key=None):
     """The upkeep before 2026-12-04: the prefixes alone (the revert)."""
     return (reason or "").startswith(haste_sustain.ORDINARY_PREFIXES)
 
@@ -186,8 +186,10 @@ KEEPS = (
     ("the haste itself", lambda r: "speed" in r or r.startswith(haste_sustain.REASON)),
     ("a detection or a power's upkeep", lambda r: r.startswith(
         ("me-power:", "realm-spell:", "deep-detection-rod:", "periodic:", "magic-eater:"))),
-    # The choke hold against a sensed pack waits like the anaguma hold: the dose is taken by the
-    # strike that opens the fight, not spent while waiting (coordinator 2026-12-04).
+    # A quest plan's or a hold's reason read by its name alone (no key) keeps its board.  Their idle
+    # key itself takes the dose since owner 2026-12-10 「どの理由でも」 (reasons.WAIT_ROWS, read with the
+    # composed key, tests/test_maint_1210_wait_registry.py), which replaced the coordinator's
+    # 2026-12-04 choke-hold exception; detected:prepare-choke is a step, not a wait.
     ("a quest or hold plan", lambda r: r.startswith((haste_sustain.QUEST_PREFIX, "anaguma:"))
      or r in {"detected:hold-choke", "detected:prepare-choke"}),
     # Owner 2026-11-17 「価値の高い品は先に拾ってから撃つ」: the fetch before a planned *Destruction* is

@@ -149,7 +149,8 @@ class N1d006TeleportDeathRecordedTest(unittest.TestCase):
         for reason in ("emergency:teleport", "emergency:recall", "emergency:destruction:absorbed-power",
                        "emergency:heal", "deep-teleport:recall"):
             self.assertFalse(haste_sustain.takes_place_of(reason), reason)
-        self.assertTrue(haste_sustain.takes_place_of("emergency:wait"))
+        # The wait is read by the key composed (maint-1210 wait table): the idle key only.
+        self.assertTrue(haste_sustain.takes_place_of("emergency:wait", "5"))
 
 
 def _reading(policy, board) -> dict:

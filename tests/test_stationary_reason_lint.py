@@ -100,7 +100,8 @@ class RevertProofTest(unittest.TestCase):
     def test_a_bounded_declaration_passes_and_must_name_a_constant(self):
         sources = injected(WAIT_SITE.format(reason="quest99:wait"))
         row = reasons.BoundedWait("quest99:wait", "quest_navigator.DEFAULT_HOLD_BUDGET", "a test")
-        with mock.patch.object(reasons, "BOUNDED_WAITS", [row]):
+        # The repository's own rows stay (me_town_rest's depart:destruction-rest is one since 12-03).
+        with mock.patch.object(reasons, "BOUNDED_WAITS", [*reasons.BOUNDED_WAITS, row]):
             self.assertEqual(lint.new_findings(sources), [])
             self.assertEqual(lint.bounded_findings(), [])
         bad = reasons.BoundedWait("quest99:wait", "quest_navigator.NO_SUCH_LIMIT", "a test")
