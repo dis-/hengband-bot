@@ -137,8 +137,9 @@ from hengbot.quest25_battle_hall import (
     _stragglers, _stragglers_done, _wall_passers, _wall_passers_done,
 )
 from hengbot.quest25_battle_rooms import (
-    _can_melt, _detect_key, _detector, _dread_vision, _dread_wait_cell, _dreadmaster, _dreadmaster_done,
-    _druj, _mass_reached, _masses, _masses_done, _masses_seen, _melt_key, _note_dread_teleport, _note_quyls,
+    _can_melt, _detect_key, _detector, _dread_vision, _dread_wait_cell, _dread_wait_spent, _dreadmaster,
+    _dreadmaster_done, _druj, _mass_reached, _masses, _masses_done, _masses_seen, _melt_key, _note_dread_teleport,
+    _note_dread_wait, _note_quyls,
     _note_tome_health, _phase_masses, _quyls, _quyls_done, _stairway, _stairway_done, _sweep, _sweep_done,
     _sweep_reachable, _sweep_targets, _teleported_dreadmaster_key, _tome, _tome_hp, _walk_to_widest,
 )
@@ -308,6 +309,7 @@ def _observe(ctx: _Ctx) -> None:
     _note_glow(ctx)
     _note_tome_health(ctx)
     _note_dread_teleport(ctx)
+    _note_dread_wait(ctx)
     quest25_presence.note_absent(ctx)
     phase = current_phase(ctx)
     waiting = ctx.battle.ready or (ctx.battle.rest_cut and bool(_sensed_movers(ctx)))
@@ -352,8 +354,9 @@ def _stranded_in_dread_range_key(ctx: _Ctx) -> str | None:
     の感知範囲の外」; the walks only pass through it), so a standstill there is a displacement the
     teleport line may no longer show: n1-c life-217's restart (2026-11-19 05:59) found the player on
     [8,20] with the line long gone and a battle record that predated the mark, and waited 35 times
-    to the loop guard."""
-    if ctx.battle.dread_teleported or ctx.here not in _dread_vision(ctx):
+    to the loop guard.  A fight that already waited its 50 boards for nothing (``_dread_wait_spent``)
+    is not begun again: the stand is no displacement then, the dreadmaster does not come."""
+    if ctx.battle.dread_teleported or ctx.here not in _dread_vision(ctx) or _dread_wait_spent(ctx):
         return None
     ctx.battle.dread_teleported = True
     return _teleported_dreadmaster_key(ctx)

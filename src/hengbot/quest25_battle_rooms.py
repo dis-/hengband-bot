@@ -446,7 +446,34 @@ def _note_dread_teleport(ctx: _Ctx) -> None:
     """Owner 2026-11-19: a monster's teleport that leaves the player in the living dreadmaster's
     sensing range makes killing it the plan's first step (``_teleported_dreadmaster_key``)."""
     if _teleported(ctx) and ctx.here in _dread_vision(ctx):
-        ctx.battle.dread_teleported = True
+        ctx.battle.dread_teleported, ctx.battle.dread_quiet = True, 0
+
+
+def _note_dread_wait(ctx: _Ctx) -> None:
+    """Once per board (``quest25_battle._observe``): the fight of ``_teleported_dreadmaster_key``
+    counts its boards in the dreadmaster's range; a board that shows the dreadmaster restarts it.
+
+    The fight is for a dreadmaster that comes (its range: it is awake, NO_SLEEP, and moves to the
+    player).  One that does not come within the owner's measure of 「来ない」 -- 50 actions,
+    ``wait_limits.quiet_actions`` (2026-11-06 「50回来なければ終える」, 2026-11-19 「来ないなら待ち
+    続けない」) -- is left to the dreadmaster phase's own bounded wait (``long_wait_actions``, its
+    presence check), and the running phase's order goes on (``_dread_wait_spent``).
+
+    n1-c life-235 (2026-12-10 23:04-23:29, build bot-17c6b11a8): teleported into the east room in
+    the corpse masses' phase, the fight held on its stand [1,19]; the dreadmaster came, and the
+    character's chaotic blade teleported it away (「ドリードマスターは消えた！」,
+    player-attack/attack-chaos-effect.cpp attack_teleport_away, distance 50).  It never came back:
+    12,151 holds with nothing in view to the stall stop."""
+    battle = ctx.battle
+    if any(monster.race_id == geo.DREADMASTER for monster in ctx.hostiles()):
+        battle.dread_quiet = 0
+    elif battle.dread_teleported and ctx.here in _dread_vision(ctx):
+        battle.dread_quiet += 1
+
+
+def _dread_wait_spent(ctx: _Ctx) -> bool:
+    """The teleported fight waited its 50 boards without the dreadmaster (``_note_dread_wait``)."""
+    return ctx.battle.dread_quiet >= ctx.values.quiet_actions
 
 
 def _teleported_dreadmaster_key(ctx: _Ctx) -> str | None:
@@ -458,11 +485,14 @@ def _teleported_dreadmaster_key(ctx: _Ctx) -> str | None:
     n1-c life-217 (2026-11-19 05:24): the nexus quylthulg teleported the Lv38 Magic-Eater into the
     east room, inside the dreadmaster's range; the way back west, [1,18], was a corpse mass every
     line to which lay in that range too (phase4 shoots masses only from outside it), and the tome's
-    phase had no step: 32 ``quest:blocked:execute`` waits to the loop guard."""
+    phase had no step: 32 ``quest:blocked:execute`` waits to the loop guard.
+
+    The fight also ends when the dreadmaster has not come for 50 boards (``_note_dread_wait``):
+    its own phase waits for it later, bounded."""
     battle = ctx.battle
     if not battle.dread_teleported:
         return None
-    if ctx.here not in _dread_vision(ctx):
+    if ctx.here not in _dread_vision(ctx) or _dread_wait_spent(ctx):
         battle.dread_teleported, battle.dread_style = False, None
         return None
     style, battle.style = battle.style, battle.dread_style
