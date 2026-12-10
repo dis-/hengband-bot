@@ -4838,13 +4838,21 @@ class ShopMixin(InStoreMixin):
             return LEAVE_STORE_KEY
 
         item_signature = self._item_signature(item)
-        attempts = 1
+        # The refused sales of this ware so far: a posted sale whose ware survived (the
+        # await-sale observation in ``_batch_sell_key`` advances the count).  Composing, its
+        # inscription step and a re-entry of the store are not attempts.  Counted per call
+        # until 2026-12-11, an inscription, a composed sale another owner's leave replaced and
+        # the re-entry's inscription spent the three attempts before any sale was posted: the
+        # Magic shop was recorded as refusing and the overweight relief destroyed 14 surplus
+        # Rods of Detection (n1-a life-546 2026-12-11 05:37:53, replayed in
+        # tests/test_n1a_546_rod_hoard_1211_recorded.py).
+        attempts = 0
         if self._store_sell_attempt is not None:
             previous_signature, previous_count, previous_attempts = (
                 self._store_sell_attempt
             )
             if previous_signature == item_signature and item.count >= previous_count:
-                attempts = previous_attempts + 1
+                attempts = previous_attempts
         self._store_sell_attempt = (item_signature, item.count, attempts)
 
         pack_state = tuple(
@@ -4884,8 +4892,8 @@ class ShopMixin(InStoreMixin):
             self.last_reason = rejected_reason
             self._offer_store_sale_leave(snapshot)
             return LEAVE_STORE_KEY
-        # Three cross-snapshot attempts are enough to prove that the prompt
-        # chain is not completing; continuing risks leaking tail keys.
+        # Three refused sales are enough to prove that the prompt chain is not
+        # completing; continuing risks leaking tail keys.
         if attempts >= SELL_ATTEMPT_LIMIT:
             self._unsellable_items.add(item_signature)
             self._set_town_store_attempted(store.store_type, snapshot.turn, "sell-attempt-limit")

@@ -16,14 +16,25 @@ relief sells (policy_home ``_overweight_surplus_sale_key``) and the Magic shop's
 takes at each visit (policy_shop ``_find_device_sale``), so a dive's pickups never pile up again.  The
 relief's walk to the Magic shop was refused while the town end named the weight's own stop
 (``survival:inventory_weight_ready``) and the rods were destroyed instead: overweight_departure
-``release_home_route_terminal`` now ends that stop too.
+``release_home_route_terminal`` now ends that stop too.  Two more losses showed once the rods
+were surplus (owner 2026-11-22: what has a sale value is sold, destroyed only when unsellable): the
+sale's attempt count (policy_shop ``_store_sell_key``) was advanced on every composition, so the
+inscription, a composed sale another owner's leave replaced and the re-entry's inscription spent
+``SELL_ATTEMPT_LIMIT`` before the Rods of Detection were offered and the 14 were destroyed (an
+attempt is now a refused sale only); and the walk to a buyer tried the first buyer alone, so the
+*Destruction* scroll was destroyed when the Alchemist was unavailable (policy_home
+``_overweight_surplus_sale_key`` now tries each buyer in order).
 
-The simulation (tests/support/town_visit_sim) runs town 3 to the first inn trip the visit decides
-(DECLARED CONSTRUCTED: the next town is not simulated).  The recorded journal's rows after row 0
-cannot be replayed: the fixed visit leaves the recorded path at its first sale.
+The simulation (tests/support/town_visit_sim) runs town 3, the inn trip to town 0 the visit decides
+and town 0 to the next inn trip (``InnVisit``, DECLARED CONSTRUCTED: an inn trip lands on the town's
+first recorded board with that town's recorded store pages and costs 500 gold; a key of nothing
+leaves the board unchanged).  The recorded journal's rows after row 0 cannot be replayed: the fixed
+visit leaves the recorded path at its first sale.
 
 Revert proof: with ``CARRY_RODS`` read as the whole stack the simulated visit sheds no rod and stays at
-slowdown 3; with the weight stop not released the Rods of Teleport Other are destroyed, not sold.
+slowdown 3; with the weight stop not released the Rods of Teleport Other are destroyed, not sold.  The
+per-composition attempt count and the first-buyer walk were reverted by hand on this fixture: the 14
+Rods of Detection and the scroll were destroyed.
 """
 import tests  # noqa: F401 -- isolate runtime files for a bare-module run
 
@@ -50,8 +61,46 @@ FIXTURE = Path(__file__).with_name("fixtures") / "n1a-546-rod-hoard-1211"
 TELEPORT_OTHER, DETECTION, RATION = "テレポート・アウェイのロッド", "全感知のロッド", "食料"
 STORE_MAGIC = 5
 # An inn trip (bm_tour / the town travel: ``m`` and the town's letter, a count before it).
-INN = re.compile(r"\x1b?\d?m[a-d]$")
-LIMIT = 200
+INN = re.compile(r"\x1b?\d?m([a-d])$")
+# The inn trips simulated before the run ends: town 3 to town 0, and town 0's next.
+INN_TRIPS = 2
+INN_FARE = 500
+LIMIT = 300
+
+
+class InnVisit(TownVisit):
+    """A ``TownVisit`` that follows the visit's inn trips across towns (DECLARED CONSTRUCTED)."""
+
+    def __init__(self, *args, towns, town_pages, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.towns, self.town_pages = towns, town_pages
+
+    def reply(self, key):
+        if key == "":
+            following = copy.deepcopy(self.raw)
+            self._quiet(following)
+            return following
+        match = INN.search(key)
+        if match is None or self.raw.get("store") is not None:
+            return super().reply(key)
+        town = "abcd".index(match.group(1))
+        first = self.towns[str(town)]
+        following = copy.deepcopy(self.raw)
+        for field in ("grid_map", "floor"):
+            following[field] = copy.deepcopy(first[field])
+        following["player"]["y"], following["player"]["x"] = first["player"]["y"], first["player"]["x"]
+        following["player"]["gold"] -= INN_FARE
+        following["store"] = None
+        following["turn"] += 10
+        self._quiet(following)
+        self.pages = {int(store): copy.deepcopy(page)
+                      for store, page in self.town_pages.get(str(town), {}).items()}
+        self.cells = {(c["y"], c["x"]): c["s"] for c in following["grid_map"]["cells"] if "s" in c}
+        self.entrance = {}
+        for cell, store in sorted(self.cells.items()):
+            self.entrance.setdefault(store, cell)
+        self.events.append(("inn", town))
+        return following
 
 
 def _count(board, name) -> int:
@@ -59,7 +108,7 @@ def _count(board, name) -> int:
 
 
 def _visit():
-    """Run the recorded arrival to the first inn trip, a departure or a stop."""
+    """Run the recorded arrival to its ``INN_TRIPS``-th inn trip, a departure or a stop."""
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
         driver = cli_driver(root)
@@ -73,11 +122,13 @@ def _visit():
         knowledge = boards["knowledge"]
         shelf = [{k: v for k, v in item.items() if k != "slot"}
                  for item in knowledge["knowledge"]["items"]]
-        town = TownVisit(policy, json.loads(journal[0]["line"]), pages=copy.deepcopy(boards["pages"]["3"]),
-                         shelf=shelf, home_answer=knowledge, driver=driver, scratch=root,
-                         sale_price=lambda item: prices.get((item["tval"], item["sval"]), 100))
+        town = InnVisit(policy, json.loads(journal[0]["line"]), pages=copy.deepcopy(boards["pages"]["3"]),
+                        shelf=shelf, home_answer=knowledge, driver=driver, scratch=root,
+                        sale_price=lambda item: prices.get((item["tval"], item["sval"]), 100),
+                        towns=boards["towns"], town_pages=boards["pages"])
         town.capacity = len(town.shelf)
         first = board = device_sale = None
+        trips = 0
         with contextlib.redirect_stdout(io.StringIO()):
             for _ in range(LIMIT):
                 board, key = town.decide()
@@ -87,7 +138,8 @@ def _visit():
                     ware = policy._find_device_sale(replace(board, store=StoreState(STORE_MAGIC)))
                     device_sale = ware.name if ware is not None else None
                 reason = policy.last_reason
-                if (INN.search(key or "") or reason.startswith(
+                trips += bool(INN.search(key or ""))
+                if (trips >= INN_TRIPS or reason.startswith(
                         ("town:blocked:", "town:recall-to-", "town:repetition-depart:", "town:depart"))):
                     break
                 try:
@@ -117,9 +169,14 @@ class RodHoardVisit(unittest.TestCase):
     def test_surplus_rods_are_sold_and_the_kept_rods_stay(self):
         sold = [event for event in self.fixed["events"] if event[0] == "sell"]
         self.assertIn(("sell", STORE_MAGIC, TELEPORT_OTHER, 43), sold)
+        self.assertIn(("sell", STORE_MAGIC, DETECTION, 14), sold)
         last = self.fixed["last"]
         self.assertEqual(_count(last, TELEPORT_OTHER), teleport_away_carry.CARRY_RODS)
         self.assertEqual(_count(last, DETECTION), deep_detection_rod.CARRY_RODS)
+
+    def test_nothing_is_destroyed(self):
+        # Every ware the relief shed had a buyer in town 3 (owner 2026-11-22).
+        self.assertEqual([event for event in self.fixed["events"] if event[0] == "destroy"], [])
 
     def test_magic_shop_takes_the_surplus_rods_at_any_visit(self):
         # Not only under the weight relief: the ordinary device sale sells what a dive picked up.
