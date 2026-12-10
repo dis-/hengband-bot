@@ -7092,6 +7092,14 @@ class TownMixin:
                 # means-spent Recall on their first board, and the next departure
                 # stopped under town:blocked:destruction-means-spent-loop.
                 if snapshot.in_town:
+                    # The town end's forced departure reads here, never at the ordinary read
+                    # point: the same one answer to the Black Market tour (bm_tour, owner
+                    # 2026-11-17 「帰還で町に戻るたび」).  n1-a life-546 (2026-12-06..10) had
+                    # every return end here and never toured with 13.9M gold and no staff.
+                    if self._visit_departure_committed:
+                        tour = bm_tour.town_key(self, snapshot)
+                        if tour is not None:
+                            return tour
                     from hengbot import me_inn_refill
                     night = me_inn_refill.destruction_key(self, snapshot)
                     if night is not None:
