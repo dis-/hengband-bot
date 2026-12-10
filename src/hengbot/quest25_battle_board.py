@@ -213,6 +213,11 @@ class Battle:
     tome_shown: bool = False       # a detection showed the tome on its grid this phase
     rest_cut: bool = False         # a sensed moving hostile cut that rest short
     fire_rest: tuple | None = None     # (decision, HP) of the last rest out of the casters' fire
+    # Supervisor 2026-12-10 (n1-e life-008, S3, quest25_battle_walk ``_out_of_fire_key``): a walk out
+    # of the fire is under way or its rest is (until the plan's rest line), and (phase, count) of the
+    # withdrawals that phase started (``FIRE_WITHDRAW_LIMIT``).
+    fire_withdraw: bool = False
+    fire_withdrawals: tuple = ()
     blind_sights: frozenset = frozenset()  # (target, cell): sight cells reached, the target not seen
     glowing: frozenset = frozenset()   # floor cells seen drawn lit (CAVE_GLOW in view)
     tome_hp: int | None = None     # the tome's HP read from its last seen health (an upper bound)

@@ -176,7 +176,7 @@ def _tome(ctx: _Ctx) -> str | None:
             if found is None:
                 continue
             if ctx.here != stand:
-                return _walk(ctx, {stand})
+                return _walk(ctx, {stand}, for_tome=True)
             return _haste(ctx) or _fire_at(ctx, found[1], geo.TOME, area_only=True, covers=tome)
     # Owner 2026-11-09 Q1 「見えない時は矢を撃たない。マスを狙う範囲の攻撃（取り込んだボール・ブレス
     # など）で削り、無ければ相手が見えるマスへ移って撃つ。」 and 「1に加え、倒しきれなければ下がる。
@@ -199,7 +199,7 @@ def _tome(ctx: _Ctx) -> str | None:
         if _hopeless(ctx, hp, near):
             return _withdraw(ctx)
         if ctx.here not in stands:
-            return _walk(ctx, {stands[0]})
+            return _walk(ctx, {stands[0]}, for_tome=True)
         return _haste(ctx) or _fire_at(ctx, tome, geo.TOME, missiles=seen)
     if far <= 0:
         return _tome_unarmed(ctx, tome)

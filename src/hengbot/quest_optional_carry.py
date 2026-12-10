@@ -107,12 +107,20 @@ def _carried(snapshot, sval: int) -> int:
 
 
 def _stored(policy, sval: int):
-    """An addressable stack of the kind in the current Home catalogue."""
+    """A stack of the kind in the current Home catalogue, addressable or not.
+
+    n1-e life-008 (2026-12-10 11:00, decisions 203410-203442): the visit's take of 経験値復活の薬
+    (shelf index 4) shortened the addressable prefix to 4 (``_confirm_home_withdrawal_address``);
+    啓蒙の薬 x7 at index 10 was still in the catalogue's content, but this read only the prefix,
+    so nothing was filed, no scan was owed (the catalogue stayed current) and Q25 was requested
+    without it.  The catalogue's content outlives its addresses (``_invalidate_home_observation``);
+    a filed take catalogued beyond the prefix gets a fresh scan from the errand's own flow
+    (``_atomic_home_withdraw_dispatch_key``: catalogued beyond a confirmed take's shortened prefix).
+    """
     if not policy._home_knowledge_current:
         return None
-    return next((item for index, item in enumerate(policy._home_knowledge_items)
-                 if index < policy._home_knowledge_valid_before
-                 and item.tval == TVAL_POTION and item.aware and item.sval == sval
+    return next((item for item in policy._home_knowledge_items
+                 if item.tval == TVAL_POTION and item.aware and item.sval == sval
                  and policy._item_signature(item) not in policy._deferred_home_items), None)
 
 

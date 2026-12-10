@@ -462,8 +462,9 @@ QUIET_RECOVERY = {
     "quest_plan_base._rest": "the room sweep's rest below its rest_below_ratio, however low",
     "_rest": "quest_find_exit's rest below its rest_below_ratio, off the shouted cells",
     "_out_of_fire_key": "QUEST_25 「一歩で安全圏に移動して休息できる」 (owner 2026-11-09): damaged in the fire "
-                        "(below the room sweep plan's rest_below_ratio), one step out; the phases rest "
-                        "out of the fire (quest25_battle_walk._rest_out_of_fire)",
+                        "(below the room sweep plan's rest_below_ratio), out of it (one step, else the "
+                        "least exposed walk, supervisor 2026-12-10 S3) and the rest there "
+                        "(quest25_battle_walk._rest_out_of_fire)",
 }
 
 # The board class each plan reads its board with (the lint asks it to count the sensed shooters,
@@ -521,14 +522,19 @@ FLOOR_PLANS = (
         # line and rest (``_druj_retreat``): Teleportation cannot be read then.
         Branch("no enemy", (
             # Owner 2026-11-04 「薬を使い切っていたら踏んで良い」 (``_leave_by_exit``).
-            ("_druj_retreat", SURVIVAL), ("_leave_by_exit", SURVIVAL), ("_summons", SUMMONS),
+            ("_druj_retreat", SURVIVAL), ("_leave_by_exit", SURVIVAL),
+            # Supervisor 2026-12-10 (n1-e life-008, S2): the room sweep's unseen light (owner
+            # 2026-11-05), the one implementation; the light may show the summons their caster.
+            # Not on phase 2, whose summons the phase's own rule answers (owner 2026-11-06).
+            ("_unseen_light", FIRST),
+            ("_summons", SUMMONS),
             # The plan's restore potions, not while a summons it teleported from is remembered
             # (owner 2026-11-09 「起きた敵も最後の位置を覚える」, n1-c life-195 2026-11-11).
             ("resist_potion.drink_key", OWN), (SURVIVAL_STAGE, OWN),
             # Owner 2026-11-09 「一歩で安全圏に移動して休息できる」: damaged in the fire, one step out.
             ("_out_of_fire_key", OWN),
-            # Owner 2026-11-16 「隘路で迎え撃ち尽きる前に帰還」: phase 2's restock leave, the plan's
-            # own count on a quiet board.
+            # Owner 2026-11-16 「隘路で迎え撃ち尽きる前に帰還」: the restock leave, the plan's own count
+            # on a quiet board (the healing floor in every phase, supervisor 2026-12-10 S4).
             ("_restock_recall", OWN),
             # Owner 2026-11-09 「段をやめ射線外で待つ」: Recall read, no phase step.
             ("_recall_wait", OWN), ("_phase_key", OWN),
@@ -541,10 +547,13 @@ FLOOR_PLANS = (
             # Owner 2026-11-09 「成功率が80%以上なら体力回復は使っても良い」, 「即死の危険がないときは
             # 薬より優先する」: the absorbed Healing before the potion but at the instant death.
             ("_absorbed_heal", SURVIVAL), ("quest_plan_base._heal", SURVIVAL),
-            # Owner 2026-11-16 「隘路で迎え撃ち尽きる前に帰還」: phase 2's restock leave, after the
-            # heal of this board.
+            # Owner 2026-11-16 「隘路で迎え撃ち尽きる前に帰還」: the restock leave, after the heal of this
+            # board (the healing floor in every phase, supervisor 2026-12-10 S4).
             ("_restock_recall", SURVIVAL),
-            (SURVIVAL_STAGE, SURVIVAL), ("_summons", SUMMONS),
+            (SURVIVAL_STAGE, SURVIVAL),
+            # Supervisor 2026-12-10 (S2): the room sweep's unseen light, before the summons as there.
+            ("_unseen_light", FIRST),
+            ("_summons", SUMMONS),
             # Owner 2026-11-07 「Q25内部でのテレポートの優先度を下げる」: the Resistance potion's
             # no-chance leave goes below the phase's own step; its drink stays.
             ("resist_potion.drink_key", OWN), ("_out_of_fire_key", OWN), ("_recall_wait", OWN),

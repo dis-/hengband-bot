@@ -479,6 +479,9 @@ def key(policy, snapshot) -> str | None:
         return (
             _druj_retreat(policy, snapshot)
             or _leave_by_exit(policy, snapshot, board)
+            # Supervisor 2026-12-10 (n1-e life-008, S2): the room sweep's own rule (owner 2026-11-05),
+            # acted on by what is not seen in a dark room, the light -- it may show the caster.
+            or _unseen_light(policy, snapshot, navigator, plan, board)
             or _summons(policy, snapshot)
             or resist_potion.drink_key(policy, snapshot)
             # The shared survival stage of a quiet board: the plan's restore (``_restore``).
@@ -506,6 +509,8 @@ def key(policy, snapshot) -> str | None:
         or _restock_recall(policy, snapshot)
         # The shared survival stage: the cure and the Healing (asked above already), the haste.
         or quest_plan_base.survival_stage(policy, snapshot, profile, board)
+        # Supervisor 2026-12-10 (S2): the room sweep's unseen light, before the summons as there.
+        or _unseen_light(policy, snapshot, navigator, plan, board)
         or _summons(policy, snapshot)
         or resist_potion.drink_key(policy, snapshot)
         or _out_of_fire_key(policy, snapshot)
@@ -513,6 +518,21 @@ def key(policy, snapshot) -> str | None:
         or _phase_key(policy, snapshot)
         or resist_potion.leave_key(policy, snapshot)
     )
+
+
+def _unseen_light(policy, snapshot, navigator, plan, board) -> str | None:
+    """The room sweep's unseen light (quest_room_sweep ``_unseen_light``, the one implementation;
+    owner 2026-11-05 「Q25で敵が見えないなら部屋が暗いということのはずなので、光の巻物か啓蒙の薬で
+    適宜照らすことを要求する」), supervisor 2026-12-10 (n1-e life-008, S2).
+
+    Not on phase 2: there the unseen casts are the pen's summons, which the phase answers by its
+    own rule (owner 2026-11-06 「第2段の増援はその段の決まりで」: the fire on the pen, or the
+    teleport with no piercing attack; ``_summons``), and the plan comes first (owner 2026-11-07
+    「作戦が先」)."""
+    ctx = _ctx(policy, snapshot)
+    if ctx is not None and ctx.battle.phase < len(PHASES) and PHASES[ctx.battle.phase].name == "ipsissimus":
+        return None
+    return quest_room_sweep._unseen_light(policy, snapshot, navigator, plan, board)
 
 
 def _restore(policy, snapshot) -> str | None:
