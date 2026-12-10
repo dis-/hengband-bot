@@ -28,6 +28,11 @@ with the drink's effect left out it still leaves (another town for the Restore S
 
 Revert proof: with ``forced_step_admits`` read as False the simulated visit stops on
 town:blocked:survival:recall_departure_ready again.
+
+Since 2026-12-11 the released opening route starts the Magic-Eater staff sequence
+(tests/test_n1b_450_opening_release_1211_recorded.py), which takes this visit to the Magic shop
+first; the simulated visits here hold the sequence at the rule the recording ran under (the Q1
+reward only, ``pre_1211_staff_sequence_applies``), so they keep testing the weight answer.
 """
 import tests  # noqa: F401 -- isolate runtime files for a bare-module run
 
@@ -41,11 +46,12 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import mock
 
-from hengbot import item_fate, overweight_departure
+from hengbot import item_fate, me_staff_sequence, overweight_departure
 from hengbot.angband_finale import slowdown
 from replay_town_arrival import cli_driver
 from support.town_arrival_fixture import load
 from support.town_visit_sim import TownVisit, UnknownKey, post
+from test_n1b_450_opening_release_1211_recorded import pre_1211_staff_sequence_applies
 
 FIXTURE = Path(__file__).with_name("fixtures") / "n1b-450-overweight-recall-1210"
 STOP = "town:blocked:survival:recall_departure_ready"
@@ -81,6 +87,10 @@ class OverweightRecall450Test(unittest.TestCase):
 
     def visit(self, limit=120, restore_strength=True):
         """Rest on the recorded arrival board, then simulate the town from the rested board."""
+        with mock.patch.object(me_staff_sequence, "applies", pre_1211_staff_sequence_applies):
+            return self._visit(limit, restore_strength)
+
+    def _visit(self, limit, restore_strength):
         policy, journal, steps = load(FIXTURE, self.root, driver=self.driver)
         # The Home history lives in the process's runtime directory, shared by the tests (and by
         # the modules of a batch): start from none and leave none.

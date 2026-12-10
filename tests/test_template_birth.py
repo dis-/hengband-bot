@@ -17,7 +17,20 @@ import template_birth as tb  # noqa: E402
 MINDFLAYER_CAPS = [98, 138, 148, 108, 98, 118]
 
 
-def player_record(name, caps, own_caps=None, hp_max=423, hit_die=13):
+# The first ten HP rolls of the two server templates (read with ``caps`` on 2026-12-11): player_hp[0] is the CL1 roll.
+HP_20261207 = [50, 63, 74, 84, 85, 86, 95, 100, 113, 114]
+HP_20261210 = [31, 35, 38, 43, 52, 62, 73, 78, 86, 98]
+
+
+def game_source():
+    """The game's source tree above this repository (C:\hengband), or None."""
+    for parent in Path(__file__).resolve().parents:
+        if (parent / tb.STAT_ADJUSTMENT_TABLES[0]).exists():
+            return parent
+    return None
+
+
+def player_record(name, caps, own_caps=None, hp_max=423, hit_die=13, first_hp=None):
     s16 = lambda v: struct.pack('<h', v)  # noqa: E731
     out = bytearray()
     for text in (name, '(セーブ)', ''):
@@ -26,7 +39,8 @@ def player_record(name, caps, own_caps=None, hp_max=423, hit_die=13):
     out += s16(101) + s16(64) + s16(117) + s16(37) + struct.pack('<i', 236)
     out += b''.join(s16(v) for v in [17, 17, 9, 16, 17, 10])  # stat_max
     out += b''.join(s16(v) for v in caps)                     # stat_max_max
-    out += b''.join(s16(hp_max * (i + 1) // 50) for i in range(50))
+    hp = list(first_hp or []) + [hp_max * (i + 1) // 50 for i in range(len(first_hp or []), 50)]
+    out += b''.join(s16(v) for v in hp)
     out += s16(0) + b''.join(s16(0) for _ in range(8))
     out += b'line\0' * 4 + b'\0' + b'\x01'                    # history, unused 0, quick_ok
     out += b'line\0' * 4
@@ -77,6 +91,74 @@ class ReadSaveTest(unittest.TestCase):
     def test_valid_caps_rule(self):
         self.assertTrue(tb.valid_caps(MINDFLAYER_CAPS))
         self.assertFalse(tb.valid_caps([88, 88, 88, 88, 88, 88]))
+
+
+class HitPointsTest(unittest.TestCase):
+    """CL1 / CL7 max HP of a template (2026-12-11): n1-b lives on the 12-07 template had CL1 HP 50 (life-445), lives
+    450-452 on the 12-10 template CL1 31 and CL7 74 (life-450 / 452 boards), with the same CON 17."""
+
+    def setUp(self):
+        self.src = game_source()
+        if self.src is None:
+            self.skipTest('no game source above the repository')
+
+    def record(self, first_hp):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = Path(tmp.name) / 'BOT_PLAY.bot_mindflayer-20261210-fixed'
+        path.write_bytes(save_bytes(player_record('bot_mindflayer', MINDFLAYER_CAPS, first_hp=first_hp)))
+        return tb.add_hit_points(tb.read_save(path), self.src)
+
+    def test_max_hp_of_the_two_templates(self):
+        old, new = self.record(HP_20261207), self.record(HP_20261210)
+        # Mindflayer CON -2, Magic-Eater -2, Patient +2: CON 17 -> 15 (adj_con_mhp +1: +0 at CL1, +1 at CL7)
+        self.assertEqual(new['stat_use'][tb.CON], 15)
+        self.assertEqual((old['max_hp'][0], old['max_hp'][6]), (50, 96))
+        self.assertEqual((new['max_hp'][0], new['max_hp'][6]), (31, 74))
+        line = tb.caps_line(new)
+        self.assertIn('max HP CL1 31 CL7 74', line)
+        self.assertIn('HP rolls CL1 31 CL7 73', line)
+
+    def test_hp_minimums(self):
+        old, new = self.record(HP_20261207), self.record(HP_20261210)
+        self.assertTrue(tb.hp_accepts(old, 50, 96))
+        self.assertFalse(tb.hp_accepts(old, 50, 98))
+        self.assertFalse(tb.hp_accepts(new, 50, None))
+        self.assertTrue(tb.hp_accepts(new, None, None))
+
+    def test_stat_adjustments_from_the_game_tables(self):
+        adj = tb.stat_adjustments(self.src, 21, 16, 10)    # Mindflayer, Magic-Eater, Patient
+        self.assertEqual(adj['class_name'], 'Magic-Eater')
+        self.assertEqual(adj['adjustments'], [-3 - 1 - 1, 4 + 2 - 1, 4 + 1 + 1, 0 + 2 - 2, -2 - 2 + 2, -3 + 1 + 0])
+
+
+class HitPointsWithoutSourceTest(unittest.TestCase):
+    def test_no_source_means_no_max_hp_and_a_failed_minimum(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = Path(tmp.name) / 'BOT_PLAY.bot_mindflayer-20261210-fixed'
+        path.write_bytes(save_bytes(player_record('bot_mindflayer', MINDFLAYER_CAPS, first_hp=HP_20261210)))
+        record = tb.add_hit_points(tb.read_save(path), Path(tmp.name))
+        self.assertIsNone(record['max_hp'])
+        self.assertFalse(tb.hp_accepts(record, 50, None))
+        self.assertIn('no game source', tb.caps_line(record))
+
+
+class RollScreenTest(unittest.TestCase):
+    """The roll result screen (display_player): ＨＰ chp/mhp at row 10 and 所持金 at row 17 of the middle column."""
+
+    def test_gold_and_max_hp_are_read(self):
+        lines = ['                             ＨＰ                  31/  31', '                             所持金             239']
+        self.assertEqual(tb.roll_screen(lines), {'gold': 239, 'max_hp': 31})
+        self.assertEqual(tb.roll_screen([{'text': ' Hit points             50/  50'}, ' Gold   236']),
+                         {'gold': 236, 'max_hp': 50})
+
+    def test_reroll_when_gold_or_hp_is_short(self):
+        self.assertTrue(tb.roll_short({'gold': 239, 'max_hp': 31}, 236, 50))
+        self.assertTrue(tb.roll_short({'gold': 200, 'max_hp': 52}, 236, 50))
+        self.assertFalse(tb.roll_short({'gold': 239, 'max_hp': 52}, 236, 50))
+        self.assertFalse(tb.roll_short({'gold': 239, 'max_hp': 31}, 236, None))
+        self.assertFalse(tb.roll_short({'gold': None, 'max_hp': None}, 236, 50))
 
 
 if __name__ == '__main__':

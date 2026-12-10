@@ -217,12 +217,23 @@ def state(policy) -> MeStaffSequence:
 
 
 def applies(policy, snapshot) -> bool:
-    """Class 16 after Q1 was rewarded, on protocol-3 boards."""
+    """Class 16 after Q1 was rewarded, or once the Q34 -> kit -> Q1 opening route released the
+    character (policy_opening ``OPENING_Q1_RELEASED``), on protocol-3 boards.
+
+    Supervisor 2026-12-11 (owner 2026-11-26 / 12-02 delegation; owner 2026-12-11 「n1-b開始直後の
+    ルーティーン…守られていないものが多くある」): n1-b life-450 (Mindflayer Magic-Eater, CL1 HP 31)
+    was released short of Q1's HP floor at 22:17 and never did Q1, so the sequence waited for a
+    reward that did not come: no Identify / Treasure staff absorbed, no Morivant recharge, and six
+    Staffs of Identify bought by tail:identify-staff by 01:35.  A released route goes on like a
+    skipped Q1 (``fixed_quest_skipped``), and 「2本目は買わない」 holds from then as well."""
     if (snapshot.player.class_id != PLAYER_CLASS_MAGIC_EATER
             or getattr(snapshot, "protocol_version", PROTOCOL_LEGACY) < PROTOCOL_SCREEN_PARITY
             or not getattr(snapshot, "quests", None)):
         return False
     if policy.fixed_quest_skipped(1):  # strategy_profile: no Q1 reward to wait for
+        return True
+    from hengbot.policy_opening import OPENING_Q1_RELEASED  # policy_opening imports this module's users
+    if getattr(policy, OPENING_Q1_RELEASED, None) is not None:
         return True
     q1 = policy._known_fixed_quests(snapshot).get(1)
     return q1 is not None and q1.status in {QUEST_STATUS_REWARDED, QUEST_STATUS_FINISHED}

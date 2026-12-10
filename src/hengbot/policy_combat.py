@@ -1735,8 +1735,14 @@ class CombatMixin:
         return best
 
     def _opening_q1_torches_reserved(self, snapshot: Snapshot) -> bool:
-        """Every carried torch is the opening route's Q1 throwing reserve."""
-        if not self._opening_q1_active(snapshot):
+        """Every carried torch is Q1's throwing reserve: Q1 is still to be done
+        (``_opening_q1_pending``), whether or not the opening route still owns the town.
+
+        Supervisor 2026-12-11 (n1-b life-450, 22:17:44-22:20): the route released the
+        Mindflayer Magic-Eater short of Q1's HP floor and the ordinary ranged rung threw the
+        twenty Q1 torches at ordinary monsters (20 -> 0 by CL10), which its 100.0 lb weight
+        limit then never let it buy back."""
+        if not self._opening_q1_pending(snapshot):
             return False
         required = self._opening_q1_requirements(snapshot)[0][1]
         return self._count_throwing_torches(snapshot) <= required

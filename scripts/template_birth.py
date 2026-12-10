@@ -30,16 +30,29 @@ quick start copies as well (quick-start.cpp player_hp), so a high CON cap is not
 The starting gold is copied too (quick-start.cpp au) and is gated at the source's by default (--min-gold): on
 2026-12-10 a template with 157 gold instead of 236 left n1-b's first town visit at 2 gold, waiting for torches it could
 not pay for (town:blocked:stage-deadline:buy at Lv1, three lives in a minute).
+
+Hit points (2026-12-11): the quick start copies the HP roll table player_hp[50] as well (quick-start.cpp:161), so the
+template fixes every life's max HP at each level: player_hp[level - 1] + (adj_con_mhp[CON index] - 128) * level / 4
+(src/player/player-status.cpp:413 update_max_hitpoints; Sorcerer, Berserker and mimic forms change it and are not
+modelled).  player_hp[0] = hit die + 3 rolls of 1d(hit die) and each level adds one roll (src/spell/spells-status.cpp
+:235 roll_hitdice), hit die = race + class + personality (src/birth/birth-stat.cpp get_extra).  The CON at level 1 is
+the template's stat_max with the race, class and personality adjustments (modify_stat_value), read from the game's own
+tables (--game-src).  bot_mindflayer-20261207-fixed has player_hp[0] 50 (CL1 HP 50, CL7 98, as lives 444/445 showed);
+bot_mindflayer-20261210-fixed has 31 (CL1 HP 31, as lives 450-452 showed), with the same CON 17 (use 15, +0 at CL1):
+the difference is the roll alone, and it refused Q34 at CL1 (worst adjacent 42 >= HP 31) and failed Q1's HP floor.
+The roll result screen shows the CL1 max HP (birth-wizard.cpp display_auto_roller_result runs update_creature before
+display_player), so --min-hp-cl1 is gated there with the gold ("r" rolls stats, gold and HP again); --min-hp-cl7 is
+checked from the saved roll table, like the caps.
 Realm classes are refused (no realm menu handling; not needed for the Magic-Eater).
 
 Proof (2026-12-10, `caps` on the server's templates): bot_mindflayer-20261207-fixed CON 18/80 (= n1-b life-444's
 death dump, life rating 112 also equal), bot_play3-20261116-fixed CON 18/130 INT 18/120 (= n1-c life-224's dump).
 
 Usage:
-  python template_birth.py caps SAVE [SAVE ...] [--name NAME] [--json]
+  python template_birth.py caps SAVE [SAVE ...] [--name NAME] [--json] [--game-src DIR]
   python template_birth.py birth --source SAVE --out PATH --port PORT --workdir DIR
-        [--min CON=120 --min INT=100] [--min-life-rating 100] [--min-gold N] [--max-rolls 200]
-        [--game BIN] [--lib DIR] [--bot-src DIR]
+        [--min CON=120 --min INT=100] [--min-life-rating 100] [--min-gold N] [--min-hp-cl1 N] [--min-hp-cl7 N]
+        [--max-rolls 200] [--max-rerolls 3000] [--game BIN] [--lib DIR] [--bot-src DIR] [--game-src DIR]
 
 ``--min STAT=N`` means a cap of at least 18/N.  ``birth`` never touches --source, writes --out only for an accepted
 roll, and refuses to overwrite an existing --out.
@@ -59,6 +72,11 @@ import sys
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from hengbot.warrior_equipment_evaluator import modify_stat_value  # noqa: E402
+from hengbot.warrior_loadout_evaluator import constitution_hp_bonus  # noqa: E402
+
 STAT_KEYS = ("STR", "INT", "WIS", "DEX", "CON", "CHR")
 # get_max_stats (src/birth/birth-stat.cpp:167): cap = 18 + 60 + die * 10, die = 1d7, the six dice sum to 24.
 CAP_BASE = 18 + 60
@@ -71,6 +89,15 @@ PLAYER_HISTORY_LINES = 4   # src/player/player-history.h
 # window flags and window masks (8 * 4 bytes each, MAX_WINDOW_ENTITIES = 8).
 OPTIONS_START = 22 + 4 + 63 * 4
 OPTIONS_LENGTH = 16 + 4 + 1 + 1 + 2 + 1 + 1 + 2 + 4 * 8 * 4
+CON = STAT_KEYS.index("CON")
+# The stat adjustment tables of the game, in the order of the race / class / personality numbers: each entry is a
+# localized name pair followed by its six stat adjustments (r_adj, c_adj, a_adj).
+STAT_ADJUSTMENT_TABLES = ("src/player/race-info-table.cpp", "src/player-info/class-info.cpp",
+                          "src/player/player-personality.cpp")
+_ADJUSTMENT_ROW = re.compile(r'\{\s*"[^"]+",\s*"([^"]+)"\s*\}[^{]*?\{\s*' + r",\s*".join([r"(-?\d+)"] * 6) + r"\s*\}",
+                             re.S)
+# update_max_hitpoints changes the formula for these classes (English names of src/player-info/class-info.cpp).
+HP_FORMULA_CLASSES_NOT_MODELLED = ("Sorcerer", "Berserker")
 
 
 def decode(data: bytes) -> bytes:
@@ -135,6 +162,7 @@ def _parse_player(data: bytes, pos: int) -> dict:
     quick["stat_max"] = [r.s16() for _ in STAT_KEYS]
     quick["caps"] = [r.s16() for _ in STAT_KEYS]
     hp = [r.s16() for _ in range(PY_MAX_LEVEL)]
+    quick["player_hp"] = hp
     quick["player_hp_max_level"] = hp[-1]
     r.skip(2 + 8 * 2)   # chaos_patron, virtues
     for _ in range(PLAYER_HISTORY_LINES):
@@ -191,6 +219,47 @@ def read_save(path: str | os.PathLike, name: str | None = None) -> dict:
     return record
 
 
+def default_game_src() -> Path:
+    """The hengband checkout this script sits in (bot-client is inside it), else ~/hengband.  The server has no
+    game source: copy the three STAT_ADJUSTMENT_TABLES there and pass --game-src."""
+    for parent in Path(__file__).resolve().parents:
+        if (parent / STAT_ADJUSTMENT_TABLES[0]).exists():
+            return parent
+    return Path.home() / "hengband"
+
+
+def stat_adjustments(game_src: str | os.PathLike, race: int, pclass: int, personality: int) -> dict:
+    """The race + class + personality stat adjustments from the game's own tables, and the class's English name."""
+    rows = []
+    for table in STAT_ADJUSTMENT_TABLES:
+        text = (Path(game_src) / table).read_text(encoding="utf-8")
+        rows.append([(m.group(1), [int(v) for v in m.groups()[1:]]) for m in _ADJUSTMENT_ROW.finditer(text)])
+    picked = [rows[0][race], rows[1][pclass], rows[2][personality]]
+    return {"adjustments": [sum(row[1][i] for row in picked) for i in range(len(STAT_KEYS))],
+            "class_name": picked[1][0]}
+
+
+def add_hit_points(record: dict, game_src: str | os.PathLike | None) -> dict:
+    """Add the level 1 stats (stat_use) and the max HP at each level a quick-started life gets from this template
+    (``max_hp`` index = level - 1), or None for both when the game source is not there."""
+    q = record["quick_start"]
+    record["stat_use"] = record["max_hp"] = None
+    if game_src is None or not (Path(game_src) / STAT_ADJUSTMENT_TABLES[0]).exists():
+        return record
+    adj = stat_adjustments(game_src, q["race"], q["class"], q["personality"])
+    if adj["class_name"] in HP_FORMULA_CLASSES_NOT_MODELLED:
+        return record
+    use = [modify_stat_value(v, a) for v, a in zip(q["stat_max"], adj["adjustments"])]
+    record["stat_use"] = use
+    record["max_hp"] = [max(hp + constitution_hp_bonus(use[CON], level), level + 1)
+                        for level, hp in enumerate(q["player_hp"], start=1)]
+    return record
+
+
+def stat_text(value: int) -> str:
+    return str(value) if value <= 18 else f"18/{value - 18}"
+
+
 def caps_line(record: dict) -> str:
     quick = record["quick_start"]["caps"]
     own = record["player"]["caps"]
@@ -200,7 +269,26 @@ def caps_line(record: dict) -> str:
     q = record["quick_start"]
     return (f"{Path(record['file']).name}: {record['name']} race {q['race']} class {q['class']} personality "
             f"{q['personality']} sex {q['sex']} realms {q['realm1']}/{q['realm2']}  quick-start caps: {parts}  "
-            f"life rating {record['life_rating']}/100  gold {q['gold']}{same}")
+            f"life rating {record['life_rating']}/100  gold {q['gold']}{same}{_hp_text(record)}")
+
+
+def _hp_text(record: dict) -> str:
+    q = record["quick_start"]
+    rolls = f"  HP rolls CL1 {q['player_hp'][0]} CL7 {q['player_hp'][6]}"
+    if record.get("max_hp") is None:
+        return rolls + "  (max HP and stats: no game source)"
+    stats = " ".join(f"{k} {stat_text(v)}" for k, v in zip(STAT_KEYS, record["stat_use"]))
+    return f"{rolls}  max HP CL1 {record['max_hp'][0]} CL7 {record['max_hp'][6]}  CL1 stats: {stats}"
+
+
+def hp_accepts(record: dict, min_hp_cl1: int | None, min_hp_cl7: int | None) -> bool:
+    """The HP minimums of ``birth`` (None = not asked).  A minimum asked of a record without max HP fails."""
+    wanted = [(level, n) for level, n in ((1, min_hp_cl1), (7, min_hp_cl7)) if n is not None]
+    if not wanted:
+        return True
+    if record.get("max_hp") is None:
+        return False
+    return all(record["max_hp"][level - 1] >= n for level, n in wanted)
 
 
 # --- birth -------------------------------------------------------------------------------------------------------
@@ -273,18 +361,25 @@ def _step(info: dict) -> str | None:
     return info.get("step")
 
 
-def _screen_gold(game: Game) -> int | None:
-    """所持金 on the roll result screen (display_player), or None when it is not shown."""
-    screen = game.request("screen", attrs=False)
-    for line in screen.get("lines") or []:
+def roll_screen(lines: list) -> dict:
+    """所持金 and the max HP (ＨＰ chp/mhp) on the roll result screen (display_player); a value not shown is None."""
+    found = {"gold": None, "max_hp": None}
+    for line in lines or []:
         text = line if isinstance(line, str) else line.get("text", "")
-        match = re.search(r"(?:所持金|Gold)\s+(\d+)", text)
-        if match:
-            return int(match.group(1))
-    return None
+        if found["gold"] is None and (match := re.search(r"(?:所持金|Gold)\s+(\d+)", text)):
+            found["gold"] = int(match.group(1))
+        if found["max_hp"] is None and (match := re.search(r"(?:ＨＰ|Hit points)\s+-?\d+\s*/\s*(\d+)", text)):
+            found["max_hp"] = int(match.group(1))
+    return found
 
 
-def one_birth(args, source: dict, workdir: Path, seed: int, min_gold: int = 0) -> Path:
+def roll_short(found: dict, min_gold: int, min_hp_cl1: int | None) -> bool:
+    """Roll again: the gold or the CL1 max HP shown is below its minimum (a value not shown is not held against)."""
+    return ((found["gold"] is not None and found["gold"] < min_gold)
+            or (min_hp_cl1 is not None and found["max_hp"] is not None and found["max_hp"] < min_hp_cl1))
+
+
+def one_birth(args, source: dict, workdir: Path, seed: int, min_gold: int = 0, min_hp_cl1: int | None = None) -> Path:
     """One real birth from a copy of the source save; returns the new save file.
 
     The seed matters: without --fixed-seed the game keeps the RNG state loaded from the save (src/core/game-play.cpp
@@ -324,13 +419,19 @@ def one_birth(args, source: dict, workdir: Path, seed: int, min_gold: int = 0) -
             elif kind == "birth" and step in ("stat_limits", "chara_limits"):
                 game.keys("\x1b")
             elif kind == "birth" and step == "roll_result":
-                # The starting gold is rolled with the stats (get_money, src/birth/birth-body-spec.cpp:46) and copied
-                # by the quick start; "r" rolls both again (the caps are rolled later, at the name).
-                gold = _screen_gold(game)
-                if gold is not None and gold < min_gold and rerolls < 500:
+                # The starting gold and the HP table are rolled with the stats (get_money, src/birth/birth-body-spec.cpp
+                # :46; get_extra -> roll_hitdice) and copied by the quick start; "r" rolls all again (the caps are
+                # rolled later, at the name).
+                lines = game.request("screen", attrs=False).get("lines")
+                found = roll_screen(lines)
+                if roll_short(found, min_gold, min_hp_cl1) and rerolls < args.max_rerolls:
                     rerolls += 1
                     game.keys("r")
-                    time.sleep(1.0)   # let the new roll be drawn before the screen is read again
+                    # Let the new roll be drawn before the screen is read again (a new roll may show the same
+                    # numbers, so the wait ends after a second at the latest).
+                    deadline = time.time() + 1.0
+                    while time.time() < deadline and game.request("screen", attrs=False).get("lines") == lines:
+                        time.sleep(0.05)
                     info = {}         # the next roll may look the same to the input context
                 else:
                     game.keys("\r")
@@ -378,7 +479,11 @@ def birth(args) -> int:
     if out.exists():
         print(f"refusing to overwrite {out}", file=sys.stderr)
         return 2
-    source = read_save(args.source, args.name)
+    source = add_hit_points(read_save(args.source, args.name), args.game_src)
+    if (args.min_hp_cl1 is not None or args.min_hp_cl7 is not None) and source["max_hp"] is None:
+        print(f"--min-hp-cl1/--min-hp-cl7 need the game's stat tables under --game-src ({args.game_src})",
+              file=sys.stderr)
+        return 2
     q = source["quick_start"]
     if q["realm1"] or q["realm2"]:
         print("the source has realms; realm menus are not handled", file=sys.stderr)
@@ -390,12 +495,12 @@ def birth(args) -> int:
     seen = set()
     for roll in range(1, args.max_rolls + 1):
         seed = secrets.randbits(31) or 1
-        new_save = one_birth(args, source, workdir / "roll", seed, min_gold)
-        record = read_save(new_save, source["name"])
+        new_save = one_birth(args, source, workdir / "roll", seed, min_gold, args.min_hp_cl1)
+        record = add_hit_points(read_save(new_save, source["name"]), args.game_src)
         caps = record["quick_start"]["caps"]
         ok = all(caps[i] - 18 >= n for i, n in minimums.items()) and (
             args.min_life_rating is None or (record["life_rating"] or 0) >= args.min_life_rating) and (
-            record["quick_start"]["gold"] >= min_gold)
+            record["quick_start"]["gold"] >= min_gold) and hp_accepts(record, args.min_hp_cl1, args.min_hp_cl7)
         same_choice = all(record["quick_start"][k] == q[k] for k in ("sex", "race", "class", "personality",
                                                                       "realm1", "realm2"))
         print(f"roll {roll} seed {seed}: {caps_line(record)}  {'ACCEPT' if ok and same_choice else 'reject'}",
@@ -417,7 +522,9 @@ def birth(args) -> int:
             print(json.dumps({"accepted_roll": roll, "seed": seed, "out": str(out),
                               "md5": read_save(out, source["name"])["md5"],
                               "caps": {k: cap_text(v) for k, v in zip(STAT_KEYS, caps)},
-                              "life_rating": record["life_rating"]}, ensure_ascii=False), flush=True)
+                              "life_rating": record["life_rating"], "gold": record["quick_start"]["gold"],
+                              "max_hp_cl1": record["max_hp"] and record["max_hp"][0],
+                              "max_hp_cl7": record["max_hp"] and record["max_hp"][6]}, ensure_ascii=False), flush=True)
             return 0
     print(f"no roll met the minimums in {args.max_rolls} rolls", file=sys.stderr)
     return 1
@@ -430,6 +537,8 @@ def main(argv=None) -> int:
     caps.add_argument("saves", nargs="+")
     caps.add_argument("--name")
     caps.add_argument("--json", action="store_true")
+    caps.add_argument("--game-src", default=str(default_game_src()),
+                      help="the game's source tree (stat adjustment tables for the max HP and the CL1 stats)")
     b = sub.add_parser("birth")
     b.add_argument("--source", required=True)
     b.add_argument("--name", help="character name (default: from the source file name)")
@@ -441,7 +550,14 @@ def main(argv=None) -> int:
                    help="also require this life rating (the quick start copies the whole HP roll table too)")
     b.add_argument("--min-gold", type=int, default=None,
                    help="starting gold at least this (default: the source's); the quick start copies it")
+    b.add_argument("--min-hp-cl1", type=int, default=None,
+                   help="max HP at CL1 at least this (gated on the roll result screen with the gold)")
+    b.add_argument("--min-hp-cl7", type=int, default=None,
+                   help="max HP at CL7 at least this (from the saved HP roll table)")
     b.add_argument("--max-rolls", type=int, default=200)
+    b.add_argument("--max-rerolls", type=int, default=3000,
+                   help="'r' rerolls on the roll result screen per birth for the gold / CL1 HP minimums")
+    b.add_argument("--game-src", default=str(default_game_src()))
     home = Path.home()
     b.add_argument("--game", default=str(home / "build-jp" / "src" / "hengband"))
     b.add_argument("--lib", default=str(home / "hengband" / "lib"))
@@ -451,7 +567,7 @@ def main(argv=None) -> int:
         status = 0
         for path in args.saves:
             try:
-                record = read_save(path, args.name)
+                record = add_hit_points(read_save(path, args.name), args.game_src)
             except (OSError, ValueError) as error:
                 print(f"{path}: ERROR {error}")
                 status = 1
