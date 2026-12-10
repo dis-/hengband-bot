@@ -54,9 +54,30 @@ the map, then the cell nearest it covering most of what is left (Quest 33 at 45:
 neighbour for the two far corners [1,78] and [29,78]).  The first detection is cast where the player
 stands, as before; when its result board still misses a race, the plan walks to a cell of the next
 cast that adds what the fresh detections leave (``walk_key``, the plan's own named walk,
-maint-all-1123 (b)-3) and casts there (``due``).  A board after the fresh detections covered the
-whole floor, with fewer members known than ``living``: the rest are dead, credited on the floor's
-kill count as the kill lines are (``observe``), so the restart record keeps them (quest_sweep_record).
+maint-all-1123 (b)-3) and casts there (``due``).
+
+The dead are read from every detection of the floor, not only the fresh ones (n1-e life-009, Quest 33,
+2026-12-11 03:22, loop-detected on [15,39]; tests/test_n1e_009_q33_walk_loop_1211_recorded.py).  A
+member no detection showed stood, at each cast, outside that cast's area, and since then it made at
+most ``_moves`` moves (its energy a game turn, a move at 100); so it stands now on a cell within those
+moves of every cast's outside (``_unseen_room``: king's moves, walls not weighed, never fewer cells than
+the game's).  Only the detections after the race was last shown are read (``remain_shown``, and the
+kept cells' turns): a member a detection showed stood inside it.  With no such cell, the members
+fewer known than ``living`` are dead, credited on the floor's kill count as the kill lines are (``observe``), so the restart record keeps them
+(quest_sweep_record).  The fresh window alone could not write them off on that floor: two Its died
+unnamed (「何かは死んだ。」), the floor's casts at 45 are [15,39] and [15,40] (the latter for (1,78) and
+(29,78)), and the one absorbed Rod of Detection recharges in 460 game turns resting, 940 not, against an
+It's 100-game-turn window: the second powered cast never came while the first was fresh.  The powered
+casts from [1,55] (8564294) and [15,39] (8564495) leave cells 55 king's moves apart; an It makes 21 in
+those 201 game turns.
+
+The walk to the next cast's cell is for a cast of the planned reach (``walk_key``: ``_reach_now``, the
+widest radius a ready detection is cast at, at least ``_Cover.radius``).  The same stop: on [15,40]
+(the second cast's cell) the rod charged and the Detect Evil staff's 30 reaching neither corner, no cast
+was due and the board went to the sweep's walk west to its wait (14,1); off the cell, the walk stepped
+back east, and the two alternated (the livelock guard read two Teleport scrolls) until the loop detector
+stopped the bot.  With no power of the planned reach ready, the sweep owns the walk; a cast where the
+player stands is still made as before (``due``).
 
 A cast that adds nothing is not made (n1-c life-221, Quest 33, 2026-11-23 13:57-13:58, loop-detected on
 [15,39]).  The floor's casts are planned at the widest radius a detection of the floor reached: the Rod
@@ -95,10 +116,21 @@ def _tracked(plan) -> tuple:
     return tuple(split["tracked_races"]) if split else ()
 
 
-def stale_turns(policy, race: int) -> int:
+def _energy(policy, race: int) -> int:
+    """speed_to_energy of the race: the energy it gains a game turn (a move at 100)."""
     knowledge = policy._monrace_knowledge.get(race)
-    energy = speed_energy(int(getattr(knowledge, "speed", 110) or 110))
-    return STALE_MOVES * 100 // max(1, energy)
+    return max(1, speed_energy(int(getattr(knowledge, "speed", 110) or 110)))
+
+
+def stale_turns(policy, race: int) -> int:
+    return STALE_MOVES * 100 // _energy(policy, race)
+
+
+def _moves(policy, races, game_turns: int) -> int:
+    """The most moves a member of ``races`` (the fastest) makes in ``game_turns``: its energy a game
+    turn, a move at 100, and one for the energy it held before."""
+    energy = max(_energy(policy, race) for race in races)
+    return max(0, game_turns) * energy // 100 + 1
 
 
 def observe(policy, snapshot, navigator, plan) -> None:
@@ -109,9 +141,13 @@ def observe(policy, snapshot, navigator, plan) -> None:
     if not races:
         return
     kept = dict(navigator.remain_seen)
+    shown = dict(navigator.remain_shown)
     for monster in (*snapshot.visible_monsters, *snapshot.detected_monsters):
         if monster.hostile and monster.race_id in races:
             kept[monster.index] = (monster.race_id, (monster.position.y, monster.position.x), int(snapshot.turn))
+            shown[monster.race_id] = int(snapshot.turn)
+    if shown != navigator.remain_shown:
+        navigator.remain_shown = shown
     living = {race: quest_alignment_split.living(policy, snapshot, navigator, plan, race) for race in races}
     for race, alive in living.items():
         entries = sorted((entry[2], index) for index, entry in kept.items() if entry[0] == race)
@@ -147,17 +183,21 @@ def missing(policy, snapshot, navigator, plan) -> list:
 
 
 def _write_off(policy, snapshot, navigator, plan) -> None:
-    """The members of a missing race that the fresh detections over the whole floor did not show
-    are dead (module docstring): credited on the kill count at this game turn."""
+    """The members of a missing race that no cell of the floor can hide from the detections
+    (``_unseen_room`` empty) are dead (module docstring): credited on the kill count at this game turn."""
     cover = _cover(navigator)
     if cover is None:
         return
     for race in missing(policy, snapshot, navigator, plan):
-        casts = _fresh_casts(policy, snapshot, navigator, (race,))
+        # The detections after the race was last shown (on a board, or in a kept cell): a member shown
+        # by a detection stood inside its area.
+        last = max((navigator.remain_shown.get(race, -1),
+                    *(entry[2] for entry in navigator.remain_seen.values() if entry[0] == race)))
+        casts = [cast for cast in _casts(navigator) if cast[1] > last and _reveals(policy, cast[3], race)]
         if not casts or max(cast[1] for cast in casts) >= snapshot.turn:
             continue  # nothing covers yet, or the last detection's board is not read yet
-        if cover.targets & ~_union(cover, casts):
-            continue  # a part of the floor no fresh detection covered
+        if _unseen_room(policy, snapshot, cover, casts, (race,)):
+            continue  # a cell a member may stand on unshown by every detection
         dead = (quest_alignment_split.living(policy, snapshot, navigator, plan, race)
                 - _known(snapshot, kept_rows(policy, snapshot, navigator, plan), race))
         if dead <= 0:
@@ -218,8 +258,26 @@ class _Cover:
         for bits in rows.values():
             self.targets |= bits
         self.cells = sorted(cell for cell, kind in terrain.items() if kind in _CAST_KINDS)
+        self.height = 1 + max(cell[0] for cell in terrain)
+        self._grid = (1 << (self.height * self.width)) - 1
+        self._not_first = self._grid
+        self._not_last = self._grid
+        for y in range(self.height):
+            self._not_first &= ~(1 << (y * self.width))
+            self._not_last &= ~(1 << (y * self.width + self.width - 1))
         self._areas: dict = {}
         self.steps = self._plan()
+
+    def spread(self, bits: int, moves: int) -> int:
+        """The cells within ``moves`` king's moves of ``bits`` (a monster's step, diagonal or not;
+        walls not weighed, so never fewer cells than the game's moves reach)."""
+        if moves >= max(self.height, self.width):
+            return self._grid if bits else 0
+        for _ in range(moves):
+            bits |= ((bits << 1) & self._not_first) | ((bits >> 1) & self._not_last)
+            bits |= (bits << self.width) | (bits >> self.width)
+            bits &= self._grid
+        return bits
 
     def area(self, cell, radius: int | None = None) -> int:
         radius = self.radius if radius is None else radius
@@ -280,6 +338,19 @@ def _union(cover: _Cover, casts) -> int:
     return bits
 
 
+def _unseen_room(policy, snapshot, cover: _Cover, casts, races) -> int:
+    """The floor's cells a member of ``races`` that none of ``casts`` showed may stand on now: at each
+    cast it stood outside the cast's area, and since it made at most ``_moves`` moves (module
+    docstring)."""
+    room = cover.targets
+    for cell, turn, radius, _effect in casts:
+        outside = cover.targets & ~cover.area(cell, radius)
+        room &= cover.spread(outside, _moves(policy, races, snapshot.turn - turn))
+        if not room:
+            break
+    return room
+
+
 def _pending(policy, snapshot, navigator, races) -> frozenset | None:
     """The cells of the floor's first cast whose cells the fresh detections of ``races`` do not all
     cover: every cast cell covering all the cells that cast adds (the plan's own cast, not a cell
@@ -336,9 +407,30 @@ def _note_cast(policy, snapshot, navigator, effect: str | None = None) -> None:
     navigator.remain_detections = (*navigator.remain_detections, (here, int(snapshot.turn), radius, effect))
 
 
+def _reach_now(policy, snapshot, races) -> int:
+    """The widest radius a detection showing every race of ``races`` is cast at now: the Magic-Eater's
+    rows through me_powers (Powerful Activation's 45 when it would be so cast), another class's carried
+    rod or staff as ``key`` uses them (30); 0 with none ready.  A caster's spells: the plain 30."""
+    from hengbot import me_powers
+    from hengbot.class_roles import casts_absorbed_powers, casts_realm_spells
+    from hengbot.model import SV_ROD_DETECTION, SV_STAFF_DETECT_EVIL, TVAL_ROD, TVAL_STAFF
+
+    def shows(effect):
+        return all(_reveals(policy, effect, race) for race in races)
+
+    if casts_absorbed_powers(snapshot.player.class_id) or casts_realm_spells(snapshot.player.class_id):
+        radius = me_powers.quest_remaining_radius(policy, snapshot, shows)
+        return DETECT_RAD if radius is None else radius
+    rod = any(item.tval == TVAL_ROD and item.sval == SV_ROD_DETECTION and not item.charging
+              for item in snapshot.inventory)
+    staff = any(item.tval == TVAL_STAFF and item.sval == SV_STAFF_DETECT_EVIL for item in snapshot.inventory)
+    return DETECT_RAD if (rod and shows("detect-all")) or (staff and shows("detect-evil")) else 0
+
+
 def walk_key(policy, snapshot, navigator, plan) -> str | None:
     """Toward a cell of the floor's next cast while a missing race is not covered (module docstring);
-    None with nothing pending, on such a cell (the cast is ``due``), or with no walk of the plan there."""
+    None with nothing pending, on such a cell (the cast is ``due``), with no detection of the planned
+    reach ready (``_reach_now``), or with no walk of the plan there."""
     from hengbot import quest_plan_base, quest_room_sweep
 
     races = tuple(missing(policy, snapshot, navigator, plan))
@@ -350,6 +442,8 @@ def walk_key(policy, snapshot, navigator, plan) -> str | None:
     here = (snapshot.player.position.y, snapshot.player.position.x)
     if pending is None or here in pending:
         return None
+    if _reach_now(policy, snapshot, races) < _cover(navigator).radius:
+        return None  # no cast of the planned reach until a power recharges: the sweep walks on
     path = quest_room_sweep._path(policy, navigator, plan, snapshot, {Position(*cell) for cell in pending})
     return quest_plan_base._path_step(policy, snapshot, path, WALK_REASON)
 
