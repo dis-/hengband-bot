@@ -565,6 +565,7 @@ def main(argv: list[str]) -> int:
         print(finding)
     print(f'report only: {len(unregistered_shapes())} reason shapes sent by the source are not in '
           'the registry (--unregistered lists them)')
+    print(f'reason-registry-lint: {len(findings)} finding(s)')
     return 1 if findings else 0
 
 

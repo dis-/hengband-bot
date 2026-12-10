@@ -3,6 +3,9 @@
 import tests  # noqa: F401
 
 import ast
+import os
+import subprocess
+import sys
 from collections import defaultdict
 from copy import deepcopy
 from itertools import product
@@ -19,8 +22,20 @@ class StepGateLintTest(unittest.TestCase):
     def test_repository_census(self):
         steps, reads, findings = lint.analyze_repository()
         self.assertEqual(findings, [])
-        self.assertEqual(steps, 5)  # gate + four existing raw-key composing sites
-        self.assertEqual(reads, 11)  # five owner reads + six documented exceptions
+        self.assertEqual(steps, 9)  # gate + eight listed raw-key composing sites
+        self.assertEqual(reads, 13)  # five owner reads + eight documented exceptions
+
+    def test_runs_as_a_script_with_the_summary_line(self):
+        # The landing flow runs every scripts/*_lint.py as a script and reads its exit code; this
+        # lint had no __main__ and passed as a no-op while seven census findings stood.
+        script = Path(lint.__file__)
+        root = script.parents[1]
+        path = os.pathsep.join(str(root / part) for part in ("src", "tests", "scripts"))
+        done = subprocess.run([sys.executable, str(script)], capture_output=True, text=True,
+                              cwd=root, env={**os.environ, "PYTHONPATH": path})
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertRegex(done.stdout.strip().splitlines()[-1],
+                         r"^step-gate-lint: \d+ movement site\(s\), \d+ warning read\(s\), 0 finding\(s\)$")
 
     def test_the_gate_asks_the_50f_trap_detection(self):
         # n1-c life-227 (Angband 89F, 2026-12-01 11:27): the LEAVE walk stepped onto a hidden
@@ -116,11 +131,14 @@ class WarningGateEquivalenceTest(unittest.TestCase):
     def test_legacy_and_shared_predicate_gate_return_identical_bytes_and_effects(self):
         # Freeze the old nested condition rather than reading a moving git base.
         legacy = deepcopy(self.step)
+        # The gate reads ``self._warning_step_refused(...) and not trap_last_way``: swap the
+        # predicate call for the frozen old condition and keep the trap_last_way operand.
         refusal = next(node for node in legacy.body if isinstance(node, ast.If)
-                       and isinstance(node.test, ast.Call)
-                       and isinstance(node.test.func, ast.Attribute)
-                       and node.test.func.attr == "_warning_step_refused")
-        refusal.test = ast.parse(
+                       and isinstance(node.test, ast.BoolOp)
+                       and isinstance(node.test.values[0], ast.Call)
+                       and isinstance(node.test.values[0].func, ast.Attribute)
+                       and node.test.values[0].func.attr == "_warning_step_refused")
+        refusal.test.values[0] = ast.parse(
             "step in self._warning_refused_cells and ("
             "not self._warning_supplies_exhausted(snapshot) or "
             "step in self._engagement_owned_avoid_cells)", mode="eval").body
@@ -131,9 +149,24 @@ class WarningGateEquivalenceTest(unittest.TestCase):
         exec(compile(ast.fix_missing_locations(module), "<current-step>", "exec"), context)
         old_context = dict(vars(navigation))
         exec(compile(ast.fix_missing_locations(old_module), "<legacy-step>", "exec"), old_context)
+        # The pre-step gates added since (quest pull, 50F+ trap/fall/turnback guards, the trap
+        # warning's search) are not under comparison: both bodies ask them identically, stubbed
+        # to "no objection" so only the warning predicate decides.
+        stubs = {
+            "quest_find_exit": SimpleNamespace(pull_step_refused=lambda *args: False,
+                                               PULL_REFUSED_REASON="quest:pull-refused"),
+            "deep_fall_guard": SimpleNamespace(step_refused=lambda *args: False),
+            "deep_detection_rod": SimpleNamespace(step_key=lambda *args: None),
+            "deep_turnback": SimpleNamespace(step_key=lambda *args: None),
+            "trap_warning": SimpleNamespace(search_key=lambda *args, **kwargs: None,
+                                            walk_across=lambda *args: False),
+        }
+        context.update(stubs)
+        old_context.update(stubs)
         for latched, exhausted, owned, tail in product((False, True), (False, True), (False, True), ("", "y", "n", "\x1b>")):
             with self.subTest(latched=latched, exhausted=exhausted, owned=owned, tail=tail):
-                snapshot = SimpleNamespace(player=SimpleNamespace(position=(1, 1)), grids={}, floor_key=(1, 20), store=None)
+                snapshot = SimpleNamespace(player=SimpleNamespace(position=(1, 1)), grids={}, floor_key=(1, 20), store=None,
+                                           dungeon_level=0, in_town=False)
                 supply_calls = []
 
                 def actor():

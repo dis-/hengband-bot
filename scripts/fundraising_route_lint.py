@@ -161,6 +161,7 @@ def main() -> int:
         findings.append(f"GATED_SETTLERS row {row} does not ask {GATE}")
     for finding in findings:
         print(finding)
+    print(f"fundraising-route-lint: {len(findings)} finding(s)")
     return 1 if findings else 0
 
 

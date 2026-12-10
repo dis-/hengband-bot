@@ -238,6 +238,7 @@ def main() -> int:
     found = findings(load(), composers, gated)
     for line in found:
         print(line)
+    print(f"magic-command-lint: {len(found)} finding(s)")
     return 1 if found else 0
 
 

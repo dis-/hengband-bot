@@ -372,6 +372,9 @@ def main(argv: list[str] | None = None) -> int:
         args.output.write_text(text, encoding="utf-8", newline="\n")
     else:
         sys.stdout.write(text)
+        if not args.json:
+            # The landing flow's summary line (scripts/lint_health_lint.py): report only.
+            print(f"ownership-claim-lint: {summary.get('unexcused', 0)} unexcused site(s), report only")
     return 0
 
 
