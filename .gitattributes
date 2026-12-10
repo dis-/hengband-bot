@@ -10,3 +10,6 @@ tests/fixtures/stage-deadline-equipment-1115/n1c214/character-dump-row0.txt -tex
 # Merged key by key (scripts/json_key_merge.py; needs the one-time git config in its docstring).
 src/hengbot/town_work_sites.json merge=json-keys
 scripts/town_work_review.json merge=json-keys
+# Branches append rows at the end of DECISIONS.md: keep both sides (built-in driver; replaced the
+# sed marker deletion of the landing scripts, tests/test_land_tool.py, ops/land.py, 2026-12-10).
+DECISIONS.md merge=union

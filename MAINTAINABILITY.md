@@ -81,3 +81,27 @@
   （前回までの報告は `C:\hengband-backups\pdca\maintainability-review-*`）。
   見る所: この文書の決まりの破れ、同じ問いに答える所の重なり、落ちているテストの数、止まりを返す所の一覧。
 - 検査（`scripts/*_lint.py`）で機械的に見張れる決まりは検査にする。今ある検査は全部 0 で終わらせる。
+
+## 9. 取り込み（ops/land.py）
+
+- 取り込みは `python ops/land.py land <枝> --dry-run`（確かめるだけ）と `python ops/land.py land <枝>`
+  （main への取り込み・push・配備）で行う。セッションごとの台本（land_*.sh）を sed で作り直さない。
+  段ごとに `select-tests <枝>`（走らせるテストの一覧）と `check <枝>`（検査とテスト）を単独で動かせる。
+- 決まり（オーナー 2026-12-10）: 変えたファイルと、それを読み込むテストのモジュールを走らせ、
+  `tests/KNOWN_FAILURES.txt` に無い失敗が1件でもあれば取り込みを止める。main でも落ちているかどうかは問わない
+  （以前の「枝だけの失敗」の比べ方では、main で落ちている失敗がいつまでも通った）。全体のテストは走らせない。
+- 選び方（`ops/select_tests.py`、枝の先のコミットの import を AST で読む）: 変えた・足した `tests/test*.py`、
+  変えたモジュール（`src/hengbot/*.py`、`tests/*.py` の補助、`scripts/*.py`、`ops/*.py`）を直接読み込むテスト、変えたモジュールを直接読み込む
+  モジュールを読み込むテスト（1段だけ。100 を超えるテストに読み込まれる `hengbot.policy` などの「ハブ」は通らない）。
+  上限（既定 24、2 本の列で約 20 分）を超えたら、変えたテスト、直接、1段の順に、変えたモジュールを多く読み込む方から採り、
+  外した分を `left-out` で全部書き出す。黙って削らない。
+  測った数（2026-12-10）: 選ぶ数は 29d57f0242 で 42、ca66b44cf4 で 501、9b7201ca10 で 1138。42 モジュールは 1 列で 3689 秒
+  （記録の再生のモジュールは 1 つ 1〜数分）。2 列（`--workers 2`、既定）は同じ失敗のまま約 0.57 倍の時間。
+- 検査は `scripts/*_lint.py` を全部（一覧を持たずに探す）走らせ、`LINTS-END bad=0` でなければ止める。
+- 一覧に載っている失敗が通るようになったら `NOW-PASSES` に出る。触った人が `known_failures_check.py --update-passing` で消す。
+- 2026-12-10 に見つけた一覧外の失敗で、すぐに分けられなかったものは KNOWN_FAILURES.txt の
+  `# unlisted on 2026-12-10, to triage` の下にある。数に入れて見えるようにしてあり、直したら消す。
+- 外に残る物: 配備（`deploy_viewing.sh`、サーバの鍵）と `merge_with_hold.sh`・`pdca_merge.py`（C:\hengband-backups の
+  台帳）。`--guard-tools` か `HENGBOT_GUARD_TOOLS` で場所を変えられる。
+- DECISIONS.md は `.gitattributes` の `merge=union` で両方の行を残す（以前の sed で印を消すのと同じ結果になることを
+  `tests/test_land_tool.py` で確かめている）。
