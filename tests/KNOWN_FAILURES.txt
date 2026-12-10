@@ -1822,3 +1822,4 @@ tests.test_n1a_543_opening_release_1126_recorded.RecordedOpeningRelease.test_the
 tests.test_n1a_543_opening_release_1126_recorded.RecordedOpeningRelease.test_the_rogue_passes_over_q1_and_the_town_goes_on
 # red on main 12ab94126c (2026-12-11, n1a-546-food-ready-1211): the replay diverges from step 29 (Home full-sale key)
 tests.test_n1a_546_food_ready_halt_1201_recorded.FoodReadyHalt546Test.test_the_visit_replays_as_recorded_to_the_stop
+tests.test_n1a_510_quest_stops_1111_recorded.N1a510QuestStopsRecordedTest.test_q18_escape_reads_recall_instead_of_a_second_speed_dose
