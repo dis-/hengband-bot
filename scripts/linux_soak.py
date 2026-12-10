@@ -74,6 +74,33 @@ DEATH_DUMP_WAIT_S = 30
 # (the 10 GB capture cleanup removes them with their capture; nothing is copied to Windows).
 CONTROL_AT_STOP = "control-at-stop.json.gz"
 CONTROL_READ_SECONDS = 5
+# Owner 2026-12-10 「n1-bの死亡dumpを見ると、自己分析結果で耐久の最大値が低いことが分かる。こういうときはクイックスタート
+# ではなく新規にキャラクタを作り直す方が良い」: every life is quick-started from the slot's template and gets the
+# template's stat caps (src/birth/quick-start.cpp:158), so a low CON cap in a death dump is the template's.  A CON cap
+# below 18/100 is logged as `template-low-stat-cap` naming the template (n1-b's bot_mindflayer-20261207 had 18/80 for
+# seven lives; the winning play3 template has 18/130).  Remaking the template is by hand: scripts/template_birth.py.
+LOW_CON_CAP = 100          # 18/100
+DUMP_STAT_KEYS = ("STR", "INT", "WIS", "DEX", "CON", "CHR")
+# src/io-dump/character-dump.cpp:448-462: the header, then one line per stat, "<name> 18/<n>" when known (self
+# knowledge, or the stat sits at its cap), else "<name> ???".
+DUMP_CAPS_HEADERS = ("能力の最大値", "Limits of maximum stats")
+DUMP_CAP_LINE = re.compile(r"^\s*\S+\s*:?\s*(?:18/(\d+)|(\?\?\?))\s*$")
+
+
+def dump_stat_caps(text: str) -> dict | None:
+    """The six stat caps of a character dump as {"STR": n, ...} (n = the part after "18/"); a stat the dump shows as
+    ??? is None ("unknown", never low).  None when the dump has no caps section."""
+    lines = text.splitlines()
+    for index, line in enumerate(lines):
+        if line.strip() in DUMP_CAPS_HEADERS:
+            caps = {}
+            for key, row in zip(DUMP_STAT_KEYS, lines[index + 1:index + 1 + len(DUMP_STAT_KEYS)]):
+                match = DUMP_CAP_LINE.match(row)
+                if not match:
+                    return None
+                caps[key] = int(match.group(1)) if match.group(1) else None
+            return caps if len(caps) == len(DUMP_STAT_KEYS) else None
+    return None
 
 
 def input_context_of(result) -> tuple[str, str]:
@@ -494,6 +521,23 @@ class Instance:
             self.send_keys("\x1b")   # any other "-more-" between the death and the dump
         return None
 
+    def check_template_caps(self, dump_file: str | None) -> None:
+        """Log `template-low-stat-cap` when the death dump shows a CON cap below 18/LOW_CON_CAP (see LOW_CON_CAP).
+        Only logs; the template is not changed here."""
+        if not dump_file:
+            return
+        try:
+            caps = dump_stat_caps((self.life / "user" / dump_file).read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            return
+        if not caps or caps["CON"] is None or caps["CON"] >= LOW_CON_CAP:
+            return
+        marker = self.life / "template"
+        template = marker.read_text(encoding="utf-8").strip() if marker.is_file() else str(self.args.template)
+        self.log("template-low-stat-cap", template=template, dump=dump_file,
+                 caps={k: (f"18/{v}" if v is not None else "???") for k, v in caps.items()},
+                 con_floor=f"18/{LOW_CON_CAP}")
+
     def apply_class_override(self) -> None:
         """This slot's saved template and dump name, when it has been switched (see claim_class_swap)."""
         override = self.root / "class-override.json"
@@ -529,6 +573,8 @@ class Instance:
             (self.life / name).mkdir(parents=True)
         # The life's own dump name: an override claimed later is for the NEXT character (2026-11-28).
         (self.life / "dump-name").write_text(self.args.dump_name, encoding="utf-8")
+        # The template this life was quick-started from (check_template_caps names it at the death).
+        (self.life / "template").write_text(str(self.args.template), encoding="utf-8")
         (self.life / "user" / self.args.dump_name).write_text("", encoding="utf-8")
         shutil.copy2(self.args.template, self.save_file())
         self.recent.clear()
@@ -820,6 +866,8 @@ class Instance:
                     death_dump = self.capture_death_dump() if died else None
                     self.log("death" if died else "game-exited", reason=reason, captured=captured,
                              bot_uptime_s=uptime, **({"death_dump": death_dump} if died else exited))
+                    if died:
+                        self.check_template_caps(death_dump)
                     self.new_life("death" if died else "game-exited")
                 elif repeats >= SAME_REASON_LIMIT:
                     self.log("escalate", reason=reason, captured=captured, bot_uptime_s=uptime,
