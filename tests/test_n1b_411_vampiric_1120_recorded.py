@@ -7,7 +7,8 @@ living monster (not DEMON, UNDEAD or NONLIVING) above 5 damage heals
 MAX_VAMPIRIC_DRAIN).  On n1-b's 95F pool 72.3% is living and the Slayer's
 seven blows reach the cap: 36 HP a turn, more than the mix-averaged incoming
 damage, so the drain restores everything one engagement takes - the kill
-turns (1.38) are added to the survival turns (92.2 -> 93.6).  The ★飛行石 set
+turns are added to the survival turns (92.2 -> 93.6 at AC 100's 1.38 kill turns; 93.5 since
+2026-12-11, the hit chance read at the pool's armour, equipment_encounters.armour_mix).  The ★飛行石 set
 with Icing Death is still chosen.
 
 Recorded: the town-arrival checkpoint of the 06:01 visit and journal rows 0-1
@@ -70,7 +71,7 @@ class N1b411Vampiric1120RecordedTest(unittest.TestCase):
             dry = warrior_loadout_evaluator.CachedWarriorLoadoutEvaluator(
                 evaluator.inputs, evaluator.encounters, evaluator.offense_encounters)(slayer_set)
         self.assertAlmostEqual(dry.metrics.survival_turns, 92.2, places=1)
-        self.assertAlmostEqual(result.metrics.survival_turns, 93.6, places=1)
+        self.assertAlmostEqual(result.metrics.survival_turns, 93.5, places=1)
         self.assertAlmostEqual(result.metrics.survival_turns - dry.metrics.survival_turns,
                                result.melee.expected_kill_turns, places=6)
         # Icing Death drains nothing.

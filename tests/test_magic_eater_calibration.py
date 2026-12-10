@@ -80,7 +80,8 @@ class MagicEaterCalibrationTest(unittest.TestCase):
         self.assertIsNotNone(prepared)
         self.assertTrue(prepared.ready, prepared.blockers)
         self.assertEqual(prepared.result.best.loadout.item_at("body").item.to_a, 20)
-        self.assertAlmostEqual(prepared.result.best.metrics.expected_dps, 15.1591952)
+        # At the 1F pool's armour (equipment_encounters.armour_mix, 2026-12-11; 15.1591952 at AC 100).
+        self.assertAlmostEqual(prepared.result.best.metrics.expected_dps, 36.0030886)
         self.assertTrue(prepared.transaction.actions)
 
     def test_class16_departure_checks_pending_equipment(self):

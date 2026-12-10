@@ -126,6 +126,29 @@ def draw_weights(pool: list[tuple[int, int, int]]) -> dict[int, float]:
     return shares
 
 
+ArmourMix = tuple[tuple[int, float], ...]
+
+
+def armour_mix(encounters: tuple[EncounterTarget, ...]) -> ArmourMix:
+    """The encounters' armour classes with their weight shares (summing to 1), lowest first.
+
+    The equipment evaluation reads a blow's and a shot's hit chance at this mix: the armour
+    of the monsters it values the loadout against, the same encounters and weights as the
+    slay multipliers (supervisor 2026-12-11, replacing the owner's 2026-10-31 / 11-01
+    「AC100 で比べる」).  Against AC 100 every hand of a low fighting skill sits at the 5%
+    floor of hit_chance (attack-accuracy.cpp:44-53), so the two-weapon penalty
+    (player-status.cpp:1824) cost nothing and a second weapon always added a hand (n1-b
+    life-452, 2026-12-11: Broad Spear + Cutlass at to-hit -106 / -100).
+    """
+    weights: dict[int, float] = defaultdict(float)
+    for encounter in encounters:
+        weights[encounter.knowledge.armor_class] += encounter.weight
+    total = sum(weights.values())
+    if total <= 0:
+        return ()
+    return tuple((ac, weight / total) for ac, weight in sorted(weights.items()))
+
+
 def ordinary_encounters(
     encounters: tuple[EncounterTarget, ...],
 ) -> tuple[EncounterTarget, ...]:

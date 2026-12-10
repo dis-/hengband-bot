@@ -56,7 +56,9 @@ class RecordedDualWieldTest(unittest.TestCase):
         self.assertEqual([(h.to_hit, h.to_damage, h.blows) for h in hands],
                          [(-57, 11, 5), (-82, 10, 4)])
         self.assertEqual([h.hit_reliability for h in hands], [37, -47])
-        self.assertEqual([h.hit_chance_ac100 for h in hands], [0.05, 0.05])
+        # Read at the 20F pool's armour (equipment_encounters.armour_mix, 2026-12-11; at AC 100
+        # both hands sat at the 5% floor): the main hand lands 23%, the sub hand stays at 5%.
+        self.assertEqual([round(h.hit_chance, 4) for h in hands], [0.2311, 0.05])
         weapons = (self.current.item_at("main_hand"), self.current.item_at("sub_hand"))
         self.assertEqual([(h.to_hit + w.item.to_h + 175 // 3,
                            h.to_damage + w.item.to_d) for h, w in zip(hands, weapons)],
@@ -75,13 +77,14 @@ class RecordedDualWieldTest(unittest.TestCase):
         self.assertEqual(result.best.loadout.item_at("main_hand").id,
                          self.current.item_at("sub_hand").id)
         self.assertEqual(result.best.loadout.item_at("sub_hand"), None)
-        for loadout, expected in ((self.spear, 87.23033856),
-                                  (self.scythe, 153.10963194),
-                                  (self.current, 15.19430805),
-                                  (result.best.loadout, 153.10963194)):
+        # At the pool's armour (2026-12-11; at AC 100: 87.23, 153.11, 15.19).
+        for loadout, expected in ((self.spear, 98.86701521),
+                                  (self.scythe, 175.00136608),
+                                  (self.current, 37.59495279),
+                                  (result.best.loadout, 175.00136608)):
             with self.subTest(mode=loadout.hand_mode, weapon=loadout.item_at("main_hand").id):
                 self.assertAlmostEqual(self.evaluator(loadout).metrics.expected_dps, expected, places=7)
-        self.assertAlmostEqual(result.chosen_decision.melee_free, 153.10963194, places=7)
+        self.assertAlmostEqual(result.chosen_decision.melee_free, 175.00136608, places=7)
 
     def test_optional_resist_survival_cannot_erase_most_melee_at_fixed_depth(self):
         result = optimize_loadout(

@@ -211,8 +211,9 @@ def required_abilities_for_depth(depth: int) -> frozenset:
 # 2026-11-26, equipment_utility.SEE_INVISIBLE_BONUS; 7: the search's depth bands of the 36F
 # nether row, equipment_optimizer.DEPTH_BANDS; 8: the caster's mana costs of 2026-11-27,
 # caster_mana: the glove and armour-weight penalties and the arms fill; 9: the 81-90F band of
-# owner 2026-11-28, equipment_optimizer.DEPTH_BANDS).
-RULES_REVISION = 9
+# owner 2026-11-28, equipment_optimizer.DEPTH_BANDS; 10: the hit chance read at the encounters'
+# armour instead of AC 100, the supervisor 2026-12-11, equipment_encounters.armour_mix).
+RULES_REVISION = 10
 
 
 def _rules_table() -> dict:

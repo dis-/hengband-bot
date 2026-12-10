@@ -1400,7 +1400,7 @@ def _append_loadout_report(
                 "secondary_value": entry.metrics.secondary_value,
             },
             "melee_hands": [
-                {"blows": hand.blows, "hit_chance_ac100": hand.hit_chance_ac100,
+                {"blows": hand.blows, "hit_chance": hand.hit_chance,
                  "to_hit": hand.to_hit, "to_damage": hand.to_damage,
                  "hit_reliability": hand.hit_reliability,
                  "damage_per_hit": hand.expected_damage_per_hit,

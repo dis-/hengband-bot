@@ -426,8 +426,8 @@ class HomeWithdrawFailedStockPresentRecordedTest(unittest.TestCase):
             (shield_hand,) = protected.melee.hands
             (empty_hand,) = empty.melee.hands
             self.assertEqual((shield_hand.blows, empty_hand.blows), (5, 5))
-            self.assertAlmostEqual(shield_hand.hit_chance_ac100, 0.72)
-            self.assertAlmostEqual(empty_hand.hit_chance_ac100, 0.74)
+            self.assertAlmostEqual(shield_hand.hit_chance, 0.72)
+            self.assertAlmostEqual(empty_hand.hit_chance, 0.74)
             self.assertAlmostEqual(shield_hand.expected_damage_per_hit,
                                    27.378331183077933)
             self.assertAlmostEqual(empty_hand.expected_damage_per_hit,

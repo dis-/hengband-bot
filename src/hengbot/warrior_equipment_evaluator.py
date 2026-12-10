@@ -21,7 +21,9 @@ from hengbot.equipment_optimizer import (
     SLOT_SUB_HAND,
     SLOT_SUB_RING,
 )
-from hengbot.equipment_encounters import BRANDS, EncounterTarget, melee_multiplier
+from hengbot.equipment_encounters import (
+    BRANDS, ArmourMix, EncounterTarget, armour_mix, melee_multiplier,
+)
 
 
 TR_STR = 0
@@ -30,6 +32,9 @@ TR_BLOWS = 13
 TR_IMPACT = 151
 TR_SUPPORTIVE = 147
 
+# The one target armour of a caller asking about a single target with no encounter mix
+# (evaluate_warrior_melee without encounters, the policy's hand readers).  The loadout search
+# reads the encounters' armour (equipment_encounters.armour_mix) instead (2026-12-11).
 AC_REFERENCE = 100
 BEGINNER_WEAPON_EXP = 4000
 
@@ -100,12 +105,14 @@ class HandMeleeResult:
     to_hit: int
     to_damage: int
     hit_reliability: int
-    hit_chance_ac100: float
+    # The hit chance at the evaluated armour: the encounter mix's (armour_mix) when the
+    # evaluation has encounters, else the one ``target_ac``.
+    hit_chance: float
     expected_damage_per_hit: float
 
     @property
     def expected_damage_per_round(self) -> float:
-        return self.blows * self.hit_chance_ac100 * self.expected_damage_per_hit
+        return self.blows * self.hit_chance * self.expected_damage_per_hit
 
 
 @dataclass(frozen=True)
@@ -118,14 +125,14 @@ class WarriorMeleeResult:
     weighted_average_target_hp: float = 0.0
 
     @property
-    def expected_dps_ac100(self) -> float:
+    def expected_dps(self) -> float:
         return sum(hand.expected_damage_per_round for hand in self.hands)
 
     @property
     def expected_kill_turns(self) -> float:
-        if self.expected_dps_ac100 <= 0 or self.weighted_average_target_hp <= 0:
+        if self.expected_dps <= 0 or self.weighted_average_target_hp <= 0:
             return float("inf")
-        return self.weighted_average_target_hp / self.expected_dps_ac100
+        return self.weighted_average_target_hp / self.expected_dps
 
 
 def trunc_div(value: int, divisor: int) -> int:
@@ -140,7 +147,8 @@ def prospective_weapon_proficiency(weapon_exp: int) -> int:
     Beginner, player-skill.cpp WEAPON_EXP_BEGINNER) gains 80 exp per qualifying
     hit while wielded (gain_melee_weapon_exp), so it is rated as if it already
     had Beginner proficiency.  Otherwise the worn kind's growing proficiency
-    (calc_to_hit: (exp - 4000) / 200) locks every unused kind out at AC 100.
+    (calc_to_hit: (exp - 4000) / 200) locked every unused kind out at the then reference
+    AC 100 (the loadout search reads the encounters' armour since 2026-12-11).
     """
     return max(weapon_exp, BEGINNER_WEAPON_EXP)
 
@@ -176,6 +184,11 @@ def hit_chance(reliability: int, ac: int = AC_REFERENCE, *, lazy: bool = False) 
         chance_left = (chance_left * 19 + 9) // 20
     chance = 5 + (100 - (ac * 75) // reliability) * chance_left // 100
     return max(5, chance) / 100.0
+
+
+def mixed_hit_chance(reliability: int, armour: ArmourMix, *, lazy: bool = False) -> float:
+    """``hit_chance`` averaged over ``armour`` ((AC, weight share) pairs, armour_mix)."""
+    return sum(weight * hit_chance(reliability, ac, lazy=lazy) for ac, weight in armour)
 
 
 def displayed_melee_hit_chance(melee_skill: int, total_to_h: int, ac: int = AC_REFERENCE) -> float:
@@ -399,12 +412,22 @@ def evaluate_warrior_melee(
     target_ac: int = AC_REFERENCE,
     neutral_target_brands: bool = False,
     current_proficiency: bool = False,
+    armour: ArmourMix | None = None,
 ) -> WarriorMeleeResult:
-    """Evaluate source-compatible melee damage against the requested AC.
+    """Evaluate source-compatible melee damage.
 
+    The hit chance is read at the armour of ``encounters`` (armour_mix, weighted as the slay
+    multipliers; ``armour`` passes it precomputed), so the two-weapon penalty and a weak
+    hand's to-hit count at the monsters the loadout is valued against (supervisor 2026-12-11,
+    replacing the owner's 2026-10-31 / 11-01 「AC100 で比べる」).  Without encounters it is
+    read at ``target_ac`` (a caller asking about one target).
     Weapons are rated at ``prospective_weapon_proficiency`` (D50); pass
     ``current_proficiency`` to score what the worn weapon does right now.
     """
+    if armour is None:
+        armour = armour_mix(encounters) if encounters else ()
+    if not armour:
+        armour = ((target_ac, 1.0),)
     strength = modify_stat_value(inputs.natural_str, inputs.intrinsic_str + _pval_total(loadout, TR_STR))
     dexterity = modify_stat_value(inputs.natural_dex, inputs.intrinsic_dex + _pval_total(loadout, TR_DEX))
     str_idx = stat_index(strength)
@@ -446,13 +469,8 @@ def evaluate_warrior_melee(
             + (to_hit + weapon.item.to_h) * 3
             + inputs.valour_hit_bonus
         )
-        chance = melee_hit_chance(
-            inputs.melee_skill + inputs.valour_hit_bonus,
-            to_hit,
-            weapon.item.to_h,
-            target_ac,
-            lazy=inputs.lazy_personality,
-        )
+        # melee_hit_chance's reliability: the valour bonus is part of the skill.
+        chance = mixed_hit_chance(reliability, armour, lazy=inputs.lazy_personality)
         damage_arguments = {
             "number": weapon.item.damage_dice_num,
             "sides": weapon.item.damage_dice_sides,
