@@ -114,12 +114,21 @@ OPENING_Q1_RELEASED_REASON = "opening-q1:released"
 
 class OpeningRouteMixin:
     def _opening_q1_active(self, snapshot):
+        """The route owns the town: Q1 is pending (``_opening_q1_pending``) and not released."""
+        return (getattr(self, OPENING_Q1_RELEASED, None) is None
+                and self._opening_q1_pending(snapshot))
+
+    def _opening_q1_pending(self, snapshot):
+        """Q34 is done and Q1, approved, is untaken or taken (not completed, failed or skipped).
+
+        The route's own state (released or not) is not read: what Q1 still asks of the
+        character (its throwing torches, ``_opening_q1_torches_reserved``) stands after the
+        route has released it to the ordinary town (supervisor 2026-12-11, n1-b life-450).
+        """
         # The transaction needs protocol-3 stock/skill/light observations.
         # Legacy checkpoints retain their existing, independent town owners.
         if (getattr(snapshot, "protocol_version", PROTOCOL_LEGACY) < PROTOCOL_SCREEN_PARITY
                 or not getattr(snapshot, "quests", None)):
-            return False
-        if getattr(self, OPENING_Q1_RELEASED, None) is not None:
             return False
         quests = self._known_fixed_quests(snapshot)
         q34, q1 = quests.get(34), quests.get(1)
