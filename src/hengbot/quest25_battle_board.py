@@ -254,6 +254,9 @@ class Battle:
     # (``_note_dread_teleport``), and the style that fight chose (kept apart from the phase's).
     dread_teleported: bool = False
     dread_style: str | None = None
+    # That fight's boards in its range since the dreadmaster was last shown (or the teleport):
+    # at ``wait_limits.quiet_actions`` it does not come and the fight ends (``_note_dread_wait``).
+    dread_quiet: int = 0
 
 
 def _memory(navigator, policy=None, snapshot=None) -> Battle:
@@ -271,7 +274,7 @@ def _next_phase(battle: Battle) -> None:
         "phase", "kills", "kill_turns", "searches", "cleared", "found", "escaped", "quyls_done",
         "melted", "lit", "observed", "teleports", "assumed_escaped", "enlightened",
         "beam", "detection", "detect_asked", "glowing", "tome_hp", "room", "gone", "absent", "cast", "recheck",
-        "dread_teleported", "dread_style")}
+        "dread_teleported", "dread_style", "dread_quiet")}
     kept["phase"] += 1
     fresh = Battle(**kept)
     battle.__dict__.update(fresh.__dict__)
