@@ -225,7 +225,7 @@ class RecordOnlyTest(_Scratch):
         self.assertEqual(stored["record_errors"], {"arrivals": 2})
 
     def test_no_decision_module_imports_them(self):
-        names = {"arrival_record", "speed_item_record", "town_visit_record"}
+        names = {"arrival_record", "speed_item_record", "town_visit_record", "staff_loss_record"}
         allowed = {"life_records.py", "deep_exposure.py"} | {f"{name}.py" for name in names}
         importers = set()
         for path in (ROOT / "src" / "hengbot").rglob("*.py"):

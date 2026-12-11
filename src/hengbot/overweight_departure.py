@@ -489,8 +489,9 @@ def addition_departs(policy: Any, snapshot: Any, added: int, *, item: Any = None
     whether the load after adding ``added`` tenths of a pound departs by the relief's ladder.
 
     It departs when it is within the tolerated weight (``tolerated_weight``: no speed lost), when
-    the relief can shed what lies above it (``swap_departs``), or when nothing is sheddable and it
-    stays within the slowdown step the forced give-way departs with (``forced_step_admits``).
+    the relief can shed what lies above it (``swap_departs``), or when what the relief cannot shed
+    stays over the tolerated weight and the addition stays within the slowdown step the forced
+    give-way departs with (``forced_step_admits``, ``forced_residual``).
     The pack's composers ask it through their admissions (town_pack_budget ``purchase_fits`` /
     ``home_take_fits``) and ``_can_add_item_without_overweight``, so no planner adds weight the
     ladder cannot leave town with (scripts/weight_halt_lint.py).
@@ -510,8 +511,8 @@ def addition_departs(policy: Any, snapshot: Any, added: int, *, item: Any = None
 def forced_step_admits(policy: Any, snapshot: Any, added: int, *, item: Any = None) -> bool:
     """Whether ``added`` tenths of a pound depart with a load the ladder already leaves with by force.
 
-    A load over the tolerated weight with nothing to shed (``sheddable``) departs by the forced
-    give-way (``give_way`` with ``force``, the 2026-11-27 rule), whose waiver keeps the load up to
+    A load over the tolerated weight once the relief has shed what it can (``forced_residual``)
+    departs by the forced give-way (``give_way`` with ``force``, the 2026-11-27 rule), whose waiver keeps the load up to
     the top of its slowdown step (``waiver_weight``: player-speed.cpp:43-51 counts only the step).
     An addition within that step costs no speed the departure does not already lose, so the ladder
     departs with it too.  Refusing it left a mandatory supply unbuyable for good: n1-b life-450
@@ -535,12 +536,53 @@ def forced_step_admits(policy: Any, snapshot: Any, added: int, *, item: Any = No
     raw = policy._inventory_weight_limit(snapshot)
     if raw is None:
         return False
-    weight = policy._inventory_weight(snapshot)
-    if weight <= tolerated_weight(raw) or sheddable(policy, snapshot):
+    residual = forced_residual(policy, snapshot)
+    if residual is None:
         return False
     from hengbot.town_pack_budget import forced_step_reserve
-    return weight + added + forced_step_reserve(policy, snapshot, item, added) <= waiver_weight(
-        raw, weight)
+    return residual + added + forced_step_reserve(policy, snapshot, item, added) <= waiver_weight(
+        raw, residual)
+
+
+def forced_residual(policy: Any, snapshot: Any) -> int | None:
+    """The load the forced give-way departs with, or None when the ladder departs without force.
+
+    The relief first sheds what it can on this board (``sheddable``: the unreserved surplus rows
+    and the quantities ``shed_candidates`` names that its disposal composes); when what is left
+    is still over the tolerated weight, nothing legal is left to shed and the ladder gives way by
+    force (``blocked_relief``) with that residual load.  None when the load is tolerated or the
+    shed reaches the tolerated weight (``swap_departs`` answers then).
+
+    Before 2026-12-11 any sheddable row closed the forced step, so a load the relief can lighten
+    only partly refused every addition, the mandatory supplies too, though the ladder departs
+    with it by force once the row is shed.  n1-a life-546 2026-12-11 17:24:20 (bot-92de2bd20):
+    243.4 lb of a 185.0 lb limit (221.9 lb tolerated, 258.9 lb the step's top) with seven kept
+    artifacts (owner 2026-11-20: only the named ones are sold) and the Home full (240/240); the one
+    sheddable row was a 3.0 lb crown, so 2 Rations (2.0 lb, stacking) were refused at both towns'
+    General Stores with 91-99 on the shelf, and the town end stopped
+    town:blocked:survival:food_ready (tests/test_n1a_546_packfull_food_1211_recorded.py).
+
+    None too while the shed lowers the load's slowdown step (``waiver_weight`` of the residual below
+    that of the load): the relief's sale goes first, and the step the departure keeps is read on the
+    load it leaves.  Admitting by the residual's step before the sale bought the rations one at a
+    time, each eaten before the next, while the step was still the load's; the relief's walk to a
+    buyer came after the sell stage and destroyed a *Destruction* scroll the Magic shop buys
+    (n1-a life-546 2026-12-11 05:37:53, 332.4 lb of a 185.0 lb limit, the shed of 61 rods and the
+    scroll from slowdown 3 to 1; tests/test_n1a_546_rod_hoard_1211_recorded.py).
+    """
+    raw = policy._inventory_weight_limit(snapshot)
+    if raw is None:
+        return None
+    weight = policy._inventory_weight(snapshot)
+    if weight <= tolerated_weight(raw):
+        return None
+    relief = policy._weight_relief_selection(snapshot)
+    chosen = list(relief.surplus)
+    residual = weight - sum(entry[2].weight * entry[3] for entry in (
+        *chosen, *shed_candidates(policy, snapshot, chosen, composable=True)))
+    if residual <= tolerated_weight(raw) or waiver_weight(raw, residual) < waiver_weight(raw, weight):
+        return None
+    return residual
 
 
 def forced_step_units(policy: Any, snapshot: Any, item: Any, quantity: int) -> int:
@@ -552,8 +594,7 @@ def forced_step_units(policy: Any, snapshot: Any, item: Any, quantity: int) -> i
     raw = policy._inventory_weight_limit(snapshot)
     weight = getattr(item, "weight", 0) or 0
     if (quantity <= 1 or raw is None or weight <= 0
-            or policy._inventory_weight(snapshot) <= tolerated_weight(raw)
-            or sheddable(policy, snapshot)):
+            or forced_residual(policy, snapshot) is None):
         return quantity
     return next((units for units in range(quantity, 0, -1)
                  if forced_step_admits(policy, snapshot, weight * units, item=item)), 1)

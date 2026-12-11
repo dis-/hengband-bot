@@ -360,8 +360,34 @@ def weight_departs(policy, snapshot, item, quantity: int) -> bool:
     from hengbot import overweight_departure
     if policy is None:
         return True
-    return overweight_departure.addition_departs(
-        policy, snapshot, max(0, getattr(item, "weight", 0) or 0) * max(1, quantity), item=item)
+    added = max(0, getattr(item, "weight", 0) or 0) * max(1, quantity)
+    return (overweight_departure.addition_departs(policy, snapshot, added, item=item)
+            or destruction_staff_step_admits(policy, snapshot, item, added))
+
+
+def destruction_staff_step_admits(policy, snapshot, item, added: int) -> bool:
+    """The 50F+ gate's missing *Destruction* staff (``destruction_staff_reserve_use``) departs with
+    an overweight load when the load after it stays in the slowdown step the load already costs
+    (overweight_departure ``waiver_weight``, player-speed.cpp:43-51 counts only the step), leaving
+    the forced step's claims their weight (``forced_step_reserve``): the staff costs no speed the
+    departure does not already lose, whether or not the relief can shed the rest
+    (``forced_step_admits`` asks nothing to be sheddable).
+
+    Owner 2026-12-11 「杖を最優先で買います」.  n1-a life-546 2026-12-11 17:21 (tests/
+    test_n1a_546_staff_acquire_1211_recorded.py): 242.8 lb of a 185.0 lb limit (step 1, top
+    258.9 lb), eight retained artifacts the full Home could not take; a 5.0 lb staff on the Black
+    Market's shelf was refused by the weight (the relief named sheddable rows it could not shed)."""
+    if added <= 0 or not destruction_staff_reserve_use(policy, snapshot, item):
+        return False
+    from hengbot.overweight_departure import tolerated_weight, waiver_weight
+    raw = policy._inventory_weight_limit(snapshot)
+    if raw is None:
+        return False
+    weight = policy._inventory_weight(snapshot)
+    if weight <= tolerated_weight(raw):
+        return False
+    return weight + added + forced_step_reserve(policy, snapshot, item, added) <= waiver_weight(
+        raw, weight)
 
 
 def take_weight_departs(policy, snapshot, item, quantity: int) -> bool:
@@ -516,14 +542,37 @@ def supply_floor_reserve_use(policy, snapshot, item) -> int:
     return 0
 
 
+def destruction_staff_reserve_use(policy, snapshot, item) -> int:
+    """The reserve slots a take or purchase of a Staff of *Destruction* may fill while the character
+    holds no *Destruction* means (destruction_use.holds_means: no reliable charged staff carried or
+    at Home, no absorbed power): the whole reserve, so the staff needs one free pack slot only (as
+    the full-Home relief's round trip, ``home_take_fits``).
+
+    Owner 2026-12-11, verbatim: 「11-04 の決定は変えません。杖が無い間は町に戻るたびに闇市を全部見回り、
+    杖を最優先で買います。」  Without the means the 50F+ gate refuses Angband (owner 2026-11-04,
+    2026-11-18), and the staff is the one thing the character waits for; the reserve keeps slots
+    for the dive's loot, a dive that never reaches the floors the staff opens.  n1-a life-546
+    (Rogue Lv50, 14.7M gold) lost its last staff on 2026-12-06 and held 22-23 of 23 slots at every
+    visit after (tests/test_n1a_546_staff_acquire_1211_recorded.py): a staff shelved at the Black
+    Market was refused against the four-slot reserve (``purchase_fits``)."""
+    if policy is None or getattr(item, "tval", None) != TVAL_STAFF:
+        return 0
+    from hengbot import destruction_means, destruction_use
+    if not destruction_means.is_staff(item) or destruction_use.holds_means(policy, snapshot):
+        return 0
+    return MIN_TERMINAL_FREE_PACK_SLOTS
+
+
 def leaf_reserve_use(policy, snapshot, item) -> int:
     """The reserve slots a take or purchase that answers a departure leaf or the open mining set's
     kit may fill (``identify_floor_reserve_use``, ``supply_floor_reserve_use``,
-    ``mining_kit_reserve_use``).  An equipment swap's own withdrawal reads its plan's room instead
-    (``transaction_reserve_use``)."""
+    ``mining_kit_reserve_use``), or the 50F+ gate's missing *Destruction* staff
+    (``destruction_staff_reserve_use``).  An equipment swap's own withdrawal reads its plan's room
+    instead (``transaction_reserve_use``)."""
     return max(identify_floor_reserve_use(policy, snapshot, item),
                supply_floor_reserve_use(policy, snapshot, item),
-               mining_kit_reserve_use(policy, snapshot, item))
+               mining_kit_reserve_use(policy, snapshot, item),
+               destruction_staff_reserve_use(policy, snapshot, item))
 
 
 def identify_staff_take_room(policy, snapshot, item) -> bool:

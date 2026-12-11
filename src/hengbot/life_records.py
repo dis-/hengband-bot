@@ -61,6 +61,7 @@ from hengbot.arrival_record import Arrivals
 from hengbot.deep_exposure import DeepExposure
 from hengbot.finale_fight_record import FinaleFights
 from hengbot.speed_item_record import SpeedItems
+from hengbot.staff_loss_record import StaffLosses
 from hengbot.town_visit_record import TownTime
 from hengbot.game_messages import KILL_LINES, KILL_LINES_EN
 
@@ -180,6 +181,7 @@ class LifeSummary:
         self.destruction = {"uses": 0, "landed": 0, "failed": 0, "unsettled": 0,
                             "cast_failed": 0}
         self.staff = {name: 0 for name in STAFF_COUNTS}
+        self.staff_losses = StaffLosses()
         self.process_starts = 0
         self.exits: dict = {}
         self.last_exit: dict | None = None
@@ -206,6 +208,7 @@ class LifeSummary:
         return {"version": VERSION, "bands": self.bands, "first_entry": self.first_entry,
                 "recall_reads": self.recall_reads, "town_visits": self.town_visits,
                 "destruction": self.destruction, "destruction_staff": self.staff,
+                "destruction_staff_losses": self.staff_losses.as_record(),
                 "process_starts": self.process_starts,
                 "exits": self.exits, "last_exit": self.last_exit, "ended": self.ended,
                 "current": self.current, "deep_exposure": self.deep.as_record(),
@@ -228,6 +231,7 @@ class LifeSummary:
         life.destruction.update(stored.get("destruction") or {})
         life.staff.update({key: int(value) for key, value in
                            (stored.get("destruction_staff") or {}).items() if key in life.staff})
+        life.staff_losses = StaffLosses.from_record(stored.get("destruction_staff_losses"))
         life.process_starts = int(stored.get("process_starts", 0))
         life.exits = dict(stored.get("exits") or {})
         life.last_exit = stored.get("last_exit")
@@ -293,6 +297,7 @@ class LifeSummary:
         self.finale.note(policy, snapshot, reason, fresh)
         self._guarded("arrivals", self.arrivals.note, snapshot, key, reason, facts, now, fresh)
         self._guarded("speed_items", self.speed_items.note, snapshot, now)
+        self._guarded("staff_losses", self.staff_losses.note, snapshot, key, reason, now)
         self._guarded("town_time", self.town_time.note, policy, snapshot, reason, now,
                       WALL_GAP_CAP_SECONDS)
 
@@ -401,6 +406,9 @@ def current(policy, snapshot, now: float) -> dict:
              "dungeon": snapshot.floor_key[0], "depth": snapshot.dungeon_level,
              "next_gate": {"depth": next_depth,
                            "unmet": sorted(policy._missing_required_abilities(snapshot, next_depth))}}
+    angband = angband_gate(policy, snapshot)
+    if angband is not None:
+        block["angband_gate"] = angband
     alternate = getattr(policy, "_alternate_dungeon", None)
     if alternate is not None:
         reason = getattr(policy, "_alternate_dungeon_reason", None)
@@ -420,6 +428,23 @@ def current(policy, snapshot, now: float) -> dict:
         block["last_arrival"] = arrivals["open"] or arrivals["last"]
         block["destruction_cast_failed"] = life.destruction.get("cast_failed", 0)
     return block
+
+
+def angband_gate(policy, snapshot) -> dict | None:
+    """The heartbeat's Angband gate: Angband's recall landing and the depth-gate rows it misses
+    (``_missing_required_abilities`` with the carried and Home pieces, the town's destination
+    reading: angband_hold ``depth_gated``, alternate_lease ``angband_qualifies``), beside
+    ``next_gate`` (the depth the character is diverted to).  None before Angband's recall opens.
+
+    n1-a life-546 lost its last Staff of *Destruction* on 2026-12-06 and dived the Mountain 43-47F
+    for five days; ``next_gate`` showed the Mountain's ``{"depth": 46, "unmet": []}`` throughout,
+    and the refused Angband 50F+ (``destruction``) was in no heartbeat (owner 2026-12-11)."""
+    from hengbot.model import DUNGEON_ANGBAND
+    if not snapshot.angband_recall_unlocked:
+        return None
+    landing = int(policy._dungeon_entry_depth(snapshot, DUNGEON_ANGBAND, via_recall=True) or 0)
+    return {"depth": landing,
+            "unmet": sorted(policy._missing_required_abilities(snapshot, landing, owned=True))}
 
 
 def finale_unmet(policy) -> list:
