@@ -142,7 +142,8 @@ STUCK_MEMORY = "_deep_stuck_reached"  # (floor_key, frozenset of the goals reach
 # being one as the walk comes near -- so the reached goals (``STUCK_MEMORY``) count none of them).
 LEAVE_FRONTIER_STEPS = 298
 # (floor_key, the frontier steps walked under LEAVE, the game turn of the last one counted, the
-# frontier the tour heads for (``_tour_step``, 2026-12-02))
+# goal the stuck walk heads for (``_tour_step``: the leave's frontier 2026-12-02, the walk outside
+# the leave too 2026-12-11))
 LEAVE_TOUR_MEMORY = "_deep_leave_tour"
 # (floor_key, spent): this floor's navigation livelock was handed to ``stuck_key``
 # (``livelock_key``); spent: a later trip of the floor reads Recall.
@@ -615,7 +616,20 @@ def stuck_key(policy, snapshot, *, recall: bool = True) -> str | None:
                 counted = toured + 1 if memory[2] != snapshot.turn else toured
                 setattr(policy, LEAVE_TOUR_MEMORY, (snapshot.floor_key, counted, snapshot.turn, target))
         if walk is None and not leaving:
-            walk = policy._nearest_goal_step(snapshot, lambda grid: grid.position in goals)
+            # The goal walked to is kept here too (``_tour_step``, 2026-12-11): a fresh nearest
+            # pick on each board turned the walk around whenever another goal came nearer on
+            # the way (owner 2026-12-11 「同じ領域を無駄に何往復もすること」).  No step is counted
+            # toward the leave's bound outside the leave.
+            memory = getattr(policy, LEAVE_TOUR_MEMORY, None)
+            if memory is None or memory[0] != snapshot.floor_key:
+                memory = (snapshot.floor_key, 0, None, None)
+            target = memory[3] if len(memory) > 3 else None
+            if target is not None:
+                walk, target = _tour_step(policy, snapshot, target, goals)
+            if walk is None:
+                walk, target = _tour_step(policy, snapshot, None, goals)
+            if walk is not None:
+                setattr(policy, LEAVE_TOUR_MEMORY, (snapshot.floor_key, memory[1], memory[2], target))
         if walk is not None:
             policy.last_reason = STUCK_WALK_REASON
             return policy._step_toward(snapshot, walk)

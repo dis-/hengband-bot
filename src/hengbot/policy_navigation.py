@@ -4,7 +4,7 @@ from collections import Counter, deque
 from heapq import heappop, heappush
 from itertools import count
 from hengbot import deep_detection_rod, deep_fall_guard, deep_turnback, destruction_means, loot_memory, finale_descent, means_spent_loop, mining_loadout, return_start, ring_band
-from hengbot import departure_leaf_classes, dive_haul
+from hengbot import departure_leaf_classes, dive_haul, unrevealed_frontier
 from hengbot import area_mapping, cross_rules, dive_floor, door_detect_cover, walk_vetoes, dungeon_shop, combat_answer, dark_recall, deep_teleport, fled_floor_stairs, immobile_threat_memory, left_cells, locked_doors, loot_frontier, mapped_area, me_powers, quest_find_exit, sealed_pocket, trap_warning, tunnel_feasibility, unseen_strike
 from hengbot.town_hold import (
     ENTRANCE_OWNERS as CLAIM_ENTRANCE_OWNERS,
@@ -1692,6 +1692,12 @@ class NavigationMixin:
                 self._explore_path = []
                 identity = None
             elif not self._explore_goal_evidence_matches(snapshot, identity):
+                self._retire_explore_goal(identity)
+                identity = None
+            elif (identity.kind == ExplorationGoalKind.FRONTIER
+                  and unrevealed_frontier.note_arrival(self, snapshot, identity.position)):
+                # Stood on and its unknown neighbours did not show: written off now, not
+                # after FRONTIER_EXHAUST_VISITS more walks to it (unrevealed_frontier).
                 self._retire_explore_goal(identity)
                 identity = None
         if identity is not None and (oscillating or not self._explore_path):
