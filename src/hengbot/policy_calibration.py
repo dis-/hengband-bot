@@ -13,6 +13,9 @@ DUMP_MTIME_TOLERANCE_NS = 100_000_000
 
 _PROCESS_SESSION_ID: str | None = None
 
+# ``CalibrationMixin._calibration_acquisition``'s answer for a calibration no dump can give.
+UNACQUIRABLE = "calibration-unacquirable:"
+
 
 def process_calibration_session_id() -> str:
     """The calibration session identity of this bot process."""
@@ -289,6 +292,44 @@ class CalibrationMixin:
             self.request_character_dump()
             return None
         return calibration
+
+    def _calibration_acquisition(self, snapshot: Snapshot) -> str | None:
+        """The calibration's next step for a reader that cannot go on without it (finale_prep's
+        check step, whose search policy_equipment answers ``calibration-required`` without one).
+
+        None when the calibration is held or its dump is on the way (requested, posted or
+        answered and not yet read): the periodic dump key takes the next safe filler.  Else the
+        dump is requested here (None), or the reason no dump answers it now:
+
+        * ``timed-effect:<effects>``: the board shows a timed effect the sheet cannot subtract
+          (character_sheet ``temporary_bonuses``), so a dump now is refused as
+          ``unknown-timed-effect`` (the effect runs out with game time);
+        * ``calibration-unacquirable:<why>``: no dump file is configured, or the held calibration carries an
+          intrinsic capability the evaluator does not model.
+
+        The cadence's dump (cli CharacterDumpCadence, every 1800 s) was the only other source: n1-c
+        life-235 (2026-12-11 23:05:00, back from 99F with the Potions of Resistance's timed
+        resistances on the board) spent it on a dump refused as
+        ``unknown-timed-effect:resist_acid,resist_elec,resist_fire,resist_pois``; the effects ran out
+        within the visit, nothing asked again, and the check step waited for a search that never
+        ran until town:blocked:repetition (23:06:05)."""
+        from hengbot.character_sheet import CharacterSheetUnavailable, temporary_bonuses
+        calibration = self._character_calibration
+        if calibration is not None:
+            if calibration.intrinsic_capabilities:
+                return UNACQUIRABLE + "unsupported-intrinsic-capability"
+            return None
+        if self._character_dump_path is None:
+            return UNACQUIRABLE + "no-dump-file"
+        if (self._periodic_dump_requested or self._calibration_dump_pending is not None
+                or self._calibration_dump_response is not None):
+            return None
+        try:
+            temporary_bonuses(frozenset(snapshot.player.status_bar or ()))
+        except CharacterSheetUnavailable as exc:
+            return "timed-effect:" + str(exc).rpartition(":")[2]
+        self.request_character_dump()
+        return None
 
     def _home_stat_restore_candidate(
         self, snapshot: Snapshot

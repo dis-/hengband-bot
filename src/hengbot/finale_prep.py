@@ -25,7 +25,9 @@ keys come from ``town_key`` (the objectives ladder, before the ordinary town wor
               ``_angband_finale_feasibility``, run only in this step) chose a set meeting every
               equipment condition (``set_missing``: speed after the weight, the resistances,
               telepathy, resist curse, resist blindness or light, the *Destruction* means of that
-              set: the absorbed power unless the set wears a NO_MAGIC).
+              set: the absorbed power unless the set wears a NO_MAGIC).  The search needs the
+              character's calibration: without one the step asks its owner for the dump
+              (``_check_calibration``), or stops as ``check:calibration-unacquirable:<why>``.
 ``ammo``      owner 2026-11-23 「魔道具術師は決戦で矢は撃たない。全て自宅に預ける。」: every carried
               ammunition stack is deposited at the Home through the ordinary deposit route (the
               carry target is 0 from here: angband_finale ``no_ammunition``; the town need
@@ -523,6 +525,25 @@ def check_done(policy, snapshot) -> None:
         _go(policy, held, AMMO)
 
 
+def _check_calibration(policy, snapshot, held) -> None:
+    """The check step's search needs the character's calibration (policy_equipment answers
+    ``calibration-required`` without one and runs no search, so ``check_done`` never ran): its
+    owner is asked for it (policy_calibration ``_calibration_acquisition``: the dump requested, which
+    the periodic dump key posts in place of this decision's filler), and a calibration no dump can
+    give stops the phase by name (``check:calibration-unacquirable:<why>``).  A timed effect the
+    sheet cannot read waits on the board until it runs out (the step's ``STEP_LIMIT`` bounds it).
+
+    n1-c life-235 (2026-12-11 23:05:45-23:06:05, Zombie Magic-Eater Lv50, back from 99F): the
+    calibration was refused for the timed resistances of the expedition's Potions of Resistance, the
+    resistances ran out during the visit, nothing asked for the dump again, and the town held
+    ``town:finale-hold:phase`` 46 times until town:blocked:repetition, the Restore Mana and the
+    *Healing* still at Home."""
+    from hengbot.policy_calibration import UNACQUIRABLE
+    answer = policy._calibration_acquisition(snapshot)
+    if answer is not None and answer.startswith(UNACQUIRABLE):
+        _stop(policy, held, f"check:{answer}")
+
+
 def departure_reached(policy, snapshot) -> None:
     """The town's Word of Recall read while a step before ``recall`` runs: the town had nothing
     left to do for that step, so the phase stops and the 95F departure goes on."""
@@ -866,6 +887,9 @@ def town_key(policy, snapshot) -> str | None:
         return None
     if held.step == HOME and not _home_current(policy):
         return _read_home_key(policy, snapshot)
+    if held.step == CHECK:
+        _check_calibration(policy, snapshot, held)
+        return None
     if held.step == FOOD:
         return _food_key(policy, snapshot, held)
     if held.step != SUPPLIES or policy._home_errand.active:
