@@ -25439,6 +25439,17 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "angband_finale_battle.py:_shut_out_key": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon only: angband_finale_battle.key answers only on Angband 99F/100F with the readiness latched (applies), or on Angband 95F-98F for the small-floor option (_small_floor refuses the town).",
+    "evidence": "No way to the last-seen cell out of a strong non-target's lines, the way around with Stone to Mud included: wait out of the lines, and past SHUN_DETECT_EVERY such boards in a row decide Word of Recall (recall_permitted shut_out) instead of a hold without end (coordinator 2026-12-12, n1-d life-008 99F).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "angband_finale_battle.py:_around_move": {
     "classification": "dungeon-only",
     "rows": [
