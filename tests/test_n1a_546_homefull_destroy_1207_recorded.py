@@ -213,7 +213,8 @@ class HomeFullDestroy546RecordedTest(unittest.TestCase):
                           (STORE_ALCHEMIST, "スピードの薬"), (STORE_MAGIC, "知能のアミュレット"),
                           *[(STORE_ALCHEMIST, "スピードの薬")] * 7])
         self.assertEqual(visit.refusals, [])
-        self.assertEqual(len(visit.shelf), 235)
+        # 235 rows with the 3 cap-tidy sales of before 2026-12-11; 232 after the 7 (above).
+        self.assertEqual(len(visit.shelf), 232)
         # No book is sold or destroyed; the spare [入門書] goes onto the Home's row of it.
         books = [(entry["sval"], entry["count"]) for entry in visit.raw["inventory"]
                  if entry["tval"] == BOOK_TVAL]
