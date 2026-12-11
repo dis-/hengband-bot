@@ -21,8 +21,8 @@ Magic shop sells no rod but the Pesticide's General store row); the Black Market
 The rule (``applies``: the deepest recall depth of the character's dungeons, or the floor it
 stands on, is 50F or deeper):
 
-* own one: the carried rod is never shelved, sold or destroyed (``retained_count``, the retention
-  authority's ``RETENTION_BRANCH``); with none carried, a Home rod is taken out (``home_missing``,
+* own one: ``CARRY_RODS`` carried rods are never shelved, sold or destroyed (``retained_count``,
+  the retention authority's ``RETENTION_BRANCH``; the rods past them are surplus); with none carried, a Home rod is taken out (``home_missing``,
   the Home catalogue binder, as teleport_away_carry); with none carried or at Home, a shelved rod
   is bought first (bm_destruction_fund's "detection-rod" row of PRIORITY_WARES, rung
   "priority-ware:detection-rod"), only from the gold above the departure resupply: no Home spare
@@ -116,6 +116,15 @@ REASON = "deep-detection-rod"
 ZAP_REASON = f"{REASON}:zap"
 WAIT_REASON = f"{REASON}:wait-recharge"
 RETENTION_BRANCH = "deep-detection-rod"
+# The carried rods the retention keeps (supervisor 2026-12-11, DECISIONS.md, under the owner's
+# 2026-11-26 permission; the owner's 「持つ」 gave no count).  A stack of N rods zaps N times a
+# recharge (inventory/recharge-processor.cpp:81-100: each charging rod takes one off the stack's
+# timeout a turn), one rod's recharge being DETECTION_ROD_PVAL ticks (990 game turns).  n1-a
+# life-546's 50F+ dives in its incident captures 2026-12-01..05 (about 5,500 decisions, 8-9 rods
+# carried) zapped 11 times and never waited; the most zaps within one recharge were 3 (2026-12-03
+# 08:21, 791 game turns apart: gaps 471 and 320), so 3 rods cover the rate measured.  Keeping
+# every rod picked up was a hoard: 17 (25.5 lb) on 2026-12-11 at 332.4 lb of a 185.0 lb limit.
+CARRY_RODS = 3
 MEMORY = "_deep_detection_rod"
 FAILURES_PER_PLACE = 3
 # The owner's 「50F以降」: the rule's depth (as the other 50F+ rules read it, not the admission).
@@ -174,8 +183,9 @@ def purchase_wanted(policy, snapshot) -> bool:
 
 
 def retained_count(snapshot, item) -> int:
-    """The carried rods are kept (never shelved, sold or destroyed) while the rule applies."""
-    return item.count if is_rod(item) and applies(snapshot) else 0
+    """``CARRY_RODS`` of the carried rods are kept (never shelved, sold or destroyed) while the
+    rule applies; the rods past them are surplus (the weight relief sells them)."""
+    return min(item.count, CARRY_RODS) if is_rod(item) and applies(snapshot) else 0
 
 
 def home_missing(policy, snapshot, item) -> int:

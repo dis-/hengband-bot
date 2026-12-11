@@ -40,6 +40,11 @@ no shed: row 14 gives way with ``force`` (nothing-to-shed, the 2026-11-27/28 rul
 shed departs as is) and the town end departs on the same board without the walk
 (``test_today_row_14_departs_without_the_walk``, as test_n1a_545_shop_travel_empty_1128_recorded
 row 198 of the same life).
+
+Held at the recorded rod keepers (tests/support/whole_rod_stacks.py, DECLARED CONSTRUCTED): the
+character carries 4 Rods of Teleport Other and 6 Rods of Detection, past the keepers' counts of
+2026-12-11 (1 and 3); under them the rods are surplus that the relief sells first, which is
+tests/test_n1a_546_rod_hoard_1211_recorded.py's subject, not this one's.
 """
 import tests  # noqa: F401 -- isolate runtime files for a bare-module run
 
@@ -58,6 +63,7 @@ from hengbot.latch_onset_capture import checkpoint_bytes, restore_checkpoint_byt
 from hengbot.model import DUNGEON_ANGBAND, parse_snapshot
 from hengbot.policy import HengbotPolicy, staged_prompt_chain_matches
 from support.town_arrival_fixture import load
+from support import whole_rod_stacks
 from test_n1a_546_weight_halt_1204_recorded import reverted
 
 FIXTURE = Path(__file__).with_name("fixtures") / "n1a-545-recall-contradiction-1128"
@@ -211,6 +217,11 @@ class RecallContradiction545RecordedTest(unittest.TestCase):
         dungeon["floor"] = {**dungeon["floor"], "dungeon_id": DUNGEON_ANGBAND, "level": depth}
         dungeon["turn"] = self.cancel_board.turn + 200
         return parse_snapshot(dungeon, policy._monrace_knowledge)
+
+
+def setUpModule():
+    # The rod keepers the visit was recorded with (module docstring).
+    unittest.addModuleCleanup(whole_rod_stacks.patches().close)
 
 
 if __name__ == "__main__":

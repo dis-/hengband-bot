@@ -160,9 +160,15 @@ def give_way(policy: Any, snapshot: Any, cause: str, *, force: bool = False) -> 
 
 
 def release_home_route_terminal(policy: Any) -> None:
-    """End Home's route terminal (``HOME_ROUTE_TERMINAL``): the waiver, or the relief's sale walking
-    to a buyer (policy_home ``_overweight_surplus_sale_key``), answers after it."""
-    if policy._town_blocked_reason == HOME_ROUTE_TERMINAL:
+    """End the weight's own stops: Home's route terminal (``HOME_ROUTE_TERMINAL``) and the town
+    end's stop naming the weight leaf (``WEIGHT_LEAF``).  The waiver, or the relief's sale walking
+    to a buyer (policy_home ``_overweight_surplus_sale_key``), answers after them.  The town end's
+    ``survival:inventory_weight_ready`` refused that walk (policy_shop ``_shopping_approach_step``
+    returns no step while a stop is named), and the sale fell to destroying the ware: replayed
+    from n1-a life-546 2026-12-11 05:37:53 (tests/test_n1a_546_rod_hoard_1211_recorded.py), the 43
+    surplus Rods of Teleport Other (store value 1,400 each) were destroyed beside a Magic shop."""
+    if policy._town_blocked_reason in (HOME_ROUTE_TERMINAL, f"survival:{WEIGHT_LEAF}",
+                                       f"unmet:{WEIGHT_LEAF}"):
         policy._town_blocked_reason = None
 
 

@@ -419,17 +419,22 @@ class HomeMixin:
                             else len(self._home_knowledge_items) if self._home_knowledge_current else None))
             state["pending"] = pending
         if stores and snapshot.store is None:
-            target = stores[0]
             # The Home route's own terminal (Home's passes spent) never refuses the sale that
             # answers after it (departure_rescues: overweight-sale).  n1-a life-545 2026-11-27
             # 10:28:49: the need router's overweight-home-unreachable refused the walk to the
             # Weapon Smith with 10 unreserved iron shots to sell, and the visit stopped.
             overweight_departure.release_home_route_terminal(self)
-            self._rearm_town_store_for_new_work(target)
-            step = self._shopping_approach_step(snapshot, target, requester="shop-sell")
-            if step is not None:
-                return self._town_producer_entry("_shopping_approach_key",
-                    lambda: self._shopping_approach_key(snapshot, step, "shop:travel"), family="shop-sell")
+            # Each buyer in order, not the first alone: replayed from n1-a life-546 2026-12-11
+            # 05:37:53 (tests/test_n1a_546_rod_hoard_1211_recorded.py), the Alchemist (first of
+            # the *Destruction* scroll's buyers) was observed unavailable and the scroll was
+            # destroyed beside the Magic shop that buys it.
+            for target in stores:
+                self._rearm_town_store_for_new_work(target)
+                step = self._shopping_approach_step(snapshot, target, requester="shop-sell")
+                if step is not None:
+                    return self._town_producer_entry("_shopping_approach_key",
+                        lambda: self._shopping_approach_key(snapshot, step, "shop:travel"),
+                        family="shop-sell")
             if overweight_departure.give_way(self, snapshot, "sale-store-unreachable"):
                 return None
             # No walk to a buyer: the ware is destroyed instead.

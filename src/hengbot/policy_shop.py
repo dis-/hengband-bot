@@ -52,7 +52,7 @@ from hengbot import finale_prep, optional_stock, quest_optional_carry
 from hengbot import home_pass_charge, overweight_departure
 from hengbot import ability_gear, approach_answer, approach_walk, consumable_policy, me_capability, me_device_policy, me_staff_sequence, zul_trip
 from hengbot.never_dispose import never_disposed
-from hengbot import finale_bm_tour, fundraising_route, restore_mana_target
+from hengbot import deep_detection_rod, finale_bm_tour, fundraising_route, restore_mana_target, teleport_away_carry
 from hengbot import item_fate, item_use_route
 from hengbot import fundraising_survival, mining_loadout, mining_oil_sale, slot_lending
 from hengbot.magic_eater_devices import is_mana_food_ware
@@ -782,6 +782,13 @@ class ShopMixin(InStoreMixin):
                 # A Rod of Light is redundant beside the lantern; sell it too. Only
                 # this sval is listed, so useful rods (e.g. Identify) are kept.
                 or (item.tval == TVAL_ROD and item.sval == SV_ROD_LITE)
+                # The rods past a carried rod keeper's count (teleport_away_carry and
+                # deep_detection_rod ``CARRY_RODS``): what a dive picked up onto the kept
+                # stack is sold at the next visit, so the stack never grows again (n1-a
+                # life-546 2026-12-11: 44 and 17 rods, every one picked up, none sold).
+                or (item.tval == TVAL_ROD
+                    and (teleport_away_carry.retained_count(snapshot, item) > 0
+                         or deep_detection_rod.retained_count(snapshot, item) > 0))
             )
             and (item.slot != reserve_slot or item.slot == surplus_slot)
             and item_available(self, snapshot, item, "shop-sell", "sell")
@@ -4831,13 +4838,21 @@ class ShopMixin(InStoreMixin):
             return LEAVE_STORE_KEY
 
         item_signature = self._item_signature(item)
-        attempts = 1
+        # The refused sales of this ware so far: a posted sale whose ware survived (the
+        # await-sale observation in ``_batch_sell_key`` advances the count).  Composing, its
+        # inscription step and a re-entry of the store are not attempts.  Counted per call
+        # until 2026-12-11, an inscription, a composed sale another owner's leave replaced and
+        # the re-entry's inscription spent the three attempts before any sale was posted: the
+        # Magic shop was recorded as refusing and the overweight relief destroyed 14 surplus
+        # Rods of Detection (n1-a life-546 2026-12-11 05:37:53, replayed in
+        # tests/test_n1a_546_rod_hoard_1211_recorded.py).
+        attempts = 0
         if self._store_sell_attempt is not None:
             previous_signature, previous_count, previous_attempts = (
                 self._store_sell_attempt
             )
             if previous_signature == item_signature and item.count >= previous_count:
-                attempts = previous_attempts + 1
+                attempts = previous_attempts
         self._store_sell_attempt = (item_signature, item.count, attempts)
 
         pack_state = tuple(
@@ -4877,8 +4892,8 @@ class ShopMixin(InStoreMixin):
             self.last_reason = rejected_reason
             self._offer_store_sale_leave(snapshot)
             return LEAVE_STORE_KEY
-        # Three cross-snapshot attempts are enough to prove that the prompt
-        # chain is not completing; continuing risks leaking tail keys.
+        # Three refused sales are enough to prove that the prompt chain is not
+        # completing; continuing risks leaking tail keys.
         if attempts >= SELL_ATTEMPT_LIMIT:
             self._unsellable_items.add(item_signature)
             self._set_town_store_attempted(store.store_type, snapshot.turn, "sell-attempt-limit")
