@@ -404,6 +404,15 @@ def _speed(policy, snapshot, profile, board) -> str | None:
     return speed_dose.key(policy, snapshot, SPEED_REASON)
 
 
+def survival_stage_answer(reason) -> bool:
+    """Whether ``reason`` is an answer of ``survival_stage`` on a board with an enemy: the cure, the
+    Healing, the haste (``CURE_REASON``, ``HEAL_REASON``, ``SPEED_REASON``, with the cast's suffix of an
+    absorbed power, speed_dose).  They care for the player and answer no hostile: a sweep round that
+    answered only these met nothing (quest_room_sweep ``_note_contact``)."""
+    return any(reason == base or str(reason).startswith(base + ":")
+               for base in (CURE_REASON, HEAL_REASON, SPEED_REASON))
+
+
 def survival_stage(policy, snapshot, profile, board, *, enemy: bool | None = None,
                    restore=None, haste: bool = True) -> str | None:
     """The survival stage every branch of every floor plan enters (dungeon_ladder FLOOR_PLANS;

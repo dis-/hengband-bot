@@ -393,7 +393,18 @@ def _note_contact(policy, snapshot, navigator, answered, *, enemy, mark: tuple) 
     round was found empty and kill_all_patrol was never asked: the stops were walked 100 times and the
     plan stopped by name (``NOTHING_LEFT_REASON``, 20:21:45) with the quest open.  Owner 2026-11-13
     「全滅クエストで作戦を終えても終わらない時は周回して探す・感知があれば感知して探す」: a round in which
-    the plan answered nothing is a round that found nothing, and the patrol hunts what is known."""
+    the plan answered nothing is a round that found nothing, and the patrol hunts what is known.
+
+    The survival stage's own answers (the cure, the Healing, the haste: quest_plan_base
+    ``survival_stage_answer``) care for the player and answer no hostile either.  n1-c life-235 (Quest 33,
+    2026-12-11 11:20-11:45, Zombie Magic-Eater Lv47, HP full, every tracked summoner dead): the hiding
+    巨大火アリ (race 548) left of the Queens' summons stood across the lava rows at (10..11,9..12) and
+    (10..11,58..61), in view from the bottom corridor's ends [26,18] and [27,66] at 15-17 cells, beyond
+    the shot's reach (RANGED_MAX_DISTANCE 10), never coming and never closed on (owner 2026-11-25 (b)-1).
+    The always-hasted row's dose came due on those boards about once a round, each counted the round's
+    contact, so no round was found empty and kill_all_patrol (the detection and the hunt of what is
+    known) was never asked: the rounds were walked from 89 on, about 12,000 steps, until the floor-dwell
+    stop at 11:45:46."""
     if not any(monster.hostile for monster in (*snapshot.visible_monsters, *snapshot.detected_monsters)):
         return
     if answered is None:
@@ -401,7 +412,8 @@ def _note_contact(policy, snapshot, navigator, answered, *, enemy, mark: tuple) 
     elif policy.last_reason == HOLD_REASON:
         engaged = _walk_mark(navigator) == mark
     else:
-        engaged = policy.last_reason not in _WALK_REASONS
+        engaged = (policy.last_reason not in _WALK_REASONS
+                   and not quest_plan_base.survival_stage_answer(policy.last_reason))
     if engaged:
         navigator.sweep_round_contact = True
 
