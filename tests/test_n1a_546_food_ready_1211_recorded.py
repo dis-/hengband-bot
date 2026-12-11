@@ -32,6 +32,11 @@ Every row is replayed through the public ``choose_key`` with the fix held off an
 record.  DECLARED CONSTRUCTED: the General Store's page is the remembered shelf the policy holds
 (its shelf evidence) shown at the store's entrance, and the departure test adds the 6 Rations to the
 stop board's carried stack.  The restored policies forget their shelf dry runs (``restored``).
+
+Held at the recorded rod keepers (tests/support/whole_rod_stacks.py, DECLARED CONSTRUCTED): the
+character carries 44 Rods of Teleport Other and 17 Rods of Detection, past the keepers' counts of
+2026-12-11 (1 and 3); under them the rods are surplus that the relief sells first, which is
+tests/test_n1a_546_rod_hoard_1211_recorded.py's subject, not this one's.
 """
 import tests  # noqa: F401 -- isolate runtime files for a bare-module run
 
@@ -48,6 +53,7 @@ from hengbot.latch_onset_capture import checkpoint_bytes, restore_checkpoint_byt
 from hengbot.model import STORE_GENERAL, TVAL_FOOD
 from hengbot.policy import HengbotPolicy, staged_prompt_chain_matches
 from support.town_arrival_fixture import load
+from support import whole_rod_stacks
 
 FIXTURE = Path(__file__).with_name("fixtures") / "n1a-546-food-ready-1211"
 STEP_OFF_ROW = 16
@@ -203,6 +209,11 @@ class FoodReady546RecordedTest(unittest.TestCase):
         self.assertNotIn("blocked", reason)
         self.assertEqual(reason, "town:repetition-depart:recall")
         self.assertTrue(key.startswith("r"), repr(key))
+
+
+def setUpModule():
+    # The rod keepers the visit was recorded with (module docstring).
+    unittest.addModuleCleanup(whole_rod_stacks.patches().close)
 
 
 if __name__ == "__main__":

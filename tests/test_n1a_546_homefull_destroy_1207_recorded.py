@@ -30,6 +30,11 @@ forever) and ends when the visit leaves this town's stores (the cross-town shopp
    book is sold or destroyed, no stop.  Since the supervisor's 2026-12-07 supply cap
    (home_supply_cap) the full-Home relief and the cap tidy also sell rows of 99 Potions of Speed
    past the kind's keep (pinned with sale prices in tests/test_home_supply_cap_1207_recorded.py).
+
+Held at the recorded rod keepers (tests/support/whole_rod_stacks.py, DECLARED CONSTRUCTED): the
+character carries 28 Rods of Teleport Other and 11 Rods of Detection, past the keepers' counts of
+2026-12-11 (1 and 3); under them the rods are surplus that the relief sells first, which is
+tests/test_n1a_546_rod_hoard_1211_recorded.py's subject, not this one's.
 """
 import tests  # noqa: F401 -- isolate runtime files for a bare-module run
 
@@ -51,6 +56,7 @@ from hengbot.model import STORE_ALCHEMIST, STORE_ARMOURY, STORE_MAGIC, parse_sna
 from replay_town_arrival import cli_driver
 from support.town_arrival_fixture import load
 from support.town_visit_sim import TownVisit, UnknownKey, post
+from support import whole_rod_stacks
 
 FIXTURE = Path(__file__).with_name("fixtures") / "n1a-546-homefull-destroy-1207"
 POLICY = Path(__file__).with_name("fixtures") / "n1a-546-temple-restock-1207"
@@ -197,12 +203,15 @@ class HomeFullDestroy546RecordedTest(unittest.TestCase):
         # The mail; and (supervisor 2026-12-07, home_supply_cap) the Speed rows of 99 past the
         # kind's keep, which pile onto no carried stack: three by the full-Home relief, then
         # the cap tidy's until the sell stage closes (this simulation pays no gold, so no sale
-        # is progress); the ring and the amulet the freed rows let the deposits move.
+        # is progress); the ring and the amulet the freed rows let the deposits move.  The cap
+        # tidy sold 3 rows until 2026-12-11, while the sale's attempt count (policy_shop
+        # ``_store_sell_key``) advanced on every composition (each row of 99 is the same ware at
+        # the same count); counting refused sales only, it sells 7 (n1a-546-rod-hoard-1211).
         self.assertEqual([(event[1], event[2].split(" ")[0]) for event in sold],
                          [(STORE_ALCHEMIST, "スピードの薬"), (STORE_ARMOURY, "ウルクのスプリント・メイル"),
                           (STORE_MAGIC, "器用さの指輪"), (STORE_ALCHEMIST, "スピードの薬"),
                           (STORE_ALCHEMIST, "スピードの薬"), (STORE_MAGIC, "知能のアミュレット"),
-                          *[(STORE_ALCHEMIST, "スピードの薬")] * 3])
+                          *[(STORE_ALCHEMIST, "スピードの薬")] * 7])
         self.assertEqual(visit.refusals, [])
         self.assertEqual(len(visit.shelf), 235)
         # No book is sold or destroyed; the spare [入門書] goes onto the Home's row of it.
@@ -253,6 +262,11 @@ class HomeFullDestroy546RecordedTest(unittest.TestCase):
             key = self.driver(policy, heavy, policy.choose_key(heavy))
         self.assertNotIn("blocked", policy.last_reason or "")
         self.assertFalse(key and key.startswith("0") and key.endswith(BOOK), key)
+
+
+def setUpModule():
+    # The rod keepers the visit was recorded with (module docstring).
+    unittest.addModuleCleanup(whole_rod_stacks.patches().close)
 
 
 if __name__ == "__main__":

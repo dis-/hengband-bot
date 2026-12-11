@@ -26,6 +26,11 @@ The revert proofs run the first visit again with one hunk reverted (a patch each
 
 DECLARED CONSTRUCTED: a sale pays ``item_fate.sale_value`` a unit (the bot's own known value of the
 kind; the store's offer is not modelled), so the stage deadlines see the gold of each sale.
+
+Held at the recorded rod keepers (tests/support/whole_rod_stacks.py, DECLARED CONSTRUCTED): the
+character carries 28 Rods of Teleport Other and 11 Rods of Detection (the 546 fixture of
+2026-12-07), past the keepers' counts of 2026-12-11 (1 and 3); under them the rods are surplus that the relief sells first, which is
+tests/test_n1a_546_rod_hoard_1211_recorded.py's subject, not this one's.
 """
 import tests  # noqa: F401 -- isolate runtime files for a bare-module run
 
@@ -46,6 +51,7 @@ from hengbot.model import (
 )
 from hengbot.never_dispose import kept_staff
 from support.town_visit_sim import TownVisit, post
+from support import whole_rod_stacks
 from test_n1a_546_homefull_destroy_1207_recorded import BOARDS, LEFT_TOWN, STOPPING, board, restored
 
 SPEED = (TVAL_POTION, SV_POTION_SPEED)
@@ -395,6 +401,11 @@ class HomeSupplyCap1207RecordedTest(unittest.TestCase):
             mock.patch.object(home_cap, "one_supply_kind", lambda _p, _s, planned: planned),
             shelf_edit=edit, stop=tidy_take)
         self.assertTrue((tidy_take(visit) or "").startswith("耐冷の薬"), visit.events)
+
+
+def setUpModule():
+    # The rod keepers the visit was recorded with (module docstring).
+    unittest.addModuleCleanup(whole_rod_stacks.patches().close)
 
 
 if __name__ == "__main__":

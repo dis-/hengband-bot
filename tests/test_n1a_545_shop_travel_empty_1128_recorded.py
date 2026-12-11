@@ -31,6 +31,11 @@ gives way with ``force`` (nothing-to-shed, 198.4 lb on 165.0 lb) and departs wit
 
 DECLARED CONSTRUCTED: the departure after the page is left is read on the recorded row-198 board
 (the outside board the travel left from; the store page has no town map).
+
+Held at the recorded rod keepers (tests/support/whole_rod_stacks.py, DECLARED CONSTRUCTED): the
+character carries 4 Rods of Teleport Other and 6 Rods of Detection, past the keepers' counts of
+2026-12-11 (1 and 3); under them the rods are surplus that the relief sells first, which is
+tests/test_n1a_546_rod_hoard_1211_recorded.py's subject, not this one's.
 """
 import tests  # noqa: F401 -- isolate runtime files for a bare-module run
 
@@ -46,6 +51,7 @@ from hengbot.latch_onset_capture import checkpoint_bytes, restore_checkpoint_byt
 from hengbot.policy import HengbotPolicy, staged_prompt_chain_matches
 from hengbot.policy_constants import LEAVE_STORE_KEY
 from support.town_arrival_fixture import load
+from support import whole_rod_stacks
 from test_n1a_546_weight_halt_1204_recorded import reverted
 
 FIXTURE = Path(__file__).with_name("fixtures") / "n1a-545-shop-travel-empty-1128"
@@ -197,6 +203,12 @@ class ShopTravelEmpty545RecordedTest(unittest.TestCase):
                                            lambda _key: False):
             key, reason, _ = decide(policy, self.stop_board)
         self.assertEqual((key, reason), STOP)
+
+
+def setUpModule():
+    # The rod keepers the visit was recorded with (module docstring).
+    unittest.addModuleCleanup(whole_rod_stacks.patches().close)
+
 
 if __name__ == "__main__":
     unittest.main()
