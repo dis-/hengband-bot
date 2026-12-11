@@ -252,8 +252,13 @@ class StaffAcquireVisit(unittest.TestCase):
     def test_the_shelved_staff_is_the_markets_first_purchase(self):
         buys = _buys(self.staff["events"])
         self.assertTrue(buys, self.staff["reasons"][-12:])
-        self.assertEqual(buys[0][1], STORE_BLACK)
-        self.assertTrue(buys[0][2].startswith("*破壊*の杖"), buys)
+        # The mandatory food the General Store sells goes first since the forced step reads the
+        # relief's residual load (overweight_departure ``forced_residual``, n1a-546-packfull-food);
+        # the staff is the Black Market's first purchase and ahead of every other store's.
+        market = [index for index, buy in enumerate(buys) if buy[1] == STORE_BLACK]
+        self.assertTrue(market, buys)
+        self.assertTrue(buys[market[0]][2].startswith("*破壊*の杖"), buys)
+        self.assertTrue(all(buy[1] == 0 for buy in buys[:market[0]]), buys)
         # Bought on the page the visit entered with 22 of 23 slots (the four-slot reserve left
         # none) and over the tolerated weight.
         board = self.staff["market"][0][1]
