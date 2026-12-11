@@ -19,6 +19,7 @@ from time import monotonic
 from typing import Callable, Iterable, Iterator, Mapping
 
 from hengbot import caster_mana, deep_admission, me_power_success, melee_finale_table, torch_release
+from hengbot.equipment_utility import telepathy_melee_credit
 from hengbot.item_identity import without_player_inscription
 from hengbot.model import (
     ARMOUR_TVALS,
@@ -1890,8 +1891,12 @@ def _stable_operational_best(
     usable_launcher_ids: frozenset[str] = frozenset(),
     *,
     launcher_power: bool = True,
+    intrinsic_telepathy: bool = False,
 ) -> EvaluatedLoadout | None:
     """Select from the whole field without a non-transitive winner chain.
+
+    ``intrinsic_telepathy``: the character has full telepathy permanently, so a worn one
+    earns no share of the melee cut (equipment_utility ``telepathy_melee_credit``).
 
     ``launcher_power=False`` (me_deep_launcher, owner 2026-11-18 「射撃威力を評価値から外し、
     弓枠は追加能力や耐性のみで評価する」): the launcher's shooting power is left out, so the
@@ -1997,12 +2002,18 @@ def _stable_operational_best(
     # fails or is spent), and the quest readiness measures this melee (supervisor 2026-11-28:
     # n1-b life-421 wore a stat-stick sub-hand weapon at 9.1 melee a turn for its absorbed 64.2
     # and missed nearly every blow in quest 31).
-    max_dps = max(time_melee(entry.metrics) for entry in pool)
+    # A worn full telepathy keeps its 10% share in this cut (equipment_utility
+    # ``telepathy_melee_credit``, owner 2026-12-11): the margin below reads it too.
+    def credited_melee(entry):
+        return time_melee(entry.metrics) * (
+            1.0 + telepathy_melee_credit(entry.loadout, intrinsic_telepathy))
+
+    max_dps = max(credited_melee(entry) for entry in pool)
     if max_dps > 0:
         pool = [
             entry
             for entry in pool
-            if time_melee(entry.metrics) >= max_dps * 0.95
+            if credited_melee(entry) >= max_dps * 0.95
         ]
 
     # combat_margin is the ratio survival / kill turns (user decision
@@ -2162,6 +2173,7 @@ def optimize_loadout(
         return _stable_operational_best(
             entries, current_item_ids, usable_launcher_ids,
             launcher_power=not unscored,
+            intrinsic_telepathy="telepathy" in intrinsic_abilities,
         )
 
     started = monotonic()
@@ -2280,7 +2292,8 @@ def optimize_loadout(
     chosen_decision = None
     if depth is None and evaluated and not timed_out:
         free_best = _stable_operational_best(
-            evaluated, current_item_ids, usable_launcher_ids
+            evaluated, current_item_ids, usable_launcher_ids,
+            intrinsic_telepathy="telepathy" in intrinsic_abilities,
         )
         if free_best is None:
             raise RuntimeError("evaluated loadouts have no operational best")
