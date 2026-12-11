@@ -39,7 +39,9 @@ The per-board order (``key``), the first that answers wins:
     target used (angband_finale ``restore_mana_overspent``), with no Teleportation left
     (``teleports_out``: no scroll, no absorbed Staff of Teleportation charge; owner 2026-11-21),
     or hungry with nothing to eat (``starving_out``, owner 2026-11-21 「空腹で死ぬ前に帰還する
-    ように修正」), and nowhere else; after the escapes below, a hungry character eats
+    ように修正」), or with no way to the target's last-seen cell out of a strong non-target's
+    lines of fire after the wait out of them (``shut_out``, coordinator 2026-12-12), and nowhere
+    else; after the escapes below, a hungry character eats
     (``_eat_key``), with every food wand drained reads a Scroll of Recharging on one and eats it
     (finale_recharge_food, owner 2026-11-26; ``starving_out`` waits for it), and a MANA race below
     full eats a food wand's charge ahead (``_bank_food_key``: a monster's UN_POWER blow drains a
@@ -282,6 +284,13 @@ class Battle:
     # the log.  Class defaults: restored checkpoints predate them.
     escape: dict | None = None
     recall_why: tuple = ()
+    # The boards in a row the walk to the last-seen cell found no way out of the strong
+    # non-targets' lines of fire, the way around with Stone to Mud included (``_approach_key``);
+    # past ``SHUN_DETECT_EVERY`` the leave is decided (``shut_out``: Word of Recall,
+    # ``recall_permitted``).  Any other answer of the battle -- a step or melt toward the cell, the
+    # target shown, a teleport, the stand's or the exit side's walk -- starts it again.  A class
+    # default: restored checkpoints predate it.
+    shut_boards: int = 0
     # The melee style's floor memory (melee_finale_battle ``Melee``: the fight started, the
     # *Healing* and Life used, the covered wait).  A class default: restored checkpoints predate it.
     melee: object | None = None
@@ -354,6 +363,7 @@ def report(policy) -> dict | None:
             "blast": getattr(held, "blast", False),
             "escape": getattr(held, "escape", None),
             "recall_why": list(getattr(held, "recall_why", ())),
+            "shut": getattr(held, "shut_boards", 0),
         }
     return entry
 
@@ -540,12 +550,12 @@ AROUND_MELT_COST = 3  # a wall to melt (or an unknown grid) on the way around, a
 OUTFLANK_UNSHOWN_COST = 2
 
 
-def _around_way(policy, snapshot, goals) -> tuple | None:
+def _around_way(policy, snapshot, goals, *, avoid=frozenset()) -> tuple | None:
     """(goal, first cell) of the cheapest way to one of ``goals`` (Positions) over the floor: a
     step costs 1, a wall Stone to Mud melts (or a grid the board does not know)
     ``AROUND_MELT_COST``; a permanent wall, which no melt opens (effect-feature.cpp KILL_WALL: STONE
     terrain only), and the outer wall are never crossed, nor (with a strong non-target known) a
-    cell in its line of fire.  None when no way is left.
+    cell in its line of fire, nor a cell of ``avoid``.  None when no way is left.
 
     Owner 2026-11-24 (verbatim) 「周辺感知で状況を確認する。今回の場合は永久岩に阻まれていたので回り
     込む必要があった。」: n1-c life-221 (Angband 100F, 2026-11-24 07:18) stood inside a vault of
@@ -558,7 +568,7 @@ def _around_way(policy, snapshot, goals) -> tuple | None:
     if not goals or here in goals:
         return None
     guarded = bool(shunned(policy, snapshot))
-    veto = _battle_veto(policy, snapshot)
+    veto = _battle_veto(policy, snapshot) | frozenset(avoid)
     best = {here: 0}
     parent = {}
     heap = [(0, here.y, here.x)]
@@ -596,13 +606,15 @@ def _around_way(policy, snapshot, goals) -> tuple | None:
     return None
 
 
-def _around_move(policy, snapshot, first: Position, target) -> str | None:
-    """The first move of a way around (``_around_way``): the step onto ``first``, else the melt of
-    it -- never one that would open the target's line where it stands (``_opens_line``, 先手) or a
-    strong non-target's line on the player (``_melt_exposes``)."""
+def _around_move(policy, snapshot, first: Position, target, *,
+                 reason: str = STAND_WALK_REASON) -> str | None:
+    """The first move of a way around (``_around_way``): the step onto ``first`` (named
+    ``reason``), else the melt of it -- never one that would open the target's line where it
+    stands (``_opens_line``, 先手) or a strong non-target's line on the player
+    (``_melt_exposes``)."""
     here = snapshot.player.position
     if first in set(policy._walkable_neighbors(snapshot, here, allow_damaging=False)):
-        policy.last_reason = STAND_WALK_REASON
+        policy.last_reason = reason
         return policy._step_toward(snapshot, first)
     grid = snapshot.grids.get(first)
     if grid is not None and _open(grid):
@@ -808,6 +820,9 @@ def recall_permitted(policy, snapshot) -> bool:
         or teleports_out(policy, snapshot)
         # Owner 2026-11-21 (LOCKED) 「空腹で死ぬ前に帰還するように修正」: hungry with nothing to eat.
         or starving_out(policy, snapshot)
+        # Coordinator 2026-12-12: no way to the target out of the strong non-targets' lines
+        # (``_shut_out_key``).
+        or shut_out(policy, snapshot)
         or _melee_abort(policy, snapshot))
 
 
@@ -1500,6 +1515,7 @@ def _approach_key(policy, snapshot, held: Battle) -> str | None:
             return out
     step = _route_step(policy, snapshot, lambda position: position == goal, avoid=left)
     if step is not None:
+        held.shut_boards = 0
         key = policy._step_toward(snapshot, step)
         policy.last_reason = APPROACH_REASON
         return key
@@ -1517,6 +1533,7 @@ def _approach_key(policy, snapshot, held: Battle) -> str | None:
             and policy._is_frontier(snapshot, grid))
         first = route.first_step if route is not None and route.first_step not in left else None
     if first is not None:
+        held.shut_boards = 0
         key = policy._step_toward(snapshot, first)
         policy.last_reason = APPROACH_REASON
         return key
@@ -1534,16 +1551,64 @@ def _approach_key(policy, snapshot, held: Battle) -> str | None:
     # searched from x 16-63 until it was regenerated without him.
     line = _line_key(policy, snapshot, goal, avoid=left)
     if line is not None:
+        held.shut_boards = 0
         return line
     if guarded:
-        # No way that keeps out of the strong non-targets' lines: wait out of them (never given up
-        # for them: the cell is kept).
-        return _out_of_line_key(policy, snapshot, held)
+        # The way around the strong non-targets' lines with Stone to Mud (``_around_way``: a melt
+        # costs more than a step, no cell in their lines, no permanent rock), the walk's left cells
+        # kept off.  n1-d life-008 (Angband 99F, 2026-12-12 00:07:12-00:09:45, stationary
+        # :exhausted:angband-finale:hold): after the escape from Oberon's summoned dragons the
+        # walk east of Fiona's line of fire stopped at (9,107), Oberon last seen at (11,67) beyond
+        # her; the greedy line (``_line_key``) steps only nearer, every nearer cell was in her
+        # line, and the battle held 1290 boards.
+        way = _around_way(policy, snapshot, {goal}, avoid=left)
+        moved = (_around_move(policy, snapshot, way[1], LastSeen(goal), reason=APPROACH_REASON)
+                 if way is not None else None)
+        if moved is not None:
+            held.shut_boards = 0
+            return moved
+        return _shut_out_key(policy, snapshot, held)
     # Only with no way at all (no melt in hand, blind or confused, every nearer neighbour a
     # permanent or worn-out wall) is the cell given up; the case is kept for the decision record.
     held.dropped = (snapshot.turn, held.last_seen, _line_refusal(policy, snapshot))
     held.last_seen = None
     return None
+
+
+def _shut_out_key(policy, snapshot, held: Battle) -> str | None:
+    """No way to the last-seen cell keeps out of the strong non-targets' lines of fire, the way
+    around with Stone to Mud included: wait out of their lines (``_out_of_line_key``, the full
+    detection asked again every ``SHUN_DETECT_EVERY`` boards), and once more than
+    ``SHUN_DETECT_EVERY`` such boards ran in a row -- one detection asked again in them, with no
+    way shown -- the leave is decided: Word of Recall (``shut_out`` in ``recall_permitted``),
+    never a hold without end.
+
+    Coordinator 2026-12-12 (the finale loop 「テレポートで離脱して繰り返す」: after the escape the
+    battle re-engages or takes another owned action; when none is possible a decided leave, not a
+    hold).  The target is not coming: a QUESTOR the player cannot see does not seek a player
+    across the floor in a line, and the strong non-target's lines are its own to keep (owner
+    2026-11-24 「射線を通さないように近づくないし待つ」).  n1-d life-008 (Angband 99F, 2026-12-12
+    00:07:12-00:09:45): Fiona stayed on (1,92)/(2,91) for 3700 game turns, 129 detections changed
+    nothing, Oberon never came, and the stationary bound stopped the run."""
+    held.shut_boards += 1
+    if shut_out(policy, snapshot):
+        if recall_permitted(policy, snapshot):
+            recall = _recall(policy, snapshot)
+            if recall is not None:
+                held.recall_why = _recall_record(policy, snapshot)
+                return recall
+    out = _out_of_line_key(policy, snapshot, held)
+    return out if out is not None else _wait_key(policy, snapshot, held)
+
+
+def shut_out(policy, snapshot) -> bool:
+    """The leave ``_shut_out_key`` decided on this floor: more than ``SHUN_DETECT_EVERY`` boards
+    in a row with no way out of the strong non-targets' lines (``Battle.shut_boards``), and the
+    target still shown nowhere (shown, the fight answers and the count starts again)."""
+    held = getattr(policy, MEMORY, None)
+    return bool(held is not None and held.floor == snapshot.floor_key
+                and getattr(held, "shut_boards", 0) > SHUN_DETECT_EVERY
+                and target_monster(snapshot) is None)
 
 
 def _left_cells(held: Battle, here: Position) -> frozenset:
@@ -2188,6 +2253,7 @@ def key(policy, snapshot) -> str | None:
             held.refused.clear()
             held.detect_due = True
             held.trail_goal = None  # the walk from the landing starts a new trail (``_left_cells``)
+            held.shut_boards = 0
             _end_stalemate(held)
             return away
     eaten = _eat_key(policy, snapshot)
@@ -2229,6 +2295,7 @@ def key(policy, snapshot) -> str | None:
     if cleared is not None:
         return cleared
     if target is not None:
+        held.shut_boards = 0  # the target shown: no leave for want of a way (``_shut_out_key``)
         return _fight_key(policy, snapshot, held, target)
     # A stand chosen on a board that showed the target owns the walk while the target is shown
     # nowhere, toward the target's last-seen cell (``LastSeen``): the stand walk and the walk to
@@ -2242,10 +2309,12 @@ def key(policy, snapshot) -> str | None:
     if held.outflank is not None:
         flanked = _outflank_key(policy, snapshot, held, None)
         if flanked is not None:
+            held.shut_boards = 0
             return flanked
     if held.stand is not None and held.last_seen is not None:
         stood = _stand_key(policy, snapshot, held, LastSeen(Position(*held.last_seen)))
         if stood is not None:
+            held.shut_boards = 0
             return stood
     approach = _approach_key(policy, snapshot, held)
     if approach is not None:
@@ -2300,7 +2369,8 @@ def _recall_record(policy, snapshot) -> tuple:
     cases = (("quest-done", angband_finale.quest_done(snapshot)),
              ("restore-mana-overspent", angband_finale.restore_mana_overspent(policy, snapshot)),
              ("teleports-out", teleports_out(policy, snapshot)),
-             ("starving-out", starving_out(policy, snapshot)))
+             ("starving-out", starving_out(policy, snapshot)),
+             ("shut-out", shut_out(policy, snapshot)))
     from hengbot import melee_finale_battle  # import cycle
     return (tuple(name for name, holds in cases if holds)
             + melee_finale_battle.abort_cases(policy, snapshot))
