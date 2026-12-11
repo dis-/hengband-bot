@@ -3730,6 +3730,17 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
   },
+  "policy_calibration.py:CalibrationMixin._calibration_acquisition": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Read by finale_prep._check_calibration (the finale preparation's check step) in town.",
+    "evidence": "The calibration's next step: None, or why no dump answers it now; it may latch the periodic dump request (request_character_dump), whose key the bookkeeping rung (_periodic_character_dump_key) posts and credits; no command of its own.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
   "policy_calibration.py:process_calibration_session_id": {
     "classification": "data",
     "rows": [

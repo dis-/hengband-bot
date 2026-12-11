@@ -11151,6 +11151,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "policy_calibration.py:CalibrationMixin._calibration_acquisition": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "policy_calibration.py:CalibrationMixin._complete_character_dump": {
     "classification": "data",
     "rows": [
