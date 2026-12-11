@@ -15,7 +15,7 @@ from hengbot.item_reservation import (
 )
 from hengbot.town_work import town_work_decision
 from hengbot.town_pack_budget import explicit_pickup_cells_now, floor_step_fits, identify_staff_take_room, permits
-from hengbot import stage_closure, store_settlement, t1_spell_range, town_blocked_carry, town_visit_plan, unseen_area_seal
+from hengbot import stage_closure, store_settlement, t1_spell_range, town_blocked_carry, town_visit_plan, unseen_area_seal, unrevealed_frontier
 from hengbot import cross_rules, deep_admission, deep_climb, deep_fall_guard, dive_floor, escape_count, fallback_depth_floor, fled_floor_stairs, material_threat, walk_vetoes
 from hengbot import ladder_above_emergency, ladder_combat, ladder_descent, ladder_emergency, ladder_floor_avoidance, ladder_global_map, ladder_idle, ladder_light, ladder_objectives, ladder_opening, ladder_plan_above_survival, ladder_plan_approved_quest, ladder_pre_combat, ladder_rest, ladder_safe_now, ladder_summoner_shots, warning_cell_record
 from hengbot.dungeon_ladder import PASS
@@ -17647,6 +17647,9 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             return False
         if grid.position in self._probed_frontiers:
             return False
+        # Stood on as the goal without its unknown neighbours showing (unrevealed_frontier).
+        if unrevealed_frontier.written_off(self, snapshot, grid.position):
+            return False
         return self._borders_unexplored(snapshot, grid.position)
 
     def _write_off_frontier(self, snapshot: Snapshot, position: Position, cause: str) -> None:
@@ -17711,6 +17714,8 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             self._write_off_frontier(snapshot, position, "visits-exhausted")
             return False
         if position in self._probed_frontiers:
+            return False
+        if unrevealed_frontier.written_off(self, snapshot, position):
             return False
         return self._borders_unexplored(snapshot, position)
 

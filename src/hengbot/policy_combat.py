@@ -5028,7 +5028,10 @@ class CombatMixin:
         neither has materials the pre-existing FRONTIER_EXHAUST_VISITS
         bookkeeping inside _is_remembered_frontier bounds repeated visits,
         so the candidate set still empties into the exhausted-floor
-        handoff.
+        handoff.  A capable arrival that still leaves a neighbour unknown
+        (one the emitter does not send from there) writes the explore's goal
+        off at once (unrevealed_frontier, 2026-12-11); an incapable one
+        writes nothing, as above.
         """
         start = snapshot.player.position
         # Restored checkpoints predate these fields (landmine 09-20/21).

@@ -363,7 +363,12 @@ REGISTRY = (
       "(floor_key, frozenset of the goals reached)"),
     S("_deep_leave_tour", "deep_teleport", FLOOR,
       "(floor_key, the frontier steps of the stuck walk under the LEAVE verdict, the last turn "
-      "counted, the frontier kept) (2026-12-01, the frontier 2026-12-02)"),
+      "counted, the goal kept) (2026-12-01, the frontier 2026-12-02, kept outside the leave "
+      "2026-12-11)"),
+    # unrevealed_frontier
+    S("_unrevealed_frontiers", "unrevealed_frontier", FLOOR,
+      "(floor_key, {frontier goal: its unknown neighbours' state}) of the goals written off on a "
+      "capable arrival that showed none of them (2026-12-11)"),
     S("_deep_livelock_valve", "deep_teleport", FLOOR,
       "(floor_key, spent) of the navigation livelock handed to stuck_key on this floor (2026-12-01)"),
     # deep_turnback
@@ -2603,6 +2608,10 @@ RESTART = {
     "_deep_livelock_valve": Restart(MAY_BE_LOST, "deep_teleport",
                                     "lost: a new process hands the floor's next livelock to "
                                     "stuck_key once more, bounded by the valve's steps"),
+    # 2026-12-11 the frontier goals written off on arrival (unrevealed_frontier).
+    "_unrevealed_frontiers": Restart(MAY_BE_LOST, "unrevealed_frontier",
+                                     "lost: a new process walks to such a goal once more and "
+                                     "writes it off again on arrival"),
     # 2026-12-01 the leave's frontier steps of the floor visit (deep_teleport ``stuck_key``).
     "_deep_leave_tour": Restart(MAY_BE_LOST, "deep_teleport",
                                 "lost: a new process counts the floor's frontier steps again, "

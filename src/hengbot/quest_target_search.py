@@ -636,8 +636,10 @@ def _opening_toward(policy, snapshot: Snapshot, routes: dict, unsealed: set,
     None: the search walks there before the floor is opened toward (the coordinator 2026-11-21:
     walk the unexplored way toward a remembered room before digging).  Not the player's own cell
     (standing there shows what it shows), nor a cell stood on FRONTIER_EXHAUST_VISITS times without
-    its neighbour showing (the explore's own exhaustion, a dark-room flicker); each arrival counts,
-    so these walks end."""
+    its neighbour showing (the explore's own exhaustion, a dark-room flicker), nor one the explore
+    wrote off on a capable arrival that showed none of its unknown neighbours
+    (unrevealed_frontier, 2026-12-11); each arrival counts, so these walks end."""
+    from hengbot import unrevealed_frontier
     from hengbot.policy import FRONTIER_EXHAUST_VISITS
 
     if not between or not unsealed:
@@ -645,6 +647,7 @@ def _opening_toward(policy, snapshot: Snapshot, routes: dict, unsealed: set,
     visits, here = policy._visit_counts, snapshot.player.position
     openings = [cell for cell in routes
                 if cell != here and visits[cell] < FRONTIER_EXHAUST_VISITS
+                and not unrevealed_frontier.written_off(policy, snapshot, cell)
                 and (grid := snapshot.grids.get(cell)) is not None and grid.passable
                 and not grid.is_closed_door and not policy._is_damaging_grid(grid)
                 and any(Position(cell.y + dy, cell.x + dx) in between
