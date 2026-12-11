@@ -222,6 +222,8 @@ def _arrival():
     root = Path(scratch.name)
     with contextlib.redirect_stdout(io.StringIO()):
         policy, journal, _steps = load(FIXTURE, root, driver=cli_driver(root))
+        # The process's Home transaction history an earlier visit wrote (as ``_visit``).
+        policy._home_disposal.history_path.unlink(missing_ok=True)
         first = parse_snapshot(json.loads(journal[0]["line"]), policy._monrace_knowledge)
         policy.choose_key(first)
     return scratch, policy, first

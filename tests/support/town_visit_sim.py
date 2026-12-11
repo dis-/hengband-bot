@@ -416,6 +416,41 @@ class TownVisit:
             elif (removed is not None and flag in removed.get("known_flags", ())
                   and flag not in worn_flags and ability in sources):
                 sources[ability]["equipment"] = False
+        self._reflect_worn_stats(raw)
+
+    def _reflect_worn_stats(self, raw):
+        """The displayed stats and max HP follow the worn pieces' stat pvals, as the game's
+        calc_bonuses recomputes them (player-status.cpp: ``modify_stat_value`` of the natural stat
+        by the race/class/equipment adjustment; the CON HP bonus).  DECLARED CONSTRUCTED: the
+        natural stats and intrinsic adjustments are the policy's calibration of the recorded
+        character sheet, read before the policy sees the new board; a timed effect is not
+        modelled beyond ``tsuyoshi``."""
+        from hengbot.warrior_equipment_evaluator import modify_stat_value
+        from hengbot.warrior_loadout_evaluator import constitution_hp_bonus
+
+        calibration = getattr(self.policy, "_character_calibration", None)
+        if calibration is None or getattr(calibration, "schema_version", None) != 2:
+            return
+        player = raw["player"]
+        effects = set(player.get("status_bar") or ())
+        stats = player["stats"]
+        before_con = stats["con"]["use"]
+        for index, name in enumerate(("str", "int", "wis", "dex", "con", "chr")):
+            row = stats[name]
+            if row.get("drained") or row["use"] != row["top"]:
+                continue   # a drained stat's use is not its top: not modelled, left as recorded
+            pval = sum(it.get("pval", 0) for it in raw["equipment"]
+                       if index in it.get("known_flags", ()))
+            boost = 4 if "tsuyoshi" in effects and index in (0, 4) else 0
+            use = modify_stat_value(calibration.natural_stats[index],
+                                    calibration.intrinsic_adjustments[index] + pval + boost)
+            # player-status.cpp calc_bonuses: the stat index of the used value.
+            row.update(use=use, top=use,
+                       index=use - 3 if use <= 18 else 15 + (use - 18) // 10 if use <= 237 else 37)
+        level = player["level"]
+        player["max_hp"] += (constitution_hp_bonus(stats["con"]["use"], level)
+                             - constitution_hp_bonus(before_con, level))
+        player["hp"] = min(player["hp"], player["max_hp"])
 
     @staticmethod
     def _worn(raw, slot):
@@ -686,12 +721,20 @@ class TownVisit:
             following["turn"] = raw["turn"] + 10 * turns
             self.events.append(("rest", turns))
             return following
-        read = re.match(r"r([a-z])", key)
+        read = re.match(r"r([a-z])([a-z]?)", key)
         if read:
             scroll = next(it for it in following["inventory"] if it["slot"] == read.group(1))
             self._take_out(following, scroll, 1)
             if _kind(scroll) == WORD_OF_RECALL:
-                following["player"]["recalling"] = True
+                # A read while the recall is active cancels it (recall_activate, spell-kind/
+                # spells-world.cpp: 「張りつめた大気が流れ去った...」); else the dungeon menu's
+                # letter (choose_dungeon: the entered dungeons in order) is the recall's.
+                following["player"]["recalling"] = not raw["player"]["recalling"]
+                progress = following.get("progress") or {}
+                entered = progress.get("entered_dungeon_ids") or []
+                choice = ord(read.group(2)) - ord("a") if read.group(2) else -1
+                if following["player"]["recalling"] and 0 <= choice < len(entered):
+                    progress["recall_dungeon_id"] = entered[choice]
             self.events.append(("read", scroll["name"]))
             return following
         destroy = re.fullmatch(r"0(\d+)k([a-zA-Z])", key)

@@ -4050,6 +4050,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "equipment_transaction_planner.py:_full_home_deposits": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "equipment_transaction_planner.py:_slots": {
     "classification": "data",
     "rows": [

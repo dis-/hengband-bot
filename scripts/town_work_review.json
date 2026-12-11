@@ -29095,5 +29095,16 @@
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
+  },
+  "equipment_transaction_planner.py:_full_home_deposits": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Read by plan_equipment_transactions for a full Home's plan.",
+    "evidence": "Pure plan filter: keeps a deposit only into a Home entry an earlier withdrawal of the entry's last piece opened (n1-a life-546 2026-12-11); no command or independent credit.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
   }
 }

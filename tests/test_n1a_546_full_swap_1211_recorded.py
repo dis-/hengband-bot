@@ -11,30 +11,44 @@ census was not read), the first deposit was refused, and the visit's failed-depo
 the band-91 target the staff purchase decided (the Home's テレパシーのアミュレット, ドラゴン・ブーツ, ★射手
 バルド王のロング・ボウ, ★ヌンチャク『龍争虎鬪』); the visit left for the Mountain with telepathy unmet.
 
+2026-12-12 (the visit's first divergence): with the worn pieces' stats reflected (below) the
+visit's own exchanges (★ヌンチャク, ★射手バルド王のロング・ボウ, before the staff) keep the
+character's calibration, so the search runs again after the purchase and plans the band-91
+target.  Until then the simulation left the displayed stats as recorded, the calibration read
+``visible-current-changed`` at the bow's take-off, every later search answered
+``calibration-required`` and the visit left by town:repetition-depart:recall with telepathy unmet
+(the same on the pre-rebase commit c4a5681df1).  The target then takes one of the Home's five
+テレパシーのアミュレット: the stack's entry stays, so the full Home has no entry for the worn
+★ファラミアのアミュレット; the planner shelved it anyway, the deposit was refused and the visit
+stopped town:blocked:repetition.  Fixed: a withdrawal opens a Home entry only when it takes the
+entry's last piece (equipment_transaction_planner ``opens_home_row``), and a full Home's plan keeps
+a deposit only into an opened entry (``_full_home_deposits``); the displaced piece stays carried.
+
 DECLARED CONSTRUCTED:
 
 - the staff-acquire test's own constructions (its ``_visit``): the Home's ``~9`` list from the
   checkpoint's catalogue, the Staff of *Destruction* on the town 0 Black Market page, the other
   towns' boards of 05:37 and the inn trips;
 - the wear and take-off of the visit move the piece's object abilities into the player's
-  ``equipment`` source (town_visit_sim ``reflect_worn_abilities``: the game recomputes them; the
-  recorded board's do not move), and the Tower of Sorcery's recharge-all, which the simulation
-  does not model, is answered (``_recharged``: every rechargeable stack filled, its price paid);
-- (a) the exchange visit: AT the named stop of (c), with the pack at 23 of 23 and the Home at 240
-  of 240, the pack's two least valued retained artifacts (☆フランベルジュ『ユーレイカ』 and
-  ☆ショート・ボウ『エルヴァギル』) become 5 Scrolls of Light and 5 Scrolls of Treasure Detection,
-  stacks the 2026-11-22 rule lets be sold (town_pack_headroom ``preservable``), placed after the
-  pack's scrolls; the visit then goes on;
+  ``equipment`` source and recompute the displayed stats and max HP from the calibration
+  (town_visit_sim ``reflect_worn_abilities``, ``_reflect_worn_stats``: the game recomputes them;
+  the recorded board's do not move); a Word of Recall read while recalling cancels it and the
+  dungeon menu's letter sets the recall's dungeon (town_visit_sim); the Tower of Sorcery's
+  recharge-all, which the simulation does not model, is answered (``_recharged``: every
+  rechargeable stack filled, its price paid);
+- (c) the full pack: right after the staff purchase the pack is filled to 23 stacks with one potion
+  each of kinds the owner keeps at Home and never sells, copies of the Home's stacks
+  (``_fill_pack``);
 - (b) the failed-deposit memory: the visit's full-Home record set on the arrival board and two
   plans built by hand (a deposit first; a withdrawal then the deposit into its entry).
 
-Pins: (c) the recorded pack (every stack retained, the staff bought) stops by name,
-``town:blocked:angband-exchange-pack-retained``, with the carried stacks recorded, and reads no
-recall; (a) from that stop with the two releasable stacks the inventory pass sells them, the
-テレパシーのアミュレット is worn by a withdraw-first exchange (the Home never above its 240 entries),
-the Angband gate's unmet list is empty and the departure zaps the Rod of Recall for Angband;
-(b) the failed-deposit memory still blocks a plan that needs a new Home entry and keeps the
-net-zero one.
+Pins: (a) after the staff purchase the テレパシーのアミュレット is taken from the Home's stack and
+worn, ★ファラミアのアミュレット stays carried, no artifact is sold, the Home never holds more than
+its 240 entries, the Angband gate's unmet list is empty and the departure reads Word of Recall for
+Angband; (c) with the pack filled the exchange needs two slots and has one, nothing can be
+released, and the visit stops by name, ``town:blocked:angband-exchange-pack-retained``, with the
+carried stacks recorded and no recall read; (b) the failed-deposit memory still blocks a plan
+that needs a new Home entry and keeps the net-zero one.
 
 Revert proof (results in the commit message): each production hunk reverted makes a pin fail.
 """
@@ -49,7 +63,8 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from hengbot import alternate_lease, item_fate, life_records, morivant_tower, wand_tower_recharge
+from hengbot import (alternate_lease, consumable_policy, item_fate, life_records, morivant_tower,
+                     wand_tower_recharge)
 from hengbot.equipment_transaction_planner import (
     PHASE_HOME_FINALIZE,
     PHASE_HOME_PREPARE,
@@ -57,7 +72,7 @@ from hengbot.equipment_transaction_planner import (
     EquipmentTransactionPlan,
     needs_new_home_row,
 )
-from hengbot.model import DUNGEON_ANGBAND, STORE_BLACK, TVAL_SCROLL
+from hengbot.model import DUNGEON_ANGBAND, STORE_BLACK, TVAL_POTION
 from hengbot.policy_constants import ANGBAND_EXCHANGE_PACK_RETAINED, POLICY_FINAL_STOP_REASONS
 from hengbot.warrior_optimization import WarriorOptimizationPreparation
 from replay_town_arrival import cli_driver
@@ -67,29 +82,10 @@ import test_n1a_546_staff_acquire_1211_recorded as staff_visit
 
 FIXTURE = staff_visit.FIXTURE
 TELEPATHY = "テレパシーのアミュレット"
-RELEASED = ("☆フランベルジュ『ユーレイカ』", "☆ショート・ボウ『エルヴァギル』")
-SCROLLS = ((24, "光の巻物"), (26, "財宝感知の巻物"))
+FARAMIR = "★ファラミアのアミュレット"
 STOP = "town:blocked:" + ANGBAND_EXCHANGE_PACK_RETAINED
-# The staff visit's decisions (staff_visit.LIMIT) and the exchange visit's after its named stop.
+# The staff visit's decisions (staff_visit.LIMIT) and the exchange's after them.
 LIMIT = 2 * staff_visit.LIMIT
-
-
-def _release_two(raw):
-    """(a): the two named artifacts replaced by sellable scroll stacks, placed after the pack's
-    scrolls and the pack letters relabelled (DECLARED CONSTRUCTED)."""
-    inventory = raw["inventory"]
-    template = next(row for row in inventory if row["tval"] == TVAL_SCROLL)
-    kept = [row for row in inventory if not row["name"].startswith(RELEASED)]
-    assert len(kept) == len(inventory) - 2, [row["name"] for row in inventory]
-    after = max(index for index, row in enumerate(kept) if row["tval"] == TVAL_SCROLL) + 1
-    scrolls = []
-    for sval, name in SCROLLS:
-        row = copy.deepcopy(template)
-        row.update({"sval": sval, "name": name, "count": 5, "inscription": ""})
-        scrolls.append(row)
-    inventory[:] = kept[:after] + scrolls + kept[after:]
-    for index, row in enumerate(inventory):
-        row["slot"] = "abcdefghijklmnopqrstuvw"[index]
 
 
 def _recharged(raw, board):
@@ -106,10 +102,38 @@ def _recharged(raw, board):
     return following
 
 
-def _visit(*, release=False):
-    """The staff-acquire visit (its ``_visit``) to its departure or a stop; with ``release`` the
-    named stop's pack is edited (``_release_two``) and the visit goes on.  Returns the events,
-    reasons, the last board, the policy and (``released``) the visit at the named stop."""
+def _kept_potions(policy):
+    """One potion of each kind the arrival's Home holds that the owner keeps at Home and never
+    sells (consumable_policy ``shelved_at_home``: *Healing*, Life, Restore Mana, ...)."""
+    rows, kinds = [], set()
+    for item in policy._home_knowledge_items:
+        if (item.tval == TVAL_POTION and item.aware and consumable_policy.shelved_at_home(item)
+                and item.sval not in kinds):
+            kinds.add(item.sval)
+            rows.append(dict(staff_visit.raw_item(item), count=1, inscription=""))
+    return rows
+
+
+def _fill_pack(raw, kept):
+    """(c): right after the staff purchase the pack is filled to 23 stacks with ``kept``
+    (``_kept_potions``) the pack does not hold, copies of the Home's own stacks (DECLARED
+    CONSTRUCTED: the Home keeps its stacks)."""
+    inventory = raw["inventory"]
+    known = {(row["tval"], row["sval"]) for row in inventory}
+    added = [row for row in kept if (row["tval"], row["sval"]) not in known]
+    free = 23 - len(inventory)
+    assert len(added) >= free, (free, [row["name"] for row in added])
+    added = added[:free]
+    after = max(index for index, row in enumerate(inventory) if row["tval"] == TVAL_POTION) + 1
+    inventory[:] = inventory[:after] + added + inventory[after:]
+    for index, row in enumerate(inventory):
+        row["slot"] = "abcdefghijklmnopqrstuvw"[index]
+
+
+def _visit(*, fill=False):
+    """The staff-acquire visit (its ``_visit``) to its departure or a stop; with ``fill`` the pack
+    is filled right after the staff purchase (``_fill_pack``).  Returns the events, reasons, the
+    last board, the policy and the Angband gate's answers."""
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
         driver = cli_driver(root)
@@ -119,7 +143,8 @@ def _visit(*, release=False):
         boards = json.loads(lzma.decompress((FIXTURE / "boards.json.xz").read_bytes()))
         others = json.loads(lzma.decompress(staff_visit.OTHER_TOWNS.read_bytes()))
         first = json.loads(journal[0]["line"])
-        released = None
+        filled = None
+        kept = _kept_potions(policy)
         shelf = [staff_visit.raw_item(item) for item in policy._home_knowledge_items]
         answer = copy.deepcopy(first)
         answer.update({"type": "knowledge",
@@ -147,16 +172,9 @@ def _visit(*, release=False):
                 reason = policy.last_reason
                 reasons.append((reason, key))
                 homes.append(len(town.shelf))
-                if release and released is None and reason == STOP:
-                    # (a): at the named stop the two retained stacks become releasable ones.
-                    released = dict(
-                        reasons=list(reasons), events=list(town.events),
-                        retained=copy.deepcopy(policy._shop_selector_diagnostics.get(
-                            "angband_exchange_pack_retained")))
-                    _release_two(town.raw)
-                    continue
-                if town.raw["player"]["recalling"] or reason.startswith(
-                        ("town:blocked:", "town:wait-recall")):
+                if reason.startswith(("town:blocked:", "town:wait-recall")) or (
+                        town.raw["player"]["recalling"]
+                        and not reason.startswith("town:cancel-")):
                     break
                 if not key:
                     continue
@@ -170,55 +188,68 @@ def _visit(*, release=False):
                 town.raw = following
                 if key.startswith("~9"):
                     town.consume_home_answer()
+                if fill and filled is None and any(
+                        event[0] == "buy" and event[2].startswith("*破壊*の杖")
+                        for event in town.events):
+                    _fill_pack(town.raw, kept)
+                    filled = len(town.events)
         gate = life_records.angband_gate(policy, board)
         return dict(events=town.events, reasons=reasons, board=board, policy=policy,
                     worn=[row["name"] for row in town.raw["equipment"]],
-                    pack=len(town.raw["inventory"]), homes=homes, capacity=town.capacity,
-                    unmet=gate["unmet"], qualifies=alternate_lease.angband_qualifies(policy, board),
-                    alternate=policy._alternate_dungeon, released=released,
+                    pack=[row["name"] for row in town.raw["inventory"]], homes=homes,
+                    capacity=town.capacity, filled=filled, unmet=gate["unmet"],
+                    recall=(town.raw.get("progress") or {}).get("recall_dungeon_id"),
+                    qualifies=alternate_lease.angband_qualifies(policy, board),
+                    alternate=policy._alternate_dungeon,
                     retained=policy._shop_selector_diagnostics.get(
                         "angband_exchange_pack_retained"))
 
 
 class FullSwapVisit(unittest.TestCase):
+    # (a) ------------------------------------------------------------------------------------
     @classmethod
     def setUpClass(cls):
-        # One visit: (c) is its recorded part up to the named stop, (a) its continuation.
-        cls.exchange = _visit(release=True)
-        cls.recorded = cls.exchange["released"]
+        cls.visit = _visit()
 
-    # (a) ------------------------------------------------------------------------------------
     def test_the_exchange_wears_telepathy_and_departs_for_angband(self):
-        visit = self.exchange
-        self.assertIsNotNone(visit["released"], visit["reasons"][-8:])
+        visit = self.visit
         events = visit["events"]
         tail = visit["reasons"][-12:]
-        bought = [index for index, event in enumerate(events)
-                  if event[0] == "buy" and event[2].startswith("*破壊*の杖")]
-        self.assertTrue(bought, tail)
-        worn = [index for index, event in enumerate(events)
-                if event[0] == "wield" and event[1].startswith(TELEPATHY)]
-        self.assertTrue(worn, (events, tail))
+        bought = next((index for index, event in enumerate(events)
+                       if event[0] == "buy" and event[2].startswith("*破壊*の杖")), None)
+        self.assertIsNotNone(bought, tail)
+        # After the purchase the Home's テレパシーのアミュレット (one of its stack of five) is taken
+        # out and worn; the worn ★ファラミアのアミュレット stays in the pack (the stack's entry
+        # stays, so the full Home has no entry for it).
+        after = events[bought:]
+        self.assertIn(("withdraw", TELEPATHY, 1), after, (after, tail))
+        self.assertIn(("wield", TELEPATHY, "neck"), after, (after, tail))
         self.assertTrue(any(name.startswith(TELEPATHY) for name in visit["worn"]), visit["worn"])
-        # The scroll stacks the 11-22 rule releases were sold; no retained artifact was.
+        self.assertTrue(any(name.startswith(FARAMIR) for name in visit["pack"]), visit["pack"])
+        self.assertFalse(any(event[0] == "deposit" and event[1].startswith(FARAMIR)
+                             for event in events), after)
+        # No artifact was sold, and the Home never held more than its 240 entries.
         sold = [event[2] for event in events if event[0] == "sell"]
-        after = [event[2] for event in events[len(visit["released"]["events"]):]
-                 if event[0] == "sell"]
-        self.assertTrue(any(name.startswith(tuple(scroll for _sval, scroll in SCROLLS))
-                            for name in after), after)
         self.assertFalse(any(name.startswith(("★", "☆")) for name in sold), sold)
-        # The Home never held more than its 240 entries: the exchange was net zero.
         self.assertLessEqual(max(visit["homes"]), visit["capacity"])
         self.assertEqual(visit["unmet"], [], tail)
         self.assertTrue(visit["qualifies"], tail)
-        # The departure zaps the Rod of Recall for Angband (the alternate dungeon dropped).
-        self.assertEqual(visit["reasons"][-1][0], "town:recall-to-angband", tail)
         self.assertIn(visit["alternate"], (None, DUNGEON_ANGBAND), tail)
+        # The departure reads Word of Recall for Angband, the band's piece worn.
+        self.assertEqual([reason for reason, _key in visit["reasons"][-2:]],
+                         ["town:repetition-depart:recall", "town:wait-recall"], tail)
+        self.assertEqual(visit["recall"], DUNGEON_ANGBAND, tail)
 
+
+class FullPackStop(unittest.TestCase):
     # (c) ------------------------------------------------------------------------------------
+    @classmethod
+    def setUpClass(cls):
+        cls.visit = _visit(fill=True)
+
     def test_every_stack_retained_stops_by_name(self):
-        visit = self.recorded
-        self.assertIsNotNone(visit, self.exchange["reasons"][-8:])
+        visit = self.visit
+        self.assertIsNotNone(visit["filled"])
         tail = visit["reasons"][-8:]
         self.assertEqual(visit["reasons"][-1][0], STOP, tail)
         # A final stop the driver ends on (2026-12-12: before, the policy sent no key for it).
@@ -228,10 +259,12 @@ class FullSwapVisit(unittest.TestCase):
         record = visit["retained"]
         self.assertIsNotNone(record)
         self.assertEqual(record["abilities"], ["telepathy"])
-        self.assertEqual(record["pack"], 23)
+        # One slot free of 23: the exchange takes two (the withdrawal and the take-off).
+        self.assertEqual((record["pack"], record["blockers"]), (22, ["pack-space-required:2"]))
         names = [entry["name"] for entry in record["retained"]]
         self.assertTrue(any(name.startswith("*破壊*の杖") for name in names), names)
-        self.assertEqual(sum(1 for entry in record["retained"] if entry["artifact"]), 7, names)
+        self.assertFalse(any(name.startswith(TELEPATHY) for name in visit["worn"]), visit["worn"])
+
 
 
 class FirstPlan(unittest.TestCase):
