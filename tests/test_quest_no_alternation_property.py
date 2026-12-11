@@ -21,7 +21,9 @@ Covered (each recorded test's own replay, its fixture and declared constructions
 (test_n1b_424_q33_sleepers_1201_recorded, 30 decisions of its stop board), n1-a life-537
 (test_n1a_537_q33_shore_1125_recorded: the shore, the lure wait and the hiding pack processes;
 test_n1a_537_q33_nothing_left_1125_recorded: the last round) and n1-a life-546
-(test_n1a_546_q33_breeder_hunt_1203_recorded, to the first hold).
+(test_n1a_546_q33_breeder_hunt_1203_recorded, to the first hold) and n1-c life-235
+(test_n1c_235_q33_lure_approach_1211_recorded, the stop walked on from [1,39]: the lure and the fire
+answer's closing on a member in view from [1,38] only).
 """
 import tests  # noqa: F401 -- isolate live runtime files
 
@@ -38,6 +40,7 @@ from tests import test_n1a_537_q33_shore_1125_recorded as shore_537
 from tests import test_n1a_546_q33_breeder_hunt_1203_recorded as breeder_546
 from tests import test_n1b_424_q33_sleepers_1201_recorded as sleepers_424
 from tests import test_n1c_231_q33_oscillation_1205_recorded as oscillation_231
+from tests import test_n1c_235_q33_lure_approach_1211_recorded as lure_approach_235
 from tests.test_deep_no_alternation_property import _Recorder, alternations, cycles
 
 
@@ -53,8 +56,9 @@ def quest_facts(policy, snapshot):
                       for monster in (*snapshot.visible_monsters, *snapshot.detected_monsters) if monster.hostile))
 
 
-def run_replays(*, reverted=False):
-    """The recorder's rows of the quest replays; ``reverted``: n1-c life-231's change taken out."""
+def run_replays(*, reverted=False, reverted_235=False):
+    """The recorder's rows of the quest replays; ``reverted``: n1-c life-231's change taken out (its replay
+    only); ``reverted_235``: n1-c life-235's change taken out (its replay only)."""
     recorder = _Recorder(applies=quest_board, facts=quest_facts)
 
     def choose_key(policy, snapshot):
@@ -63,10 +67,15 @@ def run_replays(*, reverted=False):
     with contextlib.ExitStack() as stack:
         for patch in (mock.patch.object(HengbotPolicy, "choose_key", choose_key),
                       contextlib.redirect_stdout(io.StringIO()),
-                      *(oscillation_231.revert() if reverted else ())):
+                      *(oscillation_231.revert() if reverted else ()),
+                      *(lure_approach_235.revert() if reverted_235 else ())):
             stack.enter_context(patch)
+        if reverted_235:
+            lure_approach_235.walk(8)
+            return recorder
         oscillation_231.walk(12)
         if not reverted:
+            lure_approach_235.walk(14)
             with tempfile.TemporaryDirectory() as scratch:
                 sleepers_424.Walk(sleepers_424.restarted(Path(scratch))).run(30)
             shore_537.drive()
@@ -103,6 +112,17 @@ class QuestNoAlternationPropertyTest(unittest.TestCase):
         self.assertTrue(pairs & {((14, 51), (14, 52)), ((14, 52), (14, 51))}, pairs)
         reasons = {reason for *_head, stretch_reasons in found for reason in stretch_reasons}
         self.assertEqual(reasons, {"quest-strategy:summoned-lure-walk", "quest-strategy:sweep-walk"})
+
+    def test_the_reverted_closing_walks_back_and_forth(self):
+        """n1-c life-235 without the change (a member in view closed on while the lure has another): the
+        property finds the walk between [1,39] and [1,38], owned by the lure and the fire answer."""
+        recorder = run_replays(reverted_235=True)
+        found = [stretch for decided in recorder.rows.values() for stretch in alternations(decided)]
+        self.assertTrue(found)
+        pairs = {((cell.y, cell.x), (aim.y, aim.x)) for cell, aim, *_rest in found}
+        self.assertTrue(pairs & {((1, 39), (1, 38)), ((1, 38), (1, 39))}, pairs)
+        reasons = {reason for *_head, stretch_reasons in found for reason in stretch_reasons}
+        self.assertEqual(reasons, {"quest-strategy:summoned-lure-walk", "quest-strategy:fire-approach"})
 
 
 if __name__ == "__main__":

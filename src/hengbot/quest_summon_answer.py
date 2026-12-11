@@ -487,10 +487,24 @@ def stranded(policy, snapshot, navigator, plan, board, acting) -> list:
     (``fire_answer_key``).  One that never leaves the water or never moves and that the
     Magic-Eater recharges for (``recharges_first``) has no such cell yet: the fire answer takes him
     out of its line, where the rest is taken (``_recharge_key``).  One that does not come with no
-    such cell (a hiding pack, a monster in a locked room, no shot) is not closed on: the plan's."""
+    such cell (a hiding pack, a monster in a locked room, no shot) is not closed on: the plan's.
+
+    A member of the group is not closed on here while the lure has a member (``navigator.summon_target``):
+    the walk among the members is then the lure's (``_lure``: its member's pulling cells, or for one that
+    never comes the cells it is killed from, ``attack_cells``, or where its last cell is looked at), and
+    this closing is the answer only where no lure is under way (the hold of the steps would wait in the
+    line for nothing).  Whether a member is in view changes with the player's cell, while the lure's
+    member is kept; read on each board, the two walked the player back and forth.  n1-c life-235
+    (Quest 33, 2026-12-11 08:44:34-35, Zombie Magic-Eater Lv47): the lure closed on a ボーシン (index 66,
+    race 177, never comes, sensed at (18,35)) by a step west from [1,39] to [1,38]; from [1,38] a 巨大火アリ
+    (index 11, race 548, a hiding pack read as never coming) on the lit floor at (15,50) was in view, so
+    this closing stepped back east to the cells it is shot from; from [1,39] it was not in view, until the
+    loop detector stopped the bot."""
     indices = {monster.index for monster in acting}
+    luring = navigator.summon_target in navigator.summon_group
     return [monster for monster in board.in_view
-            if monster.index in indices and not monster.asleep and monster not in board.beside
+            if monster.index in indices and not (luring and monster.index in navigator.summon_group)
+            and not monster.asleep and monster not in board.beside
             and not breeder_quest.hunted(policy, snapshot, monster.race_id)   # ``breeder_hunt_key``'s
             and _comes_not(policy, snapshot, navigator, plan, board, monster)
             and (attack_cells(policy, snapshot, navigator, monster)
@@ -1236,7 +1250,8 @@ def after_key(policy, snapshot, navigator, plan, board) -> str | None:
     # What fires at the player from out of view and no blow or shot reaches: no wait in its line
     # (owner 2026-11-19 「有効な場所で待つ」), closed on to be shot or left (``fire_answer_key``).
     # One in view that never comes and that no blow or shot above reached is closed on the same way
-    # (``stranded``, ``attack_cells``): the hold below would wait in its line for nothing.
+    # (``stranded``, ``attack_cells``): the hold below would wait in its line for nothing.  While the
+    # lure has a member, the walk among the members is the lure's (``stranded``, n1-c life-235).
     indices = {monster.index for monster in acting}
     firers = [*(monster for monster in board.firing if monster.index in indices),
               *stranded(policy, snapshot, navigator, plan, board, acting)]
