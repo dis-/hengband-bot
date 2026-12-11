@@ -12,7 +12,10 @@ shift of the other hand, n1-b life-435 2026-12-07) moves the piece (``TownVisit.
 Home list of the current shelf, an identification spell (``m<book><spell><item>`` decided as
 ``identify:*``) makes the pack item fully known, a read of the Scroll of Word of Recall starts the recall, a force-mode destroy
 (``0<count>k<letter>``) removes the units (one on an item inscribed ``!k``/``!*`` raises the game's
-confirmation, which the simulation reports as a stuck prompt).  Stacks of a potion, scroll, food
+confirmation, which the simulation reports as a stuck prompt), a drop outside a store
+(``d<item><count>\r``, ``TownVisit.drop``: a wand's charges split, a shop entrance's drop on a
+neighbouring grid) lies on the board's grid until ``g`` or a step onto it picks it up (a wand onto
+a pack wand it stacks with), and eating a wand's charge (``E``) leaves the wand.  Stacks of a potion, scroll, food
 or spell book kind merge (object_similar for an aware, unenchanted kind); the pack
 holds 23 stacks and the Home ``capacity``: an acquisition past them is refused and recorded.
 A take or purchase of a kind the visit's weight relief sold (a ``town:overweight-surplus-sold``
@@ -57,6 +60,7 @@ DIRECTIONS = {"1": (1, -1), "2": (1, 0), "3": (1, 1), "4": (0, -1),
 # Scrolls, potions, food; the spell books (item-entity.cpp is_similar_part's default: known).
 MERGING_TVALS = frozenset({70, 75, 80}) | SPELLBOOK_TVALS
 WORD_OF_RECALL = (70, 11)
+TVAL_WAND = 65
 # The slot a kind fills alone (object/object-info.cpp wield_slot): bow, boots, gloves, helm,
 # crown, cloak, the three armours, light, amulet.
 # The hand weapons (do_cmd_wield's DIGGING, HAFTED, POLEARM, SWORD).
@@ -100,6 +104,22 @@ def _kind(item):
     return item["tval"], item.get("sval")
 
 
+def _set_charges(item, charges):
+    """A wand stack's charges (its pval is the stack's total) and the name that shows them."""
+    item["charges"] = item["pval"] = charges
+    item["name"] = re.sub(r"\(\d+回分\)", f"({charges}回分)", item["name"])
+
+
+def _wand_merges(left, right):
+    """object_similar for two wands (system/item/item-entity.cpp:1047-1052, the inscriptions as in
+    ``_merges``): the same known kind; the charges add."""
+    inscriptions = (left.get("inscription") or "", right.get("inscription") or "")
+    return (left["tval"] == right["tval"] == TVAL_WAND and _kind(left) == _kind(right)
+            and left.get("known") and right.get("known")
+            and (not all(inscriptions) or inscriptions[0] == inscriptions[1])
+            and left["count"] + right["count"] <= 99)
+
+
 def _merges(left, right):
     """object_similar for these kinds: the same aware kind, the inscriptions pile (equal, or one
     uninscribed: item-entity.cpp:1146-1152 with stack_force_notes), the total at most 99
@@ -138,6 +158,8 @@ class TownVisit:
             self.entrance.setdefault(store, cell)
         self.capacity = 240
         self.page_size = 52
+        # The objects dropped on the town floor this visit: (y, x) -> [item].
+        self.floor = {}
         self.events, self.refusals, self.rows = [], [], []
         # The kinds this visit's weight relief sold (``SaleReacquired``).
         self.sold = set()
@@ -265,6 +287,63 @@ class TownVisit:
         else:
             self.shelf.append(moved)
         return True
+
+    def _show_floor(self, raw, cell):
+        """The board's grid of ``cell`` with its floor objects (``o`` the count, ``t`` the tvals)."""
+        grid = next((it for it in raw["grid_map"]["cells"] if (it["y"], it["x"]) == cell), None)
+        if grid is None:
+            grid = {"y": cell[0], "x": cell[1]}
+            raw["grid_map"]["cells"].append(grid)
+        objects = self.floor.get(cell) or []
+        grid.pop("o", None)
+        grid.pop("t", None)
+        if objects:
+            grid["o"] = len(objects)
+            grid["t"] = sorted({item["tval"] for item in objects})
+
+    def drop(self, raw, here, selector, count):
+        """``d<item><count>``: ``count`` of the pack stack onto the floor; a wand's charges split
+        (object/object-stack.cpp:36-38: the dropped part takes ``pval * amt / number``).  A shop
+        entrance holds no object (drop_near, floor/floor-object.cpp:329-420): the drop lands on the
+        first neighbouring enterable grid that is no entrance (DECLARED CONSTRUCTED: the order of
+        ``DIRECTIONS``; the recording's drops off the Magic shop and the Home landed south and east)."""
+        item = self._pack_item(raw, selector)
+        piece = {key: value for key, value in item.items() if key not in ("letter", "slot")}
+        piece["count"] = count
+        if item["tval"] == TVAL_WAND:
+            part = item["pval"] * count // item["count"]
+            _set_charges(piece, part)
+            _set_charges(item, item["pval"] - part)
+        self._take_out(raw, item, count)
+        cell = here
+        if here in self.cells:
+            board = self.board
+            cell = next((step for step in ((here[0] + dy, here[1] + dx)
+                                           for dy, dx in DIRECTIONS.values())
+                         if step not in self.cells and board is not None
+                         and (grid := board.grid_at(Position(*step))) is not None
+                         and grid.enterable), None)
+            if cell is None:
+                raise UnknownKey(("drop-nowhere", selector, self.policy.last_reason))
+        self.floor.setdefault(cell, []).append(piece)
+        self._show_floor(raw, cell)
+        self.events.append(("drop", piece["name"], count, cell))
+
+    def pick_up(self, raw, cell):
+        """``g`` (or a step onto them): the floor objects of ``cell`` into the pack, a wand onto a
+        pack wand it stacks with (``_wand_merges``)."""
+        for piece in self.floor.pop(cell, []):
+            stack = next((it for it in raw["inventory"] if _wand_merges(it, piece)), None)
+            if stack is not None:
+                stack["count"] += piece["count"]
+                _set_charges(stack, stack["pval"] + piece["pval"])
+                stack["inscription"] = stack.get("inscription") or piece.get("inscription", "")
+                self.relabel(raw)
+            elif not self._into_pack(raw, piece, piece["count"], "pickup"):
+                self.floor.setdefault(cell, []).append(piece)
+                continue
+            self.events.append(("pickup", piece["name"], piece["count"]))
+        self._show_floor(raw, cell)
 
     def _check_not_sold(self, ware, source):
         """``SaleReacquired`` when this visit's weight relief sold ``ware``'s kind earlier."""
@@ -545,6 +624,18 @@ class TownVisit:
             following["player"]["y"], following["player"]["x"] = cell
             if cell in self.cells:
                 following["store"] = self.page(self.cells[cell])
+            elif self.floor.get(cell):
+                # A step onto a floor object picks it up (the recorded always_pickup: n1-d
+                # life-008 2026-12-11 20:18:00, seek-loot's step onto the dropped wand answered
+                # 「1本拾って、15本の 謎の魔法棒 ... を持っている。」).
+                self.pick_up(following, cell)
+            return following
+        drop = re.fullmatch(r"d([a-zA-Z])(\d+)\r", key)
+        if drop:
+            self.drop(following, here, drop.group(1), int(drop.group(2)))
+            return following
+        if key == "g":
+            self.pick_up(following, here)
             return following
         if key in ("5", "\x1b"):
             return following
@@ -607,6 +698,12 @@ class TownVisit:
         use = re.match(r"([qE])([a-z])$", key)
         if use:
             item = next(it for it in following["inventory"] if it["slot"] == use.group(2))
+            if use.group(1) == "E" and item["tval"] == TVAL_WAND:
+                # A charge eaten (cmd-item/cmd-eat.cpp exe_eat_charge_of_magic_device): the wand
+                # stays with one charge fewer.
+                _set_charges(item, item["charges"] - 1)
+                self.events.append(("eat-charge", item["name"]))
+                return following
             self._take_out(following, item, 1)
             self.events.append(("use", item["name"]))
             return following

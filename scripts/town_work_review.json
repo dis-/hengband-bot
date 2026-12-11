@@ -22836,7 +22836,7 @@
       "data/no-independent-credit"
     ],
     "context": "Possible town/store context: retained conservatively; no module exclusion.",
-    "evidence": "The part of a pack stack the finale's carry keeps, allocated in pack order; no command.",
+    "evidence": "The part of a pack stack the finale's carry keeps, allocated in pack order (the food step's Wands of Wonder per stack, finale_prep.food_retention); no command.",
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
@@ -28933,6 +28933,17 @@
     ],
     "context": "Dungeon quest floors only: Quest 25's plan (quest25_battle._profile requires the TAKEN Q25 floor).",
     "evidence": "Data/selector result; no independent command or effect credit. pure helper of the Q25 plan (supervisor 2026-12-10 S1): the cell with a line of fire to the tome read from the map.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "finale_prep.py:food_retention": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Read by angband_finale.retention (the reservation the Home deposit and the sales read) in town.",
+    "evidence": "The part of a pack Wand of Wonder stack the finale food step keeps: one wand on each of its first three stacks and the wands still to split; no command.",
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"

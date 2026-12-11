@@ -4309,6 +4309,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "finale_prep.py:food_retention": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "finale_prep.py:food_stacks": {
     "classification": "data",
     "rows": [

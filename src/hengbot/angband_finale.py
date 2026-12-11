@@ -601,6 +601,11 @@ def retention(policy, snapshot, item) -> int | None:
     target = carry_target(policy, snapshot, item)
     if target is None or not target:
         return None
+    from hengbot import finale_prep  # import cycle
+    from hengbot.magic_eater_devices import is_staple_food
+    if finale_prep.food_wanted(snapshot) and is_staple_food(item) and not _melee(snapshot):
+        # The food step's wands are kept per stack (finale_prep ``food_retention``).
+        return finale_prep.food_retention(snapshot, item)
     before = 0
     for stack in snapshot.inventory:
         if stack is item or stack.slot == item.slot:

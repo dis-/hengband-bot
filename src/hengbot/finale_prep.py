@@ -750,6 +750,27 @@ def food_done(snapshot) -> bool:
             and not staple_needs_recharge(snapshot))
 
 
+def food_retention(snapshot, item) -> int:
+    """The part of the pack's Wand of Wonder stack ``item`` the food step keeps (angband_finale
+    ``retention``, the one carry the Home deposit and the sales read): one wand on each of the
+    first FOOD_WANDS stacks, the stacks this step inscribed first, and on the first kept stack that
+    can still be split, the wands the missing stacks are split from.
+
+    The carry counts wands per stack, not per kind in pack order: n1-d life-008 (2026-12-11
+    20:18:00-20:18:28, Zombie Magic-Eater Lv49) held 15 in one stack; the step split one off
+    ({@E1} 1 beside {@E2} 14), the kind's carry of three went to the 14 ahead of it in the pack,
+    the Home deposited the split wand as surplus, and the step split the next one and relabelled
+    it with the freed label, 25 drops until town:blocked:stage-deadline:home."""
+    stacks = food_stacks(snapshot)
+    kept = ([stack for stack in stacks if stack.inscription in FOOD_LABELS]
+            + [stack for stack in stacks if stack.inscription not in FOOD_LABELS])[:FOOD_WANDS]
+    if not any(stack.slot == item.slot for stack in kept):
+        return 0
+    source = next((stack for stack in kept if stack.count >= 2), None)
+    owed = FOOD_WANDS - len(kept) if source is not None and source.slot == item.slot else 0
+    return min(item.count, 1 + owed)
+
+
 def _free_label(taken) -> str | None:
     return next((label for label in FOOD_LABELS if label not in taken), None)
 
