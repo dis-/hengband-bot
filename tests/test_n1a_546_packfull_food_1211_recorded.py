@@ -33,7 +33,8 @@ cycle was refused (no digger, no detection) and the town end stopped.
 Fix: overweight_departure ``forced_residual``: the forced step is measured from the load the relief
 leaves once it has shed what it can on the board; when that is still over the tolerated weight the
 ladder gives way by force with it (``blocked_relief``), and an addition within that step is
-admitted.  "Held off" below is the old reading (any sheddable row: no forced step).
+admitted.  The crown's 3.0 lb leaves the load in step 1; a shed that lowers the step sells first
+(tests/test_n1a_546_rod_hoard_1211_recorded.py).  "Held off" below is the old reading (any sheddable row: no forced step).
 
 The replay drives every recorded row through the public ``choose_key`` with the fix held off and
 compares it with the record.  The fixed decisions are read on the recorded boards themselves (the

@@ -561,6 +561,14 @@ def forced_residual(policy: Any, snapshot: Any) -> int | None:
     sheddable row was a 3.0 lb crown, so 2 Rations (2.0 lb, stacking) were refused at both towns'
     General Stores with 91-99 on the shelf, and the town end stopped
     town:blocked:survival:food_ready (tests/test_n1a_546_packfull_food_1211_recorded.py).
+
+    None too while the shed lowers the load's slowdown step (``waiver_weight`` of the residual below
+    that of the load): the relief's sale goes first, and the step the departure keeps is read on the
+    load it leaves.  Admitting by the residual's step before the sale bought the rations one at a
+    time, each eaten before the next, while the step was still the load's; the relief's walk to a
+    buyer came after the sell stage and destroyed a *Destruction* scroll the Magic shop buys
+    (n1-a life-546 2026-12-11 05:37:53, 332.4 lb of a 185.0 lb limit, the shed of 61 rods and the
+    scroll from slowdown 3 to 1; tests/test_n1a_546_rod_hoard_1211_recorded.py).
     """
     raw = policy._inventory_weight_limit(snapshot)
     if raw is None:
@@ -572,7 +580,9 @@ def forced_residual(policy: Any, snapshot: Any) -> int | None:
     chosen = list(relief.surplus)
     residual = weight - sum(entry[2].weight * entry[3] for entry in (
         *chosen, *shed_candidates(policy, snapshot, chosen, composable=True)))
-    return residual if residual > tolerated_weight(raw) else None
+    if residual <= tolerated_weight(raw) or waiver_weight(raw, residual) < waiver_weight(raw, weight):
+        return None
+    return residual
 
 
 def forced_step_units(policy: Any, snapshot: Any, item: Any, quantity: int) -> int:
