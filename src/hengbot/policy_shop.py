@@ -2666,7 +2666,14 @@ class ShopMixin(InStoreMixin):
             ware = staff_first[0]
             if ware is None or acquisition_waits(self, snapshot):
                 return None
-            return ware if self._store_purchase_fits_pack(snapshot, ware) else None
+            if self._store_purchase_fits_pack(snapshot, ware):
+                return ware
+            self._shop_selector_diagnostics["pack_refusal"] = "full-pack-priority-ware"
+            if commit_churn or getattr(self, "_shop_selection_commits", False):
+                # Owner 2026-12-11 「杖を最優先で買います」: a staff refused only for a slot
+                # starts the town's inventory pass (the full-pack refusal's own relief below).
+                town_pack_headroom.make_room_for_refused_purchase(self, snapshot)
+            return None
         if acquisition_waits(self, snapshot):
             return None
         if self._opening_q1_shopping(snapshot):

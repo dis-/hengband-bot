@@ -22080,6 +22080,20 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "town_pack_budget.py:destruction_staff_reserve_use": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "town_pack_budget.py:destruction_staff_step_admits": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "Selected child owns admission and observed effects; no independent success."
+  },
   "town_pack_budget.py:explicit_pickup_cells_now": {
     "classification": "data",
     "rows": [

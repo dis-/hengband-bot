@@ -27507,6 +27507,17 @@
     "delegation": "Selected child owns admission and observed effects; no independent success.",
     "evidence": "Pure read: an acquisition weight through overweight_departure.addition_departs; no command."
   },
+  "town_pack_budget.py:destruction_staff_step_admits": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "The weight relief ladder's one weight answer (n1-a life-546 2026-12-11, owner 「杖を最優先で買います」).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "Existing Home inventory, sale, consumption and route effect observers.",
+    "delegation": "Selected child owns admission and observed effects; no independent success.",
+    "evidence": "Pure read: whether the missing *Destruction* staff stays within the slowdown step the load already costs (waiver_weight, forced_step_reserve); no command."
+  },
   "deep_t1_verdict.py:oscillation_key": {
     "classification": "producer",
     "rows": [
