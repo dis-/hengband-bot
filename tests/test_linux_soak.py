@@ -258,3 +258,47 @@ class TemplateLowStatCapTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class WinnerDumpTest(unittest.TestCase):
+    """The sheet the game writes right after the win is waited for and named (owner 2026-12-11)."""
+
+    def runner(self, life, write):
+        sent = []
+
+        def send_keys(keys):
+            sent.append(keys)
+            write()
+            return True
+
+        game = types.SimpleNamespace(poll=lambda: None)
+        fake = types.SimpleNamespace(life=life, game=game, send_keys=send_keys)
+        return fake, sent
+
+    def test_the_sheet_written_after_the_macro_is_returned(self):
+        from hengbot.policy_constants import CHARACTER_DUMP_MACRO
+        with tempfile.TemporaryDirectory() as root:
+            life = Path(root)
+            user = life / "user"
+            user.mkdir()
+            (user / "playrecord-SOAK.txt").write_text("record", encoding="utf-8")
+            sheet = user / "bot_play3.txt"
+            sheet.write_text("before the win", encoding="utf-8")
+            old = sheet.stat().st_mtime_ns - 5_000_000_000
+            soak.os.utime(sheet, ns=(old, old))
+            fake, sent = self.runner(life, lambda: sheet.write_text("after the win", encoding="utf-8"))
+            with mock.patch.object(soak.time, "sleep"):
+                name = soak.Instance.capture_winner_dump(fake)
+            self.assertEqual(name, "bot_play3.txt")
+            self.assertEqual(sent, [CHARACTER_DUMP_MACRO])
+
+    def test_no_new_sheet_is_none(self):
+        with tempfile.TemporaryDirectory() as root:
+            life = Path(root)
+            (life / "user").mkdir()
+            (life / "user" / "bot_play3.txt").write_text("before the win", encoding="utf-8")
+            fake, _sent = self.runner(life, lambda: None)
+            clock = iter(range(0, 10_000, 10))
+            with mock.patch.object(soak.time, "sleep"), \
+                    mock.patch.object(soak.time, "time", lambda: next(clock)):
+                self.assertIsNone(soak.Instance.capture_winner_dump(fake))

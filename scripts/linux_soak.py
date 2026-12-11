@@ -735,6 +735,48 @@ class Instance:
                 last = shape
         return result
 
+    def capture_winner_dump(self) -> str | None:
+        """Have the game write the character sheet right after the win (owner 2026-12-11 「次から勝利直後に
+        dump残して」) and wait for the file.  Until then the newest dump of a winner was the last periodic one,
+        written before the win: the winner copy and ended/life-NNN.txt (ended_lives.py takes the newest sheet
+        in user/) showed the character before the last fight.  The bot is stopped and save_and_confirm has
+        answered the prompts, so the game is at its command prompt; the macro is the bot's own periodic dump
+        (the game's default file name, an overwrite answered).  Returns the file's name, or None when no sheet
+        was written within the wait."""
+        from hengbot.policy_constants import CHARACTER_DUMP_MACRO
+        user = self.life / "user"
+
+        def sheets() -> dict:
+            found = {}
+            for file in user.glob("*.txt"):
+                if file.name.startswith("playrecord-") or "_Autodump_" in file.name:
+                    continue
+                try:
+                    stat = file.stat()
+                except OSError:
+                    continue
+                found[file.name] = (stat.st_mtime_ns, stat.st_size)
+            return found
+
+        if self.game is None or self.game.poll() is not None:
+            return None
+        before = sheets()
+        if not self.send_keys(CHARACTER_DUMP_MACRO):
+            return None
+        deadline = time.time() + DEATH_DUMP_WAIT_S
+        last = None
+        while time.time() < deadline:
+            time.sleep(1)
+            now_sheets = sheets()
+            written = sorted((shape, name) for name, shape in now_sheets.items()
+                             if shape[1] > 0 and shape[0] > before.get(name, (0, 0))[0])
+            if written and written[-1] == last:   # newer than before the macro and no longer growing
+                return written[-1][1]
+            last = written[-1] if written else None
+            if self.game.poll() is not None:
+                break
+        return None
+
     def on_winner(self) -> int:
         uptime = round(time.time() - getattr(self, "bot_started", time.time()))
         if self.bot is not None and self.bot.poll() is None:
@@ -745,6 +787,7 @@ class Instance:
                 pass
         captured = self.preserve("winner")
         saved = self.save_and_confirm()
+        saved["winner_dump"] = self.capture_winner_dump()
         copy_dir = make_winner_copy(self.life, self.args.instance, self.life_index)
         (self.life / WINNER_MARKER).write_text(str(copy_dir) + "\n", encoding="utf-8")
         self.winner_watch.done = True
