@@ -96,9 +96,14 @@ def _one_time_entry(snapshot: Any, item: Any) -> dict | None:
 
 
 def listed(policy: Any, snapshot: Any, item: Any) -> bool:
-    """A known artifact the owner's list lets go on this board (see the module)."""
+    """A known artifact the owner's list lets go on this board (see the module), or the ware the
+    free-strategy slots' full-Home sale released this visit (surplus_artifact_sale, coordinator
+    2026-12-12)."""
     if not item.is_artifact or not item.known or snapshot is None:
         return False
+    from hengbot import surplus_artifact_sale
+    if surplus_artifact_sale.released(policy, snapshot, item):
+        return True
     if _one_time_entry(snapshot, item) is not None:
         return True
     if _fixed_entry(item) is None:

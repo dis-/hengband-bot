@@ -221,6 +221,17 @@ class ProfileFileTest(unittest.TestCase):
         self.assertFalse(policy.fixed_quest_skipped(8))
         self.assertFalse(policy.fixed_quest_skipped(45))  # a random quest of level 38
 
+    def test_surplus_artifact_sale_is_off_unless_the_file_turns_it_on(self):
+        # The free-strategy slots only (surplus_artifact_sale, coordinator 2026-12-12).
+        self.assertFalse(strategy_profile.parse({"name": "free-a"}).sell_surplus_artifacts)
+        self._write(json.dumps({"name": "free-a", "sell_surplus_artifacts": True}))
+        profile = strategy_profile.for_run(self.decision_log, environ={})
+        self.assertTrue(profile.sell_surplus_artifacts)
+        self.assertTrue(profile.summary()["sell_surplus_artifacts"])
+        bad = strategy_profile.parse({"sell_surplus_artifacts": "yes"})
+        self.assertFalse(bad.sell_surplus_artifacts)
+        self.assertEqual(len(bad.warnings), 1)
+
     def test_malformed_file_is_the_defaults_with_a_warning(self):
         self._write("{ not json")
         profile = strategy_profile.for_run(self.decision_log, environ={})

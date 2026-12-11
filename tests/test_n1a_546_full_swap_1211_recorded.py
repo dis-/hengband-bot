@@ -47,8 +47,9 @@ worn, ★ファラミアのアミュレット stays carried, no artifact is sold
 its 240 entries, the Angband gate's unmet list is empty and the departure reads Word of Recall for
 Angband; (c) with the pack filled the exchange needs two slots and has one, nothing can be
 released, and the visit stops by name, ``town:blocked:angband-exchange-pack-retained``, with the
-carried stacks recorded and no recall read; (b) the failed-deposit memory still blocks a plan
-that needs a new Home entry and keeps the net-zero one.
+carried stacks recorded and no recall read; with the free-strategy sale on (surplus_artifact_sale,
+2026-12-12) the pack carries no artifact, nothing is sold and the stop stays; (b) the
+failed-deposit memory still blocks a plan that needs a new Home entry and keeps the net-zero one.
 
 Revert proof (results in the commit message): each production hunk reverted makes a pin fail.
 """
@@ -60,11 +61,12 @@ import io
 import json
 import lzma
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from hengbot import (alternate_lease, consumable_policy, item_fate, life_records, morivant_tower,
-                     wand_tower_recharge)
+                     surplus_artifact_sale, wand_tower_recharge)
 from hengbot.equipment_transaction_planner import (
     PHASE_HOME_FINALIZE,
     PHASE_HOME_PREPARE,
@@ -130,16 +132,20 @@ def _fill_pack(raw, kept):
         row["slot"] = "abcdefghijklmnopqrstuvw"[index]
 
 
-def _visit(*, fill=False):
+def _visit(*, fill=False, surplus_sale=False):
     """The staff-acquire visit (its ``_visit``) to its departure or a stop; with ``fill`` the pack
-    is filled right after the staff purchase (``_fill_pack``).  Returns the events, reasons, the
-    last board, the policy and the Angband gate's answers."""
+    is filled right after the staff purchase (``_fill_pack``), with ``surplus_sale`` the instance
+    profile turns surplus_artifact_sale on.  Returns the events, reasons, the last board, the
+    policy and the Angband gate's answers."""
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
         driver = cli_driver(root)
         with contextlib.redirect_stdout(io.StringIO()):
             policy, journal, _steps = load(FIXTURE, root, driver=driver)
         policy._home_disposal.history_path.unlink(missing_ok=True)
+        if surplus_sale:
+            policy._instance_profile = replace(policy._instance_profile,
+                                               sell_surplus_artifacts=True)
         boards = json.loads(lzma.decompress((FIXTURE / "boards.json.xz").read_bytes()))
         others = json.loads(lzma.decompress(staff_visit.OTHER_TOWNS.read_bytes()))
         first = json.loads(journal[0]["line"])
@@ -202,7 +208,8 @@ def _visit(*, fill=False):
                     qualifies=alternate_lease.angband_qualifies(policy, board),
                     alternate=policy._alternate_dungeon,
                     retained=policy._shop_selector_diagnostics.get(
-                        "angband_exchange_pack_retained"))
+                        "angband_exchange_pack_retained"),
+                    sales=surplus_artifact_sale.releases(policy))
 
 
 class FullSwapVisit(unittest.TestCase):
@@ -245,7 +252,8 @@ class FullPackStop(unittest.TestCase):
     # (c) ------------------------------------------------------------------------------------
     @classmethod
     def setUpClass(cls):
-        cls.visit = _visit(fill=True)
+        # The free-strategy rule on (surplus_artifact_sale): no carried artifact, nothing to sell.
+        cls.visit = _visit(fill=True, surplus_sale=True)
 
     def test_every_stack_retained_stops_by_name(self):
         visit = self.visit
@@ -264,7 +272,7 @@ class FullPackStop(unittest.TestCase):
         names = [entry["name"] for entry in record["retained"]]
         self.assertTrue(any(name.startswith("*破壊*の杖") for name in names), names)
         self.assertFalse(any(name.startswith(TELEPATHY) for name in visit["worn"]), visit["worn"])
-
+        self.assertEqual(visit["sales"], [])
 
 
 class FirstPlan(unittest.TestCase):

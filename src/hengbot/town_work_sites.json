@@ -21439,6 +21439,38 @@
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "surplus_artifact_sale.py:_pending": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "surplus_artifact_sale.py:key": {
+    "classification": "adapter",
+    "rows": [
+      "sale",
+      "sale-address",
+      "store-approach"
+    ],
+    "delegation": "Selected child owns admission and observed effects; no independent success."
+  },
+  "surplus_artifact_sale.py:released": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "surplus_artifact_sale.py:relief_key": {
+    "classification": "adapter",
+    "rows": [
+      "sale",
+      "sale-address",
+      "store-approach"
+    ],
+    "delegation": "Selected child owns admission and observed effects; no independent success."
+  },
   "survival_preemption.py:emergency_hostiles": {
     "classification": "data",
     "rows": [

@@ -42,7 +42,10 @@ Keys (unknown keys are ignored, so a later feature can add its own here):
  * ``skip_all_optional_fixed_quests_from_level``: every optional fixed (town-given) quest whose
    quest level (``QuestInfo.level``) is this or more is skipped too;
  * ``quest_value``: false plays every approved fixed quest the profile does not skip, without
-   quest_value's verdict (default true).
+   quest_value's verdict (default true);
+ * ``sell_surplus_artifacts``: true sells, while the full Home refuses the room a town visit needs,
+   the carried artifacts no depth band selects (surplus_artifact_sale; default false, the free-
+   strategy slots n1-a and n1-b only, coordinator 2026-12-12).
 
 No file is the defaults.  A file that cannot be read or parsed, or a key of the wrong type, is the
 defaults (for that key) and a warning in ``InstanceProfile.warnings``; it never stops the bot.
@@ -79,6 +82,10 @@ class InstanceProfile:
     skipped_quests: frozenset = DEFAULT_SKIPPED_QUESTS
     skip_from_level: int | None = None
     quest_value: bool = True
+    # The free-strategy slots' sale of carried artifacts no depth band selects while the full Home
+    # refuses the room a visit needs (surplus_artifact_sale; coordinator 2026-12-12).  Off by default:
+    # every other slot keeps the owner's 2026-11-20 rule (only the named artifacts are sold).
+    sell_surplus_artifacts: bool = False
     source: str | None = None
     warnings: tuple[str, ...] = field(default=())
 
@@ -90,6 +97,7 @@ class InstanceProfile:
             "skipped_quests": sorted(self.skipped_quests),
             "skip_all_optional_fixed_quests_from_level": self.skip_from_level,
             "quest_value": self.quest_value,
+            "sell_surplus_artifacts": self.sell_surplus_artifacts,
         }
         if self.warnings:
             record["warnings"] = list(self.warnings)
@@ -147,8 +155,13 @@ def parse(data: Any, source: str | None = None) -> InstanceProfile:
     if not isinstance(value, bool):
         warnings.append(f"quest_value is not a boolean: {value!r}")
         value = True
+    surplus = data.get("sell_surplus_artifacts", False)
+    if not isinstance(surplus, bool):
+        warnings.append(f"sell_surplus_artifacts is not a boolean: {surplus!r}")
+        surplus = False
     return InstanceProfile(name=name, skipped_quests=skipped, skip_from_level=level,
-                           quest_value=value, source=source, warnings=tuple(warnings))
+                           quest_value=value, sell_surplus_artifacts=surplus, source=source,
+                           warnings=tuple(warnings))
 
 
 def load(path: Path) -> InstanceProfile:

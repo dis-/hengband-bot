@@ -4479,6 +4479,12 @@ class EquipmentMixin:
             key = town_pack_headroom.key(self, snapshot)
             if key is not None:
                 return key
+        # The free-strategy slots sell a carried artifact no depth band selects (coordinator
+        # 2026-12-12, surplus_artifact_sale) before the stop.
+        from hengbot import surplus_artifact_sale
+        sale = surplus_artifact_sale.relief_key(self, snapshot, "angband-exchange")
+        if sale is not None:
+            return sale
         record = {
             "abilities": list(self._angband_exchange_gaps(snapshot, preparation)),
             "blockers": list(preparation.blockers),

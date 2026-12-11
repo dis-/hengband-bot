@@ -2941,9 +2941,17 @@ def town_end_key(policy: Any, board: Any) -> str:
     landing = admitted_landing_key(policy, board, material, end)
     if landing is not None:
         return landing
+    load_retained = (end.kind not in FORCED_KINDS
+                     and supply_load_retained(policy, board, end) is not None)
+    if load_retained:
+        # The free-strategy slots sell a carried artifact no depth band selects (coordinator
+        # 2026-12-12, surplus_artifact_sale) before the load's stop.
+        from hengbot import surplus_artifact_sale
+        sale = surplus_artifact_sale.relief_key(policy, board, "supply-load")
+        if sale is not None:
+            return sale
     policy._town_blocked_reason = (
-        town_end_stop_reason(material, end, load_retained=(
-            supply_load_retained(policy, board, end) is not None))
+        town_end_stop_reason(material, end, load_retained=load_retained)
         if end.kind not in FORCED_KINDS
         else "departure-unsatisfiable")
     return policy._town_blocked_key(board)
