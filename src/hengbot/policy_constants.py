@@ -441,6 +441,12 @@ HOME_FULL_ROUTE_CLOSURE = "home-full-route"
 # recorded for the owner's decision (policy_equipment ``_angband_exchange_departure_key``,
 # n1-a life-546 2026-12-11, coordinator: never a silent departure to the alternate dungeon).
 ANGBAND_EXCHANGE_PACK_RETAINED = "angband-exchange-pack-retained"
+# The town end's stop when a mandatory leaf's purchase is refused by the load the retention rules
+# keep (the weight's forced step or the pack's slots), the wares on the shelf: the refusals and the
+# carried stacks are recorded for the owner (town_terminal ``supply_load_retained``, n1-a life-546
+# 2026-12-12 02:40, coordinator: a stop names its real blocker).
+SUPPLY_LOAD_RETAINED = "supply-load-retained"
+TOWN_END_SUPPLY_LOAD_STOP_PREFIX = f"town:blocked:{SUPPLY_LOAD_RETAINED}:"
 
 # Reasons on which the driver stops instead of deciding again.  It lives here,
 # not in cli.py, so a reader of recorded rows can name a
@@ -462,6 +468,7 @@ POLICY_FINAL_STOP_REASONS = EQUIPMENT_TRANSACTION_FINAL_STOP_REASONS | frozenset
         'quest:blocked:quest-patrol-rounds',
         'quest:blocked:quest25-sealed-pocket-no-line',
         'town:blocked:departure-unsatisfiable',
+        f'town:blocked:{ANGBAND_EXCHANGE_PACK_RETAINED}',
         'town:blocked:destruction-means-spent-loop',
         'town:blocked:guardian-bounce-no-alternate',
         'town:blocked:home-known-empty-withdrawal',
@@ -529,6 +536,7 @@ FINALE_NOT_IN_TOWN_STOP_PREFIX = 'town:blocked:finale-not-in-town:'
 # ``_finale_funds_dive_key``; never a 1F mining run).  A stop for the owner, not a wait.
 FINALE_FUNDS_NO_DIVE_STOP = 'town:blocked:finale-funds-no-dive-destination'
 POLICY_FINAL_STOP_PREFIXES = (TOWN_END_SURVIVAL_STOP_PREFIX, TOWN_END_UNMET_STOP_PREFIX,
+                              TOWN_END_SUPPLY_LOAD_STOP_PREFIX,
                               OWNER_RETIRED_BURST_AFTER_PREFIX, STAGE_DEADLINE_STOP_PREFIX,
                               APPROACH_WAIT_STOP_PREFIX,
                               BANNED_GEAR_STUCK_STOP_PREFIX, STATIONARY_EXHAUSTED_STOP_PREFIX,

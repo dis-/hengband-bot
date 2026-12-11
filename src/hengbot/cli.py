@@ -94,8 +94,10 @@ from hengbot.policy_constants import (
     UNPROFITABLE_UNIQUE_FRUITLESS_REASON,
     REST_MACRO,
     STAGE_DEADLINE_STOP_PREFIX,
+    TOWN_END_SUPPLY_LOAD_STOP_PREFIX,
     TOWN_END_SURVIVAL_STOP_PREFIX,
     TOWN_END_UNMET_STOP_PREFIX,
+    ANGBAND_EXCHANGE_PACK_RETAINED,
     SKILL_KNOWLEDGE_MACRO,
     TERMINAL_NUDGE_LIMIT,
     WALK_IN_DEPARTURE_REASONS,
@@ -800,6 +802,10 @@ def _policy_final_stop_banner(reason: str) -> str:
     if reason.startswith(STAGE_DEADLINE_STOP_PREFIX):
         return (f"<{reason}> this town visit spent the stage's deadline of decisions "
                 "(twice the measured per-visit maximum); stopping the bot for investigation")
+    if reason.startswith(TOWN_END_SUPPLY_LOAD_STOP_PREFIX):
+        return (f"<{reason}> the load the retention rules keep (weight or pack slots) refused the "
+                "wanted wares on this visit's shelves; the record (supply_load_retained) names "
+                "the refusals and the carried stacks; stopping the bot for investigation")
     if reason.startswith(TOWN_END_UNMET_STOP_PREFIX):
         return (f"<{reason}> no town owner answered, this departure condition "
                 "is unmet and the mining cycle cannot leave; stopping the bot "
@@ -814,6 +820,7 @@ def _policy_final_stop_banner(reason: str) -> str:
         "equipment-transaction:restore-blocked-terminal": "recoverable gear restored; missing owned items remain",
         "dark:locomotion-exhausted": "dark movement probes and remembered routes are exhausted",
         "town:blocked:departure-unsatisfiable": "no state-changing owner can satisfy the remaining departure conjunct",
+        f"town:blocked:{ANGBAND_EXCHANGE_PACK_RETAINED}": "the exchange the Angband gate waits for has no pack slot, the Home is full and every carried stack is retained; the record (angband_exchange_pack_retained) names them",
         "town:blocked:overweight-home-unreachable": "the overweight character cannot reach Home to deposit surplus",
         "town:blocked:overweight-surplus-destroy-unobserved": "the posted destruction of an overweight surplus ware never showed on the board",
         "town:blocked:overweight-retained-only": "only retained items remain above the weight limit; the record names their retention reasons",

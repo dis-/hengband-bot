@@ -157,7 +157,11 @@ class PackFullFood546RecordedTest(unittest.TestCase):
     def test_the_replay_follows_the_record_to_the_stop(self):
         unmatched = [row for row, (decided, recorded) in enumerate(self.replayed)
                      if decided != recorded]
-        self.assertEqual(unmatched, [])
+        self.assertEqual(unmatched, [STOP_ROW])
+        # Since 2026-12-12 the same stop names the load that refused the Rations
+        # (town_terminal ``supply_load_retained``, tests/test_n1a_546_food_slots_1212_recorded.py).
+        self.assertEqual(self.replayed[STOP_ROW][0],
+                         (STOP[0], "town:blocked:supply-load-retained:food_ready"))
 
     def test_the_stop_board_is_overweight_full_and_short_of_food(self):
         policy, board = self.restored(STOP_ROW), self.boards[STOP_ROW]

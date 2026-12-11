@@ -58,7 +58,7 @@ from hengbot.equipment_transaction_planner import (
     needs_new_home_row,
 )
 from hengbot.model import DUNGEON_ANGBAND, STORE_BLACK, TVAL_SCROLL
-from hengbot.policy_constants import ANGBAND_EXCHANGE_PACK_RETAINED
+from hengbot.policy_constants import ANGBAND_EXCHANGE_PACK_RETAINED, POLICY_FINAL_STOP_REASONS
 from hengbot.warrior_optimization import WarriorOptimizationPreparation
 from replay_town_arrival import cli_driver
 from support.town_arrival_fixture import load
@@ -221,6 +221,9 @@ class FullSwapVisit(unittest.TestCase):
         self.assertIsNotNone(visit, self.exchange["reasons"][-8:])
         tail = visit["reasons"][-8:]
         self.assertEqual(visit["reasons"][-1][0], STOP, tail)
+        # A final stop the driver ends on (2026-12-12: before, the policy sent no key for it).
+        self.assertIn(STOP, POLICY_FINAL_STOP_REASONS)
+        self.assertEqual(visit["reasons"][-1][1], "5", tail)
         self.assertFalse(any(event[0] == "read" for event in visit["events"]), visit["events"])
         record = visit["retained"]
         self.assertIsNotNone(record)
