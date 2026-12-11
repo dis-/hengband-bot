@@ -25,6 +25,7 @@ from hengbot.character_sheet import displayed_modifier, parse_character_sheet, d
 from hengbot.equipment_optimizer import equipment_identity, equipment_move_identity
 from hengbot.equipment_transaction_planner import (
     EquipmentTransaction, EquipmentTransactionPlan, PHASE_EQUIP, PHASE_HOME_PREPARE,
+    needs_new_home_row,
 )
 from hengbot.equipment_transaction_session import EquipmentTransactionSession, EquipmentTransactionObservation
 from hengbot.model import parse_snapshot, STORE_HOME, TVAL_SCROLL, SV_SCROLL_WORD_OF_RECALL
@@ -667,15 +668,21 @@ class EquipmentHomeFullStep15aTest(unittest.TestCase):
         policy._mark_equipment_home_full_unavailable(board)
         policy._rearm_town_store_for_new_work(STORE_HOME, release_visit_bound=True)
         policy._refresh_carried_equipment_catalog(board)
+        # Since 2026-12-11 (n1-a life-546, tests/test_n1a_546_full_swap_1211_recorded.py) the
+        # recorded refusal rejects only a plan needing a new Home entry: the declared boots are
+        # no longer deposited first, and the withdraw-first exchanges (each deposit into the
+        # entry its withdrawal freed, planner ``needs_new_home_row``) are kept.
         preparation = policy._prepare_equipment_optimization(board)
-        self.assertEqual(preparation.blockers, ('equipment-transaction-failed',))
-        self.assertIsNone(preparation.transaction)
+        self.assertNotIn('equipment-transaction-failed', preparation.blockers)
+        actions = preparation.transaction.actions
+        self.assertFalse(needs_new_home_row(actions), actions)
+        self.assertFalse(any(action.kind == 'deposit' and action.item_id.startswith('pack:')
+                             for action in actions), actions)
         self.assertTrue(policy._equipment_home_full_refused_this_visit())
         policy._rearm_town_store_for_new_work(STORE_HOME, release_visit_bound=True)
         policy._equipment_optimization_signature = None
         preparation = policy._prepare_equipment_optimization(board)
-        self.assertEqual(preparation.blockers, ('equipment-transaction-failed',))
-        self.assertIsNone(policy._equipment_transaction_session)
+        self.assertFalse(needs_new_home_row(preparation.transaction.actions))
         self.assertNotIn(STORE_HOME, policy._town_visit_ledger.blocked_stores)
 
     def test_restore_defaults_and_preserves_tombstone(self):

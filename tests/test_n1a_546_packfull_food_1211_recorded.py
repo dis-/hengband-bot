@@ -37,6 +37,7 @@ admitted.  The crown's 3.0 lb leaves the load in step 1; a shed that lowers the 
 (tests/test_n1a_546_rod_hoard_1211_recorded.py).  "Held off" below is the old reading (any sheddable row: no forced step).
 
 The replay drives every recorded row through the public ``choose_key`` with the fix held off and
+the recorded build's full-Home reading for the equipment plans (``recorded_home_reading``) and
 compares it with the record.  The fixed decisions are read on the recorded boards themselves (the
 General Stores' pages of rows 8 and 27 and the stop board).  DECLARED CONSTRUCTED: the stop board
 with the Rations bought added to the carried stack.  The restored policies forget their shelf dry
@@ -102,6 +103,16 @@ def fix_held_off():
         yield
 
 
+@contextlib.contextmanager
+def recorded_home_reading():
+    """The recorded build's full Home for the equipment plans: the page or the visit's capacity
+    fact only (policy_home ``_equipment_home_full`` reads the current census since 2026-12-11,
+    tests/test_n1a_546_full_swap_1211_recorded.py; with it row 3's refused deposit is not planned)."""
+    with mock.patch.object(HengbotPolicy, "_equipment_home_full",
+                           lambda policy, snapshot: policy._home_is_full(snapshot)):
+        yield
+
+
 def quiet(call, *args, **kwargs):
     with contextlib.redirect_stdout(io.StringIO()):
         return call(*args, **kwargs)
@@ -119,7 +130,7 @@ class PackFullFood546RecordedTest(unittest.TestCase):
         cls.recorded = {row: (journal[row]["key"], journal[row]["reason"]) for row in ROWS}
         cls.replayed = []
         cls.boards, cls.checkpoints = {}, {}
-        with fix_held_off():
+        with fix_held_off(), recorded_home_reading():
             for row, (recorded, supply) in enumerate(steps[:STOP_ROW + 1]):
                 board = supply()
                 if row in ROWS:

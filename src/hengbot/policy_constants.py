@@ -435,6 +435,12 @@ HOME_ROUTE_REPEAT_CLOSURE = "home-route-repeat"
 # the swap ends for the visit instead of waiting on a refusal its abandonment regenerates; the
 # record's release (a Home page with room, a new visit) reopens it (n1-a life-546 2026-12-05).
 HOME_FULL_ROUTE_CLOSURE = "home-full-route"
+# The town's named stop (town:blocked:<this>) of an equipment exchange the Angband gate waits for
+# (the target wears an ability the gate refused at the Angband landing) that the pack's room alone
+# refuses with the Home full and nothing the retention rules release: the carried stacks are
+# recorded for the owner's decision (policy_equipment ``_angband_exchange_departure_key``,
+# n1-a life-546 2026-12-11, coordinator: never a silent departure to the alternate dungeon).
+ANGBAND_EXCHANGE_PACK_RETAINED = "angband-exchange-pack-retained"
 
 # Reasons on which the driver stops instead of deciding again.  It lives here,
 # not in cli.py, so a reader of recorded rows can name a

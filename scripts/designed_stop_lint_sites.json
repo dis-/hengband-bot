@@ -352,6 +352,12 @@
       "halts": "final",
       "note": "a store / Home / pack operation failed on the screen"
     },
+    "policy_equipment:EquipmentMixin._angband_exchange_departure_key: town:blocked:angband-exchange-pack-retained": {
+      "kind": "requirement",
+      "halts": "final",
+      "note": "coordinator 2026-12-11 (n1-a life-546): the exchange the Angband gate waits for (a Home telepathy amulet) has no pack slot, the Home is full and every carried stack is retained; stop by name with the retained stacks recorded instead of a silent departure to the alternate dungeon",
+      "debt": "the owner decides which retained carried stack or Home row may go (the Home decision prepared 2026-12-11); then the inventory pass frees the slot and the stop is not reached"
+    },
     "policy_equipment:EquipmentMixin._banned_gear_stuck_stop: town:blocked:banned-gear-stuck:*": {
       "kind": "owner-halt",
       "halts": "final",

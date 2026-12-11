@@ -5,6 +5,7 @@ from hengbot import ability_sources, deep_climb, equipment_target, home_cap
 from hengbot import angband_finale, anti_magic_watch, finale_prep, realm_spells
 from hengbot import approach_answer, depth_gap_gear, destination_band_floor, home_pass_charge, home_take_admission, item_need, launcher_upgrade, spare_gear
 from hengbot import equipment_rules, equipment_visit_journal, haste_sustain
+from hengbot import item_fate, town_pack_headroom
 from hengbot.item_identity import display_signature
 from hengbot.equipment_class_profile import EQUIPMENT_CLASS_PROFILES
 from hengbot.item_reservation import reserved_item_command, reservation_verdict
@@ -78,6 +79,7 @@ from hengbot.equipment_transaction_planner import (
     EquipmentTransaction,
     EquipmentTransactionPlan,
     _EQUIP_ORDER as EQUIP_ORDER,
+    needs_new_home_row,
 )
 from hengbot.equipment_capacity import plan_equipment_transactions, release_unaffordable_session
 from hengbot.monrace_knowledge import NON_HP_DAMAGE_BLOW_EFFECTS, MonraceKnowledge
@@ -119,6 +121,7 @@ from hengbot.policy_types import (
 )
 from hengbot.policy_constants import (
     AMMO_CARRY_TARGET,
+    ANGBAND_EXCHANGE_PACK_RETAINED,
     HOME_FULL_ROUTE_CLOSURE,
     HOME_ROUTE_REPEAT_CLOSURE,
     DEEP_FLOOR_DEPTH,
@@ -526,6 +529,11 @@ class EquipmentSearchCandidates:
     search_excluded: frozenset
     identification_exempt: frozenset
     finale_key: tuple | None
+
+
+# The visit closures a named event of the visit's target ends (``_pack_space_closure_redecided``).
+REDECIDED_CLOSURES = frozenset({"pack-space-home-full", HOME_FULL_ROUTE_CLOSURE,
+                                HOME_ROUTE_REPEAT_CLOSURE})
 
 
 class EquipmentMixin:
@@ -1095,8 +1103,36 @@ class EquipmentMixin:
         put it back on the Home's shelf -- the board of the session's first withdrawal again,
         which the town arbiter retired as a recurrence (livelock:exhausted)."""
         session = self._equipment_transaction_session
+        if session is None or session.started:
+            return False
+        return self._held_visit_target_redecides(snapshot)
+
+    def _pack_space_closure_redecided(self, snapshot: Snapshot, closure: dict) -> bool:
+        """The visit's pack-space closure ends when its target is decided again: True, and the
+        closure is cleared, when a named event arrived since (``_held_visit_target_redecides``).
+
+        The closure departs the worn kit of the target it closed; a later event (the *Destruction*
+        means gained, a new candidate) is a new target the closure never saw.  The same for the
+        closures of a refused Home route (``REDECIDED_CLOSURES``): they close the swap they
+        refused, and the new target is planned once (its own refusal closes it again; the held
+        target is then the new one, so no event repeats).  n1-a life-546
+        2026-12-11: the staff bought after the visit's first plan made band 91 (the Home's
+        テレパシーのアミュレット) the target the Angband gate waited for."""
+        if (closure.get("reason") not in REDECIDED_CLOSURES
+                or not self._held_visit_target_redecides(snapshot)):
+            return False
+        self._equipment_transaction_visit_closure = None
+        pending = self._equipment_optional_failure_pending
+        if pending is not None and str(pending.get("reason", "")).startswith("pack-space-home-full"):
+            self._equipment_optional_failure_pending = None
+        return True
+
+    def _held_visit_target_redecides(self, snapshot: Snapshot) -> bool:
+        """Whether a named event (equipment_target ``redecide_events``) arrived since the visit's
+        held target was decided: the question ``_unstarted_session_yields`` and the visit's
+        pack-space closure (``_equipment_optimization_unavailable``) ask."""
         held = equipment_target.visit_target(self, self._town_visit_epoch)
-        if session is None or session.started or held is None:
+        if held is None:
             return False
         catalog = self._operational_equipment_catalog(snapshot)
         candidates, pieces = self._visit_candidate_census(catalog)
@@ -1136,10 +1172,30 @@ class EquipmentMixin:
             return False
         if not depth or depth < 1:
             return False
-        worn = deep_climb.departure_gaps(self, snapshot, depth)
+        worn = deep_climb.departure_gaps(self, snapshot, depth) | self._diverted_angband_worn_gaps(
+            snapshot)
         if not worn:
             return False
         return any(ability_sources.owned_unworn_sources(self, ability) for ability in worn)
+
+    def _diverted_angband_worn_gaps(self, snapshot: Snapshot) -> frozenset:
+        """The depth abilities the worn kit lacks at the Angband landing while the departure goes
+        elsewhere: the Angband gate refused that landing (alternate_lease ``angband_qualifies``),
+        so the destination's own gaps (``departure_gaps``) never name them.  n1-a life-546
+        2026-12-11: after the staff purchase only telepathy (a Home テレパシーのアミュレット) kept
+        the Angband gate shut, the destination stayed the Mountain, and no swap recovering it
+        opened the pack's reserve."""
+        from hengbot.model import DUNGEON_ANGBAND
+        if (not getattr(snapshot, "angband_recall_unlocked", False)
+                or self._target_dungeon_id == DUNGEON_ANGBAND):
+            return frozenset()
+        try:
+            landing = int(self._dungeon_entry_depth(snapshot, DUNGEON_ANGBAND, via_recall=True) or 0)
+        except (AttributeError, TypeError, ValueError):
+            return frozenset()
+        if landing <= 0:
+            return frozenset()
+        return frozenset(self._missing_required_abilities(snapshot, landing))
 
     def _prepare_equipment_optimization_stages(
         self, snapshot: Snapshot, *, depth_override: int | None = None
@@ -1234,6 +1290,7 @@ class EquipmentMixin:
             and closure is not None
             and closure.get("epoch") == self._town_visit_epoch
             and not self._equipment_transaction_restoring
+            and not self._pack_space_closure_redecided(snapshot, closure)
         ):
             if closure.get("reason") == "pack-space-home-full":
                 preparation = equipment_target.loadout_target(self)
@@ -1898,7 +1955,7 @@ class EquipmentMixin:
                     current_pack_items=len(snapshot.inventory),
                     home_scan_complete=self._equipment_catalog.home_scan_complete,
                     preserve_pack_item_ids=candidates.preserve,
-                    home_deposit_available=not self._home_is_full(snapshot),
+                    home_deposit_available=not self._equipment_home_full(snapshot),
                     retain_item_identities=self._transaction_retain_identities(
                         snapshot,
                         preparation.current,
@@ -2220,7 +2277,7 @@ class EquipmentMixin:
                 current_pack_items=len(snapshot.inventory),
                 home_scan_complete=self._equipment_catalog.home_scan_complete,
                 preserve_pack_item_ids=candidates.preserve,
-                home_deposit_available=not self._home_is_full(snapshot),
+                home_deposit_available=not self._equipment_home_full(snapshot),
                 retain_item_identities=self._transaction_retain_identities(
                     snapshot, preparation.current, loadout
                 ),
@@ -2269,18 +2326,18 @@ class EquipmentMixin:
             self._equipment_home_deposit_unavailable(
                 snapshot, getattr(preparation, "transaction", None))
             and not self._equipment_transaction_restoring
-            and any(
-                action.kind == "deposit"
-                for action in getattr(
-                    getattr(preparation, "transaction", None), "actions", ()
-                )
-            )
+            and needs_new_home_row(
+                getattr(getattr(preparation, "transaction", None), "actions", ()))
         ):
             # This visit already recorded Home as unavailable (e.g. a refused
-            # deposit into a full Home). A re-planned swap that needs Home is
-            # not executable here either: report the visit's failure so the
-            # user's 10-03 rule departs on the confirmed current loadout
-            # instead of re-opening another Home session.
+            # deposit into a full Home). A re-planned swap that needs a new Home
+            # entry is not executable here either: report the visit's failure so
+            # the user's 10-03 rule departs on the confirmed current loadout
+            # instead of re-opening another Home session.  A net-zero exchange
+            # (each deposit into the entry a withdrawal of the plan freed,
+            # planner ``needs_new_home_row``) fits the full Home and is kept:
+            # n1-a life-546 2026-12-11, the band-91 target after the staff
+            # purchase (the テレパシーのアミュレット) was discarded here.
             preparation = replace(
                 preparation,
                 transaction=None,
@@ -2339,7 +2396,7 @@ class EquipmentMixin:
             current_pack_items=len(snapshot.inventory),
             home_scan_complete=self._equipment_catalog.home_scan_complete,
             preserve_pack_item_ids=candidates.preserve,
-            home_deposit_available=not self._home_is_full(snapshot),
+            home_deposit_available=not self._equipment_home_full(snapshot),
             retain_item_identities=self._transaction_retain_identities(
                 snapshot, current, reduced),
             curse_pinned_item_ids=candidates.curse_pinned,
@@ -2593,7 +2650,7 @@ class EquipmentMixin:
                     owned.id for owned in items if owned.origin == "pack")),
                 retain_item_identities=(frozenset() if staged else frozenset(
                     equipment_identity(owned.item) for _slot, owned in pieces)),
-                home_deposit_available=not self._home_is_full(snapshot),
+                home_deposit_available=not self._equipment_home_full(snapshot),
                 curse_pinned_item_ids=pinned,
             )
             if not any(blocker.startswith("pack-space-required:")
@@ -4361,6 +4418,82 @@ class EquipmentMixin:
             and not any(action.phase == PHASE_HOME_PREPARE and action.kind == "deposit"
                         for action in getattr(transaction, "actions", ()))
         )
+
+    def _angband_exchange_gaps(self, snapshot, preparation) -> tuple:
+        """The Angband landing's missing abilities (``_diverted_angband_worn_gaps``) the visit's
+        target wears and the worn kit lacks, sorted; () when it wears none."""
+        best = getattr(getattr(preparation, "result", None), "best", None)
+        current = getattr(preparation, "current", None)
+        if best is None or not isinstance(current, Loadout) or not isinstance(
+                getattr(best, "loadout", None), Loadout):
+            return ()
+        added = best.loadout.flags - current.flags
+        return tuple(sorted(
+            name for name in self._diverted_angband_worn_gaps(snapshot)
+            if ability_sources.ability_flag(name) in added))
+
+    def _angband_exchange_waits(self, snapshot, preparation) -> bool:
+        """The visit's target wears what the Angband gate refused and only the pack's room
+        refuses its exchange with the full Home: the worn kit does not depart.
+
+        Owner 2026-10-03 「失敗した任意の装備の変更は今の確定した装備で出発」 departs the worn kit
+        when a swap is optional; this swap is the one the Angband gate waits for (the destination
+        stays elsewhere until it is worn).  n1-a life-546 2026-12-11: after the staff purchase
+        the band-91 target wore the Home's テレパシーのアミュレット, the pack held 23 of 23 and the
+        Home 240 of 240, and the visit left for the Mountain on the worn kit.  The pack's room
+        is made by the inventory pass (town_pack_headroom: shelve, sell, destroy what the
+        retention rules release), begun when the departure is asked for; with nothing it may
+        release the departure stops by name (``_angband_exchange_departure_key``)."""
+        if (preparation is None or not getattr(snapshot, "in_town", False)
+                or self._equipment_transaction_session is not None
+                or not self._equipment_home_full(snapshot)):
+            return False
+        blockers = tuple(getattr(preparation, "blockers", ()) or ())
+        if not blockers or not all(blocker.startswith("pack-space-required:")
+                                   for blocker in blockers):
+            return False
+        return bool(self._angband_exchange_gaps(snapshot, preparation))
+
+    def _pack_relief_frees_slot(self, snapshot) -> bool:
+        """The inventory pass can release a carried stack: a preservable one (sold while the Home
+        is full), the organization's surplus or worthless junk (town_pack_headroom
+        ``room_can_be_made`` without the full Home's deposit)."""
+        return (any(town_pack_headroom.preservable(self, snapshot, item)
+                    for item in snapshot.inventory)
+                or self._find_town_organization_surplus(snapshot) is not None
+                or self._find_worthless_junk(snapshot) is not None)
+
+    def _angband_exchange_departure_key(self, snapshot):
+        """The departure's answer while the Angband-gate exchange waits (``_angband_exchange_waits``):
+        None when it does not wait; the inventory pass's key while it can free a slot; else the
+        named stop ``ANGBAND_EXCHANGE_PACK_RETAINED`` with the carried stacks the retention rules
+        keep, recorded for the owner (coordinator 2026-12-11: never a silent departure to the
+        alternate dungeon)."""
+        if snapshot.store is not None or not getattr(snapshot, "in_town", False):
+            return None
+        preparation = self._prepare_equipment_optimization(snapshot)
+        if not self._angband_exchange_waits(snapshot, preparation):
+            return None
+        if self._pack_relief_frees_slot(snapshot):
+            town_pack_headroom.begin(self, snapshot)
+            key = town_pack_headroom.key(self, snapshot)
+            if key is not None:
+                return key
+        record = {
+            "abilities": list(self._angband_exchange_gaps(snapshot, preparation)),
+            "blockers": list(preparation.blockers),
+            "pack": len(snapshot.inventory),
+            "retained": [
+                {"slot": item.slot, "name": item.name, "count": item.count,
+                 "fate": item_fate.fate(self, snapshot, item, item_fate.PACK),
+                 "artifact": bool(item.is_artifact)}
+                for item in snapshot.inventory],
+        }
+        self._shop_selector_diagnostics["angband_exchange_pack_retained"] = record
+        print("<angband-exchange-pack-retained> " + json.dumps(record, ensure_ascii=False),
+              flush=True)
+        self._town_blocked_reason = ANGBAND_EXCHANGE_PACK_RETAINED
+        return self._town_blocked_key(snapshot)
 
     def _suppression_waits_on_current_loadout(self, snapshot, preparation, depth) -> bool:
         """A pending random-teleport suppression no producer can act on this

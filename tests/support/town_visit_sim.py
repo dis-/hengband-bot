@@ -383,6 +383,7 @@ class TownVisit:
                 self._into_pack(raw, worn, 1, "wield-swap")
             raw["equipment"].append(dict(item, slot=slot, count=1))
             self.events.append(("wield", item["name"], slot))
+            self._reflect_worn_abilities(raw, item, worn)
             return
         if answer:
             raise UnknownKey((command + selector + answer, self.policy.last_reason))
@@ -392,6 +393,29 @@ class TownVisit:
         self._into_pack(raw, worn, 1, "takeoff")
         self.events.append(("takeoff", worn["name"], slot))
         self._verify_equip_slot(raw, slot)
+        self._reflect_worn_abilities(raw, None, worn)
+
+    # Off by default: the boards keep the recorded player's abilities.
+    reflect_worn_abilities = False
+
+    def _reflect_worn_abilities(self, raw, added, removed):
+        """With ``reflect_worn_abilities``: the player's ``equipment`` source of an object ability
+        (ability_sources ``ability_flag``) follows a wield or take-off -- set by the worn piece's
+        known flag, cleared when the removed piece's flag is on no worn piece.  DECLARED
+        CONSTRUCTED: only the known flags of the moved pieces are read."""
+        if not self.reflect_worn_abilities:
+            return
+        from hengbot.ability_sources import object_ability_flags
+
+        worn_flags = {flag for it in raw["equipment"] for flag in it.get("known_flags", ())}
+        sources = raw["player"].setdefault("ability_sources", {})
+        for ability, flag in object_ability_flags().items():
+            if added is not None and flag in added.get("known_flags", ()):
+                sources.setdefault(ability, {"equipment": False, "permanent": False,
+                                             "temporary": False})["equipment"] = True
+            elif (removed is not None and flag in removed.get("known_flags", ())
+                  and flag not in worn_flags and ability in sources):
+                sources[ability]["equipment"] = False
 
     @staticmethod
     def _worn(raw, slot):
@@ -454,6 +478,7 @@ class TownVisit:
             self._into_pack(raw, occupant, 1, "wield-swap")
         raw["equipment"].append(dict(item, slot=slot, count=1))
         self.events.append(("wield", item["name"], slot))
+        self._reflect_worn_abilities(raw, item, occupant)
 
     def store_ops(self, raw, store, body, page_number=0):
         """The in-store commands of ``body`` (one key may hold several) from the shown page
@@ -470,9 +495,12 @@ class TownVisit:
             if rest[0] in "\x1b\r":
                 rest = rest[1:]
                 continue
-            wear = re.match(r"([wt])([a-zA-Z])", rest)
+            # A wield's prompt answer (the dual-wield question's ``y``/``n``) follows its selector
+            # inside a store as outside (``reply``'s ``([wt])([a-zA-Z])([a-zA-Z]?)``).
+            wear = re.match(r"(w)([a-zA-Z])([yn]?)|(t)([a-zA-Z])()", rest)
             if wear:
-                self.wear(raw, *wear.groups())
+                groups = wear.groups()
+                self.wear(raw, *(groups[:3] if groups[0] else groups[3:]))
                 rest = rest[wear.end():]
                 continue
             match = re.match(r"([dps])([a-zA-Z0-9])(?:(\d+)\r)?(\r?y?)", rest)
