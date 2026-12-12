@@ -16,7 +16,8 @@ with '5' about 1000 boards.
 
 Coordinator 2026-12-12: the stalemate also holds with stands shown but none usable
 (``_choose_stand`` None) while the target stays within one cell of where the count began; the
-*Destruction*'s own rules decide (unhurt: cast with the Serpent in the circle; hurt: refused).
+*Destruction*'s own rules decide (unhurt: cast with the Serpent in the circle; hurt: refused, and
+after ``STALEMATE_BOARDS`` refused boards the teleport, coordinator 2026-12-12).
 
 Fixture finale-hold-stall-n1e-010-1212 (tests/extract_n1e_010_finale_hold_stall_1212_fixture.py):
 every player_turn board of that 100F floor from its first board to the halt, replayed open-loop
@@ -103,14 +104,17 @@ class N1e010FinaleHoldStall1212RecordedTest(unittest.TestCase):
             longest = max(longest, run)
         self.assertLessEqual(longest, angband_finale_battle.STALEMATE_BOARDS, self.held[:60])
 
-    def test_a_hurt_target_keeps_the_hold(self):
+    def test_a_hurt_target_is_not_taken_in_and_the_hold_ends(self):
         """DECLARED CONSTRUCTED: the Serpent's health band read "wounded" on every board.  The
         stalemate's *Destruction* is refused for a hurt target (owner 2026-11-24
-        「まだ被害を与えていない今なら損が無い」) and the battle holds, as before: the case left
-        unbounded."""
+        「まだ被害を与えていない今なら損が無い」); the refused holds end in the teleport
+        (coordinator 2026-12-12, ``_hurt_hold_key``; the bound is pinned in
+        tests/test_finale_hurt_hold_bound_1212_recorded.py)."""
         _rows, held = replay(hurt=True)
         self.assertFalse([row for row in held if stalemate(row)], held[:40])
-        self.assertGreater(sum(1 for row in held if row[3] == HOLD), 400)
+        self.assertTrue([row for row in held
+                         if (row[3] or "").startswith(angband_finale_battle.TELEPORT_REASON)],
+                        held[:60])
 
 
 if __name__ == "__main__":
