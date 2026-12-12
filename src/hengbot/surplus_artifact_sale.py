@@ -17,8 +17,8 @@ so every other slot keeps the 11-20 rule):
   the visit needs pack slots or weight it cannot otherwise make: the two named stops above
   (policy_equipment ``_angband_exchange_departure_key``, town_terminal ``supply_load_retained``)
   ask ``relief_key`` before they stop;
-* the wares (``candidates``): carried, known artifacts whose fate is Home (item_fate ``HOME``),
-  that no depth band selects (item_need ``keep_reason`` is None: not worn, not the visit's target
+* the wares (``candidates``, ``surplus``): carried, known artifacts (their fate is then ``SELL``,
+  without the rule Home) that no depth band selects (item_need ``keep_reason`` is None: not worn, not the visit's target
   loadout, not the only owned source of a depth-table ability, not closing the unmet depth row, not
   a melee-finale piece, not the transaction's), that a store buys (a price above 0,
   sellable_artifacts ``unsellable``);
@@ -27,6 +27,15 @@ so every other slot keeps the 11-20 rule):
   takes.  The Staff of *Destruction*, the Restore Mana and the character's realm books are no
   artifacts, so none of them is ever a ware;
 * with no ware the named stops stay.
+
+Widened the same day (coordinator 2026-12-12 follow-up): with the Home full, every town visit
+sells every carried ware of the rule (``surplus``: no band selects it and a store buys it), the
+lowest valued first, at the visit's ordinary sell stage (policy_town
+``_find_town_organization_surplus`` asks ``organization_ware`` first); a newly picked-up artifact
+follows on the next visit.  n1-a life-546 2026-12-12 11:34-12:27: about 17 round trips to the
+Mountain 45F, each return by pack-full after 1-3 pickups, each departure at 21-22 of 23 stacks
+with three such artifacts (51.5 lb) carried and never sold.  The named stops' ``relief_key``
+stays: on a board where the ordinary sale has not answered yet, it releases the next ware.
 
 A released ware reads as one of the owner's named artifacts (sellable_artifacts ``listed``): its
 fate is ``SELL`` and the ordinary sale route (town_pack_headroom ``_relief_route``: the walk, then
@@ -75,25 +84,50 @@ def released(policy: Any, snapshot: Any, item: Any) -> bool:
     return state is not None and state[1] == policy._item_signature(item)
 
 
+def surplus(policy: Any, snapshot: Any, item: Any) -> bool:
+    """``item`` is a carried ware of the rule on this town board (read by sellable_artifacts
+    ``listed``, so its fate is ``SELL`` and the visit's ordinary sale sells it on every visit,
+    coordinator 2026-12-12 follow-up): a known artifact in the pack, the Home full for deposits,
+    no band selects it (item_need ``keep_reason`` None) and a store buys it.  A Home stack is
+    never one (only the carried pieces are sold)."""
+    if (not enabled(policy) or snapshot is None or not getattr(snapshot, "in_town", False)
+            or not (getattr(item, "is_artifact", False) and item.is_equipment and item.known
+                    and item.count > 0)):
+        return False
+    signature = policy._item_signature(item)
+    if not any(policy._item_signature(carried) == signature for carried in snapshot.inventory):
+        return False
+    from hengbot import item_need, sellable_artifacts
+    return bool(policy._equipment_home_full(snapshot)
+                and item_need.keep_reason(policy, snapshot, item) is None
+                and not sellable_artifacts.unsellable(policy, item))
+
+
 def candidates(policy: Any, snapshot: Any) -> list:
     """The carried artifacts the rule may sell on ``snapshot``, the lowest sale value first."""
-    from hengbot import item_fate, item_need, sellable_artifacts
-    if (not enabled(policy) or snapshot is None or not getattr(snapshot, "in_town", False)
-            or not policy._equipment_home_full(snapshot)):
-        return []
-    wares = []
-    for item in snapshot.inventory:
-        if not (item.is_artifact and item.is_equipment and item.known and item.count > 0):
-            continue
-        if item_need.keep_reason(policy, snapshot, item) is not None:
-            continue   # a depth band's selected set (the target loadout and the depth rows)
-        if sellable_artifacts.unsellable(policy, item):
-            continue
-        if (not released(policy, snapshot, item)
-                and item_fate.fate(policy, snapshot, item, item_fate.PACK) != item_fate.HOME):
-            continue
-        wares.append(item)
+    from hengbot import item_fate
+    wares = [item for item in snapshot.inventory if surplus(policy, snapshot, item)] if (
+        snapshot is not None) else []
     return sorted(wares, key=lambda item: (item_fate.sale_value(policy, item), item.slot))
+
+
+def organization_ware(policy: Any, snapshot: Any) -> Any:
+    """The visit's ordinary sale's next ware of the rule (policy_town
+    ``_find_town_organization_surplus``): the lowest valued candidate that a reachable store
+    buys and no other owner holds, or None.
+
+    The ordinary finder answers one ware, the first sold stack in pack order; a parked Home
+    deposit ahead of the artifacts (held by its ``home-full-retry`` owner) answered every visit
+    and no artifact was offered.  n1-a life-546 2026-12-12 12:25 (the every-visit fixture): the
+    broken sword {room-sale, held} stood before ★アスクレピオスの六尺棒 at the Weaponsmith."""
+    if not enabled(policy) or snapshot is None or not getattr(snapshot, "in_town", False):
+        return None
+    from hengbot.item_reservation import item_available
+    for item in candidates(policy, snapshot):
+        if (policy._town_organization_sale_store(snapshot, item) is not None
+                and item_available(policy, snapshot, item, "shop-sell", "sell")):
+            return item
+    return None
 
 
 def _pending(policy: Any, snapshot: Any) -> Any:

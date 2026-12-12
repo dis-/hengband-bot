@@ -10,7 +10,7 @@ from hengbot import deep_climb, departure_leaf_classes, dive_floor, dive_haul, f
 from hengbot import hunt_items, recall_wait_rest, recall_wait_unknown_path, restock_wait
 from hengbot import arena, bm_tour, recall_stockout_travel, zul_trip
 from hengbot import heroism_potion, quest_optional_carry, realm_spell_book, torch_release
-from hengbot import item_fate, launcher_upgrade, mining_oil_sale, spare_gear
+from hengbot import item_fate, launcher_upgrade, mining_oil_sale, spare_gear, surplus_artifact_sale
 from hengbot import bm_destruction_fund, casting_stat_drain, destruction_means
 from hengbot.town_pack_budget import explicit_pickup_cells_now, home_take_fits, native_travel_fits
 from hengbot import destruction_use, ability_gear, consumable_policy, me_capability, town_pack_headroom
@@ -5637,6 +5637,11 @@ class TownMixin:
             # Complete the already-owned Home catalog/transaction pass before
             # organization changes pack letters or consumes its reserved slots.
             return None
+        # The free-strategy slots' surplus artifacts go first, the lowest valued first
+        # (surplus_artifact_sale ``organization_ware``, coordinator 2026-12-12).
+        surplus_ware = surplus_artifact_sale.organization_ware(self, snapshot)
+        if surplus_ware is not None:
+            return surplus_ware
         finder_candidates = (
             self._find_book_sale(snapshot),
             self._find_low_level_sale(snapshot),

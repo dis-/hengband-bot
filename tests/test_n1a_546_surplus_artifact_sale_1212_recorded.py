@@ -13,14 +13,19 @@ whose fate is the Home, that no band's set selects, and that sell for gold are s
 first, only as many as needed.  The Staff of *Destruction*, Restore Mana, a selected piece and the
 character's own books are never sold; with nothing sellable the named stops remain.
 
-DECLARED CONSTRUCTED: the visit from row 101 is simulated (town_visit_sim ``InnVisit``, as the
-staff-acquire test's ``_visit``): the town's recorded shop pages (``boards.json.xz``), the Home's
-``~9`` list from the policy's Home catalogue, sale prices from the bot's own valuation, the inn's
-waits; the field is set on the replayed policy's profile.
+Widened the same day (tests/test_n1a_546_surplus_every_visit_1212_recorded.py): with the Home full
+every visit sells every such artifact at its ordinary sell stage, so the supplies' stop is no longer
+reached and its release (``relief_key``) records nothing on this visit.
 
-Pins: field on: the lowest valued surplus artifact (★黒のガラドリエル) is sold at the Weaponsmith,
-the Rations and Teleport scrolls are bought, and the visit departs by Word of Recall with no named
-stop; field off: the visit stops town:blocked:supply-load-retained:food_ready and sells nothing.
+DECLARED CONSTRUCTED: the visit from row 101 is simulated (the every-visit test's ``RestVisit``, an
+``InnVisit`` as the staff-acquire test's ``_visit``): the town's recorded shop pages
+(``boards.json.xz``), the Home's ``~9`` list from the policy's Home catalogue, sale prices from the
+bot's own valuation, the inn's waits, the Tower's recharge and the Rod of Recall's zap; the field is
+set on the replayed policy's profile.
+
+Pins: field on: ★黒のガラドリエル and the other surplus artifacts are sold, the Rations and Teleport
+scrolls are bought, and the visit departs by recall with no named stop; field off: the visit stops
+town:blocked:supply-load-retained:food_ready and sells nothing.
 """
 import tests  # noqa: F401 -- isolate runtime files for a bare-module run
 
@@ -42,6 +47,7 @@ from support.town_arrival_fixture import load
 from support.town_visit_sim import post
 from test_n1a_546_food_slots_1212_recorded import FIXTURE, STOP_ROW, SV_RATION, SV_TELEPORT
 from test_n1a_546_food_slots_1212_recorded import post as post_recorded
+from test_n1a_546_surplus_every_visit_1212_recorded import RestVisit
 
 GALADRIEL = "★黒のガラドリエル"
 STOP = "town:blocked:supply-load-retained:food_ready"
@@ -70,7 +76,7 @@ def _visit(*, sale):
         prices = {}
         for item in [*policy._home_knowledge_items, *arrival.inventory]:
             prices.setdefault((item.tval, item.sval), item_fate.sale_value(policy, item))
-        town = staff_visit.InnVisit(
+        town = RestVisit(
             policy, raw, pages=boards["pages"][str(town_id)], shelf=shelf, home_answer=answer,
             driver=driver, scratch=root, towns=boards["towns"], town_pages=boards["pages"],
             sale_price=lambda item: prices.get((item["tval"], item["sval"]), 100))
@@ -105,14 +111,13 @@ class SaleOn(unittest.TestCase):
     def setUpClass(cls):
         cls.visit = _visit(sale=True)
 
-    def test_the_lowest_valued_surplus_artifact_is_sold_once(self):
-        sold = [event for event in self.visit["events"] if event[0] == "sell"]
-        self.assertEqual(len(sold), 1, sold)
-        self.assertTrue(sold[0][2].startswith(GALADRIEL), sold)
-        sales = self.visit["sales"]
-        self.assertEqual([(record["cause"], record["pack"]) for record in sales],
-                         [("supply-load", 23)], sales)
-        self.assertTrue(sales[0]["name"].startswith(GALADRIEL), sales)
+    def test_the_surplus_artifacts_are_sold_at_the_ordinary_sale(self):
+        sold = [event[2] for event in self.visit["events"]
+                if event[0] == "sell" and event[2].startswith("★")]
+        self.assertEqual(sum(1 for name in sold if name.startswith(GALADRIEL)), 1, sold)
+        self.assertGreaterEqual(len(sold), 2, sold)
+        # The supplies' stop is never reached: its release records nothing.
+        self.assertEqual(self.visit["sales"], [])
 
     def test_the_supplies_are_bought_and_the_visit_departs(self):
         visit, tail = self.visit, self.visit["reasons"][-12:]
