@@ -122,6 +122,9 @@ READERS = {
     ("deep_teleport", "in_fire_p95", "danger"):
         "fire_p95, the 50F+ instant death (owner 2026-11-15 Q5 「被害の見積りと同じにする」), and the "
         "unseen retreat's attacker come into view (policy_supply _unseen_attacker_in_view)",
+    ("deep_teleport", "compute", "danger"):
+        "offset_fire_p95: fire_p95's reading plus the casts at a grid beside the player, asked "
+        "only where no other means is left (lethal_without_means, n1-c life-236 2026-12-12)",
     ("recall_wait_teleport", "_t1_in_fire", "danger"):
         "the recall wait's 「射線の通る T1」 (owner 2026-11-17 Q5 「危険の判定は危険用に揃える」)",
     ("amberite_curse", "struck", "danger"):
