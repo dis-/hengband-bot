@@ -17,7 +17,8 @@ boards from the restart's first board to the halt, 193 boards, replayed open-loo
 device lists, expedition mark, Restore Mana count, Stone to Mud uses).  DECLARED RECONSTRUCTED: the
 battle the restart's checkpoint restored (phase battle, last seen (44,50), the outflank plan
 [[59,45],[59,54],[44,50],True] of the decision record of 13:39:25).  DECLARED CONSTRUCTED for the
-hurt case: the same boards with the Serpent's health band "lightly_wounded".
+hurt case: the same boards with the Serpent's health band "lightly_wounded" (the *Destruction*
+refused, then the teleport after ``STALEMATE_BOARDS`` refused boards, coordinator 2026-12-12).
 """
 import tests  # noqa: F401 -- isolate live runtime files
 
@@ -94,7 +95,10 @@ class FinaleStalemateDestructionRecordedTest(unittest.TestCase):
     def test_a_hurt_target_is_not_taken_in(self):
         casts = [row for row in self.hurt_rows if (row[3] or "").startswith(STALEMATE)]
         self.assertEqual(casts, [])
-        self.assertIn("destruction=hurt", self.hurt_battle.no_stand or "")
+        # The refused boards end in the teleport (coordinator 2026-12-12, ``_hurt_hold_key``;
+        # tests/test_finale_hurt_hold_bound_1212_recorded.py), whose record names the refusal.
+        self.assertIn("stalemate-hurt", (self.hurt_battle.escape or {}).get("rules", ()),
+                      self.hurt_battle.escape)
 
 
 if __name__ == "__main__":

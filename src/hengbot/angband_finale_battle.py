@@ -273,6 +273,11 @@ class Battle:
     # in the circle is due (``_stalemate_destruction_key``).  Class defaults.
     waited_since: int | None = None
     blast: bool = False
+    # (game turn, boards, the target's cell the count began on) of the stalemate's holds in a row on a hurt target (``_hurt_hold_key``):
+    # the *Destruction* refused or the outflank's melt held back; at STALEMATE_BOARDS the teleport.
+    # Cleared with the stalemate (``_end_stalemate``), by a step, melt or close-in, and when the
+    # target moves on.  A class default: restored checkpoints predate it.
+    hurt_holds: tuple | None = None
     # The battle's last melt, (game turn, (y, x) aimed at), and the cells a melt was aimed at that
     # the next board showed unchanged with no wall melted (``_observe``): never aimed at again on
     # this floor (``_battle_melt``).  Class defaults.
@@ -361,6 +366,8 @@ def report(policy) -> dict | None:
                          if getattr(held, "outflank", None) is not None else None),
             "waited_since": getattr(held, "waited_since", None),
             "blast": getattr(held, "blast", False),
+            "hurt_holds": (list(held.hurt_holds) if getattr(held, "hurt_holds", None) is not None
+                           else None),
             "escape": getattr(held, "escape", None),
             "recall_why": list(getattr(held, "recall_why", ())),
             "shut": getattr(held, "shut_boards", 0),
@@ -1789,7 +1796,7 @@ def _fight_key(policy, snapshot, held: Battle, target) -> str | None:
             return flanked
     closed = _close_in_key(policy, snapshot, target)
     if closed is not None:
-        held.still = None
+        held.still = held.hurt_holds = None
         return closed
     # Owner 2026-11-24 「周辺感知で状況を確認する」: no stand and no nearer cell -- map the ground
     # around (the absorbed map, else a carried device or scroll) where no map of this floor covers
@@ -2053,13 +2060,14 @@ def _stalemate_key(policy, snapshot, held: Battle, target) -> str | None:
     1000 boards until the server halted it."""
     aim = (target.position.y, target.position.x)
     if _candidates(policy, snapshot, aim) and _choose_stand(policy, snapshot, aim) is not None:
-        held.still = None
+        held.still = held.hurt_holds = None
         return None
     anchor = held.still[0] if held.still is not None else None
     if anchor is not None and max(abs(aim[0] - anchor[0]), abs(aim[1] - anchor[1])) <= 1:
         boards = held.still[1] + 1
     else:
         anchor, boards = aim, 1
+        held.hurt_holds = None  # the target moved on: no stalemate to bound (``_hurt_hold_key``)
     held.still = (anchor, boards)
     if boards < STALEMATE_BOARDS:
         return None
@@ -2102,7 +2110,7 @@ def _outflank_key(policy, snapshot, held: Battle, target) -> str | None:
     held.waited_since = None
     centre = target.position if target is not None else Position(*aim)
     if melt:
-        moved = _melt_move(policy, snapshot, held, goal, centre)
+        moved = _melt_move(policy, snapshot, held, goal, centre, target)
         if moved is None:
             _end_stalemate(held)
         return moved
@@ -2111,6 +2119,7 @@ def _outflank_key(policy, snapshot, held: Battle, target) -> str | None:
     if step is None:
         _end_stalemate(held)
         return None
+    held.hurt_holds = None
     key = policy._step_toward(snapshot, step)
     policy.last_reason = OUTFLANK_REASON
     return key
@@ -2119,7 +2128,7 @@ def _outflank_key(policy, snapshot, held: Battle, target) -> str | None:
 def _end_stalemate(held: Battle) -> None:
     """The stalemate's count, plan, wait and *Destruction* are over (a Rocket, a stand, a
     teleport, the target lost, the *Destruction* cast)."""
-    held.still = held.outflank = held.waited_since = None
+    held.still = held.outflank = held.waited_since = held.hurt_holds = None
     held.blast = False
 
 
@@ -2136,7 +2145,8 @@ def _stalemate_destruction_key(policy, snapshot, held: Battle, target) -> str | 
     deletes no QUESTOR but heals it to full and teleports it (spells-floor.cpp), so the target
     lands somewhere on the floor, likely out of the rock.  Only while the target is unhurt
     (「まだ被害を与えていない今なら損が無い」: its health band unhurt, ``hp == max_hp``); a hurt one
-    is left to the hold below (``Battle.no_stand`` says so) for the owner to decide.
+    is refused (``Battle.no_stand`` says so) and the hold below answers, bounded by
+    ``_hurt_hold_key`` (the teleport after ``STALEMATE_BOARDS`` refused boards in a row).
 
     The target within the staff's sure radius (destruction_use.GUARANTEED_RADIUS): the ordinary
     *Destruction*; within Powerful Activation's sure radius (``POWERED_SURE``): the powered one;
@@ -2150,7 +2160,7 @@ def _stalemate_destruction_key(policy, snapshot, held: Battle, target) -> str | 
     if target.hp < target.max_hp:
         if "destruction=hurt" not in (held.no_stand or ""):
             held.no_stand = f"{held.no_stand or ''} destruction=hurt".strip()
-        return None
+        return _hurt_hold_key(policy, snapshot, held, target)
     here = snapshot.player.position
     distance = game_distance(here, target.position)
     used = None
@@ -2180,15 +2190,45 @@ def _stalemate_destruction_key(policy, snapshot, held: Battle, target) -> str | 
     return key
 
 
-def _melt_move(policy, snapshot, held: Battle, goal: Position, centre: Position) -> str | None:
+def _hurt_hold_key(policy, snapshot, held: Battle, target) -> str | None:
+    """A hold of the stalemate that would wait without end on a hurt target: the stalemate's
+    *Destruction* refused for it (``_stalemate_destruction_key``: no wait cell, or the wait cell's
+    ``OUTFLANK_WAIT_GAME_TURNS`` past) or the outflank's melt held back (``_melt_move``).  Each game
+    turn's board counts once (``Battle.hurt_holds``), and a target more than one cell from where the
+    count began starts it again (the stalemate's own measure, ``_stalemate_key``); at
+    ``STALEMATE_BOARDS`` of them in a row the
+    owner's 「テレポートで離脱して繰り返す」 (2026-11-20) answers (``_teleport_away``: the recovery to
+    the full HP and the full detection where it lands, 2026-11-26), and the fight starts again from
+    there.  None below the bound and when no teleport can be used (the hold, as before; with no
+    teleport left at all ``teleports_out`` reads the recall above the battle).
+
+    The count starts at the refusal, not at the stalemate's first board: a target hurt by a little
+    regenerates to unhurt and the stalemate's *Destruction* (no loss then) is cast instead.  n1-c
+    life-221 (Angband 100F, 2026-11-24): the Serpent at 29700/30000 refused at 6261099 and
+    6261102, regenerated and was taken in at 6261103.  n1-e life-010 (Angband 100F, 2026-12-12,
+    stall:angband-finale:hold) is the hold this bounds with the Serpent hurt."""
+    aim = (target.position.y, target.position.x)
+    turn, boards, anchor = held.hurt_holds if held.hurt_holds is not None else (None, 0, aim)
+    if max(abs(aim[0] - anchor[0]), abs(aim[1] - anchor[1])) > 1:
+        boards, anchor = 1, aim
+    elif turn != snapshot.turn:
+        boards += 1
+    held.hurt_holds = (snapshot.turn, boards, anchor)
+    if boards < STALEMATE_BOARDS:
+        return None
+    return _teleport_away(policy, snapshot, held, target, rule="stalemate-hurt")
+
+
+def _melt_move(policy, snapshot, held: Battle, goal: Position, centre: Position,
+               target=None) -> str | None:
     """One move of the way with Stone to Mud to the wait cell (``_melt_costs``, drawn again on
     each board): the step onto a cell the walk enters or the board does not show (the map
     remembers walls, not floors: an unshown cell beside them is floor; a wall the step finds is
     melted on the next board), else the melt of the wall.  A melt that would open the target's
     line on the player where it stands is not made before the wait cell is reached (先手, owner
     2026-11-21 LOCKED 「溶かした時に先手を取られて何も出来ず離脱している場面が問題」), nor one that
-    opens a strong non-target's line (``_melt_exposes``): the battle holds instead.  None when no
-    way is left or no melt can be cast."""
+    opens a strong non-target's line (``_melt_exposes``): the battle holds instead -- for a hurt
+    ``target`` bounded by ``_hurt_hold_key``.  None when no way is left or no melt can be cast."""
     here = snapshot.player.position
     _costs, parent = _melt_costs(policy, snapshot, _near_target(centre))
     if goal not in parent:
@@ -2199,13 +2239,21 @@ def _melt_move(policy, snapshot, held: Battle, goal: Position, centre: Position)
     grid = snapshot.grids.get(first)
     if (first in set(policy._walkable_neighbors(snapshot, here, allow_damaging=False))
             or grid is None or not grid.known):
+        held.hurt_holds = None
         key = policy._step_toward(snapshot, first)
         policy.last_reason = OUTFLANK_REASON
         return key
     if (_opens_line(policy, snapshot, here, first, centre)
             or _melt_exposes(policy, snapshot, first)):
+        if target is not None and target.hp < target.max_hp:
+            away = _hurt_hold_key(policy, snapshot, held, target)
+            if away is not None:
+                return away
         return _wait_key(policy, snapshot, held)
-    return _battle_melt(policy, snapshot, first)
+    melted = _battle_melt(policy, snapshot, first)
+    if melted is not None:
+        held.hurt_holds = None
+    return melted
 
 
 def _close_in_key(policy, snapshot, target) -> str | None:
@@ -2262,16 +2310,8 @@ def key(policy, snapshot) -> str | None:
     if (held.summoned or (player.hp < TELEPORT_BELOW and (held.attacked or held.hit_below))
             or (distance is not None and distance <= TELEPORT_WITHIN)
             or crowded(policy, snapshot, target)):
-        away = _teleport(policy, snapshot)
+        away = _teleport_away(policy, snapshot, held, target)
         if away is not None:
-            held.escape = _escape_record(policy, snapshot, held, target, distance)
-            held.phase, held.stand = RECOVER, None
-            held.hit_below = False
-            held.refused.clear()
-            held.detect_due = True
-            held.trail_goal = None  # the walk from the landing starts a new trail (``_left_cells``)
-            held.shut_boards = 0
-            _end_stalemate(held)
             return away
     eaten = _eat_key(policy, snapshot)
     if eaten is not None:
@@ -2341,6 +2381,30 @@ def key(policy, snapshot) -> str | None:
         return searched
     # The battle keeps the board (``_wait_key``): no generic rung answers on its floor.
     return _wait_key(policy, snapshot, held)
+
+
+def _teleport_away(policy, snapshot, held: Battle, target, *, rule: str | None = None) -> str | None:
+    """「テレポートで離脱して繰り返す」 (owner 2026-11-20): the teleport (``_teleport``), and the
+    battle starts again from the recovery (``RECOVER``: 「満タンにしてから行動するべき」, owner
+    2026-11-26) and the full detection where it lands.  ``rule`` names a reason of the escape the
+    board's own rules do not show (the decision record only).  None when no teleport can be used
+    (the caller's next rung answers)."""
+    away = _teleport(policy, snapshot)
+    if away is None:
+        return None
+    distance = (game_distance(snapshot.player.position, target.position)
+                if target is not None else None)
+    held.escape = _escape_record(policy, snapshot, held, target, distance)
+    if rule is not None:
+        held.escape["rules"].append(rule)
+    held.phase, held.stand = RECOVER, None
+    held.hit_below = False
+    held.refused.clear()
+    held.detect_due = True
+    held.trail_goal = None  # the walk from the landing starts a new trail (``_left_cells``)
+    held.shut_boards = 0
+    _end_stalemate(held)
+    return away
 
 
 def _escape_record(policy, snapshot, held: Battle, target, distance) -> dict:
