@@ -47,8 +47,9 @@ worn, ★ファラミアのアミュレット stays carried, no artifact is sold
 its 240 entries, the Angband gate's unmet list is empty and the departure reads Word of Recall for
 Angband; (c) with the pack filled the exchange needs two slots and has one, nothing can be
 released, and the visit stops by name, ``town:blocked:angband-exchange-pack-retained``, with the
-carried stacks recorded and no recall read; with the free-strategy sale on (surplus_artifact_sale,
-2026-12-12) the pack carries no artifact, nothing is sold and the stop stays; (b) the
+carried stacks recorded and no recall read (the free-strategy sale off); with the sale on
+(surplus_artifact_sale, widened to every visit 2026-12-12) a carried surplus artifact is sold
+at the visit's ordinary sale, no named stop is reached and the visit departs; (b) the
 failed-deposit memory still blocks a plan that needs a new Home entry and keeps the net-zero one.
 
 Revert proof (results in the commit message): each production hunk reverted makes a pin fail.
@@ -252,8 +253,8 @@ class FullPackStop(unittest.TestCase):
     # (c) ------------------------------------------------------------------------------------
     @classmethod
     def setUpClass(cls):
-        # The free-strategy rule on (surplus_artifact_sale): no carried artifact, nothing to sell.
-        cls.visit = _visit(fill=True, surplus_sale=True)
+        # The free-strategy rule off (InstanceProfile default): the named stop.
+        cls.visit = _visit(fill=True, surplus_sale=False)
 
     def test_every_stack_retained_stops_by_name(self):
         visit = self.visit
@@ -273,6 +274,24 @@ class FullPackStop(unittest.TestCase):
         self.assertTrue(any(name.startswith("*破壊*の杖") for name in names), names)
         self.assertFalse(any(name.startswith(TELEPATHY) for name in visit["worn"]), visit["worn"])
         self.assertEqual(visit["sales"], [])
+
+
+class FullPackSurplusSale(unittest.TestCase):
+    # (c) with surplus_artifact_sale on --------------------------------------------------------
+    @classmethod
+    def setUpClass(cls):
+        cls.visit = _visit(fill=True, surplus_sale=True)
+
+    def test_the_carried_surplus_artifact_is_sold_and_the_visit_departs(self):
+        visit = self.visit
+        tail = visit["reasons"][-8:]
+        sold = [event[2] for event in visit["events"] if event[0] == "sell"]
+        # A fixed artifact (★) or a random one (『』); which one goes first depends on the
+        # equipment search's wall-clock budget on this board.
+        self.assertTrue(any(name.startswith("★") or "『" in name for name in sold), sold)
+        self.assertFalse(any(reason[0].startswith("town:blocked:") for reason in visit["reasons"]),
+                         tail)
+        self.assertTrue(any(event[0] == "read" for event in visit["events"]), visit["events"])
 
 
 class FirstPlan(unittest.TestCase):

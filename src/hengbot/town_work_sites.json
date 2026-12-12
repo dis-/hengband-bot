@@ -21469,6 +21469,13 @@
     ],
     "delegation": "Selected child owns admission and observed effects; no independent success."
   },
+  "surplus_artifact_sale.py:organization_ware": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "surplus_artifact_sale.py:released": {
     "classification": "data",
     "rows": [

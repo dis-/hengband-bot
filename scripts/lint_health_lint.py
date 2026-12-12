@@ -86,7 +86,7 @@ def script_findings(paths: list[Path], run: bool = True) -> list[str]:
             runnable.append(path)
     if not run:
         return findings
-    with ThreadPoolExecutor(max_workers=max(1, min(8, os.cpu_count() or 1))) as pool:
+    with ThreadPoolExecutor(max_workers=max(1, min(2, os.cpu_count() or 1))) as pool:
         for path, code, stdout in pool.map(_run, runnable):
             if code is None:
                 findings.append(f'{path.name}: did not finish within {RUN_TIMEOUT_SECONDS} s')

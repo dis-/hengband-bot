@@ -102,7 +102,8 @@ def listed(policy: Any, snapshot: Any, item: Any) -> bool:
     if not item.is_artifact or not item.known or snapshot is None:
         return False
     from hengbot import surplus_artifact_sale
-    if surplus_artifact_sale.released(policy, snapshot, item):
+    if (surplus_artifact_sale.released(policy, snapshot, item)
+            or surplus_artifact_sale.surplus(policy, snapshot, item)):
         return True
     if _one_time_entry(snapshot, item) is not None:
         return True

@@ -671,8 +671,21 @@ class SupplyMixin:
             elif kind == "food":
                 # One planned trip at this character's own digestion
                 # (food_supply: regeneration triples a normal-speed eater's).
+                # The load's slowdown is no trip's speed (food_supply
+                # ``digestion_per_interval``: "an overloaded pack slows the character only
+                # until it sheds weight"): the reserve reads the speed without it, so a relief
+                # that sheds one Ration across a slowdown step does not raise the target the
+                # next purchase buys back to.  n1-a life-546 2026-12-12 12:45 (turn 19793920):
+                # one Ration destroyed at 234.7 lb of a 195.0 lb limit (slowdown 1, speed +25,
+                # target 12) left 233.7 lb (slowdown 0, +26, target 13), the General Store
+                # sold it back and the visit stopped town:blocked:overweight-surplus-rebuy-loop.
+                eater = snapshot.player
+                limit = self._inventory_weight_limit(snapshot)
+                if limit is not None:
+                    eater = replace(eater, speed=eater.speed + angband_finale.slowdown(
+                        self._inventory_weight(snapshot), limit))
                 required_departure = max(
-                    required_departure, food_supply.departure_rations(snapshot.player))
+                    required_departure, food_supply.departure_rations(eater))
             if kind == "food":
                 required_departure += trip_food
             statuses[kind] = SupplyStatus(
