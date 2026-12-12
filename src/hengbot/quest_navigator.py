@@ -188,6 +188,9 @@ class QuestFloorNavigator:
     # 2026-11-23 「加速して向かい、強引に邪悪側を排除する。」): latched until the side to kill is dead.
     # Same rule.
     mixed_assault = False
+    # The monster index the assault's walk goes for, its target off the board at any age until its
+    # last cell is looked at empty (quest_mixed_assault ``_goal_cell``, n1-c life-237); None.  Same rule.
+    mixed_assault_goal = None
     # The phase battle of Q25's revised plan (quest25_battle.Battle): same rule.
     phase_battle = None
     # The cells an owner left (left_cells) as this board's walks read them: (floor key, cell the
@@ -275,6 +278,7 @@ class QuestFloorNavigator:
         self.sweep_round_contact = False
         self.sweep_found_nothing = False
         self.mixed_assault = False
+        self.mixed_assault_goal = None
         self.summon_chase = None
         self.phase_battle = None
 
