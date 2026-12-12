@@ -684,6 +684,10 @@ def ranked_gear_saleable(policy: Any, snapshot: Any, item: Any) -> bool:
         return True
     if SLOT_BY_TVAL.get(item.tval) is None:
         return True
+    from hengbot import surplus_artifact_sale
+    if surplus_artifact_sale.released(policy, snapshot, item):
+        # The full-Home release sells a kept-rank piece no band selects (coordinator 2026-12-13).
+        return True
     tier = gear_tier(policy, snapshot, item)
     if tier == ROOM:
         # Owner 2026-11-19 「200件（空き40）」: a Home at its cap needs room too.
@@ -906,7 +910,11 @@ def fate(policy: Any, snapshot: Any, item: Any, where: str) -> str:
             return ABSORB if device == me_device_policy.ABSORB else DESTROY
     if _protected(policy, snapshot, item, probe):
         return HOME
-    from hengbot import sellable_artifacts
+    from hengbot import sellable_artifacts, surplus_artifact_sale
+    if where == PACK and surplus_artifact_sale.released(policy, snapshot, item):
+        # The free-strategy slots' full-Home release of a carried Home ware (coordinator
+        # 2026-12-13): the named stop's sale sells it (an artifact reads ``listed`` below).
+        return SELL
     if item.is_artifact and sellable_artifacts.listed(policy, snapshot, item):
         # Owner 2026-11-20 「50F到達以降は売って良い」; no store buys it: 「捨てて帰還すること」
         # (「街の床に捨ててダンジョンに帰還すれば消える」).

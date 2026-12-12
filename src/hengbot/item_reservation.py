@@ -413,12 +413,21 @@ def item_reserved_by_other(policy, snapshot, item, work) -> ReservationVerdict |
         if sink in CONSUMPTION_SINKS and reserved_owner == "home-full-retry":
             continue  # the parked deposit owns the transfer, not the use (CONSUMPTION_SINKS)
         if (sink in ("sell", "inscribe") and owner == "shop-sell"
-                and reserved_owner == "home-full-retry" and getattr(item, "is_artifact", False)):
-            # The full Home refused the parked deposit; the free-strategy slots' sale of the
-            # released artifact (surplus_artifact_sale, coordinator 2026-12-12) comes first, with
-            # the sale's tag inscription.
+                and reserved_owner == "home-full-retry"):
+            # The full Home refused the parked deposit.  The free-strategy slots' sale of the
+            # released ware (surplus_artifact_sale, coordinator 2026-12-12; non-artifacts
+            # 2026-12-13) comes first, with the sale's tag inscription.  A parked piece whose
+            # fate sells it for room (item_fate ``SELL``/``ROOM_SALE``, owner 2026-11-19 「安い順に
+            # 売ってよい」) is sold at any store while the Home stays full, as the relief sells it
+            # (policy_home ``_home_full_deposit_sold_for_room``): n1-a life-546 2026-12-13 01:04,
+            # the parked 器用さの指輪 and 焼棄の青龍刀 (room-sale) were refused by the Magic shop
+            # and the Weaponsmith and the visit stopped town:blocked:angband-exchange-pack-retained.
             from hengbot import surplus_artifact_sale
             if surplus_artifact_sale.released(policy, snapshot, item):
+                continue
+            if (not getattr(item, "is_artifact", False)
+                    and policy._equipment_home_full(snapshot)
+                    and policy._home_full_deposit_sold_for_room(snapshot, item)):
                 continue
         matches = sum(policy._item_signature(candidate) == policy._item_signature(item)
                       for candidate in snapshot.inventory)

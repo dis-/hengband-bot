@@ -31,7 +31,8 @@ the recorded keys.  The profile field is set on the restored policy before the r
 
 Pins: field on: every surplus artifact is sold, none a band selects, no *Destruction* staff,
 Restore Mana or own-realm book, no kind sold or destroyed and bought back, the visit departs;
-field off: nothing of the rule is sold and the first visit departs as recorded.  The food reserve
+field off: nothing of the rule is sold and the first visit departs (since 2026-12-13 after selling
+its parked room-sale pieces, which every slot sells while the Home is full).  The food reserve
 is pinned on the recorded boards themselves (``FoodReserveAcrossTheSlowdownStep``, no simulation):
 the target is the same on both sides of the slowdown step and no Ration is surplus before it.
 """
@@ -222,12 +223,18 @@ class EveryVisitOff(unittest.TestCase):
     def setUpClass(cls):
         cls.visit = _visit(EVERY_VISIT, 9, sale=False)
 
-    def test_no_artifact_is_sold_and_the_visit_departs_as_recorded(self):
+    def test_no_artifact_is_sold_and_the_visit_departs(self):
+        # Since 2026-12-13 the parked deposits whose fate sells them for room (the broken sword
+        # and the axe, room-sale) are sold at the Weaponsmith on every slot (item_reservation
+        # ``home-full-retry``, tests/test_n1a_546_exchange_room_sale_1213_recorded.py), so the
+        # visit leaves by its ordinary recall at 19 stacks instead of the forced
+        # town:repetition-depart:recall at 22.
         sold = _sold(self.visit)
         self.assertFalse([ware for ware in sold if ware.startswith(SURPLUS)], sold)
-        self.assertEqual(self.visit["reasons"][-2:],
-                         ["town:repetition-depart:recall", "town:wait-recall"])
-        self.assertEqual(self.visit["pack"], 22)
+        self.assertTrue(any(ware.startswith("アンデッドスレイヤーの折れた剣") for ware in sold), sold)
+        self.assertNotIn("town:repetition-depart:recall", self.visit["reasons"])
+        self.assertTrue(self.visit["recalling"], self.visit["reasons"][-6:])
+        self.assertEqual(self.visit["pack"], 19)
 
 
 class RebuyLoopOff(unittest.TestCase):
