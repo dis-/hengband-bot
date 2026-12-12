@@ -18,6 +18,12 @@ Healing drunk over six turns), so the sensed T1 leave and its *Destruction* no l
 these boards (``test_one_hawk_is_a_t2_with_the_recorded_healing``).  The leave pins below run
 with the Potions of Healing taken out of every board (DECLARED CONSTRUCTED, ``no_healing``), where
 a lone hawk is the T1 the live process read.
+
+DECLARED CONSTRUCTED: the powered *Destruction* (destruction_use ``_powered_ready``, owner
+2026-12-12) unready but where a test makes it ready (``self.ready``).  On the last board (5347005,
+the flash of live's *Destruction* shown) the awake 鷲 of the group are 16-18 off, outside the circle
+just cast and within the powered radius 18, nothing spared within 22: ready, the powered cast
+answers there instead of mapping the circle.
 """
 import tests  # noqa: F401 -- isolate runtime files for a bare-module run
 from recorded_junk_scope import install_past_destroyed_junk
@@ -26,10 +32,11 @@ import copy
 import json
 import lzma
 import unittest
+from unittest import mock
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from hengbot import threat_tiers
+from hengbot import destruction_use, threat_tiers
 from hengbot.me_device_attacks import observe_lists
 from hengbot.cli import _PolicyObserverScope
 from hengbot.model import SV_POTION_HEALING, TVAL_POTION, parse_snapshot
@@ -71,6 +78,12 @@ class SensedT1ApproachRecordedTest(unittest.TestCase):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
+        self.ready = False
+        real = destruction_use._powered_ready
+        patcher = mock.patch.object(destruction_use, "_powered_ready",
+                                    lambda policy, snapshot: self.ready and real(policy, snapshot))
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def decide(self, *rows, change=None):
         """(policy, last board, keys and reasons of every recorded board)."""
@@ -113,6 +126,16 @@ class SensedT1ApproachRecordedTest(unittest.TestCase):
         self.assertEqual(decided[6], ("mA3", "emergency:destruction:absorbed-power"))
         self.assertFalse([reason for _key, reason in decided if reason.startswith("sensed-t1:")])
         self.assertEqual(decided[-1][1], "me-power:after-destruction:map-area")
+
+    def test_the_group_past_the_circle_gets_the_powered_cast(self):
+        """Owner 2026-12-12 (「破壊に巻き込んではいけない敵がいないときは強力発動で少し遠くにいる危険な
+        モンスターを消す」): after the flash the group's awake 鷲 at 16-18 are within the powered
+        radius."""
+        self.ready = True
+        _policy_, board, decided = self.decide(MAP, DESTRUCTION, change=no_healing)
+        self.assertEqual(decided[6], ("mA3", "emergency:destruction:absorbed-power"))
+        self.assertIn(destruction_use.FLASH[0], board.messages)
+        self.assertEqual(decided[-1], ("UA3", "emergency:destruction:powered"))
 
     def test_without_the_means_the_leave_is_as_before(self):
         _, board, decided = self.decide(MAP, change=no_healing)
