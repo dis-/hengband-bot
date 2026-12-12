@@ -39,7 +39,16 @@ DECLARED CONSTRUCTED:
   to ``FAILURES_PER_PLACE``; the 即死 board (tests/fixtures/escape-los-1114.jsonl.gz, n1-c life-207
   60F 7836533) carries a failed cast's fallback; the below-50F board turns deep_teleport
   ``applies`` off;
-- ``without_verdict``: deep_t1_verdict (coordinator 2026-12-01) is asked nowhere on that replay.
+- ``without_verdict``: deep_t1_verdict (coordinator 2026-12-01) is asked nowhere on that replay;
+- ``powered``: the powered *Destruction* (destruction_use ``_powered_ready``, owner 2026-12-12) is
+  ready on one named board only, or on none.  The replay posts the live keys, so a replayed cast
+  never flashes and the board after it is the asking rung's own fallback: with it ready on every
+  board the floors diverge from their first board with a dangerous monster at 14-18 (87F 5911487
+  クトゥルフの落とし子 at 17, 90F 6500623 the sleeping 巨大サイバーワイアーム天使悪魔リッチ at 18, 84F
+  6646116 サイバー『レムス』 at 18, 84F 6150485 the シャウラス・ハンター pack at 14-18, 82F 6603892
+  変幻の魔公 at 18) and never meet the recorded boards again.  The answers of sections 1 and 2 are
+  those of the powered cast unready; ready on the recorded board alone it keeps them but on 90F
+  23:56 (below).
 """
 import tests  # noqa: F401 -- isolate live runtime files
 
@@ -57,7 +66,7 @@ from hengbot import deep_t1_verdict, deep_teleport, destruction_use, me_powers, 
 from hengbot.baseitem_knowledge import load_baseitem_costs
 from hengbot.exploration_ledger import ExplorationLedger
 from hengbot.me_device_attacks import observe_lists
-from hengbot.model import parse_snapshot
+from hengbot.model import game_distance, parse_snapshot
 from hengbot.monrace_knowledge import load_monrace_knowledge
 from hengbot.policy import HengbotPolicy
 from hengbot.policy_constants import NAV_ESCAPE_STEP_LIMIT
@@ -70,6 +79,8 @@ RECALLS = {"stuck:recall-escape", "livelock:recall-escape", deep_teleport.RECALL
            deep_teleport.STUCK_RECALL_REASON}
 RETRY = destruction_use.REASON + deep_teleport.DESTRUCTION_SUFFIX + ":absorbed-power"
 FAILED = "呪文をうまく唱えられなかった！"
+UNREADY = -1  # no board: the powered *Destruction* unready on the whole replay
+READY = destruction_use._powered_ready
 
 
 class DeepStuckOneAnswerRecordedTest(unittest.TestCase):
@@ -121,6 +132,13 @@ class DeepStuckOneAnswerRecordedTest(unittest.TestCase):
             previous = policy.last_reason
         return policy, decided, recorded
 
+    def powered(self, ready_at=UNREADY):
+        """DECLARED CONSTRUCTED: the powered *Destruction* ready on board ``ready_at`` only."""
+        patcher = mock.patch.object(destruction_use, "_powered_ready",
+                                    lambda policy, snapshot: snapshot.turn == ready_at and READY(policy, snapshot))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def target(self, name):
         return self.data["cases"][name]["target"]
 
@@ -154,6 +172,7 @@ class DeepStuckOneAnswerRecordedTest(unittest.TestCase):
 
     def test_the_stuck_board_melts_out_instead_of_recalling(self):
         self.without_verdict()
+        self.powered()
         policy, decided, board = self.replay("stuck-2346")
         reason, key = decided[self.target("stuck-2346")]
         self.assertEqual(reason, deep_teleport.STUCK_MELT_REASON + deep_teleport.CAST_SUFFIX)
@@ -165,6 +184,7 @@ class DeepStuckOneAnswerRecordedTest(unittest.TestCase):
         """Until 2026-12-05 these two read the one answer's Recall: stairs known, the zone vetoing
         every way to them.  The player stands inside the zone there, so the one answer walks off
         it first (deep_t1_verdict ``zone_exit_step``, tests/test_deep_zone_exit_1205_recorded.py)."""
+        self.powered()
         for name in ("stuck-2356", "stuck-0002"):
             policy, decided, board = self.replay(name)
             reason, key = decided[self.target(name)]
@@ -179,12 +199,46 @@ class DeepStuckOneAnswerRecordedTest(unittest.TestCase):
 
     def test_without_the_walk_off_the_zone_the_stuck_boards_read_recall(self):
         """The revert: ``zone_exit_step`` answering None, the Recall of the live floor."""
+        self.powered()
         with mock.patch.object(deep_t1_verdict, "zone_exit_step", lambda policy, snapshot: None):
             for name in ("stuck-2356", "stuck-0002"):
                 _policy_, decided, _board = self.replay(name)
                 reason, key = decided[self.target(name)]
                 self.assertEqual(reason, deep_teleport.STUCK_RECALL_REASON, name)
                 self.assertTrue(key.startswith("r"), name)
+
+    def test_the_powered_cast_answers_the_zone_board(self):
+        """Owner 2026-12-12 (「破壊に巻き込んではいけない敵がいないときは強力発動で少し遠くにいる危険な
+        モンスターを消す」): on 90F 23:56 the zone the player stands in is that of T1s within 14-18
+        (the sleeping 巨大サイバーワイアーム天使悪魔リッチ, the awake 悪の魔術師『クリングゾール』 at 16),
+        none within 13 and nothing spared within 22: with the powered *Destruction* ready on the
+        recorded board it removes them in place of the walk off their zone."""
+        name = "stuck-2356"
+        self.powered(self.target(name))
+        policy, decided, board = self.replay(name)
+        self.assertEqual(decided[self.target(name)], ("emergency:destruction:powered", "UA3"))
+        here = board.player.position
+        shown = list(board.visible_monsters) + list(board.detected_monsters)
+        distances = [game_distance(here, monster.position) for monster in shown
+                     if destruction_use._alone_t1(policy, board, monster)]
+        self.assertTrue(any(distance <= destruction_use.POWERED_RADIUS for distance in distances))
+        self.assertFalse(any(distance <= destruction_use.GUARANTEED_RADIUS for distance in distances))
+
+    def test_the_powered_cast_leaves_the_other_stuck_answers(self):
+        """Ready on the recorded board alone, the powered *Destruction* replaces neither the melt-out
+        (87F: no dangerous monster within 18), the walk off the zone (84F: its T1 not shown within
+        18) nor the failed cast's retry (71F, 82F: the threat within 13, the sure cast's)."""
+        for name, expected in (("stuck-0002", deep_teleport.STUCK_WALK_REASON),
+                               ("cast-2323", RETRY), ("cast-0000", RETRY)):
+            with self.subTest(name):
+                self.powered(self.target(name))
+                _policy_, decided, _board = self.replay(name)
+                self.assertEqual(decided[self.target(name)][0], expected, name)
+        self.without_verdict()
+        self.powered(self.target("stuck-2346"))
+        _policy_, decided, _board = self.replay("stuck-2346")
+        self.assertEqual(decided[self.target("stuck-2346")][0],
+                         deep_teleport.STUCK_MELT_REASON + deep_teleport.CAST_SUFFIX)
 
     def test_the_stuck_board_under_the_leave_verdict(self):
         # deep_t1_verdict (coordinator 2026-12-01): three awake クトゥルフの落とし子 (each 1088 >=
@@ -243,6 +297,7 @@ class DeepStuckOneAnswerRecordedTest(unittest.TestCase):
     # ------------------------------------------------------------ 2. the failed cast
 
     def test_a_failed_cast_is_cast_again(self):
+        self.powered()
         for name in ("cast-2323", "cast-2350", "cast-0000"):
             policy, decided, board = self.replay(name)
             reason, key = decided[self.target(name)]
