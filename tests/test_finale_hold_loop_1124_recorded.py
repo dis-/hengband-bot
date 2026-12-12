@@ -48,6 +48,10 @@ PINGPONG = (6266083, 6266122)  # the fourth halt's alternation (10:30:21-22)
 FROM = 6261100   # the last minute before the first halt: the Serpent 3-6 cells away
 FIRST_HALT = 6261238
 HELD = 6263495   # the second halt's hold at (29,60) began here (to 6264262)
+# The vault stalemate (coordinator 2026-12-12): the Serpent on (45,48)/(46,48) against the
+# vault's permanent rock from 6261075; held below the bound at 6261093, the *Destruction* refused
+# for the hurt Serpent at 6261099 and 6261102, cast at 6261103 (regenerated, unhurt).
+VAULT = (6261075, 6261103)
 GENERIC = ("explore", "breakout:", "livelock:", "stuck:", "quest-search:")
 
 
@@ -57,6 +61,7 @@ class FinaleHoldLoopRecordedTest(unittest.TestCase):
         monrace = load_monrace_knowledge(EDIT / "MonraceDefinitions.jsonc")
 
         reports = {}
+        stills = {}
         seen = []
 
         def prepare(policy, board):
@@ -79,6 +84,8 @@ class FinaleHoldLoopRecordedTest(unittest.TestCase):
                 policy._remembered_grid_sources = {}
             seen.append(board.turn)
             reports.setdefault(board.turn, angband_finale_battle.report(policy))
+            # The stalemate's count before this board's decision (``Battle.still``).
+            stills.setdefault(board.turn, held.still if held is not None else None)
 
         rows = finale_416.drive(finale_416.boards(FIXTURE), monrace, prepare=prepare)
         cls.rows = [row for row in rows if FROM <= row[0] <= FIRST_HALT]
@@ -86,6 +93,8 @@ class FinaleHoldLoopRecordedTest(unittest.TestCase):
         cls.restarted = rows[RESTART:RESTART_2]
         cls.pingpong = [row for row in rows[RESTART_2:] if PINGPONG[0] <= row[0] <= PINGPONG[1]]
         cls.reports = reports
+        cls.stills = stills
+        cls.vault = {row[0]: row for row in rows[:RESTART] if VAULT[0] <= row[0] <= VAULT[1]}
 
     def test_no_generic_rung_answers_while_the_target_is_shown(self):
         generic = [row for row in self.rows
@@ -151,6 +160,23 @@ class FinaleHoldLoopRecordedTest(unittest.TestCase):
         self.assertTrue(all(row[3].startswith(("angband-finale:stand-walk", "angband-finale:melt",
                                                "angband-finale:hold"))
                             for row in unseen), unseen)
+
+    def test_the_vault_stalemate_casts_the_destruction(self):
+        # Coordinator 2026-12-12 (the owner's 2026-11-24 stalemate *Destruction*): stands shown on
+        # the Serpent's rays but none usable (the Yog-Sothoth's lines, no way around), the Serpent
+        # within one cell of (45,48) against the vault's rock: a stalemate.  6261093 still holds
+        # below the bound; the hurt Serpent refuses the cast (6261099, 6261102: held); the unhurt
+        # one at 6261103 is cast with the Serpent in the circle.
+        hold, stalemate = "angband-finale:hold", angband_finale_battle.STALEMATE_SUFFIX
+        self.assertEqual(self.vault[6261093][3], hold, self.vault)
+        self.assertLess(self.stills[6261093][1], angband_finale_battle.STALEMATE_BOARDS,
+                        self.stills[6261093])
+        self.assertEqual(self.vault[6261099][3], hold, self.vault)
+        self.assertEqual(self.vault[6261102][3], hold, self.vault)
+        self.assertIn("destruction=hurt", self.reports[6261102]["battle"]["no_stand"])
+        self.assertIn(stalemate, self.vault[6261103][3], self.vault)
+        self.assertFalse([row for turn, row in self.vault.items()
+                          if turn < 6261103 and stalemate in (row[3] or "")], self.vault)
 
 
 if __name__ == "__main__":
