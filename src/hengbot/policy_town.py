@@ -5674,7 +5674,13 @@ class TownMixin:
             lambda item: not item.is_recall_scroll
             and self._entire_stack_is_surplus(snapshot, item)
             and not item.is_bounty
-            and self._item_signature(item) not in self._home_rejected_deposits
+            # A deposit the full Home refused stays out, unless its fate sells it for room
+            # (item_fate ``SELL``/``ROOM_SALE``, policy_home ``_home_full_deposit_sold_for_room``):
+            # the refusal is the room it is sold for.  n1-a life-546 2026-12-13 (the exchange
+            # room-sale fixture): the 焼棄の青龍刀 refused by the exchange's deposit was never
+            # offered to the Weaponsmith and left carried.
+            and (self._item_signature(item) not in self._home_rejected_deposits
+                 or self._home_full_deposit_sold_for_room(snapshot, item))
             and (
                 self._town_organization_sale_store(snapshot, item) is not None
                 or self._town_organization_home_routable(snapshot, item)

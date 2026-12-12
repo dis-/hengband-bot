@@ -36,6 +36,8 @@ ALLOWED = {
                                         "(the town rest's refill, supervisor 2026-12-03)"),
     ("never_dispose", "kept_staff"): (1, "the staff kind the reservation never disposes of, any "
                                          "charges (owner 2026-12-01; not whether a means is held)"),
+    ("surplus_artifact_sale", "home_ware"): (1, "the staff kind the full-Home release never sells, any "
+                                             "class (coordinator 2026-12-13; not whether a means is held)"),
     ("policy_home", "_retention_reservation_baseline_detail"): (1, "a Home row's kind (retention)"),
     ("policy_shop", "_black_market_optional_purchase"): (4, "Black market rows' kinds (a purchase)"),
     ("policy_shop", "held"): (1, "a Black market row's kind (a purchase's order)"),

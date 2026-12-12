@@ -37,6 +37,15 @@ Mountain 45F, each return by pack-full after 1-3 pickups, each departure at 21-2
 with three such artifacts (51.5 lb) carried and never sold.  The named stops' ``relief_key``
 stays: on a board where the ordinary sale has not answered yet, it releases the next ware.
 
+Widened to non-artifacts at the named stops only (coordinator 2026-12-13): when no artifact ware
+is left, ``relief_key`` releases a carried non-artifact whose fate is the Home (``home_ware``: no
+band selects it, a store pays for it; never the Staff of *Destruction*, the Restore Mana, the own
+realm books, the owner's kept-at-Home consumables, a named keep), the lowest valued first, one at
+a time, so only as many go as the stop's need takes.  A released Home ware's fate is ``SELL``
+(item_fate ``fate``) and its ranked-gear sale is allowed (``ranked_gear_saleable``).  n1-a
+life-546 2026-12-13 01:04: town:blocked:angband-exchange-pack-retained with the pack 22/23 and
+three Home-fate armour pieces carried (tests/test_n1a_546_exchange_room_sale_1213_recorded.py).
+
 A released ware reads as one of the owner's named artifacts (sellable_artifacts ``listed``): its
 fate is ``SELL`` and the ordinary sale route (town_pack_headroom ``_relief_route``: the walk, then
 the in-store sale) sells it.  The release lasts the visit; ``key`` continues the walk on every
@@ -77,8 +86,9 @@ def _state(policy: Any) -> tuple | None:
 
 
 def released(policy: Any, snapshot: Any, item: Any) -> bool:
-    """``item`` is the ware this visit's release sells (read by sellable_artifacts ``listed``)."""
-    if not getattr(item, "is_artifact", False) or not enabled(policy):
+    """``item`` is the ware this visit's release sells (read by sellable_artifacts ``listed`` for
+    an artifact, item_fate ``fate`` and ``ranked_gear_saleable`` for a Home ware)."""
+    if not enabled(policy):
         return False
     state = _state(policy)
     return state is not None and state[1] == policy._item_signature(item)
@@ -111,6 +121,46 @@ def candidates(policy: Any, snapshot: Any) -> list:
     return sorted(wares, key=lambda item: (item_fate.sale_value(policy, item), item.slot))
 
 
+def home_ware(policy: Any, snapshot: Any, item: Any) -> bool:
+    """``item`` is a carried non-artifact the named stops' release may sell (coordinator
+    2026-12-13, the 12-12 rule's conditions): its fate is the Home (item_fate ``HOME``), no depth
+    band selects it (item_need ``keep_reason`` None), a store pays for it, and it is none of the
+    never-sold: the Staff of *Destruction*, the Restore Mana, the character's own realm books, the
+    owner's kept-at-Home consumables (consumable_policy ``shelved_at_home``), a named keep, or a
+    piece whose inscription or class rule refuses the sale (never_dispose ``sink_refused``)."""
+    if (not enabled(policy) or snapshot is None or not getattr(snapshot, "in_town", False)
+            or getattr(item, "is_artifact", False) or not item.known
+            or not getattr(item, "aware", True) or item.count <= 0 or item.is_bounty):
+        return False
+    from hengbot import consumable_policy, item_fate, item_need, never_dispose, realm_spell_book
+    from hengbot.model import (SV_POTION_RESTORE_MANA, SV_STAFF_DESTRUCTION, TVAL_POTION,
+                               TVAL_STAFF)
+    if ((item.tval, item.sval) in ((TVAL_STAFF, SV_STAFF_DESTRUCTION),
+                                   (TVAL_POTION, SV_POTION_RESTORE_MANA))
+            or realm_spell_book.own_book(policy, snapshot, item)
+            or consumable_policy.shelved_at_home(item)
+            or never_dispose.sink_refused(snapshot, item, "sell")
+            or policy._home_disposal.decision(policy._item_signature(item)) == "keep"):
+        return False
+    signature = policy._item_signature(item)
+    if not any(policy._item_signature(carried) == signature for carried in snapshot.inventory):
+        return False
+    return bool(policy._equipment_home_full(snapshot)
+                and item_fate.sale_value(policy, item) > 0
+                and item_need.keep_reason(policy, snapshot, item) is None
+                and item_fate.fate(policy, snapshot, item, item_fate.PACK) == item_fate.HOME)
+
+
+def relief_candidates(policy: Any, snapshot: Any) -> list:
+    """The named stops' wares: the surplus artifacts (``candidates``, the every-visit sale's own
+    wares) first, then the Home wares (``home_ware``), each the lowest sale value first."""
+    from hengbot import item_fate
+    homes = [item for item in snapshot.inventory if home_ware(policy, snapshot, item)] if (
+        snapshot is not None) else []
+    return [*candidates(policy, snapshot),
+            *sorted(homes, key=lambda item: (item_fate.sale_value(policy, item), item.slot))]
+
+
 def organization_ware(policy: Any, snapshot: Any) -> Any:
     """The visit's ordinary sale's next ware of the rule (policy_town
     ``_find_town_organization_surplus``): the lowest valued candidate that a reachable store
@@ -135,7 +185,7 @@ def _pending(policy: Any, snapshot: Any) -> Any:
     if state is None:
         return None
     return next((item for item in snapshot.inventory
-                 if item.is_artifact and policy._item_signature(item) == state[1]), None)
+                 if policy._item_signature(item) == state[1]), None)
 
 
 def key(policy: Any, snapshot: Any) -> str | None:
@@ -166,14 +216,15 @@ def relief_key(policy: Any, snapshot: Any, cause: str) -> str | None:
     pending = key(policy, snapshot)
     if pending is not None:
         return pending
-    for item in candidates(policy, snapshot):
+    for item in relief_candidates(policy, snapshot):
         setattr(policy, STATE, (policy._town_visit_epoch, policy._item_signature(item), cause))
         step = key(policy, snapshot)
         if step is None:
             setattr(policy, STATE, None)
             continue
         from hengbot import item_fate
-        record = {"cause": cause, "slot": item.slot, "name": item.name, "weight": item.weight,
+        record = {"cause": cause, "slot": item.slot, "name": item.name,
+                  "artifact": bool(item.is_artifact), "weight": item.weight,
                   "value": item_fate.sale_value(policy, item),
                   "store": policy._town_organization_sale_store(snapshot, item),
                   "pack": len(snapshot.inventory),
