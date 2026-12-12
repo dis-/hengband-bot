@@ -23189,6 +23189,15 @@
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "wand_tower_recharge.py:staff_departure_key": {
+    "classification": "producer",
+    "rows": [
+      "cross-town",
+      "store-approach",
+      "device"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "wand_tower_recharge.py:state": {
     "classification": "data",
     "rows": [

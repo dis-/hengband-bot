@@ -224,3 +224,20 @@ def town_key(policy, snapshot) -> str | None:
     if record.closed or not armor_smith.board_allows(policy, snapshot):
         return None
     return _errand_key(policy, snapshot, record)
+
+
+def staff_departure_key(policy, snapshot) -> str | None:
+    """At the town end's forced departure read (policy_town ``_town_blocked_key``): ``town_key``
+    only while the trip recharges a *Destruction* staff (destruction_means ``recharge_planned``).
+
+    n1-a life-546 (2026-12-13 05:25-06:05): every visit ended in the forced departure, which never
+    asked this errand, and the emptied staff rode 12 Mountain 45F dives with 16.2M gold.  The wands'
+    own trip (Stone to Mud, Teleport Other) stays the ordinary read's: before the Black Market tour
+    of a character with no staff it would take the board from the staff's purchase (owner
+    2026-12-11; tests/test_n1a_546_staff_acquire_1211_recorded.py).  The trip, once started,
+    recharges the whole pack, wands included."""
+    from hengbot import destruction_means
+
+    if not destruction_means.Means(policy, snapshot).recharge_planned:
+        return None
+    return town_key(policy, snapshot)

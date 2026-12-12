@@ -7131,6 +7131,14 @@ class TownMixin:
                     # 2026-11-17 「帰還で町に戻るたび」).  n1-a life-546 (2026-12-06..10) had
                     # every return end here and never toured with 13.9M gold and no staff.
                     if self._visit_departure_committed:
+                        # The Tower's recharge of a carried or Home Staff of *Destruction* the
+                        # same way, before the tour (owner 2026-11-28
+                        # 「盗賊が破壊の杖をチャージして使い回せるようにして」;
+                        # wand_tower_recharge ``staff_departure_key``).
+                        from hengbot import wand_tower_recharge
+                        wand_trip = wand_tower_recharge.staff_departure_key(self, snapshot)
+                        if wand_trip is not None:
+                            return wand_trip
                         tour = bm_tour.town_key(self, snapshot)
                         if tour is not None:
                             return tour
