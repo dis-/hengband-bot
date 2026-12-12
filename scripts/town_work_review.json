@@ -17612,6 +17612,16 @@
     "evidence": "Owner 2026-11-10 「資金に余裕があるとき魔法棒を塔でチャージする」 (the Anaguma stock answer): a non-Magic-Eater carrying an identified Stone to Mud wand that Morivant's Tower would fill, with Morivant listed and the gold after the fares and the Tower's price still above the optional-spending reserve (armor_smith.gold_line's), takes the inn's teleport to Morivant, posts the Tower's 'a' recharge-all and returns to the town it started from; once per stay, started at the recall read, never a fundraising run or a stop. At the recall read (policy_town _town_special_key, after the armour smith).",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "wand_tower_recharge.py:staff_departure_key": {
+    "classification": "producer",
+    "rows": [
+      "cross-town",
+      "store-approach",
+      "device"
+    ],
+    "evidence": "Owner 2026-11-28 「盗賊が破壊の杖をチャージして使い回せるようにして」: the town end's forced departure read (policy_town _town_blocked_key, town:repetition-depart:recall) asks town_key's Tower trip only while destruction_means recharge_planned holds (a carried or Home Staff of *Destruction* the recharge adds wanted uses to), before the Black Market tour. n1-a life-546 2026-12-13 05:25-06:05: 12 forced departures to the Mountain 45F with the emptied staff and 16.2M gold (tests/test_n1a_546_empty_staff_recharge_1213_recorded.py).",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "wand_tower_recharge.py:trip_key": {
     "classification": "producer",
     "rows": [
