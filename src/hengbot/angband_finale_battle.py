@@ -2037,13 +2037,30 @@ def _stalemate_key(policy, snapshot, held: Battle, target) -> str | None:
     n1-c life-221 (Angband 100F, 2026-11-24 11:02:55-11:04:40, stationary:exhausted:angband-finale
     :hold): at (42,48) the Serpent of Chaos was shown by telepathy at (44,50), 3 away, inside a
     vault's permanent rock (no_stand "rays=0 ... reach=520"); neither moved, and the battle held
-    until the bound stopped the run.  The vault's way out is its south corridor (58,55)."""
+    until the bound stopped the run.  The vault's way out is its south corridor (58,55).
+
+    Coordinator 2026-12-12 (the owner's stalemate *Destruction* of 2026-11-24, and the owner's
+    2026-12-12 request to use *Destruction* when nothing must be spared): the stalemate also holds when stands are
+    shown on the rays but none is usable (``_choose_stand`` None: each one in a strong
+    non-target's line of fire, refused, or reached by no walk and no way around), and the target
+    stays within one cell of where the count began (a KILL_WALL target pressing against
+    permanent rock steps back and forth; a target that moves on starts the count again).  The
+    *Destruction*'s own rules are unchanged (unhurt: cast; hurt: refused, the hold below).
+    n1-e life-010 (Angband 100F, 2026-12-12 14:10-14:13, stall:angband-finale:hold): in a two-cell
+    pocket at (33,43) under the permanent rock of row 32, the Serpent of Chaos shown by telepathy
+    at (25,42)/(25,43) against that rock, Draugluin (a summoner) beside it kept every stand in his
+    line (no_stand "rays=9 refused=0 exposed=8 unreached=1 reach=2"), and the battle held about
+    1000 boards until the server halted it."""
     aim = (target.position.y, target.position.x)
-    if _candidates(policy, snapshot, aim):
+    if _candidates(policy, snapshot, aim) and _choose_stand(policy, snapshot, aim) is not None:
         held.still = None
         return None
-    boards = held.still[1] + 1 if held.still is not None and held.still[0] == aim else 1
-    held.still = (aim, boards)
+    anchor = held.still[0] if held.still is not None else None
+    if anchor is not None and max(abs(aim[0] - anchor[0]), abs(aim[1] - anchor[1])) <= 1:
+        boards = held.still[1] + 1
+    else:
+        anchor, boards = aim, 1
+    held.still = (anchor, boards)
     if boards < STALEMATE_BOARDS:
         return None
     plan = _outflank_plan(policy, snapshot, target.position)
