@@ -21,9 +21,17 @@ has not listed.
   in view, the sum of those with a line of fire, 512, reaches HP 500 -- Teleportation as before.
 * 1654, 7836301 (the arrival, 16:53:58): the flee rung's relocation read (flee:scroll on the fresh
   process without the rule) gives way to the walk toward *Destruction*.
+
+DECLARED CONSTRUCTED (2026-12-12): for 1651 7824683 the powered *Destruction* (destruction_use
+``_powered_ready``) is read as not ready on the boards before it (a replayed cast never shows its
+flash, so the board after one is the failed use's fallback), and on it too for the walk, which is
+pinned for a character whose Powerful Activation cannot be cast; owner 2026-12-12 「破壊に巻き込んではいけない敵がいないときは強力発動で少し遠くにいる危険な
+モンスターを消す」 casts it on 1651 7824683 (the monsters 14-16 off) when it is ready on that board
+(``test_sensed_only_instant_death_casts_the_powered_destruction``).
 """
 import tests  # noqa: F401 -- isolate runtime files for a bare-module run
 
+import contextlib
 import copy
 from dataclasses import replace
 import gzip
@@ -33,7 +41,7 @@ from pathlib import Path
 import unittest
 from unittest import mock
 
-from hengbot import deep_teleport, instant_death, threat_tiers
+from hengbot import deep_teleport, destruction_use, instant_death, threat_tiers
 from hengbot.baseitem_knowledge import load_baseitem_costs
 from hengbot.me_device_attacks import observe_lists
 from hengbot.model import parse_snapshot
@@ -60,13 +68,20 @@ class DeepTeleportRecordedTest(unittest.TestCase):
         cls.monrace = load_monrace_knowledge(EDIT / "MonraceDefinitions.jsonc")
         cls.costs = load_baseitem_costs(EDIT / "BaseitemDefinitions.jsonc")
 
-    def decide(self, role, turn):
-        """(policy, the board of ``turn``, its reason) after replaying the boards before it."""
+    def decide(self, role, turn, *, powered=None):
+        """(policy, the board of ``turn``, its reason) after replaying the boards before it.  With
+        ``powered`` False or True the powered *Destruction* (destruction_use ``_powered_ready``) is
+        not ready on the boards before it, and on that board only with True (the module
+        docstring); None leaves it as it is."""
         boards = self.cases[role]
         policy = HengbotPolicy(monrace_knowledge=self.monrace, baseitem_costs=self.costs)
         policy._skill_exp_request_key = lambda snapshot: None
+        ready = destruction_use._powered_ready
+        readiness = (contextlib.nullcontext() if powered is None else mock.patch.object(
+            destruction_use, "_powered_ready", lambda policy, snapshot: (
+                powered and snapshot.turn == turn and ready(policy, snapshot))))
         with mock.patch.object(HengbotPolicy, "_missing_required_abilities",
-                               lambda self, *args, **kwargs: frozenset()):
+                               lambda self, *args, **kwargs: frozenset()), readiness:
             for index, raw in enumerate(boards):
                 snapshot = parse_snapshot(copy.deepcopy(raw), self.monrace)
                 if index == 0:
@@ -80,13 +95,21 @@ class DeepTeleportRecordedTest(unittest.TestCase):
         raise AssertionError(turn)
 
     def test_sensed_only_instant_death_walks_to_destruction(self):
-        policy, snapshot, reason = self.decide("1651", 7824683)
+        policy, snapshot, reason = self.decide("1651", 7824683, powered=False)
         self.assertEqual(snapshot.dungeon_level, 60)
         self.assertTrue(instant_death.instant_death(policy, snapshot).next_action)
         self.assertFalse([m for m in snapshot.visible_monsters if m.hostile])
         self.assertEqual(deep_teleport.fire_p95(policy, snapshot), 0)
         self.assertFalse(deep_teleport.allows(policy, snapshot))
         self.assertEqual(reason, threat_tiers.APPROACH_REASON)
+
+    def test_sensed_only_instant_death_casts_the_powered_destruction(self):
+        """Owner 2026-12-12: the monsters 14-16 off, nothing spared within 22: the powered cast in
+        place of the walk (the 11-14 rule's 「破壊」 before 「近寄って破壊」)."""
+        policy, snapshot, reason = self.decide("1651", 7824683, powered=True)
+        self.assertFalse(deep_teleport.allows(policy, snapshot))
+        self.assertEqual(reason, "emergency:destruction" + deep_teleport.DESTRUCTION_SUFFIX
+                         + destruction_use.POWERED_SUFFIX)
 
     def test_a_beside_monster_under_the_hp_is_destroyed(self):
         policy, snapshot, reason = self.decide("1654", 7836462)

@@ -137,8 +137,10 @@ def _verdict(policy, snapshot) -> Verdict | None:
                     if not destruction_use.spares(policy, snapshot, monster)
                     and monster.race_id != walk_spared)
     if targets and destruction_use.approach_gates(policy, snapshot):
-        if (any(destruction_use.in_sure_radius(snapshot, monster) for monster in targets)
-                and destruction_use.usable(policy, snapshot, leaving=list(targets))):
+        # ``usable`` asks the use's reach itself: a target in the sure radius, or within the
+        # powered one with nothing spared in its worst radius (destruction_use ``_powered_scene``,
+        # owner 2026-12-12).
+        if destruction_use.usable(policy, snapshot, leaving=list(targets)):
             return _committed(policy, snapshot, Verdict(DESTROY, PREFIX + "destroy-in-reach", acting, targets))
         if deep_teleport._walk_step(policy, snapshot, list(targets)) is not None:
             return _committed(policy, snapshot, Verdict(DESTROY, PREFIX + "destroy-walk", acting, targets))

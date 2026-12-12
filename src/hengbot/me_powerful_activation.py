@@ -98,8 +98,10 @@ UNCURSE = Effect("uncurse", SV_STAFF_REMOVE_CURSE, False)
 EFFECTS = (UNCURSE, IDENTIFY)
 BY_SVAL = {effect.sval: effect for effect in EFFECTS}
 # The absorbed *Destruction* through Powerful Activation: radius 18 + randint0(5)
-# (cmd-usestaff.cpp:282), cast only by the 99F/100F battle (destruction_use ``powerful``,
-# owner 2026-11-20 「必要なら強力発動で範囲を広げる」); no item prompt.  Not a town effect.
+# (cmd-usestaff.cpp:282), cast by the 99F/100F battle (destruction_use ``powerful``, owner
+# 2026-11-20 「必要なら強力発動で範囲を広げる」) and wherever destruction_use's subject is beyond its
+# sure radius 13 but within 18 with nothing spared within 22 (``_powered_scene``, owner
+# 2026-12-12); no item prompt.  Not a town effect.
 DESTRUCTION = Effect("destruction", destruction_means.POWER[1], False, destruction_means.POWER[0])
 BY_KEY = {(effect.kind, effect.sval): effect for effect in (*EFFECTS, DESTRUCTION)}
 

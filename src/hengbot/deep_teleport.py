@@ -22,7 +22,10 @@ answer is *Destruction* -- destruction_use's ``key`` with the concerned monsters
 it leaves (its sure radius 13, cmd-usestaff.cpp:282 and scroll-read-executor.cpp:342 13 +
 randint0(5); its gates: a clear head, a reliable means with a charge, a floor the game destroys,
 no guardian or hurt quest target in its worst radius; any concerned monster within the sure
-radius, owner 2026-11-17 Q1) -- else the walk toward the most dangerous concerned monster from
+radius, owner 2026-11-17 Q1; with none in it but one within 18 and nothing spared within 22, the
+absorbed power through Powerful Activation, destruction_use ``_powered_scene``, owner 2026-12-12
+「破壊に巻き込んではいけない敵がいないときは強力発動で少し遠くにいる危険なモンスターを消す」) -- else
+the walk toward the most dangerous concerned monster from
 contact (destruction_use ``reach_subject``) until one is within the sure radius (threat_tiers.approach_key for monsters known by detection alone; the
 same walk for one in view).  The concerned monsters are the hostiles of the engagement, awake or
 asleep, that hurt from contact (``threat_prediction(contact=True)``, as the tiers judge a far
