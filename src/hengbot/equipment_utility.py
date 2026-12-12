@@ -87,6 +87,27 @@ def utility_value(items: Iterable, intrinsic_flags: frozenset[int]) -> float:
     return esp + see_invisible + STEALTH_POINT_BONUS * stealth
 
 
+def telepathy_melee_credit(loadout, intrinsic_telepathy: bool) -> float:
+    """The worn full telepathy's share of melee in the selector's 95% melee cut
+    (equipment_optimizer ``_stable_operational_best``): ``TELEPATHY_BONUS`` when ``loadout``
+    wears it and the character does not have it permanently, else 0.
+
+    Owner 2026-12-11 「必須でないときもテレパシーありの装備を選ぶように評価を調整して」: the
+    bonus was folded into the combat margin only, and the melee cut reads the damage before
+    the margin, so a set without telepathy 5% ahead in melee per game time cut the telepathy
+    sets before their bonus was read.  The same 10% now stands in the cut (a telepathy set
+    stays in it down to 0.95 / 1.10 = 86.4% of the best melee) and in the margin as before.
+    Against speed: a telepathy set one point of speed slower is chosen, two points slower is
+    not, at +10 and at +20 alike (the energy, 20 at +10 and 30 at +20, takes 3-5% a point from
+    the melee per game time and the survival, and the margin's speed weight up to +20,
+    speed_valuation ``weighted_margin``, adds to it).  A permanent telepathy levels every set and
+    is no credit (no double counting); the depth requirements and the finale's order are
+    read before the selector and are not traded against it."""
+    if intrinsic_telepathy or TR_TELEPATHY not in loadout.flags:
+        return 0.0
+    return TELEPATHY_BONUS
+
+
 def destruction_means_bonus(loadout, staff_gate) -> float:
     """``DESTRUCTION_MEANS_BONUS`` when ``loadout``'s device skill makes the owned
     *Destruction* staff of ``staff_gate`` reliable, else 0."""

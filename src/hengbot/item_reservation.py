@@ -412,6 +412,14 @@ def item_reserved_by_other(policy, snapshot, item, work) -> ReservationVerdict |
             continue
         if sink in CONSUMPTION_SINKS and reserved_owner == "home-full-retry":
             continue  # the parked deposit owns the transfer, not the use (CONSUMPTION_SINKS)
+        if (sink in ("sell", "inscribe") and owner == "shop-sell"
+                and reserved_owner == "home-full-retry" and getattr(item, "is_artifact", False)):
+            # The full Home refused the parked deposit; the free-strategy slots' sale of the
+            # released artifact (surplus_artifact_sale, coordinator 2026-12-12) comes first, with
+            # the sale's tag inscription.
+            from hengbot import surplus_artifact_sale
+            if surplus_artifact_sale.released(policy, snapshot, item):
+                continue
         matches = sum(policy._item_signature(candidate) == policy._item_signature(item)
                       for candidate in snapshot.inventory)
         return ReservationVerdict(sink, reserved_owner, ambiguous=matches > 1)

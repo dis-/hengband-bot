@@ -31,6 +31,9 @@ class EquipmentTransaction:
     target_slot: str | None = None
     item_identity: str = ""
     move_identity: str = ""
+    # A Home withdrawal takes the entry's last piece and so frees the entry (``needs_new_home_row``);
+    # a withdrawal of one piece of a Home stack (5 テレパシーのアミュレット in one entry) frees none.
+    opens_home_row: bool = True
 
 
 @dataclass(frozen=True)
@@ -207,6 +210,52 @@ def _one_for_one_home_swap(group: list[EquipmentTransaction]) -> bool:
     return [action.kind for action in group] == ["takeoff", "deposit", "withdraw", "equip"]
 
 
+def _into_open_rows(actions, deposits) -> tuple:
+    """The ``deposits`` a full Home still takes after ``actions``: one per entry the actions'
+    withdrawals freed and their deposits did not take (``needs_new_home_row``)."""
+    rows = sum(1 for action in actions if action.kind == "withdraw" and action.opens_home_row) - sum(
+        1 for action in actions if action.kind == "deposit")
+    return tuple(deposits)[:max(0, rows)]
+
+
+def _full_home_deposits(actions) -> tuple:
+    """A full Home's plan with each deposit kept only into an entry a withdrawal before it freed
+    (``needs_new_home_row``); a displaced piece with no freed entry stays in the pack.
+
+    n1-a life-546 2026-12-11 (tests/test_n1a_546_full_swap_1211_recorded.py): the band-91 target
+    took one of the Home's 5 テレパシーのアミュレット (one entry, still there after the take) and
+    the plan shelved the worn ★ファラミアのアミュレット into the 240/240 Home; the deposit was
+    refused and the visit stopped town:blocked:repetition."""
+    rows, kept = 0, []
+    for action in actions:
+        if action.kind == "withdraw" and action.opens_home_row:
+            rows += 1
+        elif action.kind == "deposit":
+            if rows <= 0:
+                continue
+            rows -= 1
+        kept.append(action)
+    return tuple(kept)
+
+
+def needs_new_home_row(actions: Iterable[EquipmentTransaction]) -> bool:
+    """Whether a plan's Home moves, in order, ever hold more entries than the Home held before it.
+
+    A withdrawal frees the entry of the piece it takes when it takes the entry's last piece
+    (``opens_home_row``; a piece of a Home stack frees none); a deposit takes one (an equipment
+    deposit is counted as a new entry).  A plan that never exceeds its start (each deposit after a
+    withdrawal that freed its entry: the net-zero exchange) fits a full Home."""
+    rows = 0
+    for action in actions:
+        if action.kind == "withdraw":
+            rows -= 1 if action.opens_home_row else 0
+        elif action.kind == "deposit":
+            rows += 1
+            if rows > 0:
+                return True
+    return False
+
+
 def plan_equipment_transactions(
     items: Iterable[OwnedEquipment],
     current: Loadout,
@@ -309,6 +358,14 @@ def plan_equipment_transactions(
     )
     prepare_deposits = [item for item in carried_deposits
                          if not (guard_worn_depth and _protected(item))]
+    # A full Home takes no carried piece before a withdrawal of this plan frees an entry
+    # (``needs_new_home_row``): the staged builder below shelves them only into the entries the
+    # plan's withdrawals open, as the pack needs the slots.  n1-a life-546 2026-12-11 17:21: the
+    # visit's first plan put eight carried pieces into the 240/240 Home first; the first was
+    # refused and the visit's failed-deposit record closed every later plan.
+    row_deposits = list(prepare_deposits) if not home_deposit_available else []
+    if row_deposits:
+        prepare_deposits = []
     # A carried piece of a depth ability goes to the Home after the swap's wears.
     deferred_deposits = tuple(
         EquipmentTransaction(
@@ -339,6 +396,7 @@ def plan_equipment_transactions(
             item.id,
             item_identity=equipment_identity(item.item),
             move_identity=equipment_move_identity(item.item),
+            opens_home_row=getattr(item.item, "count", 1) <= 1,
         )
         for item in target_home
     )
@@ -432,7 +490,8 @@ def plan_equipment_transactions(
         for item in displaced
         if equipment_identity(item.item) not in retain_item_identities
     )
-    actions.extend(deferred_deposits)
+    actions.extend(deferred_deposits if home_deposit_available
+                   else _into_open_rows(actions, deferred_deposits))
     if peak_pack_items > pack_capacity:
         # Keep the all-at-once plan above when it fits. Otherwise build one
         # capacity-safe batch from complete slot changes; each rebuilt batch
@@ -440,6 +499,20 @@ def plan_equipment_transactions(
         # removes a planned deposit (its refusal is the step-1.5a record); it
         # only stops the deposit from being counted as freed pack space.
         deposit_credit = 1 if home_deposit_available else 0
+        # A full Home's entries this plan's withdrawals have opened and no deposit has taken:
+        # a deposit into one of them is accepted (store_check_num reads the free space,
+        # store/store.cpp), so it frees its pack slot like a deposit into a Home with room.
+        open_rows = 0
+        shelve_later = [
+            EquipmentTransaction(
+                PHASE_HOME_PREPARE,
+                "deposit",
+                item.id,
+                item_identity=equipment_identity(item.item),
+                move_identity=equipment_move_identity(item.item),
+            )
+            for item in row_deposits
+        ]
         pack = current_pack_items
         staged = []
         for action in actions:
@@ -468,7 +541,17 @@ def plan_equipment_transactions(
             and action.item_identity not in retain_item_identities
             and action not in emitted_deferred
         }
-        for slot in changed:
+
+        def slot_passes():
+            # A full Home: a slot refused for the pack is asked again after a later batch (or a
+            # carried piece shelved into an entry a withdrawal opened) freed a slot.
+            while True:
+                before = len(staged)
+                yield from [slot for slot in changed if slot not in completed_slots]
+                if home_deposit_available or len(staged) == before:
+                    return
+
+        for slot in slot_passes():
             if slot in completed_slots:
                 continue
             target = target_slots.get(slot)
@@ -541,6 +624,7 @@ def plan_equipment_transactions(
                     deposit_first.append(equip_action)
             group = None
             group_peak = next_pack = pack
+            next_rows = open_rows
             for candidate_group in (in_place, deposit_first):
                 if not candidate_group:
                     continue
@@ -550,38 +634,55 @@ def plan_equipment_transactions(
                                      target_slots.get(SLOT_MAIN_HAND)):
                     continue
                 count = peak = pack
+                rows = open_rows
                 for action in candidate_group:
                     if action.kind in {"withdraw", "takeoff"}:
                         count += 1
+                        if (action.kind == "withdraw" and not home_deposit_available
+                                and action.opens_home_row):
+                            rows += 1
                     elif action.kind in {"equip", "reposition"}:
                         count -= 1
                     elif action.kind == "deposit":
-                        count -= deposit_credit
+                        if not home_deposit_available and rows > 0:
+                            rows -= 1
+                            count -= 1
+                        else:
+                            count -= deposit_credit
                     peak = max(peak, count)
                 if peak <= pack_capacity:
-                    group, group_peak, next_pack = candidate_group, peak, count
+                    group, group_peak, next_pack, next_rows = candidate_group, peak, count, rows
                     break
                 if (candidate_group is in_place and guarded and count <= pack
                         and peak <= physical_capacity):
-                    group, group_peak, next_pack = candidate_group, peak, count
+                    group, group_peak, next_pack, next_rows = candidate_group, peak, count, rows
                     break
                 # Owner 2026-11-04 「自宅の中だけ割ってよい」: one such sequence at a
                 # time, and only when it ends on the count it began with.
                 if (candidate_group is deposit_first and not reserve_swap and count == pack
                         and peak <= pack_capacity + home_swap_reserve
                         and _one_for_one_home_swap(candidate_group)):
-                    group, group_peak, next_pack = candidate_group, peak, count
+                    group, group_peak, next_pack, next_rows = candidate_group, peak, count, rows
                     reserve_swap = True
                     break
                 shortfall = peak - pack_capacity
                 minimum_shortfall = (shortfall if minimum_shortfall is None
                                      else min(minimum_shortfall, shortfall))
             if group is None:
+                if open_rows > 0 and shelve_later:
+                    # The pack lacks the batch's slot: a carried piece goes into the entry a
+                    # withdrawal of this plan opened, and the slot is asked again.
+                    shelved = shelve_later.pop(0)
+                    staged.append(shelved)
+                    emitted.add(shelved)
+                    open_rows -= 1
+                    pack -= 1
                 continue
             staged.extend(group)
             emitted.update(group)
             _refused_hand_step(group, staged_worn, catalog)
             pack = next_pack
+            open_rows = next_rows
             staged_peak = max(staged_peak, group_peak)
             completed_slots.add(slot)
             if (target is not None and source_slot is not None
@@ -589,12 +690,17 @@ def plan_equipment_transactions(
                 completed_slots.add(source_slot)
 
         if any(action.kind in {"takeoff", "equip", "reposition"} for action in staged):
-            staged.extend(deferred_deposits)
+            staged.extend(deferred_deposits if home_deposit_available
+                          else deferred_deposits[:open_rows])
+            if not home_deposit_available:
+                staged = list(_full_home_deposits(staged))
             return EquipmentTransactionPlan(tuple(staged), tuple(blockers), staged_peak, reserve_swap)
         blockers.append(f"pack-space-required:{minimum_shortfall or 1}")
     refused = _refused_hand_step(actions, dict(current_slots), catalog)
     if refused is not None:
         blockers.append(f"sub-hand-requires-main-hand:{refused.item_id}")
+    if not home_deposit_available and not blockers:
+        actions = list(_full_home_deposits(actions))
     return EquipmentTransactionPlan(
         tuple(actions), tuple(dict.fromkeys(blockers)), peak_pack_items
     )

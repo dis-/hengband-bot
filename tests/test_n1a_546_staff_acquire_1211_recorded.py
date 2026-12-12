@@ -222,6 +222,8 @@ def _arrival():
     root = Path(scratch.name)
     with contextlib.redirect_stdout(io.StringIO()):
         policy, journal, _steps = load(FIXTURE, root, driver=cli_driver(root))
+        # The process's Home transaction history an earlier visit wrote (as ``_visit``).
+        policy._home_disposal.history_path.unlink(missing_ok=True)
         first = parse_snapshot(json.loads(journal[0]["line"]), policy._monrace_knowledge)
         policy.choose_key(first)
     return scratch, policy, first
@@ -258,11 +260,16 @@ class StaffAcquireVisit(unittest.TestCase):
         market = [index for index, buy in enumerate(buys) if buy[1] == STORE_BLACK]
         self.assertTrue(market, buys)
         self.assertTrue(buys[market[0]][2].startswith("*破壊*の杖"), buys)
-        self.assertTrue(all(buy[1] == 0 for buy in buys[:market[0]]), buys)
+        # 2026-12-12: the full-Home exchange may be planned before the Black Market visit (the
+        # equipment search's wall-clock budget decides), and the Word of Recall scrolls its trip
+        # needs are then bought first; mandatory supplies only may precede the staff.
+        self.assertTrue(all(buy[1] == 0 or buy[2].startswith("帰還の詔の巻物")
+                            for buy in buys[:market[0]]), buys)
         # Bought on the page the visit entered with 22 of 23 slots (the four-slot reserve left
         # none) and over the tolerated weight.
         board = self.staff["market"][0][1]
-        self.assertEqual(len(board.inventory), 22)
+        # 21 when the full-Home exchange ran first (a stack it made surplus was sold).
+        self.assertIn(len(board.inventory), (21, 22))
         self.assertGreater(self.policy._inventory_weight(board),
                            self.policy._inventory_weight_limit(board))
 

@@ -3017,7 +3017,21 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "destruction_means.py:reliable_skill": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "destruction_means.py:stack_charges": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "destruction_means.py:staff_gate": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -3319,7 +3333,49 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "device_skill.py:StaffGate._int_adjustment": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "device_skill.py:StaffGate.key": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "device_skill.py:StaffGate.skill": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "device_skill.py:_pval_total": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "device_skill.py:item_mastery": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "device_skill.py:reliable_staff_skill": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "device_skill.py:staff_gate": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -3952,6 +4008,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "equipment_target.py:destruction_means_key": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "equipment_target.py:loadout_target": {
     "classification": "data",
     "rows": [
@@ -3973,7 +4036,21 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "equipment_target.py:visit_target": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "equipment_transaction_planner.py:EquipmentTransactionPlan.phase": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "equipment_transaction_planner.py:_full_home_deposits": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -11712,6 +11789,18 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "policy_equipment.py:EquipmentMixin._angband_exchange_departure_key": {
+    "classification": "adapter",
+    "rows": [
+      "home-deposit",
+      "sale",
+      "stat-recovery",
+      "store-approach",
+      "store-exit",
+      "plan-routing"
+    ],
+    "delegation": "Selected child owns admission and observed effects; no independent success."
+  },
   "policy_equipment.py:EquipmentMixin._angband_finale_order": {
     "classification": "data",
     "rows": [
@@ -11978,6 +12067,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "policy_equipment.py:EquipmentMixin._held_visit_target_redecides": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "policy_equipment.py:EquipmentMixin._home_rearm_key": {
     "classification": "producer",
     "rows": [
@@ -12033,6 +12129,20 @@
       "equipment-optimization"
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "policy_equipment.py:EquipmentMixin._operational_equipment_catalog": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "policy_equipment.py:EquipmentMixin._optimizer_destruction_means": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
   },
   "policy_equipment.py:EquipmentMixin._optional_failure_current_loadout": {
     "classification": "data",
@@ -12133,6 +12243,13 @@
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "policy_equipment.py:EquipmentMixin._unstarted_session_yields": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "policy_equipment.py:EquipmentMixin._wield_digging_tool_key": {
     "classification": "producer",
     "rows": [
@@ -12148,6 +12265,13 @@
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
   "policy_equipment.py:EquipmentMixin._worn_banned_pieces": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "policy_equipment.py:_visit_context": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -21315,6 +21439,38 @@
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "surplus_artifact_sale.py:_pending": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "surplus_artifact_sale.py:key": {
+    "classification": "adapter",
+    "rows": [
+      "sale",
+      "sale-address",
+      "store-approach"
+    ],
+    "delegation": "Selected child owns admission and observed effects; no independent success."
+  },
+  "surplus_artifact_sale.py:released": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "surplus_artifact_sale.py:relief_key": {
+    "classification": "adapter",
+    "rows": [
+      "sale",
+      "sale-address",
+      "store-approach"
+    ],
+    "delegation": "Selected child owns admission and observed effects; no independent success."
+  },
   "survival_preemption.py:emergency_hostiles": {
     "classification": "data",
     "rows": [
@@ -23121,6 +23277,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "warrior_loadout_search.py:SpeedGate.skill": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "warrior_loadout_search.py:WarriorSingleSlotSearch._gate_completions.slots": {
     "classification": "data",
     "rows": [
@@ -23129,6 +23292,13 @@
     "delegation": "selected child; no independent success"
   },
   "warrior_loadout_search.py:_compress_states.stable_key": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "warrior_loadout_search.py:_pval_total": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"

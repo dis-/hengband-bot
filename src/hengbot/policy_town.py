@@ -114,7 +114,7 @@ from hengbot.town_arbiter import ClaimOwner, claims
 from hengbot.town_hold import TOWN_ERRAND_FAMILIES as CLAIM_TOWN_ERRAND_FAMILIES
 from hengbot.policy_constants import AMMO_CARRY_TARGET, CALIBRATION_HOME_VISIT_LIMIT, FUNDRAISING_START_GOLD, TORCH_THROW_MAX_DEPTH, STAFF_IDENTIFY_MIN_CHARGES, STAFF_IDENTIFY_MIN_DEPTH, BUY_KEY, CHARACTER_DUMP_MACRO, DIRECTION_KEYS, DOWN_STAIRS_KEY, ENTER_DUNGEON_MACRO, ExplorationPathOutcome, FOOD_MIN_SVAL, FOOD_TYPE_MANA, INN_BUILDING_TYPE, INSCRIBE_KEY, FULL_IDENTIFY_DISMISS_SUFFIX, FUNDRAISING_GOLD_TARGET, IDENTIFY_FAIL_LIMIT, LEAVE_STORE_KEY, LANTERN_MIN_GOLD, MINING_RUNS_PER_SET, MIN_TERMINAL_FREE_PACK_SLOTS, NEIGHBOR_OFFSETS, PACK_CAPACITY, READ_KEY, RECALL_ISSUE_CONFIRM_TURNS, RECALL_MIN_DEPTH, SEARCH_KEY, SELL_KEY, STUCK_ESCAPE_LIMIT, STORE_STUCK_LIMIT, RESTOCK_WAIT_MACRO, RUMOR_COST, RUMOR_GOLD_RESERVE, RUMOR_READ_KEY, RUMOR_READS_PER_VISIT, TORCH_THROW_TARGET, town_travel_store_key, TOWN_CLAIM_ADVANCING_MOVE_REASONS, TOWN_CYCLE_MAX_DISTINCT, TOWN_CYCLE_WINDOW, TOWN_FAST_TRAVEL_MAX_POSITIONS, TOWN_FAST_TRAVEL_MIN_ROWS, TOWN_FAST_TRAVEL_WINDOW, TOWN_STOP_PASS_LIMIT, TOWN_TELEPORT_BUILDING_TYPES, CROSS_TOWN_SHORTFALL_CATEGORIES, CROSS_TOWN_TOWN_IDS, TOWN_TRAVEL_MIN_DISTANCE, TOWN_CYCLE_BREAK_LIMIT, UP_STAIRS_KEY, WAIT_KEY, WALK_OUT_MAX_DEPTH
 from hengbot.model import DUNGEON_ANGBAND, DUNGEON_YEEK_CAVE, PLAYER_CLASS_WARRIOR, STORE_ALCHEMIST, STORE_ARMOURY, STORE_BLACK, STORE_BOOK, STORE_GENERAL, STORE_HOME, STORE_MAGIC, STORE_TEMPLE, STORE_WEAPON, SV_LITE_LANTERN, SV_LITE_TORCH, SV_POTION_SPEED, SV_POTION_CURE_CRITICAL, RESTORE_POTION_SVAL_BY_STAT, SV_SCROLL_IDENTIFY, SV_SCROLL_STAR_IDENTIFY, SV_SCROLL_REMOVE_CURSE, SV_SCROLL_STAR_REMOVE_CURSE, SV_STAFF_IDENTIFY, TVAL_FOOD, TVAL_LITE, TVAL_POTION, TVAL_SCROLL, TVAL_STAFF, TVAL_WAND, InventoryItem, MonsterState, Position, Snapshot, StoreItem, observed_item_state
-from hengbot.policy_constants import DESTRUCTION_GATE_LABEL, MORIVANT_LIBRARY_BUILDING_TYPE, OUTPOST_TOWN_ID, STORE_RESTOCK_WAIT_TURNS, EQUIPMENT_SLOT_KEY, FIXED_QUEST_REWARD_POSITIONS, FIXED_QUEST_TOWNS, HOME_KNOWLEDGE_MACRO, MIN_FREE_PACK_SLOTS, QUEST_STATUS_COMPLETED, QUEST_STATUS_FAILED, QUEST_STATUS_FINISHED, QUEST_STATUS_REWARDED, QUEST_STATUS_TAKEN, QUEST_STATUS_UNTAKEN, REPORT_FAILED_REASON, REST_MACRO, SECRET_WALL_DETECT, SECRET_WALL_SEARCH, TOWN_TELEPORT_COST
+from hengbot.policy_constants import ANGBAND_EXCHANGE_PACK_RETAINED, DESTRUCTION_GATE_LABEL, MORIVANT_LIBRARY_BUILDING_TYPE, OUTPOST_TOWN_ID, STORE_RESTOCK_WAIT_TURNS, EQUIPMENT_SLOT_KEY, FIXED_QUEST_REWARD_POSITIONS, FIXED_QUEST_TOWNS, HOME_KNOWLEDGE_MACRO, MIN_FREE_PACK_SLOTS, QUEST_STATUS_COMPLETED, QUEST_STATUS_FAILED, QUEST_STATUS_FINISHED, QUEST_STATUS_REWARDED, QUEST_STATUS_TAKEN, QUEST_STATUS_UNTAKEN, REPORT_FAILED_REASON, REST_MACRO, SECRET_WALL_DETECT, SECRET_WALL_SEARCH, TOWN_TELEPORT_COST
 from hengbot.policy_identification import UNSEEN_LOOT_QUIET_TURNS
 from hengbot.policy_types import (
     DecisionCandidate, QuestTravelDeclaration, TownMapRoute, TownTeleportRoute,
@@ -6829,6 +6829,11 @@ class TownMixin:
             return self._town_entrance_step_off_key(snapshot, TOWN_END_STEP_OFF)
         if cause in self._visit_departure_recorded:
             return None
+        # The equipment exchange the Angband gate waits for, refused only by the pack's room:
+        # its pack relief, or its named stop (policy_equipment ``_angband_exchange_departure_key``).
+        exchange = self._angband_exchange_departure_key(snapshot)
+        if exchange is not None or self._town_blocked_reason == ANGBAND_EXCHANGE_PACK_RETAINED:
+            return exchange
         minimum, destination, depth = self._visit_departure_minimum(snapshot)
         settlement = (getattr(self, "_owner_retired_progress", None) or {}).get("last_settlement", {})
         closed_work = {"reason": self.last_reason, "blocked_reason": self._town_blocked_reason,
@@ -6905,6 +6910,15 @@ class TownMixin:
         relieved = overweight_departure.blocked_relief(self, snapshot)
         if relieved is not overweight_departure.UNANSWERED:
             return relieved
+        if self._town_blocked_reason == "repetition":
+            # The repetition remedy's departure (committed or not) after the visit's target
+            # changed (the staff bought on the Black Market tour after the town end): the
+            # Angband-gate exchange answers first (policy_equipment
+            # ``_angband_exchange_departure_key``); its refused worn-kit departure is no unnamed
+            # town:blocked:repetition.
+            exchange = self._angband_exchange_departure_key(snapshot)
+            if exchange is not None or self._town_blocked_reason == ANGBAND_EXCHANGE_PACK_RETAINED:
+                return exchange
         if (self._town_blocked_reason in VISIT_CLOSABLE_REASONS
                 and not self._visit_departure_committed):
             departure = self.force_visit_departure(snapshot, self._town_blocked_reason)

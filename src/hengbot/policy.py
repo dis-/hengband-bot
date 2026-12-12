@@ -3,7 +3,7 @@ from hengbot.home_full_relief import relief_of
 from hengbot import ability_sources, action_count, class_roles, home_take_admission, item_need
 from hengbot import equipment_target, food_supply, quest_entry_supply, quest_value
 from hengbot import angband_finale, haste_sustain, healing_reserve, me_deep_launcher, upkeep_substitute
-from hengbot import anti_magic_watch, casting_stat_drain, magic_absorption, melee_finale_battle, strategy_profile
+from hengbot import anti_magic_watch, casting_stat_drain, magic_absorption, melee_finale_battle, strategy_profile, surplus_artifact_sale
 from hengbot import approach_answer, fundraising_route, restock_wait, return_start
 from hengbot import me_power_success, ongoing_damage, safety_watch
 from hengbot import angband_cap, angband_hold, equipment_rules, item_identity
@@ -7837,6 +7837,12 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                 lambda: self._overweight_surplus_sale_key(snapshot), family="shop-sell")
             if surplus_key is not None:
                 return surplus_key
+        if snapshot.in_town and getattr(self, surplus_artifact_sale.STATE, None) is not None:
+            # The released artifact's sale (surplus_artifact_sale), begun by a full-Home stop.
+            sale_key = self._town_producer_entry("surplus_artifact_sale.key",
+                lambda: surplus_artifact_sale.key(self, snapshot), family="shop-sell")
+            if sale_key is not None:
+                return sale_key
         # An accepted town recall hands every surface decision to the departure
         # (ladder_objectives: town:wait-recall).  This optional relief runs before
         # that guard, so it must not walk to Home under a counting-down recall:

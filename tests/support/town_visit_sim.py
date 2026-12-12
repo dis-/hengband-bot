@@ -383,6 +383,7 @@ class TownVisit:
                 self._into_pack(raw, worn, 1, "wield-swap")
             raw["equipment"].append(dict(item, slot=slot, count=1))
             self.events.append(("wield", item["name"], slot))
+            self._reflect_worn_abilities(raw, item, worn)
             return
         if answer:
             raise UnknownKey((command + selector + answer, self.policy.last_reason))
@@ -392,6 +393,64 @@ class TownVisit:
         self._into_pack(raw, worn, 1, "takeoff")
         self.events.append(("takeoff", worn["name"], slot))
         self._verify_equip_slot(raw, slot)
+        self._reflect_worn_abilities(raw, None, worn)
+
+    # Off by default: the boards keep the recorded player's abilities.
+    reflect_worn_abilities = False
+
+    def _reflect_worn_abilities(self, raw, added, removed):
+        """With ``reflect_worn_abilities``: the player's ``equipment`` source of an object ability
+        (ability_sources ``ability_flag``) follows a wield or take-off -- set by the worn piece's
+        known flag, cleared when the removed piece's flag is on no worn piece.  DECLARED
+        CONSTRUCTED: only the known flags of the moved pieces are read."""
+        if not self.reflect_worn_abilities:
+            return
+        from hengbot.ability_sources import object_ability_flags
+
+        worn_flags = {flag for it in raw["equipment"] for flag in it.get("known_flags", ())}
+        sources = raw["player"].setdefault("ability_sources", {})
+        for ability, flag in object_ability_flags().items():
+            if added is not None and flag in added.get("known_flags", ()):
+                sources.setdefault(ability, {"equipment": False, "permanent": False,
+                                             "temporary": False})["equipment"] = True
+            elif (removed is not None and flag in removed.get("known_flags", ())
+                  and flag not in worn_flags and ability in sources):
+                sources[ability]["equipment"] = False
+        self._reflect_worn_stats(raw)
+
+    def _reflect_worn_stats(self, raw):
+        """The displayed stats and max HP follow the worn pieces' stat pvals, as the game's
+        calc_bonuses recomputes them (player-status.cpp: ``modify_stat_value`` of the natural stat
+        by the race/class/equipment adjustment; the CON HP bonus).  DECLARED CONSTRUCTED: the
+        natural stats and intrinsic adjustments are the policy's calibration of the recorded
+        character sheet, read before the policy sees the new board; a timed effect is not
+        modelled beyond ``tsuyoshi``."""
+        from hengbot.warrior_equipment_evaluator import modify_stat_value
+        from hengbot.warrior_loadout_evaluator import constitution_hp_bonus
+
+        calibration = getattr(self.policy, "_character_calibration", None)
+        if calibration is None or getattr(calibration, "schema_version", None) != 2:
+            return
+        player = raw["player"]
+        effects = set(player.get("status_bar") or ())
+        stats = player["stats"]
+        before_con = stats["con"]["use"]
+        for index, name in enumerate(("str", "int", "wis", "dex", "con", "chr")):
+            row = stats[name]
+            if row.get("drained") or row["use"] != row["top"]:
+                continue   # a drained stat's use is not its top: not modelled, left as recorded
+            pval = sum(it.get("pval", 0) for it in raw["equipment"]
+                       if index in it.get("known_flags", ()))
+            boost = 4 if "tsuyoshi" in effects and index in (0, 4) else 0
+            use = modify_stat_value(calibration.natural_stats[index],
+                                    calibration.intrinsic_adjustments[index] + pval + boost)
+            # player-status.cpp calc_bonuses: the stat index of the used value.
+            row.update(use=use, top=use,
+                       index=use - 3 if use <= 18 else 15 + (use - 18) // 10 if use <= 237 else 37)
+        level = player["level"]
+        player["max_hp"] += (constitution_hp_bonus(stats["con"]["use"], level)
+                             - constitution_hp_bonus(before_con, level))
+        player["hp"] = min(player["hp"], player["max_hp"])
 
     @staticmethod
     def _worn(raw, slot):
@@ -454,6 +513,7 @@ class TownVisit:
             self._into_pack(raw, occupant, 1, "wield-swap")
         raw["equipment"].append(dict(item, slot=slot, count=1))
         self.events.append(("wield", item["name"], slot))
+        self._reflect_worn_abilities(raw, item, occupant)
 
     def store_ops(self, raw, store, body, page_number=0):
         """The in-store commands of ``body`` (one key may hold several) from the shown page
@@ -470,9 +530,12 @@ class TownVisit:
             if rest[0] in "\x1b\r":
                 rest = rest[1:]
                 continue
-            wear = re.match(r"([wt])([a-zA-Z])", rest)
+            # A wield's prompt answer (the dual-wield question's ``y``/``n``) follows its selector
+            # inside a store as outside (``reply``'s ``([wt])([a-zA-Z])([a-zA-Z]?)``).
+            wear = re.match(r"(w)([a-zA-Z])([yn]?)|(t)([a-zA-Z])()", rest)
             if wear:
-                self.wear(raw, *wear.groups())
+                groups = wear.groups()
+                self.wear(raw, *(groups[:3] if groups[0] else groups[3:]))
                 rest = rest[wear.end():]
                 continue
             match = re.match(r"([dps])([a-zA-Z0-9])(?:(\d+)\r)?(\r?y?)", rest)
@@ -658,12 +721,20 @@ class TownVisit:
             following["turn"] = raw["turn"] + 10 * turns
             self.events.append(("rest", turns))
             return following
-        read = re.match(r"r([a-z])", key)
+        read = re.match(r"r([a-z])([a-z]?)", key)
         if read:
             scroll = next(it for it in following["inventory"] if it["slot"] == read.group(1))
             self._take_out(following, scroll, 1)
             if _kind(scroll) == WORD_OF_RECALL:
-                following["player"]["recalling"] = True
+                # A read while the recall is active cancels it (recall_activate, spell-kind/
+                # spells-world.cpp: 「張りつめた大気が流れ去った...」); else the dungeon menu's
+                # letter (choose_dungeon: the entered dungeons in order) is the recall's.
+                following["player"]["recalling"] = not raw["player"]["recalling"]
+                progress = following.get("progress") or {}
+                entered = progress.get("entered_dungeon_ids") or []
+                choice = ord(read.group(2)) - ord("a") if read.group(2) else -1
+                if following["player"]["recalling"] and 0 <= choice < len(entered):
+                    progress["recall_dungeon_id"] = entered[choice]
             self.events.append(("read", scroll["name"]))
             return following
         destroy = re.fullmatch(r"0(\d+)k([a-zA-Z])", key)

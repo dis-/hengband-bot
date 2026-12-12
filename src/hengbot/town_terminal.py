@@ -12,6 +12,8 @@ and the ladder that ranks them -- is ``town_hold``.
 
 from __future__ import annotations
 
+import json
+
 from hengbot.home_full_relief import relief_of
 from dataclasses import dataclass, replace
 from typing import Any, Callable, NamedTuple
@@ -30,6 +32,7 @@ from hengbot.policy_constants import (
     QUEST_STATUS_REWARDED,
     QUEST_STATUS_TAKEN,
     QUEST_STATUS_UNTAKEN,
+    SUPPLY_LOAD_RETAINED,
     TOWN_TELEPORT_COST,
     TOWN_TRAVEL_STALL_LIMIT,
 )
@@ -2565,9 +2568,13 @@ def verdict_town_end(material: TownEndMaterial) -> TownEnd:
     return TownEnd("waive", unmet)
 
 
-def town_end_stop_reason(material: TownEndMaterial, end: TownEnd) -> str:
-    """The named stop's blocked reason: the first condition the stop names."""
+def town_end_stop_reason(material: TownEndMaterial, end: TownEnd, *,
+                         load_retained: bool = False) -> str:
+    """The named stop's blocked reason: the first condition the stop names, prefixed
+    ``SUPPLY_LOAD_RETAINED`` when the load refused the wanted purchases (``supply_load_retained``)."""
     first = end.conditions[0]
+    if load_retained:
+        return f"{SUPPLY_LOAD_RETAINED}:{first}"
     if first in material.survival_unmet:
         return f"survival:{first}"
     return f"unmet:{first}"
@@ -2934,7 +2941,71 @@ def town_end_key(policy: Any, board: Any) -> str:
     landing = admitted_landing_key(policy, board, material, end)
     if landing is not None:
         return landing
+    load_retained = (end.kind not in FORCED_KINDS
+                     and supply_load_retained(policy, board, end) is not None)
+    if load_retained:
+        # The free-strategy slots sell a carried artifact no depth band selects (coordinator
+        # 2026-12-12, surplus_artifact_sale) before the load's stop.
+        from hengbot import surplus_artifact_sale
+        sale = surplus_artifact_sale.relief_key(policy, board, "supply-load")
+        if sale is not None:
+            return sale
     policy._town_blocked_reason = (
-        town_end_stop_reason(material, end) if end.kind not in FORCED_KINDS
+        town_end_stop_reason(material, end, load_retained=load_retained)
+        if end.kind not in FORCED_KINDS
         else "departure-unsatisfiable")
     return policy._town_blocked_key(board)
+
+
+def supply_load_retained(policy, board, end) -> dict | None:
+    """The record of a stop whose wanted purchases the load refuses, else None.
+
+    For each supplier page of this visit the composer's wanted ware (``_next_purchase_unreserved``)
+    that the one outside answer (``_shelf_row_composable``) refuses while one unit fails the weight
+    (town_pack_budget ``weight_departs``) or the pack's slots: the stop names the load
+    (``SUPPLY_LOAD_RETAINED``) and records the refusals, the weight, whether the relief can shed
+    anything and every carried stack with its fate, for the owner.
+
+    n1-a life-546 2026-12-12 02:40:31 (bot-14cc5760f, tests/test_n1a_546_food_slots_1212_recorded.py):
+    258.2 lb of a 185.0 lb limit (the forced step's top 258.9 lb), seven kept artifacts (105.5 lb)
+    the full Home could not take and nothing sheddable; Rations (1.0 lb) and Teleport scrolls
+    (0.5 lb) join carried stacks (no slot) and were on the shelves, but the weight refused them;
+    0.2 lb Biscuits fitted and were bought instead, and the stop read town:blocked:survival:food_ready."""
+    from hengbot import item_fate, town_pack_budget
+    if board.store is not None or not board.in_town:
+        return None
+    refused = []
+    for store_type, page in sorted(policy._visit_supplier_pages(board).items()):
+        ware = policy._next_purchase_unreserved(replace(board, store=page))
+        if ware is None or policy._shelf_row_composable(board, ware):
+            continue
+        weight_departs = town_pack_budget.weight_departs(policy, board, ware, 1)
+        slots = town_pack_budget.incoming_slots(board, ware, 1)
+        if weight_departs and permits(board, slots):
+            continue
+        refused.append({"store": store_type, "name": ware.name, "shelf": ware.count,
+                        "unit_weight": ware.weight, "weight_departs": weight_departs,
+                        "slots": slots})
+    if not refused:
+        return None
+    raw = policy._inventory_weight_limit(board)
+    weight = policy._inventory_weight(board)
+    record = {
+        "conditions": list(end.conditions),
+        "refused": refused,
+        "weight": weight, "limit": raw,
+        "step_top": None if raw is None else overweight_departure.waiver_weight(raw, weight),
+        "sheddable": bool(overweight_departure.sheddable(policy, board)),
+        "home_full": bool(policy._equipment_home_full(board)),
+        "pack": len(board.inventory),
+        "free": town_pack_budget.free_slots(board),
+        "retained": [
+            {"slot": item.slot, "name": item.name, "count": item.count,
+             "weight": item.weight * item.count,
+             "fate": item_fate.fate(policy, board, item, item_fate.PACK),
+             "artifact": bool(item.is_artifact)}
+            for item in board.inventory],
+    }
+    policy._shop_selector_diagnostics["supply_load_retained"] = record
+    print("<supply-load-retained> " + json.dumps(record, ensure_ascii=False), flush=True)
+    return record

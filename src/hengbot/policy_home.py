@@ -503,6 +503,23 @@ class HomeMixin:
         fact = self._home_capacity_fact()
         return bool(fact and fact[0] >= fact[1])
 
+    def _equipment_home_full(self, snapshot: Snapshot) -> bool:
+        """The equipment plans' full Home: a page or this visit's capacity fact
+        (``_home_is_full``), else the visit's current census (home_cap ``stock_count``).
+
+        The capacity fact is cleared at each new town visit (policy_observation), so a Home
+        known at 240 of 240 read as having room until its page was opened.  n1-a life-546
+        2026-12-11 17:21 (the staff-acquire checkpoint): the visit's first equipment plan put
+        eight carried pieces into that Home, the first deposit was refused, and the visit's
+        failed-deposit record then discarded the band-91 target (the テレパシーのアミュレット)
+        planned after the staff purchase.  Only the equipment plans read the census: the town's
+        other readers keep the page answer (the 12-11 pack-full food visit buys its rations on
+        it)."""
+        if self._home_is_full(snapshot):
+            return True
+        return bool(self._home_knowledge_current
+                    and len(self._home_knowledge_items) >= home_cap.HOME_CAPACITY)
+
     def _home_capacity_fact(self) -> tuple[int, int] | None:
         """The last Home page's (stock, capacity) of this town visit, in whichever town.
 
@@ -6296,10 +6313,18 @@ class HomeMixin:
             return None
         operations = []
         pending_by_signature = {}
+        stacks = home_cap.stock_count(self, snapshot)
+        full = stacks is not None and stacks >= home_cap.HOME_CAPACITY
         for item, deposit_count in sorted(
             self._home_deposit_batch(snapshot, first),
             key=lambda entry: entry[0].slot, reverse=True,
         ):
+            # A full Home takes only a deposit joining one of its stacks (home_cap
+            # ``deposit_needs_entry``): n1-a life-546 2026-12-11, past the weight limit no longer,
+            # the open 240-of-240 page composed eight carried pieces and the refused seven left the
+            # deposit pending (town:blocked:survival:home_atomic_withdraw_clear).
+            if full and home_cap.deposit_needs_entry(self, snapshot, item, deposit_count):
+                continue
             operation = self._home_deposit_key(
                 snapshot, item, forced_count=deposit_count)
             if operation in (None, LEAVE_STORE_KEY):

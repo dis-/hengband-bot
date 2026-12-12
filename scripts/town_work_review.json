@@ -28980,5 +28980,190 @@
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
+  },
+  "policy_equipment.py:EquipmentMixin._angband_exchange_departure_key": {
+    "classification": "adapter",
+    "rows": [
+      "home-deposit",
+      "sale",
+      "stat-recovery",
+      "store-approach",
+      "store-exit",
+      "plan-routing"
+    ],
+    "context": "The departure's answer while the visit's target waits on pack room for the exchange the Angband gate refused (n1-a life-546 2026-12-11, policy_town force_visit_departure / _town_blocked_key).",
+    "evidence": "Delegates to the inventory pass (town_pack_headroom.key) while it can release a carried stack, else to _town_blocked_key with the named reason angband-exchange-pack-retained; no command of its own and no independent completion credit.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "Existing Home inventory, sale, consumption and route effect observers.",
+    "delegation": "Selected child owns admission and observed effects; no independent success."
+  },
+  "policy_equipment.py:EquipmentMixin._held_visit_target_redecides": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: whether a named event of the held visit target (equipment_target.redecide_events) arrived since it was decided; read by _unstarted_session_yields and _pack_space_closure_redecided (n1-a life-546 2026-12-11); sends nothing.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "policy_equipment.py:EquipmentMixin._unstarted_session_yields": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: an unstarted equipment session yields to a redecided visit target (_held_visit_target_redecides); reached since 2026-12-11 through the Angband exchange's departure answer; sends nothing.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "policy_equipment.py:EquipmentMixin._operational_equipment_catalog": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the equipment catalogue the visit's search reads; reached since 2026-12-11 through the Angband exchange's departure answer (_prepare_equipment_optimization); sends nothing.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "equipment_target.py:visit_target": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the visit's held loadout target; reached since 2026-12-11 through the Angband exchange's departure answer; sends nothing.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "destruction_means.py:reliable_skill": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the device skill that makes a staff reliable (device_skill); reached since 2026-12-11 through the Angband exchange's departure answer (the equipment search's skill input); sends nothing.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "device_skill.py:StaffGate._int_adjustment": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the staff gate's intelligence adjustment; reached since 2026-12-11 through the Angband exchange's departure answer; sends nothing.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "device_skill.py:StaffGate.skill": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the staff gate's device skill; reached since 2026-12-11 through the Angband exchange's departure answer; sends nothing.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "device_skill.py:item_mastery": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: a piece's device mastery; reached since 2026-12-11 through the Angband exchange's departure answer; sends nothing.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "device_skill.py:reliable_staff_skill": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the skill a reliable staff use needs; reached since 2026-12-11 through the Angband exchange's departure answer; sends nothing.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "equipment_transaction_planner.py:_full_home_deposits": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Read by plan_equipment_transactions for a full Home's plan.",
+    "evidence": "Pure plan filter: keeps a deposit only into a Home entry an earlier withdrawal of the entry's last piece opened (n1-a life-546 2026-12-11); no command or independent credit.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "sellable_artifacts.py:listed": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Read by item_fate.fate, the retention and the sale admissions in town.",
+    "evidence": "Data predicate: an owner-named artifact, or the ware surplus_artifact_sale.released releases this visit; no command or independent credit.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "surplus_artifact_sale.py:released": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Free-strategy slots' full-Home surplus artifact sale (coordinator 2026-12-12); town only.",
+    "evidence": "Data predicate: the item is the ware this visit's release names; no command or independent credit.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "surplus_artifact_sale.py:_pending": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Free-strategy slots' full-Home surplus artifact sale (coordinator 2026-12-12); town only.",
+    "evidence": "Data selector: the carried released ware; no command or independent credit.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "surplus_artifact_sale.py:key": {
+    "classification": "adapter",
+    "rows": [
+      "sale",
+      "sale-address",
+      "store-approach"
+    ],
+    "context": "Free-strategy slots' full-Home surplus artifact sale (coordinator 2026-12-12); town only.",
+    "evidence": "Continue the released ware's sale through town_pack_headroom._relief_route (its existing walk and in-store sale entries); no independent completion credit.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "Existing sale and route effect observers.",
+    "delegation": "Selected child owns admission and observed effects; no independent success."
+  },
+  "surplus_artifact_sale.py:relief_key": {
+    "classification": "adapter",
+    "rows": [
+      "sale",
+      "sale-address",
+      "store-approach"
+    ],
+    "context": "Free-strategy slots' full-Home surplus artifact sale (coordinator 2026-12-12); town only.",
+    "evidence": "Release the lowest-valued surplus ware at a named stop and delegate its sale to key / town_pack_headroom._relief_route; no independent completion credit.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "Existing sale and route effect observers.",
+    "delegation": "Selected child owns admission and observed effects; no independent success."
   }
 }

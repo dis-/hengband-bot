@@ -2193,6 +2193,13 @@ REGISTRY = (
       destruction=True),
     S("_summoner_wait", "summoner_wait", FLOOR,
       "summoner_wait: summoner wait (no comment at its definition)"),
+    # surplus_artifact_sale
+    S("_surplus_artifact_release", "surplus_artifact_sale", VISIT,
+      "(town visit epoch, item signature, cause) of the carried artifact the free-strategy slots' "
+      "full-Home sale released this visit (coordinator 2026-12-12)"),
+    S("_surplus_artifact_releases", "surplus_artifact_sale", VISIT,
+      "(town visit epoch, [record, ...]) of this visit's surplus artifact releases: the cause, the "
+      "ware, its value and the pack and load it was released at"),
     # survival_preemption
     S("_decision_survival_preempted", "survival_preemption", DECISION,
       "survival_preemption: decision survival preempted (no comment at its definition)"),
@@ -2557,6 +2564,13 @@ _ONCE = "the record's own once-per-process mark: a new process reads its record 
 _CACHE = "the record's own write cache: a new process writes its first record"
 
 RESTART = {
+    # surplus_artifact_sale (coordinator 2026-12-12): a new process has no release; the next
+    # named stop of the visit releases the lowest-valued ware again (the same ware, or one sold).
+    "_surplus_artifact_release": Restart(MAY_BE_LOST, "surplus_artifact_sale",
+                                         "lost: the visit's next stop releases the ware again"),
+    "_surplus_artifact_releases": Restart(MAY_BE_LOST, "surplus_artifact_sale",
+                                          "lost: the records are also printed and in the decision's "
+                                          "telemetry"),
     # bm_tour ``observe``: a new process's first town board opens this return's record (n1-a
     # life-546 2026-12-10 21:52, the deploy's restart in town left that visit without a tour).
     "_bm_tour": Restart(REBUILT, "bm_tour", "a new process's first town board opens the record"),
