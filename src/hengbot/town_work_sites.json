@@ -2543,6 +2543,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "deep_teleport.py:_offset_from_here": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "deep_teleport.py:_recall_key": {
     "classification": "producer",
     "rows": [
@@ -2614,6 +2621,13 @@
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
   "deep_teleport.py:no_means.compute": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "deep_teleport.py:offset_fire_p95.compute": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"

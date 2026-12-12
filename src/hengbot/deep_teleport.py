@@ -60,7 +60,10 @@ acts as it does without a teleport (the heal, the Speed dose, the fight, the cho
 decision record carries ``{"branch": "deep-teleport:no-means-fight"}`` (``report``).  Until
 2026-11-15 the teleport was read there as the last means; no other answer is given in its
 place.  A read that still reaches ``substitute`` there (none is known) is refused with a search
-turn under ``HOLD_REASON``.
+turn under ``HOLD_REASON``.  But when the sum with the casters whose balls and breaths reach a
+grid beside the player from where they stand (``offset_fire_p95``, the damage estimate's own
+reading, owner 2026-11-15 Q5) reaches the HP there, the teleport is offered and allowed
+(``lethal_without_means``, 2026-12-12, n1-c life-236).
 
 The movement teleports (``movement_refused``): the stuck and livelock escapes, the
 *Destruction* circle's leave and the veto enclosure's leave read a teleport with no monster
@@ -244,6 +247,68 @@ def in_fire_p95(policy, snapshot, hostiles) -> list:
             if line_of_fire.danger(policy, snapshot, monster)]
 
 
+def _offset_from_here(policy, snapshot, monster) -> bool:
+    """An awake caster without a line to the player's grid whose balls and breaths reach the
+    player from where it stands: the game aims them at a grid beside the player that is
+    projectable from the monster (mspell-lite.cpp:208-230 decide_lite_projection,
+    adjacent_grid_check; check_thrown_mspell, mspell-attack.cpp:211-262, keeps the balls and
+    breaths), and the damage estimate counts that cast (policy ``_offset_spell_reach`` with no
+    move first).  A cast after the monster's own walk (``moves`` above 0) is not counted."""
+    if monster.asleep or monster.max_ranged_damage <= 0:
+        return False
+    reach = policy._offset_spell_reach(snapshot, monster)
+    return reach is not None and reach[0] == 0
+
+
+def offset_fire_p95(policy, snapshot) -> int:
+    """``fire_p95`` with the casters ``_offset_from_here`` counted too: the line of fire read
+    as the damage estimate reads it (owner 2026-11-15 maintainability review Q5 「被害の見積りと
+    同じにする」).  Asked only where ``fire_p95`` leaves no means (``lethal_without_means``)."""
+    from hengbot import threat_tiers  # noqa: F401 -- import cycle
+
+    from hengbot.threat_projection import _with_adjusted_speed, unseen_correction
+
+    def compute():
+        hostiles = [_with_adjusted_speed(monster)
+                    for monster in threat_tiers.engagement(policy, snapshot)]
+        if not hostiles:
+            return 0
+        rows = policy.threat_prediction(snapshot, hostiles, 1).get("monsters", ())
+        in_fire = sum(row.get("operational_contribution", 0)
+                      for monster, row in zip(hostiles, rows)
+                      if line_of_fire.danger(policy, snapshot, monster)
+                      or _offset_from_here(policy, snapshot, monster))
+        return in_fire + unseen_correction(policy, snapshot, hostiles)
+    return decision_memo(policy, "deep_teleport.offset_fire_p95", snapshot, None, compute)
+
+
+def _destruction_answers(policy, snapshot) -> bool:
+    """A concerned monster *Destruction* is used on now or walked toward: the answer off the
+    即死 board (``no_means``, ``lethal_without_means``)."""
+    from hengbot import destruction_use
+
+    targets = concerned(policy, snapshot)
+    return bool(targets) and (destruction_use.usable(policy, snapshot, leaving=targets)
+                              or _walk_available(policy, snapshot, targets))
+
+
+def lethal_without_means(policy, snapshot) -> bool:
+    """Off ``fire_p95``'s 即死 board with no Recall to read and nothing *Destruction* answers
+    (``no_means``), the sum with the casters that reach a grid beside the player from where
+    they stand (``offset_fire_p95``) reaches the HP: the self-teleport is offered there.
+
+    The owner's 2026-11-14 order stands wherever *Destruction* or Recall answers (the board is
+    not the 即死 board of the monsters with a line to the player's grid); without either the
+    ladder waited in place under the breath the damage estimate counts.  n1-c life-236 (鉄獄
+    64F, 2026-12-12 10:09, HP 555/556, Recall counting down): 『八岐大蛇』 at 16 in the dark, no
+    line to the player's corridor cell but one to a grid beside it, out of the sure radius 13
+    with no known way toward it; the tiers' 即死 held (next action's p95 1294), ``fire_p95``
+    read 0, 'emergency:wait', and its fire and disenchantment breaths took 1044."""
+    if _recall_available(policy, snapshot) or _destruction_answers(policy, snapshot):
+        return False
+    return lethal(offset_fire_p95(policy, snapshot), snapshot.player.hp)
+
+
 def allows(policy, snapshot) -> bool:
     """The self-teleport may be read or cast on this board.  While Recall counts down the owner's
     2026-11-15 rule (recall_wait_teleport) holds too, at every depth.  A worn NO_AC piece with a
@@ -258,7 +323,8 @@ def allows(policy, snapshot) -> bool:
         return False
     if not applies(policy, snapshot):
         return True
-    return instant_death_in_fire(policy, snapshot) and not landed_threats(policy, snapshot)
+    return ((instant_death_in_fire(policy, snapshot) or lethal_without_means(policy, snapshot))
+            and not landed_threats(policy, snapshot))
 
 
 def _monsters(snapshot) -> list:
@@ -433,8 +499,6 @@ def no_means(policy, snapshot) -> bool:
         return False
 
     def compute():
-        from hengbot import destruction_use
-
         capture = policy.__dict__.pop("_claim_target_capture", None)
         setattr(policy, _NO_MEANS_BUSY, True)
         try:
@@ -442,9 +506,9 @@ def no_means(policy, snapshot) -> bool:
                 return False
             if _recall_available(policy, snapshot):
                 return False
-            targets = concerned(policy, snapshot)
-            return not targets or (not destruction_use.usable(policy, snapshot, leaving=targets)
-                                   and not _walk_available(policy, snapshot, targets))
+            # The breath at a grid beside the player (``lethal_without_means``, 2026-12-12).
+            return (not _destruction_answers(policy, snapshot)
+                    and not lethal(offset_fire_p95(policy, snapshot), snapshot.player.hp))
         finally:
             setattr(policy, _NO_MEANS_BUSY, False)
             if capture is not None:
