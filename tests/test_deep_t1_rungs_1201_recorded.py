@@ -26,7 +26,13 @@ DECLARED CONSTRUCTED:
   state), each decision completed with the live key: the boards after a replayed use are the live
   ones (live fetched instead), so the window shows the answer on each board, not the walk it
   would have made;
-* the revert check puts back the verdict-only ``loot_first`` of 6c5d47fac5.
+* the revert check puts back the verdict-only ``loot_first`` of 6c5d47fac5;
+* the powered *Destruction* (destruction_use ``_powered_ready``, owner 2026-12-12) is unready on
+  every board but the one a test names (``ready_at``): the replay posts the live keys, so a
+  replayed cast never flashes and the board after it is the asking rung's own fallback; with it
+  ready on every board the window alternates cast / approach.  The answers above are those of the
+  powered cast unready; on 6800780 (the approach's '2' toward the use cell, the sleeping T1s
+  『リー・ナス』 at 15 and 銀ライネル at 14, nothing spared within 22) it is cast instead.
 """
 import tests  # noqa: F401 -- isolate live runtime files
 
@@ -40,7 +46,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest import mock
 
-from hengbot import deep_t1_verdict, deep_teleport, destruction_loot, threat_tiers
+from hengbot import deep_t1_verdict, deep_teleport, destruction_loot, destruction_use, threat_tiers
 from hengbot.model import Position, parse_snapshot
 from hengbot.monrace_knowledge import load_monrace_knowledge
 from tests.support.recorded import EDIT, _policy
@@ -50,6 +56,10 @@ FIRST_USE_CELL, LOOP_START, STOP = 6800501, 6800784, 6800947
 USE_CELL = Position(41, 21)
 APPROACH = threat_tiers.APPROACH_REASON
 FETCHES = (destruction_loot.FETCH_REASON, destruction_loot.FRONTIER_REASON)
+# The approach's step toward the use cell with the sleeping T1s at 14 and 15 (owner 2026-12-12).
+POWERED_BOARD = 6800780
+UNREADY = -1  # no board: the powered *Destruction* unready on the whole replay
+READY = destruction_use._powered_ready
 
 
 def _xz(name):
@@ -75,8 +85,13 @@ class DeepT1Rungs1201RecordedTest(unittest.TestCase):
         cls.live = {turn: (reason, key) for turn, reason, key in json.loads(_xz("live-decisions.json.xz"))}
         cls.lists = json.loads(_xz("me-device-lists.json.xz"))
 
-    def replay(self):
-        """{turn: (cell, reason, key, verdict kind)} of every board of the floor."""
+    def replay(self, ready_at=UNREADY):
+        """{turn: (cell, reason, key, verdict kind)} of every board of the floor; the powered
+        *Destruction* ready on board ``ready_at`` only (DECLARED CONSTRUCTED, above)."""
+        patcher = mock.patch.object(destruction_use, "_powered_ready",
+                                    lambda policy, snapshot: snapshot.turn == ready_at and READY(policy, snapshot))
+        patcher.start()
+        self.addCleanup(patcher.stop)
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         policy = _policy(Path(directory.name), self.monrace)
@@ -136,6 +151,17 @@ class DeepT1Rungs1201RecordedTest(unittest.TestCase):
         # 2026-12-01 (destruction_loot ``_hunt_key`` asks ``DECISIONS_MAX``, n1-b life-424 81F).
         for turn in (FIRST_USE_CELL, 6800584):
             self.assertIn(decided[turn][1], FETCHES, turn)
+
+    def test_the_powered_cast_in_place_of_the_approach(self):
+        """Owner 2026-12-12 (「破壊に巻き込んではいけない敵がいないときは強力発動で少し遠くにいる危険な
+        モンスターを消す」): the sleeping T1s the approach walks toward are within the powered radius
+        18 and nothing spared is within 22: the powered *Destruction* is cast there."""
+        unready = self.replay()
+        self.assertEqual(unready[POWERED_BOARD][1:3], (APPROACH, "2"))
+        ready = self.replay(ready_at=POWERED_BOARD)
+        self.assertEqual(ready[POWERED_BOARD][1:3], ("emergency:destruction:powered", "UA3"))
+        self.assertEqual(ready[POWERED_BOARD][3], deep_t1_verdict.CARRY_ON)
+
 
 if __name__ == "__main__":
     unittest.main()

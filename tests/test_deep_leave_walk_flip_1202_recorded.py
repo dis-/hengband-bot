@@ -26,7 +26,12 @@ DECLARED CONSTRUCTED:
 * the walk on the stop's board (``walk``) moves the player by the replay's own keys on that one
   board (the monsters do not move, the turn goes up by one a step);
 * the reverts: the tour picking afresh on each board (``_tour_step`` given no kept frontier),
-  and the backstop's rule before this change (two reasons in the cycle).
+  and the backstop's rule before this change (two reasons in the cycle);
+* the powered *Destruction* (destruction_use ``_powered_ready``, owner 2026-12-12) is unready on
+  every board but the one a test names (``ready_at``).  On the first board (31655988) the awake
+  勇者『イケタ』 is 18 off with nothing spared within 22: ready, it is cast there in place of the
+  approach, and the replay (live keys, no flash) never meets the LEAVE stretch again.  The answers
+  above are those of the powered cast unready.
 """
 import tests  # noqa: F401 -- isolate live runtime files
 
@@ -40,7 +45,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest import mock
 
-from hengbot import deep_t1_verdict, deep_teleport, deep_turnback
+from hengbot import deep_t1_verdict, deep_teleport, deep_turnback, destruction_use
 from hengbot.model import Position, parse_snapshot
 from hengbot.monrace_knowledge import load_monrace_knowledge
 from hengbot.policy_constants import DIRECTION_KEYS
@@ -50,6 +55,9 @@ DIRECTORY = Path(__file__).with_name("fixtures") / "n1c-228-leave-walk-flip-1202
 A, B = Position(15, 96), Position(14, 97)
 FLIP = 31656251  # the first board of the back-and-forth (live '1' from B)
 STOP = 31656360
+FIRST = 31655988  # the first board: the awake 勇者『イケタ』 18 off (owner 2026-12-12)
+UNREADY = -1  # no board: the powered *Destruction* unready on the whole replay
+READY = destruction_use._powered_ready
 OFFSETS = {key: offset for offset, key in DIRECTION_KEYS.items()}
 
 
@@ -94,6 +102,14 @@ class N1c228LeaveWalkFlip1202RecordedTest(unittest.TestCase):
         by_turn = {turn: (reason, key) for turn, reason, key in json.loads(_xz("live-decisions.json.xz"))}
         cls.live = [by_turn[board["turn"]] for board in cls.boards]
         cls.lists = json.loads(_xz("me-device-lists.json.xz"))
+
+    def setUp(self):
+        self.ready_at = UNREADY
+        patcher = mock.patch.object(destruction_use, "_powered_ready",
+                                    lambda policy, snapshot: snapshot.turn == self.ready_at
+                                    and READY(policy, snapshot))
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def _fresh(self):
         directory = TemporaryDirectory()
@@ -203,6 +219,14 @@ class N1c228LeaveWalkFlip1202RecordedTest(unittest.TestCase):
         cells, reasons = self.walk(revert=(fresh_tour(), two_reason_guard()))
         self.assertEqual(cells, [B, A, B])
         self.assertEqual(reasons[-1], "livelock:recall-escape")
+
+    def test_the_powered_cast_on_the_first_board(self):
+        """Owner 2026-12-12 (「破壊に巻き込んではいけない敵がいないときは強力発動で少し遠くにいる危険な
+        モンスターを消す」): the awake T1 18 off is within the powered radius and nothing spared is
+        within 22: the powered *Destruction* in place of the approach's step."""
+        self.assertEqual(self.replay(until=FIRST)[0][2:4], ("sensed-t1:approach-destruction", "6"))
+        self.ready_at = FIRST
+        self.assertEqual(self.replay(until=FIRST)[0][2:4], ("emergency:destruction:powered", "UA3"))
 
     def test_the_guard_refuses_one_mover_going_round(self):
         # The tour reverted: the backstop alone ends the back-and-forth with Recall on its second

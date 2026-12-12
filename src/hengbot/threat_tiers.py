@@ -1033,8 +1033,10 @@ def approach_key(policy, snapshot, strong) -> str | None:
     in the circle but a QUESTOR (healed and teleported away), uniques too, and does nothing
     on a fixed quest floor or the surface; the radius is 13 + randint0(5) (staff,
     cmd-usestaff.cpp:282; scroll, scroll-read-executor.cpp:342), 18 + randint0(5) for the
-    Powerful Activation, never cast here.  The walk aims at the sure radius
-    (destruction_use.GUARANTEED_RADIUS, 13).
+    Powerful Activation (the absorbed power only).  The walk aims at the sure radius
+    (destruction_use.GUARANTEED_RADIUS, 13); before any step the use itself is asked, and with a
+    target beyond 13 but within 18 and nothing spared within 22 it is the powered one
+    (destruction_use ``_powered_scene``, owner 2026-12-12), so no step is taken toward it.
 
     The means are destruction_use's (owner 2026-11-04 「杖と取り込んだ力だけ」, at 80%+ with a
     charge, ``holds_means``); the use is destruction_use's ``key`` with the T1s as the

@@ -21,7 +21,12 @@ the recorded tests' own replays (their fixtures and declared constructions):
 
 DECLARED CONSTRUCTED: the 224 board lets the 2026-11-28 awake-target refusal through (below); the
 revert checks patch ``deep_t1_verdict.key`` to None or
-``deep_t1_verdict.loot_first`` to True on the asked board only.
+``deep_t1_verdict.loot_first`` to True on the asked board only.  The powered *Destruction*
+(destruction_use ``_powered_ready``, owner 2026-12-12) is held unready where the answers above
+are those before it (``powered``): on 8970685 the awake 『コンバット越前』 at 18 is within its radius
+18 with nothing spared within 22, so with it ready the verdict there is ``DESTROY``, answered by
+the powered cast; on 224's alternation boards the T1s within 14-18 keep the verdict ``DESTROY``
+without the commitment, so the revert's alternation is the one of the powered cast unready.
 """
 import tests  # noqa: F401 -- isolate live runtime files
 
@@ -30,7 +35,8 @@ import io
 import unittest
 from unittest import mock
 
-from hengbot import deep_t1_verdict, deep_teleport, destruction_loot, threat_tiers
+from hengbot import deep_t1_verdict, deep_teleport, destruction_loot, destruction_use, threat_tiers
+from hengbot.model import game_distance
 from tests import test_n1b_423_echizen_death_1129_recorded as death_423
 from tests import test_n1c_224_loot_danger_1128_recorded as death_224
 from tests import test_n1c_226_death_1130_recorded as death_226
@@ -41,6 +47,8 @@ LEAVE_BOARD_423 = 8970685
 ALTERNATION_START, ALTERNATION_END = 9050725, 9050878
 REPLAY_TO = 9050886  # the first board decided after the range
 LOOT_PREFIX = destruction_loot.FETCH_REASON.split(":")[0] + ":"
+UNREADY = -1  # no board: the powered *Destruction* unready on the whole replay
+READY = destruction_use._powered_ready
 
 
 def _quiet(call):
@@ -54,6 +62,14 @@ class DeepT1VerdictRecordedTest(unittest.TestCase):
         death_226.N1c226Death1130RecordedTest.setUpClass()
         death_224.N1c224LootDanger1128RecordedTest.setUpClass()
         death_423.N1b423EchizenDeath1129RecordedTest.setUpClass()
+
+    def powered(self, ready_at=UNREADY):
+        """DECLARED CONSTRUCTED: the powered *Destruction* ready on board ``ready_at`` only."""
+        patcher = mock.patch.object(destruction_use, "_powered_ready",
+                                    lambda policy, snapshot: snapshot.turn == ready_at and READY(policy, snapshot))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return patcher
 
     def helper(self, cls, name):
         helper = cls(name)
@@ -147,13 +163,22 @@ class DeepT1VerdictRecordedTest(unittest.TestCase):
         self.assertLessEqual(switches, 1)
 
     def test_224_revert_alternates(self):
+        self.powered()
         switches, _kinds = self.alternation_224(committed=False)
         self.assertGreaterEqual(switches, 4)
+
+    def test_224_the_powered_reach_holds_the_destroy(self):
+        # Owner 2026-12-12: with the powered *Destruction* ready the T1s within 14-18 are reached,
+        # so even without the commitment the verdict stays DESTROY past the first boards.
+        switches, kinds = self.alternation_224(committed=False)
+        self.assertLessEqual(switches, 2)
+        self.assertGreaterEqual(kinds.count(deep_t1_verdict.DESTROY), 40)
 
     # ------------------------------------------------------------ 423
 
     def test_423_leaves_the_rocketeer_and_its_death_board_is_instant_death(self):
         helper = self.helper(death_423.N1b423EchizenDeath1129RecordedTest, "test_the_sensed_rocketeer_is_a_t1")
+        patcher = self.powered()
         policy, board, _decided = helper.replay(LEAVE_BOARD_423)
         reason, _key = helper.decide(policy, board)
         self.assertEqual(deep_t1_verdict.report(policy, board)["kind"], deep_t1_verdict.LEAVE)
@@ -162,6 +187,25 @@ class DeepT1VerdictRecordedTest(unittest.TestCase):
         reason, _key = helper.decide(policy, board)
         self.assertEqual(deep_t1_verdict.verdict(policy, board).kind, deep_t1_verdict.INSTANT_DEATH)
         self.assertEqual(reason, "emergency:teleport")
+        # The powered *Destruction* ready on every board: the 即死 board is still the teleport's.
+        patcher.stop()
+        policy, board, _decided = helper.replay(death_423.DEATH_BOARD)
+        reason, _key = helper.decide(policy, board)
+        self.assertEqual(deep_t1_verdict.verdict(policy, board).kind, deep_t1_verdict.INSTANT_DEATH)
+        self.assertEqual(reason, "emergency:teleport")
+
+    def test_423_the_powered_cast_removes_the_rocketeer(self):
+        # Owner 2026-12-12: the awake rocketeer at 18 is within the powered radius and nothing
+        # spared is within 22; with the cast ready on that board it is cast in place of the walk.
+        self.powered(LEAVE_BOARD_423)
+        helper = self.helper(death_423.N1b423EchizenDeath1129RecordedTest, "test_the_sensed_rocketeer_is_a_t1")
+        policy, board, _decided = helper.replay(LEAVE_BOARD_423)
+        echizen = [monster for monster in board.detected_monsters if monster.race_id == death_423.ECHIZEN]
+        self.assertEqual([game_distance(board.player.position, monster.position) for monster in echizen], [18])
+        self.assertFalse(echizen[0].asleep)
+        reason, key = helper.decide(policy, board)
+        self.assertEqual(deep_t1_verdict.report(policy, board)["kind"], deep_t1_verdict.DESTROY)
+        self.assertEqual((reason, key), ("emergency:destruction:powered", "UA3"))
 
 
 if __name__ == "__main__":

@@ -16,7 +16,9 @@ DECLARED RECONSTRUCTED: the absorbed *Destruction* list row (22 charges at 95%; 
 ``mA3`` at 04:18:44).  DECLARED CONSTRUCTED: one recorded sleeper's race made a パワー・ワイアーム
 (race 847, which the tiers read T1 on these boards), asleep where the board shows it: on the landing
 board (3,29) the visible スリング・ハーフリング (index 101) at (12,28), 9 cells off; or the detected-only
-monster (race 1398) at (3,46), 17 cells off.
+monster (race 1398) at (3,46), 17 cells off.  DECLARED CONSTRUCTED: the powered *Destruction*
+(destruction_use ``_powered_ready``, owner 2026-12-12) unready but where a test makes it ready: the
+far sleeper at 17 is within its radius 18 with nothing spared within 22, so ready it is cast there.
 """
 import tests  # noqa: F401 -- isolate live runtime files
 
@@ -26,6 +28,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest import mock
 
 from hengbot import destruction_use, me_capability, threat_tiers
 from hengbot.model import SV_STAFF_DESTRUCTION, game_distance, parse_snapshot
@@ -46,6 +49,14 @@ class SleepingT1DestructionTest(unittest.TestCase):
             cls.landing = next(raw for raw in json.load(stream)["boards"]
                                if raw["turn"] == LANDING_TURN)
         cls.monrace = load_monrace_knowledge(EDIT / "MonraceDefinitions.jsonc")
+
+    def setUp(self):
+        self.ready = False
+        real = destruction_use._powered_ready
+        patcher = mock.patch.object(destruction_use, "_powered_ready",
+                                    lambda policy, snapshot: self.ready and real(policy, snapshot))
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def decide(self, swap):
         """The landing board with ``swap`` (field, monster) made a sleeping パワー・ワイアーム,
@@ -99,6 +110,14 @@ class SleepingT1DestructionTest(unittest.TestCase):
         self.assertEqual(threat_tiers._approach_targets(policy, board, strong), strong)
         self.assertFalse(reason.startswith(threat_tiers.SENSED_LEAVE_PREFIX), reason)
         self.assertEqual(reason, "explore")
+
+    def test_a_sleeping_t1_far_off_is_destroyed_by_the_powered_cast(self):
+        """Owner 2026-12-12 (「破壊に巻き込んではいけない敵がいないときは強力発動で少し遠くにいる危険な
+        モンスターを消す」): the sleeper at 17 is within the powered radius 18."""
+        self.ready = True
+        key, reason, _policy_, board, wyrm = self.decide(lambda field, m: m["race_id"] == FAR_RACE)
+        self.assertLessEqual(game_distance(board.player.position, wyrm.position), destruction_use.POWERED_RADIUS)
+        self.assertEqual((reason, key), ("emergency:destruction:powered", "UA3"))
 
     def test_no_leave_is_read_for_a_sleeper(self):
         """The 2026-11-08 leave keeps its words: the sleeping T1 is not left by a read."""

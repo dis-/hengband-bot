@@ -24,7 +24,12 @@ the dose now (haste_sustain ``IDLE_WAITS``); the escapes keep their boards.
 DECLARED CONSTRUCTED: a fresh production policy primed with the visit's first board, with the
 absorbed-power lists of the capture's town-arrival policy (3479803); each decision is completed with
 the live key, and the next board carries the live reason as the completed operation's owner.  The
-replayed boards are the live ones, so the board after a replayed dose is still unhasted.
+replayed boards are the live ones, so the board after a replayed dose is still unhasted.  The
+powered *Destruction* (destruction_use ``_powered_ready``) is read as not ready: since 2026-12-12 it
+erases the Tarrasque at 16 and 14 (owner 「破壊に巻き込んではいけない敵がいないときは強力発動で少し遠く
+にいる危険なモンスターを消す」, ``test_the_powered_cast_answers_the_wait``), and in a replay whose cast
+never shows its flash every board after one is the failed use's fallback; the dose is pinned for a
+character whose Powerful Activation cannot be cast.
 """
 import tests  # noqa: F401 -- isolate live runtime files
 
@@ -65,11 +70,17 @@ class N1d006TeleportDeathRecordedTest(unittest.TestCase):
         cls.replayed, cls.facts = cls.replay()
 
     @classmethod
-    def replay(cls, probe=()):
-        """({turn: (reason, key)}, {turn: the probe's reading before the decision})."""
+    def replay(cls, probe=(), ready_from=None):
+        """({turn: (reason, key)}, {turn: the probe's reading before the decision}).  The powered
+        *Destruction* (destruction_use ``_powered_ready``) is not ready before ``ready_from`` (on
+        no board without it): the module docstring."""
         from tempfile import TemporaryDirectory
 
         directory = TemporaryDirectory()
+        ready = destruction_use._powered_ready
+        unready = mock.patch.object(destruction_use, "_powered_ready", lambda policy, snapshot: (
+            ready_from is not None and snapshot.turn >= ready_from and ready(policy, snapshot)))
+        unready.start()
         try:
             policy = _policy(Path(directory.name), cls.monrace)
             start = parse_snapshot(copy.deepcopy(cls.boards[0]), cls.monrace)
@@ -94,6 +105,7 @@ class N1d006TeleportDeathRecordedTest(unittest.TestCase):
                 previous = live_reason
             return decided, facts
         finally:
+            unready.stop()
             directory.cleanup()
 
     def test_the_record(self):
@@ -138,6 +150,16 @@ class N1d006TeleportDeathRecordedTest(unittest.TestCase):
         # The replayed boards are the live ones: the next board is still unhasted.
         self.assertEqual(self.replayed[WAIT2], DOSE)
         self.assertEqual(self.replayed[TELEPORT], LIVE_TELEPORT)
+
+    def test_the_powered_cast_answers_the_wait(self):
+        """With the powered *Destruction* ready from the first wait board on: the Tarrasque at 16,
+        beyond the sure radius 13, within the powered 18, nothing spared within 22."""
+        decided, facts = self.replay(probe=(WAIT1,), ready_from=WAIT1)
+        self.assertEqual(facts[WAIT1]["tarrasque"], (16, False, False))
+        self.assertTrue(facts[WAIT1]["usable"])
+        self.assertFalse(facts[WAIT1]["no_means"])
+        self.assertEqual(decided[RECALL], self.live[RECALL])
+        self.assertEqual(decided[WAIT1], ("emergency:destruction:deep-teleport:powered", "UA3"))
 
     def test_revert_waits(self):
         with mock.patch.object(haste_sustain, "IDLE_WAITS", frozenset()):

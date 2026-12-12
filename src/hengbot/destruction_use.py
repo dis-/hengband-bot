@@ -14,8 +14,10 @@ emergency ladder); a charged list after the inn permits 50F+ again.
 
 Game (C:/hengband/src):
  * spell-kind/spells-floor.cpp destroy_area: refused on a fixed quest floor and on
-   the surface.  Radius 13 + randint0(5) (cmd-usestaff.cpp:282; the Powerful
-   Activation's 18 is never cast here).  Every monster is deleted (no experience)
+   the surface.  Radius 13 + randint0(5) (cmd-usestaff.cpp:282); 18 + randint0(5) through the
+   Magic-Eater's Powerful Activation (cmd-magiceat.cpp:554 passes ``powerful``; a carried staff
+   never does, use-execution.cpp:83), cast where a subject is beyond 13 but within 18 and
+   nothing spared is within 22 (``_powered_scene``, owner 2026-12-12).  Every monster is deleted (no experience)
    but a QUESTOR, which is healed fully and teleported away.  A dungeon guardian
    is not a QUESTOR (only the bounty of the floor's quest is set so,
    dungeon-processor.cpp:102).  Items and non-permanent terrain go, the map
@@ -647,8 +649,8 @@ def _alone_t1(policy, snapshot, monster) -> bool | None:
         _reading_t1 = False
 
 
-def _within(snapshot, monster) -> bool:
-    return game_distance(snapshot.player.position, monster.position) <= GUARANTEED_RADIUS
+def _within(snapshot, monster, radius=GUARANTEED_RADIUS) -> bool:
+    return game_distance(snapshot.player.position, monster.position) <= radius
 
 
 def _shown(snapshot) -> dict:
@@ -660,9 +662,9 @@ def _shown(snapshot) -> dict:
     return shown
 
 
-def _threat_in_range(policy, snapshot, target) -> bool:
+def _threat_in_range(policy, snapshot, target, radius=GUARANTEED_RADIUS) -> bool:
     """One of the threats the use is for, but the target, awake or asleep, is in the guaranteed
-    radius: a monster that is T1 on its own (threat_tiers ``alone_t1`` from contact, as the sensed
+    radius (``radius``: the powered one for ``_powered_scene``): a monster that is T1 on its own (threat_tiers ``alone_t1`` from contact, as the sensed
     T1 rules read one), seen or sensed; or the most dangerous visible hostile
     (``_visible_hostiles_except_target``, the 11-04 reading: the threat a rung without a
     ``leaving`` set escapes).
@@ -675,15 +677,15 @@ def _threat_in_range(policy, snapshot, target) -> bool:
         here = snapshot.player.position
         worst = max(seen, key=lambda m: (policy._predicted_damage(snapshot, [m], turns=1),
                                          -game_distance(here, m.position)))
-        if _within(snapshot, worst):
+        if _within(snapshot, worst, radius):
             return True
     # Inside a T1 reading (``_alone_t1`` None) the 11-04 reading alone answers.
-    return any(monster.race_id != target and _within(snapshot, monster)
+    return any(monster.race_id != target and _within(snapshot, monster, radius)
                and _alone_t1(policy, snapshot, monster)
                for monster in _shown(snapshot).values())
 
 
-def _threat_in_reach(policy, snapshot, target, *, hostiles) -> bool:
+def _threat_in_reach(policy, snapshot, target, *, hostiles, radius=GUARANTEED_RADIUS) -> bool:
     """Owner 2026-11-09 (question B, life-355): 「即死はテレポートで逃げる。射線が通っていないなど
     即死ではない場合は破壊による排除を優先する。」  Where a rung leaves ``hostiles`` and the board
     is not 即死, the threat need not be awake in view: one of them but the target, seen or
@@ -696,11 +698,12 @@ def _threat_in_reach(policy, snapshot, target, *, hostiles) -> bool:
     2026-11-17 the 11-04 test
     (``_threat_in_range``) answered first; with the sleepers in view counted there (owner
     2026-11-17) a harmless sleeper in reach would let a use leave a T1 the circle does not reach,
-    so the leaving set alone is asked (owner 2026-11-17 「対象はふさいでいる敵だけ」 for the sealers)."""
+    so the leaving set alone is asked (owner 2026-11-17 「対象はふさいでいる敵だけ」 for the sealers).
+    ``radius``: the powered sure radius for ``_powered_scene``."""
     shown = _shown(snapshot)
     return any(monster.hostile and monster.race_id != target
                and (monster.index in shown or unsensed_sleeper(policy, snapshot, monster))
-               and _within(snapshot, monster) for monster in hostiles)
+               and _within(snapshot, monster, radius) for monster in hostiles)
 
 
 def unsensed_sleeper(policy, snapshot, monster) -> bool:
@@ -763,12 +766,14 @@ def in_worst_radius(snapshot, subject, *, centre=None, radius=WORST_RADIUS) -> b
 
 def worst_radius(policy, snapshot, leaving) -> int:
     """The worst radius of the use ``key`` would make leaving ``leaving``: POWERED_WORST_RADIUS
-    where it goes through Powerful Activation (``_powered_scene``: the given-up quest target
-    beyond the sure radius, owner 2026-11-22), else WORST_RADIUS.  destruction_loot reads it for
-    the floor items the use deletes (until 11-23 it read 17 for the powered use too)."""
+    where it goes through Powerful Activation (``_powered_scene``: a subject of ``leaving``
+    beyond the sure radius but within the powered one, owner 2026-11-22 and 2026-12-12), else
+    WORST_RADIUS.  destruction_loot reads it for the floor items the use deletes (until 11-23 it
+    read 17 for the powered use too)."""
     leaving = list(leaving or ())
     in_range = partial(_threat_in_reach, hostiles=leaving)
-    if not _scene_holds(policy, snapshot, in_range) and _powered_scene(policy, snapshot, leaving):
+    if (not _scene_holds(policy, snapshot, in_range)
+            and _powered_scene(policy, snapshot, leaving, _threat_in_range)):
         return POWERED_WORST_RADIUS
     return WORST_RADIUS
 
@@ -830,35 +835,45 @@ def walk_spared_race(policy, snapshot) -> int | None:
     return policy._quest_target_race_id(quest) if quest is not None else None
 
 
-def _given_up_target_in_powered_reach(policy, snapshot, hostiles) -> bool:
-    """One of ``hostiles`` is the quest target the Recall is decided away from
-    (``target_given_up``), shown, within the Powerful Activation's sure radius."""
-    if not target_given_up(policy, snapshot):
-        return False
-    race, shown = walk_spared_race(policy, snapshot), _shown(snapshot)
-    return any(monster.hostile and monster.race_id == race and monster.index in shown
-               and game_distance(snapshot.player.position, monster.position) <= POWERED_RADIUS
-               for monster in hostiles)
+def _powered_scene(policy, snapshot, leaving, in_range) -> bool:
+    """The scene of the absorbed *Destruction* through Powerful Activation (radius 18 +
+    randint0(5), cmd-usestaff.cpp:282: sure ``POWERED_RADIUS`` 18, worst ``POWERED_WORST_RADIUS``
+    22), asked where the use's own scene (sure radius 13) does not hold: the same subjects within
+    the powered sure radius, a clear head, a floor the game destroys, and no monster the use must
+    not reach (``_use_spared_positions``: a damaged quest target, the floor's guardian to be kept)
+    within the powered worst radius.  The subjects: one of ``leaving`` (``_threat_in_reach``),
+    else, with the 11-04 reading (``in_range`` is ``_threat_in_range``), the most dangerous visible
+    hostile or a T1 alone; another ``in_range`` (a caller's own scene) has no powered reading.
 
-
-def _powered_scene(policy, snapshot, leaving) -> bool:
-    """Owner 2026-11-22 (「近づかず、強力発動も駆使して排除する」, ``walk_spared_race``): where the use's
-    own scene does not hold, the absorbed *Destruction* through Powerful Activation (radius
-    18 + randint0(5), cmd-usestaff.cpp:282, ``POWERED_RADIUS``) reaches the given-up quest target
-    of ``leaving`` (beyond the sure radius 13, say): a clear head, a floor the game destroys, and no
-    guardian to be kept within the powered worst radius (``_spared_positions``; the given-up
-    target is spared no more)."""
-    if leaving is None or not _clear_headed(snapshot.player) or not _floor_destroyed(policy, snapshot):
+    Owner 2026-12-12 (verbatim): 「破壊に巻き込んではいけない敵がいないときは強力発動で少し遠くにいる
+    危険なモンスターを消すロジックを入れて」.  n1-c life-236 (鉄獄 64F, 2026-12-12 10:09): 『八岐大蛇』
+    at 18 with the absorbed *Destruction* 14/14 at 93% and HP 552/556; the walk toward it, then
+    Recall, then the wait, and two breaths killed the character.  Until then the powered circle was
+    asked only for the given-up quest target (owner 2026-11-22 「近づかず、強力発動も駆使して排除する」,
+    ``walk_spared_race``), which this reading covers: once the Recall away from it is decided the
+    target is spared no more (``_target_race`` None) and is one of ``leaving``."""
+    if not _clear_headed(snapshot.player) or not _floor_destroyed(policy, snapshot):
         return False
-    if not _given_up_target_in_powered_reach(policy, snapshot, list(leaving)):
+    if leaving is not None:
+        reach = partial(_threat_in_reach, hostiles=list(leaving), radius=POWERED_RADIUS)
+    elif in_range is _threat_in_range:
+        reach = partial(_threat_in_range, radius=POWERED_RADIUS)
+    else:
+        return False
+    target = _target_race(policy, snapshot)
+    if not reach(policy, snapshot, target):
         return False
     origin = snapshot.player.position
     return not any(game_distance(origin, position) <= POWERED_WORST_RADIUS
-                   for position in _use_spared_positions(policy, snapshot, None))
+                   for position in _use_spared_positions(policy, snapshot, target))
 
 
 def _powered_ready(policy, snapshot) -> bool:
-    """``_powered_key`` would cast (no state is changed)."""
+    """``_powered_key`` would cast (no state is changed): the absorbed power with a charge and a
+    reliable success (``_absorbed_key``; a carried staff is never powered, use-execution.cpp:83
+    passes ``powerful`` false) and the HP rule of every Powerful Activation
+    (me_powerful_activation ``pays_safely``: level 10 and HP above the low-HP walk line after the
+    cost).  The one gate of the powered cast (``_powered_key``, ``usable``, ``scene_holds``)."""
     from hengbot import me_powerful_activation  # import cycle
     return (_absorbed_key(policy, snapshot) is not None
             and me_powerful_activation.pays_safely(policy, snapshot))
@@ -867,8 +882,11 @@ def _powered_ready(policy, snapshot) -> bool:
 def scene_holds(policy, snapshot) -> bool:
     """The scene of a use without a ``leaving`` set (the 11-04 reading, ``_threat_in_range``),
     the means and the last use's fallback not asked: threat_escape's count of *Destruction* as a
-    way out.  Not ``usable``: that one asks the means and the fallback too."""
-    return _scene_holds(policy, snapshot)
+    way out.  Not ``usable``: that one asks the means and the fallback too.  The powered scene
+    (``_powered_scene``, owner 2026-12-12) counts where its own means is ready (``_powered_ready``:
+    only the absorbed power is cast through Powerful Activation), as ``key`` would cast it."""
+    return _scene_holds(policy, snapshot) or (
+        _powered_scene(policy, snapshot, None, _threat_in_range) and _powered_ready(policy, snapshot))
 
 
 def means_in_hand(policy, snapshot, *, scroll=False) -> bool:
@@ -910,7 +928,7 @@ def _powered_key(policy, snapshot) -> str | None:
     reliable success and the HP rule of every Powerful Activation (me_powerful_activation
     ``pays_safely``)."""
     from hengbot import me_powerful_activation  # import cycle
-    if _absorbed_key(policy, snapshot) is None or not me_powerful_activation.pays_safely(policy, snapshot):
+    if not _powered_ready(policy, snapshot):
         return None
     me_powerful_activation.note_attack(policy, snapshot, *POWER, REASON + POWERED_SUFFIX)
     return me_powerful_activation.racial_key(*POWER)
@@ -935,13 +953,15 @@ def key(policy, snapshot, *, in_range=_threat_in_range, suffix="", leaving=None,
     # no hostile in view, the reachable items before the use (deep_recall_loot).
     if (wait_loot := deep_recall_loot.key(policy, snapshot)) is not None:
         return wait_loot
+    asked = in_range
     if leaving is not None:
         in_range = partial(_threat_in_reach, hostiles=list(leaving))
     if _falls_back(_memory(policy), snapshot):
         return None
     if not _scene_holds(policy, snapshot, in_range):
-        # The given-up quest target beyond the sure radius: the powered circle (owner 2026-11-22).
-        if powerful or not _powered_scene(policy, snapshot, leaving):
+        # A subject beyond the sure radius within the powered one, nothing spared in its worst
+        # radius: the powered circle (``_powered_scene``, owner 2026-11-22 and 2026-12-12).
+        if powerful or not _powered_scene(policy, snapshot, leaving, asked):
             return None
         powerful = True
     if powerful:
@@ -1124,7 +1144,8 @@ def usable(policy, snapshot, *, leaving=None) -> bool:
         return False
     in_range = _threat_in_range if leaving is None else partial(_threat_in_reach, hostiles=list(leaving))
     if not _scene_holds(policy, snapshot, in_range):
-        return _powered_scene(policy, snapshot, leaving) and _powered_ready(policy, snapshot)
+        return (_powered_scene(policy, snapshot, leaving, _threat_in_range)
+                and _powered_ready(policy, snapshot))
     return _absorbed_key(policy, snapshot) is not None or _carried_key(policy, snapshot) is not None
 
 

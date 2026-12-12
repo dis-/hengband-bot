@@ -29,7 +29,11 @@ lists of the capture's town-arrival policy (5007476); each decision is completed
 and the next board carries the live reason as the completed operation's owner.  The replay
 diverges from the live decisions before the pinned boards (the floor's memory before the window
 is missing: e.g. 5015373 reads Recall where the live approached); 5015382 and 5015392 replay as
-live without the fix.
+live without the fix.  The powered *Destruction* (destruction_use ``_powered_ready``) is read as not
+ready on every board: since 2026-12-12 it erases the Orochi on 5015373 and 5015392 (owner
+「破壊に巻き込んではいけない敵がいないときは強力発動で少し遠くにいる危険なモンスターを消す」,
+tests/test_powered_destruction_reach_1212_recorded), so the teleport is pinned for a character whose
+Powerful Activation cannot be cast (below level 10, or HP at the low-HP walk line after its cost).
 """
 import tests  # noqa: F401 -- isolate live runtime files
 
@@ -74,6 +78,8 @@ class N1c236WaitDeathRecordedTest(unittest.TestCase):
         from tempfile import TemporaryDirectory
 
         directory = TemporaryDirectory()
+        unready = mock.patch.object(destruction_use, "_powered_ready", lambda *_args: False)
+        unready.start()
         try:
             policy = _policy(Path(directory.name), cls.monrace)
             start = parse_snapshot(copy.deepcopy(cls.boards[0]), cls.monrace)
@@ -98,6 +104,7 @@ class N1c236WaitDeathRecordedTest(unittest.TestCase):
                 previous = live_reason
             return decided, facts
         finally:
+            unready.stop()
             directory.cleanup()
 
     def test_the_record(self):
