@@ -23759,6 +23759,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "zul_trip.py:levitated_step": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "zul_trip.py:purchase": {
     "classification": "data",
     "rows": [
