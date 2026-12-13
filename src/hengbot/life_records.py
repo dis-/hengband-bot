@@ -31,6 +31,8 @@ Three files beside the decision log (the life's ``jsonlog/``):
   the open fight is kept in the summary (``finale_fights``).
 - ``arrivals.jsonl`` (arrival_record ``FILE``): one line per arrival on a 50F+ floor of any
   dungeon, appended when the floor is left; the open floor is kept in the summary (``arrivals``).
+  A floor left by Recall also names the return's trigger and the Recall's reader (``rt`` /
+  ``rd``, supervisor 2026-12-14).
   ``speed-items.jsonl`` (speed_item_record ``FILE``): one line per change of the speed items held;
   the last held set is kept in the summary (``speed_items``).  The town visits' time by reason
   family, the finale's supply wait and the Restore Mana bought per visit are the summary's
@@ -296,6 +298,7 @@ class LifeSummary:
         self.deep.note(snapshot, reason, facts)
         self.finale.note(policy, snapshot, reason, fresh)
         self._guarded("arrivals", self.arrivals.note, snapshot, key, reason, facts, now, fresh)
+        self._guarded("arrivals", self.arrivals.note_return, policy, snapshot, reason)
         self._guarded("speed_items", self.speed_items.note, snapshot, now)
         self._guarded("staff_losses", self.staff_losses.note, snapshot, key, reason, now)
         self._guarded("town_time", self.town_time.note, policy, snapshot, reason, now,
