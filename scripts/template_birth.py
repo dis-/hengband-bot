@@ -44,13 +44,17 @@ The roll result screen shows the CL1 max HP (birth-wizard.cpp display_auto_rolle
 display_player), so --min-hp-cl1 is gated there with the gold ("r" rolls stats, gold and HP again); --min-hp-cl7 is
 checked from the saved roll table, like the caps.
 Realm classes are refused (no realm menu handling; not needed for the Magic-Eater).
+--race N (2026-12-13) picks another race number on the race menu, for a new kind of character from an existing
+template (n1-b: Golem Magic-Eater, race 23, from the Mind Flayer Magic-Eater template); everything else (sex, class,
+personality, options, the default --min-gold) is still the source's.  The new save's stats and max HP are computed
+from its own race (add_hit_points reads the race of the record it is given).
 
 Proof (2026-12-10, `caps` on the server's templates): bot_mindflayer-20261207-fixed CON 18/80 (= n1-b life-444's
 death dump, life rating 112 also equal), bot_play3-20261116-fixed CON 18/130 INT 18/120 (= n1-c life-224's dump).
 
 Usage:
   python template_birth.py caps SAVE [SAVE ...] [--name NAME] [--json] [--game-src DIR]
-  python template_birth.py birth --source SAVE --out PATH --port PORT --workdir DIR
+  python template_birth.py birth --source SAVE --out PATH --port PORT --workdir DIR [--race N]
         [--min CON=120 --min INT=100] [--min-life-rating 100] [--min-gold N] [--min-hp-cl1 N] [--min-hp-cl7 N]
         [--max-rolls 200] [--max-rerolls 3000] [--game BIN] [--lib DIR] [--bot-src DIR] [--game-src DIR]
 
@@ -297,6 +301,36 @@ def _label(index: int) -> str:
     return chr(ord("a") + index) if index < 26 else chr(ord("A") + index - 26)
 
 
+# PlayerRaceType::MAX (src/player-info/race-types.h): the race menu offers 0..MAX_RACES - 1.
+MAX_RACES = 38
+BIRTH_CHOICE_KEYS = ("sex", "race", "class", "personality", "realm1", "realm2")
+
+
+def wanted_choices(source_quick: dict, race: int | None = None) -> dict:
+    """The birth choices of the new template: the source's, with the race replaced when ``race`` is given (--race,
+    2026-12-13: n1-b's next race is a Golem Magic-Eater made from the Mind Flayer template).  The race menu has no
+    race-specific prompt (src/birth/birth-select-race.cpp select_race; birth-wizard.cpp let_player_select_race asks
+    only よろしいですか？), and a class outside the race's ``choice`` bits is only shown in parentheses
+    (birth-select-class.cpp birth_class_label), not refused or asked about."""
+    wanted = {k: source_quick[k] for k in BIRTH_CHOICE_KEYS}
+    if race is not None:
+        if not 0 <= race < MAX_RACES:
+            raise ValueError(f"race {race} is not on the race menu (0..{MAX_RACES - 1})")
+        wanted["race"] = race
+    return wanted
+
+
+def menu_keys(wanted: dict) -> dict:
+    """The key that picks each choice on its birth menu (sex: a/b, the others I2AU)."""
+    return {"sex": chr(ord("a") + wanted["sex"]), "race": _label(wanted["race"]), "class": _label(wanted["class"]),
+            "personality": _label(wanted["personality"])}
+
+
+def same_choices(record_quick: dict, wanted: dict) -> bool:
+    """The new save's quick-start record has exactly the wanted birth choices."""
+    return all(record_quick[k] == wanted[k] for k in BIRTH_CHOICE_KEYS)
+
+
 class Game:
     """One headless game on its own port and save directory (AGENTS.md: -ds/-du in a work directory)."""
 
@@ -379,8 +413,10 @@ def roll_short(found: dict, min_gold: int, min_hp_cl1: int | None) -> bool:
             or (min_hp_cl1 is not None and found["max_hp"] is not None and found["max_hp"] < min_hp_cl1))
 
 
-def one_birth(args, source: dict, workdir: Path, seed: int, min_gold: int = 0, min_hp_cl1: int | None = None) -> Path:
-    """One real birth from a copy of the source save; returns the new save file.
+def one_birth(args, source: dict, workdir: Path, seed: int, min_gold: int = 0, min_hp_cl1: int | None = None,
+              wanted: dict | None = None) -> Path:
+    """One real birth from a copy of the source save, choosing ``wanted`` (default: the source's choices); returns
+    the new save file.
 
     The seed matters: without --fixed-seed the game keeps the RNG state loaded from the save (src/core/game-play.cpp
     :167 initializes it only for a new game WITH a fixed seed), so every birth from one source save rolled the same
@@ -392,12 +428,10 @@ def one_birth(args, source: dict, workdir: Path, seed: int, min_gold: int = 0, m
     uid = os.getuid()
     save = workdir / "save" / f"{uid}.TPL"
     shutil.copyfile(args.source, save)
-    q = source["quick_start"]
+    choices = menu_keys(wanted or wanted_choices(source["quick_start"]))
     game = Game(args, workdir)
     game.start(seed)
     try:
-        choices = {"sex": chr(ord("a") + q["sex"]), "race": _label(q["race"]), "class": _label(q["class"]),
-                   "personality": _label(q["personality"])}
         info: dict = {}
         rerolls = 0
         while True:
@@ -488,28 +522,37 @@ def birth(args) -> int:
     if q["realm1"] or q["realm2"]:
         print("the source has realms; realm menus are not handled", file=sys.stderr)
         return 2
+    try:
+        wanted = wanted_choices(q, args.race)
+    except ValueError as error:
+        print(error, file=sys.stderr)
+        return 2
     minimums = parse_minimums(args.min)
     min_gold = q["gold"] if args.min_gold is None else args.min_gold
     print("source:", caps_line(source), flush=True)
+    if args.race is not None:
+        # The new save's own race is what add_hit_points reads for its stats and max HP; the source's line above
+        # (and its gold, the default --min-gold, and its options) stay the source's.
+        print(f"new race: {args.race} (source race {q['race']})", flush=True)
     workdir = Path(args.workdir)
     seen = set()
     for roll in range(1, args.max_rolls + 1):
         seed = secrets.randbits(31) or 1
-        new_save = one_birth(args, source, workdir / "roll", seed, min_gold, args.min_hp_cl1)
+        new_save = one_birth(args, source, workdir / "roll", seed, min_gold, args.min_hp_cl1, wanted)
         record = add_hit_points(read_save(new_save, source["name"]), args.game_src)
         caps = record["quick_start"]["caps"]
         ok = all(caps[i] - 18 >= n for i, n in minimums.items()) and (
             args.min_life_rating is None or (record["life_rating"] or 0) >= args.min_life_rating) and (
             record["quick_start"]["gold"] >= min_gold) and hp_accepts(record, args.min_hp_cl1, args.min_hp_cl7)
-        same_choice = all(record["quick_start"][k] == q[k] for k in ("sex", "race", "class", "personality",
-                                                                      "realm1", "realm2"))
+        same_choice = same_choices(record["quick_start"], wanted)
         print(f"roll {roll} seed {seed}: {caps_line(record)}  {'ACCEPT' if ok and same_choice else 'reject'}",
               flush=True)
         seen.add(tuple(caps))
         if roll >= 5 and len(seen) == 1:
             raise RuntimeError("five rolls gave the same caps: the birth is not random")
         if not same_choice:
-            raise RuntimeError("the birth did not reproduce the source's choices")
+            raise RuntimeError("the birth did not reproduce the source's choices"
+                               + ("" if args.race is None else f" (with race {args.race})"))
         if ok:
             if record["options"] != source["options"]:
                 diff = [i for i in range(0, len(source["options"]), 2)
@@ -542,6 +585,8 @@ def main(argv=None) -> int:
     b = sub.add_parser("birth")
     b.add_argument("--source", required=True)
     b.add_argument("--name", help="character name (default: from the source file name)")
+    b.add_argument("--race", type=int, default=None,
+                   help="the game's race number for the new template (default: the source's), e.g. 23 = Golem")
     b.add_argument("--out", required=True)
     b.add_argument("--port", type=int, required=True)
     b.add_argument("--workdir", required=True)

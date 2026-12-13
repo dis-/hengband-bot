@@ -30,12 +30,12 @@ def game_source():
     return None
 
 
-def player_record(name, caps, own_caps=None, hp_max=423, hit_die=13, first_hp=None):
+def player_record(name, caps, own_caps=None, hp_max=423, hit_die=13, first_hp=None, race=21):
     s16 = lambda v: struct.pack('<h', v)  # noqa: E731
     out = bytearray()
     for text in (name, '(セーブ)', ''):
         out += text.encode('utf-8') + b'\0'
-    out += bytes([0, 21, 16, 10, 0, 0])                       # sex race class personality realm1 realm2
+    out += bytes([0, race, 16, 10, 0, 0])                     # sex race class personality realm1 realm2
     out += s16(101) + s16(64) + s16(117) + s16(37) + struct.pack('<i', 236)
     out += b''.join(s16(v) for v in [17, 17, 9, 16, 17, 10])  # stat_max
     out += b''.join(s16(v) for v in caps)                     # stat_max_max
@@ -44,7 +44,7 @@ def player_record(name, caps, own_caps=None, hp_max=423, hit_die=13, first_hp=No
     out += s16(0) + b''.join(s16(0) for _ in range(8))
     out += b'line\0' * 4 + b'\0' + b'\x01'                    # history, unused 0, quick_ok
     out += b'line\0' * 4
-    out += bytes([21, 16, 10, 0, 0, 0, 0, hit_die]) + struct.pack('<H', 120) + s16(101) + s16(64) + s16(117)
+    out += bytes([race, 16, 10, 0, 0, 0, 0, hit_die]) + struct.pack('<H', 120) + s16(101) + s16(64) + s16(117)
     out += b''.join(s16(v) for v in [17, 17, 9, 16, 17, 10])
     out += b''.join(s16(v) for v in (own_caps or caps))
     return bytes(out)
