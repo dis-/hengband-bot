@@ -49,6 +49,7 @@ are unchanged.  Functions that call a name tests patch here (``tiered``, ``asses
 from __future__ import annotations
 
 from hengbot import (
+    destruction_means,
     destruction_use,
     disenchant_avoid,
     drop_hunt,
@@ -671,6 +672,10 @@ def _sensed_strong(policy, snapshot, *, leave: bool = False) -> tuple[list, list
     whatever their number (not to the ``leave`` set), and the races one *Destruction* did not clear
     are left out (destruction_use ``comeback_races``: the Recall is read instead).
 
+    The *Destruction* thrift (supervisor 2026-12-13, destruction_means ``thrift_holds``): while
+    the character's staff uses are not above the depth table's count for the floor, the two group
+    rules (11-13 and 11-22) name no one; the lone T1s and the 50F+ ranged breeders stay.
+
     On a random quest floor whose exit lock holds (``destruction_only_here``) the quest's target
     is none of them: *Destruction* cannot remove it, and its own T1 verdict gives the floor up
     (hunt_target ``quest_target_unbeatable``), which releases the lock."""
@@ -697,11 +702,15 @@ def _sensed_strong(policy, snapshot, *, leave: bool = False) -> tuple[list, list
     # would otherwise read T3 only because it has not come yet).
     readings = [(monster, tiered(policy, snapshot, [monster], contact=True)) for monster in sensing]
     strong = [monster for monster, reading in readings if cannot_win(reading, hp)]
-    if not strong:
+    # The *Destruction* thrift (destruction_means ``thrift_holds``, supervisor 2026-12-13, n1-a
+    # life-546): with no spare staff use the two group rules below ask nothing; such a group is
+    # answered by the ordinary combat rules, as a group these rules do not name.
+    grouped = not strong and not destruction_means.thrift_holds(policy, snapshot)
+    if grouped:
         group = [monster for monster, reading in readings if reading.tier in STRONG_ON_THE_WAY]
         if len(group) > 1 and cannot_win(tiered(policy, snapshot, group, contact=True), hp):
             strong = group
-    if not strong:
+    if grouped and not strong:
         strong = _unprofitable_group(policy, snapshot, readings, hp)
     if not leave:
         # Owner 2026-11-22 「群れの数に関わらず破壊対象とする」: on 50F+ every ranged breeder shown
@@ -843,6 +852,9 @@ def on_the_way(policy, snapshot, targets) -> list:
     destruction_use spares them (``spares``: the active quest's target, and the floor's guardian
     unless it is T1 alone, owner 2026-11-17 Q3)."""
     walked_to = {(monster.index, monster.race_id) for monster in targets}
+    # The *Destruction* thrift (destruction_means ``thrift_holds``, supervisor 2026-12-13): with
+    # no spare staff use only a monster that cannot be won against alone is met on the way.
+    thrifty = destruction_means.thrift_holds(policy, snapshot)
     met = []
     for monster in engagement(policy, snapshot):
         if ((monster.index, monster.race_id) in walked_to
@@ -850,7 +862,8 @@ def on_the_way(policy, snapshot, targets) -> list:
                 or destruction_use.spares(policy, snapshot, monster)):
             continue
         reading = tiered(policy, snapshot, [monster], contact=True)
-        if reading.tier in STRONG_ON_THE_WAY or cannot_win(reading, snapshot.player.hp):
+        if cannot_win(reading, snapshot.player.hp) or (
+                not thrifty and reading.tier in STRONG_ON_THE_WAY):
             met.append(monster)
     return met
 

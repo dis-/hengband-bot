@@ -530,6 +530,35 @@ def owned_uses(policy, snapshot) -> int:
     return means.absorbed_charges + staves
 
 
+def thrift_holds(policy, snapshot) -> bool:
+    """The *Destruction* thrift: the character's uses are staff charges alone, some are owned,
+    and none is spare -- the owned uses (``owned_uses``) are not above the depth table's count for
+    the floor stood on (policy_constants.required_destruction_uses).  While it holds, the sensed
+    rules ask *Destruction* only for a monster that cannot be won against alone from contact and
+    for the 50F+ ranged breeders (threat_tiers ``_sensed_strong``, ``on_the_way``); the groups of
+    monsters each beatable alone are left to the ordinary combat rules.
+
+    Supervisor 2026-12-13 (owner 2026-12-02 「仕様はある程度自由に決めてよい」), n1-a life-546
+    (Amberite Rogue CL50, HP 1129, one Staff of *Destruction* recharged to 5 in town, Angband
+    51-59F where the table asks 5): 17:48-18:14, 13 dives, 27 uses; of the 18 sensed uses of
+    17:51-18:08, 14 were on groups whose members were each T3 alone (魔力ハウンド, シャドウ・デーモン,
+    コールド・ハウンド, ハヤブサ with 巨大首なし, モアイ, フィオナの影の怪物), and the dives ended by
+    Recall 1-3 minutes after landing, four of them for the charges spent.
+
+    The absorbed power's charges come back with time (the Magic-Eater's recharge), so a character
+    holding it is never thrifty: n1-c life-219 held 9 absorbed charges on 80F, where the table asks
+    20, and its group uses (tests/test_group_destroy_no_profit_1122_recorded) stay as they were.
+    With no use owned there is nothing to save, and the sensed rules stay as they were.  The staff
+    charges are counted whatever the board's success (a stun lowers it for a few turns): the
+    thrift does not flip on a stunned board."""
+    from hengbot.policy_constants import required_destruction_uses
+
+    means = Means(policy, snapshot)
+    if means.absorbed_charges > 0:
+        return False
+    return 0 < means.owned_staff_charges <= required_destruction_uses(snapshot.dungeon_level)
+
+
 def covers_depth(policy, snapshot, depth: int) -> bool:
     """The owned uses (``owned_uses``) meet the depth table's count at ``depth`` (user 2026-09-23
     「50Fで5回、60Fで10回、70Fで15回」, policy_constants.required_destruction_uses; none short of
