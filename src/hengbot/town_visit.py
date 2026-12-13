@@ -183,6 +183,9 @@ class TownVisit:
     # deadline count (2026-11-15, town_visit_plan.note_observed_progress).
     observed_work_states: set = field(default_factory=set)
     previous_decision_stage: str | None = None
+    # (errand, town) pairs a multi-town errand's leg reached this visit, each of
+    # which restarted the errand's stage counts once (town_visit_plan.note_errand_town).
+    errand_towns_reached: set = field(default_factory=set)
     # The progress seam's replacements this visit (town rebuild stage 3-3a):
     # [sequence, the producer's reason, the seam's reason].  Nothing decides
     # from it; stage 3-3 retires the seam and shows this list empty.  Since

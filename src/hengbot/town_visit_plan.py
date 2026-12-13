@@ -323,6 +323,32 @@ def restart_stages(policy: Any, stages: tuple[str, ...]) -> None:
             counts[stage] = 0
 
 
+# The stages a multi-town errand's leg starts again in a town it had not reached (``note_errand_town``):
+# each new town is the ordinary town flow on shelves the visit has not looked at, so its buy stage
+# (shop:observe-and-leave, the restock wait) is the leg's own work.  n1-a life-546 2026-12-13
+# 22:09:41 stopped under town:blocked:stage-deadline:buy at 18 (2 x 9, STAGE_MEASURED) in the
+# fifth inn town of two errands that each reached a new town on every leg: the cross-town
+# shopping circuit for identification-source:full (towns 0, 1, 3) and the Black Market tour
+# (towns 0, 1), 4 counted buy decisions per town, none of them a purchase.
+ERRAND_TOWN_STAGES: tuple[str, ...] = ("buy",)
+
+
+def note_errand_town(policy: Any, errand: str, town: int) -> None:
+    """A leg of the multi-town ``errand`` (``cross-town-shopping``, ``bm-tour``) reached ``town``:
+    the first time this visit, the errand's stages count again (``ERRAND_TOWN_STAGES``).
+
+    Credited once per errand and town a visit, so the restarts are bounded by the towns
+    (CROSS_TOWN_TOWN_IDS) and an errand stuck in one town, or going round towns it already
+    reached, still spends the deadline (finale_bm_tour's rule for its circuit)."""
+    from hengbot.town_visit import town_visit
+    visit = town_visit(policy)
+    reached = (errand, town)
+    if reached in visit.errand_towns_reached:
+        return
+    visit.errand_towns_reached.add(reached)
+    restart_stages(policy, ERRAND_TOWN_STAGES)
+
+
 # A visit's trace keeps its newest segments only.
 SEGMENT_LIMIT = 200
 # A visit keeps its newest seam replacements and transitions only.

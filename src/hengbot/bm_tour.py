@@ -76,6 +76,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from hengbot import town_visit_plan
 from hengbot.model import STORE_BLACK
 
 MIN_GOLD = 100_000
@@ -135,6 +136,9 @@ def observe(policy: Any, snapshot: Any) -> None:
         if tour.target is not None and town == tour.target:
             tour.arrived.append(town)
             tour.target = None
+            # The leg reached a town: its Black Market is the tour's own work there (n1-a
+            # life-546 2026-12-13 22:09, town:blocked:stage-deadline:buy in the tour's town 1).
+            town_visit_plan.note_errand_town(policy, "bm-tour", town)
         elif (tour.target is None and tour.arrived and town != tour.arrived[-1]
               and tour.arrived[-1] not in tour.seen):
             # The tour reached that town and was taken away before its read point

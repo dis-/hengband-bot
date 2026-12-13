@@ -53,7 +53,7 @@ from hengbot import home_pass_charge, overweight_departure
 from hengbot import ability_gear, approach_answer, approach_walk, consumable_policy, me_capability, me_device_policy, me_staff_sequence, zul_trip
 from hengbot.never_dispose import never_disposed
 from hengbot import deep_detection_rod, finale_bm_tour, fundraising_route, restore_mana_target, teleport_away_carry
-from hengbot import item_fate, item_use_route
+from hengbot import item_fate, item_use_route, town_visit_plan
 from hengbot import fundraising_survival, mining_loadout, mining_oil_sale, slot_lending
 from hengbot.magic_eater_devices import is_mana_food_ware
 from hengbot.town_hold import hold_claims, offered_steps
@@ -1862,6 +1862,9 @@ class ShopMixin(InStoreMixin):
             return
         if current not in expedition.tried_towns:
             expedition.tried_towns.append(current)
+        # A town of the circuit reached: its shelves are the leg's own work (n1-a life-546
+        # 2026-12-13 22:09, town:blocked:stage-deadline:buy on a progressing circuit).
+        town_visit_plan.note_errand_town(self, "cross-town-shopping", current)
         expedition.target_town_id = None
         # The transport child is finished; local shop owners may now execute.
         register = hold_claims(self)

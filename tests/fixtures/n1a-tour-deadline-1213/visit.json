@@ -1,0 +1,2402 @@
+{
+ "source": "n1-a life-546 2026-12-13 22:09:42 stop capture",
+ "rows": [
+  {
+   "sequence": 3082,
+   "key": "\u001b`n(.",
+   "reason": "shop:approach",
+   "town": 2,
+   "gold": 18369244,
+   "inventory_used": 23,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 1,
+    "interrupts": 0
+   },
+   "cross_town": null,
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3083,
+   "key": "\u001b`n(.",
+   "reason": "store:entry-interrupted-replan",
+   "town": 2,
+   "gold": 18369244,
+   "inventory_used": 23,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 2,
+    "interrupts": 0
+   },
+   "cross_town": null,
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3084,
+   "key": "\u001b",
+   "reason": "home:full-leave-with-surplus",
+   "town": 2,
+   "gold": 18369244,
+   "inventory_used": 23,
+   "store_type": 7,
+   "visit_stage": {
+    "stage": "home",
+    "decisions": 1,
+    "interrupts": 0
+   },
+   "cross_town": null,
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3085,
+   "key": "\u0013",
+   "reason": "periodic:game-save",
+   "town": 2,
+   "gold": 18369244,
+   "inventory_used": 23,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "home",
+    "decisions": 1,
+    "interrupts": 1
+   },
+   "cross_town": null,
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3086,
+   "key": "Eg",
+   "reason": "town:eat-before-travel",
+   "town": 2,
+   "gold": 18369244,
+   "inventory_used": 23,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "home",
+    "decisions": 1,
+    "interrupts": 2
+   },
+   "cross_town": null,
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3087,
+   "key": "\u001b`n#.",
+   "reason": "shop:approach",
+   "town": 2,
+   "gold": 18369244,
+   "inventory_used": 23,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 1,
+    "interrupts": 0
+   },
+   "cross_town": null,
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3088,
+   "key": "{v@7\r",
+   "reason": "shop:in-store-inscribe",
+   "town": 2,
+   "gold": 18369244,
+   "inventory_used": 23,
+   "store_type": 2,
+   "visit_stage": {
+    "stage": "sell",
+    "decisions": 1,
+    "interrupts": 0
+   },
+   "cross_town": null,
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3089,
+   "key": "d721\ry",
+   "reason": "shop:in-store-sell",
+   "town": 2,
+   "gold": 18369244,
+   "inventory_used": 23,
+   "store_type": 2,
+   "visit_stage": {
+    "stage": "sell",
+    "decisions": 2,
+    "interrupts": 0
+   },
+   "cross_town": null,
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3090,
+   "key": "\u001b",
+   "reason": "home:scan-leave-store",
+   "town": 2,
+   "gold": 18370042,
+   "inventory_used": 22,
+   "store_type": 2,
+   "visit_stage": {
+    "stage": "home",
+    "decisions": 1,
+    "interrupts": 0
+   },
+   "cross_town": null,
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3091,
+   "key": "~9\u001b",
+   "reason": "home:request-knowledge-scan",
+   "town": 2,
+   "gold": 18370042,
+   "inventory_used": 22,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "home",
+    "decisions": 2,
+    "interrupts": 0
+   },
+   "cross_town": null,
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3092,
+   "key": "\u001b`n%.",
+   "reason": "shop:travel",
+   "town": 2,
+   "gold": 18370042,
+   "inventory_used": 22,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 1,
+    "interrupts": 0
+   },
+   "cross_town": null,
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3093,
+   "key": "2",
+   "reason": "melee",
+   "town": 2,
+   "gold": 18370042,
+   "inventory_used": 22,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 1,
+    "interrupts": 1
+   },
+   "cross_town": null,
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3094,
+   "key": "1",
+   "reason": "melee",
+   "town": 2,
+   "gold": 18370042,
+   "inventory_used": 22,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 1,
+    "interrupts": 2
+   },
+   "cross_town": null,
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3095,
+   "key": "{l@7\r",
+   "reason": "shop:in-store-inscribe",
+   "town": 2,
+   "gold": 18370042,
+   "inventory_used": 22,
+   "store_type": 4,
+   "visit_stage": {
+    "stage": "sell",
+    "decisions": 1,
+    "interrupts": 0
+   },
+   "cross_town": null,
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3096,
+   "key": "d7y",
+   "reason": "shop:in-store-sell",
+   "town": 2,
+   "gold": 18370042,
+   "inventory_used": 22,
+   "store_type": 4,
+   "visit_stage": {
+    "stage": "sell",
+    "decisions": 2,
+    "interrupts": 0
+   },
+   "cross_town": null,
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3097,
+   "key": "\u001b",
+   "reason": "home:scan-leave-store",
+   "town": 2,
+   "gold": 18370245,
+   "inventory_used": 21,
+   "store_type": 4,
+   "visit_stage": {
+    "stage": "home",
+    "decisions": 1,
+    "interrupts": 0
+   },
+   "cross_town": null,
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3098,
+   "key": "~9\u001b",
+   "reason": "home:request-knowledge-scan",
+   "town": 2,
+   "gold": 18370245,
+   "inventory_used": 21,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "home",
+    "decisions": 2,
+    "interrupts": 0
+   },
+   "cross_town": null,
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3099,
+   "key": "3",
+   "reason": "home:request-knowledge-scan",
+   "town": 2,
+   "gold": 18370245,
+   "inventory_used": 21,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "home",
+    "decisions": 3,
+    "interrupts": 0
+   },
+   "cross_town": null,
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3100,
+   "key": "1",
+   "reason": "home:request-knowledge-scan",
+   "town": 2,
+   "gold": 18370245,
+   "inventory_used": 21,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "home",
+    "decisions": 4,
+    "interrupts": 0
+   },
+   "cross_town": null,
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3101,
+   "key": "{e@7\r",
+   "reason": "shop:in-store-inscribe",
+   "town": 2,
+   "gold": 18370245,
+   "inventory_used": 21,
+   "store_type": 5,
+   "visit_stage": {
+    "stage": "sell",
+    "decisions": 1,
+    "interrupts": 0
+   },
+   "cross_town": null,
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3102,
+   "key": "d7y",
+   "reason": "shop:in-store-sell",
+   "town": 2,
+   "gold": 18370245,
+   "inventory_used": 21,
+   "store_type": 5,
+   "visit_stage": {
+    "stage": "sell",
+    "decisions": 2,
+    "interrupts": 0
+   },
+   "cross_town": null,
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3103,
+   "key": "\u001b",
+   "reason": "home:scan-leave-store",
+   "town": 2,
+   "gold": 18390045,
+   "inventory_used": 20,
+   "store_type": 5,
+   "visit_stage": {
+    "stage": "home",
+    "decisions": 1,
+    "interrupts": 0
+   },
+   "cross_town": null,
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3104,
+   "key": "~9\u001b",
+   "reason": "home:request-knowledge-scan",
+   "town": 2,
+   "gold": 18390045,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "home",
+    "decisions": 2,
+    "interrupts": 0
+   },
+   "cross_town": null,
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3105,
+   "key": "9",
+   "reason": "town-progress-invariant:defect:home:full-skip:identification-source-unavailable=>home:full-skip:identification-source-unavailable",
+   "town": 2,
+   "gold": 18390045,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "home",
+    "decisions": 2,
+    "interrupts": 1
+   },
+   "cross_town": null,
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3106,
+   "key": "R&\r",
+   "reason": "town:recover",
+   "town": 2,
+   "gold": 18390045,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "home",
+    "decisions": 2,
+    "interrupts": 2
+   },
+   "cross_town": null,
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3107,
+   "key": "8",
+   "reason": "seek-loot",
+   "town": 2,
+   "gold": 18390045,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "home",
+    "decisions": 2,
+    "interrupts": 3
+   },
+   "cross_town": null,
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3108,
+   "key": "\u001b`n(.",
+   "reason": "shop:travel",
+   "town": 2,
+   "gold": 18390108,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 1,
+    "interrupts": 0
+   },
+   "cross_town": null,
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3109,
+   "key": "\u001b",
+   "reason": "home:queue-catalogue-shortage",
+   "town": 2,
+   "gold": 18390108,
+   "inventory_used": 20,
+   "store_type": 7,
+   "visit_stage": {
+    "stage": "home",
+    "decisions": 1,
+    "interrupts": 0
+   },
+   "cross_town": null,
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3110,
+   "key": "\u001b`n%.",
+   "reason": "town-progress-invariant:defect:home:full-skip:identification-source-unavailable=>town-progress-invariant:approach",
+   "town": 2,
+   "gold": 18390108,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "home",
+    "decisions": 1,
+    "interrupts": 1
+   },
+   "cross_town": null,
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3111,
+   "key": "pj\r",
+   "reason": "shop:in-store-buy",
+   "town": 2,
+   "gold": 18390108,
+   "inventory_used": 20,
+   "store_type": 4,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 1,
+    "interrupts": 0
+   },
+   "cross_town": null,
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3112,
+   "key": "ph1\r\r",
+   "reason": "shop:in-store-buy",
+   "town": 2,
+   "gold": 18389927,
+   "inventory_used": 20,
+   "store_type": 4,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 2,
+    "interrupts": 0
+   },
+   "cross_town": null,
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3113,
+   "key": "\u001b",
+   "reason": "shop:in-store-done",
+   "town": 2,
+   "gold": 18389879,
+   "inventory_used": 20,
+   "store_type": 4,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 3,
+    "interrupts": 0
+   },
+   "cross_town": null,
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3114,
+   "key": "\u001b`n\".",
+   "reason": "shop:approach",
+   "town": 2,
+   "gold": 18389879,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 4,
+    "interrupts": 0
+   },
+   "cross_town": null,
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3115,
+   "key": "\u001b",
+   "reason": "shop:observe-and-leave",
+   "town": 2,
+   "gold": 18389879,
+   "inventory_used": 20,
+   "store_type": 1,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 5,
+    "interrupts": 0
+   },
+   "cross_town": null,
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3116,
+   "key": "R300\r",
+   "reason": "town:wait-restock:alchemist",
+   "town": 2,
+   "gold": 18389879,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 6,
+    "interrupts": 0
+   },
+   "cross_town": null,
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3117,
+   "key": "R300\r",
+   "reason": "town:wait-restock:alchemist",
+   "town": 2,
+   "gold": 18389879,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 7,
+    "interrupts": 0
+   },
+   "cross_town": null,
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3118,
+   "key": "\u001b`n1111222222222222.",
+   "reason": "town:cross-town-shopping:travel-0",
+   "town": 2,
+   "gold": 18389879,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "travel",
+    "decisions": 1,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [],
+    "target_town_id": 0
+   },
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3119,
+   "key": "1ma",
+   "reason": "town:cross-town-shopping:travel-0",
+   "town": 2,
+   "gold": 18389879,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "travel",
+    "decisions": 2,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [],
+    "target_town_id": 0
+   },
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3120,
+   "key": "\u001b`n%.",
+   "reason": "shop:approach",
+   "town": 0,
+   "gold": 18389379,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 1,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0
+    ],
+    "target_town_id": null
+   },
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3121,
+   "key": "\u001b",
+   "reason": "shop:observe-and-leave",
+   "town": 0,
+   "gold": 18389379,
+   "inventory_used": 20,
+   "store_type": 4,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 2,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0
+    ],
+    "target_town_id": null
+   },
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3122,
+   "key": "\u001b`n966666666666666666666666666.",
+   "reason": "town:cross-town-shopping:travel-1",
+   "town": 0,
+   "gold": 18389379,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "travel",
+    "decisions": 1,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0
+    ],
+    "target_town_id": 1
+   },
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3123,
+   "key": "\u001b`n\".",
+   "reason": "shop:approach",
+   "town": 0,
+   "gold": 18389379,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 1,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0
+    ],
+    "target_town_id": 1
+   },
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3124,
+   "key": "\u001b",
+   "reason": "shop:observe-and-leave",
+   "town": 0,
+   "gold": 18389379,
+   "inventory_used": 20,
+   "store_type": 1,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 2,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0
+    ],
+    "target_town_id": 1
+   },
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3125,
+   "key": "R300\r",
+   "reason": "town:wait-restock:alchemist",
+   "town": 0,
+   "gold": 18389379,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 3,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0
+    ],
+    "target_town_id": 1
+   },
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3126,
+   "key": "R300\r",
+   "reason": "town:wait-restock:alchemist",
+   "town": 0,
+   "gold": 18389379,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 4,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0
+    ],
+    "target_town_id": 1
+   },
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3127,
+   "key": "Ef",
+   "reason": "town:eat-before-travel",
+   "town": 0,
+   "gold": 18389379,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 4,
+    "interrupts": 1
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0
+    ],
+    "target_town_id": 1
+   },
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3128,
+   "key": "\u001b`n3333666666666.",
+   "reason": "town:cross-town-shopping:travel-1",
+   "town": 0,
+   "gold": 18389379,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "travel",
+    "decisions": 1,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0
+    ],
+    "target_town_id": 1
+   },
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3129,
+   "key": "3mb",
+   "reason": "town:cross-town-shopping:travel-1",
+   "town": 0,
+   "gold": 18389379,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "travel",
+    "decisions": 2,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0
+    ],
+    "target_town_id": 1
+   },
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3130,
+   "key": "\u001b`n%.",
+   "reason": "shop:approach",
+   "town": 1,
+   "gold": 18388879,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 1,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0,
+     1
+    ],
+    "target_town_id": null
+   },
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3131,
+   "key": "\u001b",
+   "reason": "shop:observe-and-leave",
+   "town": 1,
+   "gold": 18388879,
+   "inventory_used": 20,
+   "store_type": 4,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 2,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0,
+     1
+    ],
+    "target_town_id": null
+   },
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3132,
+   "key": "\u001b`n999999999966666666666666666.",
+   "reason": "town:cross-town-shopping:travel-3",
+   "town": 1,
+   "gold": 18388879,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "travel",
+    "decisions": 1,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0,
+     1
+    ],
+    "target_town_id": 3
+   },
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3133,
+   "key": "\u001b`n\".",
+   "reason": "shop:approach",
+   "town": 1,
+   "gold": 18388879,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 1,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0,
+     1
+    ],
+    "target_town_id": 3
+   },
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3134,
+   "key": "\u001b",
+   "reason": "shop:observe-and-leave",
+   "town": 1,
+   "gold": 18388879,
+   "inventory_used": 20,
+   "store_type": 1,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 2,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0,
+     1
+    ],
+    "target_town_id": 3
+   },
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3135,
+   "key": "R300\r",
+   "reason": "town:wait-restock:alchemist",
+   "town": 1,
+   "gold": 18388879,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 3,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0,
+     1
+    ],
+    "target_town_id": 3
+   },
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3136,
+   "key": "R300\r",
+   "reason": "town:wait-restock:alchemist",
+   "town": 1,
+   "gold": 18388879,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 4,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0,
+     1
+    ],
+    "target_town_id": 3
+   },
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3137,
+   "key": "\u001b`n9999966666666.",
+   "reason": "town:cross-town-shopping:travel-3",
+   "town": 1,
+   "gold": 18388879,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "travel",
+    "decisions": 1,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0,
+     1
+    ],
+    "target_town_id": 3
+   },
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3138,
+   "key": "3md",
+   "reason": "town:cross-town-shopping:travel-3",
+   "town": 1,
+   "gold": 18388879,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "travel",
+    "decisions": 2,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0,
+     1
+    ],
+    "target_town_id": 3
+   },
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3139,
+   "key": "\u001b`n%.",
+   "reason": "shop:approach",
+   "town": 3,
+   "gold": 18388379,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 1,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0,
+     1,
+     3
+    ],
+    "target_town_id": null
+   },
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3140,
+   "key": "\u001b",
+   "reason": "shop:observe-and-leave",
+   "town": 3,
+   "gold": 18388379,
+   "inventory_used": 20,
+   "store_type": 4,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 2,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0,
+     1,
+     3
+    ],
+    "target_town_id": null
+   },
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3141,
+   "key": "\u001b`n\".",
+   "reason": "shop:approach",
+   "town": 3,
+   "gold": 18388379,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 3,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0,
+     1,
+     3
+    ],
+    "target_town_id": null
+   },
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3142,
+   "key": "\u001b",
+   "reason": "shop:observe-and-leave",
+   "town": 3,
+   "gold": 18388379,
+   "inventory_used": 20,
+   "store_type": 1,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 4,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0,
+     1,
+     3
+    ],
+    "target_town_id": null
+   },
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3143,
+   "key": "\u001b`n#.",
+   "reason": "shop:approach",
+   "town": 3,
+   "gold": 18388379,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 5,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0,
+     1,
+     3
+    ],
+    "target_town_id": null
+   },
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3144,
+   "key": "\u001b",
+   "reason": "shop:observe-and-leave",
+   "town": 3,
+   "gold": 18388379,
+   "inventory_used": 20,
+   "store_type": 2,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 6,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0,
+     1,
+     3
+    ],
+    "target_town_id": null
+   },
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3145,
+   "key": "\u001b`n'.",
+   "reason": "shop:approach",
+   "town": 3,
+   "gold": 18388379,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 7,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0,
+     1,
+     3
+    ],
+    "target_town_id": null
+   },
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3146,
+   "key": "\u001b",
+   "reason": "shop:observe-and-leave",
+   "town": 3,
+   "gold": 18388379,
+   "inventory_used": 20,
+   "store_type": 6,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 8,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0,
+     1,
+     3
+    ],
+    "target_town_id": null
+   },
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [
+     3
+    ],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3147,
+   "key": "1",
+   "reason": "town:entrance-step-off:town:end-step-off",
+   "town": 3,
+   "gold": 18388379,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 8,
+    "interrupts": 1
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0,
+     1,
+     3
+    ],
+    "target_town_id": null
+   },
+   "bm_tour": {
+    "armed": null,
+    "origin": null,
+    "seen": [
+     3
+    ],
+    "arrived": [],
+    "target": null,
+    "closed": null,
+    "why": null
+   }
+  },
+  {
+   "sequence": 3148,
+   "key": "\u001b`n7777777778888888888888888.",
+   "reason": "town:cross-town-bm-tour:travel-0",
+   "town": 3,
+   "gold": 18388379,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "travel",
+    "decisions": 1,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0,
+     1,
+     3
+    ],
+    "target_town_id": null
+   },
+   "bm_tour": {
+    "armed": true,
+    "origin": 3,
+    "seen": [
+     3
+    ],
+    "arrived": [],
+    "target": 0,
+    "closed": null,
+    "why": "gold"
+   }
+  },
+  {
+   "sequence": 3149,
+   "key": "1ma",
+   "reason": "town:cross-town-bm-tour:travel-0",
+   "town": 3,
+   "gold": 18388379,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "travel",
+    "decisions": 2,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0,
+     1,
+     3
+    ],
+    "target_town_id": null
+   },
+   "bm_tour": {
+    "armed": true,
+    "origin": 3,
+    "seen": [
+     3
+    ],
+    "arrived": [],
+    "target": 0,
+    "closed": null,
+    "why": "gold"
+   }
+  },
+  {
+   "sequence": 3150,
+   "key": "\u001b`n#.",
+   "reason": "shop:approach",
+   "town": 0,
+   "gold": 18387879,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 1,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0,
+     1,
+     3
+    ],
+    "target_town_id": null
+   },
+   "bm_tour": {
+    "armed": true,
+    "origin": 3,
+    "seen": [
+     3
+    ],
+    "arrived": [
+     0
+    ],
+    "target": null,
+    "closed": null,
+    "why": "gold"
+   }
+  },
+  {
+   "sequence": 3151,
+   "key": "\u001b",
+   "reason": "shop:observe-and-leave",
+   "town": 0,
+   "gold": 18387879,
+   "inventory_used": 20,
+   "store_type": 2,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 2,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0,
+     1,
+     3
+    ],
+    "target_town_id": null
+   },
+   "bm_tour": {
+    "armed": true,
+    "origin": 3,
+    "seen": [
+     3
+    ],
+    "arrived": [
+     0
+    ],
+    "target": null,
+    "closed": null,
+    "why": "gold"
+   }
+  },
+  {
+   "sequence": 3152,
+   "key": "\u001b`n'.",
+   "reason": "shop:approach",
+   "town": 0,
+   "gold": 18387879,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 3,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0,
+     1,
+     3
+    ],
+    "target_town_id": null
+   },
+   "bm_tour": {
+    "armed": true,
+    "origin": 3,
+    "seen": [
+     3
+    ],
+    "arrived": [
+     0
+    ],
+    "target": null,
+    "closed": null,
+    "why": "gold"
+   }
+  },
+  {
+   "sequence": 3153,
+   "key": "\u001b",
+   "reason": "shop:observe-and-leave",
+   "town": 0,
+   "gold": 18387879,
+   "inventory_used": 20,
+   "store_type": 6,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 4,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0,
+     1,
+     3
+    ],
+    "target_town_id": null
+   },
+   "bm_tour": {
+    "armed": true,
+    "origin": 3,
+    "seen": [
+     3,
+     0
+    ],
+    "arrived": [
+     0
+    ],
+    "target": null,
+    "closed": null,
+    "why": "gold"
+   }
+  },
+  {
+   "sequence": 3154,
+   "key": "1",
+   "reason": "town:entrance-step-off:town:end-step-off",
+   "town": 0,
+   "gold": 18387879,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 4,
+    "interrupts": 1
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0,
+     1,
+     3
+    ],
+    "target_town_id": null
+   },
+   "bm_tour": {
+    "armed": true,
+    "origin": 3,
+    "seen": [
+     3,
+     0
+    ],
+    "arrived": [
+     0
+    ],
+    "target": null,
+    "closed": null,
+    "why": "gold"
+   }
+  },
+  {
+   "sequence": 3155,
+   "key": "\u001b`n99999999996666666666666666666666666.",
+   "reason": "town:cross-town-bm-tour:travel-1",
+   "town": 0,
+   "gold": 18387879,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "travel",
+    "decisions": 1,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0,
+     1,
+     3
+    ],
+    "target_town_id": null
+   },
+   "bm_tour": {
+    "armed": true,
+    "origin": 3,
+    "seen": [
+     3,
+     0
+    ],
+    "arrived": [
+     0
+    ],
+    "target": 1,
+    "closed": null,
+    "why": "gold"
+   }
+  },
+  {
+   "sequence": 3156,
+   "key": "3mb",
+   "reason": "town:cross-town-bm-tour:travel-1",
+   "town": 0,
+   "gold": 18387879,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "travel",
+    "decisions": 2,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0,
+     1,
+     3
+    ],
+    "target_town_id": null
+   },
+   "bm_tour": {
+    "armed": true,
+    "origin": 3,
+    "seen": [
+     3,
+     0
+    ],
+    "arrived": [
+     0
+    ],
+    "target": 1,
+    "closed": null,
+    "why": "gold"
+   }
+  },
+  {
+   "sequence": 3157,
+   "key": "\u001b`n'.",
+   "reason": "shop:approach",
+   "town": 1,
+   "gold": 18387379,
+   "inventory_used": 20,
+   "store_type": null,
+   "visit_stage": {
+    "stage": "buy",
+    "decisions": 1,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0,
+     1,
+     3
+    ],
+    "target_town_id": null
+   },
+   "bm_tour": {
+    "armed": true,
+    "origin": 3,
+    "seen": [
+     3,
+     0
+    ],
+    "arrived": [
+     0,
+     1
+    ],
+    "target": null,
+    "closed": null,
+    "why": "gold"
+   }
+  },
+  {
+   "sequence": 3158,
+   "key": "5",
+   "reason": "town:blocked:stage-deadline:buy",
+   "town": 1,
+   "gold": 18387379,
+   "inventory_used": 20,
+   "store_type": 6,
+   "visit_stage": {
+    "stage": "rewrite",
+    "decisions": 1,
+    "interrupts": 0
+   },
+   "cross_town": {
+    "trigger_town_id": 2,
+    "candidate_order": [
+     0,
+     1,
+     3
+    ],
+    "tried_towns": [
+     0,
+     1,
+     3
+    ],
+    "target_town_id": null
+   },
+   "bm_tour": {
+    "armed": true,
+    "origin": 3,
+    "seen": [
+     3,
+     0,
+     1
+    ],
+    "arrived": [
+     0,
+     1
+    ],
+    "target": null,
+    "closed": null,
+    "why": "gold"
+   }
+  }
+ ]
+}
