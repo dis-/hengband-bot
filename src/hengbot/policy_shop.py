@@ -6847,6 +6847,18 @@ class ShopMixin(InStoreMixin):
             step = self._town_map_goal_step(
                 snapshot, self._town_map.store_position(store_type)
             )
+        if step is None:
+            # Zul's ground is MOUNTAIN (WALL + CAN_FLY): the floor index, the town map and
+            # the game's travel have no route over it, a levitating player walks onto it.
+            # n1-a life-546 (2026-12-13 20:56): landed at (64,1) from the global map, the
+            # General Store's travel found no route twice and the walk toward the
+            # synthetic goal below met a mountain (no-key-exhausted).
+            goals = {grid.position for grid in snapshot.grids.values()
+                     if grid.store_number == store_type}
+            if self._town_map_active(snapshot):
+                goals.add(self._town_map.store_position(store_type))
+            goals.discard(None)
+            step = zul_trip.levitated_step(self, snapshot, frozenset(goals))
         if (
             step is None
             and self._shopping_approach_goal is not None
