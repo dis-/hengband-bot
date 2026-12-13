@@ -13,7 +13,9 @@ section 9 has the rule; ``ops/select_tests.py`` the test selection; ``ops/check.
  1. rebases the branch onto ``main`` in its own worktree (``.worktrees/<branch>``); DECISIONS.md
     rows that both sides appended merge by ``.gitattributes`` ``merge=union`` (no sed);
  2. regenerates the town work manifest and commits it when it changed (as the old scripts did);
- 3. runs ``check`` on that tree and stops on any lint or unlisted failure;
+ 3. runs ``check`` on that tree and stops on a blocking lint or any failing test of the selection
+    (owner 2026-12-13: the branch's own tests and recent tests naming a changed function; no
+    KNOWN_FAILURES list);
  4. calls ``<guard-tools>/merge_with_hold.sh`` (PDCA_SKIP_TESTS merge, checks.json entry), which
     prints ``LANDED <branch>`` or ``HELD``;
  5. optionally tags ``bot-<sha9>`` (``--tag``; the old flow never created tags);
@@ -122,11 +124,15 @@ def regenerate_manifest(tree: Path) -> None:
 # ---------------------------------------------------------------- stages
 def do_select(repo: Path, head: str, base: str, ceiling: int) -> selecting.Selection:
     selection = selecting.select_for(head, base, ceiling, repo)
-    emit(f'SELECT changed-modules={len(selection.changed_modules)} changed-tests={len(selection.changed_tests)} '
-         f'direct={len(selection.direct)} one-level={len(selection.one_level)} '
-         f'selected={len(selection.selected)} left-out={len(selection.left_out)} ceiling={ceiling}')
+    emit(f'SELECT own={len(selection.own)} sibling={len(selection.kept_siblings)} '
+         f'sibling-candidates={len(selection.sibling)} changed-defs={len(selection.changed_defs)} '
+         f'selected={len(selection.selected)} left-out={len(selection.left_out)} ceiling={ceiling} '
+         f'recent-days={selecting.RECENT_DAYS} reference={selection.reference}')
+    if selection.plain_words:
+        emit(f'PLAIN-WORDS not searched (one word in more than {selecting.PLAIN_WORD_HITS} recent modules): '
+             f'{", ".join(selection.plain_words)}')
     if selection.left_out:
-        emit(f'LEFT-OUT {len(selection.left_out)} module(s) above the ceiling (not run):')
+        emit(f'LEFT-OUT {len(selection.left_out)} sibling module(s) above the ceiling (not run):')
         for name in selection.left_out:
             emit(f'  left-out {name}')
     return selection
@@ -144,7 +150,8 @@ def do_check(tree: Path, base: str, args) -> checking.CheckResult:
     log_dir = Path(args.out).with_suffix('.logs') if args.out else None
     if log_dir:
         log_dir.mkdir(parents=True, exist_ok=True)
-    result.tests = checking.run_tests(tree, selection.selected, args.workers, args.batch, log_dir, emit)
+    result.tests = checking.run_tests(tree, selection.own, selection.kept_siblings, args.workers, args.batch,
+                                      log_dir, emit)
     emit('CHECK-OK' if result.ok else 'CHECK-FAILED tests')
     return result
 
@@ -162,8 +169,10 @@ def finish(code: int) -> int:
 def cmd_select(args) -> int:
     repo = repo_root(Path(args.repo))
     selection = do_select(repo, rev(args.branch, repo), args.base, args.ceiling)
-    for name in selection.selected:
-        emit(f'  run {name}')
+    for name in selection.own:
+        emit(f'  run {name} (own)')
+    for name in selection.kept_siblings:
+        emit(f'  run {name} (sibling: {", ".join(selection.hits.get(name, []))})')
     if args.json:
         Path(args.json).write_text(json.dumps(selection.as_dict(), indent=1) + '\n', encoding='utf-8')
     return RC_OK
@@ -244,7 +253,7 @@ def publish(repo: Path, branch: str, main_before: str, result, args) -> int:
         emit('MAIN-MOVED')
         return RC_MAIN_MOVED
     tools = Path(args.guard_tools)
-    tests = (result.selection or {}).get('changed_tests', [])
+    tests = (result.selection or {}).get('own', [])
     entry = json.dumps({'id': branch, 'owner': args.owner, 'tests': tests}, ensure_ascii=False)
     merged = subprocess.run([sh(), str(tools / 'merge_with_hold.sh'), branch, branch, entry], cwd=repo,
                             capture_output=True, text=True, encoding='utf-8', errors='replace',
@@ -283,7 +292,8 @@ def parser() -> argparse.ArgumentParser:
         p.add_argument('--repo', default='.', help='any checkout of the repository (default: cwd)')
         p.add_argument('--base', default='main', help='the branch landed on (default main)')
         p.add_argument('--ceiling', type=int, default=selecting.DEFAULT_CEILING,
-                       help=f'most test modules to run (default {selecting.DEFAULT_CEILING})')
+                       help=f'most sibling test modules to run; own tests are never cut '
+                            f'(default {selecting.DEFAULT_CEILING})')
         if tests:
             p.add_argument('--workers', type=int, default=2,
                            help='test lanes (known_failures_check caps at 2; 2 measured safe 2026-12-10)')

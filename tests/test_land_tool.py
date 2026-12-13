@@ -1,32 +1,41 @@
-"""ops/land.py: test selection, the zero-unlisted-failures check, and DECISIONS.md merge=union.
+"""ops/land.py: the test selection, the landing gate, the lint tiers and DECISIONS.md merge=union.
 
-Owner decision 2026-12-10: a landing runs the changed files' tests and the test modules that import
-them, and stops on any failure tests/KNOWN_FAILURES.txt does not list.  These tests build throwaway
-git repositories; nothing touches the real repository or the server.
+Owner decision 2026-12-13 (「縮める」): a landing runs the branch's own test modules and the test
+modules added in the last 14 days that name a function the branch changed (at most 24, newest
+first); any failure of either stops it, and tests/KNOWN_FAILURES.txt is not read.  The lints run
+by tier (ops/check.py LINT_TIERS).  These tests build throwaway git repositories and start no
+Python process: the lint and test runs are replaced by fakes.
 """
 from __future__ import annotations
 
 import contextlib
+from datetime import date
 import io
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from ops import check as checking  # noqa: E402
 from ops import land  # noqa: E402
 from ops import select_tests  # noqa: E402
 
 
-def git(cwd: Path, *args: str) -> str:
+def git(cwd: Path, *args: str, when: str | None = None) -> str:
+    env = None
+    if when:
+        env = {**os.environ, 'GIT_AUTHOR_DATE': f'{when}T12:00:00', 'GIT_COMMITTER_DATE': f'{when}T12:00:00'}
     run = subprocess.run(['git', *args], cwd=cwd, capture_output=True, text=True,
-                         encoding='utf-8', errors='replace')
+                         encoding='utf-8', errors='replace', env=env)
     if run.returncode:
         raise AssertionError(f'git {args}: {run.stderr}')
     return run.stdout.strip()
@@ -44,50 +53,148 @@ def init_repo(path: Path) -> None:
     git(path, 'config', 'core.autocrlf', 'false')
 
 
-def commit_all(path: Path, message: str) -> None:
+def commit_all(path: Path, message: str, when: str | None = None) -> None:
     git(path, 'add', '-A')
-    git(path, 'commit', '-q', '-m', message)
+    git(path, 'commit', '-q', '-m', message, when=when)
 
 
-class ImportScanTest(unittest.TestCase):
-    def test_absolute_relative_and_bare_helper_imports(self):
-        known = {'hengbot', 'hengbot.a', 'hengbot.b', 'hengbot.c', 'tests.support', 'tests.test_x',
-                 'scripts.some_lint', 'ops.land'}
-        source = ('import hengbot.a\nfrom hengbot import b\nfrom . import c\nimport support\n'
-                  'import some_lint\nfrom ops import land\n'
-                  'def f():\n    from hengbot.missing import thing\n')
-        self.assertEqual(select_tests.imports_of(source, 'hengbot.z', known),
-                         {'hengbot', 'hengbot.a', 'hengbot.b', 'hengbot.c', 'tests.support',
-                          'scripts.some_lint', 'ops.land'})
-
-    def test_selection_order_one_level_hubs_and_ceiling(self):
-        graph = select_tests.Graph({
-            'hengbot.changed': set(), 'hengbot.user': {'hengbot.changed'},
-            'hengbot.hub': {'hengbot.changed'}, 'hengbot.other': set(),
-            'tests.test_own': {'hengbot.changed'},
-            'tests.test_two': {'hengbot.changed', 'tests.test_own'},
-            'tests.test_direct_b': {'hengbot.changed'},
-            'tests.test_via_user': {'hengbot.user'},
-            'tests.test_via_hub_only': {'hengbot.hub'},
-            'tests.test_hub_fan1': {'hengbot.hub'}, 'tests.test_unrelated': {'hengbot.other'},
-        })
-        changed = ['src/hengbot/changed.py', 'tests/test_own.py', 'README.md']
-        selection = select_tests.select(graph, changed, ceiling=100, hub_fanin=2)
-        self.assertEqual(selection.changed_tests, ['tests.test_own'])
-        # Most changed modules imported first, then by name.
-        self.assertEqual(selection.direct, ['tests.test_two', 'tests.test_direct_b'])
-        # hengbot.hub has 2 test importers (== hub_fanin, not above) so it carries; lower it to 1.
-        selection = select_tests.select(graph, changed, ceiling=100, hub_fanin=1)
-        self.assertEqual(selection.one_level, ['tests.test_via_user'])
-        cut = select_tests.select(graph, changed, ceiling=2, hub_fanin=1)
-        self.assertEqual(cut.selected, ['tests.test_own', 'tests.test_two'])
-        self.assertEqual(cut.left_out, ['tests.test_direct_b', 'tests.test_via_user'])
-        # The branch's own tests run even above the ceiling.
-        self.assertEqual(select_tests.select(graph, changed, ceiling=0).selected, ['tests.test_own'])
+THING_BASE = '''\
+import functools
 
 
-class CheckStopsOnUnlistedFailureTest(unittest.TestCase):
-    """A throwaway repository with a seeded failing test; ``check`` must stop unless it is listed."""
+def alpha(x):
+    return x + 1
+
+
+@functools.lru_cache
+def beta():
+    return 2
+
+
+class Thing:
+    def gamma(self):
+        def ranked():
+            return 3
+        return ranked()
+
+    def __init__(self):
+        self.value = 0
+
+
+def doomed():
+    return 4
+'''
+
+
+class DefNameTest(unittest.TestCase):
+    """The function names a ``git diff -U0`` text changes, read from the AST of both sides."""
+
+    def test_hunks_map_to_enclosing_functions_on_both_sides(self):
+        diff = ('diff --git a/src/hengbot/thing.py b/src/hengbot/thing.py\n'
+                '--- a/src/hengbot/thing.py\n+++ b/src/hengbot/thing.py\n'
+                '@@ -5 +5 @@ def alpha(x):\n-    return x + 1\n+    return x + 2\n'
+                '@@ -16,0 +17 @@ class Thing:\n+            pass\n'
+                '@@ -23,2 +24,0 @@\n-def doomed():\n-    return 4\n'
+                'diff --git a/scripts/gone.py b/scripts/gone.py\n'
+                '--- a/scripts/gone.py\n+++ /dev/null\n@@ -1,2 +0,0 @@\n-def vanished():\n-    pass\n')
+        changes = select_tests.changed_lines(diff)
+        self.assertEqual([(change.old_path, change.new_path) for change in changes],
+                         [('src/hengbot/thing.py', 'src/hengbot/thing.py'), ('scripts/gone.py', None)])
+        thing, gone = changes
+        self.assertEqual(thing.old_lines, {5, 23, 24})
+        self.assertEqual(thing.new_lines, {5, 17, 24, 25})   # the cut at 24 looks at 24 and 25
+        self.assertEqual(gone.old_lines, {1, 2})
+        tip = THING_BASE.replace('x + 1', 'x + 2').replace(
+            '            return 3\n', '            return 3\n            pass\n')
+        names = (select_tests.enclosing_defs(THING_BASE, thing.old_lines)
+                 | select_tests.enclosing_defs(tip, thing.new_lines)
+                 | select_tests.enclosing_defs('def vanished():\n    pass\n', gone.old_lines))
+        self.assertEqual(names, {'alpha', 'gamma', 'ranked', 'doomed', 'vanished'})
+
+    def test_a_decorator_line_belongs_to_its_function(self):
+        self.assertEqual(select_tests.enclosing_defs(THING_BASE, {8}), {'beta'})
+
+    def test_dunder_and_generic_names_are_not_searched(self):
+        self.assertFalse(select_tests.meaningful('__init__'))
+        self.assertFalse(select_tests.meaningful('main'))
+        self.assertFalse(select_tests.meaningful('setUp'))
+        self.assertTrue(select_tests.meaningful('_guardian_fight_viable'))
+        pattern = select_tests.names_pattern(['alpha', '_beta'])
+        self.assertEqual(pattern.findall('alpha(1); alphabet; self._beta; x_beta; beta'), ['alpha', '_beta'])
+
+    def test_a_plain_word_found_everywhere_is_not_searched(self):
+        limit = select_tests.PLAIN_WORD_HITS
+        found_in = {f'tests/test_{index}.py': ['_town_key', 'observe'] for index in range(limit + 1)}
+        self.assertEqual(select_tests.plain_words(['observe', '_town_key'], found_in), {'observe'})
+        fewer = dict(list(found_in.items())[:limit])
+        self.assertEqual(select_tests.plain_words(['observe', '_town_key'], fewer), set())
+
+
+class ChooseTest(unittest.TestCase):
+    """Own tests are never cut; siblings are 14 days old at most, newest first, at most ``ceiling``."""
+
+    REFERENCE = date(2026, 12, 13)
+
+    def test_cutoff_ceiling_and_order(self):
+        candidates = {
+            'tests.test_today': date(2026, 12, 13), 'tests.test_b_week': date(2026, 12, 6),
+            'tests.test_a_week': date(2026, 12, 6), 'tests.test_edge': date(2026, 11, 29),
+            'tests.test_old': date(2026, 11, 28), 'tests.test_own_too': date(2026, 12, 13),
+        }
+        selection = select_tests.choose(['tests.test_own_too', 'tests.test_own'], candidates, ceiling=3,
+                                        reference=self.REFERENCE)
+        self.assertEqual(selection.own, ['tests.test_own', 'tests.test_own_too'])
+        # 14 days back (11-29) is still recent, 15 (11-28) is not; an own test is not a sibling.
+        self.assertEqual(selection.sibling, ['tests.test_today', 'tests.test_a_week', 'tests.test_b_week',
+                                             'tests.test_edge'])
+        self.assertEqual(selection.selected, ['tests.test_own', 'tests.test_own_too', 'tests.test_today',
+                                              'tests.test_a_week', 'tests.test_b_week'])
+        self.assertEqual(selection.left_out, ['tests.test_edge'])
+        self.assertEqual(selection.kept_siblings, ['tests.test_today', 'tests.test_a_week', 'tests.test_b_week'])
+
+    def test_own_tests_run_above_the_ceiling(self):
+        own = [f'tests.test_own{index}' for index in range(30)]
+        selection = select_tests.choose(own, {'tests.test_s': self.REFERENCE}, ceiling=0, reference=self.REFERENCE)
+        self.assertEqual(selection.selected, sorted(own))
+        self.assertEqual(selection.left_out, ['tests.test_s'])
+
+    def test_added_dates_keep_the_latest_add(self):
+        text = '@@@2026-12-10\ntests/test_a.py\n\n@@@2026-11-01\ntests/test_a.py\ntests/test_b.py\n'
+        self.assertEqual(select_tests.parse_added_dates(text),
+                         {'tests/test_a.py': date(2026, 12, 10), 'tests/test_b.py': date(2026, 11, 1)})
+
+
+class SelectForRepositoryTest(unittest.TestCase):
+    """``select_for`` on a throwaway repository with dated commits."""
+
+    def test_own_and_recent_siblings_that_name_a_changed_function(self):
+        with tempfile.TemporaryDirectory(prefix='land-select-') as directory:
+            repo = Path(directory)
+            init_repo(repo)
+            write(repo / 'src' / 'hengbot' / 'thing.py', THING_BASE)
+            write(repo / 'tests' / 'test_old.py', 'from hengbot.thing import alpha\nalpha(1)\n')
+            commit_all(repo, 'old', when='2026-11-01')
+            write(repo / 'tests' / 'test_recent.py', 'from hengbot import thing\nthing.alpha(1)\n')
+            write(repo / 'tests' / 'test_beta.py', 'from hengbot.thing import beta\n')
+            write(repo / 'tests' / 'test_word.py', 'alphabet = 1\n')
+            write(repo / 'tests' / 'helper.py', 'alpha = 1\n')
+            commit_all(repo, 'recent', when='2026-12-05')
+            git(repo, 'checkout', '-q', '-b', 'topic')
+            write(repo / 'src' / 'hengbot' / 'thing.py', THING_BASE.replace('x + 1', 'x + 2'))
+            write(repo / 'tests' / 'test_own.py', 'import unittest\n')
+            commit_all(repo, 'change alpha', when='2026-12-13')
+            selection = select_tests.select_for('topic', 'main', cwd=repo)
+        self.assertEqual(selection.changed_defs, ['alpha'])
+        self.assertEqual(selection.own, ['tests.test_own'])
+        # test_old names alpha but was added 42 days before the tip; test_word only says alphabet;
+        # helper.py is not a test module.
+        self.assertEqual(selection.sibling, ['tests.test_recent'])
+        self.assertEqual(selection.hits, {'tests.test_recent': ['alpha']})
+        self.assertEqual(selection.reference, '2026-12-13')
+
+
+class CheckGateTest(unittest.TestCase):
+    """``land.py check``: blocking lints, report-only and dropped lints, and every test failure blocks."""
 
     def setUp(self):
         self.directory = Path(tempfile.mkdtemp(prefix='land-fixture-'))
@@ -95,25 +202,40 @@ class CheckStopsOnUnlistedFailureTest(unittest.TestCase):
         repo = self.directory / 'repo'
         repo.mkdir()
         init_repo(repo)
-        for name in ('known_failures_check.py', 'test_timing_runner.py'):
-            shutil.copy(ROOT / 'scripts' / name, repo / 'scripts' / name) if (repo / 'scripts').exists() \
-                else ((repo / 'scripts').mkdir(), shutil.copy(ROOT / 'scripts' / name, repo / 'scripts' / name))
-        write(repo / 'scripts' / 'fixture_lint.py', "print('fixture_lint: 0 finding(s) bad=0')\n")
-        write(repo / 'src' / 'hengbot' / '__init__.py', '')
-        write(repo / 'src' / 'hengbot' / 'thing.py', 'VALUE = 1\n')
-        write(repo / 'tests' / '__init__.py', '')
-        write(repo / 'tests' / 'test_thing.py',
-              'import unittest\nfrom hengbot import thing\n\n\nclass ThingTest(unittest.TestCase):\n'
-              '    def test_value(self):\n        self.assertEqual(thing.VALUE, 1)\n')
-        write(repo / 'tests' / 'test_elsewhere.py',
-              'import unittest\n\n\nclass ElsewhereTest(unittest.TestCase):\n'
-              '    def test_fails_but_not_selected(self):\n        self.fail("never selected")\n')
-        write(repo / 'tests' / 'KNOWN_FAILURES.txt', '# fixture\n')
+        for name in ('block_lint', 'report_lint', 'dropped_lint'):
+            write(repo / 'scripts' / f'{name}.py', f"print('{name}: ok')\n")
+        write(repo / 'src' / 'hengbot' / 'thing.py', 'def value():\n    return 1\n')
+        write(repo / 'tests' / 'test_thing.py', 'from hengbot import thing\nthing.value()\n')
+        write(repo / 'tests' / 'test_elsewhere.py', 'import unittest\n')
+        write(repo / 'tests' / 'KNOWN_FAILURES.txt', '# frozen\ntests.test_thing.ThingTest.test_value\n')
         commit_all(repo, 'base')
         git(repo, 'checkout', '-q', '-b', 'topic')
-        write(repo / 'src' / 'hengbot' / 'thing.py', 'VALUE = 2\n')  # seeds the failure of test_value
-        commit_all(repo, 'change thing')
+        write(repo / 'src' / 'hengbot' / 'thing.py', 'def value():\n    return 2\n')
+        write(repo / 'tests' / 'test_own.py', 'import unittest\n')
+        commit_all(repo, 'change value')
         self.repo = repo
+        self.lint_codes = {'block_lint': 0, 'report_lint': 0, 'dropped_lint': 0}
+        self.failures: dict[str, str] = {}
+        self.ran_lints: list[str] = []
+        self.ran_modules: list[str] = []
+        tiers = {'block_lint': (checking.BLOCK, 'fixture'), 'report_lint': (checking.REPORT, 'fixture'),
+                 'dropped_lint': (checking.DROP, 'fixture')}
+        patches = [mock.patch.dict(checking.LINT_TIERS, tiers),
+                   mock.patch.object(checking, 'run_lint_process', side_effect=self.fake_lint),
+                   mock.patch.object(checking, 'load_runner', return_value=self)]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def fake_lint(self, script, tree, env):
+        name = Path(script).stem
+        self.ran_lints.append(name)
+        code = self.lint_codes.get(name, 0)
+        return code, f'{name}: bad={code}\n'
+
+    def run_modules(self, modules, workers, batch, timings, log_dir, progress):
+        self.ran_modules = list(modules)
+        return dict(self.failures), len(modules)
 
     def run_check(self) -> tuple[int, str, dict]:
         out = self.directory / 'result.json'
@@ -123,33 +245,69 @@ class CheckStopsOnUnlistedFailureTest(unittest.TestCase):
                               '--out', str(out)])
         return code, stream.getvalue(), json.loads(out.read_text(encoding='utf-8'))
 
-    def test_unlisted_failure_stops_the_check(self):
-        code, text, result = self.run_check()
-        self.assertEqual(code, land.RC_CHECK_FAILED, text)
-        self.assertIn('LINTS-END bad=0', text)
-        self.assertIn('UNLISTED FAIL: tests.test_thing.ThingTest.test_value', text)
-        self.assertIn('LAND-RC=1', text)
-        self.assertEqual(result['tests']['modules'], ['tests.test_thing'])
-        self.assertFalse(result['ok'])
-
-    def test_listed_failure_passes_the_check(self):
-        write(self.repo / 'tests' / 'KNOWN_FAILURES.txt',
-              '# fixture\ntests.test_thing.ThingTest.test_value\n')
-        commit_all(self.repo, 'list the failure')
+    def test_green_selection_passes_and_dropped_lints_do_not_run(self):
         code, text, result = self.run_check()
         self.assertEqual(code, land.RC_OK, text)
-        self.assertIn('TESTS-END modules=1 tests=1 failing=1 unlisted=0', text)
-        self.assertIn('LAND-RC=0', text)
+        self.assertEqual(self.ran_modules, ['tests.test_own', 'tests.test_thing'])
+        self.assertNotIn('dropped_lint', self.ran_lints)
+        self.assertIn('LINT skip dropped_lint', text)
+        self.assertIn('TESTS-END modules=2 tests=2 failing=0 own=0 sibling=0', text)
+        self.assertIn('CHECK-OK', text)
         self.assertTrue(result['ok'])
 
-    def test_a_failing_lint_stops_before_the_tests(self):
-        write(self.repo / 'scripts' / 'broken_lint.py', "print('broken_lint: 1 finding bad=1')\nraise SystemExit(1)\n")
-        commit_all(self.repo, 'a red lint')
+    def test_a_sibling_failure_blocks_even_when_the_frozen_list_names_it(self):
+        self.failures = {'tests.test_thing.ThingTest.test_value': 'FAIL'}
         code, text, result = self.run_check()
         self.assertEqual(code, land.RC_CHECK_FAILED, text)
-        self.assertIn('LINT FAIL broken_lint rc=1', text)
-        self.assertIn('LINTS-END bad=1', text)
+        self.assertIn('FAIL: tests.test_thing.ThingTest.test_value [FAIL] (sibling)', text)
+        self.assertIn('CHECK-FAILED tests', text)
+        self.assertNotIn('UNLISTED', text)
+        self.assertEqual(result['tests']['sibling_failing'], ['tests.test_thing.ThingTest.test_value'])
+        self.assertFalse(result['ok'])
+
+    def test_an_own_failure_blocks(self):
+        self.failures = {'tests.test_own (import)': 'ERROR'}
+        code, text, _ = self.run_check()
+        self.assertEqual(code, land.RC_CHECK_FAILED, text)
+        self.assertIn('FAIL: tests.test_own (import) [ERROR] (own)', text)
+        self.assertIn('LAND-RC=1', text)
+
+    def test_a_report_only_lint_reports_and_does_not_block(self):
+        self.lint_codes['report_lint'] = 1
+        code, text, result = self.run_check()
+        self.assertEqual(code, land.RC_OK, text)
+        self.assertIn('LINT REPORT: report_lint rc=1', text)
+        self.assertIn('LINTS-END bad=0 reported=1', text)
+        self.assertEqual(result['lint_reported'], 1)
+
+    def test_a_blocking_lint_stops_before_the_tests(self):
+        self.lint_codes['block_lint'] = 1
+        code, text, result = self.run_check()
+        self.assertEqual(code, land.RC_CHECK_FAILED, text)
+        self.assertIn('LINT FAIL block_lint rc=1', text)
+        self.assertIn('CHECK-FAILED lints', text)
         self.assertIsNone(result['tests'])
+        self.assertEqual(self.ran_modules, [])
+
+    def test_an_unclassified_lint_blocks(self):
+        write(self.repo / 'scripts' / 'new_lint.py', "print('new_lint: bad=1')\n")
+        commit_all(self.repo, 'a new lint')
+        self.lint_codes['new_lint'] = 1
+        code, text, _ = self.run_check()
+        self.assertEqual(code, land.RC_CHECK_FAILED, text)
+        self.assertIn('LINT unclassified new_lint', text)
+        self.assertIn('LINT FAIL new_lint rc=1', text)
+
+
+class LintTierTableTest(unittest.TestCase):
+    """Every lint of this repository has a row, and the table names no lint that is gone."""
+
+    def test_rows_match_the_scripts(self):
+        scripts = {path.stem for path in checking.discover_lints(ROOT)}
+        self.assertEqual(sorted(scripts - set(checking.LINT_TIERS)), [])
+        self.assertEqual(sorted(set(checking.LINT_TIERS) - scripts), [])
+        self.assertTrue(all(tier in (checking.BLOCK, checking.REPORT, checking.DROP) and reason
+                            for tier, reason in checking.LINT_TIERS.values()))
 
 
 class DecisionsUnionMergeTest(unittest.TestCase):
