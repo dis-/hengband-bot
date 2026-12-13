@@ -1,8 +1,9 @@
 """ops/land.py: the test selection, the landing gate, the lint tiers and DECISIONS.md merge=union.
 
 Owner decision 2026-12-13 (「縮める」): a landing runs the branch's own test modules and the test
-modules added in the last 14 days that name a function the branch changed (at most 24, newest
-first); any failure of either stops it, and tests/KNOWN_FAILURES.txt is not read.  The lints run
+modules added in the last 14 days that name a function the branch changed (at most 8, newest
+first; a tool's function only in that tool's tests).  An own failure stops it; a sibling's is
+printed as SIBLING-RED (coordinator 2026-12-13); tests/KNOWN_FAILURES.txt is not read.  The lints run
 by tier (ops/check.py LINT_TIERS).  These tests build throwaway git repositories and start no
 Python process: the lint and test runs are replaced by fakes.
 """
@@ -178,19 +179,36 @@ class SelectForRepositoryTest(unittest.TestCase):
             write(repo / 'tests' / 'test_beta.py', 'from hengbot.thing import beta\n')
             write(repo / 'tests' / 'test_word.py', 'alphabet = 1\n')
             write(repo / 'tests' / 'helper.py', 'alpha = 1\n')
+            write(repo / 'scripts' / 'some_tool.py', 'def tool_func():\n    return 1\n')
+            write(repo / 'ops' / 'check.py', 'def gate_func():\n    return 1\n')
+            write(repo / 'tests' / 'test_some_tool.py', 'import some_tool\nsome_tool.tool_func()\n')
+            write(repo / 'tests' / 'test_ops_check.py', 'from ops import check\ncheck.gate_func()\n')
+            # A recorded bot test that happens to say the tools' function names but not the tools.
+            write(repo / 'tests' / 'test_bot_recorded.py', 'tool_func = gate_func = None  # check\n')
             commit_all(repo, 'recent', when='2026-12-05')
             git(repo, 'checkout', '-q', '-b', 'topic')
             write(repo / 'src' / 'hengbot' / 'thing.py', THING_BASE.replace('x + 1', 'x + 2'))
+            write(repo / 'scripts' / 'some_tool.py', 'def tool_func():\n    return 2\n')
+            write(repo / 'ops' / 'check.py', 'def gate_func():\n    return 2\n')
             write(repo / 'tests' / 'test_own.py', 'import unittest\n')
-            commit_all(repo, 'change alpha', when='2026-12-13')
+            commit_all(repo, 'change alpha and the tools', when='2026-12-13')
             selection = select_tests.select_for('topic', 'main', cwd=repo)
-        self.assertEqual(selection.changed_defs, ['alpha'])
+        self.assertEqual(selection.changed_defs, ['alpha', 'gate_func', 'tool_func'])
         self.assertEqual(selection.own, ['tests.test_own'])
         # test_old names alpha but was added 42 days before the tip; test_word only says alphabet;
-        # helper.py is not a test module.
-        self.assertEqual(selection.sibling, ['tests.test_recent'])
-        self.assertEqual(selection.hits, {'tests.test_recent': ['alpha']})
+        # helper.py is not a test module; test_bot_recorded names the tools' functions but neither
+        # imports nor names the tool modules.
+        self.assertEqual(selection.sibling, ['tests.test_ops_check', 'tests.test_recent', 'tests.test_some_tool'])
+        self.assertEqual(selection.hits, {'tests.test_recent': ['alpha'], 'tests.test_some_tool': ['tool_func'],
+                                          'tests.test_ops_check': ['gate_func']})
         self.assertEqual(selection.reference, '2026-12-13')
+
+    def test_an_ops_tool_is_named_through_ops(self):
+        reference = select_tests.tool_reference('ops/check.py')
+        self.assertTrue(reference.search('from ops import land, check\n'))
+        self.assertTrue(reference.search('ops.check.run_lints'))
+        self.assertFalse(reference.search('self.check(x)  # a check'))
+        self.assertTrue(select_tests.tool_reference('scripts/weight_halt_lint.py').search('import weight_halt_lint'))
 
 
 class CheckGateTest(unittest.TestCase):
@@ -255,21 +273,24 @@ class CheckGateTest(unittest.TestCase):
         self.assertIn('CHECK-OK', text)
         self.assertTrue(result['ok'])
 
-    def test_a_sibling_failure_blocks_even_when_the_frozen_list_names_it(self):
+    def test_a_sibling_failure_is_reported_and_does_not_block(self):
         self.failures = {'tests.test_thing.ThingTest.test_value': 'FAIL'}
         code, text, result = self.run_check()
-        self.assertEqual(code, land.RC_CHECK_FAILED, text)
-        self.assertIn('FAIL: tests.test_thing.ThingTest.test_value [FAIL] (sibling)', text)
-        self.assertIn('CHECK-FAILED tests', text)
+        self.assertEqual(code, land.RC_OK, text)
+        self.assertIn('SIBLING-RED: tests.test_thing.ThingTest.test_value [FAIL]', text)
+        self.assertIn('TESTS-END modules=2 tests=2 failing=1 own=0 sibling=1', text)
+        self.assertIn('CHECK-OK', text)
         self.assertNotIn('UNLISTED', text)
         self.assertEqual(result['tests']['sibling_failing'], ['tests.test_thing.ThingTest.test_value'])
-        self.assertFalse(result['ok'])
+        self.assertTrue(result['ok'])
 
     def test_an_own_failure_blocks(self):
-        self.failures = {'tests.test_own (import)': 'ERROR'}
+        self.failures = {'tests.test_own (import)': 'ERROR', 'tests.test_thing.ThingTest.test_value': 'FAIL'}
         code, text, _ = self.run_check()
         self.assertEqual(code, land.RC_CHECK_FAILED, text)
         self.assertIn('FAIL: tests.test_own (import) [ERROR] (own)', text)
+        self.assertIn('SIBLING-RED: tests.test_thing.ThingTest.test_value [FAIL]', text)
+        self.assertIn('CHECK-FAILED tests', text)
         self.assertIn('LAND-RC=1', text)
 
     def test_a_report_only_lint_reports_and_does_not_block(self):

@@ -1,9 +1,11 @@
-"""The landing check: the blocking lints at zero, and no failure in the selected test modules.
+"""The landing check: the blocking lints at zero, and no failure in the branch's own test modules.
 
 Owner decision 2026-12-13 (「縮める」): a landing runs the branch's own test modules and the recent
-(14 days) test modules that name a function the branch changed (ops/select_tests.py).  Any failing or
-erroring test id of either group stops the landing; ``tests/KNOWN_FAILURES.txt`` is frozen and not
-read.  The lints run by tier (``LINT_TIERS``): blocking ones stop the landing, report-only ones print
+(14 days) test modules that name a function the branch changed (ops/select_tests.py);
+``tests/KNOWN_FAILURES.txt`` is frozen and not read.  A failing or erroring id of an own module stops
+the landing (``FAIL: <id> [kind] (own)``).  A sibling's failure is printed as ``SIBLING-RED:`` and does
+not stop it (coordinator 2026-12-13: with no baseline a red sibling is information for the reviewer;
+blocking on it re-creates the "red on main" loop the owner asked to end).  The lints run by tier (``LINT_TIERS``): blocking ones stop the landing, report-only ones print
 ``LINT REPORT:`` lines, dropped ones do not run.
 
 Everything runs in ``tree`` (a checkout of the commit being landed), with that tree's own
@@ -189,7 +191,7 @@ def run_tests(tree: Path, own: list[str], sibling: list[str], workers: int = 2, 
     for test_id in own_failing:
         emit(f'FAIL: {test_id} [{failing[test_id]}] (own)')
     for test_id in sibling_failing:
-        emit(f'FAIL: {test_id} [{failing[test_id]}] (sibling)')
+        emit(f'SIBLING-RED: {test_id} [{failing[test_id]}]')
     emit(f'TESTS-END modules={len(modules)} tests={total} failing={len(failing)} '
          f'own={len(own_failing)} sibling={len(sibling_failing)} seconds={seconds:.0f}')
     return TestResult(modules, total, dict(sorted(failing.items())), own_failing, sibling_failing, seconds)
@@ -214,7 +216,7 @@ class CheckResult:
 
     @property
     def ok(self) -> bool:
-        return self.lint_bad == 0 and self.tests is not None and not self.tests.failing
+        return self.lint_bad == 0 and self.tests is not None and not self.tests.own_failing
 
     def write(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)

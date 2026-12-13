@@ -13,13 +13,15 @@ The rule, read from git (the branch tip's tree, never the working tree):
 
   - names, as a whole word, a function or method whose body the branch changed: the ``def`` names
     enclosing a changed line of a ``src/hengbot``, ``scripts`` or ``ops`` ``*.py`` file, read from the
-    AST of the merge-base (removed lines) and of the tip (added lines); dunder names and the
+    AST of the merge-base (removed lines) and of the tip (added lines).  A name changed in
+    ``scripts``/``ops`` counts only in a test that imports or names that tool module, never in the
+    bot's recorded tests (coordinator 2026-12-13); dunder names and the
     ``GENERIC_NAMES`` below are skipped (they match half the suite and say nothing), and so is a
     one-plain-word name found in more than ``PLAIN_WORD_HITS`` recent modules; and
   - was added to git at most ``RECENT_DAYS`` (14) days before the tip's commit date (the most recent
     ``--diff-filter=A`` author date of the path, one ``git log`` for every test file).
 
-  Older modules are never selected as siblings.  Above ``ceiling`` (default 24) the newest siblings
+  Older modules are never selected as siblings.  Above ``ceiling`` (default 8) the newest siblings
   are kept (ties by module name) and the rest are returned as ``left_out`` and printed, never cut
   silently.
 """
@@ -33,9 +35,9 @@ import re
 import subprocess
 
 ROOT = Path(__file__).resolve().parent.parent
-# Most sibling modules a landing runs.  Kept from 2026-12-10 (24 modules on two lanes is about
-# 20 minutes for recorded-replay modules); a branch's own tests are never cut.
-DEFAULT_CEILING = 24
+# Most sibling modules a landing runs; a branch's own tests are never cut.  Coordinator 2026-12-13:
+# 9 recorded sibling modules took 12 minutes on two lanes (the landing of shrink-tests-lints-1213).
+DEFAULT_CEILING = 8
 # Owner 2026-12-13 「14日より古い記録の試験は走らせるのをやめ」.
 RECENT_DAYS = 14
 # Directories whose changed ``*.py`` give the changed function names.
@@ -193,19 +195,46 @@ def meaningful(name: str) -> bool:
 
 def changed_defs(base: str, rev: str, cwd: Path = ROOT) -> list[str]:
     """The function names the branch changed (``base`` is the merge-base)."""
+    return sorted({name for names in changed_defs_by_file(base, rev, cwd).values() for name in names})
+
+
+def changed_defs_by_file(base: str, rev: str, cwd: Path = ROOT) -> dict[str, list[str]]:
+    """path -> the function names the branch changed in it (``base`` is the merge-base)."""
     diff = git('diff', '-U0', '--no-color', '--no-renames', base, rev, '--',
                *(f'{folder}/*.py' for folder in SOURCE_DIRS), cwd=cwd)
     changes = changed_lines(diff)
     specs = ([f'{base}:{change.old_path}' for change in changes if change.old_path]
              + [f'{rev}:{change.new_path}' for change in changes if change.new_path])
     texts = blobs(specs, cwd)
-    names: set[str] = set()
+    out: dict[str, list[str]] = {}
     for change in changes:
+        names: set[str] = set()
         if change.old_path:
             names |= enclosing_defs(texts.get(f'{base}:{change.old_path}'), change.old_lines)
         if change.new_path:
             names |= enclosing_defs(texts.get(f'{rev}:{change.new_path}'), change.new_lines)
-    return sorted(name for name in names if meaningful(name))
+        kept = sorted(name for name in names if meaningful(name))
+        if kept:
+            path = change.new_path or change.old_path
+            out[path] = sorted(set(out.get(path, [])) | set(kept))
+    return out
+
+
+def is_tool_path(path: str) -> bool:
+    """A file of ``scripts`` or ``ops``: its changed names select only the tests of that tool."""
+    return path.split('/', 1)[0] in ('scripts', 'ops')
+
+
+def tool_reference(path: str) -> re.Pattern:
+    """How a test module imports or names the tool ``path``.
+
+    ``scripts/x.py`` is on the test runner's path, so its stem is the reference; an ``ops`` module is
+    referenced as ``ops.x`` or ``from ops import ... x`` (its stems ``check``/``land`` are common words).
+    """
+    stem = re.escape(Path(path).stem)
+    if path.startswith('ops/'):
+        return re.compile(rf'ops\.{stem}(?![A-Za-z0-9_])|from ops import [^\n]*(?<![A-Za-z0-9_]){stem}(?![A-Za-z0-9_])')
+    return re.compile(rf'(?<![A-Za-z0-9_]){stem}(?![A-Za-z0-9_])')
 
 
 def names_pattern(names: list[str]) -> re.Pattern | None:
@@ -268,18 +297,21 @@ def select_for(rev: str, base: str = 'main', ceiling: int = DEFAULT_CEILING, cwd
     tests = test_paths(rev, cwd)
     at_tip = set(tests)
     own = [module_name(path) for path in changed if path in at_tip]
-    defs = changed_defs(merge_base, rev, cwd)
+    by_file = changed_defs_by_file(merge_base, rev, cwd)
+    defs = sorted({name for names in by_file.values() for name in names})
     reference = date.fromisoformat(git('show', '-s', '--format=%cs', rev, cwd=cwd).strip())
-    pattern = names_pattern(defs)
+    bot_pattern = names_pattern(sorted({name for path, names in by_file.items() if not is_tool_path(path)
+                                        for name in names}))
+    tools = [(tool_reference(path), names_pattern(names)) for path, names in by_file.items() if is_tool_path(path)]
     found_in: dict[str, list[str]] = {}
     ages: dict[str, date] = {}
-    if pattern is not None:
+    if by_file:
         ages = added_dates(rev, cwd)
         recent = [path for path in tests if path in ages
                   and (reference - ages[path]).days <= RECENT_DAYS and module_name(path) not in own]
         texts = blobs([f'{rev}:{path}' for path in recent], cwd)
         for path in recent:
-            found = sorted(set(pattern.findall(texts.get(f'{rev}:{path}') or '')))
+            found = names_found(texts.get(f'{rev}:{path}') or '', bot_pattern, tools)
             if found:
                 found_in[path] = found
     plain = plain_words(defs, found_in)
@@ -293,6 +325,22 @@ def select_for(rev: str, base: str = 'main', ceiling: int = DEFAULT_CEILING, cwd
     selection = choose(own, candidates, ceiling, reference, RECENT_DAYS, hits, defs)
     selection.plain_words = sorted(plain)
     return selection
+
+
+def names_found(text: str, bot_pattern: re.Pattern | None,
+                tools: list[tuple[re.Pattern, re.Pattern | None]]) -> list[str]:
+    """The changed names a test module's text mentions.
+
+    A name changed in ``src/hengbot`` counts wherever it appears.  A name changed in a tool
+    (``scripts``/``ops``) counts only in a test that imports or names that tool: coordinator
+    2026-12-13, the landing of this rule's own branch matched ``ops``/``scripts`` names in eight
+    recorded bot tests that a tooling diff cannot break.
+    """
+    found = set(bot_pattern.findall(text)) if bot_pattern is not None else set()
+    for reference, pattern in tools:
+        if pattern is not None and reference.search(text):
+            found |= set(pattern.findall(text))
+    return sorted(found)
 
 
 def plain_words(defs: list[str], found_in: dict[str, list[str]]) -> set[str]:

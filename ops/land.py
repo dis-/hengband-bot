@@ -13,9 +13,9 @@ section 9 has the rule; ``ops/select_tests.py`` the test selection; ``ops/check.
  1. rebases the branch onto ``main`` in its own worktree (``.worktrees/<branch>``); DECISIONS.md
     rows that both sides appended merge by ``.gitattributes`` ``merge=union`` (no sed);
  2. regenerates the town work manifest and commits it when it changed (as the old scripts did);
- 3. runs ``check`` on that tree and stops on a blocking lint or any failing test of the selection
-    (owner 2026-12-13: the branch's own tests and recent tests naming a changed function; no
-    KNOWN_FAILURES list);
+ 3. runs ``check`` on that tree and stops on a blocking lint or a failing test of the branch's own
+    modules (owner 2026-12-13: own tests and recent tests naming a changed function; no
+    KNOWN_FAILURES list; a red sibling is printed as ``SIBLING-RED:`` and does not stop it);
  4. calls ``<guard-tools>/merge_with_hold.sh`` (PDCA_SKIP_TESTS merge, checks.json entry), which
     prints ``LANDED <branch>`` or ``HELD``;
  5. optionally tags ``bot-<sha9>`` (``--tag``; the old flow never created tags);
