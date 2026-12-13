@@ -4,7 +4,7 @@
 Record only: on the first board of a town visit with a current Home census the ledger records
 each stack's fate (item_fate.fate) and how far the Home stands over the cap of 200 (owner
 「200件（空き40）」), and the decision log carries it on that one decision (home_ledger.report).
-The decisions are unchanged: the replayed rows equal the recorded ones.
+The decisions are unchanged: the replayed rows equal the recorded ones (row 1: today's answer, ``TODAY``).
 
 Recorded: n1-a life-531's town-arrival checkpoint of 2026-11-19 03:27:20 and its first journal
 rows (tests/extract_n1a_531_overweight_1119_fixture.py): a full Home (240/240) holding the six
@@ -35,6 +35,14 @@ _TOP_TEN = patch.object(item_fate, "KEPT_RANKS", 10)
 # home_cap.deposit_needs_entry): row 2's relief began on all 7 blocked deposits, of which 4 join a
 # Home stack (3 need an entry).  The rows are pinned as recorded.
 _EVERY_DEPOSIT_NEEDS_AN_ENTRY = patch.object(home_cap, "deposit_needs_entry", return_value=True)
+# Today's answer where a later decided rule changed a recorded row (the ledger itself changes none):
+# row 1 recorded the equipment transaction's deposit into the open 240-of-240 Home page, which the
+# game refused (equipment-transaction:deposit-home-full).  Since DECISIONS 2026-12-11 (59b48842da,
+# 「開いた満杯の自宅のページでは…自宅の山に重なる預けだけを組む」) no deposit that needs an entry
+# is composed on a full Home's page, so the relief leaves the page with its surplus (same key).
+# Triage 2026-12-13: the row reproduced on cd67ea546b (59b48842da's parent) and not on 8b3955274c;
+# the commit is named from its diff (policy_equipment's deposit composition), not by a run of it.
+TODAY = {1: ("\x1b", "home:full-leave-with-surplus")}
 
 
 def setUpModule():
@@ -70,7 +78,8 @@ class HomeLedgerRecordedTest(unittest.TestCase):
 
     def test_the_decisions_are_unchanged(self):
         for row, (decided, recorded, _, _) in enumerate(self.rows):
-            self.assertEqual(decided, recorded, row)
+            self.assertEqual(decided, TODAY.get(row, recorded), row)
+        self.assertEqual(self.rows[1][1], ("\x1b", "equipment-transaction:deposit-home-full"))
 
     def test_one_record_per_visit_on_its_decision(self):
         reports = [report for _, _, report, _ in self.rows]
