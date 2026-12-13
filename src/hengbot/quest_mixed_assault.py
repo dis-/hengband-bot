@@ -46,7 +46,24 @@ its tracked summoner races ``living`` 0 and none of it on the board):
    with the area attack first where it out-damages every one-target answer over the group);
 4. else a walk toward the nearest of them known on the board or kept fresh by the detections
    (quest_detect_remaining ``kept_rows``), over the cells where both sides act (they are mixed:
-   ``split=False``), round the warning's and the owners' refusals.
+   ``split=False``), round the warning's and the owners' refusals.  The member the walk goes for
+   (``navigator.mixed_assault_goal``) stays its target off the board at any age, at the cell a board
+   last showed it on (``remain_seen``), until that cell is in the player's light and line with nothing on
+   it (quest_room_sweep ``_in_light_and_line``, the sweep hunt's reading of a kept cell gone).
+
+The walk's own member is not dropped for its age.  n1-c life-237 (Quest 33, 2026-12-13 06:57, Zombie
+Magic-Eater Lv46, stall:floor-dwell:quest-strategy:mixed-assault-walk at turn 4855834): telepathy
+(MAX_PLAYER_SIGHT 20, monster-update.cpp decide_sight_invisible_monster) showed the Gachapin (race 441,
++10) in its room at (22,58) only from [3,55] (game distance 20).  The walk to it goes west along row 1
+and down the centre corridor, out of that reach at once; the detections' fresh window then
+(quest_detect_remaining ``stale_turns``: 10 moves, 50 game turns at +10) ended on [4,39]-[6,39], about
+16 steps on, the assault had no target and the lure of the steps after a summon (quest_summon_answer
+``after_key``, its member's pulling cells about (9,51)) walked back east to [3,55], where the Gachapin
+was sensed again: about 100 game turns a lap, 746 lure and 739 assault walks in the last 1500
+decisions.  The fresh window is the wait reader's (whether a monster is still on the ground it was
+judged on); the walk to kill one goes on to its last cell until it is shown again or looked at empty.
+A member the walk never went for is not walked to from a stale cell: n1-c life-235's Bokrugs, last
+shown 1371 game turns before its stop, stay the lure's (tests/test_n1c_235_q33_lure_approach_1211_recorded).
 
 The survival rungs of the plan stay above it (quest_room_sweep ``key``: the summon answer, the 即死
 escape, the cures, the withdrawal line, the heal, the haste); on a quiet board below the rest ratio
@@ -123,28 +140,55 @@ def observe(policy, snapshot, navigator, plan) -> None:
         return
     if not _side_living(policy, snapshot, navigator, plan, side):
         navigator.mixed_assault = False
+        navigator.mixed_assault_goal = None
 
 
 def active(policy, snapshot, navigator, plan) -> bool:
     return _side(plan) is not None and bool(navigator.mixed_assault)
 
 
-def _targets(policy, snapshot, navigator, plan, side) -> list[tuple[bool, tuple[int, int], object]]:
-    """(summoner, cell, monster or None) of the side to kill: on the board, then the tracked ones the
-    detections keep fresh (quest_detect_remaining ``kept_rows``)."""
+def _summons(policy, race) -> bool:
+    return bool(getattr(policy._monrace_knowledge.get(race), "can_summon", False))
+
+
+def _goal_cell(policy, snapshot, navigator, plan, side) -> tuple[int, int] | None:
+    """The cell of the member the walk goes for (``navigator.mixed_assault_goal``) when the board does
+    not show it: where a board last showed it (``remain_seen``), at any age; the goal is dropped when
+    that member is no longer kept (dead, quest_detect_remaining ``observe``), is not of the side, or its
+    cell is in the player's light and line with nothing on it (quest_room_sweep ``_in_light_and_line``,
+    the sweep hunt's reading of a kept cell gone)."""
+    from hengbot import quest_room_sweep  # it asks this module for its rung
+
+    entry = navigator.remain_seen.get(navigator.mixed_assault_goal)
+    if (entry is None or quest_alignment_split.side(policy._monrace_knowledge.get(entry[0])) != side
+            or (not snapshot.player.blind and quest_room_sweep._in_light_and_line(
+                navigator, snapshot, quest_plan_base._cell(snapshot.player.position), tuple(entry[1])))):
+        navigator.mixed_assault_goal = None
+        return None
+    return tuple(entry[1])
+
+
+def _targets(policy, snapshot, navigator, plan, side) -> list[tuple[bool, tuple[int, int], int]]:
+    """(summoner, cell, index) of the side to kill: on the board, then the tracked ones the detections
+    keep fresh (quest_detect_remaining ``kept_rows``), and the member the walk goes for at its last cell
+    at any age (``_goal_cell``; module docstring, n1-c life-237)."""
     from hengbot import quest_detect_remaining
 
     split = quest_alignment_split.split_of(plan)
     rows = []
     for monster in _known(snapshot):
         if quest_alignment_split._monster_side(policy, monster, split) == side:
-            knowledge = policy._monrace_knowledge.get(monster.race_id)
-            rows.append((bool(getattr(knowledge, "can_summon", False)),
-                         (monster.position.y, monster.position.x), monster))
-    for race, cell, _turn in quest_detect_remaining.kept_rows(policy, snapshot, navigator, plan).values():
-        knowledge = policy._monrace_knowledge.get(race)
-        if quest_alignment_split.side(knowledge) == side:
-            rows.append((bool(getattr(knowledge, "can_summon", False)), tuple(cell), None))
+            rows.append((_summons(policy, monster.race_id), (monster.position.y, monster.position.x),
+                         monster.index))
+    shown = {monster.index for monster in (*snapshot.visible_monsters, *snapshot.detected_monsters)}
+    kept = quest_detect_remaining.kept_rows(policy, snapshot, navigator, plan)
+    for index, (race, cell, _turn) in kept.items():
+        if quest_alignment_split.side(policy._monrace_knowledge.get(race)) == side:
+            rows.append((_summons(policy, race), tuple(cell), index))
+    goal = navigator.mixed_assault_goal
+    if goal is not None and goal not in shown and goal not in kept:
+        if (cell := _goal_cell(policy, snapshot, navigator, plan, side)) is not None:
+            rows.append((_summons(policy, navigator.remain_seen[goal][0]), cell, goal))
     return rows
 
 
@@ -181,11 +225,12 @@ def key(policy, snapshot, navigator, plan, board, *, quiet: bool = False) -> str
             return shot
     from hengbot import quest_room_sweep  # it asks this module for its rung
 
-    cells = sorted({(not summons, quest_exposure.game_distance((here.y, here.x), cell), cell)
-                    for summons, cell, _monster in targets})
-    for _summons, _distance, cell in cells[:WALK_TRIES]:
+    cells = sorted({(not summons, quest_exposure.game_distance((here.y, here.x), cell), cell, index)
+                    for summons, cell, index in targets})
+    for _summons, _distance, cell, index in cells[:WALK_TRIES]:
         goals = {Position(cell[0] + dy, cell[1] + dx) for dy, dx in _NEIGHBOURS}
         path = quest_room_sweep._path(policy, navigator, plan, snapshot, goals, board.occupied, split=False)
         if (stepped := quest_plan_base._path_step(policy, snapshot, path, WALK_REASON)) is not None:
+            navigator.mixed_assault_goal = index   # walked to until shown again or looked at empty
             return stepped
     return None
