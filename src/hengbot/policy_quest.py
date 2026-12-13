@@ -6298,7 +6298,18 @@ class QuestMixin(OpeningRouteMixin):
     def _guardian_fight_viable(
         self, snapshot: Snapshot, info: DungeonInfo
     ) -> bool:
-        """Whether current gear and consumables can clear this final guardian."""
+        """Whether current gear and consumables can clear this final guardian.
+
+        Each action of the duel is the stronger of the main hand and the adjacent chooser's
+        answer (``_duel_fight_viable``'s ``ranged_order``: me_ranged_first, the Magic-Eater's
+        absorbed powers and devices, and the blows at the guardian's own AC), as the town duel
+        reads it and as the 2026-11-28 decision reads the kill count
+        (speed_valuation.offense_per_action).  The main hand alone at the reference AC judged Boldor
+        (lib/edit/MonraceDefinitions.jsonc 237, 180 HP) unbeatable for n1-b life-454 (Mind Flayer
+        Magic-Eater Lv33: main hand 2.0 an action, 90 attacks over UNIQUE_COMBAT_MAX_ATTACKS;
+        its absorbed power 124.2), so the Yeek cave's 12F stairs were refused
+        (``_guardian_floor_blocked``) and the dive went up and down 10-12F for 21 hours.
+        """
         if info.guardian_id <= 0:
             return True
         knowledge = self._monrace_knowledge.get(info.guardian_id)
@@ -6329,7 +6340,8 @@ class QuestMixin(OpeningRouteMixin):
             max_ranged_damage=knowledge.max_ranged_damage,
             can_multiply=knowledge.can_multiply,
         )
-        return self._duel_fight_viable(snapshot, guardian, snapshot.player.max_hp)
+        return self._duel_fight_viable(snapshot, guardian, snapshot.player.max_hp,
+                                       ranged_order=True)
 
     def _duel_fight_viable(
         self, snapshot: Snapshot, opponent: MonsterState, player_hp: int,

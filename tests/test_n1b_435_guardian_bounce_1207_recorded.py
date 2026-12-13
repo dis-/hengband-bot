@@ -4,7 +4,8 @@ n1-b life-435 (Mindflayer Magic-Eater CL27, HP 270, 4045 gold, build bot-1e7fa70
 Labyrinth (lib/edit/DungeonDefinitions.jsonc id 4, depth 10-18, guardian 迷宮のミノタウロス on 18F)
 from its 17F landing.  At turn 4038045 a trap door on 17F dropped it onto 18F (「落とし戸に落ちた」),
 which raised the Labyrinth's saved recall depth to 18.  Its kit could not pass the guardian, so it
-recalled at once (``guardian-kit-insufficient``).  In town every Word of Recall would land on 18F
+recalled at once (``guardian-kit-insufficient``; read since 2026-12-13 with the duel's ranged order,
+the kit passes it: test_no_landing_but_the_yeek_cave).  In town every Word of Recall would land on 18F
 again; the guardian valve found no alternate landing (Angband shut before Q2, the Forest excluded,
 the Orc cave 21, the Castle 20, the Mountain 25 and R'lyeh 80 short of free action or more, the
 Chameleon cave never, the Yeek cave reserved) and no rumor, so the visit stopped on
@@ -130,7 +131,13 @@ class N1b435GuardianBounceRecordedTest(unittest.TestCase):
         info = policy._dungeon_knowledge[LABYRINTH]
         self.assertEqual((info.max_depth, info.guardian_id), (GUARDIAN_FLOOR, MINOTAUR))
         self.assertEqual(stop.dungeon_recall_depths[LABYRINTH], GUARDIAN_FLOOR)
-        self.assertTrue(policy._guardian_floor_blocked(stop, LABYRINTH, GUARDIAN_FLOOR))
+        # Since 2026-12-13 (n1-b life-454) the guardian duel reads each action as the stronger of
+        # the main hand and the adjacent chooser's answer (policy_quest ``_guardian_fight_viable``):
+        # the blows at the Minotaur's AC 25 deal 35.6 an action (18.0 at the reference AC), and
+        # with the absorbed Speed staff the projection clears it, so the live bounce's reading
+        # (``guardian-kit-insufficient``) no longer holds for this kit.  The valve's answers below
+        # are asked of the bounce as it was recorded.
+        self.assertFalse(policy._guardian_floor_blocked(stop, LABYRINTH, GUARDIAN_FLOOR))
         self.assertIsNone(policy._pick_alternate_dungeon(stop, guardian_bounced_dungeon=LABYRINTH))
         self.assertEqual(policy._pick_alternate_dungeon(
             stop, guardian_bounced_dungeon=LABYRINTH, allow_yeek_cave=True), DUNGEON_YEEK_CAVE)
