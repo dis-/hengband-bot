@@ -89,17 +89,17 @@ def strength_signature(policy: Any, snapshot: Any) -> tuple:
     )
 
 
-def viable(policy: Any, snapshot: Any, guardian_id: int, judge: Callable[[], bool]) -> bool:
-    """``judge()``'s verdict for ``guardian_id``, judged once per ``strength_signature``."""
+def viable(policy: Any, snapshot: Any, guardian_id: int, fresh_verdict: Callable[[], bool]) -> bool:
+    """``fresh_verdict()``'s verdict for ``guardian_id``, judged once per ``strength_signature``."""
     signature = strength_signature(policy, snapshot)
     try:
         remembered = _VERDICTS.get(policy)
     except TypeError:  # an unhashable test double judges every time
-        return judge()
+        return fresh_verdict()
     if remembered is None or remembered[0] != signature:
         remembered = (signature, {})
         _VERDICTS[policy] = remembered
     verdicts = remembered[1]
     if guardian_id not in verdicts:
-        verdicts[guardian_id] = judge()
+        verdicts[guardian_id] = fresh_verdict()
     return verdicts[guardian_id]
