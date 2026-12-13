@@ -856,7 +856,7 @@ def _unbeatable_in_range(ctx, power):
     if confuser_contact.leaves(policy, ctx.snapshot, monster):
         return False  # the confuser leave's own teleport (owner 2026-11-12, 11-14)
     leave = threat_tiers.leave_due(policy, ctx.snapshot, [monster])
-    if leave and threat_tiers.assess(policy, ctx.snapshot, [monster]).tier == threat_tiers.T3:
+    if leave and threat_tiers.alone_t3(policy, ctx.snapshot, monster):
         # Held at the leave only by the engagement's decided side (``threat_tiers.decided``,
         # 「境に余裕を持たせる」): on its own the free attacks beat it, so it is not what cannot be
         # beaten, the owner's 2026-11-16 「飛ばした敵が単独で T1 の時だけ」 reading of a sent-away
