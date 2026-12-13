@@ -5875,7 +5875,9 @@ class TownMixin:
         town:kill-mob-approach and, beside it, away to Home under
         equipment-transaction:approach-home (the transaction that had taken
         off a ring owns every town decision, policy ``_decide``), 130 boards
-        to town:blocked:stage-deadline:equipment.
+        to town:blocked:stage-deadline:equipment.  The town end's forced departure
+        (``_town_blocked_key``, its Tower trip and Black Market tour legs) asks here
+        for the same reason (n1-a life-546, 2026-12-13).
         """
         return self._town_kill_mob_key(snapshot, strike_adjacent=True)
 
@@ -7031,7 +7033,15 @@ class TownMixin:
         if self._town_blocked_store_context(snapshot):
             return LEAVE_STORE_KEY
         if self._town_blocked_reason == "repetition":
-            clear_traveler = self._town_kill_mob_key(snapshot)
+            # The forced departure's walks and legs below (the Tower trip, the Black Market tour's
+            # inn leg, the entrance route) answer before the ladder's melee rung, so the hunt's
+            # adjacent monster is struck here (``_town_clear_traveler_key``), as on the store
+            # approach.  n1-a life-546 (2026-12-13 12:14-12:17): the hunt walked '3' beside a
+            # sleeping あてどなくふらつく商人 at (53,74), handed it to the melee rung that this
+            # rung outranks, and the tour's inn leg walked '7' back, 300+ boards until stalled
+            # (the 2026-11-24 defect again; tests/test_town_mob_home_pingpong_1124_recorded.py
+            # TownHuntCallerGuardTest lists every caller that leaves the blow to that rung).
+            clear_traveler = self._town_clear_traveler_key(snapshot)
             if clear_traveler is not None:
                 return clear_traveler
             if not self._visit_departure_committed:
