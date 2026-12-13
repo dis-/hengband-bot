@@ -1,28 +1,17 @@
 #!/usr/bin/env python3
-"""Run test modules and fail only on failures that ``tests/KNOWN_FAILURES.txt`` does not list.
+"""Run test modules and print every failing test id (the landing's test runner).
 
-MAINTAINABILITY.md rule 6 (2026-11-27): the tests failing on main are the ones listed in
-``tests/KNOWN_FAILURES.txt``, and no change adds an unlisted failure.  A listed failure is fixed
-from where one works, and its line removed.
+Owner 2026-12-13 (「縮める」): the list of known failures is no longer used.  ``tests/KNOWN_FAILURES.txt``
+is frozen as of 2026-12-13 and nothing here reads or writes it; every failure of a module that ran
+is a failure (exit code 1).  The file name is kept because ops/check.py and the implementers call it.
 
     python scripts/known_failures_check.py tests.test_a test_b      # these modules
-    python scripts/known_failures_check.py --all                    # every tests/test*.py
-    python scripts/known_failures_check.py test_a --update-passing  # drop listed ids that pass
 
 The modules run through ``scripts/test_timing_runner.py`` (its exclusions, its isolated history
 and runtime directories) in batches of ``--batch`` modules, on at most two lanes (``--workers``,
-capped at 2), so at most two test processes run at a time.  The exit code is 1 when a failing or
-erroring test id of a module that ran is not listed (``FAIL``/``ERROR`` of a test, or the
-module's ``(setUpClass)`` / ``(setUpModule)`` / ``(import)`` / ``(crash)``), else 0.  Listed ids of
-the modules that ran and now pass are printed (``--update-passing`` removes them).
-
-The file holds one id per line, sorted: ``tests.test_x.Class.test_name``, or
-``tests.test_x.Class (setUpClass)``, ``tests.test_x (import)``.  Ids below a ``# flaky`` line
-differ between two runs of their module; they are known either way and never offered for removal.
-Ids below a ``# unlisted on <date>, to triage`` line are known (counted, not hidden) failures found
-by the landing gate's baseline (ops/land.py, 2026-12-10) and kept in their section on every rewrite.
-``--write`` records every failure of this run (after re-running the failing modules once to find
-the flaky ones) as the new file.
+capped at 2), so at most two test processes run at a time.  A failing or erroring id is
+``tests.test_x.Class.test_name``, or the module's ``tests.test_x.Class (setUpClass)`` /
+``(setUpModule)`` / ``tests.test_x (import)`` / ``(crash)``.
 """
 from __future__ import annotations
 
@@ -40,9 +29,6 @@ import time
 SCRIPTS = Path(__file__).resolve().parent
 ROOT = SCRIPTS.parent
 TESTS = ROOT / 'tests'
-KNOWN_PATH = TESTS / 'KNOWN_FAILURES.txt'
-FLAKY_MARKER = '# flaky'
-TRIAGE_PREFIX = '# unlisted on '
 MAX_WORKERS = 2
 DEFAULT_BATCH = 40
 BATCH_TIMEOUT = 3600
@@ -57,7 +43,7 @@ _HEADER = re.compile(r'^(FAIL|ERROR): (\S+) \(([^)\r\n]+)\)(?: \[[^\r\n]*\])?(?:
 _FAILED_IMPORT = 'unittest.loader._FailedTest.'
 
 
-# ---------------------------------------------------------------- ids and the file
+# ---------------------------------------------------------------- ids
 def normalize(name: str, identity: str) -> str:
     """One id for a FAIL/ERROR header ``<name> (<identity>)``."""
     if identity.startswith(_FAILED_IMPORT):
@@ -80,77 +66,7 @@ def module_of(test_id: str) -> str:
     return '.'.join(test_id.split(' ', 1)[0].split('.')[:2])
 
 
-def load_known(path: Path = KNOWN_PATH) -> tuple[set[str], set[str]]:
-    """(known, flaky)."""
-    known: set[str] = set()
-    flaky: set[str] = set()
-    if not path.exists():
-        return known, flaky
-    target = known
-    for raw in path.read_text(encoding='utf-8').splitlines():
-        line = raw.strip()
-        if not line:
-            continue
-        if line.lower() == FLAKY_MARKER:
-            target = flaky
-            continue
-        if line.startswith('#'):
-            continue
-        target.add(line)
-    return known, flaky
-
-
-def load_triage(path: Path = KNOWN_PATH) -> dict[str, set[str]]:
-    """``# unlisted on <date>, to triage`` header line -> its ids (also in ``load_known``'s known)."""
-    out: dict[str, set[str]] = {}
-    if not path.exists():
-        return out
-    current: set[str] | None = None
-    for raw in path.read_text(encoding='utf-8').splitlines():
-        line = raw.strip()
-        if not line:
-            continue
-        if line.lower().startswith(TRIAGE_PREFIX):
-            current = out.setdefault(line, set())
-        elif line.startswith('#'):
-            current = None
-        elif current is not None:
-            current.add(line)
-    return out
-
-
-def write_known(known, flaky, path: Path = KNOWN_PATH, header: str = '', triage=None) -> None:
-    triage = {title: set(ids) & set(known) for title, ids in (triage or {}).items()}
-    in_triage = set().union(*triage.values()) if triage else set()
-    lines = [f'# {row}' for row in header.splitlines() if row] if header else []
-    lines += sorted(set(known) - set(flaky) - in_triage)
-    for title, ids in triage.items():
-        if ids - set(flaky):
-            lines += [title, *sorted(ids - set(flaky))]
-    if flaky:
-        lines += [FLAKY_MARKER, *sorted(flaky)]
-    path.write_text('\n'.join(lines) + '\n', encoding='utf-8', newline='\n')
-
-
-def compare(failing, known, flaky, ran_modules) -> tuple[list[str], list[str]]:
-    """(new failures, listed ids of the modules that ran that now pass)."""
-    failing = set(failing)
-    new = sorted(failing - set(known) - set(flaky))
-    passing = sorted(test_id for test_id in set(known) - set(flaky)
-                     if module_of(test_id) in ran_modules and test_id not in failing)
-    return new, passing
-
-
-def flaky_between(first, second, modules) -> set[str]:
-    """Ids of ``modules`` whose outcome differs between two runs."""
-    return {test_id for test_id in set(first) ^ set(second) if module_of(test_id) in modules}
-
-
 # ---------------------------------------------------------------- running
-def all_modules() -> list[str]:
-    return [f'tests.{path.stem}' for path in sorted(TESTS.glob('test*.py'))]
-
-
 def normalize_modules(values) -> list[str]:
     out = []
     for value in values:
@@ -269,67 +185,27 @@ def run_modules(modules: list[str], workers: int = MAX_WORKERS, batch: int = DEF
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('modules', nargs='*', help='test modules (tests.test_x, test_x or test_x.py)')
-    parser.add_argument('--all', action='store_true', help='every tests/test*.py')
     parser.add_argument('--workers', type=int, default=MAX_WORKERS, help='lanes, at most 2')
     parser.add_argument('--batch', type=int, default=DEFAULT_BATCH, help='modules per test process')
     parser.add_argument('--timings', type=Path, help='a timing record to balance the lanes')
-    parser.add_argument('--known', type=Path, default=KNOWN_PATH)
-    parser.add_argument('--update-passing', action='store_true', help='remove listed ids that pass')
-    parser.add_argument('--write', action='store_true',
-                        help='record this run as the new list (re-runs the failing modules once)')
     parser.add_argument('--log-dir', type=Path, help='keep each test process stderr here')
     parser.add_argument('--verbose', action='store_true', help='print each batch as it ends')
     args = parser.parse_args(argv)
-    modules = all_modules() if args.all else normalize_modules(args.modules)
+    modules = normalize_modules(args.modules)
     if not modules:
-        parser.error('name test modules or pass --all')
+        parser.error('name the test modules to run')
     if args.log_dir:
         args.log_dir.mkdir(parents=True, exist_ok=True)
     progress = (lambda line: print(line, flush=True)) if args.verbose else None
     started = time.perf_counter()
     failures, total = run_modules(modules, args.workers, args.batch, args.timings, args.log_dir, progress)
-    ran = set(modules)
+    for test_id, kind in sorted(failures.items()):
+        print(f'FAIL: {test_id} [{kind}]')
     kinds = list(failures.values())
     print(f'known-failures: {len(modules)} module(s), {total} test(s), '
           f'{kinds.count("FAIL")} failure(s), {kinds.count("ERROR")} error(s), '
           f'{time.perf_counter() - started:.0f}s')
-    known, flaky = load_known(args.known)
-    if args.write:
-        failing_modules = sorted({module_of(test_id) for test_id in failures})
-        second, _ = run_modules(failing_modules, args.workers, args.batch, args.timings, None, progress)
-        unstable = flaky_between(failures, second, set(failing_modules))
-        write_known(set(failures) - unstable, unstable, args.known,
-                    header='Tests failing on main (MAINTAINABILITY.md rule 6). Regenerate: '
-                           'python scripts/known_failures_check.py --all --write')
-        print(f'known-failures: wrote {len(set(failures) - unstable)} known and '
-              f'{len(unstable)} flaky id(s) to {args.known}')
-        return 0
-    new, passing = compare(failures, known, flaky, ran)
-    for test_id in new:
-        print(f'NEW {failures[test_id]}: {test_id}')
-    for test_id in passing:
-        print(f'now passes (remove from {args.known.name}): {test_id}')
-    if args.update_passing and passing:
-        write_known(known - set(passing), flaky, args.known, header=_header(args.known),
-                    triage=load_triage(args.known))
-        print(f'known-failures: removed {len(passing)} passing id(s)')
-    print(f'known-failures: {len(new)} new, {len(failures) - len(new)} known, '
-          f'{len(passing)} listed now passing')
-    return 1 if new else 0
-
-
-def _header(path: Path) -> str:
-    try:
-        lines = path.read_text(encoding='utf-8').splitlines()
-    except OSError:
-        return ''
-    out = []
-    for line in lines:
-        if (not line.startswith('#') or line.strip().lower() == FLAKY_MARKER
-                or line.strip().lower().startswith(TRIAGE_PREFIX)):
-            break
-        out.append(line[1:].strip())
-    return '\n'.join(out)
+    return 1 if failures else 0
 
 
 if __name__ == '__main__':

@@ -1,55 +1,59 @@
-"""Which test modules a landing runs (owner decision 2026-12-10).
+"""Which test modules a landing runs (owner decision 2026-12-13).
 
-Owner (2026-12-10): 「範囲を広げて一覧外をゼロに — 変えたファイルと、それを読み込む試験のモジュールを走らせ、
-一覧に無い失敗が1件でもあれば取り込みを止めます。全体の試験は走らせません。」
+Owner (2026-12-13), asked 「肥大化している検査に意味はあるのか？時間とリソースを浪費しているだけになっていないか？」,
+chose 「縮める」: 「取り込みで走らせるのは、その直しの試験と、同じ関数を見る試験だけにします。14日より古い記録の
+試験は走らせるのをやめ、既知の失敗の一覧も使うのをやめます。」  This replaces the 2026-12-10 import-graph
+selection (changed modules, their direct importers and one level through non-hub carriers).
 
-The rule, read from the branch tip's tree (not the working tree), by a static AST import scan:
+The rule, read from git (the branch tip's tree, never the working tree):
 
-* A *changed module* is a changed or added ``src/hengbot/*.py`` (``hengbot.x``), ``tests/*.py``,
-  ``scripts/*.py`` or ``ops/*.py`` (helpers such as ``support`` or ``known_failures_check`` are
-  importable as bare names because the test runner puts ``tests`` and ``scripts`` on ``PYTHONPATH``).
-* The selected set is:
-  - **changed**: every changed or added ``tests/test*.py`` that still exists at the tip;
-  - **direct**: every ``tests/test*.py`` that imports a changed module;
-  - **one-level**: every ``tests/test*.py`` that imports a *carrier*: a module (src, test helper or
-    another test module) that itself directly imports a changed module and is not a *hub*.  A hub is a
-    module imported directly by more than ``HUB_FANIN`` test modules (``hengbot.model`` 1229,
-    ``hengbot.policy`` 802, ``hengbot.cli`` 486, ``tests.policy_fixtures`` 137, ... on 2026-12-10):
-    one level through ``hengbot.policy`` alone reaches 861 modules for a one-file change of
-    ``haste_sustain`` (measured on 29d57f0242), which is most of the suite.  Only one level: the
-    transitive closure of ``hengbot`` reaches almost every test from almost any module (hours).
-    A changed hub still selects every test that imports it directly (the direct group).
-* Above ``ceiling`` modules the set is cut, never silently: changed tests first, then direct importers,
-  then one-level importers; inside the direct and one-level groups the modules that import the
-  *most* changed modules come first, ties by module name.  Everything left out is returned (and printed).
+* **own** (never cut): every ``tests/test*.py`` the branch added or modified (``git diff base...rev``)
+  that still exists at the tip.
+* **sibling**: every other ``tests/test*.py`` at the tip that
 
-The ceiling (``DEFAULT_CEILING``) was set from measurements on 2026-12-10 (MAINTAINABILITY.md section 9).
+  - names, as a whole word, a function or method whose body the branch changed: the ``def`` names
+    enclosing a changed line of a ``src/hengbot``, ``scripts`` or ``ops`` ``*.py`` file, read from the
+    AST of the merge-base (removed lines) and of the tip (added lines).  A name changed in
+    ``scripts``/``ops`` counts only in a test that imports or names that tool module, never in the
+    bot's recorded tests (coordinator 2026-12-13); dunder names and the
+    ``GENERIC_NAMES`` below are skipped (they match half the suite and say nothing), and so is a
+    one-plain-word name found in more than ``PLAIN_WORD_HITS`` recent modules; and
+  - was added to git at most ``RECENT_DAYS`` (14) days before the tip's commit date (the most recent
+    ``--diff-filter=A`` author date of the path, one ``git log`` for every test file).
+
+  Older modules are never selected as siblings.  Above ``ceiling`` (default 8) the newest siblings
+  are kept (ties by module name) and the rest are returned as ``left_out`` and printed, never cut
+  silently.
 """
 from __future__ import annotations
 
 import ast
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
+import re
 import subprocess
 
 ROOT = Path(__file__).resolve().parent.parent
-# Measured 2026-12-10 (MAINTAINABILITY.md section 9).  The selection, before the ceiling:
-#   29d57f0242 (haste_sustain):          1 changed + 7 direct + 34 one-level = 42 modules
-#   ca66b44cf4 (7 home/town modules):    1 changed + 123 direct + 377 one-level = 501 modules
-#   9b7201ca10 / 05ee660075 (policy...): 3 changed + 809 direct + 326 one-level = 1138 modules
-# The 42 modules of 29d57f0242 ran in 3689 s with --workers 1 --batch 6 (88 s a module: the
-# recorded-replay modules restore large checkpoints); --workers 2 ran a 7-module sample in 184 s
-# against 324 s with one lane and the same failures.  24 modules on two lanes is about 20 minutes.
-DEFAULT_CEILING = 24
-# A module imported directly by more test modules than this carries no one-level selection.
-HUB_FANIN = 100
-# Top-level directories whose ``*.py`` are modules of the graph (``tests.x``, ``scripts.x``, ``ops.x``).
-TOP_PACKAGES = ('tests', 'scripts', 'ops')
-# Directories the test runner puts on PYTHONPATH, so ``import x`` may name ``tests/x.py`` or ``scripts/x.py``.
-BARE_PATH_PACKAGES = ('tests', 'scripts')
+# Most sibling modules a landing runs; a branch's own tests are never cut.  Coordinator 2026-12-13:
+# 9 recorded sibling modules took 12 minutes on two lanes (the landing of shrink-tests-lints-1213).
+DEFAULT_CEILING = 8
+# Owner 2026-12-13 「14日より古い記録の試験は走らせるのをやめ」.
+RECENT_DAYS = 14
+# Directories whose changed ``*.py`` give the changed function names.
+SOURCE_DIRS = ('src/hengbot', 'scripts', 'ops')
+# A changed name that is one plain lowercase word (``observe``) and is found in more recent test
+# modules than this is a common word there, not the change: it selects nothing (``plain_words``).
+PLAIN_WORD_HITS = 12
+# Function names that a word search would find in most test modules without naming the change.
+GENERIC_NAMES = frozenset({
+    'main', 'run', 'key', 'keys', 'get', 'set', 'add', 'check', 'select', 'emit', 'apply',
+    'update', 'parse', 'write', 'read', 'load', 'save', 'start', 'stop', 'reset', 'step', 'test',
+    'setUp', 'tearDown', 'setUpClass', 'tearDownClass', 'wrapper', 'inner', 'helper',
+})
 
 
-# ---------------------------------------------------------------- reading a tree
+# ---------------------------------------------------------------- git
 def git(*args: str, cwd: Path = ROOT, check: bool = True) -> str:
     run = subprocess.run(['git', *args], cwd=cwd, capture_output=True, text=True,
                          encoding='utf-8', errors='replace')
@@ -58,161 +62,293 @@ def git(*args: str, cwd: Path = ROOT, check: bool = True) -> str:
     return run.stdout
 
 
-def tree_sources(rev: str, cwd: Path = ROOT) -> dict[str, str]:
-    """path -> text of every ``src/hengbot/*.py`` and ``tests/*.py`` at ``rev`` (one cat-file process)."""
-    listing = git('ls-tree', '-r', rev, '--', 'src/hengbot', *TOP_PACKAGES, cwd=cwd)
-    wanted: list[tuple[str, str]] = []
-    for line in listing.splitlines():
-        meta, path = line.split('\t', 1)
-        _, kind, sha = meta.split()
-        if kind != 'blob' or not path.endswith('.py'):
-            continue
-        parts = path.split('/')
-        if (parts[0] == 'src' and len(parts) == 3) or (parts[0] in TOP_PACKAGES and len(parts) == 2):
-            wanted.append((path, sha))
-    if not wanted:
+def blobs(specs: list[str], cwd: Path = ROOT) -> dict[str, str | None]:
+    """``rev:path`` -> text (None when missing), through one ``git cat-file --batch``."""
+    if not specs:
         return {}
     batch = subprocess.run(['git', 'cat-file', '--batch'], cwd=cwd, capture_output=True,
-                           input=''.join(f'{sha}\n' for _, sha in wanted).encode())
+                           input=''.join(f'{spec}\n' for spec in specs).encode())
     data = batch.stdout
-    out: dict[str, str] = {}
+    out: dict[str, str | None] = {}
     offset = 0
-    for path, _ in wanted:
+    for spec in specs:
         end = data.index(b'\n', offset)
-        size = int(data[offset:end].split()[2])
+        header = data[offset:end].split()
+        if header[-1] == b'missing':
+            out[spec] = None
+            offset = end + 1
+            continue
+        size = int(header[2])
         start = end + 1
-        out[path] = data[start:start + size].decode('utf-8', errors='replace')
+        out[spec] = data[start:start + size].decode('utf-8', errors='replace')
         offset = start + size + 1
     return out
 
 
-def changed_paths(base: str, rev: str, cwd: Path = ROOT) -> list[str]:
-    """``git diff --name-only base...rev`` (the branch's own changes since it left ``base``)."""
-    return [line for line in git('diff', '--name-only', f'{base}...{rev}', cwd=cwd).splitlines() if line]
+def test_paths(rev: str, cwd: Path = ROOT) -> list[str]:
+    """Every ``tests/test*.py`` at ``rev``."""
+    listing = git('ls-tree', '--name-only', rev, '--', 'tests/', cwd=cwd)
+    return sorted(path for path in listing.splitlines() if is_test_path(path))
 
 
-# ---------------------------------------------------------------- the import graph
-def module_name(path: str) -> str | None:
+def is_test_path(path: str) -> bool:
     parts = path.split('/')
-    if parts[0] == 'src' and len(parts) == 3 and parts[1] == 'hengbot' and parts[2].endswith('.py'):
-        stem = parts[2][:-3]
-        return 'hengbot' if stem == '__init__' else f'hengbot.{stem}'
-    if parts[0] in TOP_PACKAGES and len(parts) == 2 and parts[1].endswith('.py'):
-        return f'{parts[0]}.{parts[1][:-3]}'
-    return None
+    return len(parts) == 2 and parts[0] == 'tests' and parts[1].startswith('test') and parts[1].endswith('.py')
 
 
-def is_test_module(name: str) -> bool:
-    return name.startswith('tests.test')
+def module_name(path: str) -> str:
+    return path[:-3].replace('/', '.')
 
 
-def imports_of(source: str, name: str, known: set[str]) -> set[str]:
-    """The known modules ``source`` (module ``name``) imports anywhere in its body."""
+def added_dates(rev: str, cwd: Path = ROOT) -> dict[str, date]:
+    """path -> the most recent author date at which a ``tests/*.py`` path was added (one git call)."""
+    text = git('log', rev, '--no-renames', '--diff-filter=A', '--name-only', '--format=format:@@@%as',
+               '--', 'tests/', cwd=cwd)
+    return parse_added_dates(text)
+
+
+def parse_added_dates(text: str) -> dict[str, date]:
+    out: dict[str, date] = {}
+    current: date | None = None
+    for line in text.splitlines():
+        if line.startswith('@@@'):
+            current = date.fromisoformat(line[3:].strip())
+        elif line.strip() and current is not None:
+            path = line.strip()
+            if path not in out or current > out[path]:
+                out[path] = current
+    return out
+
+
+# ---------------------------------------------------------------- changed function names
+_HUNK = re.compile(r'^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@')
+
+
+@dataclass
+class FileChange:
+    old_path: str | None                   # None for an added file
+    new_path: str | None                   # None for a deleted file
+    old_lines: set[int] = field(default_factory=set)
+    new_lines: set[int] = field(default_factory=set)
+
+
+def changed_lines(diff: str) -> list[FileChange]:
+    """The changed lines of each file of a ``git diff -U0 --no-renames`` text, by side.
+
+    A pure deletion inside a file has no new-side line; the two new-side lines around the cut are
+    taken instead, so the function the lines left from is found in the tip too.
+    """
+    out: list[FileChange] = []
+    current: FileChange | None = None
+    in_header = False
+    for line in diff.splitlines():
+        if line.startswith('diff --git '):
+            current = FileChange(None, None)
+            out.append(current)
+            in_header = True
+            continue
+        if current is None:
+            continue
+        if in_header and line.startswith('--- '):
+            source = line[4:].strip()
+            current.old_path = source[2:] if source.startswith('a/') else None
+            continue
+        if in_header and line.startswith('+++ '):
+            target = line[4:].strip()
+            current.new_path = target[2:] if target.startswith('b/') else None
+            continue
+        match = _HUNK.match(line)
+        if not match:
+            continue
+        in_header = False
+        old_start, old_count = int(match.group(1)), int(match.group(2) or 1)
+        new_start, new_count = int(match.group(3)), int(match.group(4) or 1)
+        current.old_lines.update(range(old_start, old_start + old_count))
+        if new_count:
+            current.new_lines.update(range(new_start, new_start + new_count))
+        elif current.new_path is not None:
+            current.new_lines.update((new_start, new_start + 1))
+    return out
+
+
+def enclosing_defs(source: str | None, lines: set[int]) -> set[str]:
+    """Names of every function or method whose span (decorators included) holds one of ``lines``."""
+    if not source or not lines:
+        return set()
     try:
         tree = ast.parse(source)
     except SyntaxError:
         return set()
-    package = name.rsplit('.', 1)[0]
     found: set[str] = set()
-
-    def add(candidate: str) -> None:
-        if candidate in known:
-            found.add(candidate)
-            return
-        for package in BARE_PATH_PACKAGES:  # a bare name through PYTHONPATH=tests;scripts
-            if f'{package}.{candidate}' in known:
-                found.add(f'{package}.{candidate}')
-                return
-
     for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            for alias in node.names:
-                add(alias.name)
-        elif isinstance(node, ast.ImportFrom):
-            if node.level:
-                base = package if node.level == 1 else package.rsplit('.', node.level - 1)[0]
-                module = f'{base}.{node.module}' if node.module else base
-            else:
-                module = node.module or ''
-            add(module)
-            for alias in node.names:
-                add(f'{module}.{alias.name}')
-    found.discard(name)
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            first = min([node.lineno, *(item.lineno for item in node.decorator_list)])
+            last = node.end_lineno or node.lineno
+            if any(first <= line <= last for line in lines):
+                found.add(node.name)
     return found
 
 
-@dataclass
-class Graph:
-    imports: dict[str, set[str]]           # module -> modules it imports directly
+def meaningful(name: str) -> bool:
+    return not (name.startswith('__') and name.endswith('__')) and name not in GENERIC_NAMES
 
-    @classmethod
-    def from_sources(cls, sources: dict[str, str]) -> 'Graph':
-        names = {path: module_name(path) for path in sources}
-        known = {name for name in names.values() if name}
-        return cls({name: imports_of(sources[path], name, known)
-                    for path, name in names.items() if name})
 
-    def test_modules(self) -> list[str]:
-        return sorted(name for name in self.imports if is_test_module(name))
+def changed_defs(base: str, rev: str, cwd: Path = ROOT) -> list[str]:
+    """The function names the branch changed (``base`` is the merge-base)."""
+    return sorted({name for names in changed_defs_by_file(base, rev, cwd).values() for name in names})
+
+
+def changed_defs_by_file(base: str, rev: str, cwd: Path = ROOT) -> dict[str, list[str]]:
+    """path -> the function names the branch changed in it (``base`` is the merge-base)."""
+    diff = git('diff', '-U0', '--no-color', '--no-renames', base, rev, '--',
+               *(f'{folder}/*.py' for folder in SOURCE_DIRS), cwd=cwd)
+    changes = changed_lines(diff)
+    specs = ([f'{base}:{change.old_path}' for change in changes if change.old_path]
+             + [f'{rev}:{change.new_path}' for change in changes if change.new_path])
+    texts = blobs(specs, cwd)
+    out: dict[str, list[str]] = {}
+    for change in changes:
+        names: set[str] = set()
+        if change.old_path:
+            names |= enclosing_defs(texts.get(f'{base}:{change.old_path}'), change.old_lines)
+        if change.new_path:
+            names |= enclosing_defs(texts.get(f'{rev}:{change.new_path}'), change.new_lines)
+        kept = sorted(name for name in names if meaningful(name))
+        if kept:
+            path = change.new_path or change.old_path
+            out[path] = sorted(set(out.get(path, [])) | set(kept))
+    return out
+
+
+def is_tool_path(path: str) -> bool:
+    """A file of ``scripts`` or ``ops``: its changed names select only the tests of that tool."""
+    return path.split('/', 1)[0] in ('scripts', 'ops')
+
+
+def tool_reference(path: str) -> re.Pattern:
+    """How a test module imports or names the tool ``path``.
+
+    ``scripts/x.py`` is on the test runner's path, so its stem is the reference; an ``ops`` module is
+    referenced as ``ops.x`` or ``from ops import ... x`` (its stems ``check``/``land`` are common words).
+    """
+    stem = re.escape(Path(path).stem)
+    if path.startswith('ops/'):
+        return re.compile(rf'ops\.{stem}(?![A-Za-z0-9_])|from ops import [^\n]*(?<![A-Za-z0-9_]){stem}(?![A-Za-z0-9_])')
+    return re.compile(rf'(?<![A-Za-z0-9_]){stem}(?![A-Za-z0-9_])')
+
+
+def names_pattern(names: list[str]) -> re.Pattern | None:
+    if not names:
+        return None
+    alternatives = '|'.join(re.escape(name) for name in sorted(names, key=lambda item: (-len(item), item)))
+    return re.compile(rf'(?<![A-Za-z0-9_])(?:{alternatives})(?![A-Za-z0-9_])')
 
 
 # ---------------------------------------------------------------- the selection
 @dataclass
 class Selection:
-    changed_tests: list[str]
-    direct: list[str]                      # ranked
-    one_level: list[str]                   # ranked
-    changed_modules: list[str]
+    own: list[str]
+    sibling: list[str]                     # newest first, all candidates before the ceiling
+    changed_defs: list[str]
     ceiling: int
+    reference: str                         # the tip's commit date the 14 days count from
+    hits: dict[str, list[str]] = field(default_factory=dict)   # sibling -> names it mentions
     selected: list[str] = field(default_factory=list)
     left_out: list[str] = field(default_factory=list)
+    plain_words: list[str] = field(default_factory=list)       # changed names not searched (PLAIN_WORD_HITS)
 
     @property
-    def universe(self) -> list[str]:
-        return [*self.changed_tests, *self.direct, *self.one_level]
+    def kept_siblings(self) -> list[str]:
+        return self.selected[len(self.own):]
 
     def as_dict(self) -> dict:
-        return {'changed_modules': self.changed_modules, 'changed_tests': self.changed_tests,
-                'direct': self.direct, 'one_level': self.one_level, 'ceiling': self.ceiling,
-                'selected': self.selected, 'left_out': self.left_out}
+        return {'own': self.own, 'sibling': self.sibling, 'changed_defs': self.changed_defs,
+                'ceiling': self.ceiling, 'reference': self.reference, 'recent_days': RECENT_DAYS,
+                'hits': self.hits, 'selected': self.selected, 'left_out': self.left_out,
+                'plain_words': self.plain_words}
 
 
-def select(graph: Graph, changed: list[str], ceiling: int = DEFAULT_CEILING,
-           hub_fanin: int = HUB_FANIN) -> Selection:
-    changed_modules = sorted({name for name in map(module_name, changed) if name and name in graph.imports})
-    changed_set = set(changed_modules)
-    changed_tests = sorted(name for name in changed_modules if is_test_module(name))
-    # Modules that directly import a changed module (the "one level" carriers).
-    fanin: dict[str, int] = {}
-    for name in graph.test_modules():
-        for dep in graph.imports[name]:
-            fanin[dep] = fanin.get(dep, 0) + 1
-    carriers = {name for name, deps in graph.imports.items()
-                if deps & changed_set and fanin.get(name, 0) <= hub_fanin} - changed_set
-    direct_hits: dict[str, int] = {}
-    level_hits: dict[str, int] = {}
-    for name in graph.test_modules():
-        if name in changed_set:
-            continue
-        deps = graph.imports[name]
-        hits = len(deps & changed_set)
-        if hits:
-            direct_hits[name] = hits
-            continue
-        via = len(deps & carriers)
-        if via:
-            level_hits[name] = via
+def choose(own: list[str], candidates: dict[str, date], ceiling: int = DEFAULT_CEILING,
+           reference: date | None = None, recent_days: int = RECENT_DAYS,
+           hits: dict[str, list[str]] | None = None, defs: list[str] | None = None) -> Selection:
+    """The selection from the branch's own test modules and the sibling candidates.
 
-    def ranked(hits: dict[str, int]) -> list[str]:
-        return sorted(hits, key=lambda item: (-hits[item], item))
-
-    selection = Selection(changed_tests, ranked(direct_hits), ranked(level_hits), changed_modules, ceiling)
-    universe = selection.universe
-    keep = max(ceiling, len(changed_tests))  # the branch's own tests always run
-    selection.selected = universe[:keep]
-    selection.left_out = universe[keep:]
+    ``candidates`` maps a test module that names a changed function to the date it was added;
+    those added more than ``recent_days`` before ``reference`` are dropped, the rest ranked newest
+    first (ties by name) and cut at ``ceiling``.  ``own`` is never cut.
+    """
+    own = sorted(set(own))
+    reference = reference or date.today()
+    recent = {name: added for name, added in candidates.items()
+              if name not in own and (reference - added).days <= recent_days}
+    ranked = sorted(recent, key=lambda name: (-recent[name].toordinal(), name))
+    selection = Selection(own, ranked, sorted(defs or []), ceiling, reference.isoformat(),
+                          {name: (hits or {}).get(name, []) for name in ranked})
+    keep = max(0, ceiling)
+    selection.selected = [*own, *ranked[:keep]]
+    selection.left_out = ranked[keep:]
     return selection
 
 
 def select_for(rev: str, base: str = 'main', ceiling: int = DEFAULT_CEILING, cwd: Path = ROOT) -> Selection:
-    return select(Graph.from_sources(tree_sources(rev, cwd)), changed_paths(base, rev, cwd), ceiling)
+    merge_base = git('merge-base', base, rev, cwd=cwd).strip()
+    changed = [line for line in git('diff', '--name-only', '--no-renames', merge_base, rev, cwd=cwd).splitlines()
+               if line]
+    tests = test_paths(rev, cwd)
+    at_tip = set(tests)
+    own = [module_name(path) for path in changed if path in at_tip]
+    by_file = changed_defs_by_file(merge_base, rev, cwd)
+    defs = sorted({name for names in by_file.values() for name in names})
+    reference = date.fromisoformat(git('show', '-s', '--format=%cs', rev, cwd=cwd).strip())
+    bot_pattern = names_pattern(sorted({name for path, names in by_file.items() if not is_tool_path(path)
+                                        for name in names}))
+    tools = [(tool_reference(path), names_pattern(names)) for path, names in by_file.items() if is_tool_path(path)]
+    found_in: dict[str, list[str]] = {}
+    ages: dict[str, date] = {}
+    if by_file:
+        ages = added_dates(rev, cwd)
+        recent = [path for path in tests if path in ages
+                  and (reference - ages[path]).days <= RECENT_DAYS and module_name(path) not in own]
+        texts = blobs([f'{rev}:{path}' for path in recent], cwd)
+        for path in recent:
+            found = names_found(texts.get(f'{rev}:{path}') or '', bot_pattern, tools)
+            if found:
+                found_in[path] = found
+    plain = plain_words(defs, found_in)
+    candidates: dict[str, date] = {}
+    hits: dict[str, list[str]] = {}
+    for path, found in found_in.items():
+        kept = [name for name in found if name not in plain]
+        if kept:
+            candidates[module_name(path)] = ages[path]
+            hits[module_name(path)] = kept
+    selection = choose(own, candidates, ceiling, reference, RECENT_DAYS, hits, defs)
+    selection.plain_words = sorted(plain)
+    return selection
+
+
+def names_found(text: str, bot_pattern: re.Pattern | None,
+                tools: list[tuple[re.Pattern, re.Pattern | None]]) -> list[str]:
+    """The changed names a test module's text mentions.
+
+    A name changed in ``src/hengbot`` counts wherever it appears.  A name changed in a tool
+    (``scripts``/``ops``) counts only in a test that imports or names that tool: coordinator
+    2026-12-13, the landing of this rule's own branch matched ``ops``/``scripts`` names in eight
+    recorded bot tests that a tooling diff cannot break.
+    """
+    found = set(bot_pattern.findall(text)) if bot_pattern is not None else set()
+    for reference, pattern in tools:
+        if pattern is not None and reference.search(text):
+            found |= set(pattern.findall(text))
+    return sorted(found)
+
+
+def plain_words(defs: list[str], found_in: dict[str, list[str]]) -> set[str]:
+    """Changed names that are one plain word and found in more than ``PLAIN_WORD_HITS`` recent modules.
+
+    Measured 2026-12-13 on 5373a0343b: the navigator's ``observe`` was found in 28 recent modules
+    (``shop:observe-and-leave`` reasons, other classes' ``observe``), none about the change.
+    """
+    counts = {name: sum(1 for found in found_in.values() if name in found) for name in defs}
+    return {name for name, count in counts.items()
+            if re.fullmatch(r'[a-z]+', name) and count > PLAIN_WORD_HITS}

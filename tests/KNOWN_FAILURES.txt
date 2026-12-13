@@ -1,3 +1,4 @@
+# FROZEN as of 2026-12-13 and unused: no landing, check or script reads or writes this file (owner 2026-12-13 「既知の失敗の一覧も使うのをやめます」, MAINTAINABILITY.md section 9). Kept only as a record.
 # Tests failing on main (MAINTAINABILITY.md rule 6). Regenerate: python scripts/known_failures_check.py --all --write
 tests.test_absorbing_states.AbsorbingStateHarnessTest.test_captured_departure_failure_retires_and_issues_recall
 tests.test_absorbing_states.AbsorbingStateHarnessTest.test_captured_fully_deferred_class_retries_once_per_town_stay
