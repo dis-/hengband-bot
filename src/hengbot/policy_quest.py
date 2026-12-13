@@ -12,7 +12,7 @@ from hengbot.quest_opening_readiness import q34_readiness_rejection_key, release
 from hengbot.item_reservation import reserved_item_command, decision_memo
 from hengbot.magic_eater import absorb_key, planned_throw_key
 from hengbot import quest_opening_light
-from hengbot import breeder_area_attack, breeder_quest, locked_doors, me_q1_torch, me_ranged_first, once_quest_recall, quest25_battle, quest_absorbed_attack, quest_early_sweep, quest_find_exit, quest_firing_cells, quest_force_rows, quest_light_areas, quest_one_turn_kill, quest_opening_away, quest_value, quest_ranged_force, quest_room_sweep, quest_summon_answer, quest_summoner_light, quest_sweep_target, quest_target_search, random_quest_reserve, speed_dose, threat_tiers, town_travel, tunnel_feasibility
+from hengbot import breeder_area_attack, breeder_quest, guardian_viable_memo, locked_doors, me_q1_torch, me_ranged_first, once_quest_recall, quest25_battle, quest_absorbed_attack, quest_early_sweep, quest_find_exit, quest_firing_cells, quest_force_rows, quest_light_areas, quest_one_turn_kill, quest_opening_away, quest_value, quest_ranged_force, quest_room_sweep, quest_summon_answer, quest_summoner_light, quest_sweep_target, quest_target_search, random_quest_reserve, speed_dose, threat_tiers, town_travel, tunnel_feasibility
 from hengbot.me_absorbed_substitutes import CAST_SUFFIX as ABSORBED_CAST_SUFFIX, carry_cast_key
 from hengbot.me_capability import Carry, replaced_by_absorbed, replacing_charges
 from hengbot.magic_eater_devices import PLAYER_CLASS_MAGIC_EATER
@@ -6309,9 +6309,18 @@ class QuestMixin(OpeningRouteMixin):
         Magic-Eater Lv33: main hand 2.0 an action, 90 attacks over UNIQUE_COMBAT_MAX_ATTACKS;
         its absorbed power 124.2), so the Yeek cave's 12F stairs were refused
         (``_guardian_floor_blocked``) and the dive went up and down 10-12F for 21 hours.
+
+        Judged once per guardian and kit (guardian_viable_memo: the duel reads the kit, not the
+        floor), not again by every asker of every decision and of its facts.
         """
         if info.guardian_id <= 0:
             return True
+        return guardian_viable_memo.viable(
+            self, snapshot, info.guardian_id,
+            lambda: self._guardian_duel_viable(snapshot, info))
+
+    def _guardian_duel_viable(self, snapshot: Snapshot, info: DungeonInfo) -> bool:
+        """``_guardian_fight_viable``'s duel, judged afresh."""
         knowledge = self._monrace_knowledge.get(info.guardian_id)
         if knowledge is None:
             return False
