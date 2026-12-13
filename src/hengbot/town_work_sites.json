@@ -4773,6 +4773,20 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "guardian_viable_memo.py:strength_signature": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "guardian_viable_memo.py:viable": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "haste_sustain.py:after_ladder": {
     "classification": "producer",
     "rows": [
@@ -7431,6 +7445,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "me_device_attacks.py:stale_kinds": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "me_device_attacks.py:use_value": {
     "classification": "data",
     "rows": [
@@ -8155,6 +8176,13 @@
       "survival"
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "me_ranged_first.py:missile_regaining": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
   },
   "me_ranged_first.py:off_ray_key": {
     "classification": "producer",
@@ -13995,6 +14023,13 @@
     "delegation": "selected child; no independent success"
   },
   "policy_quest.py:QuestMixin._fixed_quest_target.supported": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "policy_quest.py:QuestMixin._guardian_duel_viable": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
