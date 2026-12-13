@@ -27,6 +27,28 @@ DECLARED CONSTRUCTED (the Morivant trip): the player is put beside the Tower of 
 single steps from row 17 is ~60 boards), and the recharge's reply is the row-17 pack with the staves
 filled to 5 (building-recharger.cpp building_recharge_all: 18 staves stack at one pval) and the gold
 less morivant_tower.recharge_cost.
+
+DECLARED CONSTRUCTED (held at the recording's rules, ``recorded_era``), as the other replay of the
+Morivant fixture (test_n1a_545_recall_contradiction_1128_recorded) holds them; each later rule is
+the subject of its own recorded test and changes a row before this test's subject:
+
+* the weight answers of before 2026-12-04 (DECISIONS 2026-12-04, 04fa9a2c0a;
+  test_n1a_546_weight_halt_1204_recorded ``reverted``): today row 14 of the Morivant arrival departs
+  without the recorded walk to sell the reserved biscuits;
+* the whole-stack rod keepers of before 2026-12-11 (DECISIONS 2026-12-11, c496e34348;
+  support/whole_rod_stacks): the character carries 4 Rods of Teleport Other and 6 of Detection,
+  surplus under the counted keepers, and the relief sells them from row 4 on;
+* the Home cap tidy's begin of before 2026-12-01 (DECISIONS 2026-12-01 「自宅の満杯の根本」,
+  b932219c66 (4); test_n1a_546_home_headroom_1201_recorded): the tidy began only while the pack
+  kept its reserve (item_fate ``home_take_blocked``); today it begins with one free slot, and on
+  row 16 of the Morivant arrival it walks a Home weapon to a store before the departure.
+
+Not held, so three Outpost tests stay in tests/KNOWN_FAILURES.txt (triage 2026-12-13): the junk
+sweep's batch of 2026-12-09 (DECISIONS 2026-12-09, ca66b44cf4: the census is read again once the
+batch is sold) asks the census on rows 29-30 where the recording walked on to the next store, and
+the no-trip replay leaves the record from row 51 on (row 51 eats another food stack, cause not
+traced; row 56 the same census, then the equipment transaction seeks the Home page); row 9 names its entrance step-off by the town end
+(restock_wait, DECISIONS 2026-12-03, e540660b23) with the recorded key.
 """
 import tests  # noqa: F401 -- isolate runtime files for a bare-module run
 
@@ -38,11 +60,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import mock
 
-from hengbot import bm_destruction_fund, destruction_means, morivant_tower, wand_tower_recharge
+from hengbot import (bm_destruction_fund, destruction_means, home_cap, item_fate, morivant_tower,
+                     wand_tower_recharge)
 from hengbot.latch_onset_capture import checkpoint_bytes, restore_checkpoint_bytes
 from hengbot.model import Position
 from hengbot.policy import HengbotPolicy, staged_prompt_chain_matches
+from support import whole_rod_stacks
 from support.town_arrival_fixture import load
+from test_n1a_546_weight_halt_1204_recorded import reverted
 
 FIXTURES = Path(__file__).with_name("fixtures")
 OUTPOST = FIXTURES / "n1a-545-destruction-recharge-1128"
@@ -91,6 +116,26 @@ def old_retention():
     """Revert: every carried *Destruction* item is kept while the departure wants uses."""
     return mock.patch.object(destruction_means.Means, "retains",
                              lambda self, item, gate_open: gate_open)
+
+
+def recorded_tidy_begin():
+    """The cap tidy's begin of before 2026-12-01 (module docstring): no tidy while a one-slot
+    Home take would cut into the pack's reserve."""
+    begin = home_cap.begin
+    return mock.patch.object(home_cap, "begin", lambda policy, snapshot: (
+        not item_fate.home_take_blocked(snapshot) and begin(policy, snapshot)))
+
+
+def recorded_era():
+    """The later rules held at the recording's (module docstring)."""
+    stack = contextlib.ExitStack()
+    for patch in (reverted(), whole_rod_stacks.patches(), recorded_tidy_begin()):
+        stack.enter_context(patch)
+    return stack
+
+
+def setUpModule():
+    unittest.addModuleCleanup(recorded_era().close)
 
 
 def main_behaviour():

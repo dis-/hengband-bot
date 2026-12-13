@@ -25,6 +25,12 @@ DECLARED CONSTRUCTED:
   exception is read inside ``gear_tier``, after the only-source keep;
 * the n1-c 218 Home census without the (祝福)脇差し, as after the fund sold it: the flail is then
   the only resist_chaos piece;
+* the depth-gap keep of 2026-11-28 held off (``without_depth_gap_keep``, setUpModule): since
+  DECISIONS 2026-11-28 (478b571d14, depth_gap_gear, item_need ``keep_reason`` "depth-gap:ability")
+  every pack and Home piece of a depth-table ability the worn kit and the permanent sources lack is
+  kept from every sale, the fund's included, before this module's only-source rule is asked.  On
+  both arrivals all three Home pieces read that reason, so the only-source rule (E4 Q3) is pinned
+  with it held off; the ``test_today_*`` methods pin today's answer on the same boards.
 """
 import tests  # noqa: F401 -- isolate runtime files for a bare-module run
 
@@ -35,7 +41,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import mock
 
-from hengbot import ability_sources, bm_destruction_fund, item_fate, item_need
+from hengbot import ability_sources, bm_destruction_fund, depth_gap_gear, item_fate, item_need
 from support.town_arrival_fixture import load
 
 FIXTURES = Path(__file__).with_name("fixtures")
@@ -45,6 +51,20 @@ WAKIZASHI = "(祝福)脇差し"
 CONF_RING = "耐混乱の指輪"
 BALL = "(防衛者)鎖つき鉄球"
 BOOTS = "★アンバーの王女フローラの軟革ブーツ"
+
+
+_DEPTH_GAP_KEEP = depth_gap_gear.keep_reason
+
+
+def without_depth_gap_keep():
+    """The depth-gap keep of 2026-11-28 held off (module docstring)."""
+    return mock.patch.object(depth_gap_gear, "keep_reason", lambda *_args: None)
+
+
+def setUpModule():
+    patch = without_depth_gap_keep()
+    patch.start()
+    unittest.addModuleCleanup(patch.stop)
 
 
 def _arrival(name, scratch):
@@ -110,6 +130,19 @@ class SoleSourceKeptRecordedTest(ArrivalCase):
                 self.assertEqual(item_fate.fate(policy, board, flail, item_fate.SHELF),
                                  item_fate.SELL)
 
+    def test_today_the_unmet_resist_chaos_keeps_both_pieces_from_the_fund(self):
+        # DECISIONS 2026-11-28 (module docstring): resist_chaos is missing from the worn kit for
+        # the Mountain's 49, so every resist_chaos piece is kept, the fund's exception included.
+        policy, board = self.policy, self.board
+        with mock.patch.object(depth_gap_gear, "keep_reason", _DEPTH_GAP_KEEP), \
+                mock.patch.object(bm_destruction_fund, "releases", lambda *_args: True):
+            for piece in (self.flail, self.wakizashi):
+                self.assertEqual(item_need.keep_reason(policy, board, piece),
+                                 depth_gap_gear.KEEP_ABILITY, piece.name)
+                self.assertEqual(item_fate.gear_tier(policy, board, piece), item_fate.KEEP)
+                self.assertEqual(item_fate.fate(policy, board, piece, item_fate.SHELF),
+                                 item_fate.HOME)
+
 
 class WornSourceRecordedTest(ArrivalCase):
     FIXTURE = "n1c-219-flipflop-1122"
@@ -137,6 +170,15 @@ class WornSourceRecordedTest(ArrivalCase):
         self.assertIn(TR_RES_CHAOS, boots.known_flags)
         self.assertFalse(ability_sources.sole_depth_source(policy, board, ball))
         self.assertEqual(item_fate.fate(policy, board, ball, item_fate.SHELF), item_fate.ROOM_SALE)
+
+    def test_today_the_ball_closes_an_unmet_depth_ability_and_stays(self):
+        # DECISIONS 2026-11-28 (module docstring): the ball gives a depth-table ability the worn
+        # kit lacks, so it stays at Home instead of the ranking's room-sale.
+        policy, board = self.policy, self.board
+        ball = next(item for item in policy._home_knowledge_items if item.name.startswith(BALL))
+        with mock.patch.object(depth_gap_gear, "keep_reason", _DEPTH_GAP_KEEP):
+            self.assertEqual(item_need.keep_reason(policy, board, ball), depth_gap_gear.KEEP_ABILITY)
+            self.assertEqual(item_fate.fate(policy, board, ball, item_fate.SHELF), item_fate.HOME)
 
 
 del ArrivalCase
