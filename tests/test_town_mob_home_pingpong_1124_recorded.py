@@ -85,5 +85,62 @@ class TownMobHomePingpong1124RecordedTest(unittest.TestCase):
         self.assertEqual(walked, [])
 
 
+# Every direct call of the town hunt that does not strike the adjacent monster itself
+# (``strike_adjacent=True``, or through ``_town_clear_traveler_key``): (module, enclosing
+# function) -> (calls, why the adjacent hostile is still struck from there).  The hunt hands an
+# adjacent hostile to the ladder's melee rung; a caller that answers above that rung and walks on
+# undoes the hunt's approach (this module's 2026-11-24 defect, and its recurrence in
+# ``_town_blocked_key``'s forced departure, n1-a life-546 2026-12-13,
+# tests/test_n1a_546_town_mob_tour_loop_1213_recorded.py).  A new call site is listed here only
+# with the reason read from its code.
+HUNT_DELEGATING_CALLERS = {
+    ("ladder_pre_combat.py", "key"): (
+        1, "the dungeon ladder's pre-combat layer: its PASS goes on to ladder_combat.key's rung 2 "
+           "(policy.py, pre_combat then combat), the melee rung itself"),
+    ("me_staff_sequence.py", "town_key"): (
+        1, "returns None before the hunt while any hostile is adjacent "
+           "(_physical_adjacent_hostiles), so the hunt never delegates from here"),
+    ("policy_opening.py", "_opening_q1_town_key"): (
+        2, "each call is followed by its own blow at the adjacent hostile (_opening_q1_strike, "
+           "combat_answer.strike_key) before any walk"),
+}
+
+
+class TownHuntCallerGuardTest(unittest.TestCase):
+    """No caller of ``_town_kill_mob_key`` drops the hunt's adjacent monster."""
+
+    def calls(self):
+        import ast
+        source = Path(__file__).resolve().parents[1] / "src" / "hengbot"
+        found = {}
+        for path in sorted(source.glob("*.py")):
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            stack = []
+
+            def visit(node, stack=stack, path=path):
+                scoped = isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+                if scoped:
+                    stack.append(node.name)
+                if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                        and node.func.attr == "_town_kill_mob_key"):
+                    strikes = any(keyword.arg == "strike_adjacent"
+                                  and isinstance(keyword.value, ast.Constant)
+                                  and keyword.value.value is True
+                                  for keyword in node.keywords)
+                    if not strikes:
+                        site = (path.name, stack[-1] if stack else "<module>")
+                        found[site] = found.get(site, 0) + 1
+                for child in ast.iter_child_nodes(node):
+                    visit(child)
+                if scoped:
+                    stack.pop()
+            visit(tree)
+        return found
+
+    def test_every_delegating_call_is_listed_with_its_reason(self):
+        expected = {site: count for site, (count, _why) in HUNT_DELEGATING_CALLERS.items()}
+        self.assertEqual(self.calls(), expected)
+
+
 if __name__ == "__main__":
     unittest.main()
