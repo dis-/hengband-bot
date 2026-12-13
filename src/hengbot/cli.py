@@ -55,6 +55,7 @@ from hengbot import deep_exposure, life_records
 from hengbot import stationary_bounds
 from hengbot import tunnel_feasibility
 from hengbot import ranged_progress
+from hengbot import loot_progress
 from hengbot import strategy_profile
 from hengbot import plan_generic_gate
 from hengbot.loop_detection import LOOP_MAX_DISTINCT, LOOP_WINDOW
@@ -964,6 +965,30 @@ def _cell_loop_guard_applies(
             )
         )
     )
+
+
+CELL_WINDOW_CLEAR, CELL_WINDOW_HOLD, CELL_WINDOW_COUNT = "clear", "hold", "count"
+
+
+def _cell_window_entry(snapshot, reason: str, previous_board=None, key=None, policy=None) -> str:
+    """What the dungeon loop does with this decision in the cell window.
+
+    ``CELL_WINDOW_CLEAR``: the cell guard does not apply (``_cell_loop_guard_applies``), and the
+    window is emptied.  ``CELL_WINDOW_HOLD``: the board shows the loot on the player's cell and in
+    the pack worked through since the previous guarded board (loot_progress ``advanced``); the
+    decision is not counted and the window is kept, so the steps of a cycle that do not advance
+    still fill it.  ``CELL_WINDOW_COUNT``: the cell goes into the window.  ``previous_board`` is
+    the previous guarded board (None for the first).
+    """
+    previous_position = previous_board.player.position if previous_board is not None else None
+    previous_player = previous_board.player if previous_board is not None else None
+    if not _cell_loop_guard_applies(
+        snapshot, reason, previous_position, previous_player, key, policy
+    ):
+        return CELL_WINDOW_CLEAR
+    if loot_progress.advanced(previous_board, snapshot):
+        return CELL_WINDOW_HOLD
+    return CELL_WINDOW_COUNT
 
 
 def _uses_multiplier_combat_grace(reason: str) -> bool:
@@ -4903,8 +4928,7 @@ def _run_follow(
         residence_best_reach = None
         starving_streak = 0
         starving_last_position = None
-        cell_guard_last_position = None
-        cell_guard_last_player = None
+        cell_guard_last_board = None
         last_snapshot_floor_key = (
             initial_snapshot.floor_key if initial_snapshot is not None else None
         )
@@ -5774,14 +5798,15 @@ def _run_follow(
                     # in the middle of a safe recall home). Recall takes ~15-35
                     # turns of standing still, easily enough to trip a ≤4-cell
                     # window on its own.
-                    previous_position = cell_guard_last_position
-                    cell_guard_last_position = snapshot.player.position
-                    previous_player = cell_guard_last_player
-                    cell_guard_last_player = snapshot.player
-                    if not _cell_loop_guard_applies(
-                        snapshot, policy.last_reason, previous_position, previous_player, key,
-                        policy,
-                    ):
+                    previous_board = cell_guard_last_board
+                    cell_guard_last_board = snapshot
+                    window_entry = _cell_window_entry(
+                        snapshot, policy.last_reason, previous_board, key, policy)
+                    if window_entry == CELL_WINDOW_HOLD:
+                        # Loot worked through on this cell (loot_progress ``advanced``): not
+                        # counted, and the window is kept, so a pick-up/drop cycle still fills it.
+                        continue
+                    if window_entry == CELL_WINDOW_CLEAR:
                         # Exempt actions break positional continuity.  Keeping
                         # old route cells across hundreds of intentional hold or
                         # combat decisions makes them look like the latest
