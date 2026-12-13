@@ -520,6 +520,29 @@ def departure_carried(policy, snapshot, depth: int) -> bool:
         lambda: deep_climb.departure_admits(policy, snapshot, depth)).admitted
 
 
+def owned_uses(policy, snapshot) -> int:
+    """The *Destruction* uses the character owns: the absorbed power's charges and, when the worn
+    loadout makes the staff reliable, the charges of the known charged staves carried and (in
+    town) in the Home.  A scroll counts nothing (owner 2026-11-04).  More than 0 only when
+    ``depth_gate`` holds."""
+    means = Means(policy, snapshot)
+    staves = means.owned_staff_charges if means.staff_reliable else 0
+    return means.absorbed_charges + staves
+
+
+def covers_depth(policy, snapshot, depth: int) -> bool:
+    """The owned uses (``owned_uses``) meet the depth table's count at ``depth`` (user 2026-09-23
+    「50Fで5回、60Fで10回、70Fで15回」, policy_constants.required_destruction_uses; none short of
+    50F).  The conquest target's guardian floor asks it (policy_quest ``_conquest_target``): the
+    gates' own answer (``depth_gate``) is one charge whatever the depth, so n1-a life-546 (Rogue
+    Lv50, 2026-12-13 12:36-14:22) took the Graveyard's guardian floor 70F (15 uses) as its
+    destination holding the Tower's 5-use recharge of one staff, spent them on 68F and recalled,
+    34 times."""
+    from hengbot.policy_constants import required_destruction_uses
+
+    return owned_uses(policy, snapshot) >= required_destruction_uses(depth)
+
+
 def answers(policy, snapshot) -> tuple:
     """(name, bool) per reader on this board, through the readers' own entry points."""
     from hengbot import destruction_use

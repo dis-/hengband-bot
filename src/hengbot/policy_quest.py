@@ -3,7 +3,7 @@ from hengbot import angband_finale_battle
 from hengbot import reasons as reasons_registry
 from hengbot import finale_prep, return_start, search_ban
 from hengbot import angband_cap, attack_expectation, quest_optional_carry, quest_supply_gate
-from hengbot import angband_hold, conquest_budget, spare_gear
+from hengbot import angband_hold, conquest_budget, destruction_means, spare_gear
 from hengbot.stair_destination import down_destination
 from hengbot.quest_entry_requirements import allows_overweight, allows_overweight_travel, carried_torch_entry_ready, entry_damage_ratio, entry_melee_check, force_reference_ac
 from hengbot.policy_opening import OpeningRouteMixin
@@ -6437,6 +6437,14 @@ class QuestMixin(OpeningRouteMixin):
         if angband_hold.depth_gated(self, snapshot):
             self._conquest_committed = None
             return None
+        # Coordinator 2026-12-13 (n1-a life-546): a target whose guardian floor asks more
+        # *Destruction* uses than the character owns (destruction_means ``covers_depth``, the
+        # 2026-09-23 depth table: 70F 15) is none, latched or new.  The depth gates ask one charge
+        # whatever the depth, so the Graveyard (guardian floor 70F) took the place of Angband 51F
+        # with the Tower's 5-use recharge of one staff: 34 Recalls to 68F, each spent the five
+        # uses on sensed T1s and recalled without reaching 69F (12:36-14:22).  The latch breaks on
+        # it too: the Tower refilled the one staff to 5 on every visit (procurement 5/10 at 68F),
+        # so a latch kept short of the uses repeats that dive.
         limit = self._resistance_depth_limit(snapshot)
         conquered = set(snapshot.conquered_dungeon_ids)
         committed = self._conquest_committed
@@ -6453,6 +6461,7 @@ class QuestMixin(OpeningRouteMixin):
                 or committed not in snapshot.entered_dungeon_ids
                 or info.max_depth <= 0
                 or info.max_depth > limit
+                or not destruction_means.covers_depth(self, snapshot, info.max_depth)
             ):
                 self._conquest_committed = None
             else:
@@ -6478,6 +6487,8 @@ class QuestMixin(OpeningRouteMixin):
                 continue
             if info.max_depth <= 0 or info.max_depth > limit:
                 continue  # cannot safely reach its guardian floor
+            if not destruction_means.covers_depth(self, snapshot, info.max_depth):
+                continue  # its guardian floor asks more *Destruction* uses than are owned
             if not self._guardian_fight_viable(snapshot, info):
                 continue
             if best is None or info.max_depth > best.max_depth:
