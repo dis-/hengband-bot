@@ -289,11 +289,18 @@ def away_usable(policy, snapshot) -> bool:
 
 
 def away_key(policy, snapshot, chosen, reason: str = AWAY_REASON) -> str | None:
-    """Teleport Other aimed at the worst of ``chosen`` (adjacent), else None.  When one could be
+    """Teleport Other aimed at the worst of ``chosen`` (adjacent) that does not surely resist it,
+    else None.  When one could be
     aimed, *Destruction* on that target is asked first (destruction_use ``before_teleport_away``,
     owner 2026-11-17 Q4 「テレポート・アウェイの全場面に広げる」)."""
-    from hengbot import destruction_use
+    from hengbot import destruction_use, me_powers  # import cycle
 
+    # Not at a monster the beam surely leaves where it stands (me_powers ``teleport_resist_chance``:
+    # RES_TELE with UNIQUE or RES_ALL), as the THREAT occasion and quest_plan_base ``hall_away_key``
+    # read it: the blinders, the status threats beside the player and the NO_AC closers are not
+    # filtered by TPORT as the followers are (n1-b life-454 call-site sweep, 2026-12-13).
+    chosen = [monster for monster in chosen or ()
+              if me_powers.teleport_resist_chance(policy._monrace_knowledge.get(monster.race_id)) < 1.0]
     if not chosen or not _aim_ready(snapshot):
         return None
     target = _target(policy, snapshot, chosen)

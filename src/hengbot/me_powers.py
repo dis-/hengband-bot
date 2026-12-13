@@ -381,13 +381,23 @@ class Context:
     @property
     def aim(self) -> str | None:
         """The direction key of a beam that reaches ``target``, else None; for SENSED_THREAT
-        the target cell (``@y,x``) when a projection reaches it."""
+        the target cell (``@y,x``) when a projection reaches it, and for THREAT that cell when no
+        direction's straight line reaches the target.
+
+        n1-b life-454 (Mountain 30F, 2026-12-13 13:10): 腐敗ビホルダー (T1, 2700 HP) stood at
+        (32,136) and (33,132)/(33,130) off every 8-way line from the player; the direction-only
+        aim read None, the THREAT Teleport Away never asked, and the ladder shot it with the
+        absorbed powers instead.  The target cursor's cell aim is the one SENSED_THREAT has sent
+        since 2026-11-22 (``beam_cell``, the beam runs through the aimed cell)."""
         if self.target is None:
             return None
-        if self.occasion == SENSED_THREAT:
-            cell = beam_cell(self.policy, self.snapshot, self.position, self.target)
-            return None if cell is None else f"@{cell.y},{cell.x}"
-        return beam_direction(self.policy, self.snapshot, self.position, self.target)
+        if self.occasion not in (SENSED_THREAT, THREAT):
+            return beam_direction(self.policy, self.snapshot, self.position, self.target)
+        if self.occasion == THREAT and (direction := beam_direction(
+                self.policy, self.snapshot, self.position, self.target)) is not None:
+            return direction
+        cell = beam_cell(self.policy, self.snapshot, self.position, self.target)
+        return None if cell is None else f"@{cell.y},{cell.x}"
 
     @cached_property
     def target_hostile(self):
@@ -835,7 +845,8 @@ def _unbeatable_in_range(ctx, power):
     Not while stunned with a surer Teleportation scroll to read (``_stunned_scroll_first``), nor
     at a left monster that resists the beam too often while the leave's scroll can be read
     (``_resisted_scroll_first``), nor on a faster confuser in contact that the confuser leave
-    teleports away from (confuser_contact ``leaves``)."""
+    teleports away from (confuser_contact ``leaves``), nor at a monster the free attacks beat on
+    its own (the raw reading T3) that the engagement's decided side alone holds at the leave."""
     monster, policy = ctx.target_hostile, ctx.policy
     if monster is None or ctx.aim is None or _resists_teleport_surely(ctx, monster):
         return False
@@ -845,9 +856,21 @@ def _unbeatable_in_range(ctx, power):
     if confuser_contact.leaves(policy, ctx.snapshot, monster):
         return False  # the confuser leave's own teleport (owner 2026-11-12, 11-14)
     leave = threat_tiers.leave_due(policy, ctx.snapshot, [monster])
+    if leave and threat_tiers.assess(policy, ctx.snapshot, [monster]).tier == threat_tiers.T3:
+        # Held at the leave only by the engagement's decided side (``threat_tiers.decided``,
+        # 「境に余裕を持たせる」): on its own the free attacks beat it, so it is not what cannot be
+        # beaten, the owner's 2026-11-16 「飛ばした敵が単独で T1 の時だけ」 reading of a sent-away
+        # monster (sent_away_t1 ``_t1``: the raw reading alone).  n1-b life-454 (Mountain 30F,
+        # 2026-12-13 13440065): the summoned ミイラ (race 390, its 1-turn prediction 0, raw T3)
+        # read T1 from the group of 腐敗ビホルダー, which had gone out of view, and the absorbed
+        # Teleport Away was spent on it.
+        return False
     if leave and _status_rung_first(policy, ctx.snapshot, monster):
         return False
-    if leave and _resisted_scroll_first(ctx, monster):
+    # Also where the tiers do not decide (None: past the cost cap) and the winnability below
+    # answers: n1-b life-454 (13440046, 腐敗ビホルダー's reading capped) would else beam a 56%
+    # resister before the leave's Recall and scroll.
+    if leave is not False and _resisted_scroll_first(ctx, monster):
         return False
     if leave is not None:
         return leave

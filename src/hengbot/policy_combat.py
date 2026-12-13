@@ -2995,6 +2995,21 @@ class CombatMixin:
                     )
                     if recall_read is not None:
                         return recall_read
+                    # No self-teleport offered (none carried, or held back: recall_wait_teleport,
+                    # deep_teleport ``no_means``) and no Recall left to read: Teleport Other at what
+                    # cannot be beaten in view (me_powers ``threat_key``, the THREAT occasion's one
+                    # answer: owner 2026-11-01 「勝てない敵が射程内にいればいつでも使って良い」, its
+                    # *Destruction* first, 11-16/11-17) goes before the walk to the up stair and the
+                    # wait, which leave the player in its fire.  Not on the guardian reposition (a
+                    # move, not an escape), nor beside a follower (its own Teleport Other above).
+                    # n1-b life-454 (Mountain 30F, 2026-12-13 13:10): Recall counting down and 3
+                    # Teleportation scrolls (recall_wait_teleport ``FEW_SCROLLS``: only on 即死),
+                    # 腐敗ビホルダー (T1, 2700 HP, BO_MANA) 3-5 cells off; the ladder walked toward
+                    # the up stair (emergency:seek-upstairs) at HP 314 and 301 and died.
+                    from hengbot import me_powers  # import cycle
+                    if (not guardian_reposition and not followers
+                            and (away := me_powers.threat_key(self, snapshot)) is not None):
+                        return away
                 if player.hp_ratio < heal_ratio:
                     expected = self._predicted_damage(
                         snapshot, hostiles, turns=1, expected=True
