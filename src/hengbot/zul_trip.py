@@ -719,13 +719,28 @@ def _levitation_walk_step(policy, snapshot, building: int):
     (2026-11-08 08:11-08:13): three entries at (64,1), no step to building 14,
     each left on the next decision without a cure.
     """
-    if not has_levitation(snapshot):
-        return None, False
-    goals = {grid.position for grid in snapshot.grids.values() if grid.building_type == building}
-    if not goals:
-        return None, False
-    step, _target = _flying_step(policy, snapshot, lambda cell: cell in goals, goals)
+    goals = frozenset(grid.position for grid in snapshot.grids.values()
+                      if grid.building_type == building)
+    step = levitated_step(policy, snapshot, goals)
     return step, step in goals
+
+
+def levitated_step(policy, snapshot, goals) -> Position | None:
+    """The first step of the levitated walk over Zul's MOUNTAIN to the nearest of ``goals``
+    (entrances: a building's or a store's), or None (no levitation, no goal, no route).
+
+    The one answer to "which step over the mountains" for every Zul walk: the Chaos
+    Tower's (``_levitation_walk_step``) and the store router's
+    (policy_shop ``_shopping_approach_step``).  Every Zul arrival from the global map
+    lands on the mountain ring (movement-execution.cpp exe_movement sets oldpy/oldpx
+    from the last global-map step; wild.cpp wilderness_gen places the player there),
+    where neither the floor index nor the game's travel (travel-execution.cpp
+    decide_entry_cost: WALL is blocked before the levitation test) has a route.
+    """
+    if not goals or not has_levitation(snapshot):
+        return None
+    step, _target = _flying_step(policy, snapshot, lambda cell: cell in goals, goals)
+    return step
 
 
 def _flying_step(policy, snapshot, is_goal, goals=frozenset()):
