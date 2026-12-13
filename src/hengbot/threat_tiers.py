@@ -525,6 +525,14 @@ def alone_t1(policy, snapshot, monster, *, raw: bool = False, contact: bool = Fa
     return cannot_win(reading, snapshot.player.hp)
 
 
+def alone_t3(policy, snapshot, monster) -> bool:
+    """``monster`` on its own, read raw (``assess``, no decided side held), is T3: the free
+    attacks beat it.  The reader for "held at the leave only by the engagement's decided
+    side" (me_powers ``_unbeatable_in_range``, n1-b life-454 2026-12-13: the summoned Mummy
+    beside the Rotten beholder)."""
+    return assess(policy, snapshot, [monster]).tier == T3
+
+
 def sensed_t1_leave_key(policy, snapshot) -> str | None:
     """Owner 2026-11-08 (question 「感知で、起きている強い敵（倒しきれない段階の敵）が見えている時に
     休みますか？」, answer 「その敵の感知範囲内なら早急に離脱する」): an awake hostile, in view or
