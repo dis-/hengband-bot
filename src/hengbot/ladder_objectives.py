@@ -39,9 +39,8 @@ RETURN_LOOT_SWEEP_TRIGGERS = frozenset(
 # piles before the Recall is read, at any distance -- the supply returns above, the full pack and
 # the explored dead end (explored_floor ``TRIGGER``, read in that module's own rung).
 HUNT_BEFORE_RECALL_TRIGGERS = RETURN_LOOT_SWEEP_TRIGGERS | {"pack-full"}
-# The board that opens the departure shortage's mining set (``key``, the recall shortage rung).
-DEPARTURE_SHORTAGE_MINING = "fundraise:departure-shortage-mining"
-# Its waits per opened set: the rung asks only while no mining set is open, so the board that
+# The waits of fundraise:departure-shortage-mining (``key``, the recall shortage rung) per opened
+# set: the rung asks only while no mining set is open, so the board that
 # opens one is its only wait (reasons.BOUNDED_WAITS).
 DEPARTURE_SHORTAGE_MINING_WAITS = 1
 
@@ -701,23 +700,8 @@ def key(policy, snapshot, *, strategic_hostiles, physical_hostiles, physical_adj
         ):
             policy.last_reason = "home:atomic-withdraw-pending-hold"
             return WAIT_KEY
-    return recall_shortage_key(policy, snapshot, strategic_hostiles)
 
-
-def recall_shortage_key(policy, snapshot, strategic_hostiles):
-    """The town's last objective rung: Word of Recall short of the departure's count, no mining set
-    open.  Opens the departure shortage's mining set (and yields its board), else the recall
-    suppliers' restock; PASS when the shortage does not apply.
-
-    The board that opens the set yields it: the town owners take it up from the next board
-    (policy_town ``_town_special_key`` promotes a secured kit to "mine"), as the town end's own
-    cycle yields its opening board (town_end_mining ``start``).  n1-d life-010 2026-12-14 14:03 (18
-    gold, Word of Recall 2 of 11, the kit secured): the set's opening board went on to the recall
-    restock, whose unwaitable shelf handed it to the town end; the end read the set just opened as
-    one it could not finish, closed it (town_end_mining ``close_unfinishable``) and stopped on
-    town:blocked:survival:recall_departure_ready.
-    """
-    if not (
+    if (
         snapshot.in_town
         and policy._recall_departure_shortage(snapshot)
         and not policy._recall_shortage_opening_exempt(snapshot)
@@ -725,30 +709,37 @@ def recall_shortage_key(policy, snapshot, strategic_hostiles):
         and not policy._town_cycle_pending
         and policy._town_blocked_reason != "repetition"
     ):
-        return PASS
-    # Existing shopping, processing, and restock owners above get their
-    # normal opportunity. At the ordinary departure boundary, shortage
-    # permits only the established fundraising or restock-wait flow.
-    if policy._start_fundraising(snapshot, fundraising_route.DEPARTURE_SHORTAGE):
-        fundraising = policy._town_producer_entry("_fundraising_key#2", lambda: policy._fundraising_key(
-            snapshot, strategic_hostiles
-        ))
-        if fundraising is not None:
-            return fundraising
-        policy.last_reason = DEPARTURE_SHORTAGE_MINING
-        policy._offer_execution(
-            WAIT_KEY, producer="fundraising", work_id=DEPARTURE_SHORTAGE_MINING,
-            next_step="fundraising.prepare", expected_effect="fundraising-set-started")
-        return WAIT_KEY
-    recall_stores = (STORE_TEMPLE, STORE_ALCHEMIST)
-    if (
-        not all(
-            policy._shelf_stop_tried(snapshot, store, "recall")
-            for store in recall_stores
-        )
-        and getattr(policy._town_map, "store_position", None) is not None
-    ):
-        return policy._town_producer_entry("_released_restock_store_key", lambda: policy._released_restock_store_key(
-            snapshot, recall_stores
-        ))
-    return policy._town_producer_entry("_recall_restock_key", lambda: policy._recall_restock_key(snapshot), family="departure")
+        # Existing shopping, processing, and restock owners above get their
+        # normal opportunity. At the ordinary departure boundary, shortage
+        # permits only the established fundraising or restock-wait flow.
+        if policy._start_fundraising(snapshot, fundraising_route.DEPARTURE_SHORTAGE):
+            fundraising = policy._town_producer_entry("_fundraising_key#2", lambda: policy._fundraising_key(
+                snapshot, strategic_hostiles
+            ))
+            if fundraising is not None:
+                return fundraising
+            # The set just opened in "prepare": the town owners take it up from the next board
+            # (policy_town ``_town_special_key`` promotes a secured kit to "mine"), as the town
+            # end's own cycle yields its opening board (town_end_mining ``start``).  Falling on to
+            # the recall restock below sent the board to the town end with the set open, which
+            # closed it as unfinishable (town_end_mining ``close_unfinishable``) and stopped.
+            # n1-d life-010 2026-12-14 14:03: 18 gold, Word of Recall 2 of 11, the kit secured,
+            # town:blocked:survival:recall_departure_ready.
+            policy.last_reason = "fundraise:departure-shortage-mining"
+            policy._offer_execution(
+                WAIT_KEY, producer="fundraising", work_id="fundraise:departure-shortage-mining",
+                next_step="fundraising.prepare", expected_effect="fundraising-set-started")
+            return WAIT_KEY
+        recall_stores = (STORE_TEMPLE, STORE_ALCHEMIST)
+        if (
+            not all(
+                policy._shelf_stop_tried(snapshot, store, "recall")
+                for store in recall_stores
+            )
+            and getattr(policy._town_map, "store_position", None) is not None
+        ):
+            return policy._town_producer_entry("_released_restock_store_key", lambda: policy._released_restock_store_key(
+                snapshot, recall_stores
+            ))
+        return policy._town_producer_entry("_recall_restock_key", lambda: policy._recall_restock_key(snapshot), family="departure")
+    return PASS

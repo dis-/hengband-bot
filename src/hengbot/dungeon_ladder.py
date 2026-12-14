@@ -294,6 +294,7 @@ LADDER = (
            "_town_special_key"),
         *I("home:atomic-withdraw-pending-hold"),
         *P("_fundraising_key#2"),
+        *I("fundraise:departure-shortage-mining"),
         *E("_released_restock_store_key", "_recall_restock_key"),
     )),
     Layer("rest", "descent and idle", (

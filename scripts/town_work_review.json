@@ -18860,20 +18860,6 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
   },
-  "ladder_objectives.py:recall_shortage_key": {
-    "classification": "adapter",
-    "rows": [
-      "fundraising",
-      "restock",
-      "store-approach",
-      "departure"
-    ],
-    "context": "Town only: the last rung of ladder_objectives.key (Word of Recall short of the departure's count, no mining set open); PASS elsewhere.",
-    "evidence": "The recall-shortage rung of ladder_objectives.key split out (n1-d life-010 2026-12-14): opens the departure shortage's mining set and returns _fundraising_key's step or, for a set opened in prepare, WAIT_KEY offered once (fundraise:departure-shortage-mining, reasons.BOUNDED_WAITS) so the town owners take it up next board; else _released_restock_store_key or _recall_restock_key through _town_producer_entry. Selected child inherits work; no independent effect credit.",
-    "admission": "_town_producer_entry / town_work.validate_emit",
-    "observer": "shadow-v1 (effect observers pending later slices)",
-    "delegation": "selected child; no independent success"
-  },
   "json_snapshot.py:_Decoder._remember": {
     "classification": "data",
     "rows": [

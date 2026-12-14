@@ -11,7 +11,7 @@ town:blocked:survival:recall_departure_ready (decision 31), the stdout's last li
 ``<town-end-mining-close> mode=prepare``.
 
 Why: on that board the objectives layer's recall-shortage rung (ladder_objectives
-``recall_shortage_key``) opened the departure shortage's mining set (``_start_fundraising``,
+``key``) opened the departure shortage's mining set (``_start_fundraising``,
 fundraising_route DEPARTURE_SHORTAGE: mode "prepare", the kit secured), asked ``_fundraising_key``
 (which steps only a "mine" or "scavenge" set) and fell on to the recall restock in the same
 decision.  Nothing there could be bought (restock_wait ``unwaitable_key``), so the town end answered
@@ -48,7 +48,6 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from hengbot import ladder_objectives
 from hengbot.cli import _consume_response_sequence
 from hengbot.me_staff_sequence import MeStaffSequence
 from hengbot.model import STORE_HOME, parse_snapshot
@@ -146,7 +145,7 @@ class BrokeDepartureTest(unittest.TestCase):
         policy, (key, reason, out) = self.to_stop_board()
         # Unfixed: ('5', STOP), the stdout the recorded <restock-unwaitable> and
         # <town-end-mining-close> mode=prepare.
-        self.assertEqual((key, reason), ("5", ladder_objectives.DEPARTURE_SHORTAGE_MINING), out)
+        self.assertEqual((key, reason), ("5", "fundraise:departure-shortage-mining"), out)
         self.assertNotIn("<town-end-mining-close>", out)
         self.assertEqual(policy._fundraising_mode, "prepare")
         self.assertIsNone(policy._town_blocked_reason)
