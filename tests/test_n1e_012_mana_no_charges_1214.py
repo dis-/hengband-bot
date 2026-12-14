@@ -96,8 +96,10 @@ class DrainedStapleReliefTest(unittest.TestCase):
         self.assertEqual((relief.tval, relief.sval, relief.price), (TVAL_STAFF, 14, 339))
         key = policy._shop(snapshot)
         self.assertEqual(policy.last_reason, "survival:buy-food")
-        self.assertTrue(key.startswith("p"), key)
-        self.assertIn("q", key)
+        # Supervisor 2026-12-14 (n1e-food-substitute-1214): the substitute state's purchase comes
+        # first and buys the device that meets the departure food, the 973-gold
+        # パニック・モンスターの魔法棒 (15回分) on row g; the relief stays its fallback.
+        self.assertEqual(key, "pg\r")
 
     def test_bought_device_is_what_the_hunger_eats(self):
         policy = policy_with_empty_home()

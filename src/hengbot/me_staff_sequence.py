@@ -667,7 +667,15 @@ def tower_feeds_staple(policy, snapshot) -> bool:
     board from it and retired the Lv36 character).
     """
     staple = staple_food(snapshot)
-    if staple is None or staple.charges > 0 or not applies(policy, snapshot):
+    return staple is not None and staple.charges <= 0 and tower_recharge_affordable(policy, snapshot)
+
+
+def tower_recharge_affordable(policy, snapshot) -> bool:
+    """The gold pays the Tower's recharge of the staple from this town: the travel phase's
+    expedition (``_phase_key`` opens its fundraising run below the same price) or, at
+    Morivant, the recharge and the fare home.  False while the sequence does not apply or its
+    phase is not the staple's trip (the Tower is then out of reach)."""
+    if staple_food(snapshot) is None or not applies(policy, snapshot):
         return False
     phase = _phase(policy, snapshot)
     if phase == "travel":

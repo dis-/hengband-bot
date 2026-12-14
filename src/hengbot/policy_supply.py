@@ -10,7 +10,7 @@ from hengbot.item_reservation import purchase_funded, reserved_item_command
 from hengbot.town_pack_budget import home_take_fits, purchase_fits
 from hengbot.magic_eater_devices import (
     PLAYER_CLASS_MAGIC_EATER, awaiting_absorption, is_mana_food_ware, is_staple_food, mana_food_devices,
-    staple_charges, staple_food,
+    staple_charges, staple_food, staple_substitute_purchase, staple_substitute_state,
 )
 
 from collections import deque
@@ -712,12 +712,26 @@ class SupplyMixin:
         return statuses
 
     def _count_mana_food_uses(self, snapshot: Snapshot) -> int:
+        """The MANA eater's carried food charges.
+
+        Owner 2026-10-30: the Wand of Wonder is the staple; its charges alone are the food (a
+        wand stack's pval is already its total).  In the substitute state (magic_eater_devices
+        ``staple_substitute_state``, supervisor 2026-12-14) the devices ``_find_edible`` eats
+        beside it count too, read as a staple-less eater's devices are (an Identify staff's
+        charges past IDENTIFY_CHARGE_FLOOR only, all of them when weak).  There the staple
+        reads its own charges and a substitute wand stack its pval (the total), not
+        ``_stack_charges``.
+        """
         if staple_food(snapshot) is not None:
-            # Owner 2026-10-30: the Wand of Wonder is the staple; its charges
-            # alone are the food (a wand stack's pval is already its total).
-            return staple_charges(snapshot)
-        devices = mana_food_devices(self, snapshot)
-        carried_charges = sum(self._stack_charges(it) for it in devices)
+            if not staple_substitute_state(self, snapshot):
+                return staple_charges(snapshot)
+            devices = [it for it in mana_food_devices(self, snapshot) if not is_staple_food(it)]
+            carried_charges = staple_charges(snapshot) + sum(
+                max(0, it.charges) if it.tval == TVAL_WAND else self._stack_charges(it)
+                for it in devices)
+        else:
+            devices = mana_food_devices(self, snapshot)
+            carried_charges = sum(self._stack_charges(it) for it in devices)
         # Home stock is a supplier, never food carried into the dungeon.
         if snapshot.player.food_state in {"weak", "fainting"}:
             return carried_charges
@@ -1260,6 +1274,18 @@ class SupplyMixin:
             # liquidating Home's legacy Identify-staff hoard. Starvation remains
             # the sole exception; an immediately edible charge outranks cleanup.
             return None
+        if staple_substitute_state(self, snapshot) and not any(
+                is_staple_food(it) and is_mana_food_ware(self, snapshot, it) for it in store.items):
+            # The drained staple's substitutes (supervisor 2026-12-14): one funded unit at a
+            # time until the ledger's food is met (magic_eater_devices).
+            food = self._supply_ledger(snapshot, self._planned_depth())["food"]
+            return staple_substitute_purchase(
+                self, snapshot,
+                [it for it in store.items
+                 if is_mana_food_ware(self, snapshot, it)
+                 and (it.tval, it.sval) not in excluded_classes
+                 and (budget_admits is None or budget_admits(it))],
+                max(1, food.required_departure - food.count))
         candidates = [
             it for it in store.items
             if is_mana_food_ware(self, snapshot, it)

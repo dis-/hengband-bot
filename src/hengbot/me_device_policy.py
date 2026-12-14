@@ -312,15 +312,19 @@ DESTROY = "destroy"
 def _food_first(policy, snapshot, item) -> bool:
     """Owner 2026-10-31 「食料を先にする」: the zombie keeps charged devices while its carried food
     is short (policy_supply ``_mana_food_device_target``) or its staple is gone or drained
-    (me_capped_pickup: any charged device is then food)."""
-    from hengbot.magic_eater_devices import staple_food
+    (me_capped_pickup: any charged device is then food), or the device is the food a staple short of
+    the departure food keeps (magic_eater_devices ``drained_staple_food``, as ``absorb_candidate``
+    reads it; supervisor 2026-12-14: a partly charged staple's substitutes are not absorbed in town
+    either)."""
+    from hengbot.magic_eater_devices import drained_staple_food, staple_food
     from hengbot.policy_constants import FOOD_TYPE_MANA
 
     if snapshot.player.food_type != FOOD_TYPE_MANA or item.tval == TVAL_ROD:
         return False
     staple = staple_food(snapshot)
     return (staple is None or staple.charges <= 0
-            or policy._count_mana_food_devices(snapshot) < policy._mana_food_device_target(snapshot))
+            or policy._count_mana_food_devices(snapshot) < policy._mana_food_device_target(snapshot)
+            or drained_staple_food(policy, snapshot, item))
 
 
 def absorbs(policy, snapshot, item) -> bool:

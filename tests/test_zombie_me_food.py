@@ -15,6 +15,7 @@ import tests  # noqa: F401
 import copy
 import io
 import time
+from unittest import mock
 
 from hengbot.cli import PostingContract, _ExecutorInputPort, _send_decision_key_with_prompt_chain
 from hengbot import me_staff_sequence as sequence
@@ -95,6 +96,16 @@ class ZombieMagicEaterFoodTest(executor_harness.ProductionHarness):
         policy, raw = self.board("life-036", wonder=10)
         eaten = self.eat(policy, raw)
         self.assertEqual((eaten["tval"], eaten["sval"]), (65, 24))
+        # Supervisor 2026-12-14 (magic_eater_devices.staple_substitute_state): with the staple
+        # short and the Tower out of reach (no Morivant on this board) the devices the drained
+        # staple's eater eats count too, the Sleep Monster wand and the Detect Objects staff.
+        board, food = self.ledger(policy, raw)
+        self.assertEqual(food.count, MANA_FOOD_CHARGE_TARGET)
+        self.assertTrue(staple_needs_recharge(board))
+        # Once the gold pays the Tower, 「減ったら塔でチャージする」: the staple alone is counted.
+        patch = mock.patch.object(sequence, "tower_recharge_affordable", return_value=True)
+        patch.start()
+        self.addCleanup(patch.stop)
         board, food = self.ledger(policy, raw)
         self.assertEqual(food.count, 10)
         self.assertTrue(staple_needs_recharge(board))

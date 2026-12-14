@@ -1666,6 +1666,61 @@
       "data/no-independent-credit"
     ]
   },
+  "magic_eater_devices.py:_unit_charges": {
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "classification": "data",
+    "context": "Town/store context: staple_substitute_purchase ranks Magic shop rows by it.",
+    "delegation": "selected child; no independent success",
+    "evidence": "Returns int only: the charges one bought unit of a shelf row brings (a staff's pval, a wand stack's total over its count). Does not emit commands or claim progress.",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "rows": [
+      "data/no-independent-credit"
+    ]
+  },
+  "magic_eater_devices.py:edible_beside_staple": {
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "classification": "data",
+    "context": "Town/store and dungeon context: drained_staple_food, is_mana_food_ware and staple_substitute_purchase read it.",
+    "delegation": "selected child; no independent success",
+    "evidence": "Returns bool only: a known charged wand/staff beside the staple that _find_edible eats (not a Wand of Wonder, not awaiting absorption). Does not emit commands or claim progress.",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "rows": [
+      "data/no-independent-credit"
+    ]
+  },
+  "magic_eater_devices.py:staple_substitute_purchase": {
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "classification": "data",
+    "context": "Town/store context: policy_supply._mana_food_purchase returns it on the Magic shop page in staple_substitute_state.",
+    "delegation": "selected child; no independent success",
+    "evidence": "Returns StoreItem | None only: the funded (item_reservation.purchase_funded) shelf substitute bought next, the cheapest unit that alone brings the lacking charges, else the most charges per gold (supervisor 2026-12-14, n1-e life-012 22:43). The ordinary purchase composer buys it through store_item_key. Does not emit commands or claim progress.",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "rows": [
+      "data/no-independent-credit"
+    ]
+  },
+  "magic_eater_devices.py:staple_substitute_state": {
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "classification": "data",
+    "context": "Town/store and dungeon context: the food count, is_mana_food_ware, the purchase quantity and the staple surplus sale read it.",
+    "delegation": "selected child; no independent success",
+    "evidence": "Returns bool only: a carried staple below MANA_FOOD_CHARGE_TARGET and me_staff_sequence.tower_recharge_affordable False (supervisor 2026-12-14); a probe flag keeps the Tower's price, which reads the ledger, from asking again. Does not emit commands or claim progress.",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "rows": [
+      "data/no-independent-credit"
+    ]
+  },
+  "magic_eater_devices.py:staple_surplus_for_sale": {
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "classification": "data",
+    "context": "Town/store context: policy_shop._find_device_sale admits the staple's slot for it.",
+    "delegation": "selected child; no independent success",
+    "evidence": "Returns bool only: the empty staple stack past WONDER_HOLD_LIMIT in staple_substitute_state; the sale quantity stays the retention surplus (item_reservation.reservation_verdict). Does not emit commands or claim progress.",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "rows": [
+      "data/no-independent-credit"
+    ]
+  },
   "magic_eater_devices.py:is_mana_food_ware": {
     "admission": "_town_producer_entry / town_work.validate_emit",
     "classification": "data",

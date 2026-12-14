@@ -132,19 +132,113 @@ def drained_staple_food(policy, snapshot: Snapshot, item) -> bool:
     staple = staple_food(snapshot)
     if staple is None or staple_charges(snapshot) >= MANA_FOOD_CHARGE_TARGET:
         return False
-    def food(candidate) -> bool:
-        return (candidate.known and candidate.is_wand_staff and candidate.charges > 0
-                and not is_staple_food(candidate) and not awaiting_absorption(policy, candidate))
-    if not food(item):
+    if not edible_beside_staple(policy, item):
         return False
     lacking = MANA_FOOD_CHARGE_TARGET - staple_charges(snapshot)
     before = 0
     for candidate in snapshot.inventory:
         if candidate is item or candidate.slot == item.slot:
             return before < lacking
-        if food(candidate):
+        if edible_beside_staple(policy, candidate):
             before += max(0, candidate.charges)
     return False
+
+
+def edible_beside_staple(policy, item) -> bool:
+    """A known charged wand or staff that ``_find_edible`` eats beside a drained staple: not a
+    Wand of Wonder and not one the Magic-Eater still has to absorb (``awaiting_absorption``).
+
+    The one definition the eater (policy_supply ``_find_edible``), the food kept from absorption,
+    sale and deposit (``drained_staple_food``) and, in the substitute state, the food count and
+    the purchase (``staple_substitute_state``) share.  A shelf row (``StoreItem``) reads its
+    charges as the store page shows them."""
+    charges = max(item.charges, getattr(item, "pval", 0)) if isinstance(item, StoreItem) else item.charges
+    return (item.known and item.tval in {TVAL_WAND, TVAL_STAFF} and charges > 0
+            and not is_staple_food(item) and not awaiting_absorption(policy, item))
+
+
+def staple_substitute_state(policy, snapshot: Snapshot) -> bool:
+    """The staple is short of the departure food and the Tower's recharge is out of reach.
+
+    Supervisor 2026-12-14 (owner's 2026-12-02 delegation; owner 2026-11-12 「食べられる代替の
+    食料も持っている」 accepts the substitute food): while a carried Wand of Wonder holds fewer
+    than MANA_FOOD_CHARGE_TARGET charges and the gold does not pay the Tower
+    (me_staff_sequence ``tower_recharge_affordable``), the food count credits the carried
+    devices ``edible_beside_staple`` names and the Magic shop sells them as food
+    (``is_mana_food_ware``, ``staple_substitute_purchase``).  Once the gold pays the Tower,
+    「減ったら塔でチャージする」 is the answer again and the substitutes are ordinary devices.
+    n1-e life-012 2026-12-14 22:43: ten empty Wands of Wonder, 1045 gold against a 6000-gold
+    recharge, a normal stomach, and the departure stopped on town:blocked:survival:food_ready
+    (Device charges for food 0/15, no-actionable-supplier).
+
+    The Tower's price reads the supply ledger, whose food count asks this state again: inside
+    that probe the staple alone is the food (the expedition prices no food beside the staple,
+    me_staff_sequence ``supply_cost``).
+    """
+    if (staple_food(snapshot) is None or staple_charges(snapshot) >= MANA_FOOD_CHARGE_TARGET
+            or getattr(policy, "_staple_substitute_probe", False)):
+        return False
+    from hengbot import me_staff_sequence  # import cycle
+
+    policy._staple_substitute_probe = True
+    try:
+        return not me_staff_sequence.tower_recharge_affordable(policy, snapshot)
+    finally:
+        policy._staple_substitute_probe = False
+
+
+def staple_surplus_for_sale(policy, snapshot: Snapshot, item) -> bool:
+    """The carried staple stack's Wands of Wonder past WONDER_HOLD_LIMIT go on sale.
+
+    Owner 2026-10-30 「謎の魔法棒は2本あれば十分」: the retention keeps two of the staple stack
+    (policy_home ``mana-food:staple``) and a picked-up third is surplus, but the Magic shop's
+    device sale (policy_shop ``_find_device_sale``) skips the food reserve's slot, which is the
+    staple's, so the surplus of a stack never left.  In ``staple_substitute_state`` with the stack
+    empty (no charge goes with the wands sold) the surplus is sold: the Tower then recharges two
+    wands, not the whole stack.  n1-e life-012 2026-12-14: ten empty wands, the Tower's recharge
+    6000 gold where two cost 1200.
+    """
+    staple = staple_food(snapshot)
+    return (staple is not None and item.slot == staple.slot and is_staple_food(item)
+            and item.charges <= 0 and item.count > WONDER_HOLD_LIMIT
+            and staple_substitute_state(policy, snapshot))
+
+
+def _substitute_ware(snapshot: Snapshot, item: StoreItem) -> bool:
+    """A shelf substitute the purchase takes: no Staff of Identify unless weak (``_find_edible``
+    eats it only then, or above IDENTIFY_CHARGE_FLOOR, which the count never credits)."""
+    from hengbot.model import SV_STAFF_IDENTIFY
+
+    return (snapshot.player.food_state in {"weak", "fainting"}
+            or not (item.tval == TVAL_STAFF and item.sval == SV_STAFF_IDENTIFY))
+
+
+def _unit_charges(item: StoreItem) -> int:
+    """Charges one bought unit brings: a staff's pval is each staff's, a wand stack's the total."""
+    charges = max(item.charges, item.pval)
+    return charges // max(1, item.count) if item.tval == TVAL_WAND else charges
+
+
+def staple_substitute_purchase(policy, snapshot: Snapshot, candidates, lacking: int):
+    """The shelf substitute bought next in ``staple_substitute_state``, one unit at a time.
+
+    ``candidates`` are the food wares the caller admits (``is_mana_food_ware``, its excluded
+    classes and budget).  The purse pays one unit (item_reservation.purchase_funded).  The
+    cheapest unit that alone brings the ``lacking`` charges; when none does, the most charges
+    per gold.  n1-e life-012 2026-12-14 22:43 (1045 gold, 15 lacking): the 965-gold パニック・
+    モンスターの魔法棒 (15回分), not the 579-gold staff whose 8 charges would leave the rest
+    unaffordable."""
+    from hengbot import item_reservation  # import cycle
+
+    funded = [item for item in candidates
+              if not is_staple_food(item) and edible_beside_staple(policy, item)
+              and _substitute_ware(snapshot, item)
+              and item_reservation.purchase_funded(policy, snapshot, item, 1)]
+    whole = [item for item in funded if _unit_charges(item) >= lacking]
+    if whole:
+        return min(whole, key=lambda item: (item.price, item.tval, item.sval, item.letter))
+    return max(funded, key=lambda item: (_unit_charges(item) / max(1, item.price), -item.price),
+               default=None)
 
 
 def awaiting_absorption(policy, item: InventoryItem | StoreItem) -> bool:
@@ -161,7 +255,9 @@ def is_mana_food_ware(policy, snapshot: Snapshot, item: InventoryItem | StoreIte
 
     The purchase, supplier and Home-stock predicates share this with
     ``mana_food_devices``, so a device bought as food always moves the food
-    count (D25).
+    count (D25).  With a staple carried only the staple is food, but in
+    ``staple_substitute_state`` the devices ``edible_beside_staple`` names are
+    food as well (a shelf Staff of Identify only when weak, ``_substitute_ware``).
     """
     if item.tval not in {TVAL_WAND, TVAL_STAFF}:
         return False
@@ -172,7 +268,11 @@ def is_mana_food_ware(policy, snapshot: Snapshot, item: InventoryItem | StoreIte
         # A shelf Wand of Wonder past the two held is never food to buy.
         return False
     if staple_food(snapshot) is not None:
-        return is_staple_food(item)
+        if is_staple_food(item):
+            return True
+        # The substitute state: the devices the drained staple's eater eats are food too.
+        return (staple_substitute_state(policy, snapshot) and edible_beside_staple(policy, item)
+                and (not isinstance(item, StoreItem) or _substitute_ware(snapshot, item)))
     return not awaiting_absorption(policy, item)
 
 
