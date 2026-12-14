@@ -80,7 +80,10 @@ route, the absorbed power before a carried wand; ``STUCK_MELT_REASON``), else Re
 until the player stands on a goal; there the count restarts and the floor's own ladder (the
 explore, the stairs) takes over, and that goal is not walked to again on the floor visit.  A
 wall the beam left me_powers.FAILURES_PER_PLACE times is no route (retreat_enclosure
-``meltable``), so a dig that does not get out ends in Recall.
+``meltable``), so a dig that does not get out ends in Recall.  Inside the player's own
+*Destruction* circle, whose grids the map forgot, the walk may cross them before the melt
+(``_crossing_key``, destroyed_ground ``crossing_step``, 2026-12-14): the stairs first, the
+frontiers beyond the circle next.
 
 Stairs first under the leave (2026-12-01, the owner's 2026-11-26 leave to change in-game choices
 on numbers; the 2026-11-15 order "the nearest of the stairs and the frontiers" is replaced while
@@ -708,12 +711,48 @@ def stuck_key(policy, snapshot, *, recall: bool = True) -> str | None:
     if exit_step is not None:
         policy.last_reason = STUCK_WALK_REASON
         return policy._step_toward(snapshot, exit_step)
+    crossing = _crossing_key(policy, snapshot, stairs, goals)
+    if crossing is not None:
+        return crossing
     if goals:
         melt = retreat_enclosure.melt_toward_key(
             policy, snapshot, frozenset(), goals, STUCK_MELT_REASON, power_first=True)
         if melt is not None:
             return melt
     return _recall_key(policy, snapshot, STUCK_RECALL_REASON) if recall else None
+
+
+def _crossing_key(policy, snapshot, stairs, goals) -> str | None:
+    """The stuck walk across the player's own *Destruction* circle (destroyed_ground
+    ``crossing_step``: its grids the map forgot, which the explore plans through too), to a
+    staircase first, else to a frontier beyond it; None without a route.  Under the verdict's
+    leave a frontier step counts toward ``LEAVE_FRONTIER_STEPS`` as the known walk's does.
+
+    destroy_area forgets every grid of the circle (spell-kind/spells-floor.cpp), and since the
+    2026-12-14 change (destroyed_ground) the floor cells beside them are no frontier: from the
+    centre of a fresh circle the goals (the stairs and frontiers outside it) had no route over
+    known grids, nor a melt (retreat_enclosure ``meltable``: known walls only), and Recall was
+    read.  n1-c life-237 (Angband 89F, 2026-12-14 16:03:00, turn 7142003): the flash at (26,90)
+    under the verdict's leave, the next board read ``stuck:deep-recall`` with the up staircase
+    (18,92) 8 cells off and three down staircases 23-33 off, HP 842/1078, nothing in view."""
+    from hengbot import deep_t1_verdict, destroyed_ground  # import cycle
+
+    if not goals:
+        return None
+    step, goal = destroyed_ground.crossing_step(policy, snapshot, stairs) if stairs else (None, None)
+    if step is None:
+        step, goal = destroyed_ground.crossing_step(policy, snapshot, goals)
+    if step is None:
+        return None
+    found = deep_t1_verdict.verdict(policy, snapshot)
+    if found is not None and found.kind == deep_t1_verdict.LEAVE and goal not in stairs:
+        memory = getattr(policy, LEAVE_TOUR_MEMORY, None)
+        if memory is None or memory[0] != snapshot.floor_key:
+            memory = (snapshot.floor_key, 0, None, None)
+        counted = memory[1] + 1 if memory[2] != snapshot.turn else memory[1]
+        setattr(policy, LEAVE_TOUR_MEMORY, (snapshot.floor_key, counted, snapshot.turn, memory[3]))
+    policy.last_reason = STUCK_WALK_REASON
+    return policy._step_toward(snapshot, step)
 
 
 def livelock_key(policy, snapshot, *, last: bool) -> str | None:
