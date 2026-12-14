@@ -33,7 +33,8 @@ from unittest import mock
 
 from hengbot import magic_eater, magic_eater_devices, me_device_policy, me_staff_sequence
 from hengbot.model import (
-    Position, Snapshot, StoreState, STORE_MAGIC, SV_STAFF_IDENTIFY, TVAL_STAFF, TVAL_WAND,
+    Position, Snapshot, StoreState, STORE_MAGIC, SV_STAFF_DESTRUCTION, SV_STAFF_IDENTIFY, TVAL_STAFF,
+    TVAL_WAND,
 )
 from hengbot.policy import HengbotPolicy
 from hengbot.policy_constants import FOOD_TYPE_MANA, MANA_FOOD_CHARGE_TARGET
@@ -184,6 +185,15 @@ class SubstituteFoodTest(unittest.TestCase):
         self.assertIsNotNone(sale)
         self.assertEqual(sale.slot, "f")
         self.assertEqual(policy._retention_surplus(snapshot, sale), 8)
+        # Only the staple's own stack: an empty Staff of *Destruction* (owner: never sold) and an
+        # empty Wand of Wonder of another stack are not this sale's.
+        empty_destruction = item("h", TVAL_STAFF, SV_STAFF_DESTRUCTION, count=2, charges=0, pval=0,
+                                 name="*破壊*の杖 (0回分)")
+        other_wonder = item("i", TVAL_WAND, SV_WAND_WONDER, count=3, charges=0, pval=0,
+                            name="謎の魔法棒 (0回分)")
+        board_with = town_board(extra=(empty_destruction, other_wonder))
+        self.assertFalse(magic_eater_devices.staple_surplus_for_sale(policy, board_with, empty_destruction))
+        self.assertFalse(magic_eater_devices.staple_surplus_for_sale(policy, board_with, other_wonder))
 
     def test_gold_below_every_device_leaves_the_surplus_sale_as_the_answer(self):
         policy = town_policy()

@@ -22,6 +22,7 @@ from hengbot import me_staff_sequence as sequence
 from hengbot.magic_eater_devices import staple_food, staple_needs_recharge
 from hengbot.model import parse_snapshot
 from hengbot.policy_constants import MANA_FOOD_CHARGE_TARGET
+from hengbot.town_visit_plan import PROGRESS_DEFECT_PREFIX
 from tests import test_me_tower_recharge_recorded as d24
 from tests import test_n1c_town_stops2_recorded as d25
 from tests.test_me_tower_recharge_recorded import DETECT, RECHARGE_ALL_KEYS, recharge_all_screens
@@ -154,6 +155,20 @@ class ZombieMagicEaterFoodTest(executor_harness.ProductionHarness):
         self.assertEqual(food.count, MANA_FOOD_CHARGE_TARGET)
 
 
+def sequence_owns(reason: str) -> bool:
+    """The staff sequence (or the rumor leg) took the board: the visit's purchases are over.
+
+    The town's progress invariant hands a step it replaces over under its own reason,
+    ``town-progress-invariant:defect:<winner>=><progress>`` (town_visit_plan
+    ``progress_defect_reason``); the winner is read inside it.  On the life-036 board the
+    sequence's fundraising (me-staff:fundraise:rumor-travel-recharge) arrives that way, and
+    without it the drive ran past the visit into an Identify staff use the fixture does not play
+    (red since e9361bf603, 9cf79f8340 「道具の後に足りない分を買う」, 2026-11-03).
+    """
+    winner = reason.removeprefix(PROGRESS_DEFECT_PREFIX).split("=>", 1)[0]
+    return winner.startswith(("me-staff:", "town:rumor"))
+
+
 class WonderHoldLimitTest(executor_harness.ProductionHarness):
     """Owner 2026-10-30: 「謎の魔法棒は2本あれば十分なので無制限に買い足さないこと」.
 
@@ -193,8 +208,7 @@ class WonderHoldLimitTest(executor_harness.ProductionHarness):
         self.boundary = lambda life, kit_bought=False: WonderHoldLimitTest.boundary(
             self, life, kit_bought=kit_bought, held=held, home=home)
         _, _, reasons = self.drive("life-036", limit=60, done=lambda policy, raw, key: (
-            bool(self.bought) or policy.last_reason.startswith(("me-staff:", "town:rumor"))
-            or key.startswith(">")))
+            bool(self.bought) or sequence_owns(policy.last_reason) or key.startswith(">")))
         return sum(quantity for name, quantity in self.bought if "謎" in name)
 
     def test_one_held_buys_only_one_more(self):
@@ -237,8 +251,23 @@ class StapleTowerRechargeTest(executor_harness.ProductionHarness):
         sequence.state(policy).absorbed = {sequence.SV_STAFF_IDENTIFY: 21, DETECT: 19}
         return policy, raw
 
+    def cleared(self, policy, raw):
+        """Owner 2026-10-31 「町は掃除してから」 (dfe6f7e647, 2026-11-08): the town hunt answers
+        before the sequence moves while a town monster is in view.  The recorded approach board
+        shows one (わめくキチガイ, race 11, at (17,50)); the first decision hunts it.  DECLARED
+        CONSTRUCTED: the board after the hunt, the monster gone, decided by a policy built on it
+        (the hunt's memory of the slain monster is not part of the sequence's test)."""
+        self.assertEqual(self.decide(policy, raw), "7")
+        self.assertEqual(policy.last_reason, "town:kill-mob-approach")
+        raw = copy.deepcopy(raw)
+        raw["visible_monsters"] = []
+        policy = self.policy(raw)
+        sequence.state(policy).absorbed = {sequence.SV_STAFF_IDENTIFY: 21, DETECT: 19}
+        return policy, raw
+
     def test_low_staple_takes_the_tower_recharge_all_before_going_home(self):
         policy, raw = self.board(5)
+        policy, raw = self.cleared(policy, raw)
         board = parse_snapshot(copy.deepcopy(raw), self.knowledge)
         self.assertTrue(staple_needs_recharge(board))
         total = sequence.recharge_cost(board)
@@ -258,6 +287,7 @@ class StapleTowerRechargeTest(executor_harness.ProductionHarness):
 
     def test_full_staple_goes_home_without_the_tower(self):
         policy, raw = self.board(MANA_FOOD_CHARGE_TARGET)
+        policy, raw = self.cleared(policy, raw)
         self.decide(policy, raw)
         # Stage 2's buy round looks at Morivant's own Magic shelf first
         # (#47 D52); the full staple needs no Tower.
