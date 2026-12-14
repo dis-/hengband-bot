@@ -39,6 +39,10 @@ RETURN_LOOT_SWEEP_TRIGGERS = frozenset(
 # piles before the Recall is read, at any distance -- the supply returns above, the full pack and
 # the explored dead end (explored_floor ``TRIGGER``, read in that module's own rung).
 HUNT_BEFORE_RECALL_TRIGGERS = RETURN_LOOT_SWEEP_TRIGGERS | {"pack-full"}
+# The waits of fundraise:departure-shortage-mining (``key``, the recall shortage rung) per opened
+# set: the rung asks only while no mining set is open, so the board that
+# opens one is its only wait (reasons.BOUNDED_WAITS).
+DEPARTURE_SHORTAGE_MINING_WAITS = 1
 
 
 def key(policy, snapshot, *, strategic_hostiles, physical_hostiles, physical_adjacent):
@@ -714,6 +718,18 @@ def key(policy, snapshot, *, strategic_hostiles, physical_hostiles, physical_adj
             ))
             if fundraising is not None:
                 return fundraising
+            # The set just opened in "prepare": the town owners take it up from the next board
+            # (policy_town ``_town_special_key`` promotes a secured kit to "mine"), as the town
+            # end's own cycle yields its opening board (town_end_mining ``start``).  Falling on to
+            # the recall restock below sent the board to the town end with the set open, which
+            # closed it as unfinishable (town_end_mining ``close_unfinishable``) and stopped.
+            # n1-d life-010 2026-12-14 14:03: 18 gold, Word of Recall 2 of 11, the kit secured,
+            # town:blocked:survival:recall_departure_ready.
+            policy.last_reason = "fundraise:departure-shortage-mining"
+            policy._offer_execution(
+                WAIT_KEY, producer="fundraising", work_id="fundraise:departure-shortage-mining",
+                next_step="fundraising.prepare", expected_effect="fundraising-set-started")
+            return WAIT_KEY
         recall_stores = (STORE_TEMPLE, STORE_ALCHEMIST)
         if (
             not all(

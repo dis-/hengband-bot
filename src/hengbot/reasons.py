@@ -1130,7 +1130,8 @@ _waits(STOP, ("policy_quest", "quest_navigator", "q2_tower_recharge", "kill_all_
 SURFACE_WAIT_PREFIXES = (
     "town:", "shop:", "home:", "store:", "equipment-transaction:", "survival:mana-home-", "fixedquest:",
     "me-staff:", "ownership:", "fundraising:no-safe-destination", "fundraise:departure-blocked",
-    "fundraise:fallback-exhausted-plan", "fundraise:supply-stockout-mining", "quest:enter:",
+    "fundraise:fallback-exhausted-plan", "fundraise:supply-stockout-mining",
+    "fundraise:departure-shortage-mining", "quest:enter:",
     "quest:blocked:enter", "opening-q34:", "policy:none-store-exit", "wilderness:", "arena:",
 )
 
@@ -1183,6 +1184,11 @@ BOUNDED_WAITS: list[BoundedWait] = [
     # the inn's night, at most REST_TRIES a stay in town (me_town_rest).
     BoundedWait("depart:destruction-rest", "me_town_rest.REST_TRIES",
                 "the town rest before a 50F+ dive (supervisor 2026-12-03)"),
+    # The board that opens the departure shortage's mining set yields it to the town owners
+    # (ladder_objectives, n1-d life-010 2026-12-14).
+    BoundedWait("fundraise:departure-shortage-mining",
+                "ladder_objectives.DEPARTURE_SHORTAGE_MINING_WAITS",
+                "one board per opened set: the rung asks only with no mining set open"),
 ]
 
 
