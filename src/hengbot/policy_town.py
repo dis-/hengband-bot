@@ -4109,9 +4109,11 @@ class TownMixin:
             add(STORE_TEMPLE, heroism_potion.CATEGORY)
         # Owner 2026-11-26 「盗賊は魔法を使える」: a caster's missing cast book at the Magic shop
         # (store/articles-on-sale.cpp), tried once a visit; never blocks the departure.
-        if (not self._shelf_stop_tried(snapshot, STORE_MAGIC, realm_spell_book.CATEGORY)
+        # The Chaos realm's books are the Bookstore's (realm_spell_book.errand_store, 2026-12-14).
+        book_store = realm_spell_book.errand_store(self, snapshot)
+        if (not self._shelf_stop_tried(snapshot, book_store, realm_spell_book.CATEGORY)
                 and realm_spell_book.errand_wanted(self, snapshot)):
-            add(STORE_MAGIC, realm_spell_book.CATEGORY)
+            add(book_store, realm_spell_book.CATEGORY)
         # Owner 2026-11-20 「テレポートの巻物を大量に持つ」: the finale's 40, optional like the
         # Heroism stock (never blocks the departure).
         finale_store = self._angband_finale_errand_store(snapshot)

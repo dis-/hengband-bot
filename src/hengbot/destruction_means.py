@@ -262,6 +262,21 @@ class Means:
         return me_capability.replacing_charges(self.policy, self.snapshot, STAFF)
 
     @cached_property
+    def spell_uses(self) -> int:
+        """The Chaos Warrior's Word of Destruction casts (realm_spells ``destruction_spell_uses``:
+        reliable at 80%+, the mana above the escape reserve; supervisor 2026-12-14, owner
+        「n1-aは魔道具術師以外を選択する必要がある」): counted wherever the absorbed power's
+        charges are (``power_uses``), regenerating as they do."""
+        from hengbot import realm_spells
+
+        return realm_spells.destruction_spell_uses(self.policy, self.snapshot)
+
+    @cached_property
+    def power_uses(self) -> int:
+        """The regenerating uses: the absorbed power's charges and the spell's casts."""
+        return self.absorbed_charges + self.spell_uses
+
+    @cached_property
     def staff_owned(self) -> bool:
         """A known charged staff carried or (in town) in the Home, its success not asked: the
         item fact the gear search reads (which loadout would make it a means), no means itself."""
@@ -413,9 +428,10 @@ class Means:
     # -- the readers (owner 2026-11-16 「深さの条件の定義に揃える」) --
 
     def depth_gate(self) -> bool:
-        """destruction_use.holds_means, the definition: the absorbed power at 80%+ with a charge,
-        or a charged staff at 80%+ carried or (town) in the Home; a scroll is no means."""
-        return self.absorbed_charges > 0 or self.staff_means
+        """destruction_use.holds_means, the definition: the absorbed power at 80%+ with a charge
+        or the Chaos Warrior's Word of Destruction at 80%+ with its mana (``power_uses``), or a
+        charged staff at 80%+ carried or (town) in the Home; a scroll is no means."""
+        return self.power_uses > 0 or self.staff_means
 
     def carried(self) -> bool:
         """The definition on what the character takes with him: the absorbed power with a charge,
@@ -426,7 +442,7 @@ class Means:
         the town's ``depth_gate`` counts a Home staff so the 50F+ destination opens and the
         departure takes it (owner 2026-11-15); what lands at 50F+ is what is carried, so every
         town-to-dungeon arrival at 50F+ asks this one (``departure_carried``)."""
-        return self.absorbed_charges > 0 or (
+        return self.power_uses > 0 or (
             self.staff_reliable and self.carried_charged_staff is not None)
 
     def departure_uses(self) -> int:
@@ -435,7 +451,7 @@ class Means:
         the charges); a scroll counts nothing.  More than 0 only when ``depth_gate`` holds."""
         carried = (sum(stack_charges(item) for item in self.kept_staves(self.snapshot.inventory))
                    if self.staff_reliable else 0)
-        return carried + self.absorbed_charges
+        return carried + self.power_uses
 
     def owns_staff(self) -> bool:
         """destruction_use.owns_charged_staff: the definition's staff part (``staff_means``)."""
@@ -454,7 +470,7 @@ class Means:
         scroll is none).  Asked of the board with the worn NO_MAGIC taken off: a worn one
         refuses the power on this board, not in the loadouts the search weighs (n1-b
         life-411 2026-11-21 04:55: worn, every loadout read as without the means)."""
-        return self.unrefused_absorbed_charges > 0
+        return self.unrefused_absorbed_charges > 0 or self.spell_uses > 0
 
     @cached_property
     def unrefused_absorbed_charges(self) -> int:
@@ -527,7 +543,7 @@ def owned_uses(policy, snapshot) -> int:
     ``depth_gate`` holds."""
     means = Means(policy, snapshot)
     staves = means.owned_staff_charges if means.staff_reliable else 0
-    return means.absorbed_charges + staves
+    return means.power_uses + staves
 
 
 def thrift_holds(policy, snapshot) -> bool:
@@ -554,7 +570,7 @@ def thrift_holds(policy, snapshot) -> bool:
     from hengbot.policy_constants import required_destruction_uses
 
     means = Means(policy, snapshot)
-    if means.absorbed_charges > 0:
+    if means.power_uses > 0:
         return False
     return 0 < means.owned_staff_charges <= required_destruction_uses(snapshot.dungeon_level)
 

@@ -186,7 +186,8 @@ _rows(RELOCATING, "confuser_contact", _RULE_ALL, "status-threat:confuser-leave*"
 EMERGENCY_DESTRUCTION_PATTERN = "emergency:destruction*"
 _rows(EXCLUDED, "destruction_use",
       "owner 2026-11-04 「破壊の回数だけでは帰還しない」: it removes the enemies rather than "
-      "leaving them (destruction_use: emergency:destruction[:<sight trigger>][:absorbed-power])",
+      "leaving them (destruction_use: emergency:destruction[:<sight trigger>][:absorbed-power|"
+      ":realm-spell])",
       EMERGENCY_DESTRUCTION_PATTERN)
 _rows(EXCLUDED, ("me_powers", "sent_away_t1"),
       "the absorbed Teleport Other moves the enemy, not the player (owner 2026-11-09 E handles it)",

@@ -27,7 +27,7 @@ Owner 2026-11-26 (verbatim): 「盗賊は魔法を使える。無視する戦略
 from __future__ import annotations
 
 from hengbot import realm_spells
-from hengbot.model import STORE_BLACK
+from hengbot.model import STORE_BLACK, STORE_BOOK, STORE_MAGIC
 
 RETENTION_BRANCH = "realm-spell-book"
 STUDY_REASON = "realm-spell:study"
@@ -38,10 +38,23 @@ RESUME_RETRY_DECISIONS = 5
 
 
 def is_cast_book(item) -> bool:
-    """A Sorcery book whose spells realm_spells casts."""
-    return (getattr(item, "tval", None) == realm_spells.BOOK_TVAL
-            and item.sval in realm_spells.CAST_BOOKS and getattr(item, "aware", False)
-            and getattr(item, "count", 0) > 0)
+    """A book of a realm realm_spells casts (realm_spells.REALMS: Sorcery, Chaos) whose spells
+    it reads; ``own_cast_book`` asks it of the character's own realm."""
+    tval = getattr(item, "tval", None)
+    realm = next((realm for realm in realm_spells.REALMS.values() if realm.book_tval == tval), None)
+    return (realm is not None and item.sval in realm.cast_books
+            and getattr(item, "aware", False) and getattr(item, "count", 0) > 0)
+
+
+def own_cast_book(policy, snapshot, item) -> bool:
+    """``is_cast_book`` of the character's realm (realm_spells.realm_of)."""
+    realm = realm_spells.realm_of(policy, snapshot)
+    return realm is not None and is_cast_book(item) and item.tval == realm.book_tval
+
+
+def _book_tval(policy, snapshot) -> int:
+    realm = realm_spells.realm_of(policy, snapshot)
+    return realm_spells.BOOK_TVAL if realm is None else realm.book_tval
 
 
 # The supervisor 2026-11-27: of the third and fourth books (no store sells them; IGNORE_ACID /
@@ -51,24 +64,30 @@ def is_cast_book(item) -> bool:
 # and no rule shelves a high-value book at Home, so a found second copy stays in the pack.
 SPARE_BOOKS = (2, 3)
 SPARE_COPIES = 2
+# The Chaos realm (supervisor 2026-12-14): also [カオス秘術] (id 384 has no IGNORE_FIRE, so a fire
+# attack burns it), the book of Word of Destruction, the Chaos Warrior's *Destruction* means.
+SPARE_BOOKS_BY_TVAL = {realm_spells.SORCERY.book_tval: SPARE_BOOKS,
+                       realm_spells.CHAOS.book_tval: (1, 2, 3)}
 
 
-def _home_count(policy, book: int) -> int:
+def _home_count(policy, book: int, tval: int) -> int:
     return sum(stock.count for stock in (getattr(policy, "_home_knowledge_items", ()) or ())
-               if is_cast_book(stock) and stock.sval == book)
+               if is_cast_book(stock) and stock.tval == tval and stock.sval == book)
 
 
 def retained_count(policy, snapshot, item) -> int:
-    """One copy of each cast book is kept while the character casts (realm_spells.applies); of a
+    """One copy of each cast book of the character's realm is kept while the character casts
+    (``own_cast_book``: owner 2026-12-07, the own realm's books are all protected); of a
     ``SPARE_BOOKS`` book, SPARE_COPIES between the pack and the Home."""
-    if not is_cast_book(item) or not realm_spells.applies(policy, snapshot):
+    if not own_cast_book(policy, snapshot, item):
         return 0
-    if item.sval not in SPARE_BOOKS:
+    if item.sval not in SPARE_BOOKS_BY_TVAL.get(item.tval, SPARE_BOOKS):
         return min(item.count, 1)
     carried = any(item is stack for stack in snapshot.inventory)
-    elsewhere = (_home_count(policy, item.sval) if carried
+    elsewhere = (_home_count(policy, item.sval, item.tval) if carried
                  else sum(stack.count for stack in snapshot.inventory
-                          if is_cast_book(stack) and stack.sval == item.sval))
+                          if is_cast_book(stack) and stack.tval == item.tval
+                          and stack.sval == item.sval))
     return min(item.count, max(1, SPARE_COPIES - elsewhere))
 
 
@@ -80,15 +99,18 @@ def own_book(policy, snapshot, item) -> bool:
     2026-12-07 14:38 chose the spare 仙術の魔法書[入門書] {@ma!k} for destruction."""
     if getattr(item, "count", 0) <= 0:
         return False
-    if is_cast_book(item) and realm_spells.applies(policy, snapshot):
+    if own_cast_book(policy, snapshot, item):
         return True
     own = getattr(policy, "_own_book_tvals", None) or ()
     return getattr(item, "tval", None) in own
 
 
-def _carried_books(snapshot) -> list:
-    return [book for book in realm_spells.CAST_BOOKS
-            if realm_spells.book_item(snapshot, book) is not None]
+def _carried_books(snapshot, policy=None) -> list:
+    """The carried cast books (svals) of the character's realm (the Sorcery's without a policy)."""
+    realm = realm_spells.realm_of(policy, snapshot) if policy is not None else None
+    realm = realm or realm_spells.SORCERY
+    return [book for book in realm.cast_books
+            if realm_spells.book_item(snapshot, book, realm.book_tval) is not None]
 
 
 def _commandable(policy, snapshot) -> bool:
@@ -103,7 +125,7 @@ def browse_key(policy, snapshot, book: int, work_id: str) -> str | None:
     """``b`` + the book question's answer for ``book`` (realm_spells.book_letter: an ``@b`` tag
     before the slot) under ``BROWSE_REASON`` (realm_spells_input closes the list); None when no
     answer reaches the book."""
-    letter = realm_spells.book_letter(snapshot, book, "b")
+    letter = realm_spells.book_letter(snapshot, book, "b", _book_tval(policy, snapshot))
     if letter is None:
         return None
     key = "b" + letter
@@ -123,7 +145,7 @@ def resume_read_key(policy, snapshot) -> str | None:
         return None
     attempts = dict(getattr(policy, RESUME_ATTEMPTS, None) or {})
     sequence = getattr(policy, "_decision_sequence", 0)
-    for book in _carried_books(snapshot):
+    for book in _carried_books(snapshot, policy):
         if realm_spells.listing(policy, book) is not None:
             continue
         count, last = attempts.get(book, (0, None))
@@ -140,9 +162,12 @@ def study_choice(policy, snapshot) -> tuple[int, int] | None:
     """(book, spell_id) of the spell to study now, else None."""
     if not snapshot.player.can_study:
         return None
-    carried = set(_carried_books(snapshot))
-    for spell_id in realm_spells.LEARN_ORDER:
-        spell = realm_spells.BY_ID[spell_id]
+    realm = realm_spells.realm_of(policy, snapshot)
+    if realm is None:
+        return None
+    carried = set(_carried_books(snapshot, policy))
+    for spell_id in realm.learn_order:
+        spell = realm.by_id[spell_id]
         if spell.book not in carried:
             continue
         row = (realm_spells.listing(policy, spell.book) or {}).get("rows", {}).get(spell_id)
@@ -159,10 +184,11 @@ def study_key(policy, snapshot) -> str | None:
     if choice is None:
         return None
     book, spell_id = choice
-    letter = realm_spells.book_letter(snapshot, book, "G")
+    letter = realm_spells.book_letter(snapshot, book, "G", _book_tval(policy, snapshot))
     if letter is None:
         return None
-    key = "G" + letter + realm_spells.BY_ID[spell_id].letter
+    key = "G" + letter + realm_spells.realm_spell(
+        realm_spells.realm_of(policy, snapshot).realm_id, spell_id).letter
     policy.last_reason = STUDY_REASON
     policy._offer_execution(
         key, producer="bookkeeping", work_id="realm-spell-study",
@@ -174,7 +200,7 @@ def study_key(policy, snapshot) -> str | None:
 
 def _stale_book(policy, snapshot) -> int | None:
     """A carried book whose list was shown at another character level."""
-    for book in _carried_books(snapshot):
+    for book in _carried_books(snapshot, policy):
         shown = realm_spells.listing(policy, book)
         if shown is not None and shown.get("level") != snapshot.player.level:
             return book
@@ -219,14 +245,15 @@ def _learned_names(messages) -> set:
 def observe(policy, snapshot) -> None:
     """Every decision: a spell the game says was learned is learned in the kept list (the study's
     own list was drawn before the choice, so it still shows the spell unknown)."""
-    if not realm_spells.applies(policy, snapshot):
+    realm = realm_spells.realm_of(policy, snapshot)
+    if realm is None:
         return
     names = _learned_names(snapshot.messages)
     if not names:
         return
     lists = dict(getattr(policy, realm_spells.POLICY_LISTS, None) or {})
     changed = False
-    for spell in realm_spells.SPELLS:
+    for spell in realm.spells:
         if not names & set(spell.names):
             continue
         shown = lists.get(spell.book)
@@ -271,40 +298,60 @@ SECOND_BOOK_LEAD_LEVELS = 3
 # Market price: its Teleport Level, Word of Recall (the scrolls' backup) do.
 PURCHASE_SPELL = {1: realm_spells.MAGIC_MAPPING, 2: realm_spells.TELEPORT_LEVEL,
                   3: realm_spells.CLAIRVOYANCE}
+# The Chaos realm (supervisor 2026-12-14, n1-a's Chaos Warrior): the second book [カオス秘術] for
+# Teleport Other (level 25), then Word of Destruction (30) in the same book; the store tables
+# (articles-on-sale.cpp BOOK: CHAOS_BOOK 0 and 1, the Bookstore only, not the Magic shop) and the
+# costs (BaseitemDefinitions.jsonc ids 383 / 384: 100 / 1000) are the Sorcery's.  Its third and
+# fourth books hold attack spells the stage-1 bot does not cast: not bought.
+CHAOS_PURCHASE_SPELL = {1: realm_spells.CHAOS_TELEPORT_OTHER}
+PURCHASE_SPELLS = {realm_spells.REALM_SORCERY: PURCHASE_SPELL,
+                   realm_spells.REALM_CHAOS: CHAOS_PURCHASE_SPELL}
+# The store whose tables stock each realm's first two books (articles-on-sale.cpp).
+ERRAND_STORE = {realm_spells.REALM_SORCERY: STORE_MAGIC, realm_spells.REALM_CHAOS: STORE_BOOK}
 
 
-def _owned(policy, snapshot, book: int) -> int:
+def _owned(policy, snapshot, book: int, tval: int) -> int:
     carried = sum(item.count for item in snapshot.inventory
-                  if is_cast_book(item) and item.sval == book)
+                  if is_cast_book(item) and item.tval == tval and item.sval == book)
     home = sum(item.count for item in (getattr(policy, "_home_knowledge_items", ()) or ())
-               if is_cast_book(item) and item.sval == book)
+               if is_cast_book(item) and item.tval == tval and item.sval == book)
     return carried + home
 
 
-def _purchase_level(book: int) -> int:
-    return realm_spells.derived(realm_spells.BY_ID[PURCHASE_SPELL[book]])[0]
+def _purchase_level(realm_id: int, book: int) -> int:
+    return realm_spells.derived(realm_spells.realm_spell(realm_id,
+                                                         PURCHASE_SPELLS[realm_id][book]))[0]
 
 
 def wanted_books(policy, snapshot) -> tuple[int, ...]:
-    """The cast books to buy: the first whenever none is carried or at Home (losing it loses the
-    escape spells), a later one once the spell it is bought for (``PURCHASE_SPELL``) is within
-    SECOND_BOOK_LEAD_LEVELS levels."""
-    if not realm_spells.applies(policy, snapshot):
+    """The cast books of the character's realm to buy: the first whenever none is carried or at
+    Home (losing it loses the escape spells), a later one once the spell it is bought for
+    (``PURCHASE_SPELLS``) is within SECOND_BOOK_LEAD_LEVELS levels."""
+    realm = realm_spells.realm_of(policy, snapshot)
+    if realm is None:
         return ()
     wanted = []
-    if _owned(policy, snapshot, 0) == 0:
+    if _owned(policy, snapshot, 0, realm.book_tval) == 0:
         wanted.append(0)
-    for book in sorted(PURCHASE_SPELL):
-        if (_owned(policy, snapshot, book) == 0
-                and snapshot.player.level + SECOND_BOOK_LEAD_LEVELS >= _purchase_level(book)):
+    for book in sorted(PURCHASE_SPELLS[realm.realm_id]):
+        if (_owned(policy, snapshot, book, realm.book_tval) == 0
+                and snapshot.player.level + SECOND_BOOK_LEAD_LEVELS
+                >= _purchase_level(realm.realm_id, book)):
             wanted.append(book)
     return tuple(wanted)
 
 
 def is_wanted_ware(policy, snapshot, item) -> bool:
-    """A shelf's Sorcery book of ``wanted_books``."""
-    return (getattr(item, "tval", None) == realm_spells.BOOK_TVAL
+    """A shelf's book of the character's realm of ``wanted_books``."""
+    return (getattr(item, "tval", None) == _book_tval(policy, snapshot)
             and item.sval in wanted_books(policy, snapshot))
+
+
+def errand_store(policy, snapshot) -> int:
+    """The store the book errand goes to (``ERRAND_STORE``: the Magic shop for the Sorcery, the
+    Bookstore for the Chaos realm)."""
+    realm = realm_spells.realm_of(policy, snapshot)
+    return ERRAND_STORE[realm.realm_id] if realm is not None else STORE_MAGIC
 
 
 def purchase_units(policy, snapshot, item) -> int:
@@ -328,8 +375,8 @@ def purchase_units(policy, snapshot, item) -> int:
 
 
 def errand_wanted(policy, snapshot) -> bool:
-    """The Magic shop errand: a wanted book the Magic shop stocks (``MAGIC_SHOP_BOOKS``) whose
-    base cost the gold above the resupply pays."""
+    """The book errand (``errand_store``): a wanted book the store stocks (``MAGIC_SHOP_BOOKS``,
+    the first two of either realm) whose base cost the gold above the resupply pays."""
     wanted = [book for book in wanted_books(policy, snapshot) if book in MAGIC_SHOP_BOOKS]
     if not wanted:
         return False
@@ -340,10 +387,10 @@ def errand_wanted(policy, snapshot) -> bool:
 def home_missing(policy, snapshot, item) -> int:
     """1 when ``item`` is the Home's first copy of a cast book none of which is carried (the Home
     catalogue binder takes it out, as deep_detection_rod's rod)."""
-    if not is_cast_book(item) or not realm_spells.applies(policy, snapshot):
+    if not own_cast_book(policy, snapshot, item):
         return 0
     home = [stock for stock in (getattr(policy, "_home_knowledge_items", ()) or ())
-            if is_cast_book(stock) and stock.sval == item.sval]
+            if is_cast_book(stock) and stock.tval == item.tval and stock.sval == item.sval]
     if not home or item is not home[0]:
         return 0
-    return int(realm_spells.book_item(snapshot, item.sval) is None)
+    return int(realm_spells.book_item(snapshot, item.sval, item.tval) is None)

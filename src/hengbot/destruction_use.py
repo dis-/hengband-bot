@@ -196,6 +196,18 @@ def _absorbed_key(policy, snapshot) -> str | None:
                                 hallucination_ok=True)
 
 
+SPELL_SUFFIX = ":realm-spell"
+
+
+def _spell_key(policy, snapshot) -> str | None:
+    """The Chaos Warrior's Word of Destruction cast now (realm_spells ``destruction_cast_key``:
+    reliable at 80%+ under the stun, the mana above the escape reserve, not blind or confused;
+    supervisor 2026-12-14), in the absorbed power's place."""
+    from hengbot import realm_spells  # import cycle (realm_spells reads me_powers)
+
+    return realm_spells.destruction_cast_key(policy, snapshot)
+
+
 def absorbed_success(policy, snapshot, ident) -> int | None:
     """An absorbed power's success percent now: the displayed failure with the stun's
     penalty (me_powers.stunned_success), else the displayed success; None without a row."""
@@ -894,6 +906,7 @@ def means_in_hand(policy, snapshot, *, scroll=False) -> bool:
     (the scene and the item's key not asked; destruction_means ``Means.in_hand``).  ``scroll``:
     a readable carried scroll too (the melee finale only, supervisor 2026-12-05)."""
     return (_absorbed_key(policy, snapshot) is not None
+            or _spell_key(policy, snapshot) is not None
             or _reliable_carried_staff(policy, snapshot) is not None
             or (scroll and _scroll_item(policy, snapshot) is not None))
 
@@ -973,11 +986,15 @@ def key(policy, snapshot, *, in_range=_threat_in_range, suffix="", leaving=None,
         policy.last_reason = REASON + suffix + POWERED_SUFFIX
     else:
         cast = _absorbed_key(policy, snapshot)
-        used = cast or _carried_key(policy, snapshot) or (
+        # The Chaos Warrior's Word of Destruction in the absorbed power's place (2026-12-14),
+        # before a carried staff: its mana regenerates, the staff's charges do not.
+        spell = None if cast else _spell_key(policy, snapshot)
+        used = cast or spell or _carried_key(policy, snapshot) or (
             _scroll_key(policy, snapshot) if scroll else None)
         if used is None:
             return None
-        policy.last_reason = REASON + suffix + (substitutes.CAST_SUFFIX if cast else "")
+        policy.last_reason = REASON + suffix + (
+            substitutes.CAST_SUFFIX if cast else SPELL_SUFFIX if spell else "")
     memory = _memory(policy)
     memory.powerful = bool(powerful)
     _note_use(policy, snapshot, memory, leaving)
@@ -1082,6 +1099,9 @@ def success(policy, snapshot) -> float | None:
     None; the scene's gates are not asked."""
     if _absorbed_key(policy, snapshot) is not None:
         return absorbed_success(policy, snapshot, POWER)
+    if _spell_key(policy, snapshot) is not None:
+        from hengbot import realm_spells  # import cycle
+        return realm_spells.destruction_spell_success(policy, snapshot)
     if _carried_key(policy, snapshot) is not None:
         return staff_success(snapshot.player, STAFF_LEVEL)
     return None
@@ -1146,7 +1166,8 @@ def usable(policy, snapshot, *, leaving=None) -> bool:
     if not _scene_holds(policy, snapshot, in_range):
         return (_powered_scene(policy, snapshot, leaving, _threat_in_range)
                 and _powered_ready(policy, snapshot))
-    return _absorbed_key(policy, snapshot) is not None or _carried_key(policy, snapshot) is not None
+    return (_absorbed_key(policy, snapshot) is not None or _spell_key(policy, snapshot) is not None
+            or _carried_key(policy, snapshot) is not None)
 
 
 # Owner 2026-11-16 (n1-c life-216, 「勝てない敵が射程内にいて *破壊* も使える時…どちらを先に」,
