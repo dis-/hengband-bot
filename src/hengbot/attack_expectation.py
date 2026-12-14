@@ -65,7 +65,7 @@ import math
 import re
 
 from hengbot import ability_sources
-from hengbot import me_device_attacks, speed_valuation
+from hengbot import me_device_attacks, melee_effect, speed_valuation
 from hengbot.equipment_encounters import melee_multiplier
 from hengbot.launcher_damage import LAUNCHER_PROPERTIES, launcher_average_damage
 from hengbot.model import TVAL_BOLT, TVAL_ROD, TVAL_WAND
@@ -191,7 +191,10 @@ def _refuses_woman(snapshot, target, knowledge, weapons) -> bool:
 
 def blows_cannot_hurt(policy, snapshot, target) -> bool:
     """A blow at ``target`` does nothing: the game refuses it, or every worn weapon
-    does it no damage (player-attack.cpp:545)."""
+    does it no damage (player-attack.cpp:545), or the worn weapons' landed blows were
+    measured doing none (melee_effect ``futile``, n1-c life-238 2026-12-14)."""
+    if melee_effect.futile(policy, snapshot):
+        return True
     knowledge = _race(policy, target)
     if knowledge is None:
         return False
