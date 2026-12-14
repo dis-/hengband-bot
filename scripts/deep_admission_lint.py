@@ -73,6 +73,10 @@ ALLOWED: dict[tuple[str, str], tuple[int, str]] = {
     ("hunt_items", "walk_key"): (1, "supervisor 2026-11-28: the hunt piles' walk over unknown cells "
                                     "on 50F+ as the recall wait's (owner 2026-11-23), not the "
                                     "admission"),
+    ("hunted_fetch", "_applies"): (1, "supervisor 2026-12-15: the hunted item's walk over unknown "
+                                      "cells, at hunt_items walk_key's 50F+ (the walker's own "
+                                      "depth); the admission (the *Destruction* means) is not "
+                                      "what it asks"),
 }
 
 
