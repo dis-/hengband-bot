@@ -2855,6 +2855,20 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "destroyed_ground.py:cells": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "destroyed_ground.py:crossing": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "destruction_loot.py:_committed": {
     "classification": "producer",
     "rows": [

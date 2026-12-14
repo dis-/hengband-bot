@@ -77,6 +77,9 @@ class Memory:
     failed: Counter = field(default_factory=Counter)  # position -> failed uses
     circles: list = field(default_factory=list)  # (centre, radius, sure radius) of each use
     pending_owner: str = ""             # the decision reason of a carried means' pending use
+    # (centre, radius) the flash board proved destroyed, one per circle (destroyed_ground).  Read
+    # with getattr: a checkpoint from before 2026-12-14 has none (its circles read the sure radius).
+    destroyed: list = field(default_factory=list)
 
 
 def _memory(policy, snapshot: Snapshot) -> Memory:
@@ -92,12 +95,18 @@ def _floor_memory(policy, snapshot: Snapshot) -> Memory | None:
     return memory if memory is not None and memory.floor == snapshot.floor_key else None
 
 
-def note_destruction(policy, snapshot: Snapshot, centre: Position, radius: int, sure_radius: int) -> None:
+def note_destruction(policy, snapshot: Snapshot, centre: Position, radius: int, sure_radius: int,
+                     destroyed_radius: int | None = None) -> None:
     """The flash on this board: no disc that met the circle (at most ``radius``) still
-    maps it, and within ``sure_radius`` nothing is left to go and see."""
+    maps it, and within ``sure_radius`` nothing is left to go and see.  ``destroyed_radius``
+    (destroyed_ground ``certain_radius``, at least ``sure_radius``) is how far the board proved
+    the ground destroyed; without it, ``sure_radius``."""
     memory = _memory(policy, snapshot)
     memory.destroyed_turn = snapshot.turn
     memory.circles.append((centre, radius, sure_radius))
+    destroyed = _destroyed(memory)
+    destroyed.append((centre, max(sure_radius, destroyed_radius or sure_radius)))
+    memory.destroyed = destroyed
     memory.discs = [disc for disc in memory.discs
                     if game_distance(centre, disc[0]) > radius + disc[1]]
     me_powers.forget_maps(policy, snapshot, centre, radius)
@@ -155,6 +164,27 @@ def wrecked(policy, cell: tuple) -> bool:
         return False
     position = Position(*cell)
     return any(game_distance(centre, position) <= sure for centre, _, sure in memory.circles)
+
+
+def _destroyed(memory: Memory) -> list:
+    """The destroyed discs, one per circle; a memory restored without them (or with fewer) reads
+    the sure radius of each circle it lacks."""
+    destroyed = list(getattr(memory, "destroyed", None) or ())
+    for centre, _, sure in memory.circles[len(destroyed):len(memory.circles) - 1]:
+        destroyed.append((centre, sure))
+    return destroyed
+
+
+def destroyed_discs(policy, snapshot: Snapshot) -> tuple:
+    """(centre, radius) of the ground each *Destruction* of this floor visit is known to have
+    destroyed (destroyed_ground)."""
+    memory = _floor_memory(policy, snapshot)
+    if memory is None or not memory.circles:
+        return ()
+    destroyed = list(getattr(memory, "destroyed", None) or ())
+    for centre, _, sure in memory.circles[len(destroyed):]:
+        destroyed.append((centre, sure))
+    return tuple(destroyed)
 
 
 def circle_count(policy, snapshot: Snapshot) -> int:
