@@ -27252,6 +27252,17 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
   },
+  "overweight_departure.py:settled_halt": {
+    "classification": "producer",
+    "rows": [
+      "shop-sell"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "n1-a life-546 2026-12-14 10:13 (tests/test_n1a_overweight_home_1214.py): blocked_relief's answer to a weight halt (Home's route terminal, the town end's weight leaf) named on an earlier board when the load is within the limit or the visit's waiver again -- releases the halt (release_home_route_terminal) and returns force_visit_departure; the departure minimum's halt stays UNANSWERED. No selection of its own.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
   "policy_home.py:HomeMixin._find_home_deposit_on": {
     "classification": "data",
     "rows": [
