@@ -30,11 +30,15 @@ Crossing (``crossing``): to reach a frontier beyond a circle the explore may pla
 circle's grids the map does not know (policy_navigation ``_plan_explore_path``): the light shows
 each grid before the step onto it, and a wall shown ends that route and the next plan goes round.
 The grids next to the player are never in it (they are shown, or the player is blind and the
-crossing is off).
+crossing is off).  The 50F+ stuck escape walks across them too (``crossing_step``, deep_teleport
+``stuck_key``): with the circle's frontiers gone, its goals outside the circle had no route over
+known grids and Recall was read at the centre of a fresh circle (2026-12-14, n1-c life-237 and
+n1-b life-458: 5 of the 11 recorded ``stuck:deep-recall`` reads followed the flash at once).
 """
 
 from __future__ import annotations
 
+from collections import deque
 from weakref import WeakKeyDictionary
 
 from hengbot import area_mapping, mapped_area
@@ -97,3 +101,30 @@ def crossing(policy, snapshot: Snapshot) -> frozenset:
     return frozenset(
         key for key in destroyed - policy._remembered_known_t - policy._blocked_unknown
         if max(abs(key[0] - here.y), abs(key[1] - here.x)) > 1)
+
+
+def crossing_step(policy, snapshot: Snapshot, goals) -> tuple:
+    """(first step, goal) of the shortest walk to the nearest of ``goals`` that may cross the
+    destroyed grids the map does not know (``crossing``), else (None, None).  The 50F+ stuck
+    escape's walk out of the player's own circle (deep_teleport ``stuck_key``): every walker's
+    one veto (policy ``_walk_veto``) holds, the safe pass first, and the first step is a grid
+    the map shows (``crossing`` leaves out the grids next to the player)."""
+    through = crossing(policy, snapshot)
+    if not through or not goals:
+        return None, None
+    veto = policy._walk_veto(snapshot)
+    start = snapshot.player.position
+    for allow_damaging in (False, True):
+        seen = {start}
+        queue = deque([(start, None)])
+        while queue:
+            position, first = queue.popleft()
+            if first is not None and position in goals:
+                return first, position
+            for neighbour in policy._walkable_neighbors(
+                    snapshot, position, allow_damaging=allow_damaging, through=through):
+                if neighbour in seen or neighbour in veto:
+                    continue
+                seen.add(neighbour)
+                queue.append((neighbour, neighbour if first is None else first))
+    return None, None

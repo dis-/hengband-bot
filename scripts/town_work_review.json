@@ -20258,6 +20258,17 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "deep_teleport.py:_crossing_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon only: asked by deep_teleport.stuck_key (deep_teleport.applies holds: dungeon_level >= 50 where threat_tiers.acts_here holds); destroyed_ground.crossing is empty without a *Destruction* of this floor visit, so never in town.",
+    "evidence": "2026-12-14 (n1-c life-237 Angband 89F, n1-b life-458): the stuck escape's walk across the player's own *Destruction* circle's forgotten grids (destroyed_ground.crossing_step), stairs first, under stuck:deep-walk, before the melt and Recall; None without a route; no independent progress.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "deep_teleport.py:stuck_key": {
     "classification": "producer",
     "rows": [
