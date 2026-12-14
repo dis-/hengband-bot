@@ -56,7 +56,7 @@ from hengbot.never_dispose import never_disposed
 from hengbot import deep_detection_rod, finale_bm_tour, fundraising_route, restore_mana_target, teleport_away_carry
 from hengbot import item_fate, item_use_route, town_visit_plan
 from hengbot import fundraising_survival, mining_loadout, mining_oil_sale, slot_lending
-from hengbot.magic_eater_devices import is_mana_food_ware
+from hengbot.magic_eater_devices import drained_staple_relief, is_mana_food_ware
 from hengbot.town_hold import hold_claims, offered_steps
 from hengbot.purchase_rungs import (
     PurchaseContext,
@@ -5475,6 +5475,7 @@ class ShopMixin(InStoreMixin):
             if store.store_type != food_store:
                 self.last_reason = "survival:leave-wrong-store"
                 return LEAVE_STORE_KEY
+            relief_quantity = None
             if snapshot.player.food_type == FOOD_TYPE_MANA:
                 self._home_procurement_fallthrough_equivalence = (
                     "device:is-wand-staff"
@@ -5505,6 +5506,11 @@ class ShopMixin(InStoreMixin):
                     self.last_reason = "survival:mana-home-before-purchase"
                     return LEAVE_STORE_KEY
                 food_item = self._mana_food_purchase(snapshot)
+                if food_item is None:
+                    # The drained staple's hunger, the Tower out of reach: one
+                    # charged device ``_find_edible`` eats (n1-e life-012 12-14).
+                    food_item = drained_staple_relief(self, snapshot)
+                    relief_quantity = 1 if food_item is not None else None
             elif snapshot.player.food_type == FOOD_TYPE_RATION:
                 affordable = [
                     it for it in store.items
@@ -5539,7 +5545,7 @@ class ShopMixin(InStoreMixin):
             else:
                 food_item = None
             if food_item is not None:
-                quantity = self._purchase_quantity(snapshot, food_item)
+                quantity = relief_quantity or self._purchase_quantity(snapshot, food_item)
                 self.last_reason = "survival:buy-food"
                 key = store_item_key(self, snapshot, "buy", food_item, "survival",
                                      quantity=quantity)
