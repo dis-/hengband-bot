@@ -6696,6 +6696,16 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "ladder_objectives.py:recall_shortage_key": {
+    "classification": "adapter",
+    "rows": [
+      "fundraising",
+      "restock",
+      "store-approach",
+      "departure"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "ladder_opening.py:key": {
     "classification": "adapter",
     "rows": [
