@@ -1,0 +1,99 @@
+"""The ground the player's own *Destruction* destroyed on this floor is no ground to explore.
+
+Owner 2026-12-11: 「問題なのはアイテムを拾うでもなく、敵を倒すでもなく、無駄に歩き続けること」
+「未探索領域を埋めに行く動きは正常である。問題は同じ領域を無駄に何往復もすること」; 2026-12-14:
+「80F以降探索の効率化を進める必要がある。…無駄な移動を省き…」.
+
+Game (C:/hengband/src/spell-kind/spells-floor.cpp destroy_area): every grid within the radius
+``r`` (13 + randint0(5), destruction_use GUARANTEED_RADIUS..WORST_RADIUS) loses CAVE_MARK,
+CAVE_GLOW and CAVE_KNOWN, its items and monsters are deleted, and every grid that is not
+PERMANENT gets a new random granite, quartz, magma (half) or floor (half) terrain.  So the
+circle is a fresh unlit maze with nothing in it, and the map no longer knows it.  The bot forgets
+it too (destruction_use ``forget_circle``), and the frontier test (policy ``_borders_unexplored``)
+read every floor cell beside the forgotten grids as a frontier again: n1-e life-011, Angband 95F,
+2026-12-14 03:35-03:44, 13 flashes, 1102 explore decisions (the recorded boards replayed through
+the explore, tests/test_destroyed_circle_rewalk_1214.py) all chose a goal inside a circle whose
+unknown neighbours were all inside a circle; 730 of the floor's 1272 steps were on cells already
+stood on, a corridor stood on 8 times a cell.
+
+The rule (``cells``): the grids within the *destroyed radius* of each *Destruction* of this floor
+visit count as explored ground.  A frontier there or beside it is one only for a neighbour outside
+every circle (genuinely unexplored ground), and a destroyed floor cell is owed no visit.  The
+destroyed radius (``certain_radius``) is what the flash board proves: the guaranteed 13, widened
+one distance at a time while a grid the game had marked at that distance is gone from the board,
+and never to a distance where a marked grid survived.  Unexplored ground in the ring beyond it,
+which the use may have spared, stays unexplored.  Stairs
+are PERMANENT (lib/edit/TerrainDefinitions.jsonc) and survive; a known item is the loot owner's
+(its walk does not read this module), so neither is hidden by it.
+
+Crossing (``crossing``): to reach a frontier beyond a circle the explore may plan through the
+circle's grids the map does not know (policy_navigation ``_plan_explore_path``): the light shows
+each grid before the step onto it, and a wall shown ends that route and the next plan goes round.
+The grids next to the player are never in it (they are shown, or the player is blind and the
+crossing is off).
+"""
+
+from __future__ import annotations
+
+from weakref import WeakKeyDictionary
+
+from hengbot import area_mapping, mapped_area
+from hengbot.model import Position, Snapshot, game_distance
+
+_CELLS: WeakKeyDictionary = WeakKeyDictionary()
+
+
+def certain_radius(policy, snapshot: Snapshot, centre: Position, sure: int, worst: int) -> int:
+    """The radius the flash board proves destroyed, before the circle is forgotten: ``sure``, or
+    the distance up to which every grid the map had marked (``_remembered_grids``) beyond ``sure``
+    is gone from the board, stopping below the first distance where a marked grid survived."""
+    vanished = set()
+    survived = worst + 1
+    for position, grid in getattr(policy, "_remembered_grids", {}).items():
+        if not grid.marked:
+            continue
+        distance = game_distance(centre, position)
+        if not sure < distance <= worst:
+            continue
+        shown = snapshot.grids.get(position)
+        if shown is not None and shown.known:
+            survived = min(survived, distance)
+        else:
+            vanished.add(distance)
+    radius = sure
+    for distance in range(sure + 1, survived):
+        if distance not in vanished:
+            break
+        radius = distance
+    return radius
+
+
+def cells(policy, snapshot: Snapshot) -> frozenset:
+    """(y, x) of every grid within a destroyed radius of this floor visit's *Destruction*s."""
+    discs = area_mapping.destroyed_discs(policy, snapshot)
+    if not discs:
+        return frozenset()
+    key = (snapshot.floor_key, snapshot.height, snapshot.width, discs)
+    cached = _CELLS.get(policy)
+    if cached is not None and cached[0] == key:
+        return cached[1]
+    found = set()
+    for centre, radius in discs:
+        found |= mapped_area.disc_cells(snapshot, centre, radius)
+    result = frozenset(found)
+    _CELLS[policy] = (key, result)
+    return result
+
+
+def crossing(policy, snapshot: Snapshot) -> frozenset:
+    """The destroyed grids the map does not know that the explore may plan through, else empty
+    (blind or without light: the step could not be seen first)."""
+    destroyed = cells(policy, snapshot)
+    player = snapshot.player
+    if (not destroyed or player.blind or snapshot.light_radius is None
+            or snapshot.light_radius < 1):
+        return frozenset()
+    here = player.position
+    return frozenset(
+        key for key in destroyed - policy._remembered_known_t - policy._blocked_unknown
+        if max(abs(key[0] - here.y), abs(key[1] - here.x)) > 1)

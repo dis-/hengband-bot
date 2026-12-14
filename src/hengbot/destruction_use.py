@@ -81,7 +81,7 @@ from hengbot import (
     area_mapping, disenchant_avoid, escape_count, hunt_target, immobile_threat_memory, left_cells, me_capability, me_powers, monster_memory,
     pingpong_guard, summoner_wait,
 )
-from hengbot import cross_rules
+from hengbot import cross_rules, destroyed_ground
 from hengbot import me_absorbed_substitutes as substitutes
 from hengbot.item_reservation import reserved_item_command
 from hengbot import destruction_means
@@ -1223,13 +1223,15 @@ def observe(policy, snapshot) -> None:
                        else (GUARANTEED_RADIUS, WORST_RADIUS))
         escape_count.destroyed(policy, snapshot, position, sure)
         _end_emergency(policy, snapshot)
+        # What the flash board proves destroyed, read before the circle is forgotten.
+        destroyed = destroyed_ground.certain_radius(policy, snapshot, position, sure, worst)
         forget_circle(policy, position, worst)
         keys, names = _deleted(policy, snapshot, memory, position, sure)
         _note_breeders(policy, memory, floor)
         monster_memory.forget_destroyed(policy, snapshot, position, sure,
                                         lambda monster: _survives(policy, snapshot, monster),
                                         keys, names)
-        area_mapping.note_destruction(policy, snapshot, position, worst, sure)
+        area_mapping.note_destruction(policy, snapshot, position, worst, sure, destroyed)
         # Record only (cross_rules): what the flash forgot, and the memories it does not.
         cross_rules.destruction_flash(policy, ("monster_memory.DESTRUCTION_FORGETS",))
     elif snapshot.turn != turn:
@@ -1310,9 +1312,16 @@ def _discard(collection, stale) -> None:
 
 def forget_circle(policy, centre: Position, worst: int = WORST_RADIUS) -> None:
     """Drop what the bot remembers of the destroyed circle (the worst radius); a
-    cell that survived at 14-17 is shown by the next board again."""
+    cell that survived at 14-17 is shown by the next board again.
+
+    A remembered stair is kept: stairs are PERMANENT (lib/edit/TerrainDefinitions.jsonc) and
+    destroy_area skips a PERMANENT grid's terrain (spell-kind/spells-floor.cpp), so it is still
+    there though the map lost it, and the circle's ground is no longer explored to find it again
+    (destroyed_ground)."""
+    kept = _kept_stairs(policy, centre, worst)
+
     def in_circle(position) -> bool:
-        return game_distance(centre, position) <= worst
+        return game_distance(centre, position) <= worst and position not in kept
 
     for name in POSITION_SETS + POSITION_DICTS:
         _discard(getattr(policy, name, ()), in_circle)
@@ -1324,6 +1333,13 @@ def forget_circle(policy, centre: Position, worst: int = WORST_RADIUS) -> None:
              lambda area: game_distance(centre, Position(area[0], area[1])) <= WORST_RADIUS + area[2])
     _release_goals(policy, in_circle)
     _restart_progress_marks(policy)
+
+
+def _kept_stairs(policy, centre: Position, worst: int) -> frozenset:
+    """The remembered stairs of the circle (every stair terrain is PERMANENT)."""
+    stairs = (set(getattr(policy, "_remembered_downstairs", ()))
+              | set(getattr(policy, "_remembered_upstairs", ())))
+    return frozenset(position for position in stairs if game_distance(centre, position) <= worst)
 
 
 def _release_goals(policy, in_circle) -> None:

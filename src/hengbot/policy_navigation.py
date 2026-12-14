@@ -4,7 +4,7 @@ from collections import Counter, deque
 from heapq import heappop, heappush
 from itertools import count
 from hengbot import deep_detection_rod, deep_fall_guard, deep_turnback, destruction_means, loot_memory, finale_descent, means_spent_loop, mining_loadout, return_start, ring_band
-from hengbot import departure_leaf_classes, dive_haul, unrevealed_frontier
+from hengbot import departure_leaf_classes, destroyed_ground, dive_haul, unrevealed_frontier
 from hengbot import area_mapping, cross_rules, dive_floor, door_detect_cover, walk_vetoes, dungeon_shop, combat_answer, dark_recall, deep_teleport, fled_floor_stairs, immobile_threat_memory, left_cells, locked_doors, loot_frontier, mapped_area, me_powers, quest_find_exit, sealed_pocket, trap_warning, tunnel_feasibility, unseen_strike
 from hengbot.town_hold import (
     ENTRANCE_OWNERS as CLAIM_ENTRANCE_OWNERS,
@@ -1340,6 +1340,9 @@ class NavigationMixin:
         if area is not None:
             floor |= area.walkable(remembered_known, self._blocked_unknown)
             marked |= area.explored(remembered_known)
+        # The ground the player's own *Destruction* destroyed is explored: a frontier is one for
+        # ground outside it only (destroyed_ground, owner 2026-12-11/12-14 「無駄な移動を省き」).
+        marked |= destroyed_ground.cells(self, snapshot)
         for key in monster_keys:
             floor.discard(key)
             door.discard(key)
@@ -1862,9 +1865,12 @@ class NavigationMixin:
         # A normal floor keeps the established nearest-frontier ordering.  Only
         # a confirmed positional oscillation asks whether that hazard-free
         # reachable region can still add coverage.
-        path = self._plan_explore_path_pass(snapshot, allow_damaging=False)
+        # A frontier beyond the player's own destroyed ground is planned through its unknown
+        # grids (destroyed_ground ``crossing``): its frontiers are no goal any more.
+        crossing = destroyed_ground.crossing(self, snapshot)
+        path = self._plan_explore_path_pass(snapshot, allow_damaging=False, through=crossing)
         if not path:
-            return self._plan_explore_path_pass(snapshot, allow_damaging=True)
+            return self._plan_explore_path_pass(snapshot, allow_damaging=True, through=crossing)
         if not self._is_oscillating() or self._visit_counts[path[-1]] == 0:
             return path
 

@@ -67,7 +67,7 @@ of the no-descend floors' returns were this one, one level a recall round trip).
 
 from __future__ import annotations
 
-from hengbot import deep_stairs, dive_floor, return_start, sealed_loot
+from hengbot import deep_stairs, destroyed_ground, dive_floor, return_start, sealed_loot
 from hengbot.policy_constants import DEEP_FLOOR_DEPTH
 
 TRIGGER = "explored-dead-end-floor"
@@ -106,14 +106,20 @@ def note_explore(policy, snapshot) -> None:
     """An explore decision on this floor: the cells the map knows join the visit's ``seen`` and its
     size joins the window.  The player's own *Destruction* forgets its circle from the map
     (destruction_use.forget_circle); the cells the explore then shows there again were known
-    before and are no new ground, so the window neither shrinks nor starts again."""
+    before and are no new ground, so the window neither shrinks nor starts again.
+
+    The destroyed ground itself (destroyed_ground ``cells``) joins no count: destroy_area turns
+    the circle's unseen rock into a fresh maze, and walking it showed the map cells it had never
+    held -- new coordinates, no new ground.  n1-e life-011 (Angband 95F, 2026-12-14 03:35-03:44,
+    13 flashes): replayed, the visit's map grew by 267 cells over the last 300 explore decisions
+    (35 would have stalled the window) while every explore goal was inside a circle."""
     memory = getattr(policy, MEMORY, None)
     if memory is None or memory.get("floor") != snapshot.floor_key:
         memory = {"floor": snapshot.floor_key, "counts": ()}
     seen = memory.get("seen")
     if seen is None:
         seen = set()
-    seen |= policy._remembered_known_t
+    seen |= policy._remembered_known_t - destroyed_ground.cells(policy, snapshot)
     setattr(policy, MEMORY, {"floor": snapshot.floor_key, "seen": seen,
                              "counts": (*memory["counts"], len(seen))[-(WINDOW + 1):]})
 
