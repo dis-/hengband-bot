@@ -38,11 +38,24 @@ class ScreenKind(str, Enum):
     LEVEL_UP_STAT = "level-up-stat"
     DUNGEON_CHOICE = "dungeon-choice"
     PREF_COMMAND = "pref-command"
+    GENOCIDE_SYMBOL = "genocide-symbol"
     DEATH = "death"
     UNKNOWN = "unknown"
 
 
 PREF_COMMAND_PROMPTS = ("設定変更コマンド: ", "Pref: ")
+# spell-kind/spells-genocide.cpp symbol_genocide: input_command (command_char)
+# at row zero.  player/patron.cpp REW_GENOCIDE raises it unannounced at a
+# level-up (the Chaos Warrior's patron reward, n1-a life-547 Lv22).
+GENOCIDE_SYMBOL_PROMPTS = ("どの種類(文字)のモンスターを抹殺しますか:",
+                           "Choose a monster race (by symbol) to genocide:")
+# The game loops on Escape at this prompt (input_command returns nullopt and
+# symbol_genocide asks again), so a character must close it.  The bot has no
+# genocide target rule (the scroll is ``use: false``), so it answers with a
+# symbol no monster race has (lib/edit/MonraceDefinitions.jsonc): nothing
+# matches, nothing is deleted, and a patron's genocide (player_cast=false)
+# costs no HP and no virtue.
+GENOCIDE_NO_TARGET_SYMBOL = " "
 
 
 class ExecutorState(str, Enum):
@@ -342,6 +355,8 @@ def classify_screen(screen: Mapping[str, object], state: Mapping[str, object] | 
     # rows "      a) ...".  input_kind command_char.
     if row0.startswith(RECALL_DUNGEON_PROMPTS):
         return ScreenMatch(ScreenKind.DUNGEON_CHOICE, row0, 0, 0)
+    if row0 in GENOCIDE_SYMBOL_PROMPTS:
+        return ScreenMatch(ScreenKind.GENOCIDE_SYMBOL, row0, 0, 0)
     # cap-16/57/59: choosing a ring opens a separate hand chooser; with both
     # ring slots filled it is the replace-ring chooser (n1-c life-160).
     if row0.endswith(WIELD_SLOT_PROMPTS):
@@ -1342,26 +1357,44 @@ class OperationExecutor:
 
     def _answer_observed_level_up(
             self, operation: Operation | None, match: ScreenMatch,
-            deadline: float) -> OperationResult:
+            deadline: float, *, answer_level_up: bool = True,
+            answer_genocide: bool = True) -> OperationResult:
+        """Answer a level-up modal found at an observation, once per kind.
+
+        The stat choice is the row then ``y``.  The patron's symbol-genocide
+        prompt (REW_GENOCIDE at the same level-up, n1-a life-547) may also be
+        left open across a restart; it gets the no-target symbol
+        (GENOCIDE_NO_TARGET_SYMBOL).  A second sighting of either stops as
+        before.
+        """
+        if match.kind is ScreenKind.GENOCIDE_SYMBOL:
+            keys, answer_genocide = GENOCIDE_NO_TARGET_SYMBOL, False
+        else:
+            keys, answer_level_up = match.feature + "y", False
         outcome = self.client.post_keys(
-            match.feature + "y", expected_count=2, deadline=deadline)
+            keys, expected_count=len(keys), deadline=deadline)
         if outcome.status is not KeyPostStatus.ACCEPTED:
             return self._terminal(
                 operation, "keys", outcome.reason or outcome.status.value,
                 match, outcome)
         return self._observe_decidable(
-            operation, deadline, answer_level_up=False)
+            operation, deadline, answer_level_up=answer_level_up,
+            answer_genocide=answer_genocide)
 
     def _observe_decidable(self, operation: Operation | None, deadline: float,
-                           *, answer_level_up: bool = True) -> OperationResult:
+                           *, answer_level_up: bool = True,
+                           answer_genocide: bool = True) -> OperationResult:
         screen_value = self._request("screen", deadline, term=0, attrs=False)
         if screen_value is None:
             return self._terminal(operation, "screen", "read-only request failed")
         match = self._classify(screen_value)
         if match.kind is ScreenKind.DEATH:
             return self._death(operation, match)
-        if match.kind is ScreenKind.LEVEL_UP_STAT and answer_level_up:
-            return self._answer_observed_level_up(operation, match, deadline)
+        if (match.kind is ScreenKind.LEVEL_UP_STAT and answer_level_up) or \
+                (match.kind is ScreenKind.GENOCIDE_SYMBOL and answer_genocide):
+            return self._answer_observed_level_up(
+                operation, match, deadline, answer_level_up=answer_level_up,
+                answer_genocide=answer_genocide)
         if match.kind not in (ScreenKind.COMMAND, ScreenKind.STORE):
             return self._terminal(operation, "classification", match.feature, match)
         screen_epoch = self.client.observation_epoch
@@ -1372,10 +1405,14 @@ class OperationExecutor:
             # The state retry invalidated S. Restart S -> T within the original
             # caller deadline; the deadline selects failure, never readiness.
             return self._observe_decidable(
-                operation, deadline, answer_level_up=answer_level_up)
+                operation, deadline, answer_level_up=answer_level_up,
+                answer_genocide=answer_genocide)
         match = self._classify(screen_value, state)
-        if match.kind is ScreenKind.LEVEL_UP_STAT and answer_level_up:
-            return self._answer_observed_level_up(operation, match, deadline)
+        if (match.kind is ScreenKind.LEVEL_UP_STAT and answer_level_up) or \
+                (match.kind is ScreenKind.GENOCIDE_SYMBOL and answer_genocide):
+            return self._answer_observed_level_up(
+                operation, match, deadline, answer_level_up=answer_level_up,
+                answer_genocide=answer_genocide)
         if match.kind not in (ScreenKind.COMMAND, ScreenKind.STORE):
             return self._terminal(operation, "classification", match.feature, match)
         board = self._finish_board(
@@ -1507,6 +1544,12 @@ class OperationExecutor:
             # Queued atomically, then consumed by the selection and input_check
             # reads in order.
             return self._post_and_barrier(match.feature + "y", deadline,
+                                          role="auxiliary-request")
+        if match.kind is ScreenKind.GENOCIDE_SYMBOL:
+            # A patron's reward at the level-up this operation's kill granted
+            # (n1-a life-547, owner=melee).  No operation schedules this
+            # prompt; Escape repeats it, so the no-target symbol closes it.
+            return self._post_and_barrier(GENOCIDE_NO_TARGET_SYMBOL, deadline,
                                           role="auxiliary-request")
         if match.kind is ScreenKind.SELF_KNOWLEDGE_PAGE:
             # Any quaff (an unknown flavour too) or cast can open

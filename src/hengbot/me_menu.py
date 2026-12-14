@@ -220,7 +220,10 @@ class MagicEaterMenu:
             operation.business_outcome = USE_FAILED
             step = replace(step, stage="done")
             operation.continuations[0] = step
-        if match.kind in {ScreenKind.MORE, ScreenKind.LEVEL_UP_STAT}:
+        if match.kind in {ScreenKind.MORE, ScreenKind.LEVEL_UP_STAT,
+                          ScreenKind.GENOCIDE_SYMBOL}:
+            # A level-up's prompts (the patron's genocide too: a kill by the
+            # use may level a CHAOS_GIFT mutant) are the executor's answers.
             return None
         if match.kind is ScreenKind.CONFIRM and executor._is_follow_teleport_confirm(match.feature):
             # spells-teleport.cpp teleport_away_followable asks it on a monster's turn after
