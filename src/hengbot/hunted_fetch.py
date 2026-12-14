@@ -88,7 +88,7 @@ MEMORY = "_hunted_fetch_memory"
 _DANGER = frozenset({"instant-death", "t1-in-fire", "t1-threatens", "t1-nearer", "leave-t1-moves"})
 
 
-def _memory(policy, snapshot) -> dict:
+def _visit(policy, snapshot) -> dict:
     memory = getattr(policy, MEMORY, None)
     if memory is None or memory.get("floor") != tuple(snapshot.floor_key):
         memory = {"floor": tuple(snapshot.floor_key), "known": set(), "fetched": set(), "why": "",
@@ -109,7 +109,7 @@ def piles(policy, snapshot) -> frozenset:
     found = hunt_items.hunted_piles(policy, snapshot)
     if not found:
         return frozenset()
-    return frozenset(found - hunt_items._memory(policy, snapshot)["tried"])
+    return frozenset(found - hunt_items.walk_memory(policy, snapshot)["tried"])
 
 
 def observe(policy, snapshot) -> None:
@@ -117,7 +117,7 @@ def observe(policy, snapshot) -> None:
     nearer the player by their own move since the last board."""
     if snapshot.in_town:
         return
-    memory = _memory(policy, snapshot)
+    memory = _visit(policy, snapshot)
     here = snapshot.player.position
     shown = {monster.index: monster.position
              for monster in (*snapshot.visible_monsters, *snapshot.detected_monsters)}
@@ -146,7 +146,7 @@ def refusal(policy, snapshot, leaving=()) -> str | None:
                 and threat_tiers.alone_t1(policy, snapshot, monster, contact=True)
                 and line_of_fire.danger(policy, snapshot, monster)):
             return "t1-in-fire"
-    nearer = _memory(policy, snapshot)["nearer"]
+    nearer = _visit(policy, snapshot)["nearer"]
     for monster in t1_spell_range.acting_t1s(policy, snapshot):
         if deep_t1_verdict.threatens_now(policy, snapshot, monster):
             return "t1-threatens"
@@ -229,10 +229,10 @@ def key(policy, snapshot, hostiles=None, *, leaving=(), lined=(), max_path_dista
     found = piles(policy, snapshot)
     if not found:
         return None
-    memory = _memory(policy, snapshot)
+    memory = _visit(policy, snapshot)
     if memory["stopped"] is not None:
         return None
-    if hunt_items._memory(policy, snapshot)["decisions"] >= hunt_items.WALK_DECISIONS_MAX:
+    if hunt_items.walk_memory(policy, snapshot)["decisions"] >= hunt_items.WALK_DECISIONS_MAX:
         _declined(memory, snapshot, "budget")
         return None
     why = refusal(policy, snapshot, leaving)
@@ -270,9 +270,9 @@ def stuck_goals(policy, snapshot) -> frozenset:
     found = piles(policy, snapshot)
     if not found:
         return frozenset()
-    memory = _memory(policy, snapshot)
+    memory = _visit(policy, snapshot)
     if (memory["stopped"] is not None
-            or hunt_items._memory(policy, snapshot)["decisions"] >= hunt_items.WALK_DECISIONS_MAX
+            or hunt_items.walk_memory(policy, snapshot)["decisions"] >= hunt_items.WALK_DECISIONS_MAX
             or memory.get("declined", (None,))[0] == snapshot.turn
             or refusal(policy, snapshot) is not None):
         return frozenset()

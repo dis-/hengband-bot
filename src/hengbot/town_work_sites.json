@@ -2564,6 +2564,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "deep_teleport.py:_acting": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "deep_teleport.py:_crossing_key": {
     "classification": "producer",
     "rows": [
@@ -5410,6 +5417,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "hunt_items.py:_memory": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "hunt_items.py:_pile_kinds": {
     "classification": "data",
     "rows": [
@@ -5438,6 +5452,20 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "hunt_items.py:hunted_piles": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "hunt_items.py:hunted_piles.compute": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "hunt_items.py:walk_key": {
     "classification": "producer",
     "rows": [
@@ -5445,6 +5473,13 @@
       "loot-exploration"
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "hunt_items.py:walk_memory": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
   },
   "hunt_target.py:_frontier_step": {
     "classification": "action",
@@ -5482,6 +5517,42 @@
     "delegation": "selected child; no independent success"
   },
   "hunt_target.py:unseen_race": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "hunted_fetch.py:_map_key": {
+    "classification": "producer",
+    "rows": [
+      "loot-exploration"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "hunted_fetch.py:_refused": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "hunted_fetch.py:key": {
+    "classification": "producer",
+    "rows": [
+      "departure",
+      "loot-exploration"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "hunted_fetch.py:piles": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "hunted_fetch.py:refusal": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"

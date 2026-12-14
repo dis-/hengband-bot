@@ -256,6 +256,11 @@ def _memory(policy, snapshot) -> dict:
     return memory
 
 
+def walk_memory(policy, snapshot) -> dict:
+    """This floor visit's walk memory ("decisions" spent, piles "tried"), for other modules."""
+    return _memory(policy, snapshot)
+
+
 def walk_key(policy, snapshot, hostiles, *, max_path_distance=None, reason=SEEK_REASON,
              kill_drops_too=True, only=None, avoid=frozenset()) -> str | None:
     """The pickup of (or the room for, or the step toward) the nearest hunt pile the loot owner
