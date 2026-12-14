@@ -176,6 +176,43 @@ def is_mana_food_ware(policy, snapshot: Snapshot, item: InventoryItem | StoreIte
     return not awaiting_absorption(policy, item)
 
 
+def drained_staple_relief(policy, snapshot: Snapshot) -> StoreItem | None:
+    """The shelf device a hungry zombie buys when its staple is drained and the Tower is out of reach.
+
+    「減ったら塔でチャージする」 stays the staple's answer whenever the gold pays the Tower
+    (me_staff_sequence.tower_feeds_staple).  When it does not, ``_find_edible`` already eats a
+    carried charged device beside the drained staple (owner 2026-11-12 「食べられる代替の食料も
+    持っている」), so the hunger buys one such device: the cheapest charged wand or staff on the
+    Magic shop's page that the purse pays (item_reservation.purchase_funded) and that
+    ``_find_edible`` would eat on this board (no Wand of Wonder past the hold limit, no staff
+    still to be absorbed, an Identify staff only when weak, as ``_find_edible`` reads them).
+    n1-e life-012 2026-12-14 20:00: a Unicorn's UN_POWER kick emptied the 10-wand staple (239
+    charges) on 49F; the Tower's recharge of ten wands (6000 gold) was out of reach of 1919 gold,
+    the shelf sold a 339-gold 透明物体感知の杖 (10回分), and the override waited under
+    town:blocked:survival-mana-no-charges.
+    """
+    from hengbot import item_reservation, me_staff_sequence  # import cycle
+    from hengbot.model import STORE_MAGIC, SV_STAFF_IDENTIFY
+
+    store = snapshot.store
+    staple = staple_food(snapshot)
+    if (store is None or store.store_type != STORE_MAGIC or staple is None
+            or staple.charges > 0 or not snapshot.player.hungry
+            or me_staff_sequence.tower_feeds_staple(policy, snapshot)):
+        return None
+    weak = snapshot.player.food_state in {"weak", "fainting"}
+    candidates = [
+        item for item in store.items
+        if item.tval in {TVAL_WAND, TVAL_STAFF} and item.known
+        and max(item.charges, item.pval) > 0
+        and not is_staple_food(item)
+        and not awaiting_absorption(policy, item)
+        and (weak or not (item.tval == TVAL_STAFF and item.sval == SV_STAFF_IDENTIFY))
+        and item_reservation.purchase_funded(policy, snapshot, item, 1)
+    ]
+    return min(candidates, key=lambda item: (item.price, item.tval, item.sval), default=None)
+
+
 def mana_food_devices(policy, snapshot: Snapshot) -> list[InventoryItem]:
     """Known charged food stock."""
     return [

@@ -1655,6 +1655,17 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
   },
+  "magic_eater_devices.py:drained_staple_relief": {
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "classification": "data",
+    "context": "Town/store context: policy_shop._shop's hungry branch reads it on the Magic shop page when _mana_food_purchase names nothing.",
+    "delegation": "selected child; no independent success",
+    "evidence": "Returns StoreItem | None only. The cheapest charged shelf wand/staff _find_edible eats beside a drained staple when the Tower recharge is out of reach (n1-e life-012 2026-12-14); _shop composes the purchase through store_item_key. Does not emit commands or claim progress.",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "rows": [
+      "data/no-independent-credit"
+    ]
+  },
   "magic_eater_devices.py:is_mana_food_ware": {
     "admission": "_town_producer_entry / town_work.validate_emit",
     "classification": "data",
