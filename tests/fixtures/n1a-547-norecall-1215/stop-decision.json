@@ -1,0 +1,74 @@
+{
+ "turn": 2792288,
+ "reason": "town:blocked:no-safe-recall-destination",
+ "fundraising": {
+  "mode": "prepare",
+  "planned_runs": 1,
+  "kit_secured": false,
+  "gold_trigger": false
+ },
+ "over_extension": {
+  "target_dungeon_id": 3,
+  "target_dungeon": "Orc cave",
+  "over_extended_dive_streak": 1,
+  "alternate_dungeon_id": null,
+  "alternate_dungeon": null,
+  "last_overextended_depth": 20,
+  "alternate_target_depth": null,
+  "dive_loot": 47,
+  "dive_kept_loot": 4,
+  "dive_emergencies": 0,
+  "dive_overextend_total": 0,
+  "angband_overextend_ceiling": null,
+  "last_return_trigger": "guardian-kit-insufficient"
+ },
+ "depth_safety": {
+  "depth": 1,
+  "required": [],
+  "missing": [],
+  "has": [
+   "free_action",
+   "regenerate",
+   "resist_acid",
+   "resist_blind",
+   "resist_cold",
+   "resist_conf",
+   "resist_elec",
+   "resist_fire",
+   "resist_nexus",
+   "see_invisible",
+   "sustain_con"
+  ],
+  "destination_depth": 23,
+  "destination_missing": []
+ },
+ "terminal_admission": [
+  {
+   "rung": "_fundraising_key#1",
+   "terminal": [
+    "fundraising",
+    [
+     "prepare"
+    ]
+   ],
+   "mode": "enforce",
+   "verdict": "refused",
+   "codes": [
+    "fundraising-no-digging-tool",
+    "fundraising-no-detection"
+   ],
+   "live": [
+    [
+     "shop-buy",
+     "fundraising-digger"
+    ],
+    [
+     "shop-buy",
+     "fundraising-detection"
+    ]
+   ],
+   "yields": 1,
+   "closed": null
+  }
+ ]
+}

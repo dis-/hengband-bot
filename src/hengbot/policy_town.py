@@ -7367,6 +7367,24 @@ class TownMixin:
             recall_dest = "yeek-cave"
         return recall_dest, recall_dungeon_id
 
+    def _unsafe_recall_target_fallback(
+        self, snapshot: Snapshot, dungeon_id: int, depth: int
+    ) -> int | None:
+        """The safe landing selected for a refused recall target (``depth`` its landing), else None.
+
+        A landing refused only for its guardian reaches the departure's unsafe-target branch
+        while a mining set is open (the guardian valve skips it then): the valve's choice still
+        answers it, any landing but a blocked guardian floor, deeper allowed.  The too-deep
+        answer (below the refused and the over-extended depths) has none for a guardian floor:
+        n1-a life-547 2026-12-15 00:37 (Orc cave 23F, Azog; the identify-staff mining set
+        unable to start) stopped on town:blocked:no-safe-recall-destination with Angband 22F
+        open.
+        """
+        guardian_only = self._recall_refused_only_for_guardian(snapshot, dungeon_id)
+        return self._activate_safe_recall_fallback(
+            snapshot, depth,
+            guardian_bounced_dungeon=dungeon_id if guardian_only else None)
+
     def _guardian_blocked_recall_switch(
         self, snapshot: Snapshot, dungeon_id: int
     ) -> bool:
@@ -8301,8 +8319,8 @@ class TownMixin:
             destination_depth = self._dungeon_entry_depth(
                 snapshot, unsafe_target_id, via_recall=True
             )
-            if self._activate_safe_recall_fallback(
-                snapshot, destination_depth
+            if self._unsafe_recall_target_fallback(
+                snapshot, unsafe_target_id, destination_depth
             ) is not None:
                 self.last_reason = "town:unsafe-recall-fallback"
                 self._offer_execution(
