@@ -11,6 +11,7 @@ from hengbot.shop_purchase_dispatch import next_purchase_key
 from hengbot.equipment_route_handoff import equipment_route_key, refuses_route
 from hengbot.town_pack_headroom import acquisition_waits
 from hengbot import casting_stat_drain, heroism_potion, realm_spell_book, torch_release, town_pack_headroom
+from hengbot import trap_detection_scrolls
 from hengbot import bm_destruction_fund, bm_tour, destruction_means, purchase_source_journal
 from hengbot.item_reservation import (
     item_available, purchase_funded, reserved_item_command, store_item_key,
@@ -3350,6 +3351,10 @@ class ShopMixin(InStoreMixin):
         # Owner 2026-11-26 「盗賊は魔法を使える」: a caster's cast books (realm_spell_book), right
         # after the departure supplies, from the gold above the full departure resupply.
         add(rung("realm-book:buy", realm_spell_book.CATEGORY, lambda: bool(realm_spell_book.wanted_books(self, snapshot)), lambda i: realm_spell_book.purchase_units(self, snapshot, i) > 0))
+        # Supervisor 2026-12-14: the Scrolls of Detect Traps a 48F/49F landing refused only for
+        # the trap detection lacks (trap_detection_scrolls), from the gold above the full
+        # departure resupply.
+        add(rung("tail:detect-traps", trap_detection_scrolls.CATEGORY, lambda: trap_detection_scrolls.scroll_shortage(self, snapshot) > 0, lambda i: trap_detection_scrolls.scroll_purchase_units(self, snapshot, i) > 0, current=lambda: trap_detection_scrolls.scrolls_carried(snapshot), target=lambda: trap_detection_scrolls.scroll_carry_target(self, snapshot)))
         # Owner 2026-11-11 「恐怖耐性がないとき…持ち歩く数は仮に15服」: below every departure
         # supply, from the gold above the full departure resupply (owner 2026-10-08), at the
         # Temple's shelf (never the Black Market's).
@@ -4355,6 +4360,14 @@ class ShopMixin(InStoreMixin):
                      and (it.tval, it.sval) not in excluded_classes), None)
         if book is not None:
             return book
+        # Supervisor 2026-12-14 (rung tail:detect-traps): the Scrolls of Detect Traps the
+        # destination's landing lacks, from the gold above the full departure resupply.
+        detect_traps = next((it for it in items
+                             if (it.tval, it.sval) not in excluded_classes
+                             and trap_detection_scrolls.scroll_purchase_units(self, snapshot, it) > 0),
+                            None)
+        if detect_traps is not None:
+            return detect_traps
         # Owner 2026-11-11 「持ち歩く数は仮に15服」 (rung tail:heroism): below every departure
         # supply, the ammo, the Identify staff and the *Destruction* gate, from the gold above
         # the full departure resupply only (_heroism_purchase_units).
@@ -4555,6 +4568,8 @@ class ShopMixin(InStoreMixin):
             needed = item.count if allowance is None else min(item.count, allowance)
         elif heroism_potion.is_heroism(item):
             needed = self._heroism_shortage(snapshot)
+        elif trap_detection_scrolls.is_scroll_ware(item):
+            needed = trap_detection_scrolls.scroll_purchase_units(self, snapshot, item)
         elif casting_stat_drain.reserve_purchase(
                 snapshot, snapshot.store.store_type if snapshot.store is not None else None, item):
             needed = casting_stat_drain.RESERVE - casting_stat_drain.carried_count(snapshot)
@@ -4582,6 +4597,9 @@ class ShopMixin(InStoreMixin):
         quantity = max(1, min(item.count, affordable, max(1, needed)))
         if heroism_potion.is_heroism(item) and quest_needed <= 0:
             quantity = min(quantity, self._heroism_purchase_units(snapshot, item))
+        if trap_detection_scrolls.is_scroll_ware(item) and quest_needed <= 0:
+            # Never past the gold above the full departure resupply (trap_detection_scrolls).
+            quantity = min(quantity, trap_detection_scrolls.scroll_purchase_units(self, snapshot, item))
         reserve_cap = self._black_market_optional_reserve_cap(snapshot, item)
         if reserve_cap is not None:
             # User 2026-10-08: preserve the complete departure resupply cost,
@@ -6412,6 +6430,7 @@ class ShopMixin(InStoreMixin):
             "quest-ranged-kit", "quest-scrolls", "quest-carry", "quest-speed",
             "quest-healing", "light", "identify-staff", "ammo", heroism_potion.CATEGORY,
             realm_spell_book.CATEGORY,
+            trap_detection_scrolls.CATEGORY,
             angband_finale.CATEGORY,
             "throwing-torches", "remove-curse", "home-star-remove-curse-stock",
             "star-remove-curse", "launcher-enchant", "black-market",

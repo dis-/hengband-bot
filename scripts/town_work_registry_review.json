@@ -80,6 +80,9 @@
   "purchase:realm-book:buy": [
     "optional-buy"
   ],
+  "purchase:tail:detect-traps": [
+    "optional-buy"
+  ],
   "purchase:tail:ammo": [
     "optional-buy"
   ],
@@ -362,6 +365,9 @@
     "optional-buy"
   ],
   "need:realm-book:normal:0": [
+    "optional-buy"
+  ],
+  "need:detect-traps:normal:0": [
     "optional-buy"
   ],
   "need:angband-finale:normal:0": [

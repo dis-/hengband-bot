@@ -3572,6 +3572,10 @@ class HomeMixin:
         if kept_book := realm_spell_book.retained_count(self, snapshot, item):
             # Owner 2026-11-26 「盗賊は魔法を使える」: one copy of each book whose spells are cast.
             return kept_book, realm_spell_book.RETENTION_BRANCH
+        from hengbot import trap_detection_scrolls
+        if kept_scrolls := trap_detection_scrolls.scroll_retained_count(self, snapshot, item):
+            # Supervisor 2026-12-14: the Scrolls of Detect Traps the destination's landing lacks.
+            return kept_scrolls, trap_detection_scrolls.RETENTION_BRANCH
         optional_carry = quest_optional_carry.retained(self, snapshot, item)
         if optional_carry:
             return optional_carry, quest_optional_carry.RETENTION_BRANCH

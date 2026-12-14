@@ -300,6 +300,11 @@ def _extra_items(policy: Any, board: Snapshot, depth: int, pure: bool) -> list[S
             reliable_only=policy._identification_requires_reliable_source(board))
         items.append(SupplyItem("*Identify* source" if full else "Identify source",
                                 int(source is not None), 1))
+    # Supervisor 2026-12-14: the Scrolls of Detect Traps the destination's landing lacks
+    # (trap_detection_scrolls); no leaf reads them -- the landing gate itself refuses without.
+    from hengbot import trap_detection_scrolls
+    items.extend(SupplyItem(label, current, target)
+                 for label, current, target in trap_detection_scrolls.scroll_procurement_items(policy, board))
     destruction_target = policy._required_destruction_uses(board)
     if destruction_target:
         items.append(SupplyItem("*Destruction* uses", policy._total_destruction_uses(board),

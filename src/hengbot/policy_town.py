@@ -10,6 +10,7 @@ from hengbot import deep_climb, departure_leaf_classes, dive_floor, dive_haul, f
 from hengbot import hunt_items, recall_wait_rest, recall_wait_unknown_path, restock_wait
 from hengbot import arena, bm_tour, recall_stockout_travel, zul_trip
 from hengbot import heroism_potion, quest_optional_carry, realm_spell_book, torch_release
+from hengbot import trap_detection_scrolls
 from hengbot import item_fate, launcher_upgrade, mining_oil_sale, spare_gear, surplus_artifact_sale
 from hengbot import bm_destruction_fund, casting_stat_drain, destruction_means
 from hengbot.town_pack_budget import explicit_pickup_cells_now, home_take_fits, native_travel_fits
@@ -4114,6 +4115,12 @@ class TownMixin:
         if (not self._shelf_stop_tried(snapshot, book_store, realm_spell_book.CATEGORY)
                 and realm_spell_book.errand_wanted(self, snapshot)):
             add(book_store, realm_spell_book.CATEGORY)
+        # Supervisor 2026-12-14: the Scrolls of Detect Traps the destination's 48F/49F landing
+        # lacks (trap_detection_scrolls), at the Alchemist once a visit; never blocks the
+        # departure (without them the landing stays refused and the fallback applies).
+        detect_traps_store = trap_detection_scrolls.scroll_errand_store(self, snapshot)
+        if detect_traps_store is not None:
+            add(detect_traps_store, trap_detection_scrolls.CATEGORY)
         # Owner 2026-11-20 「テレポートの巻物を大量に持つ」: the finale's 40, optional like the
         # Heroism stock (never blocks the departure).
         finale_store = self._angband_finale_errand_store(snapshot)
@@ -4264,6 +4271,9 @@ class TownMixin:
             ("ammo", "normal", 1, False),  # Ordinary ammo restocking is optional.
             ("heroism", "normal", 1, False),  # The Heroism stock (owner 2026-11-11) is optional.
             ("realm-book", "normal", 1, False),  # A caster's cast books (realm_spell_book); optional.
+            # The landing's Scrolls of Detect Traps (trap_detection_scrolls): the landing gate
+            # itself refuses without them, the departure is not blocked.
+            ("detect-traps", "normal", 1, False),
             # The 99F/100F Teleportation (owner 2026-11-20), optional like the Heroism: without
             # this entry the Alchemist/General errand was never a live claim (n1-c life-217
             # 2026-11-21 02:59: four towns walked, 26 of 40 carried, the circuit never due).
@@ -4315,6 +4325,7 @@ class TownMixin:
             "ammo",
             heroism_potion.CATEGORY,
             realm_spell_book.CATEGORY,
+            trap_detection_scrolls.CATEGORY,
             angband_finale.CATEGORY,
             "throwing-torches",
             "launcher-enchant",
