@@ -13,7 +13,8 @@ walls a detection reached is melted at once too (ladder_idle asks ``key`` before
 floor's Recall).
 
 Sealed (``sealed_region``): what the player can walk to shows no way on.  Every
-neighbour of it is known, and none is a stair, or a door or rubble not given up.
+neighbour of it is known, and none is a stair the stuck ladder takes (``_stair_way_out``), or a
+door or rubble not given up.
 
 Game (C:/hengband/src).  wall_to_mud (spell-kind/spells-beam.cpp:14) is a PROJECT_BEAM
 of KILL_WALL through project_hook, which aims one grid away with PROJECT_THRU, so the
@@ -117,8 +118,32 @@ def _known(snapshot: Snapshot, position: Position):
     return grid if grid is not None and grid.known else None
 
 
-def _stairs(grid) -> bool:
-    return grid.has_up_stairs or grid.has_down_stairs or grid.has_entrance or grid.has_quest_exit
+def _stair_way_out(policy, snapshot: Snapshot):
+    """The test "this grid is a stair that leaves the floor" for one board: an entrance or a quest
+    exit, or a staircase the stuck ladder takes (ladder_idle ``leaves_floor_by``).  A staircase it
+    refuses is no way out: n1-d life-011 (Angband 48F, 2026-12-15 02:58, loop-detected) went up from
+    an explored 49F (``stuck:ascend``, the descent deferred), cast *Destruction* on the arrival, and
+    stood in a 5-cell pocket of known walls holding only the down stair back to 49F; the stair made
+    the pocket "not sealed", so neither the melt nor the circle's Teleportation answered and the
+    idle fallback paced the pocket (``stuck:wander``, 31 decisions) until the stuck count read the
+    Teleportation and the loop guard stopped the bot."""
+    from hengbot import ladder_idle  # import cycle
+
+    ladder = []
+
+    def way_out(grid) -> bool:
+        if grid.has_entrance or grid.has_quest_exit:
+            return True
+        if not (grid.has_up_stairs or grid.has_down_stairs):
+            return False
+        if not ladder:
+            ladder.append((not policy._descent_is_blocked(snapshot),
+                           policy._floor_navigation_exit_locked(snapshot)))
+        allow_descent, exit_locked = ladder[0]
+        return ladder_idle.leaves_floor_by(policy, snapshot, grid, allow_descent=allow_descent,
+                                           exit_locked=exit_locked)
+
+    return way_out
 
 
 def _leads_on(policy, position: Position, grid) -> bool:
@@ -140,12 +165,13 @@ def sealed_region(policy, snapshot: Snapshot) -> set[Position] | None:
     (Mountain 50F, 2026-11-10 20:54) stood in a 28-cell pocket of its own *Destruction* whose
     grass the map leaves blank, read it as open, searched its walls 60 times and recalled."""
     mapped = area_mapping.blank_floor(policy, snapshot)
+    way_out = _stair_way_out(policy, snapshot)
     start = snapshot.player.position
     region, stack = {start}, [start]
     while stack:
         here = stack.pop()
         grid = snapshot.grid_at(here)
-        if grid is not None and _stairs(grid):
+        if grid is not None and way_out(grid):
             return None
         if grid is None and (here.y, here.x) not in mapped:
             return None
@@ -220,6 +246,7 @@ def _floor_leading_on(policy, snapshot: Snapshot, region: set, mapped: set) -> s
         seen = _known(snapshot, position)
         return seen.passable if seen is not None else (position.y, position.x) in mapped
 
+    way_out = _stair_way_out(policy, snapshot)
     starts = [grid.position for grid in snapshot.grids.values() if grid.known and grid.passable]
     starts += [Position(*cell) for cell in mapped]
     done, leading = set(region), set()
@@ -231,7 +258,7 @@ def _floor_leading_on(policy, snapshot: Snapshot, region: set, mapped: set) -> s
         while stack:
             here = stack.pop()
             seen = _known(snapshot, here)
-            leads = leads or (seen is not None and _stairs(seen))
+            leads = leads or (seen is not None and way_out(seen))
             for neighbour in _neighbours(here):
                 if not _on_board(snapshot, neighbour):
                     continue

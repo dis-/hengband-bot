@@ -20,6 +20,17 @@ from hengbot.policy_constants import NEIGHBOR_OFFSETS, SEARCH_KEY, STUCK_ESCAPE_
 from hengbot.town_terminal import town_end_key
 
 
+def leaves_floor_by(policy, snapshot, grid, *, allow_descent: bool, exit_locked: bool) -> bool:
+    """``grid`` is a stair the stuck ladder takes off this floor (the walk to the known stairs
+    below, deep_stairs, and sealed_pocket's "a stair is a way out"): an up stair the ascent takes,
+    or, with ``allow_descent`` (not ``_descent_is_blocked``), a down stair the descent takes
+    (``_is_descent_target``: not the stair back to a floor an escape left, fled_floor_stairs);
+    none while an active quest locks the floor's exits (``exit_locked``)."""
+    return not exit_locked and (
+        policy._is_upstairs_target(grid)
+        or (allow_descent and policy._is_descent_target(snapshot, grid)))
+
+
 def key(policy, snapshot, *, strategic_hostiles, physical_hostiles, here):
     """The idle layer's answer: the last layer, it always answers."""
     player = snapshot.player
@@ -322,13 +333,8 @@ def key(policy, snapshot, *, strategic_hostiles, physical_hostiles, here):
         return quest_regen
     floor_exit_locked = policy._floor_navigation_exit_locked(snapshot)
     allow_descent = not policy._descent_is_blocked(snapshot)
-    stair_goal = (
-        lambda g: not floor_exit_locked
-        and (
-            policy._is_upstairs_target(g)
-            or (allow_descent and policy._is_descent_target(snapshot, g))
-        )
-    )
+    stair_goal = lambda g: leaves_floor_by(
+        policy, snapshot, g, allow_descent=allow_descent, exit_locked=floor_exit_locked)
     if forgetting_maze and not floor_exit_locked:
         # The maze forgets every cell out of view, so a remembered stair is no
         # grid on the board: it is a goal by its cell (n1-c life-156, Labyrinth 10F).

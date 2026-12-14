@@ -119,9 +119,12 @@ def key(policy, snapshot) -> str | None:
     here = snapshot.grid_at(snapshot.player.position)
     allow_descent = not policy._descent_is_blocked(snapshot)
 
+    from hengbot import ladder_idle  # import cycle
+
     def stair(grid) -> bool:
-        return (policy._is_upstairs_target(grid)
-                or (allow_descent and policy._is_descent_target(snapshot, grid)))
+        # ``applies`` already refused a floor whose exits a quest locks.
+        return ladder_idle.leaves_floor_by(
+            policy, snapshot, grid, allow_descent=allow_descent, exit_locked=False)
 
     if here is not None and policy._is_upstairs_target(here):
         _count(policy)
