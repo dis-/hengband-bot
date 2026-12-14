@@ -596,6 +596,13 @@ def key(policy, snapshot) -> str | None:
         return None
     if snapshot.player.recalling:
         return _recall_wait_key(policy, snapshot)
+    # Supervisor 2026-12-15 (hunted_fetch): a hunted item still fetchable while no acting T1
+    # threatens, comes nearer or has a line to the route, before the stairs and the stuck ladder.
+    from hengbot import hunted_fetch  # import cycle
+    held = hunted_fetch.key(policy, snapshot, lined=tuple(found.acting),
+                            reason=hunted_fetch.VERDICT_REASON)
+    if held is not None:
+        return held
     stairs = policy._escape_by_stairs(snapshot) or _down_stairs_key(policy, snapshot)
     if stairs is not None:
         policy.last_reason = threat_tiers.SENSED_LEAVE_PREFIX + "stairs"
@@ -673,6 +680,17 @@ def _recall_wait_key(policy, snapshot) -> str | None:
     if step is not None:
         policy.last_reason = WAIT_WALK_REASON
         return policy._step_toward(snapshot, step)
+    # Supervisor 2026-12-15 (hunted_fetch): within the countdown's reach (recall_wait_reach), with
+    # no hostile in view (owner 2026-11-23 「眠っていても止める」, as deep_recall_loot), the hunted
+    # item over unmapped cells instead of the wait.
+    from hengbot import hunted_fetch, recall_wait_reach  # import cycle
+    if not any(monster.hostile for monster in snapshot.visible_monsters):
+        found = verdict(policy, snapshot)
+        held = hunted_fetch.key(policy, snapshot, lined=tuple(found.acting) if found is not None else (),
+                                max_path_distance=recall_wait_reach.max_path_distance(policy, snapshot),
+                                reason=hunted_fetch.COUNTDOWN_REASON)
+        if held is not None:
+            return held
     policy.last_reason = WAIT_REASON
     return search_ban.wait_key(snapshot)
 

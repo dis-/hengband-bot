@@ -309,10 +309,16 @@ class LifeSummary:
         self._guarded("arrivals", self.arrivals.note_return, policy, snapshot, reason)
         self._guarded("floor_tally", self.floor_tally.tally_board, policy, snapshot, fresh, now,
                       self.arrivals, pickups(messages) if fresh else 0)
+        self._guarded("arrivals", self._note_hunted, policy, snapshot)
         self._guarded("speed_items", self.speed_items.note, snapshot, now)
         self._guarded("staff_losses", self.staff_losses.note, snapshot, key, reason, now)
         self._guarded("town_time", self.town_time.note, policy, snapshot, reason, now,
                       WALL_GAP_CAP_SECONDS)
+
+    def _note_hunted(self, policy, snapshot) -> None:
+        """The open floor's hunted items (hunted_fetch ``report``) into its arrival line."""
+        from hengbot import hunted_fetch  # read only: the record never steers a decision
+        self.arrivals.note_hunted(hunted_fetch.report(policy, snapshot))
 
     def _guarded(self, name: str, call, *args) -> None:
         """The 2026-12-10 records: a failure is counted, never raised into the decision writer."""

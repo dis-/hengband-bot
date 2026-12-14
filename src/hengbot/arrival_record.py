@@ -56,6 +56,13 @@ The line (short keys: ~15,000 arrivals per life stay under ``SIZE_BUDGET_BYTES``
   Every written line is also appended to the slot's copy
   (deep_metrics_copy ``append_slot_copy``), which
   outlives the life directory; ``scripts/deep_metrics.py`` reads both.
+- only on a floor where a hunted item was known (supervisor 2026-12-15, hunted_fetch: the Ring of
+  Speed while the speed row is missed): ``hf`` -- ``kn`` the hunted piles known on the visit,
+  ``fe`` fetched, ``ab`` known and not fetched (abandoned once the line is closed), ``why`` the
+  reason the fetch's last ask declined (hunted_fetch's gate: ``instant-death``, ``t1-in-fire``,
+  ``t1-threatens``, ``t1-nearer``, ``leave-t1-moves``; ``budget``, ``no-route``, ``no-walk``,
+  ``block:<loot block reason>``), "" when it was walking or a rung above it left the floor
+  (``lr`` names that rung).
 """
 from __future__ import annotations
 
@@ -277,6 +284,12 @@ class Arrivals:
             watch["rd"] = {"r": watch["r"], **_moment(policy, snapshot)}
         watch["l"], watch["c"] = latched, recalling
         watch["r"] = str(reason or "")[:REASON_CHARS]
+
+    def note_hunted(self, counts: dict | None) -> None:
+        """After ``note`` on the same decision: the open floor's hunted items (``hf``, hunted_fetch
+        ``report``), kept as the last decision on the floor left them."""
+        if self.open is not None and counts:
+            self.open["hf"] = dict(counts)
 
     def _close(self, end: str, leave_reason: str | None) -> None:
         line = self.open

@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from hengbot import deep_climb, deep_detection_rod, deep_fall_guard, finale_prep, reset_recall
 from hengbot import approach_answer, fundraising_route, return_start
-from hengbot import full_pack_exchange, hunt_items, hunt_target, sellable_artifacts
+from hengbot import full_pack_exchange, hunt_items, hunt_target, hunted_fetch, sellable_artifacts
 from hengbot.dungeon_ladder import PASS
 from hengbot.home_visit import HomeVisitKind
 from hengbot.item_reservation import reserved_item_command
@@ -270,6 +270,15 @@ def key(policy, snapshot, *, strategic_hostiles, physical_hostiles, physical_adj
             policy, snapshot, strategic_hostiles))
         if hunt is not None:
             return hunt
+
+    # Supervisor 2026-12-15 (hunted_fetch): a hunted item known on the floor (the Ring of Speed
+    # while the speed row is missed) is walked to over unmapped cells, above the ordinary loot,
+    # the returns, rest, descent and the explore, under hunted_fetch's safety gate.
+    if not snapshot.in_town and not player.recalling:
+        fetched = policy._town_producer_entry("hunted_fetch.key", lambda: hunted_fetch.key(
+            policy, snapshot, strategic_hostiles))
+        if fetched is not None:
+            return fetched
 
     # Process a carried chest while things are calm — BEFORE committing to
     # a supply return: the pipeline takes a couple dozen decisions and the

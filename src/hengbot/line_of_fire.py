@@ -133,6 +133,9 @@ READERS = {
         "a hostile known by telepathy or detection only that hurts the player from where it stands: an "
         "enemy of the quest plans' boards (n1-c life-220, Quest 33 2026-11-22: two 船幽霊 out of view "
         "held for to death; owner 2026-11-17 Q5 「危険の判定は危険用に揃える」)",
+    ("hunted_fetch", "refusal", "danger"):
+        "an awake T1 in fire stops the walk to a hunted item (supervisor 2026-12-15: never toward an "
+        "awake unbeatable monster in line of sight)",
     ("me_powers", "_sensed_unbeatable_in_fire", "danger"):
         "the T1 known only by detection the Recall wait sends away (owner 2026-11-22 「撃つ」: "
         "「射線が通っている」 is what may hurt the player)",
@@ -163,6 +166,9 @@ READERS = {
         "read with unknown grids open (a sleep is held only where no view can reach)",
     ("threat_tiers", "_seen_and_projectable", "projectable"):
         "a seen T1 with a line to the player: the in-view rules answer it, not the approach",
+    ("hunted_fetch", "_refused", "projectable"):
+        "a hunted item's route cell a known T1 (asleep too, owner 2026-12-07) or a T1 of the leave "
+        "held reaches, with unknown grids open (supervisor 2026-12-15)",
     # straight_line: the board's line of sight, a known glass grid stopping it.
     ("line_of_fire", "danger", "straight_line"):
         "the danger reading's line with the map memory",

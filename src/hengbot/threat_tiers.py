@@ -590,6 +590,13 @@ def sensed_t1_leave_key(policy, snapshot) -> str | None:
         answer = destruction_use.loot_then_use(policy, snapshot, strong)
         return answer.key if answer.key is not None else remembered_approach_key(policy, snapshot)
     strong = leaving
+    # Supervisor 2026-12-15 (hunted_fetch): a hunted item still fetchable holds the leave while
+    # every T1 it leaves stays put and has no line to the route, and nothing else is in reach.
+    from hengbot import hunted_fetch  # import cycle
+    held = hunted_fetch.key(policy, snapshot, hostiles, leaving=tuple(strong),
+                            reason=hunted_fetch.SENSED_REASON)
+    if held is not None:
+        return held
     # Owner 2026-11-13 「射線にT1が入っていない=感知しただけはカウントしない」 (2026-11-14 for every
     # escape, line_of_fire): the leave below is counted as an escape (escape_count, the
     # two-escape return) only when a T1 it leaves is in the line of fire; policy_observation

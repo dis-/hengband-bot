@@ -1,5 +1,4 @@
 {
-  "deep_t1_verdict.py:_recall_wait_key": "asked only by deep_t1_verdict.key under the LEAVE verdict while Recall counts down: it is the verdict's own walk",
   "destruction_loot.py:_committed": "reached only through destruction_loot.key, which destruction_use.loot_then_use asks only when deep_t1_verdict.loot_first allows (its place walk), and continue_fetch, which asks loot_first itself",
   "destruction_loot.py:_fetch": "reached only through destruction_loot.key (behind loot_then_use's loot_first) and continue_fetch (which asks loot_first)",
   "destruction_loot.py:_new_place": "reached only through destruction_loot.key, behind destruction_use.loot_then_use's deep_t1_verdict.loot_first",
