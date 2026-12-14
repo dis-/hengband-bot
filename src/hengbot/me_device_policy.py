@@ -188,7 +188,17 @@ def copy_raises_power(policy, snapshot, item) -> bool:
 
 def absorb_candidate(policy, snapshot, *, only=None):
     """The first carried device to absorb on the spot (of the (tval, sval)
-    kinds ``only`` names, when given), or None."""
+    kinds ``only`` names, when given), or None.
+
+    A charged device the drained staple leaves as the food (magic_eater_devices
+    ``drained_staple_food``, the charges the staple lacks) is not absorbed: owner answer 2
+    「食料を先にする」 and 2026-11-12 「食べられる代替の食料も持っている」.  n1-e life-012
+    2026-12-14 21:08 (decision 95): the 透明物体感知の杖 (9回分) bought and eaten as the drained
+    staple's food was absorbed on Yeek 1F, the run left the floor with nothing edible, and the
+    town end stopped on town:blocked:survival:food_ready.
+    """
+    from hengbot.magic_eater_devices import drained_staple_food  # import cycle
+
     if not _magic_eater(snapshot):
         return None
     for item in snapshot.inventory:
@@ -197,7 +207,8 @@ def absorb_candidate(policy, snapshot, *, only=None):
             continue
         if (row is not None and row.absorb_now and item.aware and item.known
                 and _usable(policy, snapshot, row, item)
-                and not _first_stage_copy(policy, snapshot, row)):
+                and not _first_stage_copy(policy, snapshot, row)
+                and not drained_staple_food(policy, snapshot, item)):
             return item
     return None
 
