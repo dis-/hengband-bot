@@ -45,7 +45,11 @@ On a floor where a fall of one or two floors would land unsanctioned (``at_risk`
   (deep-fall-guard:recall), then the no-depth-progress lease sent it to the Castle's 48F landing,
   whose trap door dropped it onto 50F.  A refused landing goes to the unsafe-recall fallback,
   whose Castle climb (dive_floor.pick_refused, its band at most 45F, owner 2026-11-22
-  「城は45Fまでにする。ギリギリを攻めない。」) climbs from it at once;
+  「城は45Fまでにする。ギリギリを攻めない。」) climbs from it at once.  The detection the gate
+  counts is the one ``key`` would cast there (``holds_detection``: a Magic-Eater's absorbed power
+  only with a charge and a reliable cast, ``_absorbed_detection``), so the gate and the leave
+  give one answer (n1-d life-010 2026-12-14: eight town reads onto Angband's 49F, each read
+  back at once);
 - no stair down is taken onto such a floor without a detection means (``descent_exposed``,
   read by deep_admission's ``stairs``: policy._deep_stair_refused, ``descent_refused``): the connected stairs put a descent on an up staircase
   (floor-changer.cpp set_stairs), so the leave and the descent would alternate.  The last
@@ -152,8 +156,8 @@ def at_risk(policy, snapshot) -> bool:
 
 def holds_detection(policy, snapshot) -> bool:
     """A trap detection ``key`` could use: a carried Rod of Trap Location / Detection, a charged
-    Staff or a Scroll of Detect Traps, or the Magic-Eater's absorbed Detect Traps (no state)."""
-    from hengbot import me_capability
+    Staff or a Scroll of Detect Traps, or a Magic-Eater's absorbed power ``key`` casts
+    (``_absorbed_detection``)."""
     from hengbot.magic_eater_devices import PLAYER_CLASS_MAGIC_EATER
 
     for item in snapshot.inventory:
@@ -167,9 +171,26 @@ def holds_detection(policy, snapshot) -> bool:
             return True
     if getattr(snapshot.player, "class_id", None) != PLAYER_CLASS_MAGIC_EATER:
         return False
-    return (me_capability.charges(policy, snapshot, "staff", SV_STAFF_DETECT_TRAP) > 0
-            or any(me_capability.charges(policy, snapshot, "rod", sval) > 0
-                   for sval in (SV_ROD_DETECT_TRAP, SV_ROD_DETECTION)))
+    return _absorbed_detection(policy, snapshot)
+
+
+def _absorbed_detection(policy, snapshot) -> bool:
+    """An absorbed power ``key`` casts for the traps (``_detection_key``: me_powers' rows of a
+    ``TRAP_CELL`` trigger, the Detect Traps staff) with a charge and a cast the game carries out on
+    this board (me_powers.settles: at me_capability.RELIABLE_MIN_SUCCESS or better under the
+    board's INT, level and stun, the row's own gate).  A power ``key`` never casts, or casts only
+    below the line, is no detection: the town would recall onto a 48F/49F floor whose ``key``
+    reads Word of Recall at once, the departure reading it again on the town's next visit
+    (n1-d life-010, Zombie Magic-Eater Lv34 of INT 8, 2026-12-14 07:25-07:26: eight round trips
+    town -> Angband 49F -> town, 36 absorbed Detect Traps charges held, until the departure's
+    Recall stock fell below its floor, ``town:blocked:survival:recall_departure_ready``)."""
+    from hengbot import me_capability, me_powers
+
+    return any(
+        any(me_powers.TRAP_CELL in me_powers.TRIGGERS[name].occasions for name in power.triggers)
+        and me_capability.charges(policy, snapshot, *power.ident) > 0
+        and me_powers.settles(policy, snapshot, power)
+        for power in me_powers.POWERS)
 
 
 def descent_refused(policy, snapshot, destination: int) -> bool:
