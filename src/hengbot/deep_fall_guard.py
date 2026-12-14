@@ -49,7 +49,8 @@ On a floor where a fall of one or two floors would land unsanctioned (``at_risk`
   counts is the one ``key`` would cast there (``holds_detection``: a Magic-Eater's absorbed power
   only with a charge and a reliable cast, ``_absorbed_detection``), so the gate and the leave
   give one answer (n1-d life-010 2026-12-14: eight town reads onto Angband's 49F, each read
-  back at once);
+  back at once).  A landing refused only for the detection is what the town buys Scrolls of
+  Detect Traps for (trap_detection_scrolls, supervisor 2026-12-14): carried, they admit it;
 - no stair down is taken onto such a floor without a detection means (``descent_exposed``,
   read by deep_admission's ``stairs``: policy._deep_stair_refused, ``descent_refused``): the connected stairs put a descent on an up staircase
   (floor-changer.cpp set_stairs), so the leave and the descent would alternate.  The last
@@ -157,20 +158,32 @@ def at_risk(policy, snapshot) -> bool:
             and fall_unsanctioned(policy, snapshot.floor_key[0], snapshot.dungeon_level))
 
 
-def holds_detection(policy, snapshot) -> bool:
+def is_detect_traps_scroll(item) -> bool:
+    """A Scroll of Detect Traps the gate counts and ``_detection_key`` reads (known, aware, held):
+    the one definition the purchase (trap_detection_scrolls) counts too.  The read's own
+    refusals (blind, confused, an unlit grid: policy._can_read_scrolls) are the board's state,
+    asked by ``_detection_key`` where it reads."""
+    return (item.tval == TVAL_SCROLL and item.sval == SV_SCROLL_DETECT_TRAP and item.known
+            and item.aware and item.count > 0)
+
+
+def holds_detection(policy, snapshot, *, scrolls: bool = True) -> bool:
     """A trap detection ``key`` could use: a carried Rod of Trap Location / Detection, a charged
-    Staff or a Scroll of Detect Traps, or a Magic-Eater's absorbed power ``key`` casts
-    (``_absorbed_detection``)."""
+    Staff or a Scroll of Detect Traps (``is_detect_traps_scroll``; left out with ``scrolls``
+    False, the question trap_detection_scrolls asks), or a Magic-Eater's absorbed power ``key``
+    casts (``_absorbed_detection``)."""
     from hengbot.magic_eater_devices import PLAYER_CLASS_MAGIC_EATER
 
     for item in snapshot.inventory:
+        if is_detect_traps_scroll(item):
+            if scrolls:
+                return True
+            continue
         if not item.known or not item.aware or item.count <= 0:
             continue
         if item.tval == TVAL_ROD and item.sval in (SV_ROD_DETECT_TRAP, SV_ROD_DETECTION):
             return True
         if item.tval == TVAL_STAFF and item.sval == SV_STAFF_DETECT_TRAP and item.charges > 0:
-            return True
-        if item.tval == TVAL_SCROLL and item.sval == SV_SCROLL_DETECT_TRAP:
             return True
     if getattr(snapshot.player, "class_id", None) != PLAYER_CLASS_MAGIC_EATER:
         return False
@@ -215,9 +228,11 @@ def descent_exposed(policy, snapshot, destination: int) -> bool:
     return _exposed_landing(policy, snapshot, snapshot.floor_key[0], destination)
 
 
-def _exposed_landing(policy, snapshot, dungeon: int, depth: int) -> bool:
+def _exposed_landing(policy, snapshot, dungeon: int, depth: int, *,
+                     scrolls: bool = True) -> bool:
     """``depth`` of ``dungeon`` is a floor whose fall may land unsanctioned, and the character
-    holds neither the *Destruction* means, nor levitation, nor a trap detection."""
+    holds neither the *Destruction* means, nor levitation, nor a trap detection (the Scrolls of
+    Detect Traps left out with ``scrolls`` False: ``holds_detection``)."""
     from hengbot import ability_sources, destruction_use, random_quest_hold
 
     if depth <= 0 or not fall_unsanctioned(policy, dungeon, depth):
@@ -231,18 +246,21 @@ def _exposed_landing(policy, snapshot, dungeon: int, depth: int) -> bool:
         return False
     if ability_sources.has_ability(snapshot.player, "levitation"):
         return False
-    return not holds_detection(policy, snapshot)
+    return not holds_detection(policy, snapshot, scrolls=scrolls)
 
 
-def landing_refused(policy, snapshot, dungeon_id: int, depth: int) -> bool:
+def landing_refused(policy, snapshot, dungeon_id: int, depth: int, *,
+                    scrolls: bool = True) -> bool:
     """A Word of Recall landing on ``depth`` of ``dungeon_id`` that ``key`` would leave at once
     (the module docstring, n1-a life-535): the town's destination gates refuse it.  The held
-    climb's dungeon is not refused: its floors below the band are climbed at once (deep_climb)."""
+    climb's dungeon is not refused: its floors below the band are climbed at once (deep_climb).
+    ``scrolls`` False leaves the carried Scrolls of Detect Traps out: the landing the town buys
+    them for (trap_detection_scrolls, supervisor 2026-12-14)."""
     from hengbot import dive_floor
 
     if dive_floor.climb_dungeon(policy) == dungeon_id:
         return False
-    return _exposed_landing(policy, snapshot, dungeon_id, depth)
+    return _exposed_landing(policy, snapshot, dungeon_id, depth, scrolls=scrolls)
 
 
 def teleport_level_refused(policy, snapshot) -> bool:
@@ -329,7 +347,8 @@ def _detection_key(policy, snapshot) -> str | None:
                 continue
             if tval == TVAL_ROD and item.charging:
                 continue
-            if tval == TVAL_SCROLL and not policy._can_read_scrolls(snapshot):
+            if tval == TVAL_SCROLL and (not is_detect_traps_scroll(item)
+                                        or not policy._can_read_scrolls(snapshot)):
                 continue
             key = reserved_item_command(policy, snapshot, verb, item)
             if key is not None:

@@ -9908,9 +9908,12 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         )
 
     def _recall_destination_safe(
-        self, snapshot: Snapshot, dungeon_id: int
+        self, snapshot: Snapshot, dungeon_id: int, *, assume_detection: bool = False
     ) -> bool:
         """Reject recall when its landing floor violates mandatory depth gates.
+
+        ``assume_detection`` reads every gate but the deep fall guard's (trap_detection_scrolls:
+        whether the Scrolls of Detect Traps are all the landing lacks).
 
         It also rejects a landing that is a guardian floor the current kit
         cannot pass.  Such a recall is answered at once by the
@@ -9937,7 +9940,8 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         # Owner 2026-11-22 「そもそも50Fに降りない方をしっかり作ること」: no recall onto a floor whose
         # trap door may land on 50F+ and which the deep fall guard leaves at once (n1-a life-535:
         # Angband 49F five times, then the Castle's 48F and its trap door onto 50F).
-        if deep_fall_guard.landing_refused(self, snapshot, dungeon_id, depth):
+        if not assume_detection and deep_fall_guard.landing_refused(
+                self, snapshot, dungeon_id, depth):
             return False
         return not self._recall_landing_guardian_blocked(snapshot, dungeon_id, depth)
 

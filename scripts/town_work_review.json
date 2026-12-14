@@ -26304,6 +26304,42 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
   },
+  "trap_detection_scrolls.py:scroll_carry_target": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "evidence": "Supervisor 2026-12-14: pure helper, the Scrolls of Detect Traps carried for a 48F/49F landing the deep fall guard refuses only for detection (12, else 0); reads policy._recall_destination_safe(assume_detection=True), no command or independent credit."
+  },
+  "trap_detection_scrolls.py:scroll_procurement_items": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "evidence": "Supervisor 2026-12-14: the procurement row (label, carried, target) departure_readiness._extra_items reports; no leaf reads it, no command or independent credit."
+  },
+  "trap_detection_scrolls.py:scroll_purchase_units": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the Scrolls of Detect Traps a non-Black-Market shelf sells toward the landing's 12, from the gold above _full_departure_resupply_reserve (owner 2026-10-08)."
+  },
+  "trap_detection_scrolls.py:scroll_retained_count": {
+    "classification": "data",
+    "context": "Read by the retention authority (policy_home._retention_reservation_baseline_detail) in town and in the dungeon alike.",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "evidence": "Supervisor 2026-12-14: the retention authority's kept count of carried Scrolls of Detect Traps (up to 12) while the destination's landing needs them; no command or independent credit."
+  },
+  "trap_detection_scrolls.py:scroll_shortage": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "evidence": "Supervisor 2026-12-14: pure helper, the carried Scrolls of Detect Traps short of the landing's target; read by the purchase rung, the purchase units and the Alchemist errand; no command or independent credit."
+  },
   "realm_spell_book.py:browse_key": {
     "classification": "producer",
     "rows": [

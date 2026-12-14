@@ -2445,6 +2445,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "deep_fall_guard.py:is_detect_traps_scroll": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "deep_fall_guard.py:key": {
     "classification": "producer",
     "rows": [
@@ -23098,6 +23105,48 @@
       "data/no-independent-credit"
     ],
     "delegation": "none"
+  },
+  "trap_detection_scrolls.py:scroll_carry_target": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "trap_detection_scrolls.py:scroll_procurement_items": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "trap_detection_scrolls.py:scroll_purchase_units": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "trap_detection_scrolls.py:scroll_retained_count": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "trap_detection_scrolls.py:scroll_shortage": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "trap_detection_scrolls.py:scrolls_carried": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
   },
   "trap_warning.py:_monster_could_warn": {
     "classification": "data",
