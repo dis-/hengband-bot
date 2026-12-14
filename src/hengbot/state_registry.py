@@ -97,6 +97,10 @@ REGISTRY = (
     S("_magic_absorbed", "magic_absorption", LIFE,
       "magic_absorption: the dungeons whose absorption message (NO_MAGIC) the game printed and "
       "the arena floor that refused a magic command (n1-e life-004, 2026-12-08)"),
+    # magic_eater_devices
+    S("_staple_substitute_probe", "magic_eater_devices", DECISION,
+      "magic_eater_devices: set only while staple_substitute_state prices the Tower, whose "
+      "supply ledger asks the state again (the probe answers False inside; reset in finally)"),
     # life_records
     S("_life_summary", "life_records", LIFE,
       "life_records: the life's rolling summary per depth band, the last decisions and the "
@@ -2672,6 +2676,9 @@ RESTART = {
     "_magic_absorbed": Restart(MAY_BE_LOST, "magic_absorption",
                                "lost: the dungeon's static NO_MAGIC flag answers again; a learned "
                                "one is learned again from its next absorption message"),
+    # magic_eater_devices: a flag held only inside one staple_substitute_state call.
+    "_staple_substitute_probe": Restart(MAY_BE_LOST, "magic_eater_devices",
+                                        "lost: False outside the call that sets it"),
     "_anti_magic_watch_record_path": Restart(PERSISTED, "cli",
                                              "configuration, not state: cli points it beside the "
                                              "decision log again at start"),

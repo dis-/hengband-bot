@@ -56,7 +56,9 @@ from hengbot.never_dispose import never_disposed
 from hengbot import deep_detection_rod, finale_bm_tour, fundraising_route, restore_mana_target, teleport_away_carry
 from hengbot import item_fate, item_use_route, town_visit_plan
 from hengbot import fundraising_survival, mining_loadout, mining_oil_sale, slot_lending
-from hengbot.magic_eater_devices import drained_staple_relief, is_mana_food_ware
+from hengbot.magic_eater_devices import (
+    drained_staple_relief, is_mana_food_ware, staple_surplus_for_sale,
+)
 from hengbot.town_hold import hold_claims, offered_steps
 from hengbot.purchase_rungs import (
     PurchaseContext,
@@ -791,7 +793,9 @@ class ShopMixin(InStoreMixin):
                     and (teleport_away_carry.retained_count(snapshot, item) > 0
                          or deep_detection_rod.retained_count(snapshot, item) > 0))
             )
-            and (item.slot != reserve_slot or item.slot == surplus_slot)
+            and (item.slot != reserve_slot or item.slot == surplus_slot
+                 # The empty staple stack's wands past the two held (magic_eater_devices).
+                 or staple_surplus_for_sale(self, snapshot, item))
             and item_available(self, snapshot, item, "shop-sell", "sell")
             and display_signature(item) not in self._unsellable_items,
         )
@@ -4493,11 +4497,15 @@ class ShopMixin(InStoreMixin):
                 device_needed, (charge_needed + per_device - 1) // per_device
             )
             from hengbot.magic_eater_devices import (
-                PLAYER_CLASS_MAGIC_EATER, is_staple_food, wonder_purchase_room,
+                PLAYER_CLASS_MAGIC_EATER, is_staple_food, staple_substitute_state,
+                wonder_purchase_room,
             )
             if (snapshot.player.class_id == PLAYER_CLASS_MAGIC_EATER
                     and is_staple_food(item)):
                 needed = min(needed, wonder_purchase_room(self, snapshot))
+            elif staple_substitute_state(self, snapshot):
+                # The substitute is bought one funded unit at a time (staple_substitute_purchase).
+                needed = min(needed, 1)
         elif item.is_oil:
             needed = ledger["oil"].required_departure - ledger["oil"].count
         elif item.is_teleport_scroll:
