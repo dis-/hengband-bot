@@ -9354,6 +9354,13 @@
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "overweight_departure.py:settled_halt": {
+    "classification": "producer",
+    "rows": [
+      "shop-sell"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "overweight_departure.py:swap_departs": {
     "classification": "data",
     "rows": [

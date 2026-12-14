@@ -325,11 +325,17 @@ def blocked_relief(policy: Any, board: Any):
     The halt is named only past both: a load the sale could still shed on a later board (the
     sale composes nothing now: the hit points, a hostile, an owner holding the items), recorded
     as ``RETAINED_ONLY`` when every carried item is retained or owned.
+
+    A weight halt named on an earlier board whose load is no longer over the limit (the relief
+    shed it, or this visit's waiver holds again) is settled (``settled_halt``): it is released
+    and the visit departs, as after the ladder's own give-way.
     """
     reason = policy._town_blocked_reason
     cause = relief_cause(reason)
-    if cause is None or not policy._inventory_overweight(board):
+    if cause is None:
         return UNANSWERED
+    if not policy._inventory_overweight(board):
+        return settled_halt(policy, board, cause)
     key = relief_spent_key(policy, board, cause, home_spent=reason == HOME_ROUTE_TERMINAL,
                            owners_spent=True)
     if key is not None:
@@ -349,6 +355,29 @@ def blocked_relief(policy: Any, board: Any):
     if policy._town_blocked_reason is None:
         return policy.force_visit_departure(board, cause)
     return UNANSWERED
+
+
+def settled_halt(policy: Any, board: Any, cause: str):
+    """The answer to a weight halt on a board whose load is within the limit or this visit's
+    waiver (``_inventory_overweight`` False): the weight is settled, so Home's route terminal and
+    the town end's weight leaf are released and the visit departs (``force_visit_departure``, as
+    at the end of ``blocked_relief``).  The departure minimum's own halt
+    (``departure-unsatisfiable``) has causes besides the weight and stays ``UNANSWERED``.
+
+    Home's terminal is a permanent latch value (policy ``_cross_decision_latches``), so a halt
+    named while the load was over stays named on every later board.  n1-a life-546 2026-12-14
+    10:13 (bot-04840b922, tests/test_n1a_overweight_home_1214.py): the waiver given at 220.5 lb
+    (185.0 lb limit, 221.9 lb allowed) lapsed when the visit's purchase made 222.5 lb, Home's
+    terminal was named, the relief destroyed the unsellable 3.0 lb 歌集 (219.5 lb, inside the
+    waiver again), and the still-named terminal stopped the bot
+    town:blocked:overweight-home-unreachable at a load that costs no speed.
+    """
+    if cause not in (RELIEF_CAUSES[HOME_ROUTE_TERMINAL], LEAF_CAUSE):
+        return UNANSWERED
+    release_home_route_terminal(policy)
+    if policy._town_blocked_reason is not None:
+        return UNANSWERED
+    return policy.force_visit_departure(board, cause)
 
 
 def sheddable(policy: Any, board: Any) -> bool:
