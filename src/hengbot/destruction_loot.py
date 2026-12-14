@@ -441,9 +441,9 @@ def _hunt_key(policy, snapshot, memory, leaving, *, hunt_only) -> str | None:
     if answer is None and memory["withheld"]:
         # A hostile in view the walk does not survive: the use as before (``survivable``).
         return None
-    if answer is None and deferring and not _quiet(snapshot):
-        # A deferred use holds for a hunt pile it cannot fetch only while every hostile shown
-        # sleeps out of view (coordinator 2026-12-15): else the use as before.
+    if answer is None and deferring and not _quiet(policy, snapshot):
+        # A deferred use holds for a hunted pile it cannot fetch only while every hostile shown
+        # sleeps out of view (supervisor 2026-12-15, ``_quiet``): else the use as before.
         return None
     if answer is None and not hunt_only and not deferring:
         answer = _new_place(policy, snapshot, leaving)
@@ -688,17 +688,25 @@ def _deferring(policy, memory, snapshot) -> bool:
             and not deep_t1_verdict.loot_first(policy, snapshot))
 
 
-def _quiet(snapshot) -> bool:
-    """No hostile in view and every shown hostile asleep: a use now would be pre-emptive only
-    (``deferred``'s hold for a hunt pile it cannot fetch, coordinator 2026-12-15)."""
+def _quiet(policy, snapshot) -> bool:
+    """No hostile in view, every shown hostile asleep, and the hunted fetch's own safety gate
+    (hunted_fetch ``refusal``) finds nothing: a use now would be pre-emptive only (``deferred``'s
+    hold for a hunted pile it cannot fetch yet, supervisor 2026-12-15)."""
+    from hengbot import hunted_fetch  # import cycle
     return (not any(monster.hostile for monster in snapshot.visible_monsters)
             and not any(monster.hostile and not monster.asleep
-                        for monster in snapshot.detected_monsters))
+                        for monster in snapshot.detected_monsters)
+            and hunted_fetch.refusal(policy, snapshot) is None)
 
 
 def _unfetched_hunt(policy, snapshot, memory) -> set:
-    """The untried hunt piles the use due may delete, use cells or not (``_hunt_key``'s hold)."""
-    hunted = hunt_items.hunt_piles(policy, snapshot)
+    """The hunted piles (hunted_fetch ``piles``: hunt_items ``hunted_piles``, the Ring of Speed
+    while the speed row is missed, the one definition) the use due may delete and no fetch here
+    has tried, use cells or not (``_hunt_key``'s hold)."""
+    from hengbot import hunted_fetch  # import cycle
+    hunted = hunted_fetch.piles(policy, snapshot)
+    if not hunted:
+        return set()
     return {position for position in exposed(policy, snapshot)
             if position in hunted and position not in memory["tried"]}
 
@@ -723,9 +731,12 @@ def deferred(policy, snapshot, leaving=None) -> bool:
     again) and the use is made as before.  The fetch's other gates (``worsened``,
     ``target_closes``, the scene's bounds) still hold over it; no frontier is walked and no clean
     place is begun.  ``leaving``: the use's subjects (the caller's set), else the scene's
-    (``MEMORY`` "subjects").  With no such pile, a hunt pile (hunt_items ``hunt_piles``) the use
-    would delete and no known way reaches still holds the use while ``_quiet`` (coordinator
-    2026-12-15), through ``_hunt_key``'s hold and its bound ``HUNT_DECISIONS_MAX``."""
+    (``MEMORY`` "subjects").  With no such pile, a hunted pile (hunted_fetch ``piles``) the use
+    would delete and no known way reaches still holds the use while ``_quiet``, through
+    ``_hunt_key``'s hold and its bound ``HUNT_DECISIONS_MAX`` (40 decisions).  Supervisor
+    2026-12-15 under the owner's 2026-12-15 delegation 「ゲームに関する決定は君が判断してよい」: this
+    narrows owner 2026-11-17 「両方の条件を外して直して」 (a sleeping T1 in the radius is used on)
+    for that state only."""
     from hengbot import deep_t1_verdict  # import cycle
 
     memory = _memory(policy, snapshot)
@@ -743,10 +754,12 @@ def deferred(policy, snapshot, leaving=None) -> bool:
     memory["deferred"] = snapshot.turn  # ``_wanted`` keeps the use cells only
     piles, _hunted = _wanted(policy, snapshot, memory, memory.get("fetch") or here)
     if not piles:
-        if _quiet(snapshot) and _unfetched_hunt(policy, snapshot, memory):
-            # A hunt pile the use would delete and no walk reaches here, every hostile shown
+        if _quiet(policy, snapshot) and _unfetched_hunt(policy, snapshot, memory):
+            # A hunted pile the use would delete and no walk reaches here, every hostile shown
             # asleep out of view: the use is held by the hunt's own bound (``_hunt_key``,
-            # ``holds``, ``HUNT_DECISIONS_MAX``; coordinator 2026-12-15).
+            # ``holds``, ``HUNT_DECISIONS_MAX`` 40 decisions; supervisor 2026-12-15 under the
+            # owner's delegation, narrowing owner 2026-11-17 「両方の条件を外して直して」 for this
+            # state only).
             memory["granted"] = True
             return True
         # Nothing left to wait for: the wait ends without urgency and the use is made.

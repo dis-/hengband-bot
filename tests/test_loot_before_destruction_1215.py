@@ -19,8 +19,9 @@ casts on that board.
   the ring gone); with the T1 made awake on 6265530 (``_awake``) the use is cast at once and the
   deferral counted as cancelled (test (b)).  Revert-proof: ``destruction_loot.deferred`` patched
   to False casts on the step board.
-* HeldForAnUnreachableHuntPileTest: the hold for a hunt pile no way reaches (coordinator
-  2026-12-15), on the step board with every detected monster made asleep (CONSTRUCTED).
+* HeldForAnUnreachableHuntedPileTest: the hold for a hunted pile no way reaches (supervisor
+  2026-12-15), on the step board with every detected monster made asleep and the ring a Ring
+  of Speed (CONSTRUCTED).
 * (d) the urgent sites do not ask the deferral: Teleport Away's use (``before_teleport_away``)
   and the direct use every emergency, flee and threat rung asks (``destruction_use.key``) cast
   on the step board, where the deferral holds.  The 即死 board and the DESTROY verdict's
@@ -39,7 +40,7 @@ import unittest
 from unittest import mock
 
 from hengbot import arrival_record, deep_t1_verdict, destruction_loot, destruction_use, life_records
-from hengbot import me_capability
+from hengbot import hunt_items, me_capability
 from hengbot.model import SV_STAFF_DESTRUCTION, Position, parse_snapshot
 from hengbot.monrace_knowledge import load_monrace_knowledge
 from tests.support.recorded import EDIT, _policy
@@ -230,8 +231,7 @@ class ArrivalLootTallyTest(_Scratch):
         self.assertEqual(again.loot["piles"], {"5,8": 2})
 
 
-if __name__ == "__main__":
-    unittest.main()
+SPEED_CELL = (10, 111)
 
 
 def _all_asleep(raw):
@@ -242,21 +242,57 @@ def _all_asleep(raw):
     return raw
 
 
-class HeldForAnUnreachableHuntPileTest(_Board411):
-    """Coordinator 2026-12-15: a deferred use whose circle holds a hunt pile no known way reaches
-    (the unidentified 追加射撃の指輪 on (10,111), CAPTURED, 8 from the player and 21 from the T1)
-    is not cast while every shown hostile sleeps out of view (CONSTRUCTED ``_all_asleep``: the
-    captured board shows 16 awake ones, test (c) casts there); the hunt's own bound
-    (``HUNT_DECISIONS_MAX``) ends the hold."""
+def _speed_ring(raw, cell=SPEED_CELL):
+    """DECLARED CONSTRUCTED: the captured unidentified ring on ``cell`` (追加射撃の指輪, tval 45
+    sval 51) made a Ring of Speed (hunt_items ``RING_OF_SPEED``), its flavour known."""
+    raw = copy.deepcopy(raw)
+    grid_map = raw["grid_map"]
+    y, x = cell
+    tval, sval = hunt_items.RING_OF_SPEED
+    for row in grid_map["found_item_names"]:
+        if (row[0], row[1]) == cell:
+            row[2] = "スピードの指輪 {未鑑定}"
+    for row in grid_map["found_item_ids"]:
+        if (row[0], row[1]) == cell:
+            row[2] = {"sval": sval}
+    return raw
+
+
+class HeldForAnUnreachableHuntedPileTest(_Board411):
+    """Supervisor 2026-12-15 (under the owner's 2026-12-15 delegation 「ゲームに関する決定は君が判断
+    してよい」): a deferred use whose circle holds a hunted pile (hunted_fetch ``piles``) no known
+    way reaches -- the ring on (10,111), CAPTURED, 8 from the player and 21 from the T1, made a
+    Ring of Speed (CONSTRUCTED ``_speed_ring``) -- is not cast while every shown hostile sleeps
+    out of view (CONSTRUCTED ``_all_asleep``: the captured board shows 16 awake ones, test (c)
+    casts there); the hunt's own bound (``HUNT_DECISIONS_MAX``, 40) ends the hold."""
+
+    def board(self, raw):
+        return _speed_ring(_all_asleep(raw))
 
     def test_the_use_is_held_and_the_approach_goes_on(self):
         policy = self.policy_before(STEP_BOARD)
-        board_, key, reason = self.decide(policy, _all_asleep(self.boards[STEP_BOARD]))
+        board_, key, reason = self.decide(policy, self.board(self.boards[STEP_BOARD]))
+        self.assertIn(Position(*SPEED_CELL), hunt_items.hunted_piles(policy, board_))
         self.assertFalse(reason.startswith(destruction_use.REASON), (key, reason))
         self.assertEqual(destruction_loot.declined(policy, board_), destruction_loot.HELD_CAUSE)
+
+    def test_a_ring_not_hunted_does_not_hold(self):
+        # CAPTURED ring kind (追加射撃, a hunt pile but not a hunted one): the use as before.
+        policy = self.policy_before(STEP_BOARD)
+        _board, key, reason = self.decide(policy, _all_asleep(self.boards[STEP_BOARD]))
+        self.assertEqual((key, reason), ("UA3", POWERED))
+
+    def test_an_awake_monster_casts(self):
+        policy = self.policy_before(STEP_BOARD)
+        _board, key, reason = self.decide(policy, _speed_ring(self.boards[STEP_BOARD]))
+        self.assertEqual((key, reason), ("UA3", POWERED))
 
     def test_revert_casts(self):
         policy = self.policy_before(STEP_BOARD)
         with mock.patch.object(destruction_loot, "deferred", return_value=False):
-            _board, key, reason = self.decide(policy, _all_asleep(self.boards[STEP_BOARD]))
+            _board, key, reason = self.decide(policy, self.board(self.boards[STEP_BOARD]))
         self.assertEqual((key, reason), ("UA3", POWERED))
+
+
+if __name__ == "__main__":
+    unittest.main()
