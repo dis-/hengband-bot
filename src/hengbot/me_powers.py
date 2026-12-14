@@ -137,6 +137,7 @@ from hengbot.me_staff_sequence import (
     SV_STAFF_LITE, SV_STAFF_MAPPING,
 )
 from hengbot import attack_answer, hunt_target, me_capability, me_power_success, me_ranged_first
+from hengbot.anaguma_geometry import interior
 from hengbot.me_device_policy import devices
 from hengbot.model import (
     SV_ROD_DETECTION, SV_ROD_DISARMING, SV_ROD_MAPPING, SV_ROD_TELEPORT_AWAY, SV_STAFF_SPEED, SV_WAND_DISARMING,
@@ -428,11 +429,19 @@ def beam_cell(policy, snapshot, origin: Position, target: Position) -> Position 
     wall (36,22); aimed at (34,26) it passes her.  A known grid that stops the player's
     projection ends the beam (policy._stops_player_projection, glass too, as beam_direction);
     an unknown grid does not, as the monster's own line reads it (line_of_fire ``danger``):
-    telepathy shows it through grids never seen."""
+    telepathy shows it through grids never seen.
+
+    Only a cell the target cursor can stand on is aimed at: decide_change_panel clamps the free
+    cursor to 1..height-2 and 1..width-2 (target/target-setter.cpp:562-564), and the key's
+    ``@y,x`` admits no negative row (me_device_attacks_input ``_KEY``).  n1-b lives 457 and 458
+    (2026-12-14 05:02/05:59, 迷宮 16F/17F, 22 rows): from (12,2) the nearest passing cell
+    toward the threat was (-2,3) off the map; the admission refused ``mBd@-2,3``, and the
+    restart posted it again.  The floor edge is anaguma_geometry ``interior``'s."""
     cells = [Position(y, x)
              for y in range(origin.y - MONSTER_SPELL_MAX_RANGE, origin.y + MONSTER_SPELL_MAX_RANGE + 1)
              for x in range(origin.x - MONSTER_SPELL_MAX_RANGE, origin.x + MONSTER_SPELL_MAX_RANGE + 1)
-             if (y, x) != (origin.y, origin.x)]
+             if (y, x) != (origin.y, origin.x) and y >= 1 and x >= 1
+             and interior(snapshot, Position(y, x))]
     cells.sort(key=lambda cell: (max(abs(cell.y - target.y), abs(cell.x - target.x)),
                                  cell.y, cell.x))
     for cell in cells:
