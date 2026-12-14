@@ -1,0 +1,233 @@
+"""The 50F+ floor's counters an 80F+ decision change is judged by.  Record only.
+
+Nothing here is read on the decision path, and no key depends on it (tests/test_deep_metrics_1215.py
+checks that no decision module imports it): life_records feeds it after each written decision and
+after a *Destruction* use, and it writes its counters into the open arrival line
+(arrival_record ``Arrivals.open``), so they are closed, persisted and copied with that line.
+
+Why (owner 2026-12-15 「80F以降の判断の更新は効果を測定できるようにして」): the arrival line had
+the floor's kills, pickups and escapes, but not what a change to the Ring of Speed hunt, to the
+use of *Destruction* or to the walk moves: the floor's rings and amulets and their fate, the good
+droppers and theirs, the steps over ground already walked, the powered casts and the wall time.
+The fates of all the floor items (``lo``) and of the hunted items (``hf``) are the 2026-12-15
+loot-before-destruction and ring-fetch records; nothing here counts them again.
+
+The keys (a key is left out while it is zero):
+
+- ``ws``: wall-clock seconds between the floor's decisions (a gap over ``WALL_GAP_CAP_SECONDS``,
+  a suspended runner, is not counted -- life_records' rule);
+- ``dp``: the *Destruction* uses made with Powerful Activation (destruction_use ``Memory.powerful``
+  when the use is made); the ordinary ones are the line's ``esc`` ``destruction`` less ``dp``;
+- ``sv`` / ``sn``: the one-cell steps onto a cell the player stood on before on this floor visit /
+  onto a new cell (a longer move -- teleport, a run -- marks its cell, not counted as a step).  The
+  cells are this process's only: after a restart, a cell stood on before it counts as new;
+- ``jw``: rings and amulets on the floor (grid_map ``found_items``: y, x, count, tval...; tval
+  ``TVAL_RING`` / ``TVAL_AMULET``), as instances per (cell, tval) -- ``s`` seen (each rise of a
+  cell's count), ``p`` picked (a fall on the player's cell or the previous board's, on a board with
+  a pickup line, arrival_record ``pickups``), ``e`` erased (a fall within the use's worst radius,
+  destruction_use ``WORST_RADIUS`` / ``POWERED_WORST_RADIUS``, of the cast's position on its flash
+  board, destruction_use ``FLASH``); left = s - p - e;
+- ``gd``: good droppers (drop_hunt ``race_qualifies``: the race drops good or great, does not
+  multiply, is not RES_ALL, and its level reaches the floor's ``level_line``), each monster once a
+  visit -- ``n`` known (seen or sensed), ``k`` killed (gone from the board while a kill line names its
+  race, q2_kill_credit ``_killed``), ``e`` erased (gone on the flash board within the worst radius
+  of the cast); alive at the leave = n - k - e.
+
+Cost: one pass over the board's found items and hostiles per decision (the lines' own readers do
+the same), a set of the visited cells (at most the floor's 198x66 cells).
+"""
+from __future__ import annotations
+
+from collections import Counter
+
+from hengbot.model import TVAL_AMULET, TVAL_RING, Position, game_distance
+
+VERSION = 1
+JEWELS = (TVAL_RING, TVAL_AMULET)
+WALL_GAP_CAP_SECONDS = 300   # life_records.WALL_GAP_CAP_SECONDS (import cycle)
+ALIVE, KILLED, ERASED = 0, 1, 2
+
+
+def _jewels(snapshot) -> Counter:
+    found = Counter()
+    for row in snapshot.found_items or ():
+        for tval in row[3:]:
+            if tval in JEWELS:
+                found[f"{row[0]},{row[1]},{tval}"] += 1
+    return found
+
+
+def _cell(name: str) -> Position:
+    y, x = name.split(",")[:2]
+    return Position(int(y), int(x))
+
+
+def _bump(counts: dict, name: str, part: str | None = None, times: int = 1) -> None:
+    if part is None:
+        counts[name] = counts.get(name, 0) + times
+    else:
+        row = counts.setdefault(name, {})
+        row[part] = row.get(part, 0) + times
+
+
+class FloorTally:
+    """The open floor's counters (persisted) and the cells walked (this process only)."""
+
+    def __init__(self) -> None:
+        self.line = None          # [t, dg, d] of the arrival line counted
+        self.counts: dict = {}
+        self.jewels: dict = {}    # "y,x,tval" -> instances on the last board
+        self.monsters: dict = {}  # "index:race" -> [y, x, ALIVE | KILLED | ERASED]
+        self.cast = None          # [y, x, radius] of the use awaiting its flash
+        self.wall = None
+        # This process only.
+        self.cells: set = set()
+        self.position = None
+        self.plain: set = set()   # hostiles read not good droppers this visit
+
+    def as_record(self) -> dict:
+        return {"version": VERSION, "line": self.line, "counts": self.counts,
+                "jewels": self.jewels, "monsters": self.monsters, "cast": self.cast,
+                "wall": self.wall}
+
+    @classmethod
+    def from_record(cls, stored) -> "FloorTally":
+        tally = cls()
+        if not isinstance(stored, dict) or int(stored.get("version", 0)) != VERSION:
+            return tally
+        tally.line = stored.get("line")
+        tally.counts = dict(stored.get("counts") or {})
+        tally.jewels = dict(stored.get("jewels") or {})
+        tally.monsters = dict(stored.get("monsters") or {})
+        tally.cast = stored.get("cast")
+        tally.wall = stored.get("wall")
+        return tally
+
+    def _follow(self, arrivals) -> dict | None:
+        """The open arrival line; a new line starts the counters anew."""
+        line = arrivals.open
+        if line is None:
+            if self.line is not None:
+                self.__init__()
+            return None
+        key = [line.get("t"), line.get("dg"), line.get("d")]
+        if key != self.line:
+            self.__init__()
+            self.line = key
+        return line
+
+    def _emit(self, line: dict) -> None:
+        for name, value in self.counts.items():
+            if isinstance(value, dict):
+                value = {part: count for part, count in value.items() if count}
+            if value:
+                line[name] = value
+
+    # -- one decision -------------------------------------------------------------------------
+    def note(self, policy, snapshot, fresh: bool, now: float, arrivals, picked: int) -> None:
+        """One decision; ``picked`` the board's pickup lines (arrival_record ``pickups``, passed
+        by life_records so this module reads no record module)."""
+        line = self._follow(arrivals)
+        if line is None:
+            return
+        if self.wall is not None and 0 < now - self.wall <= WALL_GAP_CAP_SECONDS:
+            self.counts["ws"] = round(self.counts.get("ws", 0) + now - self.wall, 1)
+        self.wall = now
+        here = snapshot.player.position
+        flash = None
+        if fresh and self.cast is not None:
+            from hengbot.destruction_use import FLASH
+            if any(message in FLASH for message in snapshot.messages):
+                flash, self.cast = self.cast, None
+        self._note_jewels(fresh and picked > 0, here, flash, snapshot)
+        self._note_monsters(policy, snapshot, fresh, flash)
+        cell = (here.y, here.x)
+        if self.position is not None and cell != self.position:
+            if max(abs(cell[0] - self.position[0]), abs(cell[1] - self.position[1])) == 1:
+                _bump(self.counts, "sv" if cell in self.cells else "sn")
+        self.cells.add(cell)
+        self.position = cell
+        self._emit(line)
+
+    def _erased(self, flash, name: str) -> bool:
+        return (flash is not None
+                and game_distance(Position(flash[0], flash[1]), _cell(name)) <= flash[2])
+
+    def _note_jewels(self, picking: bool, here: Position, flash, snapshot) -> None:
+        found = _jewels(snapshot)
+        picked_here = {(here.y, here.x)}
+        if self.position is not None:
+            picked_here.add(tuple(self.position))
+        for name, count in self.jewels.items():
+            fallen = count - found.get(name, 0)
+            if fallen <= 0:
+                continue
+            cell = _cell(name)
+            if self._erased(flash, name):
+                _bump(self.counts, "jw", "e", fallen)
+            elif picking and (cell.y, cell.x) in picked_here:
+                _bump(self.counts, "jw", "p", fallen)
+        for name, count in found.items():
+            risen = count - self.jewels.get(name, 0)
+            if risen > 0:
+                _bump(self.counts, "jw", "s", risen)
+        self.jewels = dict(found)
+
+    def _note_monsters(self, policy, snapshot, fresh: bool, flash) -> None:
+        knowledge = getattr(policy, "_monrace_knowledge", None)
+        if knowledge is None:
+            return
+        shown = {}
+        for monster in list(snapshot.visible_monsters) + list(snapshot.detected_monsters):
+            if monster.hostile and not monster.pet:
+                shown[f"{monster.index}:{monster.race_id}"] = monster
+        for name, monster in shown.items():
+            row = self.monsters.get(name)
+            if row is None:
+                if name in self.plain:
+                    continue
+                from hengbot import drop_hunt  # import cycle; read only
+                if not drop_hunt.race_qualifies(policy, snapshot, monster):
+                    self.plain.add(name)
+                    continue
+                row = self.monsters[name] = [monster.position.y, monster.position.x, ALIVE]
+                _bump(self.counts, "gd", "n")
+            if row[2] == ALIVE:
+                row[0], row[1] = monster.position.y, monster.position.x
+        killed = Counter()
+        if fresh:
+            from hengbot.q2_kill_credit import _killed  # the one parser of a kill line
+            for message in snapshot.messages:
+                kill = _killed(message)
+                if kill is not None:
+                    killed[kill[0]] += kill[1]
+        for name, row in self.monsters.items():
+            if row[2] != ALIVE or name in shown:
+                continue
+            if self._erased(flash, f"{row[0]},{row[1]}"):
+                row[2] = ERASED
+                _bump(self.counts, "gd", "e")
+                continue
+            race = knowledge.get(int(name.split(":")[1]))
+            names = [title for title in getattr(race, "names", ()) if killed.get(title)]
+            if names:
+                killed[names[0]] -= 1
+                row[2] = KILLED
+                _bump(self.counts, "gd", "k")
+
+    def note_cast(self, policy, pending, arrivals) -> None:
+        """A *Destruction* use this decision made (life_records ``note_use``; ``pending`` is
+        destruction_use ``Memory.pending``: floor, turn, position)."""
+        line = self._follow(arrivals)
+        if line is None:
+            return
+        from hengbot import destruction_use
+        powerful = bool(getattr(getattr(policy, destruction_use.MEMORY, None), "powerful", False))
+        if powerful:
+            _bump(self.counts, "dp")
+        centre = pending[2]
+        y, x = (centre.y, centre.x) if hasattr(centre, "y") else (centre[0], centre[1])
+        radius = (destruction_use.POWERED_WORST_RADIUS if powerful
+                  else destruction_use.WORST_RADIUS)
+        self.cast = [y, x, radius]
+        self._emit(line)

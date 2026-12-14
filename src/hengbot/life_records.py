@@ -32,7 +32,11 @@ Three files beside the decision log (the life's ``jsonlog/``):
 - ``arrivals.jsonl`` (arrival_record ``FILE``): one line per arrival on a 50F+ floor of any
   dungeon, appended when the floor is left; the open floor is kept in the summary (``arrivals``).
   A floor left by Recall also names the return's trigger and the Recall's reader (``rt`` /
-  ``rd``, supervisor 2026-12-14).
+  ``rd``, supervisor 2026-12-14).  The build (``b``) and the floor's counters of an 80F+
+  decision change (deep_floor_tally: wall seconds, powered casts, steps over walked cells, rings
+  and amulets, good droppers; its open state is the summary's ``floor_tally``) are on the line
+  since 2026-12-15 (owner 「80F以降の判断の更新は効果を測定できるようにして」), and every line is
+  copied to the slot's ``deep-metrics/`` (deep_metrics_copy), which outlives the life.
   ``speed-items.jsonl`` (speed_item_record ``FILE``): one line per change of the speed items held;
   the last held set is kept in the summary (``speed_items``).  The town visits' time by reason
   family, the finale's supply wait and the Restore Mana bought per visit are the summary's
@@ -59,8 +63,9 @@ import time
 from collections import deque
 from pathlib import Path
 
-from hengbot.arrival_record import Arrivals
+from hengbot.arrival_record import Arrivals, pickups
 from hengbot.deep_exposure import DeepExposure
+from hengbot.deep_floor_tally import FloorTally
 from hengbot.finale_fight_record import FinaleFights
 from hengbot.speed_item_record import SpeedItems
 from hengbot.staff_loss_record import StaffLosses
@@ -192,6 +197,7 @@ class LifeSummary:
         self.deep = DeepExposure()
         self.finale = FinaleFights()
         self.arrivals = Arrivals()
+        self.floor_tally = FloorTally()
         self.speed_items = SpeedItems()
         self.town_time = TownTime()
         self.record_errors: dict = {}
@@ -216,7 +222,8 @@ class LifeSummary:
                 "current": self.current, "deep_exposure": self.deep.as_record(),
                 "finale_fights": self.finale.as_record(),
                 "arrivals": self.arrivals.as_record(), "speed_items": self.speed_items.as_record(),
-                "town_time": self.town_time.as_record(), "record_errors": self.record_errors}
+                "town_time": self.town_time.as_record(), "record_errors": self.record_errors,
+                "floor_tally": self.floor_tally.as_record()}
 
     @classmethod
     def from_record(cls, stored: dict) -> "LifeSummary":
@@ -244,6 +251,7 @@ class LifeSummary:
         life.arrivals = Arrivals.from_record(stored.get("arrivals"))
         life.speed_items = SpeedItems.from_record(stored.get("speed_items"))
         life.town_time = TownTime.from_record(stored.get("town_time"))
+        life.floor_tally = FloorTally.from_record(stored.get("floor_tally"))
         life.record_errors = {str(name): int(count) for name, count in
                               (stored.get("record_errors") or {}).items()}
         return life
@@ -299,6 +307,8 @@ class LifeSummary:
         self.finale.note(policy, snapshot, reason, fresh)
         self._guarded("arrivals", self.arrivals.note, snapshot, key, reason, facts, now, fresh)
         self._guarded("arrivals", self.arrivals.note_return, policy, snapshot, reason)
+        self._guarded("floor_tally", self.floor_tally.note, policy, snapshot, fresh, now,
+                      self.arrivals, pickups(messages) if fresh else 0)
         self._guarded("speed_items", self.speed_items.note, snapshot, now)
         self._guarded("staff_losses", self.staff_losses.note, snapshot, key, reason, now)
         self._guarded("town_time", self.town_time.note, policy, snapshot, reason, now,
@@ -341,6 +351,8 @@ class LifeSummary:
             self.destruction["uses"] += 1
             self.finale.note_destruction()
             self._guarded("arrivals", self.arrivals.note_destruction)
+            self._guarded("floor_tally", self.floor_tally.note_cast, policy, pending,
+                          self.arrivals)
             self.outstanding = pending
         self.seen_pending = pending
 
