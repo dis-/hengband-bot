@@ -151,6 +151,9 @@ from hengbot.protocol import PROTOCOL_LEGACY, PROTOCOL_SCREEN_PARITY
 
 REASON = "me-power"
 MEMORY = "_me_power_floor"
+# The row kinds of a caster's realm spells (realm_spells ``ROW_KINDS``: "spell" the Sorcery's,
+# "chaos-spell" the Chaos realm's, supervisor 2026-12-14): their success is the shown list's.
+SPELL_ROW_KINDS = frozenset({"spell", "chaos-spell"})
 # Decision occasions (the ladder rungs that ask the table).
 FLOOR = "floor"
 DARK = "dark"
@@ -783,7 +786,7 @@ def stunned_success(policy, snapshot, ident) -> int | None:
     """The power's success percent under the board's current stun (me_power_success: the game's
     rate, else the displayed row less the stun it was shown under); None without a displayed
     row, which is what says the power is absorbed."""
-    if tuple(ident)[0] == "spell":
+    if tuple(ident)[0] in SPELL_ROW_KINDS:
         # A caster's spell (realm_spells): its shown fail under this board's stun.
         from hengbot import realm_spells  # import cycle
         return realm_spells.success(policy, snapshot, ident[1])
@@ -796,7 +799,7 @@ def stunned_success(policy, snapshot, ident) -> int | None:
 def unstunned_success(policy, snapshot, ident) -> int:
     """The power's success percent with no stun (me_power_success: the game's rate, else the
     displayed row less the stun it was shown under); 0 without a displayed row."""
-    if tuple(ident)[0] == "spell":
+    if tuple(ident)[0] in SPELL_ROW_KINDS:
         from hengbot import realm_spells  # import cycle
         return realm_spells.success(policy, snapshot, ident[1], stunned=False) or 0
     row = me_capability.observed_row(policy, *ident)
@@ -1210,7 +1213,7 @@ def observe(policy, snapshot) -> None:
         if snapshot.completed_operation_owner == pending.reason:
             refusal = (snapshot.completed_operation_receipt or {}).get("refusal")
             place = (pending.used, pending.trigger, pending.position)
-            if pending.used[0] == "spell" and snapshot.turn == pending.turn:
+            if pending.used[0] in SPELL_ROW_KINDS and snapshot.turn == pending.turn:
                 # A realm cast that took no game time cast nothing: every cast and every failed
                 # cast takes the turn, and a spell the game refuses or cancels costs neither a
                 # turn nor mana (cmd-action/cmd-spell.cpp:1121-1125), so the same key would be

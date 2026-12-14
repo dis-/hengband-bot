@@ -98,6 +98,9 @@ FAILED = frozenset({
     "杖をうまく使えなかった。", "You failed to use the staff properly.",
     "うまくロッドを使えなかった。", "You failed to use the rod properly.",
     "呪文をうまく唱えられなかった！", "You failed to get the magic off!",
+    # A realm cast (cmd-action/cmd-spell.cpp:1078 with spell_category_name 「呪文」/"spell"): the
+    # Chaos Warrior's Word of Destruction (realm_spells, 2026-12-14).
+    "You failed to get the spell off!",
 })
 
 

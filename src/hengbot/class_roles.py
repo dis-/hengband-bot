@@ -52,18 +52,23 @@ from typing import Any, Mapping
 
 PLAYER_CLASS_WARRIOR = 0  # src/player-info/class-types.h
 PLAYER_CLASS_ROGUE = 3
+PLAYER_CLASS_CHAOS_WARRIOR = 7
 PLAYER_CLASS_MAGIC_EATER = 16
 PLAYER_CLASS_BERSERKER = 23
 
-WARRIOR_PLAY_CLASSES = frozenset({PLAYER_CLASS_WARRIOR, PLAYER_CLASS_ROGUE})
+# The Chaos Warrior (supervisor 2026-12-14, owner 「n1-aは魔道具術師以外を選択する必要がある」): a
+# melee class played as the Warrior, casting its Chaos realm's escape, Teleport Other and Word of
+# Destruction (realm_spells CHAOS) as one more means of the rules that use them.
+WARRIOR_PLAY_CLASSES = frozenset({PLAYER_CLASS_WARRIOR, PLAYER_CLASS_ROGUE,
+                                  PLAYER_CLASS_CHAOS_WARRIOR})
 # Classes whose realm books the bot never reads.
 BOOKLESS_PLAY_CLASSES = frozenset({PLAYER_CLASS_WARRIOR, PLAYER_CLASS_BERSERKER})
 # Classes that cast their realm's book spells (realm_spells).
-CASTER_PLAY_CLASSES = frozenset({PLAYER_CLASS_ROGUE})
+CASTER_PLAY_CLASSES = frozenset({PLAYER_CLASS_ROGUE, PLAYER_CLASS_CHAOS_WARRIOR})
 
 
 def plays_as_warrior(class_id: Any) -> bool:
-    """The class the Warrior's rules drive (Warrior, Rogue)."""
+    """The class the Warrior's rules drive (Warrior, Rogue, Chaos Warrior)."""
     return class_id in WARRIOR_PLAY_CLASSES
 
 

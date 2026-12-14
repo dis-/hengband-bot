@@ -3206,6 +3206,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "destruction_use.py:_spell_key": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "destruction_use.py:_target_race": {
     "classification": "data",
     "rows": [
@@ -19888,6 +19895,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "realm_spell_book.py:_book_tval": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "realm_spell_book.py:_home_count": {
     "classification": "data",
     "rows": [
@@ -20035,6 +20049,27 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "realm_spells.py:destruction_cast_key": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "realm_spells.py:destruction_spell": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "realm_spells.py:destruction_spell_success": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "realm_spells.py:detect_objects_key": {
     "classification": "data",
     "rows": [
@@ -20098,6 +20133,20 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "realm_spells.py:realm_of": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "realm_spells.py:realm_spell": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "realm_spells.py:recall_means": {
     "classification": "data",
     "rows": [
@@ -20106,6 +20155,13 @@
     "delegation": "selected child; no independent success"
   },
   "realm_spells.py:row_of": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "realm_spells.py:spell_book_letter": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"

@@ -43,7 +43,11 @@ the difference is the roll alone, and it refused Q34 at CL1 (worst adjacent 42 >
 The roll result screen shows the CL1 max HP (birth-wizard.cpp display_auto_roller_result runs update_creature before
 display_player), so --min-hp-cl1 is gated there with the gold ("r" rolls stats, gold and HP again); --min-hp-cl7 is
 checked from the saved roll table, like the caps.
-Realm classes are refused (no realm menu handling; not needed for the Magic-Eater).
+--class N --realm1 R --patron P (2026-12-14, n1-a's Amberite Chaos Warrior from the Amberite Rogue template): the
+class menu picks class N, the first realm menu realm R (CLASS_REALM1_CHOICES: only the Chaos Warrior's is known; any
+other realm class is refused, as is a second realm), and the roll result screen is rolled again ("r") until it shows
+patron P (the patron is rolled with the stats and copied by the quick start, quick-start.cpp:167); the saved
+quick-start record's chaos_patron is checked too.
 --race N (2026-12-13) picks another race number on the race menu, for a new kind of character from an existing
 template (n1-b: Golem Magic-Eater, race 23, from the Mind Flayer Magic-Eater template); everything else (sex, class,
 personality, options, the default --min-gold) is still the source's.  The new save's stats and max HP are computed
@@ -55,6 +59,7 @@ death dump, life rating 112 also equal), bot_play3-20261116-fixed CON 18/130 INT
 Usage:
   python template_birth.py caps SAVE [SAVE ...] [--name NAME] [--json] [--game-src DIR]
   python template_birth.py birth --source SAVE --out PATH --port PORT --workdir DIR [--race N]
+        [--class N --realm1 R] [--patron P]
         [--min CON=120 --min INT=100] [--min-life-rating 100] [--min-gold N] [--min-hp-cl1 N] [--min-hp-cl7 N]
         [--max-rolls 200] [--max-rerolls 3000] [--game BIN] [--lib DIR] [--bot-src DIR] [--game-src DIR]
 
@@ -168,7 +173,8 @@ def _parse_player(data: bytes, pos: int) -> dict:
     hp = [r.s16() for _ in range(PY_MAX_LEVEL)]
     quick["player_hp"] = hp
     quick["player_hp_max_level"] = hp[-1]
-    r.skip(2 + 8 * 2)   # chaos_patron, virtues
+    quick["chaos_patron"] = r.s16()
+    r.skip(8 * 2)   # virtues
     for _ in range(PLAYER_HISTORY_LINES):
         r.string()
     r.skip(1)
@@ -272,7 +278,8 @@ def caps_line(record: dict) -> str:
         f"{k} {cap_text(v)}" for k, v in zip(STAT_KEYS, own)) + ")"
     q = record["quick_start"]
     return (f"{Path(record['file']).name}: {record['name']} race {q['race']} class {q['class']} personality "
-            f"{q['personality']} sex {q['sex']} realms {q['realm1']}/{q['realm2']}  quick-start caps: {parts}  "
+            f"{q['personality']} sex {q['sex']} realms {q['realm1']}/{q['realm2']} patron {q['chaos_patron']}"
+            f"  quick-start caps: {parts}  "
             f"life rating {record['life_rating']}/100  gold {q['gold']}{same}{_hp_text(record)}")
 
 
@@ -306,24 +313,71 @@ MAX_RACES = 38
 BIRTH_CHOICE_KEYS = ("sex", "race", "class", "personality", "realm1", "realm2")
 
 
-def wanted_choices(source_quick: dict, race: int | None = None) -> dict:
+# PlayerClassType::MAX (src/player-info/class-types.h): the class menu offers 0..MAX_CLASSES - 1.
+MAX_CLASSES = 29
+# The first realm menu of a class with a realm (src/player/player-realm.cpp realm1 choices, :56-60): its labels are
+# I2AU over the choices in RealmType order (src/birth/birth-select-realm.cpp analyze_realms).  Only the classes a
+# template was made for are listed; a realm class not listed is refused.
+CLASS_REALM1_CHOICES = {
+    7: (4, 9),     # CHAOS_WARRIOR: CHAOS, DAEMON (player-realm.cpp:60)
+}
+# The chaos patrons in patron_list order (src/player/patron.cpp:32-), as the roll result screen shows them after
+# 「守護魔神 : 」 / "Patron   : " (src/view/display-util.cpp:58; display-player.cpp:273-275 for a Chaos Warrior).
+# The patron is rolled with the stats (birth-wizard.cpp:527 randnum0(MAX_PATRON) each roll) and copied by the quick
+# start (quick-start.cpp:167), so the template fixes every life's patron.
+PATRON_NAMES = (("スローター", "Slortar"), ("マベロード", "Mabelode"), ("チャードロス", "Chardros"),
+                ("ハイオンハーン", "Hionhurn"), ("キシオムバーグ", "Xiombarg"), ("ピアレー", "Pyaray"),
+                ("バラン", "Balaan"), ("アリオッチ", "Arioch"), ("イーカー", "Eequor"), ("ナージャン", "Narjhan"),
+                ("バロ", "Balo"), ("コーン", "Khorne"), ("スラーネッシュ", "Slaanesh"), ("ナーグル", "Nurgle"),
+                ("ティーンチ", "Tzeentch"), ("カイン", "Khaine"))
+
+
+def wanted_choices(source_quick: dict, race: int | None = None, pclass: int | None = None,
+                   realm1: int | None = None) -> dict:
     """The birth choices of the new template: the source's, with the race replaced when ``race`` is given (--race,
     2026-12-13: n1-b's next race is a Golem Magic-Eater made from the Mind Flayer template).  The race menu has no
     race-specific prompt (src/birth/birth-select-race.cpp select_race; birth-wizard.cpp let_player_select_race asks
     only よろしいですか？), and a class outside the race's ``choice`` bits is only shown in parentheses
-    (birth-select-class.cpp birth_class_label), not refused or asked about."""
+    (birth-select-class.cpp birth_class_label), not refused or asked about.
+
+    ``pclass`` (--class, 2026-12-14: n1-a's Amberite Chaos Warrior made from the Amberite Rogue template) replaces
+    the class; a new class has the source's realms only when ``realm1`` names its first realm (CLASS_REALM1_CHOICES),
+    else none, and no second realm."""
     wanted = {k: source_quick[k] for k in BIRTH_CHOICE_KEYS}
     if race is not None:
         if not 0 <= race < MAX_RACES:
             raise ValueError(f"race {race} is not on the race menu (0..{MAX_RACES - 1})")
         wanted["race"] = race
+    if pclass is not None:
+        if not 0 <= pclass < MAX_CLASSES:
+            raise ValueError(f"class {pclass} is not on the class menu (0..{MAX_CLASSES - 1})")
+        if pclass != wanted["class"]:
+            wanted.update({"class": pclass, "realm1": 0, "realm2": 0})
+    if realm1 is not None:
+        wanted["realm1"] = realm1
+    if wanted["realm2"]:
+        raise ValueError("second realm menus are not handled")
+    if wanted["realm1"] and wanted["realm1"] not in CLASS_REALM1_CHOICES.get(wanted["class"], ()):
+        raise ValueError(f"realm {wanted['realm1']} is not a known first realm of class {wanted['class']}"
+                         f" (CLASS_REALM1_CHOICES)")
+    if not wanted["realm1"] and wanted["class"] in CLASS_REALM1_CHOICES:
+        raise ValueError(f"class {wanted['class']} has a realm menu: give --realm1")
     return wanted
 
 
 def menu_keys(wanted: dict) -> dict:
-    """The key that picks each choice on its birth menu (sex: a/b, the others I2AU)."""
-    return {"sex": chr(ord("a") + wanted["sex"]), "race": _label(wanted["race"]), "class": _label(wanted["class"]),
+    """The key that picks each choice on its birth menu (sex: a/b, the others I2AU; the first realm: its place in
+    the class's CLASS_REALM1_CHOICES)."""
+    keys = {"sex": chr(ord("a") + wanted["sex"]), "race": _label(wanted["race"]), "class": _label(wanted["class"]),
             "personality": _label(wanted["personality"])}
+    if wanted["realm1"]:
+        keys["first_realm"] = _label(CLASS_REALM1_CHOICES[wanted["class"]].index(wanted["realm1"]))
+    return keys
+
+
+def patron_index(name: str) -> int | None:
+    """The patron_list index of a shown patron name (ja or en), else None."""
+    return next((i for i, names in enumerate(PATRON_NAMES) if name in names), None)
 
 
 def same_choices(record_quick: dict, wanted: dict) -> bool:
@@ -397,9 +451,11 @@ def _step(info: dict) -> str | None:
 
 def roll_screen(lines: list) -> dict:
     """所持金 and the max HP (ＨＰ chp/mhp) on the roll result screen (display_player); a value not shown is None."""
-    found = {"gold": None, "max_hp": None}
+    found = {"gold": None, "max_hp": None, "patron": None}
     for line in lines or []:
         text = line if isinstance(line, str) else line.get("text", "")
+        if found["patron"] is None and (match := re.search(r"(?:守護魔神|Patron)\s*:\s*(\S+)", text)):
+            found["patron"] = patron_index(match.group(1))
         if found["gold"] is None and (match := re.search(r"(?:所持金|Gold)\s+(\d+)", text)):
             found["gold"] = int(match.group(1))
         if found["max_hp"] is None and (match := re.search(r"(?:ＨＰ|Hit points)\s+-?\d+\s*/\s*(\d+)", text)):
@@ -407,10 +463,12 @@ def roll_screen(lines: list) -> dict:
     return found
 
 
-def roll_short(found: dict, min_gold: int, min_hp_cl1: int | None) -> bool:
-    """Roll again: the gold or the CL1 max HP shown is below its minimum (a value not shown is not held against)."""
+def roll_short(found: dict, min_gold: int, min_hp_cl1: int | None, patron: int | None = None) -> bool:
+    """Roll again: the gold or the CL1 max HP shown is below its minimum (a value not shown is not held against), or
+    the patron shown is not the wanted ``patron`` (--patron; a Chaos Warrior's screen always shows it)."""
     return ((found["gold"] is not None and found["gold"] < min_gold)
-            or (min_hp_cl1 is not None and found["max_hp"] is not None and found["max_hp"] < min_hp_cl1))
+            or (min_hp_cl1 is not None and found["max_hp"] is not None and found["max_hp"] < min_hp_cl1)
+            or (patron is not None and found.get("patron") != patron))
 
 
 def one_birth(args, source: dict, workdir: Path, seed: int, min_gold: int = 0, min_hp_cl1: int | None = None,
@@ -447,7 +505,7 @@ def one_birth(args, source: dict, workdir: Path, seed: int, min_gold: int = 0, m
             elif kind == "birth" and step in choices:
                 game.keys(choices[step])
             elif kind == "birth" and step in ("first_realm", "second_realm", "element_realm"):
-                raise RuntimeError("realm menus are not handled (the source has realms)")
+                raise RuntimeError(f"realm menu {step} is not handled for the wanted choices")
             elif kind == "option":              # the birth options screen: keep the source's options
                 game.keys("\x1b")
             elif kind == "birth" and step in ("stat_limits", "chara_limits"):
@@ -458,7 +516,8 @@ def one_birth(args, source: dict, workdir: Path, seed: int, min_gold: int = 0, m
                 # rolled later, at the name).
                 lines = game.request("screen", attrs=False).get("lines")
                 found = roll_screen(lines)
-                if roll_short(found, min_gold, min_hp_cl1) and rerolls < args.max_rerolls:
+                if (roll_short(found, min_gold, min_hp_cl1, getattr(args, "patron", None))
+                        and rerolls < args.max_rerolls):
                     rerolls += 1
                     game.keys("r")
                     # Let the new roll be drawn before the screen is read again (a new roll may show the same
@@ -519,11 +578,8 @@ def birth(args) -> int:
               file=sys.stderr)
         return 2
     q = source["quick_start"]
-    if q["realm1"] or q["realm2"]:
-        print("the source has realms; realm menus are not handled", file=sys.stderr)
-        return 2
     try:
-        wanted = wanted_choices(q, args.race)
+        wanted = wanted_choices(q, args.race, args.pclass, args.realm1)
     except ValueError as error:
         print(error, file=sys.stderr)
         return 2
@@ -534,6 +590,9 @@ def birth(args) -> int:
         # The new save's own race is what add_hit_points reads for its stats and max HP; the source's line above
         # (and its gold, the default --min-gold, and its options) stay the source's.
         print(f"new race: {args.race} (source race {q['race']})", flush=True)
+    if args.pclass is not None or args.realm1 is not None or args.patron is not None:
+        print(f"new class {wanted['class']} realm1 {wanted['realm1']} patron {args.patron} (source class "
+              f"{q['class']} realm1 {q['realm1']})", flush=True)
     workdir = Path(args.workdir)
     seen = set()
     for roll in range(1, args.max_rolls + 1):
@@ -543,7 +602,8 @@ def birth(args) -> int:
         caps = record["quick_start"]["caps"]
         ok = all(caps[i] - 18 >= n for i, n in minimums.items()) and (
             args.min_life_rating is None or (record["life_rating"] or 0) >= args.min_life_rating) and (
-            record["quick_start"]["gold"] >= min_gold) and hp_accepts(record, args.min_hp_cl1, args.min_hp_cl7)
+            record["quick_start"]["gold"] >= min_gold) and hp_accepts(record, args.min_hp_cl1, args.min_hp_cl7) and (
+            args.patron is None or record["quick_start"]["chaos_patron"] == args.patron)
         same_choice = same_choices(record["quick_start"], wanted)
         print(f"roll {roll} seed {seed}: {caps_line(record)}  {'ACCEPT' if ok and same_choice else 'reject'}",
               flush=True)
@@ -551,8 +611,7 @@ def birth(args) -> int:
         if roll >= 5 and len(seen) == 1:
             raise RuntimeError("five rolls gave the same caps: the birth is not random")
         if not same_choice:
-            raise RuntimeError("the birth did not reproduce the source's choices"
-                               + ("" if args.race is None else f" (with race {args.race})"))
+            raise RuntimeError("the birth did not reproduce the wanted choices " + json.dumps(wanted))
         if ok:
             if record["options"] != source["options"]:
                 diff = [i for i in range(0, len(source["options"]), 2)
@@ -566,6 +625,7 @@ def birth(args) -> int:
                               "md5": read_save(out, source["name"])["md5"],
                               "caps": {k: cap_text(v) for k, v in zip(STAT_KEYS, caps)},
                               "life_rating": record["life_rating"], "gold": record["quick_start"]["gold"],
+                              "chaos_patron": record["quick_start"]["chaos_patron"],
                               "max_hp_cl1": record["max_hp"] and record["max_hp"][0],
                               "max_hp_cl7": record["max_hp"] and record["max_hp"][6]}, ensure_ascii=False), flush=True)
             return 0
@@ -587,6 +647,15 @@ def main(argv=None) -> int:
     b.add_argument("--name", help="character name (default: from the source file name)")
     b.add_argument("--race", type=int, default=None,
                    help="the game's race number for the new template (default: the source's), e.g. 23 = Golem")
+    b.add_argument("--class", dest="pclass", type=int, default=None,
+                   help="the game's class number for the new template (default: the source's), e.g. 7 = Chaos "
+                        "Warrior; a new class drops the source's realms")
+    b.add_argument("--realm1", type=int, default=None,
+                   help="the first realm (RealmType) of a class with a realm menu (CLASS_REALM1_CHOICES), e.g. 4 = "
+                        "Chaos")
+    b.add_argument("--patron", type=int, default=None,
+                   help="the chaos patron (patron_list index, PATRON_NAMES), rerolled on the roll result screen, "
+                        "e.g. 3 = Hionhurn")
     b.add_argument("--out", required=True)
     b.add_argument("--port", type=int, required=True)
     b.add_argument("--workdir", required=True)
