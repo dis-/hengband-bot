@@ -142,6 +142,18 @@ does not hold) stays for a sleeping target and ends by the same rule.  The measu
 life-225 / n1-b life-423's destruction-loot decisions, the scene's targets the next use's
 ``leaving``): 41 / 55 of 73 / 126 scenes would end at once, 235 / 432 of 584 / 1,248 walk
 decisions saved, 6 / 8 of 15 / 23 pickups not made.
+
+2026-12-15 (owner 2026-12-14/15, ``deferred``): the one verdict (deep_t1_verdict ``loot_first``,
+coordinator 2026-12-01) let no item be fetched while an approach to a *Destruction* was committed,
+for the approach's loop (n1-b life-424 77F), though no T1 could act.  There (deep_t1_verdict
+``deferrable``) the use now waits for the nearest wanted pile it would delete from which it is
+still due, by a known way, while ``survivable`` holds over the walk, the pickup and the cast;
+asked on every board with the verdict, and the first board either fails after a wait ends the
+scene's walks (``URGENT_CAUSE``) and the use is made.  Under ``DESTROY`` (a T1 that can act) the
+use stays urgent: ``target_closes`` already refuses every walk while an awake target within the
+use's reach (13, or the powered 18) can close into the spell range (18) before the cast.  The uses
+that never come through ``loot_then_use`` (the emergency ladder, Teleport Away's, the flee and
+threat rungs, the Recall wait's big hit) are not asked and are unchanged.
 """
 
 from __future__ import annotations
@@ -178,6 +190,8 @@ WORSENED_CAUSE = "worsened"
 AWAKE_TARGET_CAUSE = "awake-target"
 # The player's actions after the walk before the use lands: the cast itself (``target_closes``).
 CAST_ACTIONS = 1
+# The pickup's own command before a deferred use (``deferred``): one game command, one player turn.
+PICKUP_ACTIONS = 1
 # The sounds of a monster out of sight (src/monster-floor/monster-move.cpp:164-167, a door or a
 # glass wall burst open by a moving monster) and the actor an unseen monster's line names
 # (monster-move.cpp:600, 「それ」 / "It", printed only for an awake monster whose grid is in line of
@@ -194,7 +208,10 @@ UNSEEN_SPEAKER_PREFIXES = ("それ", "It ")
 #  piles' decisions, ``HUNT_DECISIONS_MAX``), "held": the game turn the use was held for a hunt
 #  pile no way reaches (``holds``), or None, "baseline": (frozenset of the awake shown hostiles'
 #  (index, race), hasted) of the scene's first board a walk could begin on, ``WORSENED_CAUSE``
-#  once the floor was worse than it, or None (``worsened``)}
+#  once the floor was worse than it, or None (``worsened``), "targets": frozenset of the indices
+#  and "subjects": tuple of the cells of the monsters the use due leaves, "deferred": the game turn
+#  ``deferred`` granted the wait on, "granted": a wait was granted in this scene, "cancelled": int
+#  and "cancel_turn": the waits urgency ended on this floor and the last one's turn (``record``)}
 MEMORY = "_destruction_loot_memory"
 
 
@@ -204,7 +221,9 @@ def _memory(policy, snapshot) -> dict:
         memory = {"floor": snapshot.floor_key, "place": None, "fetch": None, "withheld": False,
                   "decisions": 0, "tried": set(), "radius": destruction_use.WORST_RADIUS,
                   "frontier": None, "frontiers": set(), "declined": (None, None),
-                  "hunt_decisions": 0, "held": None, "baseline": None, "targets": frozenset()}
+                  "hunt_decisions": 0, "held": None, "baseline": None, "targets": frozenset(),
+                  "subjects": (), "deferred": None, "granted": False, "cancelled": 0,
+                  "cancel_turn": None}
         setattr(policy, MEMORY, memory)
     return memory
 
@@ -220,6 +239,8 @@ def observe(policy, snapshot) -> None:
         memory["hunt_decisions"] = 0
         memory["frontier"] = None
         memory["baseline"] = None
+        memory["deferred"] = None
+        memory["granted"] = False
 
 
 def _awake_shown(snapshot) -> frozenset:
@@ -364,17 +385,18 @@ def urgent(policy, snapshot) -> bool:
     return threat_tiers.instant_death(policy, snapshot).holds
 
 
-def survivable(policy, snapshot, pile) -> bool:
+def survivable(policy, snapshot, pile, *, extra_turns=0) -> bool:
     """The walk to ``pile`` survives the awake hostiles shown (seen or sensed): their predicted
     damage over the steps to it (game distance, at least one; policy ``_predicted_damage``) and
-    the plan's reserve (threat_projection ``plan_reserve``: a tenth of the maximum HP or the next
-    action's damage) stay below the HP.  No awake hostile shown: survivable."""
+    ``extra_turns`` more player turns (``deferred``: the pickup and the cast), and the plan's
+    reserve (threat_projection ``plan_reserve``: a tenth of the maximum HP or the next action's
+    damage) stay below the HP.  No awake hostile shown: survivable."""
     from hengbot.threat_projection import plan_reserve  # import cycle
     awake = [monster for monster in (*snapshot.visible_monsters, *snapshot.detected_monsters)
              if monster.hostile and not monster.asleep]
     if not awake:
         return True
-    steps = max(1, game_distance(snapshot.player.position, pile))
+    steps = max(1, game_distance(snapshot.player.position, pile)) + extra_turns
     player = snapshot.player
     reserve = plan_reserve(player.max_hp, policy._predicted_damage(snapshot, awake, turns=1))
     return policy._predicted_damage(snapshot, awake, turns=steps) + reserve < player.hp
@@ -391,8 +413,11 @@ def holds(policy, snapshot) -> bool:
 def _hunt_exposed(policy, snapshot, memory) -> set:
     """The untried hunt piles (hunt_items ``hunt_piles``) the use due may delete."""
     hunted = hunt_items.hunt_piles(policy, snapshot)
-    return {position for position in exposed(policy, snapshot)
-            if position in hunted and position not in memory["tried"]}
+    piles = {position for position in exposed(policy, snapshot)
+             if position in hunted and position not in memory["tried"]}
+    # A deferred use (``deferred``) waits for the use cells only (``_wanted``): a hunt pile
+    # outside them neither is fetched nor holds the use.
+    return _use_cells(policy, snapshot, memory, piles) if piles and _deferring(policy, memory, snapshot) else piles
 
 
 def _hunt_key(policy, snapshot, memory, leaving, *, hunt_only) -> str | None:
@@ -408,13 +433,19 @@ def _hunt_key(policy, snapshot, memory, leaving, *, hunt_only) -> str | None:
     if (urgent(policy, snapshot) or memory["hunt_decisions"] >= HUNT_DECISIONS_MAX
             or memory["decisions"] >= DECISIONS_MAX):
         return None
-    if not _hunt_exposed(policy, snapshot, memory):
+    deferring = _deferring(policy, memory, snapshot)
+    fetchable = _hunt_exposed(policy, snapshot, memory)
+    if not fetchable and not (deferring and _unfetched_hunt(policy, snapshot, memory)):
         return None
-    answer = _fetch(policy, snapshot, begin=True, hunt_only=True)
+    answer = _fetch_kept(policy, snapshot, begin=True, hunt_only=True) if fetchable else None
     if answer is None and memory["withheld"]:
         # A hostile in view the walk does not survive: the use as before (``survivable``).
         return None
-    if answer is None and not hunt_only:
+    if answer is None and deferring and not _quiet(snapshot):
+        # A deferred use holds for a hunt pile it cannot fetch only while every hostile shown
+        # sleeps out of view (coordinator 2026-12-15): else the use as before.
+        return None
+    if answer is None and not hunt_only and not deferring:
         answer = _new_place(policy, snapshot, leaving)
     memory["hunt_decisions"] += 1
     if answer is None:
@@ -434,11 +465,17 @@ def key(policy, snapshot, leaving, *, hunt_only=False) -> str | None:
         return None
     leaving = list(leaving or ())
     if not leaving or not destruction_use.usable(policy, snapshot, leaving=leaving):
-        return None if hunt_only else _committed(policy, snapshot, leaving)
+        # A deferred fetch (``deferred``) is walked on where a step left the use undue for a
+        # moment, whoever asks (the 11-08 leave's ``hunt_only`` too): else that caller's walk or
+        # leave would answer between the fetch's steps.
+        if hunt_only and not _deferring(policy, _memory(policy, snapshot), snapshot):
+            return None
+        return _committed(policy, snapshot, leaving)
     # The real circle of the use due (the powered one reaches 22, owner 2026-11-23 loot yield).
     memory = _memory(policy, snapshot)
     memory["radius"] = destruction_use.worst_radius(policy, snapshot, leaving)
     memory["targets"] = frozenset(monster.index for monster in leaving)
+    memory["subjects"] = tuple(monster.position for monster in leaving)
     memory["declined"] = (snapshot.turn, None)
     if not exposed(policy, snapshot):
         memory["place"] = None
@@ -466,10 +503,11 @@ def key(policy, snapshot, leaving, *, hunt_only=False) -> str | None:
     answer = _committed(policy, snapshot, leaving)
     if answer is not None and fetching:
         return answer
-    if answer is None:
+    if answer is None and not _deferring(policy, memory, snapshot):
+        # The clean place's walk is no fetch: ``deferred`` measured the walk to a pile only.
         answer = _new_place(policy, snapshot, leaving)
     if answer is None:
-        answer = _fetch(policy, snapshot, begin=True)
+        answer = _fetch_kept(policy, snapshot, begin=True)
     if answer is not None:
         memory["decisions"] += 1
     return answer
@@ -487,7 +525,7 @@ def declined(policy, snapshot) -> str | None:
     "nothing-exposed", "bound" (``DECISIONS_MAX``), "withheld" (a hostile in view), "worsened"
     (the danger bound, ``worsened``), "awake-target" (``target_closes``), "no-valuable"
     (no untried valuable pile or kept kill drop in the circle), "no-way" (none reachable, no
-    frontier toward them)
+    frontier toward them), "urgent" (a deferral ``deferred`` granted ended)
     -- else None."""
     memory = getattr(policy, MEMORY, None)
     if memory is None or memory.get("floor") != snapshot.floor_key:
@@ -564,8 +602,9 @@ def continue_fetch(policy, snapshot) -> str | None:
     if not fetch_committed(policy, snapshot):
         return None
     memory = getattr(policy, MEMORY)
-    # 50F+: the one verdict's order (deep_t1_verdict ``loot_first``, coordinator 2026-12-01).
-    if not deep_t1_verdict.loot_first(policy, snapshot):
+    # 50F+: the one verdict's order (deep_t1_verdict ``loot_first``, coordinator 2026-12-01), or
+    # the use a T1 that cannot act lets wait for this fetch (``deferred``, 2026-12-15).
+    if not (deep_t1_verdict.loot_first(policy, snapshot) or deferred(policy, snapshot)):
         memory["fetch"] = None
         return None
     if (memory["decisions"] >= DECISIONS_MAX
@@ -577,7 +616,7 @@ def continue_fetch(policy, snapshot) -> str | None:
     if target_closes(policy, snapshot, memory["fetch"]):
         _end_for_awake_target(memory, snapshot)
         return None
-    answer = _fetch(policy, snapshot, memory["fetch"])
+    answer = _fetch_kept(policy, snapshot, memory["fetch"])
     if answer is not None:
         memory["decisions"] += 1
     return answer
@@ -605,6 +644,163 @@ def _yield_to_walk(policy, snapshot) -> str | None:
     return loot_walk.fetch_yield_key(policy, snapshot)
 
 
+def _wanted(policy, snapshot, memory, centre, *, hunt_only=False) -> tuple:
+    """(the untried piles the fetch walks to, the hunt piles): of the remembered piles a use at
+    ``centre`` may delete, the hunt piles (hunt_items ``hunt_piles``, not on the 即死 board) and,
+    with none and not ``hunt_only``, the valuables (``VALUABLE_TVALS``) and the kill drops the
+    loot owner keeps (kill_drops ``kept_piles``, supervisor 2026-11-29).  The one choice of what
+    is worth a walk before a use (``_fetch`` and ``deferred``).  While a use is deferred
+    (``_deferring``) only the piles from which the use is still due are kept: a subject the use
+    leaves (``MEMORY`` "subjects") in the sure radius and nothing spared in the worst one
+    (destruction_use ``use_cell``), so the pickup ends where the cast is made."""
+    untried = {position for position in exposed(policy, snapshot, centre)
+               if position not in memory["tried"]}
+    if untried and _deferring(policy, memory, snapshot):
+        untried = _use_cells(policy, snapshot, memory, untried)
+    hunted = frozenset() if urgent(policy, snapshot) else hunt_items.hunt_piles(policy, snapshot)
+    piles = untried & hunted
+    if not piles and not hunt_only:
+        # The kill drops the loot owner keeps join the valuables (kill_drops, supervisor
+        # 2026-11-29): the nearest of either is walked to first.
+        drops = kill_drops.kept_piles(policy, snapshot)
+        piles = {position for position in untried
+                 if _valuable(snapshot, position) or position in drops}
+    return piles, hunted
+
+
+def _use_cells(policy, snapshot, memory, piles) -> set:
+    """The ``piles`` a use made on them still reaches a subject of (``_wanted``)."""
+    # The powered use due (``MEMORY`` "radius" its worst radius 22) reaches its subjects from 18.
+    powered = memory.get("radius") == destruction_use.POWERED_WORST_RADIUS
+    return destruction_use.use_cells(policy, snapshot, memory.get("subjects") or (), piles,
+                                     powered=powered)
+
+
+# Why ``deferred`` refused a deferral it had granted in this scene (``declined``).
+URGENT_CAUSE = "urgent"
+
+
+def _deferring(policy, memory, snapshot) -> bool:
+    """``deferred`` granted the wait on this board, and ``loot_first`` (asked again: an approach
+    forgotten later in the decision lets the ordinary fetch answer) still refuses."""
+    from hengbot import deep_t1_verdict  # import cycle
+    return (memory.get("deferred") == snapshot.turn
+            and not deep_t1_verdict.loot_first(policy, snapshot))
+
+
+def _quiet(snapshot) -> bool:
+    """No hostile in view and every shown hostile asleep: a use now would be pre-emptive only
+    (``deferred``'s hold for a hunt pile it cannot fetch, coordinator 2026-12-15)."""
+    return (not any(monster.hostile for monster in snapshot.visible_monsters)
+            and not any(monster.hostile and not monster.asleep
+                        for monster in snapshot.detected_monsters))
+
+
+def _unfetched_hunt(policy, snapshot, memory) -> set:
+    """The untried hunt piles the use due may delete, use cells or not (``_hunt_key``'s hold)."""
+    hunted = hunt_items.hunt_piles(policy, snapshot)
+    return {position for position in exposed(policy, snapshot)
+            if position in hunted and position not in memory["tried"]}
+
+
+def deferred(policy, snapshot, leaving=None) -> bool:
+    """Where the one verdict (deep_t1_verdict ``loot_first``) lets no item be fetched first only
+    for the committed approach to a *Destruction* (deep_t1_verdict ``deferrable``: no T1 can act):
+    whether the use may wait for the fetch of a wanted pile it would delete (``_wanted``), from
+    which it is still due (``_use_cells``), by a known way.
+
+    Owner 2026-12-14 (verbatim) 「…80F以降探索の効率化を進める必要がある。安全を損なわないことが
+    前提だが、無駄な移動を省き、報酬の良いモンスターを可能な限り倒し、アイテムの回収率を高めなければ
+    ならない。」 and 2026-12-15 「3キャラクターも十時間以上の単位でタイムが悪化しているので運だけで
+    済ますわけにはいかない。効率化を進める必要がある。」.  n1-e life-011 (93-95F): of 87 floor items
+    seen, 31 picked up and 31 erased by its own *Destruction* (4 of 8 rings, one an unidentified Ring
+    of Speed), about 4.9 uses a floor.
+
+    The bound of the wait is the fetch's own survival reading (``survivable``) over the walk to the
+    nearest such pile, the pickup (``PICKUP_ACTIONS``) and the cast (``CAST_ACTIONS``), asked
+    again on every board with the verdict.  The first board either fails after a wait was granted
+    ends the scene's walks until the flash (``URGENT_CAUSE``, the ``withheld`` latch: no walk starts
+    again) and the use is made as before.  The fetch's other gates (``worsened``,
+    ``target_closes``, the scene's bounds) still hold over it; no frontier is walked and no clean
+    place is begun.  ``leaving``: the use's subjects (the caller's set), else the scene's
+    (``MEMORY`` "subjects").  With no such pile, a hunt pile (hunt_items ``hunt_piles``) the use
+    would delete and no known way reaches still holds the use while ``_quiet`` (coordinator
+    2026-12-15), through ``_hunt_key``'s hold and its bound ``HUNT_DECISIONS_MAX``."""
+    from hengbot import deep_t1_verdict  # import cycle
+
+    memory = _memory(policy, snapshot)
+    if memory.get("deferred") == snapshot.turn:
+        return True
+    if (not deep_t1_verdict.deferrable(policy, snapshot) or memory.get("withheld")
+            or urgent(policy, snapshot)):
+        _cancel(memory, snapshot)
+        return False
+    if leaving:
+        leaving = list(leaving)
+        memory["subjects"] = tuple(monster.position for monster in leaving)
+        memory["radius"] = destruction_use.worst_radius(policy, snapshot, leaving)
+    here = snapshot.player.position
+    memory["deferred"] = snapshot.turn  # ``_wanted`` keeps the use cells only
+    piles, _hunted = _wanted(policy, snapshot, memory, memory.get("fetch") or here)
+    if not piles:
+        if _quiet(snapshot) and _unfetched_hunt(policy, snapshot, memory):
+            # A hunt pile the use would delete and no walk reaches here, every hostile shown
+            # asleep out of view: the use is held by the hunt's own bound (``_hunt_key``,
+            # ``holds``, ``HUNT_DECISIONS_MAX``; coordinator 2026-12-15).
+            memory["granted"] = True
+            return True
+        # Nothing left to wait for: the wait ends without urgency and the use is made.
+        memory["deferred"] = None
+        memory["granted"] = False
+        return False
+    nearest = min(piles, key=lambda position: game_distance(here, position))
+    if survivable(policy, snapshot, nearest, extra_turns=PICKUP_ACTIONS + CAST_ACTIONS):
+        memory["granted"] = True
+        return True
+    memory["deferred"] = None
+    _cancel(memory, snapshot)
+    return False
+
+
+def _cancel(memory, snapshot) -> None:
+    """A deferral granted earlier in the scene (``MEMORY`` "granted") ends: no walk until the
+    flash, the use as before; counted (``record``)."""
+    memory["deferred"] = None
+    if not memory.get("granted"):
+        return
+    memory["granted"] = False
+    memory["withheld"] = True
+    memory["fetch"] = None
+    memory["place"] = None
+    memory["frontier"] = None
+    memory["cancelled"] = memory.get("cancelled", 0) + 1
+    memory["cancel_turn"] = snapshot.turn
+    _decline(memory, snapshot, URGENT_CAUSE)
+
+
+def record(policy, snapshot) -> dict | None:
+    """Record only (life_records, arrival_record ``lo``): this floor's deferral facts --
+    ``deferred`` the game turn the wait was last granted, ``cancel_turn`` the last one urgency
+    ended it on -- else None."""
+    memory = getattr(policy, MEMORY, None)
+    if memory is None or memory.get("floor") != snapshot.floor_key:
+        return None
+    return {"deferred": memory.get("deferred"), "cancel_turn": memory.get("cancel_turn")}
+
+
+def _fetch_kept(policy, snapshot, centre=None, *, begin=False, hunt_only=False) -> str | None:
+    """``_fetch``; a deferred use (``deferred``) that finds nothing to walk to leaves the
+    fetch begun before it (``MEMORY`` "fetch", "frontier") as it was, so ``continue_fetch`` goes
+    on with it once ``loot_first`` allows (the n1-b life-411 6265530 fetch, the 1118 test)."""
+    memory = _memory(policy, snapshot)
+    kept = ((memory["fetch"], memory.get("frontier"))
+            if _deferring(policy, memory, snapshot) else None)
+    answer = _fetch(policy, snapshot, centre, begin=begin, hunt_only=hunt_only)
+    if answer is None and kept is not None and not memory.get("withheld"):
+        memory["fetch"], memory["frontier"] = kept
+    return answer
+
+
 def _fetch(policy, snapshot, centre=None, *, begin=False, hunt_only=False) -> str | None:
     """The step toward (or the pickup of) the nearest untried valuable pile a use at ``centre``
     (the player's cell by default, where the use is due) may delete, the hunt piles (hunt_items
@@ -621,16 +817,7 @@ def _fetch(policy, snapshot, centre=None, *, begin=False, hunt_only=False) -> st
     if memory.get("withheld"):
         _decline(memory, snapshot, "withheld")
         return None
-    untried = {position for position in exposed(policy, snapshot, centre)
-               if position not in memory["tried"]}
-    hunted = frozenset() if urgent(policy, snapshot) else hunt_items.hunt_piles(policy, snapshot)
-    piles = untried & hunted
-    if not piles and not hunt_only:
-        # The kill drops the loot owner keeps join the valuables (kill_drops, supervisor
-        # 2026-11-29): the nearest of either is walked to first.
-        drops = kill_drops.kept_piles(policy, snapshot)
-        piles = {position for position in untried
-                 if _valuable(snapshot, position) or position in drops}
+    piles, hunted = _wanted(policy, snapshot, memory, centre, hunt_only=hunt_only)
     if piles and _in_view(snapshot, awake_only=False) and not survivable(
             policy, snapshot, min(piles, key=lambda position: game_distance(here, position))):
         memory["withheld"] = True
@@ -640,7 +827,7 @@ def _fetch(policy, snapshot, centre=None, *, begin=False, hunt_only=False) -> st
         _decline(memory, snapshot, "no-valuable")
         return None
     if here in piles:
-        if begin:
+        if begin and not _deferring(policy, memory, snapshot):
             held = _yield_to_walk(policy, snapshot)
             if held is not None:
                 return held
@@ -670,12 +857,14 @@ def _fetch(policy, snapshot, centre=None, *, begin=False, hunt_only=False) -> st
         step = found[1]
         memory["frontier"] = None
     else:
-        step = _frontier_step(policy, snapshot, piles, memory)
+        # A deferred use (``deferred``) waits for a known way only: a frontier walk is longer
+        # than the steps it was measured for.
+        step = None if _deferring(policy, memory, snapshot) else _frontier_step(policy, snapshot, piles, memory)
         reason = FRONTIER_REASON
         if step is None:
             _decline(memory, snapshot, "no-way")
             return None
-    if begin:
+    if begin and not _deferring(policy, memory, snapshot):
         held = _yield_to_walk(policy, snapshot)
         if held is not None:
             return held

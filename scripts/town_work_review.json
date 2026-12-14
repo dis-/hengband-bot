@@ -21142,6 +21142,18 @@
     "delegation": "row-specific selected operation; shared child rows remain shadow",
     "evidence": "The nearest valuable pile inside the worst radius, the hunt piles first (supervisor 2026-11-28), withheld only by a hostile in view whose predicted damage over the walk is not survivable: walked to (destruction-loot:fetch) and picked up underfoot through _current_floor_item_key (destruction-loot:pickup), a full pack making room for a hunt pile by full_pack_exchange.key."
   },
+  "destruction_loot.py:_fetch_kept": {
+    "classification": "producer",
+    "rows": [
+      "destruction",
+      "loot-exploration"
+    ],
+    "context": "Dungeon only: the callers of destruction_loot._fetch (key, _hunt_key, continue_fetch) ask it instead; never in town.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow",
+    "evidence": "destruction_loot._fetch's answer; a deferred use (destruction_loot.deferred, 2026-12-15) that finds nothing to walk to keeps the fetch begun before it (MEMORY fetch, frontier)."
+  },
   "explored_floor.py:recall_key": {
     "classification": "producer",
     "rows": [

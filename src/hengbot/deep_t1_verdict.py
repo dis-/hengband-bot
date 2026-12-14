@@ -46,7 +46,9 @@ which T1s can act, their casts within the spell range, summed against the HP), o
     act and the HP has not fallen (``_committed``; a T1 come within reach of the use still gets it).
 (d) ``CARRY_ON``: the T1s known are all asleep (shown asleep, or remembered asleep while their
     sleep holds, t1_spell_range ``_sleep_holds``): the ladder goes on as before (the 11-10 / 11-17
-    approach to a sleeping T1 included), and the verdict is asked again on every board.
+    approach to a sleeping T1 included), and the verdict is asked again on every board.  With an
+    approach committed, the use it reaches waits for the wanted piles its circle would delete
+    (``deferrable``, destruction_loot ``deferred``, 2026-12-15).
 
 Not here (unchanged): the 99F/100F finale's floors (angband_finale ``on_finale_floor``), the
 quest floors and the floors the tiers do not decide leaving (threat_tiers
@@ -503,6 +505,26 @@ def loot_first(policy, snapshot) -> bool:
     if found is not None and found.kind in (DESTROY, LEAVE, PENDING):
         return False
     return not threat_tiers.approach_committed(policy, snapshot)
+
+
+def deferrable(policy, snapshot) -> bool:
+    """Whether ``loot_first`` refuses the fetch before a use only for the committed approach to a
+    *Destruction* (threat_tiers ``approach_committed``): no T1 can act by this module's reading --
+    no verdict (no T1 known, or below 50F) or ``CARRY_ON`` (every known T1 asleep, a remembered
+    one only while t1_spell_range ``_sleep_holds``, and not 即死: ``instant_death`` counts the
+    sleepers, owner 2026-12-07).  Under ``DESTROY``, ``LEAVE``, ``PENDING`` and ``INSTANT_DEATH``
+    nothing is fetched first as before.
+
+    The approach was put before every loot for its loop (n1-b life-424 77F: the fetch toward a
+    frontier 20 off stepped out of reach and the approach stepped back), not for a danger the
+    sleeping T1 poses; the fetch that waits on this (destruction_loot ``deferred``, owner
+    2026-12-14/15 「アイテムの回収率を高めなければならない」) walks only to piles from which the use
+    is still due, by a known way.  Asked on every board: a T1 that wakes, or a remembered one
+    whose sleep no longer holds, turns the verdict and ends the wait."""
+    found = verdict(policy, snapshot)
+    if found is not None and found.kind != CARRY_ON:
+        return False
+    return threat_tiers.approach_committed(policy, snapshot)
 
 
 def walk_on(policy, snapshot, hostiles) -> bool:

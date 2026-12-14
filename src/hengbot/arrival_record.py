@@ -63,6 +63,12 @@ The line (short keys: ~15,000 arrivals per life stay under ``SIZE_BUDGET_BYTES``
   ``t1-threatens``, ``t1-nearer``, ``leave-t1-moves``; ``budget``, ``no-route``, ``no-walk``,
   ``block:<loot block reason>``), "" when it was walking or a rung above it left the floor
   (``lr`` names that rung).
+- ``lo`` (2026-12-15, owner 2026-12-14/15 「アイテムの回収率を高めなければならない」): the floor items
+  -- ``s`` seen (each found pile's largest count, grid_map ``found_items``), ``e`` erased by the
+  bot's own *Destruction* (the piles within the sure radius of a use on the board it was made,
+  13 or the powered 18, that the flash board no longer shows), ``p`` picked up on the board after
+  a pickup the deferred use waited for (destruction_loot ``deferred``), ``c`` the deferrals
+  urgency ended (destruction_loot ``URGENT_CAUSE``).
 """
 from __future__ import annotations
 
@@ -157,6 +163,26 @@ def _new_watch() -> dict:
     return {"l": False, "c": False, "r": ""}
 
 
+def _new_loot() -> dict:
+    """The open floor's item tally (``lo``): ``piles`` "y,x" -> the largest count seen, ``circle``
+    the piles in the sure radius of the use awaiting its flash, ``pick`` a deferred pickup awaiting
+    its board, ``cancel`` the last cancellation's game turn counted."""
+    return {"piles": {}, "circle": None, "pick": False, "cancel": None}
+
+
+def _piles(snapshot, centre=None, radius=None) -> dict:
+    """The board's found piles ("y,x" -> count), within ``radius`` of ``centre`` when given."""
+    from hengbot.model import Position, game_distance
+    piles = {}
+    for row in snapshot.found_items or ():
+        if len(row) < 3:
+            continue
+        if centre is not None and game_distance(centre, Position(row[0], row[1])) > radius:
+            continue
+        piles[f"{row[0]},{row[1]}"] = max(1, int(row[2]))
+    return piles
+
+
 def _moment(policy, snapshot) -> dict:
     """The board where a return or a Recall began: turn, floor, free slots, *Destruction* uses."""
     from hengbot.town_pack_budget import free_slots
@@ -184,6 +210,7 @@ class Arrivals:
         # The town return's watch (``note_return``): the last decision's latch (``l``), Recall
         # (``c``) and reason (``r``), and the open captures ``rt`` / ``rd`` (persisted).
         self.watch: dict = _new_watch()
+        self.loot: dict = _new_loot()   # the open floor's item tally (``lo``, persisted)
         # This process only.
         self.closed: list = []
         self.restarted = False
@@ -191,7 +218,7 @@ class Arrivals:
 
     def as_record(self) -> dict:
         return {"version": VERSION, "count": self.count, "open": self.open, "prev": self.prev,
-                "last": self.last, "errors": self.errors, "watch": self.watch}
+                "last": self.last, "errors": self.errors, "watch": self.watch, "loot": self.loot}
 
     @classmethod
     def from_record(cls, stored) -> "Arrivals":
@@ -205,6 +232,8 @@ class Arrivals:
         arrivals.errors = int(stored.get("errors", 0))
         if isinstance(stored.get("watch"), dict):
             arrivals.watch = {**_new_watch(), **stored["watch"]}
+        if isinstance(stored.get("loot"), dict):
+            arrivals.loot = {**_new_loot(), **stored["loot"]}
         arrivals.restarted = True
         return arrivals
 
@@ -240,8 +269,10 @@ class Arrivals:
                             if name not in abilities],
                      "bar": list(player.status_bar or ())[:BAR_ITEMS],
                      "h": _hostiles(snapshot, facts), "fd": [], "lt": snapshot.turn, "dec": 0,
-                     "mh": 1.0, "k": 0, "pk": 0, "esc": {}}
+                     "mh": 1.0, "k": 0, "pk": 0, "esc": {},
+                     "lo": {"s": 0, "e": 0, "p": 0, "c": 0}}
         self.open["b"] = deep_metrics_copy.BUILD
+        self.loot = _new_loot()
 
     def _go_on(self, line: dict, snapshot, key: str, reason: str, fresh: bool) -> None:
         from hengbot import deep_exposure
@@ -266,6 +297,42 @@ class Arrivals:
         """A *Destruction* use this decision made (life_records ``note_use``)."""
         if self.open is not None:
             self.open["esc"]["destruction"] = self.open["esc"].get("destruction", 0) + 1
+
+    def note_loot(self, snapshot, fresh: bool, deferred_pick: bool, cancel_turn) -> None:
+        """After ``note`` on the same decision: the open floor's ``lo`` -- the piles seen, the
+        pickups of the board after a deferred pickup (``deferred_pick`` the decision's, life_records
+        reads destruction_loot ``record``), a new cancellation (``cancel_turn``)."""
+        line = self.open
+        if line is None:
+            return
+        tally = line.setdefault("lo", {"s": 0, "e": 0, "p": 0, "c": 0})
+        piles = self.loot["piles"]
+        for name, count in _piles(snapshot).items():
+            piles[name] = max(piles.get(name, 0), count)
+        tally["s"] = sum(piles.values())
+        if fresh and self.loot["pick"]:
+            tally["p"] += pickups(snapshot.messages)
+        self.loot["pick"] = bool(deferred_pick)
+        if cancel_turn is not None and cancel_turn != self.loot["cancel"]:
+            tally["c"] += 1
+            self.loot["cancel"] = cancel_turn
+
+    def note_circle(self, snapshot, centre, radius: int) -> None:
+        """A *Destruction* use made on this board (life_records ``note_use``): the piles within
+        its sure ``radius`` of ``centre`` await its flash."""
+        if self.open is not None:
+            self.loot["circle"] = _piles(snapshot, centre, radius)
+
+    def settle_circle(self, snapshot, landed: bool) -> None:
+        """The use's next board (life_records ``_settle_destruction``): landed, the awaited piles
+        the flash board no longer shows are erased (``lo`` ``e``); either way the wait ends."""
+        circle, self.loot["circle"] = self.loot.get("circle"), None
+        line = self.open
+        if not landed or not circle or line is None:
+            return
+        shown = _piles(snapshot)
+        tally = line.setdefault("lo", {"s": 0, "e": 0, "p": 0, "c": 0})
+        tally["e"] += sum(count for name, count in circle.items() if name not in shown)
 
     def note_return(self, policy, snapshot, reason: str) -> None:
         """After ``note`` on the same decision: catch the town return's latch and the Recall as

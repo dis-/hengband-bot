@@ -813,14 +813,26 @@ def walk_step(policy, snapshot, subject):
         snapshot, lambda grid: use_cell(snapshot, subject, spared, centre=grid.position))
 
 
-def use_cell(snapshot, subject, spared, *, centre=None) -> bool:
+def use_cell(snapshot, subject, spared, *, centre=None, powered=False) -> bool:
     """``centre`` (the player's cell by default) is a cell the approach walks to: ``subject`` is
     inside its sure radius and none of ``spared`` (``spared_positions``) inside its worst radius,
-    so the use is not refused for its place (``_spared_in_circle``)."""
+    so the use is not refused for its place (``_spared_in_circle``).  ``powered``: the circle of
+    the Powerful Activation (``POWERED_RADIUS`` / ``POWERED_WORST_RADIUS``, ``_powered_scene``;
+    destruction_loot ``_use_cells`` for a powered use due, 2026-12-15)."""
     origin = snapshot.player.position if centre is None else centre
-    return (in_sure_radius(snapshot, subject, centre=origin)
-            and not any(game_distance(origin, position) <= WORST_RADIUS for position in spared))
+    sure, worst = (POWERED_RADIUS, POWERED_WORST_RADIUS) if powered else (GUARANTEED_RADIUS, WORST_RADIUS)
+    return (game_distance(origin, getattr(subject, "position", subject)) <= sure
+            and not any(game_distance(origin, position) <= worst for position in spared))
 
+
+def use_cells(policy, snapshot, subjects, cells, *, powered=False) -> set:
+    """The ``cells`` that are a use cell (``use_cell``) for one of ``subjects``, the spared cells
+    read here (destruction_loot ``_use_cells``: the piles a deferred use still reaches its
+    subjects from, 2026-12-15)."""
+    spared = spared_positions(policy, snapshot)
+    return {cell for cell in cells
+            if any(use_cell(snapshot, subject, spared, centre=cell, powered=powered)
+                   for subject in subjects)}
 
 def spared_positions(policy, snapshot) -> list:
     """The cells the walk toward a use keeps out of its worst radius (the damaged quest target,
@@ -1071,8 +1083,13 @@ def loot_then_use(policy, snapshot, leaving, *, loot=True, use=True, suffix="") 
 
     # Coordinator 2026-12-01 (deep_t1_verdict): with a 50F+ T1 that can act known, nothing is
     # fetched before the use (n1-c life-224: about 38 decisions of fetching while the sleeper it
-    # had come within the sensing radius of woke unseen).  Else as below.
-    if deep_t1_verdict.loot_first(policy, snapshot):
+    # had come within the sensing radius of woke unseen).  Else as below.  Where only the
+    # committed approach refuses it (no T1 can act), the use waits for a wanted pile its circle
+    # would delete while the walk, the pickup and the cast are survivable (destruction_loot
+    # ``deferred``, owner 2026-12-14/15 「アイテムの回収率を高めなければならない」), asked again on
+    # every board.
+    if (deep_t1_verdict.loot_first(policy, snapshot)
+            or (use and destruction_loot.deferred(policy, snapshot, leaving))):
         # Owner 2026-11-23 「見える敵がいなければ拾いを先に」: the wait of deep_teleport's Recall
         # picks the reachable items before the clean place, the fetch, the use and the approach's
         # step (deep_recall_loot).  No use: the callers' bookkeeping reads it as a walk.
