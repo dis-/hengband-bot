@@ -36,6 +36,20 @@ The line (short keys: ~15,000 arrivals per life stay under ``SIZE_BUDGET_BYTES``
   ``mh`` the lowest HP ratio seen, ``k`` kill lines, ``pk`` pick-up lines, ``esc`` the escapes by
   kind (deep_exposure ``escape_kind``; ``destruction`` the *Destruction* uses, life_records
   ``note_use``).
+- only on a line whose ``end`` is ``"recall"`` (supervisor 2026-12-14, n1-d life-009 returned to
+  town about every second 80-90F floor, 642 of 1252 floors entered by Recall, and the rotated
+  decision log lost each return's cause):
+  ``rt`` the town return (policy ``_returning_to_town``): ``tr`` its trigger
+  (``_last_return_trigger``), read on the decision that raised the latch -- the trigger outlives
+  its return (return_start), so it is read at the latch's rise only and dropped when the latch
+  falls, never at the floor's end; ``rd`` the Recall read (``player.recalling``): ``r`` the reason
+  of the decision before the first board that shows the Recall active (the decision that read
+  it, whichever path: the return's ``return:...``, ``deep-t1:recall-wait``, ``stuck:deep-recall``
+  ...).  Each has ``t`` the game turn of that board (the wait is ``lt`` - ``t``), ``fs`` the free
+  pack slots (town_pack_budget ``free_slots``) and ``du`` the *Destruction* uses held (policy
+  ``_total_destruction_uses``, the count the 50F+ uses table is compared with; null when it could
+  not be read), and ``of`` 1 when it began on an earlier floor (kept while the latch or the
+  Recall stayed up).  A Recall read without the latch has ``rd`` and no ``rt``.
 """
 from __future__ import annotations
 
@@ -125,6 +139,24 @@ def _hostiles(snapshot, facts: dict | None) -> dict:
     return row
 
 
+def _new_watch() -> dict:
+    return {"l": False, "c": False, "r": ""}
+
+
+def _moment(policy, snapshot) -> dict:
+    """The board where a return or a Recall began: turn, floor, free slots, *Destruction* uses."""
+    from hengbot.town_pack_budget import free_slots
+    uses = None
+    total = getattr(policy, "_total_destruction_uses", None)
+    if callable(total):
+        try:
+            uses = int(total(snapshot))
+        except Exception:  # noqa: BLE001 -- a record never stops the decision writer
+            uses = None
+    return {"t": snapshot.turn, "f": list(snapshot.floor_key), "fs": free_slots(snapshot),
+            "du": uses}
+
+
 class Arrivals:
     """The life's arrivals: the open floor and the last board's facts (persisted), the closed
     lines not written yet (this process only)."""
@@ -135,6 +167,9 @@ class Arrivals:
         self.prev: dict | None = None
         self.last: dict | None = None   # the last closed line's summary (the heartbeat's)
         self.errors = 0
+        # The town return's watch (``note_return``): the last decision's latch (``l``), Recall
+        # (``c``) and reason (``r``), and the open captures ``rt`` / ``rd`` (persisted).
+        self.watch: dict = _new_watch()
         # This process only.
         self.closed: list = []
         self.restarted = False
@@ -142,7 +177,7 @@ class Arrivals:
 
     def as_record(self) -> dict:
         return {"version": VERSION, "count": self.count, "open": self.open, "prev": self.prev,
-                "last": self.last, "errors": self.errors}
+                "last": self.last, "errors": self.errors, "watch": self.watch}
 
     @classmethod
     def from_record(cls, stored) -> "Arrivals":
@@ -154,6 +189,8 @@ class Arrivals:
         arrivals.prev = stored.get("prev") if isinstance(stored.get("prev"), dict) else None
         arrivals.last = stored.get("last") if isinstance(stored.get("last"), dict) else None
         arrivals.errors = int(stored.get("errors", 0))
+        if isinstance(stored.get("watch"), dict):
+            arrivals.watch = {**_new_watch(), **stored["watch"]}
         arrivals.restarted = True
         return arrivals
 
@@ -215,6 +252,24 @@ class Arrivals:
         if self.open is not None:
             self.open["esc"]["destruction"] = self.open["esc"].get("destruction", 0) + 1
 
+    def note_return(self, policy, snapshot, reason: str) -> None:
+        """After ``note`` on the same decision: catch the town return's latch and the Recall as
+        they rise (the module's ``rt`` / ``rd``), drop them when they fall.  Reads only."""
+        watch = self.watch
+        latched = bool(getattr(policy, "_returning_to_town", False))
+        recalling = bool(snapshot.player.recalling)
+        if not latched:
+            watch.pop("rt", None)
+        elif not watch["l"]:
+            trigger = getattr(policy, "_last_return_trigger", None)
+            watch["rt"] = {"tr": str(trigger or "")[:REASON_CHARS], **_moment(policy, snapshot)}
+        if not recalling:
+            watch.pop("rd", None)
+        elif not watch["c"]:
+            watch["rd"] = {"r": watch["r"], **_moment(policy, snapshot)}
+        watch["l"], watch["c"] = latched, recalling
+        watch["r"] = str(reason or "")[:REASON_CHARS]
+
     def _close(self, end: str, leave_reason: str | None) -> None:
         line = self.open
         if line is None:
@@ -222,6 +277,14 @@ class Arrivals:
         line["gt"] = line["lt"] - line["t"]
         line["end"] = end
         line["lr"] = str(leave_reason or "")[:REASON_CHARS]
+        if end == "recall":
+            floor = (self.prev or {}).get("f")
+            for name in ("rt", "rd"):
+                caught = self.watch.get(name)
+                if caught:
+                    line[name] = {key: value for key, value in caught.items() if key != "f"}
+                    if caught.get("f") != floor:
+                        line[name]["of"] = 1
         self.closed.append(line)
         self.last = summary(line)
         self.open = None
