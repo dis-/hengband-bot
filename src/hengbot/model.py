@@ -1018,6 +1018,10 @@ class MonsterState:
     fast: bool | None = None
     slow: bool | None = None
     invulnerable: bool | None = None
+    # The board's health band as sent (bot-json-output.cpp monster_health_band; None when not
+    # sent): ``hp`` is its upper estimate, which rounds "lightly_wounded" of a small race up to
+    # ``max_hp``.  Read by melee_effect; not part of a monster's identity.
+    health: str | None = field(default=None, compare=False)
 
     @property
     def hostile(self) -> bool:
@@ -1956,6 +1960,8 @@ def _monster_screen_fields(monster_data: Mapping[str, Any]) -> dict[str, Any]:
         "fast": _optional_bool(monster_data.get("fast")),
         "slow": _optional_bool(monster_data.get("slow")),
         "invulnerable": _optional_bool(monster_data.get("invulnerable")),
+        "health": (str(monster_data["health"]) if monster_data.get("health") is not None
+                   else None),
     }
 
 

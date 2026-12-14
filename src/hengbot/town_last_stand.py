@@ -21,7 +21,7 @@ died, carrying the absorbed Magic Missile and sixteen spare lit torches.
 
 from __future__ import annotations
 
-from hengbot import combat_answer
+from hengbot import attack_expectation, combat_answer, me_ranged_first
 
 
 def target(policy, snapshot, hostiles):
@@ -46,10 +46,17 @@ def target(policy, snapshot, hostiles):
 
 
 def key(policy, snapshot, hostiles, reason: str) -> str | None:
-    """Fight that attacker: the ranged order first, else melee."""
+    """Fight that attacker: the ranged order first, else melee.
+
+    A blow that does nothing (attack_expectation ``blows_cannot_hurt``, the measured zero of
+    melee_effect among them) is no fight: the ranged order alone answers, else None and the
+    flee rung's step goes on.  n1-c life-238 (2026-12-14 16:51, Lv7, HP 43 of 117): 20 more
+    blows at a 貧しげな傭兵 its 44 landed blows had never hurt, to the death."""
     monster = target(policy, snapshot, hostiles)
     if monster is None:
         return None
+    if attack_expectation.blows_cannot_hurt(policy, snapshot, monster):
+        return me_ranged_first.melee_refused_key(policy, snapshot, [monster])
     return combat_answer.strike_key(policy, snapshot, monster, reason)
 
 

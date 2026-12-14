@@ -632,6 +632,9 @@ REGISTRY = (
     # me_staff_sequence
     S("_me_staff_sequence", "me_staff_sequence", LIFE,
       "me_staff_sequence: me staff sequence (no comment at its definition)"),
+    # melee_effect
+    S("_melee_landed_unhurt", "melee_effect", LIFE,
+      "(worn weapon names, landed blows in a row that left their target unhurt): FUTILE_LANDED makes every blow count as doing nothing (n1-c life-238, 2026-12-14)."),
     # monster_memory
     S("_breeder_quest_seen", "monster_memory", LIFE,
       "monster_memory: breeder quest seen (no comment at its definition)", destruction=True),
@@ -2724,6 +2727,9 @@ RESTART = {
     "_futile_rest": Restart(MAY_BE_LOST, "ladder_rest",
                             "a new process asks the futile rest FUTILE_REST_LIMIT times again "
                             "before it gives the board back"),
+    "_melee_landed_unhurt": Restart(MAY_BE_LOST, "melee_effect",
+                                    "a new process measures the landed blows again: up to "
+                                    "FUTILE_LANDED more blows that do nothing"),
     "_upkeep_substitute": Restart(MAY_BE_LOST, "upkeep_substitute",
                                   "a new process starts its decision sequence again; the first "
                                   "board reads no substitute and counts the stuck streak as before"),

@@ -6517,13 +6517,20 @@ class QuestMixin(OpeningRouteMixin):
         damage_per_attack: float | None = None,
     ) -> dict[str, int] | None:
         """``damage_per_attack``: another answer's damage per action, used when
-        it beats the main hand (``_duel_fight_viable``'s ``ranged_order``)."""
+        it beats the main hand (``_duel_fight_viable``'s ``ranged_order``).
+
+        The main hand counts nothing while a blow at ``target`` does nothing
+        (attack_expectation ``blows_cannot_hurt``, the measured zero of melee_effect
+        among them): n1-c life-238 (2026-12-14) projected 18.4 damage an action against
+        a 貧しげな傭兵 its 44 landed blows never hurt, and the town hunt walked to it."""
         weapon = next(
             (item for item in snapshot.equipment if item.slot == "main_hand"),
             None,
         )
         melee = (self._main_hand_dps(snapshot, weapon)
-                 if weapon is not None and snapshot.player.main_hand_blows > 0 else 0.0)
+                 if weapon is not None and snapshot.player.main_hand_blows > 0
+                 and not attack_expectation.blows_cannot_hurt(self, snapshot, target)
+                 else 0.0)
         damage_per_attack = max(melee, damage_per_attack or 0.0)
         if damage_per_attack <= 0:
             return None
