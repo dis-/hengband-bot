@@ -169,6 +169,8 @@ def _profile_returns(state):
         # their incidental string value happens to equal a command byte.
         if entry and entry['classification'] == 'data':
             return
+        if not entry and _property_getter(frame.f_code, frame):
+            return
         _note_return(state, frame, site, entry, value)
 
     sys.setprofile(profile)
@@ -211,7 +213,25 @@ def _return_target(code, frame, policy):
     owner = frame.f_globals.get(code.co_qualname.split('.', 1)[0])
     if isinstance(owner, type) and not isinstance(policy, owner):
         return None
+    if _property_getter(code, frame):
+        return None
     return site, entry
+
+
+def _property_getter(code, frame) -> bool:
+    """The code is a property getter of its class: reading a stored key (town_arbiter's
+    ``_store_entry_wait_key``, the store visit's composed key) is no producer, so its return of a
+    key equal to the decision's is not an unknown returning child.  n1-a life-547 2026-12-14
+    19:48 (store:entry-interrupted-replan): the replan composed the same native travel key the
+    visit had stored, the getter returned it while the replan was judged, and the policy-final
+    receipt named the getter as an unmapped producer."""
+    qualname = code.co_qualname.replace('.<locals>', '')
+    parts = qualname.split('.')
+    if len(parts) != 2:
+        return False
+    owner = frame.f_globals.get(parts[0])
+    attribute = owner.__dict__.get(parts[1]) if isinstance(owner, type) else None
+    return isinstance(attribute, property) and getattr(attribute.fget, '__code__', None) is code
 
 
 def _on_return(code, offset, value):

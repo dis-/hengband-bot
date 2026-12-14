@@ -285,6 +285,12 @@ class SummonerExits:
                     or self.recall is not None or self.recalling)
 
 
+def _activates_on_entry(grid) -> bool:
+    """A town cell whose step opens a page (a store or a building), as the entrance step-off
+    skips (policy_town ``_town_entrance_step_off_key``)."""
+    return grid is not None and (grid.store_number >= 0 or grid.building_special >= 0)
+
+
 class CombatMixin:
     def _teleport_level_item(self, snapshot: Snapshot):
         """The Teleport Level a floor-leaving rung reads: a carried scroll, else the caster's
@@ -5371,6 +5377,16 @@ class CombatMixin:
         if not hostiles:
             return None
         walkable = self._walkable_neighbors(snapshot, snapshot.player.position)
+        if snapshot.in_town:
+            # A step onto a store or building cell enters it (the game opens the page at once),
+            # which is no retreat: the store visit leaves at once and the walk back onto the
+            # entrance repeats.  n1-a life-547 2026-12-14 19:48 (Chaos Warrior Lv2, HP 67): a
+            # sleeping 戦傷兵士 two cells from the Alchemist's entrance; the step off the entrance
+            # and this retreat back onto it alternated with the store's observe-and-leave until
+            # every exit was a retreat's vetoed cell and the step-off posted nothing
+            # (town:entrance-wait-refused:livelock:exhausted).
+            walkable = [candidate for candidate in walkable
+                        if not _activates_on_entry(snapshot.grids.get(candidate))]
         candidates = [
             candidate
             for candidate in walkable
