@@ -1,5 +1,5 @@
 from __future__ import annotations
-from hengbot import return_start, search_ban, unwieldable_digger
+from hengbot import combat_answer, return_start, search_ban, unwieldable_digger
 from hengbot import damaging_ground, locked_doors, me_capability, mining_loadout, status_cure, tunnel_feasibility, walkout_dig
 from hengbot.item_reservation import reserved_item_command
 
@@ -990,16 +990,20 @@ class FundraisingMixin:
                 step="fundraising.seek-upstairs",
                 work_id="fundraise:return:upstairs-route",
             )
+        # The bump leaves by the blow exit: the re-arm first while the mining loadout's digger is
+        # in a weapon hand (combat_answer.armed_blow_key), else the bump named as this return's step.
         blocker = self._blocking_escape_melee_key(
-            snapshot, self._physical_hostiles(snapshot), self._is_upstairs_target
-        )
-        if blocker is not None:
-            self.last_reason = "fundraise:clear-escape-path"
-            return self._fundraising_return_route_key(
-                blocker, step="fundraising.clear-escape-path",
+            snapshot, self._physical_hostiles(snapshot), self._is_upstairs_target,
+            "fundraise:clear-escape-path",
+            blow=lambda target: self._fundraising_return_route_key(
+                combat_answer.direct_blow(self, snapshot, target),
+                step="fundraising.clear-escape-path",
                 work_id="fundraise:return:escape-blocker",
                 expected_effect="escape-path-cleared",
-            )
+            ),
+        )
+        if blocker is not None:
+            return blocker
         run_start = getattr(self, "_scavenge_run_start_turn", None)
         scavenge_return_overdue = (
             self._fundraising_mode == "scavenge" and run_start is not None

@@ -16749,8 +16749,13 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         snapshot: Snapshot,
         hostiles: list[MonsterState],
         goal: Callable[[GridState], bool],
+        reason: str = "combat:disengage-clear-path",
+        blow: Callable | None = None,
     ) -> str | None:
-        """Bump a weak adjacent blocker when it is the door to an escape route."""
+        """Bump a weak adjacent blocker when it is the door to an escape route.
+
+        The bump leaves by the blow's one exit (``combat_answer.armed_blow_key``: the re-arm first
+        while a digger is in a weapon hand) under the caller's ``reason``; ``blow`` sends it."""
         player = snapshot.player
         hostiles = self._physical_hostiles(snapshot)
         candidates = [
@@ -16796,7 +16801,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                 best = (distance_to_goal, monster)
         if best is None or not self._can_fight_in_dungeon(snapshot.floor_key[0]):
             return None
-        return self._direction_key(player.position, best[1].position)
+        return combat_answer.armed_blow_key(self, snapshot, best[1], reason, blow)
 
     def _weak_blocker(
         self,

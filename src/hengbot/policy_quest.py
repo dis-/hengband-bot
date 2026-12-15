@@ -2,7 +2,7 @@ from __future__ import annotations
 from hengbot import angband_finale_battle
 from hengbot import reasons as reasons_registry
 from hengbot import finale_prep, return_start, search_ban
-from hengbot import angband_cap, attack_expectation, quest_optional_carry, quest_supply_gate
+from hengbot import angband_cap, attack_expectation, combat_answer, quest_optional_carry, quest_supply_gate
 from hengbot import angband_hold, conquest_budget, destruction_means, spare_gear
 from hengbot.stair_destination import down_destination
 from hengbot.quest_entry_requirements import allows_overweight, allows_overweight_travel, carried_torch_entry_ready, entry_damage_ratio, entry_melee_check, force_reference_ac
@@ -2394,11 +2394,8 @@ class QuestMixin(OpeningRouteMixin):
                 if snapshot.player.position.distance_to(monster.position) <= 1
             ]
             if adjacent_hostiles and not snapshot.player.afraid and self._can_fight_in_dungeon(snapshot.floor_key[0]):
-                self.last_reason = "quest-strategy:melee"
-                return self._direction_key(
-                    snapshot.player.position,
-                    self._weakest(adjacent_hostiles).position,
-                )
+                return combat_answer.armed_blow_key(
+                    self, snapshot, self._weakest(adjacent_hostiles), "quest-strategy:melee")
 
         def recover_dry_ammo() -> str | None:
             if self._q2_ammo_recovery_floor != snapshot.floor_key:
@@ -2510,10 +2507,8 @@ class QuestMixin(OpeningRouteMixin):
                             monster.position
                         ),
                     )
-                    self.last_reason = "quest-strategy:q2-melee-corpse-attack"
-                    return self._direction_key(
-                        snapshot.player.position, melee_target.position
-                    )
+                    return combat_answer.armed_blow_key(
+                        self, snapshot, melee_target, "quest-strategy:q2-melee-corpse-attack")
                 occupied = {monster.position for monster in residual_hostiles}
                 melee_goals = {
                     position
@@ -2536,12 +2531,8 @@ class QuestMixin(OpeningRouteMixin):
                     return self._step_toward(snapshot, step)
                 if not self._can_fight_in_dungeon(snapshot.floor_key[0]):
                     return None
-                self.last_reason = (
-                    "quest-strategy:q2-close-residual-multiplier-no-ammo"
-                )
-                return self._direction_key(
-                    snapshot.player.position, target.position
-                )
+                return combat_answer.armed_blow_key(
+                    self, snapshot, target, "quest-strategy:q2-close-residual-multiplier-no-ammo")
             # A live multiplier must be pursued from a firing lane, never by
             # routing onto its occupied cell.  The old exact-cell route walked
             # into adjacency whenever a transient LOS failure prevented the
@@ -4019,8 +4010,7 @@ class QuestMixin(OpeningRouteMixin):
             answer = me_ranged_first.attack_key(self, snapshot, ranked[0])
             if answer is not None:
                 return answer
-            self.last_reason = "quest-strategy:melee"
-            return self._direction_key(snapshot.player.position, ranked[0].position)
+            return combat_answer.armed_blow_key(self, snapshot, ranked[0], "quest-strategy:melee")
 
         # QUEST_32 names no launcher: its Magic-Eater shoots its devices (the ranged core without
         # ammunition), at every target but the one-turn race when its blows are the stronger turn

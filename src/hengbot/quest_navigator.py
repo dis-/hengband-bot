@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 from enum import Enum
 from typing import Any
 
-from hengbot import breeder_quest, kill_all_patrol, locked_doors, me_capped_pickup, quest_exposure, search_ban
+from hengbot import breeder_quest, combat_answer, kill_all_patrol, locked_doors, me_capped_pickup, quest_exposure, search_ban
 from hengbot.item_identity import unidentified_identity
 from hengbot.equipment_optimizer import Q34_ITEM_TAG, q34_item_tagged
 from hengbot.item_reservation import reserved_item_command
@@ -459,8 +459,8 @@ class QuestFloorNavigator:
         # gates have already run above this call; adjacent enemies are cleared
         # here before the FSM is allowed to walk toward loot or the exit.
         if completed and adjacent and not snapshot.player.afraid and owner._can_fight_in_dungeon(snapshot.floor_key[0]):
-            owner.last_reason = "quest-strategy:melee"
-            return owner._direction_key(snapshot.player.position, owner._weakest(adjacent).position)
+            return combat_answer.armed_blow_key(
+                owner, snapshot, owner._weakest(adjacent), "quest-strategy:melee")
         if completed and self.phase in {QuestPhase.ENTER, QuestPhase.EXECUTE}:
             self.phase = QuestPhase.SWEEP
         inscription = self._q34_inscription_key(owner, snapshot, adjacent)

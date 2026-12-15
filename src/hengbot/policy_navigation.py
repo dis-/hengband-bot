@@ -1016,7 +1016,7 @@ class NavigationMixin:
             snapshot, hostiles, self._is_upstairs_target
         )
         if blocker is not None:
-            self.last_reason = "combat:disengage-clear-path"
+            # The bump's reason ("combat:disengage-clear-path", or the re-arm's) is the blow exit's.
             return blocker
         if hostiles:
             # Cornered with no retreat or stairs. If the swarm's three-turn

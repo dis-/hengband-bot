@@ -244,5 +244,8 @@ def key(policy, snapshot, hostiles, reason: str = REASON, *,
         return None
     if (device := blind_strike.absorbed_power_key(policy, snapshot)) is not None:
         return device
-    policy.last_reason = reason
-    return ALTER_KEY + policy._direction_key(snapshot.player.position, target)
+    from hengbot import combat_answer  # import cycle: combat_answer imports blind_strike
+
+    return combat_answer.armed_blow_key(
+        policy, snapshot, target, reason,
+        blow=lambda cell: ALTER_KEY + policy._direction_key(snapshot.player.position, cell))

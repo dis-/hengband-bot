@@ -5984,6 +5984,17 @@ class TownMixin:
             return targets
         return []
 
+    def _town_friendly_blow_offered(self, target, key: str) -> str:
+        """The town hunt's blow at a friendly ``target`` (``key``), offered to the executor."""
+        self._offer_execution(
+            key, producer="survival",
+            work_id=f"town-monster:{target.index}:{target.race_id}",
+            next_step="town-monster.attack-friendly",
+            arguments=(target.index, target.race_id),
+            expected_effect="monster-removed",
+        )
+        return key
+
     def _town_hunt_adjacent_strike(self, snapshot: Snapshot) -> str | None:
         """The ladder's melee rung's answer to the hostiles beside the player.
 
@@ -6109,16 +6120,12 @@ class TownMixin:
                 )
                 # The early return above keeps this in town: dungeon id 0.
                 if target.friendly and self._can_fight_in_dungeon(0):
-                    self.last_reason = "town:kill-mob-friendly"
-                    key = "+" + self._direction_key(player.position, target.position) + "y"
-                    self._offer_execution(
-                        key, producer="survival",
-                        work_id=f"town-monster:{target.index}:{target.race_id}",
-                        next_step="town-monster.attack-friendly",
-                        arguments=(target.index, target.race_id),
-                        expected_effect="monster-removed",
-                    )
-                    return key
+                    # The friendly blow ('+' and the confirm) leaves by the blow exit
+                    # (combat_answer.armed_blow_key): the re-arm first while a digger is in hand.
+                    return combat_answer.armed_blow_key(
+                        self, snapshot, target, "town:kill-mob-friendly",
+                        blow=lambda struck: self._town_friendly_blow_offered(
+                            struck, "+" + self._direction_key(player.position, struck.position) + "y"))
                 if strike_adjacent:
                     strike = self._town_hunt_adjacent_strike(snapshot)
                     if strike is not None:

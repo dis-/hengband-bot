@@ -1,6 +1,6 @@
 {
   "blind_strike.py:strike_key": {
-    "policy._direction_key(snapshot.player.position, cells[0]) @ ": 1
+    "policy._direction_key(snapshot.player.position, cell) @ ": 1
   },
   "bm_tour.py:_leg_key": {
     "policy._town_teleport_key(snapshot, destination, producer=FAMILY, reason=f'{TRAVEL_REASON}-{destination}') @ ": 1
@@ -38,9 +38,6 @@
   },
   "me_staff_sequence.py:_travel": {
     "policy._town_teleport_key(snapshot, destination, producer=PRODUCER, reason=f'{REASON}{step}') @ ": 1
-  },
-  "policy.py:_blocking_escape_melee_key": {
-    "self._direction_key(player.position, best[1].position) @ ": 1
   },
   "policy.py:_break_livelock": {
     "self._direction_key(position, alternate) @ If:body:self._move_repeat >= LIVELOCK_LIMIT / If:body:alternate is not None and (not self._step_raises_unintended_confirm(snapshot, alternate))": 1
@@ -145,7 +142,7 @@
     "self._q22_opening_consumable_before_escape(snapshot, profile) @ ": 1,
     "self._unique_combat_consumable(snapshot, hostiles) @ If:body:not summoner_open and (not q22_reposition_active)": 1,
     "self._flee_step(snapshot, hostiles) @ If:body:self._emergency_escape_pending / If:body:lethal or summoner_open": 1,
-    "self._blocking_escape_melee_key(snapshot, hostiles, self._is_upstairs_target) @ If:body:self._emergency_escape_pending / If:body:lethal or summoner_open / If:body:route_step is None and (not fight_on)": 1
+    "self._blocking_escape_melee_key(snapshot, hostiles, self._is_upstairs_target, 'emergency:clear-escape-path') @ If:body:self._emergency_escape_pending / If:body:lethal or summoner_open / If:body:route_step is None and (not fight_on)": 1
   },
   "policy_combat.py:_esp_threat_hunt_key": {
     "self._ranged_attack_key(snapshot, visible_committed or strategic_hostiles, adjacent) @ ": 1
@@ -157,8 +154,7 @@
     "self._esp_threat_hunt_key(snapshot, strategic_hostiles) @ If:body:action == 'hunt' and tier == 'strong'": 1
   },
   "policy_combat.py:_forbid_wait_while_damaged": {
-    "self._flee_step(snapshot, hostiles) @ If:body:not only_suppressed_weak_breeders": 1,
-    "self._direction_key(snapshot.player.position, target.position) @ If:body:self._took_damage and hostiles and (not snapshot.player.afraid) and self._can_fight_in_dungeon(snapshot.floor_key[0])": 1
+    "self._flee_step(snapshot, hostiles) @ If:body:not only_suppressed_weak_breeders": 1
   },
   "policy_combat.py:_immobile_summoner_zone_key": {
     "self._immobile_summoner_exit_key(snapshot) @ ": 1
@@ -221,7 +217,7 @@
   },
   "policy_fundraising.py:_leave_fundraising_floor": {
     "self._upstairs_door_key(snapshot) @ ": 1,
-    "self._blocking_escape_melee_key(snapshot, self._physical_hostiles(snapshot), self._is_upstairs_target) @ ": 1,
+    "self._blocking_escape_melee_key(snapshot, self._physical_hostiles(snapshot), self._is_upstairs_target, 'fundraise:clear-escape-path', blow=lambda target: self._fundraising_return_route_key(combat_answer.direct_blow(self, snapshot, target), step='fundraising.clear-escape-path', work_id='fundraise:return:escape-blocker', expected_effect='escape-path-cleared')) @ ": 1,
     "self._explore_step(snapshot) @ If:orelse:recall is not None and (not player.blind) and (not player.confused) and self._can_read_scrolls(snapshot)": 1
   },
   "policy_fundraising.py:_mining_closure_key": {
@@ -376,10 +372,7 @@
     "self._town_teleport_key(snapshot, 0, producer='quest-request', reason='fixedquest:prepare-return') @ If:body:context is None": 1
   },
   "policy_quest.py:_q2_phase_key": {
-    "self._q2_ranged_core_key(snapshot, profile, visible_hostiles) @ If:body:uninterrupted_engagement": 1,
-    "self._direction_key(snapshot.player.position, self._weakest(adjacent_hostiles).position) @ If:body:uninterrupted_engagement / If:body:adjacent_hostiles and (not snapshot.player.afraid) and self._can_fight_in_dungeon(snapshot.floor_key[0])": 1,
-    "self._direction_key(snapshot.player.position, target.position) @ If:body:residual_hostiles / If:body:self._quest_profile_ammo(snapshot, profile) is None": 1,
-    "self._direction_key(snapshot.player.position, melee_target.position) @ If:body:residual_hostiles / If:body:self._quest_profile_ammo(snapshot, profile) is None / If:body:adjacent_breeders and self._can_fight_in_dungeon(snapshot.floor_key[0])": 1
+    "self._q2_ranged_core_key(snapshot, profile, visible_hostiles) @ If:body:uninterrupted_engagement": 1
   },
   "policy_quest.py:_q2_ranged_core_key": {
     "self._direction_key(snapshot.player.position, target.position) @ ": 1
@@ -388,7 +381,6 @@
     "absorb_key(self, snapshot, hostiles) @ ": 1,
     "self._q2_encounter_key(snapshot, profile, hostiles, adjacent) @ If:body:profile.quest_id == 2": 1,
     "self._survival_gate_key(snapshot, hostiles) @ If:body:final_target_phase and profile.quest_id != 2": 1,
-    "self._direction_key(snapshot.player.position, ranked[0].position) @ If:body:engage_adjacent and (not snapshot.player.afraid) and self._can_fight_in_dungeon(snapshot.floor_key[0])": 1,
     "self._q2_ranged_core_key(snapshot, profile, one_turn_beside) @ If:body:one_turn_beside and quest_one_turn_kill.means(self, snapshot, profile.required_force) == 'device'": 1,
     "self._q2_ranged_core_key(snapshot, profile, ranged_hostiles) @ If:body:(profile.required_force.get('launcher') or one_turn_means is not None) and ranged_hostiles": 1,
     "self._fixed_quest_exit_key(snapshot, snapshot.floor_key[2]) @ If:body:abort_ratio is not None and snapshot.player.hp_ratio <= abort_ratio and (not once_quest_recall.held(self, snapshot)) / If:body:snapshot.floor_key[2] in FIXED_QUEST_ALLOWLIST": 1,
@@ -489,7 +481,7 @@
     "self._verified_destroy_key(snapshot, lambda current: target if self._pending_disposal(current) is not None else None, 'equipment:destroy-unsellable-dominated') @ ": 1
   },
   "policy_town.py:_town_kill_mob_key": {
-    "self._direction_key(player.position, target.position) @ For:targets / If:body:player.position.distance_to(target.position) <= 1 / If:body:target.friendly and self._can_fight_in_dungeon(0)": 1
+    "self._direction_key(player.position, struck.position) @ For:targets / If:body:player.position.distance_to(target.position) <= 1 / If:body:target.friendly and self._can_fight_in_dungeon(0)": 1
   },
   "policy_town.py:_town_overflow_destroy_key": {
     "self._verified_destroy_key(snapshot, self._overflow_disposal_item, 'town:destroy-overflow') @ ": 1
@@ -517,9 +509,6 @@
   "quest_navigator.py:_sweep": {
     "owner._quest_sweep_pack_space_key(snapshot, here) @ If:body:here is not None and here.object_count > 0 and (here.position not in processed_chests) and (here.position not in reserved_chests) and (here.position not in getattr(owner, '_deferred_loot', set())) and (not owner._floor_pile_is_junk(snapshot, here)) and (TVAL_CHEST not in here.object_tvals)": 1
   },
-  "quest_navigator.py:decide": {
-    "owner._direction_key(snapshot.player.position, owner._weakest(adjacent).position) @ If:body:completed and adjacent and (not snapshot.player.afraid) and owner._can_fight_in_dungeon(snapshot.floor_key[0])": 1
-  },
   "quest_navigator.py:enter_from_town": {
     "owner._quest_equipment_entry_allowed(snapshot, quest_id) @ If:body:snapshot.player.position in positions / If:orelse:not owner._quest_equipment_entry_allowed(snapshot, quest_id)": 1
   },
@@ -546,7 +535,7 @@
     "policy._shopping_approach_key(board, step, 'shop:travel') @ If:body:attempted and (not policy._overweight_home_bound_exhausted()) / If:orelse:STORE_HOME not in policy._town_store_attempted and (step := policy._shopping_approach_step(board, router_plan_stop=True)) is not None and ((key := policy._shopping_approach_key(board, step, 'shop:travel')) is not None)": 1
   },
   "unseen_strike.py:key": {
-    "policy._direction_key(snapshot.player.position, target) @ ": 1
+    "policy._direction_key(snapshot.player.position, cell) @ ": 1
   },
   "quest_summon_answer.py:_strike": {
     "policy._ranged_attack_key(snapshot, [target], []) @ ": 1

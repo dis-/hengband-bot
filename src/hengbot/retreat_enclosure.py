@@ -51,7 +51,7 @@ from collections import deque
 from typing import NamedTuple
 
 from hengbot import return_start
-from hengbot import engagement_avoid_seal, random_quest_reserve, sealed_pocket, walkout_dig
+from hengbot import combat_answer, engagement_avoid_seal, random_quest_reserve, sealed_pocket, walkout_dig
 from hengbot.model import Position
 from hengbot.policy_constants import CHEST_DISARM_BUDGET, TELEPORT_RETURN_THRESHOLD
 
@@ -544,9 +544,9 @@ def _strike_key(policy, snapshot, walled) -> str | None:
         stands = {cell for cell in walled.reach if cell.distance_to(monster.position) <= 1}
         if not stands:
             continue
-        policy.last_reason = STRIKE_REASON
         if here in stands:
-            return policy._direction_key(here, monster.position)
+            return combat_answer.armed_blow_key(policy, snapshot, monster, STRIKE_REASON)
+        policy.last_reason = STRIKE_REASON
         first = _first_step(policy, snapshot, stands, lambda cell: cell in walled.reach)
         if first is not None:
             return policy._step_toward(snapshot, first)

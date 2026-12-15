@@ -927,8 +927,7 @@ class CombatMixin:
         # instead of spending another turn on a bare no-op.
         if self._took_damage and hostiles and not snapshot.player.afraid and self._can_fight_in_dungeon(snapshot.floor_key[0]):
             target = min(hostiles, key=lambda monster: monster.distance)
-            self.last_reason = "no-wait:attack"
-            return self._direction_key(snapshot.player.position, target.position)
+            return combat_answer.armed_blow_key(self, snapshot, target, "no-wait:attack")
         # Owner 2026-11-07: the down staircase underfoot before the WAIT.
         if (down := self._down_stairs_underfoot_key(
                 snapshot, DOWN_STAIRS_LAST_RESORT_REASON)) is not None:
@@ -3054,10 +3053,10 @@ class CombatMixin:
                     route_step_target = self._take_claim_target()
                 if route_step is None and not fight_on:
                     blocker = self._blocking_escape_melee_key(
-                        snapshot, hostiles, self._is_upstairs_target
+                        snapshot, hostiles, self._is_upstairs_target,
+                        "emergency:clear-escape-path",
                     )
                     if blocker is not None:
-                        self.last_reason = "emergency:clear-escape-path"
                         return blocker
                 if route_step is not None and blind_biter and not self._blind_biter_stair_step(
                         snapshot, route_step):
