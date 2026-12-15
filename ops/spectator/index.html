@@ -1,0 +1,1614 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>変愚蛮怒 bot 観戦</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f6f6f4;
+  --panel: #ffffff;
+  --text: #1d1d1f;
+  --muted: #6b6b70;
+  --border: #d9d9de;
+  --accent: #2f6fde;
+  --ok: #1f8a4c;
+  --warn: #b26a00;
+  --bad: #c62828;
+  --row-hover: #eef2fb;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15161a;
+    --panel: #1e2026;
+    --text: #e6e6ea;
+    --muted: #9a9aa3;
+    --border: #33363f;
+    --accent: #7aa5ff;
+    --ok: #4fc07e;
+    --warn: #e0a040;
+    --bad: #ff6b6b;
+    --row-hover: #262a33;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", Meiryo, sans-serif;
+  overflow-x: hidden;
+}
+header {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;
+  padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--panel);
+}
+header h1 { font-size: 17px; margin: 0; font-weight: 600; }
+header label { color: var(--muted); font-size: 13px; }
+.dump-link { font-size: 13px; color: inherit; }
+#inventory td.count { color: var(--muted); white-space: nowrap; text-align: right; padding-right: 6px; }
+.recall { margin-top: 6px; font-size: 13px; overflow-wrap: anywhere; }
+.recall .k { color: var(--muted); margin-right: 4px; }
+select {
+  font: inherit; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--bg); color: var(--text); max-width: 60vw;
+}
+.status { font-size: 13px; display: inline-flex; align-items: center; gap: 6px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: none; }
+.status.live .dot { background: var(--ok); }
+.status.stale .dot { background: var(--warn); }
+.status.down .dot { background: var(--bad); }
+main {
+  display: grid; gap: 12px; padding: 12px 16px 24px;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 1100px) {
+  main { grid-template-columns: minmax(0, auto) minmax(320px, 1fr); align-items: start; }
+  .screen-col { grid-column: 1; grid-row: 1 / span 2; }
+  .info-col { grid-column: 2; grid-row: 1; }
+  .side-col { grid-column: 2; grid-row: 2; }
+}
+@media (min-width: 1900px) {
+  main { grid-template-columns: minmax(0, auto) minmax(300px, 1fr) minmax(260px, 340px); }
+  .screen-col { grid-row: 1; }
+  .info-col { grid-column: 2; grid-row: 1; }
+  .side-col { grid-column: 3; grid-row: 1; }
+  main pre.screen { font-size: 12px; }
+}
+section {
+  background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+  padding: 10px 12px; min-width: 0;
+}
+section + section { margin-top: 12px; }
+h2 { font-size: 13px; color: var(--muted); font-weight: 600; margin: 0 0 6px; }
+.stats { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; }
+.stat .k { color: var(--muted); font-size: 12px; margin-right: 4px; }
+.stat .v { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.hpbar { width: 120px; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; display: inline-block; vertical-align: middle; margin-left: 6px; }
+.hpbar > i { display: block; height: 100%; width: 0; background: var(--ok); }
+.screen-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; background: #000; border-radius: 6px; }
+pre.screen {
+  margin: 0; padding: 8px; color: #c0c0c0; background: #000;
+  font: 13px/1.2 "Cascadia Mono", Consolas, "DejaVu Sans Mono", Menlo, "MS Gothic", "Noto Sans Mono CJK JP", monospace;
+  white-space: pre; width: max-content; min-width: 100%;
+}
+pre.screen .w { display: inline-block; overflow: hidden; white-space: pre; vertical-align: top; text-align: left; }
+@media (max-width: 600px) { pre.screen { font-size: 11px; } }
+.viewsize { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 6px; font-size: 12px; color: var(--muted); }
+.viewsize label { display: inline-flex; align-items: center; gap: 6px; }
+.viewsize input { width: 140px; }
+.viewsize output { color: var(--text); font-variant-numeric: tabular-nums; min-width: 3ch; }
+#tile-canvas { display: block; background: #000; image-rendering: pixelated; }
+#tile-canvas[hidden], #screen[hidden], #tile-credit[hidden] { display: none; }
+#tile-credit, #tile-state { font-size: 12px; color: var(--muted); }
+.decision .key {
+  font: 600 15px/1.4 "Cascadia Mono", Consolas, Menlo, monospace;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px;
+  white-space: pre-wrap; word-break: break-all;
+}
+.decision .reason { margin-top: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.decision .seq { color: var(--muted); font-size: 12px; margin-left: 8px; }
+.list { max-height: 360px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.list li { padding: 4px 2px; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.list li:first-child { border-top: none; }
+.hist li { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 2px 8px; align-items: baseline; }
+.hist .t { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.hist .kk { font-family: "Cascadia Mono", Consolas, Menlo, monospace; font-weight: 600; }
+.hist .r { font-size: 13px; }
+.hist .m { grid-column: 3; color: var(--muted); font-size: 12px; }
+.msgs li { font-size: 13px; }
+.empty { color: var(--muted); font-size: 13px; }
+footer { color: var(--muted); font-size: 12px; padding: 0 16px 16px; }
+.info-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.info-grid section + section { margin-top: 0; }
+table.kv { border-collapse: collapse; width: 100%; font-size: 13px; }
+table.kv td { padding: 2px 4px; border-top: 1px solid var(--border); vertical-align: top; overflow-wrap: anywhere; }
+table.kv tr:first-child td { border-top: none; }
+table.kv td.k { color: var(--muted); white-space: nowrap; width: 1%; }
+.tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.tag { font-size: 12px; border: 1px solid var(--border); border-radius: 10px; padding: 0 7px; background: var(--bg); }
+.tag.src-temporary { border-color: var(--accent); }
+.tag.bad { border-color: var(--bad); color: var(--bad); }
+.sub { color: var(--muted); font-size: 12px; }
+.scroll { max-height: 320px; overflow-y: auto; }
+/* 見えているモンスターの脅威度: 危ない順に 即死・T1・T2・T3・判定なし（色はページの --bad・--warn・--ok・--muted） */
+.threat-line { font-size: 13px; margin: 0 0 6px; overflow-wrap: anywhere; }
+.threat-line .k { color: var(--muted); margin-right: 4px; }
+.threat-line .note { color: var(--muted); font-size: 12px; margin-left: 6px; }
+#monsters tr[class^="tier-"] td:first-child { border-left: 4px solid transparent; }
+#monsters td.tier { white-space: nowrap; font-weight: 600; }
+#monsters tr.tier-death td { background: color-mix(in srgb, var(--bad) 30%, var(--panel)); }
+#monsters tr.tier-death td:first-child { border-left-color: var(--bad); }
+#monsters tr.tier-death td.tier { color: var(--text); font-weight: 700; }
+#monsters tr.tier-t1 td { background: color-mix(in srgb, var(--bad) 14%, var(--panel)); }
+#monsters tr.tier-t1 td:first-child { border-left-color: var(--bad); }
+#monsters tr.tier-t1 td.tier { color: var(--bad); }
+#monsters tr.tier-t2 td { background: color-mix(in srgb, var(--warn) 14%, var(--panel)); }
+#monsters tr.tier-t2 td:first-child { border-left-color: var(--warn); }
+#monsters tr.tier-t2 td.tier { color: var(--warn); }
+#monsters tr.tier-t3 td:first-child { border-left-color: var(--ok); }
+#monsters tr.tier-t3 td.tier { color: var(--ok); }
+#monsters tr.tier-none td.tier, .threat-line .tier-none { color: var(--muted); font-weight: 400; }
+.threat-line .tier-death, .threat-line .tier-t1 { color: var(--bad); font-weight: 700; }
+.threat-line .tier-t2 { color: var(--warn); font-weight: 600; }
+.threat-line .tier-t3 { color: var(--ok); font-weight: 600; }
+</style>
+</head>
+<body>
+<header>
+  <h1>変愚蛮怒 bot 観戦</h1>
+  <label>観戦するゲーム <select id="game" aria-label="観戦するゲーム"></select></label>
+  <a id="dump-link" class="dump-link" href="dump.txt" target="_blank" rel="noopener">キャラクターのダンプ</a>
+  <a id="lives-link" class="dump-link" href="lives.html">これまでのキャラ（死亡・引退の理由とダンプ）</a>
+  <a class="dump-link" href="winners.html">勝利したキャラ（最終ダンプ）</a>
+  <a class="dump-link" href="decisions.html">ボットの決まりごと</a>
+  <a class="dump-link" href="quests.html">固定クエストの戦略</a>
+  <span id="status" class="status"><span class="dot"></span><span id="status-text">接続中…</span></span>
+</header>
+<main>
+  <div class="screen-col">
+    <section>
+      <div class="stats">
+        <span class="stat"><span class="k">Lv</span><span class="v" id="lv">-</span></span>
+        <span class="stat"><span class="k">現在地</span><span class="v" id="depth">-</span></span>
+        <span class="stat"><span class="k">加速</span><span class="v" id="speed">-</span></span>
+        <span class="stat"><span class="k">HP</span><span class="v" id="hp">-</span><span class="hpbar"><i id="hpbar"></i></span></span>
+        <span class="stat"><span class="k">手番</span><span class="v" id="seq">-</span></span>
+      </div>
+      <div class="recall" id="recall-row" hidden><span class="k">帰還先</span> <span class="v" id="recall">-</span></div>
+    </section>
+    <section>
+      <h2>画面</h2>
+      <div class="viewsize">
+        <label>表示 <select id="tile-mode" aria-label="画面の表示"><option value="0">文字</option><option value="1">8×8</option><option value="2">16×16</option><option value="3">32×32</option><option value="4">64×64</option></select></label>
+        <label>横 <input type="range" id="view-w" min="80" max="200" step="1"> <output id="view-w-v"></output></label>
+        <label>縦 <input type="range" id="view-h" min="24" max="60" step="1"> <output id="view-h-v"></output></label>
+      </div>
+      <div class="screen-wrap"><pre class="screen" id="screen" aria-label="ゲーム画面"></pre><canvas id="tile-canvas" hidden role="img" aria-label="ゲーム画面（タイル）"></canvas></div>
+      <div id="tile-state" role="status"></div>
+      <div id="tile-credit" hidden>タイル: 変愚蛮怒の 8×8 タイル（lib/xtra/graf/8x8.bmp）、Moria/Angband 使用許諾</div>
+    </section>
+  </div>
+  <div class="info-col">
+    <div class="info-grid">
+      <section><h2>装備</h2><table class="kv" id="equipment"></table></section>
+      <section><h2>持ち物</h2><table class="kv" id="inventory"></table></section>
+      <section><h2>見えているモンスター（視界・テレパシー・感知）</h2><div class="threat-line" id="monsters-engagement"></div><div class="scroll"><table class="kv" id="monsters"></table></div></section>
+      <section><h2>打撃（C 画面）</h2><table class="kv" id="melee"></table></section>
+      <section id="me-powers-section" style="display:none"><h2>取り込んだ魔道具（魔道具術師の一覧）</h2><table class="kv" id="me-powers"></table></section>
+      <section><h2>耐性・能力</h2><div id="abilities"></div></section>
+      <section><h2>一時的な効果・状態異常</h2><div id="effects"></div></section>
+    </div>
+  </div>
+  <div class="side-col">
+    <section class="decision">
+      <h2>選んだ行動と理由</h2>
+      <div><code class="key" id="key">-</code><span class="seq" id="dtime"></span></div>
+      <div class="reason" id="reason"></div>
+    </section>
+    <section>
+      <h2>最近の判断</h2>
+      <ul class="list hist" id="history"></ul>
+    </section>
+    <section>
+      <h2>メッセージ</h2>
+      <ul class="list msgs" id="messages"></ul>
+    </section>
+  </div>
+</main>
+<footer>0.125 秒ごとに更新します（数十秒遅れで、コマを一定の速さで流しています）。表示は bot の画面と判断の写しです。画面は <span id="view-size-note">160×60</span> の範囲（左上のスケールバーで変えられます）を、@ が入るように切り出しています（左の能力値の欄と、右下の階の表示はいつも入ります）。</footer>
+<script>
+"use strict";
+(function () {
+  // オーナー決定 2026-10-25「0.25秒ごと」: 画面は 0.25 秒ごと。判断の履歴は 1 秒ごと、ゲームの一覧は 5 秒ごと
+  var POLL_MS = 125;      // 配信サーバーが 0.125 秒ごとに 1 コマ進める（毎秒 8 回）
+  var GAMES_EVERY = 20;       // games.json は 20 回に 1 回
+  var HISTORY_EVERY = 4;      // history.json は 4 回に 1 回
+  var STALE_SECONDS = 10;     // これより古ければ「N 秒更新なし」
+  // Angband の端末の標準 16 色（TERM_DARK .. TERM_L_UMBER）
+  var COLORS = [
+    "#000000", "#ffffff", "#808080", "#ff8000", "#c00000", "#008040", "#0000ff", "#804000",
+    "#404040", "#c0c0c0", "#ff00ff", "#ffff00", "#ff0000", "#00ff00", "#00ffff", "#c08040"
+  ];
+
+  var $ = function (id) { return document.getElementById(id); };
+  var sel = $("game");
+  var current = null;
+  var chosen = new URLSearchParams(location.search).has("game");   // 見る人が選んだら自動では切り替えない
+  var tick = 0;
+  var lastScreenKey = null;
+  var lastScreen = null;       // スケールバーを動かした時に描き直す最後の画面
+  var lastFrame = null;
+  var lastHistKey = null;
+  var lastMsgKey = null;
+  var timer = null;
+  var busy = false;
+  var again = false;
+
+  function getJSON(url) {
+    return fetch(url, { cache: "no-store", credentials: "same-origin" }).then(function (r) {
+      if (!r.ok) { throw new Error("HTTP " + r.status); }
+      return r.json();
+    });
+  }
+
+  function text(el, s) { el.textContent = (s === null || s === undefined || s === "") ? "-" : String(s); }
+
+  function showKey(k) {
+    if (k === null || k === undefined) { return "-"; }
+    if (Array.isArray(k)) { k = k.join(""); }
+    k = String(k);
+    var out = "";
+    for (var i = 0; i < k.length; i++) {
+      var c = k.charCodeAt(i);
+      if (c === 27) { out += "ESC "; }
+      else if (c === 13 || c === 10) { out += "⏎ "; }
+      else if (c === 9) { out += "TAB "; }
+      else if (c === 32) { out += "␣"; }
+      else if (c < 32) { out += "^" + String.fromCharCode(c + 64); }
+      else if (c === 127) { out += "DEL "; }
+      else { out += k.charAt(i); }
+    }
+    return out.trim() || "-";
+  }
+
+  function fmtTime(t) {
+    if (t === null || t === undefined || t === "") { return ""; }
+    var d = null;
+    if (typeof t === "number") { d = new Date(t > 1e12 ? t : t * 1000); }
+    else if (/^\d{4}-\d\d-\d\dT/.test(String(t))) { d = new Date(String(t)); }
+    if (d && !isNaN(d.getTime())) {
+      var p = function (n) { return (n < 10 ? "0" : "") + n; };
+      return p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+    }
+    return String(t);
+  }
+
+  // lib/edit/DungeonDefinitions.jsonc の id と日本語名（静的データ）
+  var DUNGEON_NAMES = {
+    1: "鉄獄", 2: "イークの洞穴", 3: "オークの洞窟", 4: "迷宮", 5: "竜の住みか", 6: "墓地", 7: "森", 8: "火山",
+    9: "地獄", 10: "天界", 11: "水没した遺跡", 12: "城", 13: "ルルイエ", 14: "山", 15: "金鉱",
+    16: "反魔法の洞窟", 17: "反攻撃の洞窟", 18: "カメレオン洞", 19: "暗闇の洞窟", 20: "ガラスの城"
+  };
+
+  function fmtDepth(depth, dungeon) {
+    if (typeof dungeon === "number" || /^\d+$/.test(String(dungeon))) {
+      var id = Number(dungeon), lv = Number(depth);
+      if (isNaN(lv) || lv <= 0) { return "地上"; }
+      if (id === 0) { return "クエスト 地下" + lv + "階"; }   // 固定クエストの階はダンジョン 0
+      return (DUNGEON_NAMES[id] || ("ダンジョン " + id)) + " 地下" + lv + "階";
+    }
+    var name = (typeof dungeon === "string" && dungeon) ? dungeon + " " : "";
+    if (depth === null || depth === undefined || depth === "") { return name ? name.trim() : "-"; }
+    var n = Number(depth);
+    if (!isNaN(n) && n === 0) { return name ? name + "地上" : "地上"; }
+    return name + depth + "階";
+  }
+
+  // 全角文字（セル 2 つ分）かどうか。半角カナ・ASCII・ラテン補助は 1 セル
+  function cellWidth(ch) {
+    var c = ch.codePointAt(0);
+    if (c < 0x1100) { return 1; }
+    if (c >= 0xff61 && c <= 0xff9f) { return 1; }
+    return 2;
+  }
+
+  // attrs[y] は「1 セル 16 進 2 桁」の文字列（制御サーバと同じ）か、数値の配列
+  function attrAt(row, x) {
+    if (row === null || row === undefined) { return -1; }
+    var v;
+    if (typeof row === "string") {
+      v = parseInt(row.substr(x * 2, 2), 16);
+    } else if (Array.isArray(row)) {
+      v = Number(row[x]);
+    } else { return -1; }
+    return isNaN(v) ? -1 : (v & 0x0f);
+  }
+
+  // 表示の範囲。ゲームは 213x68 のまま動かし、ここで切り出す。
+  // オーナー要望 2026-10-27: 画面の左上の横・縦のスケールバーで見る人が決める（横 80〜200・縦 24〜60）。
+  // 選んだ大きさはブラウザに覚えさせ、URL の ?view=120x40 でも指定できる（URL が優先）
+  var VIEW_MIN_W = 80, VIEW_MAX_W = 200, VIEW_MIN_H = 24, VIEW_MAX_H = 60;
+  var VIEW_STORE = "hengbot-spectator-view";
+  var VIEW_W = 160, VIEW_H = 60;
+  function clampInt(v, lo, hi, fallback) {
+    v = parseInt(v, 10);
+    return isNaN(v) ? fallback : Math.max(lo, Math.min(hi, v));
+  }
+  function parseViewSize(text) {
+    var m = /^(\d+)x(\d+)$/i.exec(String(text || ""));
+    return m ? { w: clampInt(m[1], VIEW_MIN_W, VIEW_MAX_W, VIEW_W), h: clampInt(m[2], VIEW_MIN_H, VIEW_MAX_H, VIEW_H) } : null;
+  }
+  (function () {
+    var size = parseViewSize(new URLSearchParams(location.search).get("view"));
+    if (!size) {
+      try { size = parseViewSize(localStorage.getItem(VIEW_STORE)); } catch (e) { /* 覚えていなければ既定 */ }
+    }
+    if (size) { VIEW_W = size.w; VIEW_H = size.h; }
+  })();
+  var SIDEBAR_W = 13;         // 左の能力値の欄（いつも見せる）
+  var view = { col: null, row: null };
+
+  // 1 行を「セル」の配列にする。全角は 2 セル目を null にする
+  function toCells(line, row) {
+    var cells = [];
+    var chars = Array.from(line);
+    var x = 0;
+    for (var i = 0; i < chars.length; i++) {
+      var w = cellWidth(chars[i]);
+      cells.push({ ch: chars[i], a: attrAt(row, x), w: w });
+      if (w === 2) { cells.push(null); }
+      x += w;
+    }
+    return cells;
+  }
+
+  // 窓の左上を @ が入るように決める。前の位置から 8 セル以内に @ があれば動かさない（揺れ防止）
+  function windowStart(prev, at, total, size) {
+    if (total <= size) { return 0; }
+    var maxStart = total - size;
+    if (at === null) { return prev === null ? 0 : Math.min(prev, maxStart); }
+    if (prev !== null && at >= prev + 8 && at < prev + size - 8) { return Math.min(prev, maxStart); }
+    return Math.max(0, Math.min(maxStart, at - Math.floor(size / 2)));
+  }
+
+  function findPlayer(grid, top, bottom) {
+    for (var y = top; y < bottom; y++) {
+      var cells = grid[y];
+      for (var x = SIDEBAR_W; x < cells.length; x++) {
+        if (cells[x] && cells[x].ch === "@") { return { y: y, x: x }; }
+      }
+    }
+    return null;
+  }
+
+  // 切り出し（オーナー要望 2026-10-25「左上と右下の情報は常に入るように」）。
+  // 出力の各行は元の画面のセル (y, x) の並び。null は空白。
+  //   1 行目     : 元の 1 行目（メッセージ）
+  //   2〜63 行目 : 左の欄（0〜12 列）は上の部分と下の端（日付・地域名）を固定で並べ、地図は @ に合わせて切る
+  //   64 行目    : 元の最下行（状態の行）。左側と右端（階の表示）をつなぐ
+  var SIDEBAR_BOTTOM = 3;     // 左の欄の下の端から固定で見せる行数（日付・地域名）
+  var STATUS_RIGHT = 24;      // 最下行の右端から見せる列数（階の表示）
+
+  // 店・自宅・C 画面などの「地図でない画面」（オーナー要望 2026-10-28「表示画面を狭めているとき、店の表示が見切れる」）。
+  // ゲームの店は 80 列の枠に描かれ（src/view/display-store.cpp）、広い端末では横の中ほどに寄る（213 列で 67 列目から）。
+  // @ が無く、文字のある列の範囲が 80 列ほどに収まれば地図でない画面とみなし、@ に合わせた切り出し（左の欄＋前の位置の地図）を
+  // やめて、その範囲を左から続けて見せる
+  var PAGE_W = 80, PAGE_SLACK = 4;
+  function isBlankCell(cell) { return !cell || cell.ch === " " || cell.ch === "　"; }
+  function blankRow(cells) {
+    for (var x = 0; x < cells.length; x++) {
+      if (!isBlankCell(cells[x])) { return false; }
+    }
+    return true;
+  }
+  function pageBox(grid, h) {
+    var left = null, right = null;
+    for (var y = 1; y < h; y++) {                    // 1 行目のメッセージは長くなりうるので範囲に数えない
+      var cells = grid[y];
+      for (var x = 0; x < cells.length; x++) {
+        if (isBlankCell(cells[x])) { continue; }
+        if (left === null || x < left) { left = x; }
+        if (right === null || x > right) { right = x; }
+      }
+    }
+    if (left === null || right - left + 1 > PAGE_W + PAGE_SLACK) { return null; }
+    return { left: left, right: right };
+  }
+  // 縦が足りない時: 続く空行を 1 行に詰める。それでも足りなければ、上の見出しと下の端（「-続く-」・手持ちのお金・コマンド）を残し、
+  // その間（品の一覧）の後ろを省いて「…」の行を入れる。下の端は、店の品数の行（src/store/store-screen.cpp get_status_row:
+  // 19＋増やした行数、増やした行数は 端末の高さ−24 を 0〜40 に収めた値）の 1 行上から
+  var PAGE_HEAD = 6;          // 店の見出し（店主・品の一覧の見出しの行まで）
+  // 店の画面も地図と同じ大きさ（横 min(VIEW_W, 画面の幅)・縦 min(VIEW_H, 画面の高さ)）で出す。余りは空白（黒）で埋め、
+  // 店は横の中ほどに置く（オーナー要望 2026-10-28「80x24 より大きい時は店の更新で画面が瞬間的に縮んでチラつく」）
+  function cropPage(grid, h, width, box, range) {
+    var outW = Math.min(VIEW_W, width), outH = Math.min(VIEW_H, h);
+    var w = Math.min(VIEW_W, Math.max(PAGE_W, box.right - box.left + 1));
+    var last = h - 1;
+    while (last > 0 && blankRow(grid[last])) { last--; }
+    var rows = [];
+    for (var y = 0; y <= last; y++) {
+      if (y > 0 && blankRow(grid[y]) && rows.length && rows[rows.length - 1].blank) { continue; }
+      rows.push({ y: y, blank: blankRow(grid[y]) });
+    }
+    if (rows.length > VIEW_H) {
+      var footY = 19 + Math.max(0, Math.min(h - 24, 40)) - 1;
+      var foot = rows.filter(function (r) { return r.y >= footY; }).length;
+      var head = Math.min(PAGE_HEAD, rows.length - foot);
+      var middle = Math.max(0, VIEW_H - head - foot - 1);
+      rows = rows.slice(0, head + middle).concat([{ y: -1 }]).concat(rows.slice(rows.length - foot));
+    }
+    var pad = Math.max(0, Math.floor((outW - w) / 2));
+    var blanks = function (n) {
+      var cells = [];
+      for (var i = 0; i < n; i++) { cells.push({ y: -1, x: -1 }); }
+      return cells;
+    };
+    var out = rows.map(function (r) {
+      var cells = r.y < 0 ? [{ y: -1, x: 0, text: "…" }].concat(blanks(w - 1)) : range(r.y, box.left, box.left + w);
+      return blanks(pad).concat(cells, blanks(outW - pad - w));
+    });
+    while (out.length < outH) { out.push(blanks(outW)); }
+    return out;
+  }
+
+  function cropScreen(grid, width) {
+    var h = grid.length;
+    var out = [];
+    var range = function (y, from, to) {
+      var cells = [];
+      for (var x = from; x < to; x++) { cells.push({ y: y, x: x }); }
+      return cells;
+    };
+    if (h <= VIEW_H && width <= VIEW_W) {
+      for (var y0 = 0; y0 < h; y0++) { out.push(range(y0, 0, width)); }
+      return out;
+    }
+    var at = findPlayer(grid, 1, h - 1);
+    var box = at ? null : pageBox(grid, h);
+    if (box) { return cropPage(grid, h, width, box, range); }
+    var mapH = Math.min(VIEW_H, h) - 2;              // メッセージ行と状態の行を除いた地図の行数
+    var bodyH = h - 2;                               // 元の地図の行数（1 .. h-2）
+    var mapW = Math.min(VIEW_W, width) - SIDEBAR_W;
+    view.row = windowStart(view.row, at ? at.y - 1 : null, bodyH, mapH);
+    view.col = windowStart(view.col, at ? at.x - SIDEBAR_W : null, width - SIDEBAR_W, mapW);
+
+    out.push(range(0, 0, Math.min(VIEW_W, width)));
+    for (var k = 0; k < mapH; k++) {
+      // 左の欄: 上から mapH - SIDEBAR_BOTTOM 行と、元の下の端 SIDEBAR_BOTTOM 行
+      var sideY = (k < mapH - SIDEBAR_BOTTOM) ? 1 + k : (h - 1) - (mapH - k);
+      var row = range(sideY, 0, SIDEBAR_W);
+      row = row.concat(range(1 + view.row + k, SIDEBAR_W + view.col, SIDEBAR_W + view.col + mapW));
+      out.push(row);
+    }
+    var last = h - 1;
+    if (width <= VIEW_W) { out.push(range(last, 0, width)); }
+    else { out.push(range(last, 0, VIEW_W - STATUS_RIGHT).concat(range(last, width - STATUS_RIGHT, width))); }
+    return out;
+  }
+
+  // TILE_DECISION_BEGIN: DOM に依存しない判定。実際の描画とサンプル検証で共用する。
+  function frameHallucinated(frame) {
+    var status = frame.status || {};
+    return !!(status.hallucinated || (status.flags || []).some(function (s) {
+      return /hallucinat|image/i.test(typeof s === "string" ? s : JSON.stringify(s));
+    }));
+  }
+  function tileForCell(frame, atlas, y, x, cell) {
+    var layer = frame && frame.tiles;
+    if (!atlas || !layer || !cell || cell.w !== 1 || !Array.isArray(layer.origin)) { return null; }
+    var screen = frame.screen;
+    if (!screen || y < 1 || y >= screen.height - 1 || x < 13 || x >= screen.width) { return null; }
+    if (frameHallucinated(frame)) { return null; }
+    var row = y - layer.origin[0], col = x - layer.origin[1];
+    var encoded = (layer.rows || [])[row], digits = layer.index_width || 1;
+    if (row < 0 || col < 0 || !encoded || col * digits + digits > encoded.length) { return null; }
+    var alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", index = 0;
+    for (var i = 0; i < digits; i++) {
+      var n = alphabet.indexOf(encoded[col * digits + i]);
+      if (n < 0) { return null; }
+      index = index * 64 + n;
+    }
+    var entry = (layer.palette || [])[index];
+    if (!entry || entry.length !== 5) { return null; }
+    var mapping, tile, glyph;
+    if (entry[4]) {
+      var player = frame.player || {}, race = atlas.player[player.race];
+      tile = race && race[player.class]; glyph = "@";
+    } else {
+      // 上の層に絵がなければ文字に戻す。下にある床を代わりに出さない。
+      mapping = entry[2] !== null ? atlas.race[entry[2]] :
+                entry[3] !== null ? atlas.tval[entry[3]] : atlas.terrain[entry[0]];
+      if (!mapping) { return null; }
+      glyph = mapping.glyph;
+      tile = Array.isArray(mapping.tile) ? mapping.tile[entry[1]] : mapping.tile;
+    }
+    var limit = (atlas.columns || 32) * (atlas.rows || 99);
+    return cell.ch === glyph && Number.isInteger(tile) && tile >= 0 && tile < limit ? tile : null;
+  }
+  // 透過つきの組 (16×16) で上の層に絵がある時だけ、下に敷く地形の絵。無ければ黒地。
+  // tileForCell が絵を返したマスだけで呼ぶ（符号の検査はそちらで済んでいる）。
+  function underTileForCell(frame, atlas, y, x) {
+    var layer = frame.tiles, row = y - layer.origin[0], col = x - layer.origin[1];
+    var encoded = (layer.rows || [])[row], digits = layer.index_width || 1;
+    var alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", index = 0;
+    for (var i = 0; i < digits; i++) { index = index * 64 + alphabet.indexOf(encoded[col * digits + i]); }
+    var entry = (layer.palette || [])[index];
+    if (!entry[4] && entry[2] === null && entry[3] === null) { return null; }
+    var mapping = atlas.terrain[entry[0]];
+    var tile = mapping && (Array.isArray(mapping.tile) ? mapping.tile[entry[1]] : mapping.tile);
+    return Number.isInteger(tile) && tile >= 0 && tile < (atlas.columns || 32) * (atlas.rows || 99) ? tile : null;
+  }
+  // Original32（tiles=3 は 32×32、tiles=4 はその 2 倍。オーナー決定 2026-10-31「32の2倍表示でよい」）。
+  // 絵の選び方は変愚蛮怒の src/view/original-tiles.cpp・original-item-tiles.cpp・original-monster-tiles.cpp・
+  // original-player-tiles.cpp と同じ。対応表は make_tiles32.py が tiles32.json に書く。枠番号は元画像の 行×16＋列
+  var TILE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  function layerIndex(layer, row, col) {
+    var encoded = (layer.rows || [])[row], digits = layer.index_width || 1, index = 0;
+    if (row < 0 || col < 0 || !encoded || col * digits + digits > encoded.length) { return -1; }
+    for (var i = 0; i < digits; i++) {
+      var n = TILE_ALPHABET.indexOf(encoded[col * digits + i]);
+      if (n < 0) { return -1; }
+      index = index * 64 + n;
+    }
+    return index;
+  }
+  // coordinate_hash
+  function o32hash(x, y, seed) {
+    var v = (Math.imul(x, 0x9e3779b9) ^ Math.imul(y, 0x85ebca6b) ^ Math.imul(seed, 0xc2b2ae35)) >>> 0;
+    v = (v ^ (v >>> 16)) >>> 0;
+    v = Math.imul(v, 0x7feb352d) >>> 0;
+    return (v ^ (v >>> 15)) >>> 0;
+  }
+  function o32noise(x, y, seed, scale) {
+    var cx = Math.floor(x / scale), cy = Math.floor(y / scale);
+    var smooth = function (v) { return v * v * (3.0 - 2.0 * v); };
+    var fx = smooth((x - cx * scale) / scale), fy = smooth((y - cy * scale) / scale);
+    var sample = function (sx, sy) { return (o32hash(sx, sy, seed) & 0xffff) / 65535.0; };
+    var north = sample(cx, cy) * (1.0 - fx) + sample(cx + 1, cy) * fx;
+    var south = sample(cx, cy + 1) * (1.0 - fx) + sample(cx + 1, cy + 1) * fx;
+    return north * (1.0 - fy) + south * fy;
+  }
+  function o32wear(x, y, seed) {
+    return 0.8 * o32noise(x, y, seed, 10) + 0.2 * o32noise(x, y, (seed ^ 0xa511e9b3) >>> 0, 20);
+  }
+  function o32floorVariant(x, y, seed) {
+    var wear = o32wear(x, y, seed);
+    var grade = wear < 0.58 ? 0 : wear < 0.68 ? 1 : wear < 0.84 ? 2 : 3;
+    return grade * 4 + ((o32hash(x, y, seed) >>> 8) % 4);
+  }
+  function o32expanded(x, y, seed, B) {
+    var rx = Math.floor(x / 7), ry = Math.floor(y / 7);
+    var hash = o32hash(rx, ry, (seed ^ 0xd2511f53) >>> 0);
+    var cx = rx * 7 + 2 + hash % 3, cy = ry * 7 + 2 + ((hash >>> 8) % 3);
+    var size = (hash >>> 24) % 5, kind = size === 0 ? 0 : size <= 2 ? 1 : 2;
+    if (o32wear(cx, cy, seed) < (kind === 0 ? 0.68 : 0.48)) { return -1; }
+    var pattern = (hash >>> 16) % B.floor_patterns;
+    var w = 3, h = 3, left = cx - 1, top = cy - 1, base = pattern * 9;
+    if (kind === 1) {
+      w = h = 2; base = B.square_floor + pattern * 4;
+    } else if (kind === 2) {
+      var horizontal = (hash & 0x10000000) !== 0;
+      w = horizontal ? 2 : 1; h = horizontal ? 1 : 2;
+      left = cx - (horizontal ? 1 : 0); top = cy - (horizontal ? 0 : 1);
+      base = (horizontal ? B.horizontal_floor : B.vertical_floor) + pattern * 2;
+    }
+    var dx = x - left, dy = y - top;
+    return dx >= 0 && dx < w && dy >= 0 && dy < h ? base + dy * w + dx : -1;
+  }
+  function o32standalone(x, y, seed, B) {
+    var selected = o32floorVariant(x, y, seed);
+    if (selected < 8) { return selected; }
+    if (selected < 12) { return selected % 4; }
+    var priority = o32hash(x, y, (seed ^ 0x91e10da5) >>> 0);
+    for (var dy = -1; dy <= 1; dy++) {
+      for (var dx = -1; dx <= 1; dx++) {
+        if (dy === 0 && dx === 0) { continue; }
+        if (o32expanded(x + dx, y + dy, seed, B) >= 0) { return selected % 4; }
+        if (o32floorVariant(x + dx, y + dy, seed) < 12) { continue; }
+        var other = o32hash(x + dx, y + dy, (seed ^ 0x91e10da5) >>> 0);
+        if (other > priority || (other === priority && (dy < 0 || (dy === 0 && dx < 0)))) { return selected % 4; }
+      }
+    }
+    return ((o32hash(x, y, (seed ^ 0x2c1b3c6d) >>> 0) & 1) === 0 ? 2 : 3) * 4 + selected % 4;
+  }
+  function o32pitMask(mask) {
+    if ((mask & 3) !== 3) { mask &= ~16; }
+    if ((mask & 6) !== 6) { mask &= ~32; }
+    if ((mask & 12) !== 12) { mask &= ~64; }
+    if ((mask & 9) !== 9) { mask &= ~128; }
+    return mask;
+  }
+  var O32_PIT_RANK = (function () {
+    var rank = [], n = 0;
+    for (var m = 0; m < 256; m++) { rank.push(n); if (o32pitMask(m) === m) { n++; } }
+    return rank;
+  })();
+  var O32_PIT_NEIGHBORS = [[-1, 0, 1], [0, 1, 2], [1, 0, 4], [0, -1, 8], [-1, 1, 16], [1, 1, 32], [1, -1, 64], [-1, -1, 128]];
+  // 地形の枠（照明 0 標準・1 明るい・2 暗い）。対応の無い地形は null（ゲームと同じく床の絵 0 に文字を重ねる）
+  function o32terrain(atlas, layer, row, col, entry) {
+    var t = atlas.terrain[entry[0]], B = atlas.base;
+    if (!t) { return null; }
+    var light = entry[1] === 1 || entry[1] === 2 ? entry[1] : 0, L = light * B.light_stride;
+    // 古い bot の層には map が無い。その時は画面の位置で模様を選ぶ（絵は出す）
+    var map = Array.isArray(layer.map) && layer.map.length === 4 ? layer.map : [0, 0, 0, 0];
+    var y = map[0] + row, x = map[1] + col, variant = o32hash(x, y, 0) % 8, rule = t.rule;
+    if (rule[0] === "floor") {
+      var seed = (Math.imul(map[2], 0x9e3779b9) ^ map[3]) >>> 0;
+      var patch = o32expanded(x, y, seed, B);
+      if (patch >= 0) { return B.expanded + light * B.expanded_stride + patch; }
+      var v = o32standalone(x, y, seed, B);
+      return (v >= 12 ? 28 + v - 12 : v >= 8 ? 20 + v - 8 : v) + L;
+    }
+    if (rule[0] === "mod4") { return rule[1] + variant % 4 + L; }
+    if (rule[0] === "mod8") { return rule[1] + variant + L; }
+    if (rule[0] === "supp") { return B.supplement + light * B.supplement_stride + rule[1]; }
+    if (rule[0] === "pit") {
+      var mask = 0;
+      O32_PIT_NEIGHBORS.forEach(function (n) {
+        var other = (layer.palette || [])[layerIndex(layer, row + n[0], col + n[1])];
+        var near = other && atlas.terrain[other[0]];
+        if (near && near.tag === "DARK_PIT") { mask |= n[2]; }
+      });
+      return rule[1] + O32_PIT_RANK[o32pitMask(mask)] + L;
+    }
+    return null;
+  }
+  // monster_catalog_tile_symbol: 既定の色はその絵、ほかの色は色違いの枠
+  function o32monster(atlas, icon, color) {
+    var m = atlas.monster[icon];
+    if (!m) { return null; }
+    var c = color >= 0 ? color & 15 : m[1];
+    return atlas.base.monster_catalog + (m[0] < 0 || c === m[1] ? icon : m[0] + (c < m[1] ? c : c - 1));
+  }
+  // catalog_visible_index（鑑定済みの固定アーティファクト → 未鑑定の見た目 → 種類）と色違い。種類の分からない品は文字で選ぶ
+  function o32item(atlas, tval, ext, cell) {
+    var B = atlas.base, c = cell.a >= 0 ? cell.a & 15 : 1, found = null;
+    if (ext) {
+      if (ext[2] !== null && atlas.item_art[ext[2]]) { found = atlas.item_art[ext[2]]; }
+      else if (ext[1] !== null) { found = atlas.item_base[ext[1]]; }
+      else if (ext[0] !== null) { found = atlas.item_kind[tval + "," + ext[0]]; }
+    }
+    if (found) {
+      if (found[1] && found[1] !== cell.ch) { return null; }
+      var start = atlas.item_color_start[found[0]];
+      return B.item_catalog + (start >= 0 && c !== 1 ? start + (c === 0 ? 0 : c - 1) : found[0]);
+    }
+    var icon = atlas.item_char[cell.ch];
+    return Number.isInteger(icon) ? B.item_legacy + c * B.item_legacy_icons + icon : null;
+  }
+  // 1 マスの絵。null は文字で出す。under は地形、over は上に重ねる絵（無ければ null）、glyph は地形の絵に重ねる文字
+  function tile32ForCell(frame, atlas, y, x, cell) {
+    var layer = frame && frame.tiles;
+    if (!atlas || !layer || !cell || cell.w !== 1 || !Array.isArray(layer.origin)) { return null; }
+    var screen = frame.screen;
+    if (!screen || y < 1 || y >= screen.height - 1 || x < 13 || x >= screen.width) { return null; }
+    if (frameHallucinated(frame)) { return null; }
+    var row = y - layer.origin[0], col = x - layer.origin[1], index = layerIndex(layer, row, col);
+    var entry = index >= 0 ? (layer.palette || [])[index] : null;
+    if (!entry || entry.length !== 5) { return null; }
+    var B = atlas.base, t = atlas.terrain[entry[0]];
+    var under = o32terrain(atlas, layer, row, col, entry);
+    // 地図が一度も見せていない地形（NONE, ID 0。感知した品の下）はゲームと同じく黒地。
+    // ほかの対応の無い地形は、ゲームと同じく床の絵 0 に文字を重ねる
+    if (entry[0] === 0) { under = null; }
+    else if (under === null) { under = (entry[1] === 1 || entry[1] === 2 ? entry[1] : 0) * B.light_stride; }
+    var color = cell.a, over = null;
+    if (entry[4]) {
+      if (cell.ch !== "@") { return null; }
+      var tp = frame.tile_player || {};
+      // 性別を C 画面でまだ読んでいなければ、ゲームが職業・性別の無い時に使うプレイヤーの代わりの絵（種族 0）
+      over = Number.isInteger(tp.class_id) && Number.isInteger(tp.sex_id)
+        ? B.player + (color >= 0 ? color & 15 : 1) * B.player_icons + tp.class_id * 2 + tp.sex_id
+        : o32monster(atlas, 0, color);
+      return { under: under, over: over, glyph: null };
+    }
+    var race = entry[2];
+    if (race !== null && atlas.monster_hidden.indexOf(race) < 0) {
+      if (atlas.monster_shape.indexOf(race) >= 0) {
+        var generic = atlas.monster_generic[cell.ch];
+        if (!generic) { return null; }
+        return { under: under, over: o32monster(atlas, generic[color >= 0 ? color & 15 : 1], color), glyph: null };
+      }
+      var m = atlas.monster[race];
+      if (!m || m[2] !== cell.ch) { return null; }
+      return { under: under, over: o32monster(atlas, race, color), glyph: null };
+    }
+    if (entry[3] !== null) {
+      over = o32item(atlas, entry[3], (layer.palette_ext || [])[index] || null, cell);
+      return over === null ? null : { under: under, over: over, glyph: null };
+    }
+    if (!t) { return cell.ch.trim() ? { under: under, over: null, glyph: cell.ch } : null; }
+    return t.glyph === cell.ch ? { under: under, over: null, glyph: null } : null;
+  }
+  // TILE_DECISION_END
+
+  // "1" は 8×8、"2" は 16×16。保存済みの "1"・URL の tiles=1 は従来どおり 8×8。
+  var TILE_SETS = {
+    "1": { png: "tiles.png", json: "tiles.json", atlas: null, image: null, loading: false,
+           credit: "タイル: 変愚蛮怒の 8×8 タイル（lib/xtra/graf/8x8.bmp）、Moria/Angband 使用許諾" },
+    "2": { png: "tiles16.png", json: "tiles16.json", atlas: null, image: null, loading: false,
+           credit: "タイル: Adam Bolt 氏の 16×16 タイル（lib/xtra/graf/16x16.bmp）、変愚蛮怒の graf-new.prf の対応、Moria/Angband 使用許諾" },
+    // "3"・"4" は同じ画像を等倍・2 倍で描く（読み込みは 1 回）
+    "3": { png: "tiles32.png", json: "tiles32.json", scale: 1,
+           credit: "タイル: Original32（dis- 氏、hengband.xtra PR #19 の graf/original32.png）、CC0 1.0" },
+    "4": { png: "tiles32.png", json: "tiles32.json", scale: 2,
+           credit: "タイル: Original32（dis- 氏、hengband.xtra PR #19 の graf/original32.png）、CC0 1.0" }
+  };
+  var TILE_FILES = {};       // json の名前ごとに 1 回だけ読み込む
+  function tileFiles(set) {
+    return TILE_FILES[set.json] || (TILE_FILES[set.json] = { atlas: null, image: null, loading: false });
+  }
+  var TILE_STORE = "hengbot-spectator-tiles", tileMode = false, tileSetKey = "0";
+  var tileAtlas = null, tileImage = null, painted = [];
+  (function () {
+    var value = new URLSearchParams(location.search).get("tiles");
+    if (value === null) {
+      try { value = localStorage.getItem(TILE_STORE); } catch (e) { /* 既定は文字 */ }
+    }
+    tileSetKey = TILE_SETS[value] ? value : "0";
+    tileMode = tileSetKey !== "0";
+  })();
+
+  function loadTiles() {
+    var key = tileSetKey, set = TILE_SETS[key];
+    if (!set) { return; }
+    var files = tileFiles(set);
+    if (files.atlas) { tileAtlas = files.atlas; tileImage = files.image; $("tile-state").textContent = ""; return; }
+    // 読み込むまでは文字で出す（別の組の絵を流用しない）
+    tileAtlas = null; tileImage = null;
+    if (files.loading) { return; }
+    files.loading = true;
+    $("tile-state").textContent = set.json === "tiles32.json" ? "タイルを読み込み中…（約 5 MB）" : "タイルを読み込み中…";
+    var image = new Image();
+    var ready = new Promise(function (resolve, reject) { image.onload = resolve; image.onerror = reject; });
+    image.src = set.png;
+    Promise.all([fetch(set.json, { credentials: "same-origin" }).then(function (r) {
+      if (!r.ok) { throw new Error(set.json); } return r.json();
+    }), ready]).then(function (results) {
+      files.atlas = results[0]; files.image = image;
+      // "3" で読み込み中に "4" へ切り替えても同じ画像を使う
+      if (!TILE_SETS[tileSetKey] || TILE_SETS[tileSetKey].json !== set.json) { return; }
+      tileAtlas = files.atlas; tileImage = image; painted = [];
+      $("tile-state").textContent = "";
+      if (files.atlas.credit) { $("tile-credit").textContent = files.atlas.credit; }
+      if (tileMode) { renderScreen(lastScreen); }
+    }).catch(function () {
+      if (TILE_SETS[tileSetKey] && TILE_SETS[tileSetKey].json === set.json) {
+        $("tile-state").textContent = "タイルを読み込めません。文字で表示します（切り替えで再試行）。";
+      }
+    }).then(function () { files.loading = false; });
+  }
+
+  // 案A: 横の指定は文字数のまま、地図だけ2桁幅。メッセージ・状態・左欄は通常幅。
+  function cropTileScreen(grid, width, frame) {
+    var h = grid.length, at = findPlayer(grid, 1, h - 1);
+    if (!frame || !frame.tiles || !at) { return cropScreen(grid, width); }
+    var out = [], outW = Math.min(VIEW_W, width), mapW = Math.floor((outW - SIDEBAR_W) / 2);
+    var mapH = Math.min(VIEW_H, h) - 2;
+    function range(y, start, count, slots) {
+      return Array.from({ length: count }, function (_, i) { return { y: y, x: start + i, slots: slots }; });
+    }
+    view.row = windowStart(view.row, at.y - 1, h - 2, mapH);
+    view.col = windowStart(view.col, at.x - SIDEBAR_W, width - SIDEBAR_W, mapW);
+    out.push(range(0, 0, outW, 1));
+    for (var k = 0; k < mapH; k++) {
+      var sideY = k < mapH - SIDEBAR_BOTTOM ? 1 + k : h - 1 - (mapH - k);
+      var row = range(sideY, 0, SIDEBAR_W, 1).concat(range(1 + view.row + k, SIDEBAR_W + view.col, mapW, 2));
+      if ((outW - SIDEBAR_W) % 2) { row.push({ y: -1, x: -1, slots: 1 }); }
+      out.push(row);
+    }
+    out.push(width <= outW ? range(h - 1, 0, outW, 1) :
+             range(h - 1, 0, outW - STATUS_RIGHT, 1).concat(range(h - 1, width - STATUS_RIGHT, STATUS_RIGHT, 1)));
+    return out;
+  }
+
+  var bigFrameSize = null;  // 32×32・64×64 で描いた枠の大きさ（地図と文字の画面のうち大きいほうを保つ）
+  var lastTilePath = null;   // 前に描いた画面の種類（"big" か "text"）。変わったら枠を黒で塗り直す
+
+  function renderTileScreen(scr) {
+    lastScreen = scr;
+    var canvas = $("tile-canvas"), ctx = canvas.getContext("2d");
+    var lines = scr && scr.lines;
+    var grid = (lines || ["（画面の情報がありません）"]).map(function (line, y) {
+      return toCells(String(line || ""), scr && scr.attrs ? scr.attrs[y] : null);
+    });
+    var width = Math.max(scr && scr.width || 0, ...grid.map(function (row) { return row.length; }));
+    var frame = lines ? lastFrame : null;
+    // Original32 は地図の画面だけ大きな升目で描く。店などの地図でない画面は文字で出す
+    var o32 = !!(tileAtlas && tileAtlas.tile_size === 32);
+    if (o32 && tileImage && frame && frame.tiles && findPlayer(grid, 1, grid.length - 1)) {
+      renderBigTileScreen(grid, width, frame);
+      return;
+    }
+    var atlas = o32 ? null : tileAtlas;
+    var crop = cropTileScreen(grid, width, frame);
+    // 非表示の pre からも元と同じフォント設定を取得する。
+    var style = getComputedStyle($("screen")), fontSize = parseFloat(style.fontSize);
+    // 整数ピクセルにそろえる。半ピクセルの境界では差分描画のたびに縁がにじむ。
+    var cellH = Math.ceil(fontSize * 1.2 / 2) * 2, cellW = cellH / 2, pad = 8;
+    // 16×16 は縮めると絵が崩れるので等倍以上。狭い画面では従来どおり横に送って見る。
+    var tileSize = atlas && atlas.tile_size || 8, tileCols = atlas && atlas.columns || 32;
+    if (tileSize >= 16 && cellH < tileSize) { cellH = tileSize; cellW = cellH / 2; }
+    var outW = Math.max(...crop.map(function (row) { return row.reduce(function (n, r) { return n + (r.slots || 1); }, 0); }));
+    var w = Math.ceil(outW * cellW + pad * 2), h = crop.length * cellH + pad * 2;
+    // 32×32・64×64 で店などの文字の画面になった時は、直前の地図の枠の大きさを保ち、余りを黒で埋める（枠が縮まない）
+    if (o32) {
+      if (bigFrameSize) { w = Math.max(w, bigFrameSize.w); h = Math.max(h, bigFrameSize.h); }
+      bigFrameSize = { w: w, h: h };
+    }
+    if (canvas.width !== w || canvas.height !== h || lastTilePath !== "text") {
+      canvas.width = w; canvas.height = h; painted = [];
+      ctx.fillStyle = "#000"; ctx.fillRect(0, 0, w, h);
+    }
+    lastTilePath = "text";
+    var font = fontSize + "px " + style.fontFamily;
+    ctx.font = font; ctx.textBaseline = "middle"; ctx.imageSmoothingEnabled = false;
+    var mapMode = !!(atlas && frame && frame.tiles && findPlayer(grid, 1, grid.length - 1));
+    var nextPainted = {};
+    crop.forEach(function (refs, ri) {
+      var offset = 0;
+      refs.forEach(function (ref, ci) {
+        var slots = ref.slots || 1, cell = (grid[ref.y] || [])[ref.x];
+        var prev = refs[ci - 1], next = refs[ci + 1];
+        var ch = " ", attr = -1, wide = false;
+        if (cell === null && prev && prev.y === ref.y && prev.x === ref.x - 1) { offset += slots; return; }
+        if (ref.text) { cell = { ch: ref.text, a: -1, w: 1 }; }
+        if (cell) {
+          wide = cell.w === 2 && next && next.y === ref.y && next.x === ref.x + 1;
+          ch = cell.w === 2 && !wide ? " " : cell.ch; attr = cell.a;
+        }
+        var tile = mapMode && tileImage ? tileForCell(frame, atlas, ref.y, ref.x, cell) : null;
+        var under = tile !== null && atlas.masked ? underTileForCell(frame, atlas, ref.y, ref.x) : null;
+        var span = slots * (wide ? 2 : 1), px = pad + offset * cellW, py = pad + ri * cellH;
+        var key = JSON.stringify([ri, offset, span, ch, attr, tile, under, font, tileSize]);
+        var position = ri + "," + offset;
+        nextPainted[position] = key;
+        if (painted[position] !== key) {
+          ctx.fillStyle = "#000"; ctx.fillRect(px, py, span * cellW, cellH);
+          if (tile !== null) {
+            if (under !== null && under !== tile) {
+              ctx.drawImage(tileImage, (under % tileCols) * tileSize, Math.floor(under / tileCols) * tileSize,
+                            tileSize, tileSize, px, py, slots * cellW, cellH);
+            }
+            ctx.drawImage(tileImage, (tile % tileCols) * tileSize, Math.floor(tile / tileCols) * tileSize,
+                          tileSize, tileSize, px, py, slots * cellW, cellH);
+          } else {
+            ctx.save(); ctx.beginPath(); ctx.rect(px, py, span * cellW, cellH); ctx.clip();
+            ctx.fillStyle = attr >= 0 ? COLORS[attr] : "#c0c0c0";
+            ctx.fillText(ch, px, py + cellH / 2, span * cellW); ctx.restore();
+          }
+        }
+        offset += slots;
+      });
+    });
+    painted = nextPainted;
+  }
+
+  // Original32 の地図: 地図のマスは 32 px（tiles=4 は 64 px）の正方形、左の欄とメッセージ・状態の行は文字の大きさのまま。
+  // 地図のマスの数は、横・縦のスケールバー（地図は 2 桁で 1 マス）と、画面の枠の幅・窓の高さに収まる数の小さいほう。
+  // @ が入るように切り出す（狭い画面でも横に送らずに @ の周りが見える）
+  function renderBigTileScreen(grid, width, frame) {
+    var canvas = $("tile-canvas"), ctx = canvas.getContext("2d");
+    var style = getComputedStyle($("screen")), fontSize = parseFloat(style.fontSize);
+    var cellH = Math.ceil(fontSize * 1.2 / 2) * 2, cellW = cellH / 2, pad = 8;
+    var T = 32 * (TILE_SETS[tileSetKey].scale || 1), cols = tileAtlas.columns || 64;
+    var h = grid.length, at = findPlayer(grid, 1, h - 1), sideW = SIDEBAR_W * cellW;
+    var availW = Math.max(160, (canvas.parentElement.clientWidth || 800) - pad * 2);
+    var availH = Math.max(3 * T, (window.innerHeight || 800) - 2 * cellH - pad * 2 - 48);
+    var mapCols = Math.max(3, Math.min(Math.floor((Math.min(VIEW_W, width) - SIDEBAR_W) / 2), Math.floor((availW - sideW) / T)));
+    var mapRows = Math.max(3, Math.min(Math.min(VIEW_H, h) - 2, Math.floor(availH / T)));
+    view.row = windowStart(view.row, at.y - 1, h - 2, mapRows);
+    view.col = windowStart(view.col, at.x - SIDEBAR_W, width - SIDEBAR_W, mapCols);
+    var textW = Math.max(SIDEBAR_W, Math.floor((sideW + mapCols * T) / cellW));
+    function range(y, start, count) {
+      return Array.from({ length: Math.max(0, count) }, function (_, i) { return { y: y, x: start + i }; });
+    }
+    var rows = [{ h: cellH, refs: range(0, 0, Math.min(textW, width)) }];
+    for (var k = 0; k < mapRows; k++) {
+      var sideY = k < mapRows - SIDEBAR_BOTTOM ? 1 + k : h - 1 - (mapRows - k);
+      var map = range(1 + view.row + k, SIDEBAR_W + view.col, mapCols).map(function (r) { r.map = true; return r; });
+      rows.push({ h: T, refs: range(sideY, 0, SIDEBAR_W).concat(map) });
+    }
+    rows.push({ h: cellH, refs: width <= textW ? range(h - 1, 0, width) :
+      range(h - 1, 0, textW - STATUS_RIGHT).concat(range(h - 1, width - STATUS_RIGHT, Math.min(STATUS_RIGHT, textW))) });
+    var w = Math.ceil(Math.max(sideW + mapCols * T, textW * cellW) + pad * 2);
+    var total = rows.reduce(function (n, r) { return n + r.h; }, 0) + pad * 2;
+    // 文字の画面（店など）で広がった枠もそのまま保つ。地図と文字の画面を行き来しても枠の大きさが変わらない
+    // 店などの文字の画面になった時の大きさも先に見込み、最初の切り替えでも枠が変わらないようにする
+    var textCrop = cropTileScreen(grid, width, frame);
+    var textOutW = Math.max(...textCrop.map(function (row) { return row.reduce(function (n, r) { return n + (r.slots || 1); }, 0); }));
+    w = Math.max(w, Math.ceil(textOutW * cellW + pad * 2)); total = Math.max(total, textCrop.length * cellH + pad * 2);
+    if (bigFrameSize) { w = Math.max(w, bigFrameSize.w); total = Math.max(total, bigFrameSize.h); }
+    bigFrameSize = { w: w, h: total };
+    if (canvas.width !== w || canvas.height !== total || lastTilePath !== "big") {
+      canvas.width = w; canvas.height = total; painted = [];
+      ctx.fillStyle = "#000"; ctx.fillRect(0, 0, w, total);
+    }
+    lastTilePath = "big";
+    var font = fontSize + "px " + style.fontFamily, bigFont = Math.round(T * 0.6) + "px " + style.fontFamily;
+    ctx.textBaseline = "middle"; ctx.imageSmoothingEnabled = false;
+    var tile = function (index, px, py) {
+      ctx.drawImage(tileImage, (index % cols) * 32, Math.floor(index / cols) * 32, 32, 32, px, py, T, T);
+    };
+    var nextPainted = {}, py = pad;
+    rows.forEach(function (row) {
+      var px = pad;
+      row.refs.forEach(function (ref, ci) {
+        var cell = (grid[ref.y] || [])[ref.x], prev = row.refs[ci - 1], next = row.refs[ci + 1];
+        var ch = " ", attr = -1, span = 1, decision = null;
+        if (ref.map) {
+          if (cell) { ch = cell.w === 2 ? " " : cell.ch; attr = cell.a; }
+          decision = tile32ForCell(frame, tileAtlas, ref.y, ref.x, cell);
+        } else {
+          if (cell === null && prev && prev.y === ref.y && prev.x === ref.x - 1) { return; }
+          if (cell) {
+            var wide = cell.w === 2 && next && next.y === ref.y && next.x === ref.x + 1;
+            ch = cell.w === 2 && !wide ? " " : cell.ch; attr = cell.a; span = wide ? 2 : 1;
+          }
+        }
+        var cw = ref.map ? T : span * cellW;
+        var key = JSON.stringify([cw, row.h, ch, attr, decision, T, font]);
+        var position = px + "," + py;
+        nextPainted[position] = key;
+        if (painted[position] !== key) {
+          ctx.fillStyle = "#000"; ctx.fillRect(px, py, cw, row.h);
+          if (decision) {
+            if (decision.under !== null) { tile(decision.under, px, py); }
+            if (decision.over !== null) { tile(decision.over, px, py); }
+          }
+          var glyph = decision ? decision.glyph : ch;
+          if (glyph && glyph !== " ") {
+            ctx.save(); ctx.beginPath(); ctx.rect(px, py, cw, row.h); ctx.clip();
+            ctx.font = ref.map ? bigFont : font;
+            ctx.textAlign = ref.map ? "center" : "left";
+            var tx = ref.map ? px + T / 2 : px, ty = py + row.h / 2;
+            if (decision) {
+              // ゲームと同じく、地形の絵に重ねる文字には黒い縁を付ける
+              ctx.fillStyle = "#000";
+              [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(function (d) { ctx.fillText(glyph, tx + d[0], ty + d[1]); });
+            }
+            ctx.fillStyle = attr >= 0 ? COLORS[attr] : "#c0c0c0";
+            ctx.fillText(glyph, tx, ty, cw);
+            ctx.restore();
+          }
+        }
+        px += cw;
+      });
+      py += row.h;
+    });
+    painted = nextPainted;
+  }
+
+  function setTileMode() {
+    tileSetKey = TILE_SETS[$("tile-mode").value] ? $("tile-mode").value : "0";
+    tileMode = tileSetKey !== "0";
+    if (tileMode) {
+      var set = TILE_SETS[tileSetKey], files = tileFiles(set);
+      $("tile-credit").textContent = files.atlas && files.atlas.credit || set.credit;
+    }
+    $("screen").hidden = tileMode; $("tile-canvas").hidden = !tileMode;
+    $("tile-credit").hidden = !tileMode;
+    $("tile-state").hidden = !tileMode;
+    try { localStorage.setItem(TILE_STORE, tileSetKey); } catch (e) { /* 保存なしでも表示 */ }
+    view.col = view.row = null; lastScreenKey = null; painted = []; bigFrameSize = null; lastTilePath = null;
+    if (tileMode) { loadTiles(); }
+    if (current) { updateUrl(); }
+    renderScreen(lastScreen);
+  }
+
+  function renderScreen(scr) {
+    if (tileMode) { renderTileScreen(scr); return; }
+    var pre = $("screen");
+    var lines = (scr && Array.isArray(scr.lines)) ? scr.lines : null;
+    var attrs = (scr && Array.isArray(scr.attrs)) ? scr.attrs : null;
+    var key = JSON.stringify([lines, attrs]);
+    lastScreen = scr;
+    if (key === lastScreenKey) { return; }
+    lastScreenKey = key;
+    pre.textContent = "";
+    if (!lines) { pre.textContent = "（画面の情報がありません）"; return; }
+    var grid = [], width = 0;
+    for (var y = 0; y < lines.length; y++) {
+      var line = String(lines[y] === null || lines[y] === undefined ? "" : lines[y]);
+      var cells = toCells(line, attrs ? attrs[y] : null);
+      grid.push(cells);
+      width = Math.max(width, cells.length);
+    }
+    if (scr && typeof scr.width === "number") { width = Math.max(width, scr.width); }
+    var crop = cropScreen(grid, width);
+    var frag = document.createDocumentFragment();
+    crop.forEach(function (refs, ri) {
+      var runText = "", runColor = null, runWide = false, runCells = 0;
+      var flush = function () {
+        if (!runText) { return; }
+        var span = document.createElement("span");
+        span.textContent = runText;
+        if (runColor !== null) { span.style.color = runColor; }
+        if (runWide) { span.className = "w"; span.style.width = runCells + "ch"; }
+        frag.appendChild(span);
+        runText = ""; runCells = 0;
+      };
+      for (var ci = 0; ci < refs.length; ci++) {
+        var ref = refs[ci];
+        var cells = grid[ref.y] || [];
+        var cell = cells[ref.x];
+        var prev = ci > 0 ? refs[ci - 1] : null;
+        var next = ci + 1 < refs.length ? refs[ci + 1] : null;
+        var ch = " ", a = -1, wide = false;
+        if (cell === null) {                                   // 全角の 2 セル目
+          if (prev && prev.y === ref.y && prev.x === ref.x - 1) { continue; }
+          cell = undefined;                                    // 切れ目で半分になった全角は空白
+        }
+        if (ref.text) { cell = { ch: ref.text, a: -1, w: 1 }; }      // cropPage の省略の印
+        if (cell) {
+          ch = cell.ch; a = cell.a; wide = cell.w === 2;
+          if (wide && !(next && next.y === ref.y && next.x === ref.x + 1)) { ch = " "; wide = false; }
+        }
+        var color = a >= 0 ? COLORS[a] : null;
+        if (runText && (color !== runColor || wide !== runWide)) { flush(); }
+        runColor = color; runWide = wide;
+        runText += ch; runCells += wide ? 2 : 1;
+      }
+      flush();
+      if (ri + 1 < crop.length) { frag.appendChild(document.createTextNode("\n")); }
+    });
+    pre.appendChild(frag);
+  }
+
+
+  // ---- 情報の欄（オーナー要望 2026-10-25） ----
+  // ゲームの装備の12か所（src/bot/bot-json-output.cpp equipment_slot_label の順）
+  var EQUIPMENT_SLOTS = ["main_hand", "sub_hand", "bow", "main_ring", "sub_ring", "neck", "light", "body", "outer",
+                         "head", "arms", "feet"];
+  var SLOT_NAMES = {
+    main_hand: "利き手", sub_hand: "反対の手", bow: "射撃", main_ring: "利き手の指輪", sub_ring: "反対の指輪", arms: "腕", ring_left: "左手の指輪", ring_right: "右手の指輪",
+    left_ring: "左手の指輪", right_ring: "右手の指輪", ring1: "指輪", ring2: "指輪", amulet: "首", neck: "首",
+    light: "光源", lite: "光源", body: "体", armor: "体", cloak: "肩", outer: "肩", shield: "盾",
+    head: "頭", hands: "腕", gloves: "腕", feet: "足", boots: "足"
+  };
+  var ABILITY_NAMES = {
+    resist_acid: "耐酸", resist_elec: "耐電", resist_fire: "耐火", resist_cold: "耐冷", resist_pois: "耐毒",
+    resist_lite: "耐閃光", resist_dark: "耐暗黒", resist_shard: "耐破片", resist_sound: "耐轟音",
+    resist_neth: "耐地獄", resist_nexus: "耐因果混乱", resist_chaos: "耐カオス", resist_disen: "耐劣化",
+    resist_time: "耐時間逆転", resist_water: "耐水", resist_blind: "耐盲目", resist_conf: "耐混乱",
+    resist_fear: "耐恐怖", resist_curse: "耐呪力", free_action: "麻痺知らず", see_invisible: "透明視",
+    telepathy: "テレパシー"
+  };
+  var ELEMENT_NAMES = { acid: "酸", elec: "電撃", fire: "火炎", cold: "冷気", pois: "毒", dark: "暗黒",
+    lite: "閃光", curse: "呪力", water: "水", shard: "破片", sound: "轟音" };
+  var SOURCE_NAMES = { equipment: "装備", permanent: "永続", temporary: "一時" };
+  var STATUS_NAMES = { afraid: "恐怖", blind: "盲目", confused: "混乱", cut: "切り傷", hallucinated: "幻覚",
+    paralyzed: "麻痺", poisoned: "毒", stunned: "朦朧" };
+  var lastPanelKey = null;
+
+  function td(tr, value, cls) {
+    var c = document.createElement("td");
+    if (cls) { c.className = cls; }
+    c.textContent = (value === null || value === undefined || value === "") ? "-" : String(value);
+    tr.appendChild(c);
+    return c;
+  }
+
+  function fillTable(id, rows) {
+    var table = $(id);
+    table.textContent = "";
+    if (!rows) {
+      var trn = document.createElement("tr"); td(trn, "（情報なし）", "empty"); table.appendChild(trn); return;
+    }
+    if (!rows.length) {
+      var tr0 = document.createElement("tr"); td(tr0, "（なし）", "empty"); table.appendChild(tr0); return;
+    }
+    rows.forEach(function (cells) {
+      var tr = document.createElement("tr");
+      if (cells.rowCls) { tr.className = cells.rowCls; }
+      td(tr, cells[0], "k");
+      for (var i = 1; i < cells.length; i++) {
+        var cell = cells[i];
+        if (cell && typeof cell === "object") { td(tr, cell.text, cell.cls); } else { td(tr, cell); }
+      }
+      table.appendChild(tr);
+    });
+  }
+
+  function tagList(container, items) {
+    var box = document.createElement("div"); box.className = "tags";
+    if (!items.length) { var e = document.createElement("span"); e.className = "empty"; e.textContent = "（なし）"; box.appendChild(e); }
+    items.forEach(function (it) {
+      var t = document.createElement("span");
+      t.className = "tag" + (it.cls ? " " + it.cls : "");
+      t.textContent = it.text;
+      box.appendChild(t);
+    });
+    container.appendChild(box);
+  }
+
+  function sourceTags(map, names, extraCls) {
+    var out = [];
+    if (!map || typeof map !== "object") { return out; }
+    Object.keys(map).forEach(function (name) {
+      var srcs = Array.isArray(map[name]) ? map[name] : [];
+      if (!srcs.length) { return; }
+      var label = names[name] || name;
+      var cls = (srcs.length === 1 && srcs[0] === "temporary") ? "src-temporary" : "";
+      out.push({ text: label + "（" + srcs.map(function (x) { return SOURCE_NAMES[x] || x; }).join("・") + "）",
+                 cls: [cls, extraCls].filter(Boolean).join(" ") });
+    });
+    return out;
+  }
+
+  function signed(n) {
+    if (n === null || n === undefined || n === "") { return "-"; }
+    var v = Number(n);
+    return isNaN(v) ? String(n) : (v >= 0 ? "+" + v : String(v));
+  }
+
+  function heading(container, label) {
+    var h = document.createElement("div"); h.className = "sub"; h.textContent = label; container.appendChild(h);
+  }
+
+  // 脅威度（bot の threat_tiers）。各モンスターは1体だけで、隣にいるとして判定した段階。
+  // 並びは bot の spectator_threat.TIER_RANK と同じ（危ない順）。判定の無い古い bot の行は「判定なし」。
+  var THREAT_KINDS = {
+    death: { rank: 0, label: "即死", cls: "tier-death" },
+    T1: { rank: 1, label: "T1 倒しきれない", cls: "tier-t1" },
+    T2: { rank: 2, label: "T2 物資で勝てる", cls: "tier-t2" },
+    T3: { rank: 3, label: "T3 物資なしで勝てる", cls: "tier-t3" },
+    unknown: { rank: 4, label: "不明（計算の上限）", cls: "tier-none" },
+    omitted: { rank: 5, label: "判定省略（遠い）", cls: "tier-none" },
+    none: { rank: 6, label: "判定なし", cls: "tier-none" }
+  };
+  var THREAT_TIER_NAMES = ["T1", "T2", "T3"];
+  var THREAT_NOTE_NAMES = {
+    instant_death_reasons: { "next-action-p95": "次の1手で死ぬおそれ", "paralyzer-contact": "麻痺させる敵が隣", hallucination: "幻覚で低HP" },
+    irreversible: { "stat-drain": "能力値減少", "item-destruction": "持ち物破壊", disenchant: "劣化" },
+    worsens_with_time: { summon: "召喚", multiply: "増殖", shriek: "叫び" },
+    need_not_fight: { fearful: "恐怖で逃げる", "cannot-reach": "届かない" },
+    selected: { "quest-target": "クエストの標的", "hunted-guardian": "狙う守護者", "cannot-escape": "逃げられない" },
+    reward: { drop_good: "良い品", drop_great: "特別な品", exp: "経験値", "many-drops": "落とし物が多い" }
+  };
+
+  function threatKind(t) {
+    if (!t || typeof t !== "object") { return "none"; }
+    if (t.omitted) { return "omitted"; }
+    if (t.instant_death) { return "death"; }
+    return THREAT_TIER_NAMES.indexOf(t.tier) >= 0 ? t.tier : "unknown";
+  }
+
+  function sortedByThreat(monsters) {
+    // 危ない順、同じ段階の中は近い順（古い bot の一覧は全部「判定なし」なので今までどおり近い順）
+    var dist = function (m) { return (m.distance === undefined || m.distance === null) ? Infinity : Number(m.distance); };
+    return monsters.map(function (m, i) { return [m, i]; }).sort(function (a, b) {
+      var ra = THREAT_KINDS[threatKind(a[0].threat)].rank, rb = THREAT_KINDS[threatKind(b[0].threat)].rank;
+      if (ra !== rb) { return ra - rb; }
+      var da = dist(a[0]), db = dist(b[0]);
+      if (da !== db) { return da < db ? -1 : 1; }
+      return a[1] - b[1];
+    }).map(function (pair) { return pair[0]; });
+  }
+
+  function threatNotes(t) {
+    if (!t || typeof t !== "object" || t.omitted) { return []; }
+    var out = [];
+    var add = function (label, field, values) {
+      var names = THREAT_NOTE_NAMES[field];
+      var list = (Array.isArray(values) ? values : (values ? [values] : [])).map(function (v) { return names[v] || v; });
+      if (list.length) { out.push(label + ": " + list.join("、")); }
+    };
+    if (t.instant_death) {
+      add("即死の理由", "instant_death_reasons", t.instant_death_reasons);
+      if (THREAT_TIER_NAMES.indexOf(t.tier) >= 0) { out.push("段階 " + THREAT_KINDS[t.tier].label); }
+    }
+    add("不可逆の害", "irreversible", t.irreversible);
+    add("時間で悪化", "worsens_with_time", t.worsens_with_time);
+    add("戦わなくてよい", "need_not_fight", t.need_not_fight);
+    add("倒す相手", "selected", (Array.isArray(t.selected) ? t.selected : []).filter(function (v) { return v !== "reward"; }));
+    add("報酬", "reward", t.reward);
+    return out;
+  }
+
+  function renderEngagement(e) {
+    // 交戦全体の段階（今の位置での判定）を表の上に1行で出す。古い bot（項目なし）は「判定なし」
+    var box = $("monsters-engagement");
+    box.textContent = "";
+    var k = document.createElement("span"); k.className = "k"; k.textContent = "交戦全体の脅威度"; box.appendChild(k);
+    var v = document.createElement("span");
+    var note = "";
+    if (!e || typeof e !== "object") {
+      v.className = "tier-none"; v.textContent = "判定なし";
+    } else if (!e.hostiles) {
+      v.className = "tier-none"; v.textContent = "判定なし（交戦なし）";
+    } else {
+      var kind = threatKind(e);
+      var tierLabel = THREAT_KINDS[THREAT_TIER_NAMES.indexOf(e.tier) >= 0 ? e.tier : "unknown"].label;
+      v.className = THREAT_KINDS[kind].cls;
+      v.textContent = e.instant_death ? "即死・" + tierLabel : tierLabel;
+      note = "（" + e.hostiles + "体、今の位置で判定。各行は1体ずつ、隣にいるとして判定）";
+    }
+    box.appendChild(v);
+    if (note) { var n = document.createElement("span"); n.className = "note"; n.textContent = note; box.appendChild(n); }
+  }
+
+  function renderPanels(s) {
+    var key = JSON.stringify([s.equipment, s.inventory, s.monsters, s.threat_engagement, s.melee, s.melee_expected, s.abilities, s.status, s.magic_eater_powers]);
+    if (key === lastPanelKey) { return; }
+    lastPanelKey = key;
+    var has = function (k) { return s[k] !== undefined && s[k] !== null; };
+
+    // 装備はゲームの12か所をいつも同じ順に並べ、何も付けていない所は「（なし）」と書く
+    fillTable("equipment", has("equipment") ? (function () {
+      var bySlot = {};
+      s.equipment.forEach(function (it) { bySlot[it.slot] = it; });
+      var rows = EQUIPMENT_SLOTS.map(function (slot) {
+        var it = bySlot[slot];
+        return [SLOT_NAMES[slot] || slot, it ? it.name : { text: "（なし）", cls: "empty" }];
+      });
+      s.equipment.forEach(function (it) {
+        if (EQUIPMENT_SLOTS.indexOf(it.slot) < 0) { rows.push([SLOT_NAMES[it.slot] || it.slot, it.name]); }
+      });
+      return rows;
+    })() : null);
+    fillTable("inventory", has("inventory") ? s.inventory.map(function (it) {
+      // 2個以上持っている品は、記号の次・名前の前の列に個数を出す（書き出しの name には個数が入っていない）
+      var count = Number(it.count);
+      return [it.slot, { text: count > 1 ? "×" + count : " ", cls: "count" }, it.name];
+    }) : null);
+    renderEngagement(s.threat_engagement);
+    fillTable("monsters", has("monsters") ? sortedByThreat(s.monsters).map(function (m) {
+      var notes = [];
+      var kind = threatKind(m.threat);
+      // 視界の外でテレパシー・感知によって見えているもの
+      if (m.sensed === "esp") { notes.push("テレパシー"); } else if (m.sensed === "detected") { notes.push("感知"); }
+      if (m.hp && m.hp.length >= 2 && Number(m.hp[1]) > 0) { notes.push("HP " + Math.round(100 * m.hp[0] / m.hp[1]) + "%"); }
+      if (m.asleep) { notes.push("寝ている"); }
+      if (m.stunned) { notes.push("朦朧"); }
+      if (m.confused) { notes.push("混乱"); }
+      if (m.fearful) { notes.push("恐怖"); }
+      if (m.pet) { notes.push("ペット"); } else if (m.friendly) { notes.push("友好的"); }
+      if (m.speed !== undefined && m.speed !== null && Number(m.speed) !== 110) { notes.push("速度 " + signed(Number(m.speed) - 110)); }
+      notes = notes.concat(threatNotes(m.threat));
+      var row = [(m.distance !== undefined && m.distance !== null ? "距離 " + m.distance : ""),
+                 { text: THREAT_KINDS[kind].label, cls: "tier" }, m.name, notes.join("・")];
+      row.rowCls = THREAT_KINDS[kind].cls;
+      return row;
+    }) : null);
+
+    var mel = has("melee") ? s.melee : null;
+    var meleeRows = [];
+    if (mel) {
+      var hand = function (prefix, label) {
+        var blows = mel[prefix + "_blows"];
+        if (!blows) { return; }
+        var dice = mel[prefix + "_dice"] ? "（" + mel[prefix + "_dice"] + "）" : "";
+        meleeRows.push([label, "攻撃回数 " + blows + " 回/ターン", "命中 " + signed(mel[prefix + "_to_h"]),
+                        "ダメージ " + signed(mel[prefix + "_to_d"]) + dice]);
+      };
+      hand("main_hand", "利き手");
+      hand("sub_hand", "反対の手");
+      if (mel.mutation_blows) { meleeRows.push(["突然変異", "追加の攻撃 " + mel.mutation_blows + " 回", "", ""]); }
+    }
+    // 1回の行動あたりの平均ダメージ（ゲームの C 画面の値の両手の合計。打撃回数はもう入っている）
+    var mx = has("melee_expected") ? s.melee_expected : null;
+    if (mx) {
+      var pr = Array.isArray(mx.per_round) ? mx.per_round : null;
+      meleeRows.push(["平均ダメージ",
+                      pr ? "1回の行動あたり " + mx.total : "（なし）",
+                      pr ? "利き手 " + pr[0] + "＋反対の手 " + pr[1] : " ",
+                      mx.stale ? { text: "装備を替える前の値", cls: "empty" } : " "]);
+      mel = mel || {};
+    }
+    fillTable("melee", mel ? meleeRows : null);
+
+    // 魔道具術師だけ: bot がゲームの「どの魔力を使いますか？」の一覧で最後に読んだ値（推定はしない）。
+    // 読んだ時のゲームのターンを出すので、古い一覧だと分かる。まだ読んでいない種類は「未確認」。
+    var mp = has("magic_eater_powers") ? s.magic_eater_powers : null;
+    $("me-powers-section").style.display = mp ? "" : "none";
+    if (mp) {
+      var meRows = [];
+      [["staff", "杖"], ["wand", "魔法棒"], ["rod", "ロッド"]].forEach(function (kv) {
+        var listed = mp[kv[0]];
+        if (!listed) { meRows.push([kv[1], { text: "未確認", cls: "empty" }, " ", " "]); return; }
+        if (!(listed.rows || []).length) { meRows.push([kv[1], { text: "取り込んだ魔道具なし", cls: "empty" }, " ", " "]); }
+        (listed.rows || []).forEach(function (r) {
+          var left;
+          if (kv[0] === "rod") {
+            var ready = Number(r.max) - Number(r.charging);
+            left = ready > 0 ? "使用可 " + ready + "/" + r.max : { text: "充填中 0/" + r.max, cls: "empty" };
+          } else {
+            left = Number(r.current) > 0 ? "残り " + r.current + "/" + r.max : { text: "残り 0/" + r.max, cls: "empty" };
+          }
+          meRows.push([kv[1], r.name, "成功率 " + r.success + "%", left]);
+        });
+        meRows.push([" ", { text: "ゲームのターン " + listed.turn + " に一覧で確認", cls: "empty" }, " ", " "]);
+      });
+      fillTable("me-powers", meRows);
+    }
+
+    var ab = $("abilities"); ab.textContent = "";
+    if (has("abilities")) {
+      tagList(ab, sourceTags(s.abilities.sources, ABILITY_NAMES, ""));
+      var imm = sourceTags(s.abilities.immunities, ELEMENT_NAMES, "");
+      if (imm.length) { heading(ab, "免疫"); tagList(ab, imm); }
+      var vul = sourceTags(s.abilities.vulnerabilities, ELEMENT_NAMES, "bad");
+      if (vul.length) { heading(ab, "弱点"); tagList(ab, vul); }
+    } else { ab.textContent = "（情報なし）"; }
+
+    var st = $("effects"); st.textContent = "";
+    if (has("status")) {
+      var items = [];
+      (Array.isArray(s.status.bar) ? s.status.bar : []).forEach(function (b) {
+        items.push({ text: typeof b === "string" ? b : ((b && (b.text || b.name)) || JSON.stringify(b)) });
+      });
+      (Array.isArray(s.status.flags) ? s.status.flags : []).forEach(function (f) {
+        items.push({ text: STATUS_NAMES[f] || f, cls: "bad" });
+      });
+      if (s.status.cut && s.status.cut !== "none") { items.push({ text: "切り傷: " + s.status.cut, cls: "bad" }); }
+      if (s.status.stun && s.status.stun !== "none") { items.push({ text: "朦朧: " + s.status.stun, cls: "bad" }); }
+      var sp = s.status.speed;
+      if (sp && sp.text) { items.push({ text: "速度 " + sp.text }); }
+      tagList(st, items);
+    } else { st.textContent = "（情報なし）"; }
+  }
+
+  function setStatus(kind, msg) {
+    $("status").className = "status " + kind;
+    $("status-text").textContent = msg;
+  }
+
+  function renderSnapshot(s) {
+    if (!s || s.available === false) {
+      setStatus("down", "データがまだありません");
+      ["lv", "depth", "speed", "hp", "seq", "key"].forEach(function (id) { $(id).textContent = "-"; });
+      renderRecall(null);
+      $("hpbar").style.width = "0";
+      $("dtime").textContent = "";
+      $("reason").textContent = "";
+      renderScreen(null);
+      renderMessages([]);
+      return;
+    }
+    var age = (typeof s.age === "number") ? s.age : null;
+    if (age === null) { setStatus("down", "更新時刻が不明"); }
+    else if (age <= STALE_SECONDS) { setStatus("live", "更新中"); }
+    else { setStatus("stale", Math.floor(age) + " 秒更新なし"); }
+
+    text($("lv"), s.level);
+    $("depth").textContent = fmtDepth(s.depth, s.dungeon);
+    $("speed").textContent = fmtSpeed(s);
+    var hp = Array.isArray(s.hp) ? s.hp : null;
+    var bar = $("hpbar");
+    if (hp && hp.length >= 2 && Number(hp[1]) > 0) {
+      var cur = Number(hp[0]), max = Number(hp[1]);
+      $("hp").textContent = cur + " / " + max;
+      var ratio = Math.max(0, Math.min(1, cur / max));
+      bar.style.width = (ratio * 100).toFixed(1) + "%";
+      bar.style.background = ratio > 0.5 ? "var(--ok)" : (ratio > 0.25 ? "var(--warn)" : "var(--bad)");
+    } else {
+      $("hp").textContent = "-";
+      bar.style.width = "0";
+    }
+    text($("seq"), s.decision_sequence);
+    $("key").textContent = showKey(s.key);
+    $("dtime").textContent = fmtTime(s.time);
+    var reason = (s.reason === null || s.reason === undefined) ? "" : String(s.reason);
+    $("reason").textContent = reason || "（理由の記録なし）";
+
+    renderRecall(s.recall_destination);
+    lastFrame = s;
+    renderScreen(s.screen);
+    renderMessages(s.messages);
+    renderPanels(s);
+  }
+
+  // 帰還先と、そこを選んだ理由（ボットが帰還先のダンジョンを決めたときに覚えた理由の記号）
+  var RECALL_REASONS = {
+    initial_yeek_cave: "最初の帰還先のまま",
+    angband_recall_unlocked: "鉄獄への帰還が解禁されたため",
+    conquest: "倒せる最終ガーディアンがいる未制覇のダンジョンを制覇するため",
+    quest_dungeon: "受けた討伐クエストのダンジョンへ向かうため",
+    safe_fallback: "本来の帰還先の到着階は必要な能力が足りず危ないため",
+    guardian_valve: "本来の帰還先の到着階は倒せないガーディアンの階のため",
+    guardian_bounce_valve: "ガーディアンに跳ね返されて何も得られない往復が続いたため",
+    over_extended_dives: "深すぎて何も得られない潜りが続いたため",
+    no_depth_progress: "何度潜っても帰還の深さが伸びないため",
+    angband_closed_before_q2: "下水道を達成するまで鉄獄へは行かないため",
+    deepest_open_before_q2: "下水道を達成するまで鉄獄へは行かず、条件を満たす開いたダンジョンで一番深い階へ行くため",
+    guardian_rumor_opened: "守護者にはね返された後、噂で開いたダンジョンへ行くため",
+    alternate_dungeon: "代わりのダンジョンを目標にしている（切り替えた理由は記録より前）"
+  };
+  // ダンジョンの日本語の名前（lib/edit/DungeonDefinitions.jsonc の name.ja）。ボットの知識の名前は英語のため
+  var DUNGEON_NAMES = { 0: "荒野", 1: "鉄獄", 2: "イークの洞穴", 3: "オークの洞窟", 4: "迷宮", 5: "竜の住みか", 6: "墓地", 7: "森", 8: "火山", 9: "地獄", 10: "天界", 11: "水没した遺跡", 12: "城", 13: "ルルイエ", 14: "山", 15: "金鉱", 16: "反魔法の洞窟", 17: "反攻撃の洞窟", 18: "カメレオン洞", 19: "暗闇の洞窟", 20: "ガラスの城" };
+  function renderRecall(r) {
+    var row = $("recall-row");
+    if (!r || typeof r !== "object") { row.hidden = true; return; }
+    row.hidden = false;
+    var where = DUNGEON_NAMES[r.dungeon_id] || r.dungeon_name || ("ダンジョン " + r.dungeon_id);
+    if (typeof r.depth === "number") { where += " " + r.depth + "階"; }
+    var why = r.reason ? (RECALL_REASONS[r.reason] || r.reason) : "理由は記録より前のため不明";
+    $("recall").textContent = where + "（" + why + "）";
+  }
+
+  // 加速の現在値。ゲームの速度表示の値（通常 0）を使い、無ければ速度（110 が通常）から出す
+  function fmtSpeed(s) {
+    var sp = s.status && s.status.speed;
+    var v = (sp && typeof sp.value === "number") ? sp.value
+          : (typeof s.speed === "number" ? s.speed - 110 : null);
+    if (v === null) { return "-"; }
+    return (v > 0 ? "+" : "") + v + (v === 0 ? "（通常）" : "");
+  }
+
+  function renderMessages(msgs) {
+    var ul = $("messages");
+    var list = Array.isArray(msgs) ? msgs : [];
+    var key = JSON.stringify(list);
+    if (key === lastMsgKey) { return; }
+    lastMsgKey = key;
+    ul.textContent = "";
+    if (!list.length) {
+      var li0 = document.createElement("li"); li0.className = "empty"; li0.textContent = "（なし）"; ul.appendChild(li0);
+      return;
+    }
+    for (var i = list.length - 1; i >= 0; i--) {   // 新しいものを上に
+      var li = document.createElement("li");
+      li.textContent = String(list[i]);
+      ul.appendChild(li);
+    }
+  }
+
+  function renderHistory(h) {
+    var ul = $("history");
+    var list = (h && Array.isArray(h.decisions)) ? h.decisions : [];
+    var key = JSON.stringify(list.length ? [list.length, list[list.length - 1]] : []);
+    if (key === lastHistKey) { return; }
+    lastHistKey = key;
+    ul.textContent = "";
+    if (!list.length) {
+      var li0 = document.createElement("li"); li0.className = "empty"; li0.textContent = "（まだありません）"; ul.appendChild(li0);
+      return;
+    }
+    for (var i = list.length - 1; i >= 0; i--) {   // 新しいものを上に
+      var d = list[i] || {};
+      var li = document.createElement("li");
+      var t = document.createElement("span"); t.className = "t";
+      t.textContent = (d.seq !== null && d.seq !== undefined ? "#" + d.seq + " " : "") + fmtTime(d.time);
+      var k = document.createElement("span"); k.className = "kk"; k.textContent = showKey(d.key);
+      var r = document.createElement("span"); r.className = "r";
+      r.textContent = (d.reason === null || d.reason === undefined) ? "" : String(d.reason);
+      li.appendChild(t); li.appendChild(k); li.appendChild(r);
+      var meta = [];
+      if (d.level !== null && d.level !== undefined) { meta.push("Lv" + d.level); }
+      if (d.depth !== null && d.depth !== undefined) { meta.push(fmtDepth(d.depth, null)); }
+      if (meta.length) {
+        var m = document.createElement("span"); m.className = "m"; m.textContent = meta.join("  ");
+        li.appendChild(m);
+      }
+      ul.appendChild(li);
+    }
+  }
+
+  function resetView() {
+    lastScreenKey = lastHistKey = lastMsgKey = lastPanelKey = null;
+    view.col = view.row = null;
+  }
+
+  function updateGames() {
+    return getJSON("games.json").then(function (data) {
+      var games = (data && Array.isArray(data.games)) ? data.games : [];
+      var names = games.map(function (g) { return g.name; });
+      var existing = Array.prototype.map.call(sel.options, function (o) { return o.value; });
+      if (JSON.stringify(names) !== JSON.stringify(existing)) {
+        sel.textContent = "";
+        games.forEach(function (g) {
+          var o = document.createElement("option");
+          o.value = g.name;
+          sel.appendChild(o);
+        });
+      }
+      // 選択肢の表示に、更新が止まっているかどうかを添える
+      games.forEach(function (g) {
+        var o = sel.querySelector('option[value="' + g.name.replace(/"/g, '') + '"]');
+        if (!o) { return; }
+        var live = g.available && typeof g.age === "number" && g.age <= STALE_SECONDS;
+        o.textContent = (g.label || g.name) + (live ? "（プレイ中）" : "（停止中）");
+      });
+      var liveNames = games.filter(function (g) {
+        return g.available && typeof g.age === "number" && g.age <= STALE_SECONDS;
+      }).map(function (g) { return g.name; });
+      if (!current || names.indexOf(current) < 0) {
+        var wanted = new URLSearchParams(location.search).get("game");
+        current = (wanted && names.indexOf(wanted) >= 0) ? wanted : (liveNames[0] || names[0] || null);
+        resetView();
+      } else if (!chosen && liveNames.length && liveNames.indexOf(current) < 0) {
+        current = liveNames[0];   // 選んでいない人は、止まったゲームから動いているゲームへ移す
+        resetView();
+      }
+      if (current) { sel.value = current; }
+    });
+  }
+
+  function poll() {
+    if (timer !== null) { clearTimeout(timer); timer = null; }
+    if (busy) { again = true; return; }
+    if (document.hidden) { return; }   // 見えていない間は止める（visibilitychange で再開）
+    busy = true;
+    var p = (tick % GAMES_EVERY === 0 || !current) ? updateGames() : Promise.resolve();
+    tick++;
+    p.then(function () {
+      if (!current) { setStatus("down", "観戦できるゲームがありません"); return null; }
+      var g = encodeURIComponent(current);
+      // いま選んでいるゲームの、今のキャラのダンプ（保存のたびにボットが書き出すもの）
+      $("dump-link").href = "dump.txt?game=" + g;
+      $("lives-link").href = "lives.html?game=" + g;
+      var asked = current;
+      var wantHistory = (tick % HISTORY_EVERY === 1) || lastHistKey === null;
+      var asks = [getJSON("screen.json?game=" + g)];
+      if (wantHistory) { asks.push(getJSON("history.json?game=" + g)); }
+      return Promise.all(asks).then(function (res) {
+        if (asked !== current) { return; }
+        renderSnapshot(res[0]);
+        if (wantHistory) { renderHistory(res[1]); }
+      });
+    }).catch(function () {
+      setStatus("down", "サーバーに接続できません");
+    }).then(done, done);
+  }
+
+  function done() {
+    busy = false;
+    if (again) { again = false; poll(); return; }
+    if (timer === null && !document.hidden) { timer = setTimeout(poll, POLL_MS); }
+  }
+
+  sel.addEventListener("change", function () {
+    current = sel.value;
+    chosen = true;
+    resetView();
+    updateUrl();
+    poll();
+  });
+
+  // URL には選んだゲームと、URL で大きさを指定していた時だけその大きさを入れる
+  var viewInUrl = new URLSearchParams(location.search).has("view");
+  function updateUrl() {
+    var q = "?game=" + encodeURIComponent(current);
+    if (viewInUrl) { q += "&view=" + VIEW_W + "x" + VIEW_H; }
+    if (tileMode || new URLSearchParams(location.search).has("tiles")) { q += "&tiles=" + tileSetKey; }
+    try { history.replaceState(null, "", q); } catch (e) { /* 表示には影響しない */ }
+  }
+
+  // 横・縦のスケールバー。動かしたら覚えさせて、最後の画面をその大きさで描き直す
+  var viewW = $("view-w"), viewH = $("view-h");
+  function showViewSize() {
+    viewW.value = VIEW_W; viewH.value = VIEW_H;
+    $("view-w-v").textContent = VIEW_W;
+    $("view-h-v").textContent = VIEW_H;
+    $("view-size-note").textContent = VIEW_W + "×" + VIEW_H;
+  }
+  function onViewSize() {
+    VIEW_W = clampInt(viewW.value, VIEW_MIN_W, VIEW_MAX_W, VIEW_W);
+    VIEW_H = clampInt(viewH.value, VIEW_MIN_H, VIEW_MAX_H, VIEW_H);
+    showViewSize();
+    try { localStorage.setItem(VIEW_STORE, VIEW_W + "x" + VIEW_H); } catch (e) { /* 覚えられなくても表示はできる */ }
+    if (current) { updateUrl(); }
+    view.col = view.row = null;
+    lastScreenKey = null;
+    renderScreen(lastScreen);
+  }
+  viewW.addEventListener("input", onViewSize);
+  viewH.addEventListener("input", onViewSize);
+  showViewSize();
+  $("tile-mode").value = tileSetKey;
+  $("tile-mode").addEventListener("change", setTileMode);
+  setTileMode();
+
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && timer === null) { poll(); }
+  });
+
+  poll();
+})();
+</script>
+</body>
+</html>
