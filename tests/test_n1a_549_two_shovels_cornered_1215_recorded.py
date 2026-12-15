@@ -72,6 +72,7 @@ def _hands(raw):
             if item["slot"] in ("main_hand", "sub_hand")}
 
 
+# TEST_FAKERY_LINT_ALLOW: recorded-mutated: (c)/(d) are declared constructed hands on board 269; (b) proves the fix on the captured boards unmodified
 def _moved(raw, *, sword_in_main: bool, shovels_off: tuple):
     """``raw`` with the sword wielded from the pack and the named hands' shovels in the pack."""
     board = copy.deepcopy(raw)
