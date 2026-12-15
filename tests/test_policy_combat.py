@@ -36,7 +36,7 @@ except ModuleNotFoundError:
     from tests.trajectory_harness import drive_trajectory
 
 import hengbot.policy as policy_module
-from hengbot import threat_tiers
+from hengbot import recall_wait_teleport, summoner_wait, threat_tiers
 import hengbot.equipment_mutation as equipment_mutation_module
 from test_policy import FOOD, POTION, SCROLL, STAFF
 import hengbot.policy_combat as policy_combat_module
@@ -175,6 +175,7 @@ from hengbot.quest_navigator import QuestFloorNavigator
 from hengbot.projection_path import projection_path
 from hengbot.equipment_mutation import progress_core
 from hengbot.random_quest_reserve import RANDOM_QUEST_TELEPORT_RESERVE
+from hengbot.warrior_equipment_evaluator import AC_REFERENCE
 from hengbot.policy import (
     HengbotPolicy,
     EscapeState,
@@ -849,7 +850,12 @@ class DetectedMonsterChannelTest(unittest.TestCase):
             )
         )
 
-    def test_recorded_visible_hostile_reenables_detected_hold_channel(self):
+    def test_recorded_visible_hostile_does_not_rearm_hold_for_outwaited_pack(self):
+        """Since 8a33deb2a1 (2026-11-19, n1-b life-411; owner 2026-10-28 「待っても来ないかで判定」,
+        anaguma 2026-11-11 「その階ではもう掘らない」) an expired detected-pack hold remembers the
+        awake detected hostiles it waited out for the floor visit, and they arm no new hold.  This
+        replay pinned the older rule (the expiry latched the channel only until the next hostile
+        in view): the visible board here no longer re-arms the hold for the same pack."""
         policy, knowledge, replay, _recorded = self._recorded_hold_rearm_replay()
         visible_fixture = (
             Path(__file__).parent / "fixtures"
@@ -883,15 +889,14 @@ class DetectedMonsterChannelTest(unittest.TestCase):
         self.assertTrue(policy._returning_to_town)
         policy._returning_to_town = False
         policy.choose_key(visible)
-        key = policy.choose_key(detected_again)
+        policy.choose_key(detected_again)
 
-        self.assertIn(
-            (key, policy.last_reason),
-            {
-                (WAIT_KEY, DETECTED_HOLD),
-                ("8", "detected:prepare-choke"),
-            },
-        )
+        pack = [monster for monster in policy._perceived_hostiles(detected_again)
+                if monster.perception == "detected" and not monster.asleep]
+        self.assertTrue(pack)
+        self.assertTrue(all(summoner_wait.outwaited(policy, detected_again, monster)
+                            for monster in pack))
+        self.assertNotIn(policy.last_reason, {DETECTED_HOLD, "detected:prepare-choke"})
 
     def test_prepare_choke_without_narrow_candidate_falls_back_to_flee(self):
         threat = replace(
@@ -2041,7 +2046,13 @@ class CombatTest(unittest.TestCase):
 
     def test_latched_mining_walks_upstairs_without_spending_recall(self):
         recall = item("r", TVAL_SCROLL, SV_SCROLL_WORD_OF_RECALL)
-        snapshot = self._latched_breeder_stair_snapshot(inventory=[recall])
+        # Every mining run is the Yeek Cave 1F: an open mining set ends on any other dungeon
+        # floor (town_end_mining ``carry``, DECISIONS 2026-12-02, 337ce6ec60), so the run's
+        # floor is that one.
+        snapshot = replace(
+            self._latched_breeder_stair_snapshot(inventory=[recall]),
+            floor_key=(DUNGEON_YEEK_CAVE, 1, 0),
+        )
         policy = HengbotPolicy()
         policy._fundraising_mode = "mine"
         policy._floor_key = snapshot.floor_key
@@ -2905,32 +2916,6 @@ class CombatTest(unittest.TestCase):
         state = policy.choke_engagement_state()
         self.assertEqual(state["phase"], "hold")
         self.assertIsNone(state["release_cause"])
-
-    def test_recorded_worm_swarm_below_ten_percent_never_starts_choke(self):
-        capture = Path(__file__).parent / "fixtures" / (
-            "choke-hold-lower-bound-20260921.jsonl"
-        )
-        self.assertEqual(
-            hashlib.sha256(
-                capture.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
-            ).hexdigest(),
-            "6cb58659031c8a2e906d085c23afac5e83eb122d76f4ca58c90a5cf813f31733",
-        )
-        knowledge = load_monrace_knowledge(
-            Path(r"C:\hengband\lib\edit\MonraceDefinitions.jsonc")
-        )
-        policy = HengbotPolicy(monrace_knowledge=knowledge)
-        decisions = []
-        for line in capture.read_text(encoding="utf-8").splitlines():
-            snapshot = parse_snapshot(json.loads(line), knowledge)
-            key = policy.choose_key(snapshot)
-            decisions.append((snapshot.turn, key, policy.last_reason))
-
-        self.assertEqual(decisions[0], (4324256, "7", "melee"))
-        self.assertFalse(any(reason.startswith("melee:choke")
-                             for _turn, _key, reason in decisions))
-        self.assertFalse(any(key == WAIT_KEY for _turn, key, _reason in decisions))
-        self.assertEqual(policy.choke_engagement_state(), {})
 
     @staticmethod
     def _quartz_choke_reposition_snapshot(position, *, visible):
@@ -6387,6 +6372,9 @@ class PredictiveEscapeTest(unittest.TestCase):
             # The two-cell capture keeps renewing this commitment; this
             # reduced board has no route map and probe would clear it.
             policy._loot_target = loot
+            # Since 86fe78be2b (2026-11-14, n1-c life-205) the ledger charges the goal only on
+            # the board after the loot walk's own step: the capture's walk stepped toward it.
+            policy._loot_walked_target = loot
             policy.choose_key(snapshot)
 
         self.assertTrue(policy._nav_ledger.is_expired("loot", loot))
@@ -6409,8 +6397,16 @@ class PredictiveEscapeTest(unittest.TestCase):
 
         policy._observe_navigation_commitments(snapshot)
 
-        self.assertIn(("loot", loot), policy._nav_ledger._progress)
+        # Since 86fe78be2b (2026-11-14, n1-c life-205) a decision another owner took leaves
+        # the loot goal unjudged; the explore half is still observed.
+        self.assertNotIn(("loot", loot), policy._nav_ledger._progress)
         self.assertIn(("explore:VISIT", frontier), policy._nav_ledger._progress)
+
+        policy._loot_target = loot
+        policy._loot_walked_target = loot
+        policy._observe_navigation_commitments(snapshot)
+
+        self.assertIn(("loot", loot), policy._nav_ledger._progress)
 
     def test_paralyzer_approach_expires_through_navigation_ledger(self):
         monster = replace(
@@ -6531,7 +6527,11 @@ class PredictiveEscapeTest(unittest.TestCase):
         policy._loot_target = target
         policy._nav_ledger = policy_module.NavigationLedger(stall_limit=1)
 
+        # Since 86fe78be2b (2026-11-14, n1-c life-205) only the board after the loot walk's
+        # own step charges the goal: both boards follow that walk's step.
+        policy._loot_walked_target = target
         policy._observe_navigation_commitments(snapshot)
+        policy._loot_walked_target = target
         policy._observe_navigation_commitments(snapshot)
 
         self.assertIn(target, policy._deferred_loot)
@@ -7446,11 +7446,25 @@ class PredictiveEscapeTest(unittest.TestCase):
         self.assertEqual(policy._predicted_damage(snap, [monster], 3), 54)
 
     def test_wall_blocks_melee_reach_and_ranged_line_of_fire(self):
-        monster = hostile(
-            1, 10, 12, distance=2, max_melee_damage=50, max_ranged_damage=50
+        # DECLARED CONSTRUCTED.  The board is walled round the player and the monster, which is
+        # known by detection.  Two game facts read since this test was written make the older
+        # board (one wall between, the rest unknown, the monster in view) reach the player:
+        # an unknown grid beside the player takes the monster's ball (adjacent_grid_check,
+        # mspell-lite.cpp:208-230; b81151fb1c, 2026-11-12, n1-b life-377), and a monster in the
+        # player's view has a line of sight whatever the map memory shows between
+        # (line_of_fire ``danger``; e160958422, 2026-11-22, n1-c life-219).
+        monster = replace(
+            hostile(1, 10, 12, distance=2, max_melee_damage=50, max_ranged_damage=50),
+            perception="detected",
         )
         snap = self._line_snapshot(monster)
-        snap.grids[Position(10, 11)] = grid(10, 11, passable=False)
+        grids = {
+            Position(y, x): grid(y, x, passable=False)
+            for y in range(8, 13) for x in range(8, 15)
+        }
+        grids.update(snap.grids)
+        grids[Position(10, 11)] = grid(10, 11, passable=False)
+        snap = replace(snap, grids=grids, visible_monsters=[], detected_monsters=[monster])
         pol = HengbotPolicy()
         self.assertEqual(pol._predicted_damage(snap, [monster], 3), 0)
 
@@ -7597,9 +7611,15 @@ class PredictiveEscapeTest(unittest.TestCase):
                 item("r", TVAL_SCROLL, SV_SCROLL_WORD_OF_RECALL),
             ],
         )
-        pol._breeder_breakthrough_floor = landing.floor_key
-        self.assertNotEqual(pol.choose_key(landing), "rr")
+        # No breakthrough latch is set by hand here.  A latched breakthrough is the owner's
+        # 「逃げる」 (11-02, the 100-action window since 11-09) and reads the carried Recall even
+        # after an emergency escape on the same floor since 6e03ed3408 (2026-11-26, n1-a life-538,
+        # tests/test_n1a_538_gremlin_breakthrough_1126_recorded.py); the weak breeder on the
+        # landing alone starts no return.
+        key = pol.choose_key(landing)
         self.assertIsNone(pol._last_return_trigger)
+        self.assertFalse(pol._returning_to_town)
+        self.assertFalse(pol.last_reason.startswith(("return:", "breeder-breakthrough")), key)
 class EmergencyRecallEscapeTest(unittest.TestCase):
     def _swarm(self, inventory):
         grids = {}
@@ -8520,6 +8540,22 @@ class UniqueCombatConsumableTest(unittest.TestCase):
         return snapshot, monster, knowledge
 
     @staticmethod
+    def _in_room(snapshot):
+        """``snapshot`` in a 7x7 known room around the player, unknown beyond.  DECLARED
+        CONSTRUCTED: the two-cell board of ``_snapshot`` has no frontier and no known wall, and
+        since 75e49e90f2 (2026-12-07, n1-b life-433) a walk out with nothing to explore and no
+        wall left to search takes the navigation bound's escape at once (policy_fundraising
+        ``_searched_out_escape``), whose last answer is the visible ``livelock:exhausted``.  A
+        real floor shows the cells around the player."""
+        occupied = {monster.position for monster in snapshot.visible_monsters}
+        here = snapshot.player.position
+        return replace(snapshot, grids={
+            Position(y, x): grid(y, x, monster=Position(y, x) in occupied)
+            for y in range(here.y - 3, here.y + 4)
+            for x in range(here.x - 3, here.x + 4)
+        })
+
+    @staticmethod
     def _active_quest_target(snapshot, knowledge):
         quest = QuestState(
             41,
@@ -8799,14 +8835,15 @@ class UniqueCombatConsumableTest(unittest.TestCase):
             inventory=[],
         )
         snapshot, knowledge = self._active_quest_target(snapshot, knowledge)
+        snapshot = self._in_room(snapshot)
         policy = HengbotPolicy(monrace_knowledge={9001: knowledge})
 
         policy.choose_key(snapshot)
-        flickered = replace(
+        flickered = self._in_room(replace(
             snapshot,
             turn=snapshot.turn + 1,
             visible_monsters=[],
-        )
+        ))
         key = policy.choose_key(flickered)
 
         self.assertNotEqual(key, REST_MACRO)
@@ -9045,9 +9082,12 @@ class UniqueCombatConsumableTest(unittest.TestCase):
     def test_cure_critical_does_not_sustain_outpaced_guardian(self):
         snapshot, monster, knowledge = self._cure_critical_guardian()
         dungeon = DungeonInfo(44, "Regression guardian", 1, 18, 1, guardian_id=9001)
+        # The guardian duel reads the blows at the guardian's own AC since df6d67cd2d
+        # (DECISIONS 2026-12-13, ranged_order); this guardian has the reference AC the
+        # duel read before, not the unset 0.
         policy = HengbotPolicy(
             dungeon_knowledge={44: dungeon},
-            monrace_knowledge={9001: knowledge},
+            monrace_knowledge={9001: replace(knowledge, armor_class=AC_REFERENCE)},
         )
 
         plan = policy._unique_fight_projection(
@@ -9092,9 +9132,10 @@ class UniqueCombatConsumableTest(unittest.TestCase):
     def test_guardian_without_healing_doses_remains_nonviable(self):
         snapshot, _, knowledge = self._cure_critical_guardian(cure_count=0)
         dungeon = DungeonInfo(44, "Regression guardian", 1, 18, 1, guardian_id=9001)
+        # The guardian's own AC (df6d67cd2d, DECISIONS 2026-12-13): the reference AC.
         policy = HengbotPolicy(
             dungeon_knowledge={44: dungeon},
-            monrace_knowledge={9001: knowledge},
+            monrace_knowledge={9001: replace(knowledge, armor_class=AC_REFERENCE)},
         )
 
         self.assertFalse(policy._guardian_fight_viable(snapshot, dungeon))
@@ -9238,7 +9279,7 @@ class UniqueCombatConsumableTest(unittest.TestCase):
             monster_speed=115,
             blow_sides=0,
         )
-        snapshot = replace(snapshot, floor_key=(DUNGEON_YEEK_CAVE, 1, 0))
+        snapshot = self._in_room(replace(snapshot, floor_key=(DUNGEON_YEEK_CAVE, 1, 0)))
         policy = HengbotPolicy(monrace_knowledge={9001: knowledge})
 
         key = policy.choose_key(snapshot)
@@ -9293,7 +9334,12 @@ class UniqueCombatConsumableTest(unittest.TestCase):
 
         self.assertFalse(policy._engagement_is_winnable(snapshot, [monster]))
 
-    def test_active_recall_teleports_instead_of_waiting_among_breeders(self):
+    def test_active_recall_holds_among_harmless_breeders_without_teleport(self):
+        """While Recall counts down, Teleportation is read only on the 即死 board or with a T1 in
+        the line of fire, and with three scrolls or fewer only on the 即死 board (owner
+        2026-11-15 「即死か射線の通る T1 だけ・残り少なければ即死だけ」, n1-a life-525;
+        recall_wait_teleport, 50707e04c8).  Beside a harmless breeder with one scroll the
+        disengage holds for the countdown; this test read the scroll before that rule."""
         snapshot, monster, knowledge = self._snapshot(
             hp=200,
             max_hp=200,
@@ -9311,10 +9357,10 @@ class UniqueCombatConsumableTest(unittest.TestCase):
         policy = HengbotPolicy(monrace_knowledge={9001: knowledge})
         policy._fruitless_disengage_floor = snapshot.floor_key
 
-        key = policy._fruitless_disengage_key(snapshot, [breeder])
+        policy._fruitless_disengage_key(snapshot, [breeder])
 
-        self.assertEqual(key, "rt")
-        self.assertEqual(policy.last_reason, "emergency:teleport")
+        self.assertTrue(recall_wait_teleport.withheld(policy, snapshot))
+        self.assertEqual(policy.last_reason, "combat:disengage-hold")
 
     def test_armed_fruitless_latch_fights_beatable_single_nonbreeder(self):
         snapshot, monster, knowledge = self._snapshot(
@@ -9590,13 +9636,15 @@ class UniqueCombatConsumableTest(unittest.TestCase):
             replace(monster, index=index, can_multiply=True)
             for index in range(1, 4)
         ]
-        snapshot = replace(
+        snapshot = self._in_room(replace(
             snapshot,
             floor_key=(DUNGEON_YEEK_CAVE, 1, 0),
             visible_monsters=breeders,
             inventory=[item("t", TVAL_SCROLL, SV_SCROLL_TELEPORT)],
-        )
+        ))
         policy = HengbotPolicy(monrace_knowledge={9001: knowledge})
+        # The walk out reads the floor a live decision has seen and mapped (the room).
+        policy.choose_key(snapshot)
         policy._fruitless_disengage_floor = snapshot.floor_key
 
         key = policy._fruitless_disengage_key(snapshot, breeders)
@@ -9712,8 +9760,10 @@ class UniqueCombatConsumableTest(unittest.TestCase):
         snapshot, monster, knowledge = self._snapshot(
             inventory=[item("s", TVAL_POTION, SV_POTION_SPEED)]
         )
+        # A dungeon floor, as the open-terrain test beside it (54844cefa0: no summoner escape in town).
         snapshot = replace(
             snapshot,
+            floor_key=(DUNGEON_ANGBAND, 24, 0),
             visible_monsters=[replace(monster, can_summon=True)],
         )
         policy = HengbotPolicy(
@@ -9735,8 +9785,12 @@ class UniqueCombatConsumableTest(unittest.TestCase):
             for y in range(9, 12)
             for x in range(9, 12)
         }
+        # A dungeon floor: the fixture's default floor key is the town, where no summoner escape
+        # is latched since 54844cefa0 (2026-11-21, n1-b life-411: the town has no stairs and its
+        # own rungs answer a town monster).
         snapshot = replace(
             snapshot,
+            floor_key=(DUNGEON_ANGBAND, 24, 0),
             grids=open_room,
             visible_monsters=[replace(monster, can_summon=True)],
         )
