@@ -29818,5 +29818,38 @@
     ],
     "delegation": "selected child; no independent success",
     "evidence": "Data/selector result; no independent command or effect credit. pure reader: hunted_fetch.step_refusal names why a step of a hunted or seek walk is refused (refusal, then the loot block); no key, no send seam (supervisor 2026-12-16)."
+  },
+  "game_messages.py:killed": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. Consumers/delegations and return expressions are listed in the generated manifest. pure helper: killed returns the victim's name and repeat count of one board message that is a game kill line or death note (monster-damage.cpp show_kill_message, monrace-definition.cpp get_died_message, the death notes), the one parser every kill reader asks (melee_effect, q2_kill_credit, kill_drops, quest25_battle_board, policy_quest); never selects a game action",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "game_messages.py:_without_article": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. Consumers/delegations and return expressions are listed in the generated manifest. pure helper: _without_article drops a leading English article from a victim's name for game_messages.killed; never selects a game action",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "restore_mana_target.py:remaining_targets": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. Consumers/delegations and return expressions are listed in the generated manifest. pure helper: remaining_targets returns the finale target races not yet killed (restore_mana_target.killed on the board's memory), read by restore_mana_target.plan to size the Restore Mana target; never selects a game action (selected now by name: game_messages.killed shares the callee name killed)",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
   }
 }

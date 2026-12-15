@@ -61,6 +61,7 @@ LINT_TIERS: dict[str, tuple[str, str]] = {
     'home_relief_read_lint': (BLOCK, 'caller guard: relief_of only (review 11-23 (a)-9)'),
     'identification_take_lint': (BLOCK, 'n1-a life-546 seven take-and-put-back cycles (12-03)'),
     'item_identity_lint': (BLOCK, 'caller guard: item identity in one module (review S1)'),
+    'kill_line_lint': (BLOCK, 'n1-a life-550 melee read eight kills as futile blows: one kill-line list (12-16)'),
     'line_of_fire_lint': (BLOCK, 'caller guard: named line-of-fire readings (review 11-17 N4)'),
     'magic_command_lint': (BLOCK, 'n1-e life-004 posted 81 absorbed magic commands (12-08)'),
     'melee_site_lint': (BLOCK, 'the Anti-melee cave death (10-23)'),

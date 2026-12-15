@@ -20,7 +20,7 @@ from hengbot import (
     attack_expectation, me_powers, quest25_battle_record, quest25_geometry as geo, quest25_plan,
     quest_exposure, quest_plan_base, quest_room_light, summon_response,
 )
-from hengbot.game_messages import ECHIZEN_PREFIX, KILL_LINES, KILL_LINES_EN
+from hengbot import game_messages
 from hengbot.me_absorbed_substitutes import CAST_SUFFIX
 from hengbot.policy_constants import REST_MACRO
 from hengbot.quest_plan_base import HOLD_REASON
@@ -73,7 +73,7 @@ _HIT_LINES_EN = (" hits ",)
 # deal_effect_damage_from_player and exec_shoot print it whenever the monster is within
 # MAX_PLAYER_SIGHT (em_ptr->known), seen or not, under monster_desc's name -- 何か / it when unseen.
 # [7,17] is 17 from [5,1].  An unseen kill prints 「…を殺した。」 (monster-damage.cpp
-# show_kill_message), a _KILL_LINES line.
+# show_kill_message), a game_messages kill line.
 _PAIN_LINES_JA = frozenset((
     "はうなった。", "はうめいた。", "はうるさく鳴いた。", "はかすかにうめいた。", "はくしゃくしゃになった。",
     "はぐにゃぐにゃと痙攣した。", "はさえずった。", "はしり込みした。", "はのたうち回った。",
@@ -140,28 +140,7 @@ _LATER_IMMOBILE = frozenset({geo.IPSISSIMUS, geo.TOME, geo.QUYL, geo.DRUJ, geo.S
 # A phase step that leaves the board to the breeders in the line of fire (a hold, a walk and the
 # trap search or disarm on its way).
 _IDLE_REASONS = frozenset({HOLD_REASON, WALK_REASON, SEARCH_REASON, DISARM_REASON})
-_KILL_LINES = KILL_LINES
-_KILL_LINES_EN = KILL_LINES_EN
-# The other deaths the game prints after the victim's name (monster-damage.cpp show_kill_message
-# prints a non-empty note as name + note): the player's auras (combat/aura-counterattack.cpp),
-# the projections' own death notes (effect/effect-monster-*.cpp note_dies), an explosion
-# (monrace-definition.cpp get_died_message) and a kill by another monster (melee-postprocess.cpp).
-# n1-c life-208 (2026-11-15, turn 3965900): 「幽体ティラノサウルスは灰の山になった。」 -- the fire aura
-# killed the spectral tyrannosaurus and no kill was counted (quest25_presence).
-_DEATH_NOTES = (
-    "は灰の山になった。", "は燃え殻の山になった。", "は凍りついた。", "はズタズタになった。", "は倒れた。",
-    "はドロドロに溶けた！", "は蒸発した！", "は観測されなくなった。", "は消えてしまった。", "は消滅してしまった。",
-    "は深淵に堕ちてしまった。", "は光を受けてしぼんでしまった！", "の精神は崩壊し、肉体は抜け殻となった。",
-    "は爆発して粉々になった。", "は破壊された。", "は殺された。",
-)
-_DEATH_NOTES_EN = (
-    " turns into a pile of ash.", " turns into a pile of cinders.", " was frozen.", " is torn to pieces.",
-    " is destroyed.", " dissolves!", " evaporates!", "'s wave function collapses.", " has disappeared.",
-    " has vanished.", " has fallen into the abyss.", " shrivels away in the light!",
-    " collapses, a mindless husk.", " explodes into tiny shreds.", " is killed.",
-)
 _UNSEEN = ("何か", "it", "It")
-_ECHIZEN = ECHIZEN_PREFIX
 
 
 # -- memory ----------------------------------------------------------------------------
@@ -355,21 +334,9 @@ def _names(policy, race: int) -> tuple[str, ...]:
 
 
 def _killed_name(text: str) -> str | None:
-    """The victim's name of a kill line the player's attack prints, else None."""
-    text = text.removeprefix(_ECHIZEN)
-    for line in _KILL_LINES:
-        if text.endswith(line):
-            return text[:-len(line)]
-    for line in _KILL_LINES_EN:
-        if text.startswith(line) and text.endswith("."):
-            return text[len(line):-1].removeprefix("the ").removeprefix("The ")
-    for note in _DEATH_NOTES:
-        if text.endswith(note):
-            return text[:-len(note)]
-    for note in _DEATH_NOTES_EN:
-        if text.endswith(note):
-            return text[:-len(note)].removeprefix("the ").removeprefix("The ")
-    return None
+    """The victim's name of a kill line or death note, else None (game_messages.killed)."""
+    killed = game_messages.killed(text)
+    return None if killed is None else killed[0]
 
 
 def _note_kills(ctx: _Ctx) -> None:

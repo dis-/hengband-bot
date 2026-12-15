@@ -6,7 +6,7 @@ the Its, Dagons and Bokrugs killed 18:30-20:26 2026-11-19, before quest_sweep_re
 the tracked races of the quest's ``room_sweep.alignment_split`` and, from each decision log given (the
 decision rows of the bot, ``.jsonl`` or ``.jsonl.gz``), every kill line of those races on that quest's
 floor, each board once (by its game turn and messages), as the restarted process would have counted
-them (q2_kill_credit ``_killed``).  The record is written beside the decision log the bot will run with
+them (game_messages ``killed``).  The record is written beside the decision log the bot will run with
 (``sweep-kills.json``); nothing is written when no kill is found.
 
 Run (from the repository root):
@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from hengbot.monrace_knowledge import load_monrace_knowledge  # noqa: E402
-from hengbot.q2_kill_credit import _killed  # noqa: E402
+from hengbot.game_messages import killed as _killed  # noqa: E402
 from hengbot.quest_strategies import load_quest_strategies  # noqa: E402
 from hengbot.quest_sweep_record import VERSION  # noqa: E402
 

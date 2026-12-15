@@ -649,7 +649,7 @@ REGISTRY = (
       "me_staff_sequence: me staff sequence (no comment at its definition)"),
     # melee_effect
     S("_melee_landed_unhurt", "melee_effect", LIFE,
-      "(worn weapon names, landed blows in a row that left their target unhurt): FUTILE_LANDED makes every blow count as doing nothing (n1-c life-238, 2026-12-14)."),
+      "(worn weapon names, landed blows in a row that left their one struck target unhurt, the board's reach of visible monsters): FUTILE_LANDED makes every blow count as doing nothing (n1-c life-238, 2026-12-14; one struck monster n1-a life-550, 2026-12-16)."),
     # monster_memory
     S("_breeder_quest_seen", "monster_memory", LIFE,
       "monster_memory: breeder quest seen (no comment at its definition)", destruction=True),

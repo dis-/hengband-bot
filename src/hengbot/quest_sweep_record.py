@@ -13,7 +13,7 @@ beside the decision log keeps the floor, the game turn and the kills every decis
 ``choose_key`` exit.  The first decision of a process restores it only on the same quest floor; a game
 reloaded from an older save of the floor keeps only the kills read at or before the save's turn (they
 happened in the game the save holds, the later ones did not).  Nothing is invented: each kill restored
-is one the previous process read from the game's kill line (q2_kill_credit ``_killed``) with the turn it
+is one the previous process read from the game's kill line (game_messages ``killed``) with the turn it
 read it.  The board the previous process last read is recorded by its turn and messages: shown it again,
 the restarted process does not count its kill lines twice.
 
