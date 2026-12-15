@@ -7,7 +7,7 @@ from hengbot.item_identity import display_signature, sale_identity, sale_identit
 from hengbot.item_identity import same_memory
 from hengbot import angband_finale, food_supply
 from hengbot import home_take_admission, sale_progress, store_settlement
-from hengbot.shop_purchase_dispatch import next_purchase_key
+from hengbot.shop_purchase_dispatch import next_purchase_key, past_unbindable_sale
 from hengbot.equipment_route_handoff import equipment_route_key, refuses_route
 from hengbot.town_pack_headroom import acquisition_waits
 from hengbot import casting_stat_drain, heroism_potion, realm_spell_book, torch_release, town_pack_headroom
@@ -4945,7 +4945,7 @@ class ShopMixin(InStoreMixin):
             self.last_reason = "shop:sale-requires-inscription-leave"
             self._offer_store_sale_leave(snapshot)
             return LEAVE_STORE_KEY
-        return key
+        return past_unbindable_sale(self, snapshot, key)
 
     def store_full(self, store_type: int) -> bool:
         """The store refused a sale this visit (full: store/sell-order.cpp store_check_num, or
@@ -6110,12 +6110,11 @@ class ShopMixin(InStoreMixin):
             # another owner reserved on the next page (n1-a life-476 2026-11-04
             # 02:30: an equipment plan took the tagged ring), has no operation
             # to finish. Let the purchase owner use this already observed shelf.
-            if (self.last_reason == "shop:sale-inscription-unavailable-leave"
-                    or (batch_key == "" and self._batch_sell_pending is None)):
+            if batch_key == "" and self._batch_sell_pending is None:
                 purchase = next_purchase_key(self, snapshot)
                 if purchase is not None or self.last_reason == "shop:purchase-deferred":
                     return purchase
-            return batch_key
+            return past_unbindable_sale(self, snapshot, batch_key)
 
         organization = self._find_town_organization_surplus(snapshot)
         ordinary_sale = self._find_book_sale(snapshot, store.store_type)

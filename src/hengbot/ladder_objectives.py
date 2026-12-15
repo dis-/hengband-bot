@@ -39,10 +39,9 @@ RETURN_LOOT_SWEEP_TRIGGERS = frozenset(
 # piles before the Recall is read, at any distance -- the supply returns above, the full pack and
 # the explored dead end (explored_floor ``TRIGGER``, read in that module's own rung).
 HUNT_BEFORE_RECALL_TRIGGERS = RETURN_LOOT_SWEEP_TRIGGERS | {"pack-full"}
-# The waits of fundraise:departure-shortage-mining (``key``, the recall shortage rung, and
-# town_terminal ``town_end_key`` for a set opened earlier in the same decision) per opened set:
-# each yields only the board on which the set was opened, so that board is its only wait
-# (reasons.BOUNDED_WAITS).
+# The waits of fundraise:departure-shortage-mining (``key``, the recall shortage rung) per opened
+# set: the rung asks only while no mining set is open, so the board that
+# opens one is its only wait (reasons.BOUNDED_WAITS).
 DEPARTURE_SHORTAGE_MINING_WAITS = 1
 
 
