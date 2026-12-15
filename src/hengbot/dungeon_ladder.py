@@ -276,6 +276,9 @@ LADDER = (
         *P("full_pack_exchange.key", "hunt_items.walk_key"),
         # Supervisor 2026-12-15: the hunted item (hunted_fetch) above the loot, returns and explore.
         *P("hunted_fetch.key"),
+        # Supervisor 2026-12-16: the walk to a detected good dropper (drop_seek), below the
+        # hunted item and above the loot, returns and explore.
+        *P("drop_seek.seek_key"),
         *P("_chest_processing_key#2", "_normal_loot_key#1"),
         *E("_navigation_livelock_key"),
         *P("_return_to_town_key#2"),

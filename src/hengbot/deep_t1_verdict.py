@@ -45,7 +45,7 @@ which T1s can act, their casts within the spell range, summed against the HP), o
     A leave chosen on the floor visit is held against a later walk to a use while the same T1s can
     act and the HP has not fallen (``_committed``; a T1 come within reach of the use still gets it).
 (d) ``CARRY_ON``: the T1s known are all asleep (shown asleep, or remembered asleep while their
-    sleep holds, t1_spell_range ``_sleep_holds``): the ladder goes on as before (the 11-10 / 11-17
+    sleep holds, t1_spell_range ``sleep_holds``): the ladder goes on as before (the 11-10 / 11-17
     approach to a sleeping T1 included), and the verdict is asked again on every board.  With an
     approach committed, the use it reaches waits for the wanted piles its circle would delete
     (``deferrable``, destruction_loot ``deferred``, 2026-12-15).
@@ -523,7 +523,7 @@ def deferrable(policy, snapshot) -> bool:
     """Whether ``loot_first`` refuses the fetch before a use only for the committed approach to a
     *Destruction* (threat_tiers ``approach_committed``): no T1 can act by this module's reading --
     no verdict (no T1 known, or below 50F) or ``CARRY_ON`` (every known T1 asleep, a remembered
-    one only while t1_spell_range ``_sleep_holds``, and not 即死: ``instant_death`` counts the
+    one only while t1_spell_range ``sleep_holds``, and not 即死: ``instant_death`` counts the
     sleepers, owner 2026-12-07).  Under ``DESTROY``, ``LEAVE``, ``PENDING`` and ``INSTANT_DEATH``
     nothing is fetched first as before.
 

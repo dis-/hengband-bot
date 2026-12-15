@@ -188,7 +188,7 @@ READERS = {
         "an awake visible hostile that can attack the player from where it stands",
     ("threat_escape", "out_of_reach", "projectable"):
         "a monster from which no line projects to the player (out of reach)",
-    ("t1_spell_range", "_sleep_holds", "projectable"):
+    ("t1_spell_range", "sleep_holds", "projectable"):
         "a remembered sleeper's grid the board does not show: the game's view (CAVE_VIEW) of it, "
         "read with unknown grids open (a sleep is held only where no view can reach)",
     ("threat_tiers", "_seen_and_projectable", "projectable"):
@@ -196,6 +196,9 @@ READERS = {
     ("hunted_fetch", "_refused", "projectable"):
         "a hunted item's route cell a known T1 (asleep too, owner 2026-12-07) or a T1 of the leave "
         "held reaches, with unknown grids open (supervisor 2026-12-15)",
+    ("drop_seek", "_company", "projectable"):
+        "a hostile that may join the fight at a detected good dropper's cell: a line from that cell, "
+        "with unknown grids open (supervisor 2026-12-16, drop_seek)",
     # straight_line: the board's line of sight, a known glass grid stopping it.
     ("line_of_fire", "danger", "straight_line"):
         "the danger reading's line with the map memory",
@@ -338,9 +341,10 @@ SIDES = {
     ("policy_combat", "_note_summoner_counter_targets"): "danger",
     ("return_yield", "awake_visible_hostile_projectable"): "danger",
     ("threat_escape", "out_of_reach"): "danger",
-    ("t1_spell_range", "_sleep_holds"): "danger",
+    ("t1_spell_range", "sleep_holds"): "danger",
     ("threat_tiers", "_seen_and_projectable"): "danger",
     ("hunted_fetch", "_refused"): "danger",
+    ("drop_seek", "_company"): "danger",
     ("policy", "_player_can_see_empty_cell"): "action",
     ("policy_opening", "_opening_q1_shot"): "action",
     ("quest25_geometry", "los"): "map",

@@ -193,7 +193,7 @@ class HuntedFetch1215Test(unittest.TestCase):
         snapshot = board(monsters=[sleeper])
         policy = fresh_policy(self, snapshot)
         _, merged = ask(policy, snapshot, leave(), lambda *_: None)
-        route, avoided = hunted_fetch._route(policy, merged, [], frozenset({RING}), (), None)
+        route, avoided = hunted_fetch.safe_route(policy, merged, [], frozenset({RING}), (), None)
         self.assertTrue(avoided)
         from hengbot import t1_spell_range
         t1s = t1_spell_range.known_t1s(policy, merged)

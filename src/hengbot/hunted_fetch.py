@@ -49,7 +49,7 @@ was asked in front of, unchanged:
   radius, where the game moves them toward the player whatever the line of sight
   (monster-processor.cpp:701 decide_process_continue: ``cdis <= aaf`` processes it).
 
-On the route (``_route``) a cell is refused when a known T1 (t1_spell_range ``known_t1s``: shown
+On the route (``safe_route``) a cell is refused when a known T1 (t1_spell_range ``known_t1s``: shown
 asleep or awake, and the remembered ones) is within ``CONTACT`` of it, when a T1 of ``leaving``
 (or of ``lined``) has a line to it (line_of_fire ``projectable``, the unknown grids open), or when the casts at
 p95 of the known T1s with a line to it (t1_spell_range ``cast_sum``, read as if awake) sum to the
@@ -85,7 +85,7 @@ ROUTE_PLANS = 6
 MEMORY = "_hunted_fetch_memory"
 
 # Gate findings that end the fetch for the visit once it has stepped.
-_DANGER = frozenset({"instant-death", "t1-in-fire", "t1-threatens", "t1-nearer", "leave-t1-moves"})
+DANGER = frozenset({"instant-death", "t1-in-fire", "t1-threatens", "t1-nearer", "leave-t1-moves"})
 
 
 def _visit(policy, snapshot) -> dict:
@@ -177,7 +177,7 @@ def _refused(policy, snapshot, cell, leaving, t1s, casts) -> bool:
     return total >= snapshot.player.hp
 
 
-def _route(policy, snapshot, hostiles, targets, leaving, max_path_distance) -> tuple:
+def safe_route(policy, snapshot, hostiles, targets, leaving, max_path_distance) -> tuple:
     """(the route to the nearest of ``targets`` none of whose cells is refused, or [], the
     refused cells found)."""
     from hengbot import recall_wait_unknown_path, t1_spell_range
@@ -213,10 +213,21 @@ def _map_key(policy, snapshot) -> str | None:
     return area_mapping.loot_enclosure_key(policy, snapshot)
 
 
+def step_refusal(policy, snapshot, hostiles, leaving=()) -> str | None:
+    """Why no step of a walk to a goal of this floor may be taken on this board: the gate
+    (``refusal``), then the loot owner's block (``block:<reason>``, policy ``_loot_block_reason``,
+    the pack left out), else None.  The one answer of the walks here and in drop_seek."""
+    why = refusal(policy, snapshot, leaving)
+    if why is not None:
+        return why
+    blocked = policy._loot_block_reason(snapshot, hostiles, ignore_pack=True)
+    return None if blocked is None else "block:" + blocked
+
+
 def _declined(memory, snapshot, why: str) -> None:
     memory["why"] = why
     memory["declined"] = (snapshot.turn, why)
-    if why in _DANGER and memory["steps"] > 0:
+    if why in DANGER and memory["steps"] > 0:
         memory["stopped"] = why
 
 
@@ -235,19 +246,15 @@ def key(policy, snapshot, hostiles=None, *, leaving=(), lined=(), max_path_dista
     if hunt_items.walk_memory(policy, snapshot)["decisions"] >= hunt_items.WALK_DECISIONS_MAX:
         _declined(memory, snapshot, "budget")
         return None
-    why = refusal(policy, snapshot, leaving)
+    if hostiles is None:
+        hostiles = policy._strategic_hostiles(snapshot)
+    why = step_refusal(policy, snapshot, hostiles, leaving)
     if why is not None:
         _declined(memory, snapshot, why)
         return None
-    if hostiles is None:
-        hostiles = policy._strategic_hostiles(snapshot)
-    blocked = policy._loot_block_reason(snapshot, hostiles, ignore_pack=True)
-    if blocked is not None:
-        _declined(memory, snapshot, "block:" + blocked)
-        return None
     avoid = frozenset()
     if snapshot.player.position not in found:
-        route, avoid = _route(policy, snapshot, hostiles, found & policy._loot_candidates(snapshot),
+        route, avoid = safe_route(policy, snapshot, hostiles, found & policy._loot_candidates(snapshot),
                               (*leaving, *lined), max_path_distance)
         if not route:
             mapped = _map_key(policy, snapshot) if max_path_distance is None else None

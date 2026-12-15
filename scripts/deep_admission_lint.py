@@ -77,6 +77,9 @@ ALLOWED: dict[tuple[str, str], tuple[int, str]] = {
                                       "cells, at hunt_items walk_key's 50F+ (the walker's own "
                                       "depth); the admission (the *Destruction* means) is not "
                                       "what it asks"),
+    ("drop_seek", "_seek_applies"): (1, "supervisor 2026-12-16: the walk to a detected good dropper "
+                                        "over unknown cells, at the hunted item's walker depth "
+                                        "(hunted_fetch); not the admission"),
 }
 
 

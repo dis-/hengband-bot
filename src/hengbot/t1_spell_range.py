@@ -22,7 +22,7 @@ the 11-22 approach-pending is kept and narrowed only by this destination check):
   a hostile T1 on its own from contact (threat_tiers ``alone_t1``) that can act (``can_act``):
   shown awake, or shown on this floor visit and not shown now (``DEEP_T1``, monster_memory's
   store and window) when it was last shown awake or its sleep can no longer be assumed
-  (``_sleep_holds``, below).  A monster shown asleep casts nothing (monster-processor.cpp:198
+  (``sleep_holds``, below).  A monster shown asleep casts nothing (monster-processor.cpp:198
   ``awake_monster`` returns before any action while ``is_asleep``).
 - the sum: its action count against the player (policy ``_monster_actions``, one player turn),
   each action a cast (``cast_p95``: the p95 of one spell attempt's damage after the player's
@@ -131,7 +131,7 @@ def _remember_t1(policy, snapshot):
             if monster.hostile and threat_tiers.alone_t1(policy, snapshot, monster, contact=True)]
 
 
-def _t1_gone(policy, snapshot, monster) -> bool:
+def gone_from_cell(policy, snapshot, monster) -> bool:
     shown = monster_memory.shown_by_index(snapshot).get(monster.index)
     if shown is not None:
         return shown.race_id != monster.race_id
@@ -153,7 +153,7 @@ def _noise_heard(snapshot, monster) -> bool:
                for message in snapshot.messages)
 
 
-def _sleep_holds(policy, snapshot, monster) -> bool:
+def sleep_holds(policy, snapshot, monster) -> bool:
     """``monster``, remembered asleep at its last shown cell, cannot have woken on this board: the
     game lowers its sleep only inside the region of the module's docstring, and no line of this
     board may have woken it (``_noise_heard``)."""
@@ -181,7 +181,7 @@ def _note_wakes(policy, snapshot) -> None:
     shown = monster_memory.shown_by_index(snapshot)
     woken = {key: (replace(monster, asleep=False), turn)
              for key, (monster, turn) in entries.items()
-             if monster.asleep and key[0] not in shown and not _sleep_holds(policy, snapshot, monster)}
+             if monster.asleep and key[0] not in shown and not sleep_holds(policy, snapshot, monster)}
     if woken:
         monster_memory.put(policy, snapshot, DEEP_T1, {**entries, **woken})
 
@@ -263,7 +263,7 @@ def zone(policy, snapshot) -> set:
 def refresh_zone(policy, snapshot) -> None:
     """Every decision: remember the shown T1s, and put the zone in the shared avoid set in place
     of the last board's (another owner's cells stay)."""
-    monster_memory.observe(policy, snapshot, DEEP_T1, _remember_t1, _t1_gone)
+    monster_memory.observe(policy, snapshot, DEEP_T1, _remember_t1, gone_from_cell)
     _note_wakes(policy, snapshot)
     previous = getattr(policy, CELLS, None) or set()
     if previous:

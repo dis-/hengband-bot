@@ -121,10 +121,11 @@ def key(policy, snapshot, hostiles) -> str | None:
 
 
 def walk(policy, snapshot, hostiles, max_path_distance, reason, *, candidates=None,
-         unknown=True, avoid_more=frozenset()) -> str | None:
+         unknown=True, avoid_more=frozenset(), loot=True) -> str | None:
     """The first step of the walk ``path`` plans (its arguments) under ``reason``, its unknown
     cell remembered for the bump (``MEMORY``); None for no walk.  hunt_items' walk takes its
-    steps here too."""
+    steps here too.  ``loot`` False (drop_seek: the goal is a cell beside a monster, not an item):
+    the loot owner's goal (``_loot_target``, whose ledger charges a loot walk) is not set."""
     _note_bump(policy, snapshot)
     route = path(policy, snapshot, hostiles, max_path_distance, candidates, unknown=unknown,
                  avoid_more=avoid_more)
@@ -135,8 +136,9 @@ def walk(policy, snapshot, hostiles, max_path_distance, reason, *, candidates=No
     if _unknown(policy, snapshot, (step.y, step.x)):
         setattr(policy, MEMORY, (tuple(snapshot.floor_key), snapshot.turn,
                                  snapshot.player.position, (step.y, step.x)))
-    policy._loot_target = target
-    policy._loot_walked_target = target
+    if loot:
+        policy._loot_target = target
+        policy._loot_walked_target = target
     policy.last_reason = reason
     policy._declare_reach(target)
     return policy._step_toward(snapshot, step)

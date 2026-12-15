@@ -434,6 +434,9 @@ REGISTRY = (
     # hunt_items
     S("_hunt_walk_memory", "hunt_items", FLOOR,
       "the floor visit's walk to the hunt piles before and during a Recall: its decisions (WALK_DECISIONS_MAX) and the piles stood on and not taken (supervisor 2026-11-28)."),
+    # drop_seek
+    S("_drop_seek_memory", "drop_seek", FLOOR,
+      "the floor visit's walk to a detected good dropper: the target walked to, its best distance and stall, the decisions spent (hunt_items.WALK_DECISIONS_MAX), the targets ended (reached, abandoned with the reason) and the counts the arrival line reads (supervisor 2026-12-16)."),
     # hunted_fetch
     S("_hunted_fetch_memory", "hunted_fetch", FLOOR,
       "the floor visit's hunted items (known, fetched), the reason the last ask declined, the fetch's steps and its stop, and the shown monsters' cells of the last board (supervisor 2026-12-15)."),
@@ -654,6 +657,8 @@ REGISTRY = (
       "monster_memory: disenchant avoid seen (no comment at its definition)", destruction=True),
     S("_kept_guardian_seen", "monster_memory", LIFE,
       "The floor's guardian a *Destruction* must not reach at its last shown cell while out of detection, read by the walk toward a use only (destruction_use._walk_spared_positions; n1-c life-222 2026-11-25, owner answer (b)-4)", destruction=True),
+    S("_drop_seek_seen", "monster_memory", LIFE,
+      "The good droppers (drop_hunt.race_qualifies) at their last shown cell, the goals of the walk to a detected one (monster_memory.DROP_SEEK; drop_seek, supervisor 2026-12-16)", destruction=True),
     S("_deep_t1_seen", "monster_memory", LIFE,
       "The 50F+ monsters T1 alone from contact at their last shown cell (monster_memory.DEEP_T1; t1_spell_range, n1-c life-226 2026-11-30)", destruction=True),
     S("_paralyser_left", "monster_memory", LIFE,
@@ -2762,6 +2767,9 @@ RESTART = {
     "_hunt_walk_memory": Restart(MAY_BE_LOST, "hunt_items",
                                  "a new process walks to the piles again within a fresh "
                                  "WALK_DECISIONS_MAX"),
+    "_drop_seek_memory": Restart(MAY_BE_LOST, "drop_seek",
+                                 "a new process may walk again to a dropper it ended before the "
+                                 "restart, within a fresh bound; the visit's counts restart"),
     "_hunted_fetch_memory": Restart(MAY_BE_LOST, "hunted_fetch",
                                     "a new process counts the floor's hunted items again from "
                                     "its board and walks within the hunt walker's bound"),
@@ -2802,6 +2810,8 @@ RESTART = {
                                    "a new process remembers the guardian from the next board "
                                    "that shows it"),
     # monster_memory.DEEP_T1 (t1_spell_range): the deep T1s shown before a restart are lost.
+    "_drop_seek_seen": Restart(MAY_BE_LOST, "monster_memory",
+                               "a new process remembers them from the next board that shows them"),
     "_deep_t1_seen": Restart(MAY_BE_LOST, "monster_memory",
                              "a new process remembers them from the next board that shows them"),
     "_t1_spell_range_cells": Restart(REBUILT, "t1_spell_range",

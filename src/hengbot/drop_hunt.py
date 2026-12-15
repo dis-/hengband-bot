@@ -138,11 +138,40 @@ def passes(policy, snapshot, monster) -> bool:
     from hengbot import threat_tiers  # import cycle
     if threat_tiers.instant_death(policy, snapshot).holds:
         return False
+    return fight_holds(policy, snapshot, monster)
+
+
+def fight_holds(policy, snapshot, monster, company=()) -> bool:
+    """Test 5 for ``monster`` (the module docstring), and with ``company`` (drop_seek: the other
+    hostiles in line of the cell the fight would happen at, supervisor 2026-12-16) the same p95
+    projection of the monster and its company together, every one from contact, over the same
+    actions, below the HP less the larger reserve (threat_projection ``plan_reserve`` of the
+    group's next action).  The company is projected, not killed: the kill's actions stay the
+    monster's own.  Past the projection's cost cap the bound's high side answers."""
     read = kill_reading(policy, snapshot, monster)
     if read is None:
         return False
     actions, incoming, reserve = read
-    return actions <= KILL_ACTIONS_MAX and incoming < snapshot.player.hp - reserve
+    hp = snapshot.player.hp
+    if actions > KILL_ACTIONS_MAX or incoming >= hp - reserve:
+        return False
+    if not company:
+        return True
+    from hengbot.threat_projection import Projection, plan_reserve  # import cycle
+    group = [monster, *company]
+    one_turn = policy.threat_prediction(snapshot, group, 1, contact=True)
+    projection = Projection(policy, snapshot, group, one_turn, contact=True)
+    _low, high = projection.incoming(snapshot, max(1, actions), hasted_turns=0,
+                                     speed=snapshot.player.speed)
+    reserve = max(reserve, plan_reserve(snapshot.player.max_hp, one_turn["operational_total"]))
+    return high < hp - reserve
+
+
+def dropped(policy, snapshot, monster) -> bool:
+    """``monster`` was read a target and dropped on this floor visit (``MEMORY`` "dropped")."""
+    memory = getattr(policy, MEMORY, None)
+    return (memory is not None and memory.get("floor") == snapshot.floor_key
+            and (monster.index, monster.race_id) in memory["dropped"])
 
 
 def target(policy, snapshot, monster) -> bool:
