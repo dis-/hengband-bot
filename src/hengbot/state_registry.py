@@ -623,8 +623,13 @@ REGISTRY = (
       "misses on one item (supervisor 2026-11-27)"),
     S("_realm_spell_lists", "realm_spells", LIFE,
       "realm_spells: book -> the last spell list the game drew of the caster's Sorcery book (the "
-      "spell_list record: each spell's status, level, mana and fail, with the mana, level and "
-      "stun it was drawn under); a learned spell the game announced is marked learned in it"),
+      "spell_list record: each spell's status, name, level, mana and fail, with the mana, level, "
+      "stun and decision sequence it was drawn under); a learned spell the game announced is "
+      "marked learned in it"),
+    S("_realm_spell_refresh_pending", "realm_spell_book", LIFE,
+      "realm_spell_book: the books whose spell list the CLI's wall-clock timer latched for a "
+      "turn-free re-read (request_spell_list_refresh; the spectator's list older than the "
+      "interval, owner 2026-12-15); periodic_key reads them on a safe filler"),
     S("_realm_spell_resume_attempts", "realm_spell_book", LIFE,
       "realm_spell_book: book -> (reads asked, decision sequence of the last) of the turn-free "
       "reads of a carried cast book's missing spell list (resume_read_key)"),
@@ -2853,6 +2858,9 @@ RESTART = {
     # again at the head of a decision (realm_spell_book.resume_read_key, turn-free).
     "_realm_spell_lists": Restart(MAY_BE_LOST, "realm_spells",
                                   "the next decision's turn-free browse shows each list again"),
+    "_realm_spell_refresh_pending": Restart(MAY_BE_LOST, "realm_spell_book",
+                                            "the CLI timer latches it again while the "
+                                            "spectator's list is older than the interval"),
     "_realm_spell_resume_attempts": Restart(MAY_BE_LOST, "realm_spell_book",
                                             "per process: a new process asks again"),
     # quest_opening_readiness: the next opening decision evaluates the same readiness again.

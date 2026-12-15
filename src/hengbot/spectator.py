@@ -274,6 +274,113 @@ def spectator_magic_eater_powers(cache: Mapping[str, object]) -> dict:
     return {kind: lists.get(kind) for kind in SPECTATE_MAGIC_EATER_KINDS}
 
 
+# Owner 2026-12-15 「n1-a 覚えている魔法と現在の成功率の一覧を観戦画面に追加」: the learned
+# spells of each book the game's spell list showed (realm_spells.observe_list keeps the record;
+# status available/untried = learned, realm_spells.STATUS_LEARNED).  Unknown, forgotten and
+# illegible rows are not listed.
+SPECTATE_LEARNED_SPELL_STATUSES = ("available", "untried")
+SPECTATE_REALM_SPELL_LISTS = "_realm_spell_lists"
+
+
+def _learned_spell_rows(book: int, rows: Mapping) -> list[dict]:
+    """The viewer rows of one shown book: learned spells in spell order, the success shown as
+    100 - the fail the game drew (None when the list drew no fail)."""
+    learned = []
+    for spell_id in sorted(spell for spell in rows if isinstance(spell, int)):
+        row = rows[spell_id]
+        if not isinstance(row, Mapping) or row.get("status") not in SPECTATE_LEARNED_SPELL_STATUSES:
+            continue
+        fail = row.get("fail")
+        learned.append({"book": book, "spell_id": spell_id, "name": row.get("name"),
+                        "level": row.get("level"), "mana": row.get("mana"),
+                        "success": 100 - fail if type(fail) is int else None})
+    return learned
+
+
+def observe_realm_spells(cache: dict, snapshot, policy, now: float | None = None) -> dict:
+    """Update the per-life cache of the caster's spell lists the game displayed to the bot.
+
+    Read from the policy's kept ``spell_list`` records (realm_spells.observe_list: the cast, the
+    study and the browse draw the list; the browse takes no game time).  A book's entry is
+    replaced only by a newer reading (a later game turn, or the same turn on another decision:
+    a re-browse); ``now`` stamps when it was read, the refresh cadence's clock.  Nothing is
+    estimated between readings.  A different class or a game turn going backwards (a new life)
+    clears the cache, as observe_magic_eater_powers does."""
+    player = snapshot.player
+    turn = getattr(snapshot, "turn", 0)
+    if (cache.get("class_id") != player.class_id
+            or turn < cache.get("turn", turn)):
+        cache.clear()
+    cache["class_id"], cache["turn"] = player.class_id, turn
+    lists = getattr(policy, SPECTATE_REALM_SPELL_LISTS, None) if policy is not None else None
+    for book, shown in (lists.items() if isinstance(lists, Mapping) else ()):
+        if not isinstance(book, int) or not isinstance(shown, Mapping):
+            continue
+        books = cache.setdefault("books", {})
+        held = books.get(book)
+        shown_turn, sequence = shown.get("turn"), shown.get("sequence")
+        if not isinstance(shown_turn, int):
+            continue
+        if held is not None and (shown_turn < held["turn"] or (
+                shown_turn == held["turn"] and sequence == held.get("sequence"))):
+            continue
+        if cache.get("realm_id") != shown.get("realm_id"):
+            books.clear()
+            cache.get("observed_at", {}).clear()
+            cache["realm_id"] = shown.get("realm_id")
+        books[book] = {"turn": shown_turn, "sequence": sequence,
+                       "rows": _learned_spell_rows(book, shown.get("rows") or {})}
+        if now is not None:
+            cache.setdefault("observed_at", {})[book] = now
+    return cache
+
+
+def resume_realm_spells(content: Mapping[str, object]) -> dict:
+    """The spell-list cache a previous bot process of this viewer wrote to spectate.json, so a
+    restart keeps the list and its age (a new life is told apart by observe_realm_spells)."""
+    spells = content.get("realm_spells")
+    if not isinstance(spells, Mapping) or not isinstance(spells.get("books"), list):
+        return {}
+    class_id = spells.get("class_id")
+    books, observed_at = {}, {}
+    for entry in spells["books"]:
+        if not (isinstance(entry, Mapping) and type(entry.get("book")) is int
+                and type(entry.get("turn")) is int and isinstance(entry.get("rows"), list)):
+            continue
+        books[entry["book"]] = {"turn": entry["turn"], "sequence": entry.get("sequence"),
+                                "rows": [dict(row) for row in entry["rows"]
+                                         if isinstance(row, Mapping)]}
+        stamp = entry.get("observed_at")
+        if type(stamp) in (int, float) and math.isfinite(stamp):
+            observed_at[entry["book"]] = stamp
+    if not books or type(class_id) is not int:
+        return {}
+    return {"class_id": class_id, "realm_id": spells.get("realm_id"),
+            "turn": max(entry["turn"] for entry in books.values()),
+            "books": books, "observed_at": observed_at}
+
+
+def realm_spell_stale_books(cache: Mapping[str, object], now: float,
+                            interval_seconds: float) -> tuple[int, ...]:
+    """The cache's books read longer ago than the interval (or with no wall-clock stamp)."""
+    observed = cache.get("observed_at", {})
+    return tuple(book for book in sorted(cache.get("books", {}))
+                 if book not in observed or now - observed[book] >= interval_seconds)
+
+
+def spectator_realm_spells(cache: Mapping[str, object]) -> dict | None:
+    """Viewer field: each shown book's learned spells with the turn and wall-clock time it was
+    read, or None while no list was shown (a class without spells never has one)."""
+    books = cache.get("books") or {}
+    if not books:
+        return None
+    observed = cache.get("observed_at", {})
+    return {"class_id": cache.get("class_id"), "realm_id": cache.get("realm_id"),
+            "books": [{"book": book, "turn": entry["turn"], "sequence": entry.get("sequence"),
+                       "observed_at": observed.get(book), "rows": list(entry["rows"])}
+                      for book, entry in sorted(books.items())]}
+
+
 class SpectatorWriter:
     """Atomic snapshot plus bounded, unthrottled frames; I/O fails open."""
 
@@ -290,7 +397,11 @@ class SpectatorWriter:
         self.last_write: float | None = None
         self.last_error_report: float | None = None
         self.tile_panel_counts: dict[str, int] = {}
-        self.magic_eater_powers: dict[str, object] = self._resume_magic_eater_powers()
+        resumed = self._resume_content()
+        self.magic_eater_powers: dict[str, object] = (
+            resume_magic_eater_powers(resumed) if resumed is not None else {})
+        self.realm_spells: dict[str, object] = (
+            resume_realm_spells(resumed) if resumed is not None else {})
         # The board the last threat judgement was made on, and the judgement (one per board).
         self.threat_board: tuple | None = None
 
@@ -314,6 +425,10 @@ class SpectatorWriter:
             self.pending_frame = None
         try:
             observe_magic_eater_powers(self.magic_eater_powers, snapshot, self.clock())
+        except Exception as error:
+            self._report(self.clock(), error)
+        try:
+            observe_realm_spells(self.realm_spells, snapshot, policy, self.clock())
         except Exception as error:
             self._report(self.clock(), error)
         self.messages = merge_seen_messages(
@@ -355,6 +470,9 @@ class SpectatorWriter:
                     self.magic_eater_powers)
                 content["magic_eater_powers_observed_at"] = dict(
                     self.magic_eater_powers.get("observed_at", {}))
+            spells = spectator_realm_spells(self.realm_spells)
+            if spells is not None:
+                content["realm_spells"] = spells
             content["tile_player"] = spectator_tile_player(
                 player.class_id, getattr(policy, "_spectator_sex_title", None))
             if policy is not None:
@@ -426,12 +544,16 @@ class SpectatorWriter:
     def magic_eater_stale_kinds(self, interval_seconds: float) -> tuple[str, ...]:
         return magic_eater_stale_kinds(self.magic_eater_powers, self.clock(), interval_seconds)
 
-    def _resume_magic_eater_powers(self) -> dict:
+    def realm_spell_stale_books(self, interval_seconds: float) -> tuple[int, ...]:
+        return realm_spell_stale_books(self.realm_spells, self.clock(), interval_seconds)
+
+    def _resume_content(self) -> Mapping | None:
+        """The spectate.json a previous bot process wrote, or None."""
         try:
             content = json.loads(self.path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            return {}
-        return resume_magic_eater_powers(content) if isinstance(content, Mapping) else {}
+            return None
+        return content if isinstance(content, Mapping) else None
 
     def commit_frame(self) -> None:
         """Publish the pre-action screen only after the action was posted."""

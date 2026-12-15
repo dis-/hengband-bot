@@ -1,0 +1,119 @@
+{
+ "type": "spell_list",
+ "turn": 4950981,
+ "protocol_version": 4,
+ "player": {
+  "level": 34,
+  "mp": 141,
+  "max_mp": 141,
+  "class_id": 7,
+  "race_id": 8,
+  "status": {
+   "afraid": false,
+   "blind": false,
+   "confused": false,
+   "cut": false,
+   "cut_rank": 0,
+   "cut_rank_name": "none",
+   "hallucinated": false,
+   "paralyzed": false,
+   "poisoned": false,
+   "stun_rank": 0,
+   "stun_rank_name": "none",
+   "stunned": false
+  }
+ },
+ "spell_list": {
+  "realm_id": 4,
+  "spells": [
+   {
+    "fail": 5,
+    "info": "未経験",
+    "level": 17,
+    "mana": 16,
+    "name": "ワンダー",
+    "proficiency": "[初]",
+    "proficiency_mark": false,
+    "spell_id": 8,
+    "status": "untried"
+   },
+   {
+    "fail": 5,
+    "info": "未経験",
+    "level": 19,
+    "mana": 19,
+    "name": "カオス・ボルト",
+    "proficiency": "[初]",
+    "proficiency_mark": false,
+    "spell_id": 9,
+    "status": "untried"
+   },
+   {
+    "fail": 5,
+    "info": "未経験",
+    "level": 21,
+    "mana": 21,
+    "name": "ソニック・ブーム",
+    "proficiency": "[初]",
+    "proficiency_mark": false,
+    "spell_id": 10,
+    "status": "untried"
+   },
+   {
+    "fail": 5,
+    "info": "未経験",
+    "level": 23,
+    "mana": 24,
+    "name": "破滅の矢",
+    "proficiency": "[初]",
+    "proficiency_mark": false,
+    "spell_id": 11,
+    "status": "untried"
+   },
+   {
+    "fail": 5,
+    "info": "未経験",
+    "level": 25,
+    "mana": 26,
+    "name": "ファイア・ボール",
+    "proficiency": "[初]",
+    "proficiency_mark": false,
+    "spell_id": 12,
+    "status": "untried"
+   },
+   {
+    "fail": 9,
+    "info": "効力:34",
+    "level": 25,
+    "mana": 18,
+    "name": "テレポート・アウェイ",
+    "proficiency": "[エ]",
+    "proficiency_mark": false,
+    "spell_id": 13,
+    "status": "available"
+   },
+   {
+    "fail": 45,
+    "info": "未経験",
+    "level": 30,
+    "mana": 32,
+    "name": "破壊の言葉",
+    "proficiency": "[初]",
+    "proficiency_mark": false,
+    "spell_id": 14,
+    "status": "untried"
+   },
+   {
+    "fail": 65,
+    "info": "未知",
+    "level": 35,
+    "mana": 64,
+    "name": "ログルス発動",
+    "proficiency": "[初]",
+    "proficiency_mark": false,
+    "spell_id": 15,
+    "status": "unknown"
+   }
+  ]
+ }
+}

@@ -20037,6 +20037,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "realm_spell_book.py:_refresh_pending_book": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "realm_spell_book.py:_stale_book": {
     "classification": "data",
     "rows": [

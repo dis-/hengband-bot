@@ -198,6 +198,7 @@ table.kv td.k { color: var(--muted); white-space: nowrap; width: 1%; }
       <section><h2>見えているモンスター（視界・テレパシー・感知）</h2><div class="threat-line" id="monsters-engagement"></div><div class="scroll"><table class="kv" id="monsters"></table></div></section>
       <section><h2>打撃（C 画面）</h2><table class="kv" id="melee"></table></section>
       <section id="me-powers-section" style="display:none"><h2>取り込んだ魔道具（魔道具術師の一覧）</h2><table class="kv" id="me-powers"></table></section>
+      <section id="realm-spells-section" style="display:none"><h2>覚えている呪文（呪文の一覧）</h2><table class="kv" id="realm-spells"></table></section>
       <section><h2>耐性・能力</h2><div id="abilities"></div></section>
       <section><h2>一時的な効果・状態異常</h2><div id="effects"></div></section>
     </div>
@@ -1232,7 +1233,7 @@ table.kv td.k { color: var(--muted); white-space: nowrap; width: 1%; }
   }
 
   function renderPanels(s) {
-    var key = JSON.stringify([s.equipment, s.inventory, s.monsters, s.threat_engagement, s.melee, s.melee_expected, s.abilities, s.status, s.magic_eater_powers]);
+    var key = JSON.stringify([s.equipment, s.inventory, s.monsters, s.threat_engagement, s.melee, s.melee_expected, s.abilities, s.status, s.magic_eater_powers, s.realm_spells]);
     if (key === lastPanelKey) { return; }
     lastPanelKey = key;
     var has = function (k) { return s[k] !== undefined && s[k] !== null; };
@@ -1324,6 +1325,25 @@ table.kv td.k { color: var(--muted); white-space: nowrap; width: 1%; }
         meRows.push([" ", { text: "ゲームのターン " + listed.turn + " に一覧で確認", cls: "empty" }, " ", " "]);
       });
       fillTable("me-powers", meRows);
+    }
+
+    // 呪文を使う職業だけ: bot がゲームの呪文の一覧（閲覧・詠唱・学習で出る「Lv MP 失率」の表）で
+    // 最後に読んだ値（推定はしない）。成功率は 100 − その時の失率。覚えていない呪文は載せない。
+    // 魔道具術師の一覧と同じく、読んだ時のゲームのターンを出すので古い一覧だと分かる。
+    var rs = has("realm_spells") ? s.realm_spells : null;
+    $("realm-spells-section").style.display = rs ? "" : "none";
+    if (rs) {
+      var spellRows = [];
+      (rs.books || []).forEach(function (b) {
+        var label = (Number(b.book) + 1) + "冊目";
+        if (!(b.rows || []).length) { spellRows.push([label, { text: "覚えた呪文なし", cls: "empty" }, " ", " ", " "]); }
+        (b.rows || []).forEach(function (r) {
+          var ok = r.success === null || r.success === undefined ? { text: "成功率 不明", cls: "empty" } : "成功率 " + r.success + "%";
+          spellRows.push([label, r.name, "Lv " + r.level, "MP " + r.mana, ok]);
+        });
+        spellRows.push([" ", { text: "ゲームのターン " + b.turn + " に一覧で確認", cls: "empty" }, " ", " ", " "]);
+      });
+      fillTable("realm-spells", spellRows);
     }
 
     var ab = $("abilities"); ab.textContent = "";
