@@ -40,7 +40,7 @@ The whole floor (owner 2026-11-22, verbatim: 「感知したというが、テ�
 強力発動ならクエスト全域をカバーできるはずだが」; kill-all patrol 「テレパシーだけで「いない」と決めない」).
 n1-c life-221 (Quest 33, 2026-11-23 12:56-12:59): the kill lines credited two of the three Its and two
 of the three Bokrugs; the others died unnamed (「何かは死んだ。」 at 4485506, an unseen kill; the race is
-in no line, q2_kill_credit ``_killed`` reads none) and no later detection showed them (from [1,19],
+in no line, game_messages ``killed`` reads none) and no later detection showed them (from [1,19],
 [2,20], [1,17] and [1,16] at radius 45, every placement of theirs inside).  ``living`` still read one
 of each, so the 段2 lure (``after_races_dead`` [393, 595, 489]) never began, every stand of 段1 had
 nothing coming and the 段3 stands waited for the Queens: after a teleport to [7,72] and one detection

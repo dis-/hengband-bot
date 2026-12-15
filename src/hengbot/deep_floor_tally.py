@@ -30,7 +30,7 @@ The keys (a key is left out while it is zero):
 - ``gd``: good droppers (drop_hunt ``race_qualifies``: the race drops good or great, does not
   multiply, is not RES_ALL, and its level reaches the floor's ``level_line``), each monster once a
   visit -- ``n`` known (seen or sensed), ``k`` killed (gone from the board while a kill line names its
-  race, q2_kill_credit ``_killed``), ``e`` erased (gone on the flash board within the worst radius
+  race, game_messages ``killed``), ``e`` erased (gone on the flash board within the worst radius
   of the cast); alive at the leave = n - k - e.
 
 Cost: one pass over the board's found items and hostiles per decision (the lines' own readers do
@@ -196,7 +196,7 @@ class FloorTally:
                 row[0], row[1] = monster.position.y, monster.position.x
         killed = Counter()
         if fresh:
-            from hengbot.q2_kill_credit import _killed  # the one parser of a kill line
+            from hengbot.game_messages import killed as _killed  # the one parser of a kill line
             for message in snapshot.messages:
                 kill = _killed(message)
                 if kill is not None:

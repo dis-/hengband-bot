@@ -24,41 +24,19 @@ victim (何か) names no race and does not count.
 """
 from __future__ import annotations
 
-import re
 from collections import Counter
 
-from hengbot.game_messages import ECHIZEN_PREFIX, ECHIZEN_PREFIX_EN, KILL_LINES, KILL_LINES_EN
+from hengbot import game_messages
 from hengbot.model import Position
 from hengbot.policy_constants import Q2_BREEDER_RACES
 
 QUEST_ID = 2
 _RECORD = "_q2_kill_credit"
-_KILL_LINES = KILL_LINES
-_KILL_LINES_EN = KILL_LINES_EN
-_ECHIZEN = (ECHIZEN_PREFIX, ECHIZEN_PREFIX_EN)
-_REPEAT = re.compile(r" <x([1-9]\d*)>$")
 
 
 def _killed(message: str) -> tuple[str, int] | None:
-    """(victim's name, times) of a kill line, else None."""
-    times = 1
-    repeat = _REPEAT.search(message)
-    if repeat is not None:
-        times = int(repeat.group(1))
-        message = message[:repeat.start()]
-    for prefix in _ECHIZEN:
-        message = message.removeprefix(prefix)
-    for line in _KILL_LINES:
-        if message.endswith(line):
-            return message[:-len(line)], times
-    for line in _KILL_LINES_EN:
-        if message.lower().startswith(line.lower()) and message.endswith("."):
-            name = message[len(line):-1]
-            return name.removeprefix("the ").removeprefix("The "), times
-    if message.endswith(" dies.") or message.endswith(" is destroyed."):
-        name = message.rsplit(" ", 2 if message.endswith(" is destroyed.") else 1)[0]
-        return name.removeprefix("the ").removeprefix("The "), times
-    return None
+    """(victim's name, times) of a kill line, else None (game_messages.killed, the one parser)."""
+    return game_messages.killed(message)
 
 
 def observe(policy, snapshot) -> None:

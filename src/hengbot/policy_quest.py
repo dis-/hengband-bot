@@ -1,7 +1,7 @@
 from __future__ import annotations
 from hengbot import angband_finale_battle
 from hengbot import reasons as reasons_registry
-from hengbot import finale_prep, return_start, search_ban
+from hengbot import finale_prep, game_messages, return_start, search_ban
 from hengbot import angband_cap, attack_expectation, combat_answer, quest_optional_carry, quest_supply_gate
 from hengbot import angband_hold, conquest_budget, destruction_means, spare_gear
 from hengbot.stair_destination import down_destination
@@ -227,7 +227,6 @@ from hengbot.policy_constants import (
     Q34_FINAL_DOOR_ATTEMPT_LIMIT,
     Q34_SEQUENCE_DOOR_ATTEMPT_LIMIT,
     Q34_OPENING_DOOR_ATTEMPT_LIMIT,
-    FIXED_TARGET_DEFEAT_VERBS,
     RUBBLE_REJECT_LIMIT,
     NAV_ESCAPE_STEP_LIMIT,
     STUCK_WINDOW,
@@ -3625,20 +3624,17 @@ class QuestMixin(OpeningRouteMixin):
         target_names = self._quest_strategy_visible_target_names.setdefault(
             profile.quest_id, {}
         )
-        defeat_messages = tuple(
-            message for message in snapshot.messages
-            if any(verb in message for verb in FIXED_TARGET_DEFEAT_VERBS)
-        )
+        # The victims the board's kill lines name (game_messages.killed, the one parser).
+        defeated_names = {
+            killed[0] for message in snapshot.messages
+            if (killed := game_messages.killed(message)) is not None
+        }
 
         throw_exp = self._quest_strategy_throw_exp.pop(profile.quest_id, None)
 
         def defeated_by_message(target) -> bool:
             name = target_names.get(target)
-            if bool(name) and any(
-                f"{name}{verb}" in message
-                for message in defeat_messages
-                for verb in FIXED_TARGET_DEFEAT_VERBS
-            ):
+            if bool(name) and name in defeated_names:
                 return True
             # The defeat message can scroll past between boards (2026-10-12
             # Linux smoke: only the level-up messages arrived). Experience

@@ -28,21 +28,66 @@ The record resets when the worn weapons change (the measure belongs to the weapo
 struck with) and on a landed blow that hurts or kills its target.  Monsters the game says are
 invulnerable and RES_ALL races (their damage is divided by 100, attack_expectation
 ``res_all_landing``) are not measured.
+
+Kills are read by game_messages ``killed`` (every kill line, 「せっかくだから」 and the explosions):
+n1-a life-550 (Chaos Warrior Lv34, 2026-12-16, turns 4720769-4720804) killed eight イウォーク with
+one blow each, 「イウォークを葬り去った。」, a line this module's own list lacked, so eight kills
+became eight blows that did no damage and melee counted nothing for the rest of the life.
+
+The struck monster is read only when it is the one: the blow line names a race, not a monster, so
+with several of that name in reach (owner 2026-12-16 「集団の敵の評価がおかしく過剰に逃げを出して
+いる」) a blow is not counted.  The candidates are the visible monsters of that name next to the
+player on the board before the blow (where they stood when it was struck: a board is sent when the
+player's turn comes) and on this board (a monster that moved after it); a blow is counted only
+when that is one monster, by its index, and it is on this board.  Without the board before (the
+first board of a process), the one visible monster of that name must be next to the player.
 """
 
 from __future__ import annotations
 
 import re
 
+from hengbot import game_messages
+
 FUTILE_LANDED = 8
-RECORD = "_melee_landed_unhurt"  # (worn weapon names, landed blows that did no damage in a row)
+# (worn weapon names, landed blows that did no damage in a row, the board's reach) -- the reach is
+# ((player y, player x), ((index, name, y, x), ...)) of the visible monsters; an older 2-tuple
+# record reads as no board before.
+RECORD = "_melee_landed_unhurt"
+REACH = 1  # a melee blow strikes a monster next to the player (Chebyshev 1)
 
 _LANDED = re.compile(r"^(?P<name>.+?)を攻撃した。(?: <x(?P<count>\d+)>)?$")
-_KILLED = re.compile(r"^(?P<name>.+?)(?:を倒した。|を殺した。|は死んだ。|を破壊した。|は破壊された。)")
 
 
 def _weapons(snapshot) -> tuple:
     return tuple(item.name for item in snapshot.equipment if item.slot in ("main_hand", "sub_hand"))
+
+
+def _reach(snapshot) -> tuple:
+    player = snapshot.player.position
+    return ((player.y, player.x),
+            tuple((monster.index, monster.name, monster.position.y, monster.position.x)
+                  for monster in snapshot.visible_monsters))
+
+
+def _beside(reach, name) -> set:
+    """The indices of the visible monsters named ``name`` next to the player on ``reach``."""
+    (py, px), monsters = reach
+    return {index for index, each, y, x in monsters
+            if each == name and max(abs(y - py), abs(x - px)) <= REACH}
+
+
+def _struck(snapshot, before, name):
+    """The one visible monster the blows named ``name`` struck, else None (module text)."""
+    seen = {monster.index: monster for monster in snapshot.visible_monsters if monster.name == name}
+    candidates = _beside(_reach(snapshot), name)
+    if before is not None:
+        candidates |= _beside(before, name)
+    elif len(seen) != 1:
+        return None
+    if len(candidates) != 1:
+        return None
+    return seen.get(next(iter(candidates)))
 
 
 def _resists_all(policy, monster) -> bool:
@@ -64,23 +109,24 @@ def observe(policy, snapshot) -> None:
     weapons = _weapons(snapshot)
     record = getattr(policy, RECORD, None)
     count = record[1] if record is not None and record[0] == weapons else 0
+    before = record[2] if record is not None and len(record) > 2 else None
     landed = {} if snapshot.player.hallucinated else _landed(snapshot.messages)
     if landed:
-        killed = {match["name"] for message in snapshot.messages
-                  if (match := _KILLED.match(message)) is not None}
+        killed = {victim[0] for message in snapshot.messages
+                  if (victim := game_messages.killed(message)) is not None}
         for name, blows in landed.items():
             seen = [monster for monster in snapshot.visible_monsters if monster.name == name]
             if name in killed or any(monster.health not in (None, "unhurt") for monster in seen):
                 count = 0  # the blows hurt or killed it: the melee works
                 break
-            if not seen or any(
-                    monster.health is None or monster.invulnerable
-                    or _resists_all(policy, monster)
-                    for monster in seen):
-                continue  # nothing to read the blows from, or the game reduces them itself
+            struck = _struck(snapshot, before, name)
+            if (struck is None or struck.health is None or struck.invulnerable
+                    or _resists_all(policy, struck)):
+                continue  # not one monster to read, or the game reduces the blows itself
             count += blows
-    if record != (weapons, count):
-        setattr(policy, RECORD, (weapons, count))
+    reach = _reach(snapshot)
+    if record != (weapons, count, reach):
+        setattr(policy, RECORD, (weapons, count, reach))
 
 
 def futile(policy, snapshot) -> bool:

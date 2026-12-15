@@ -128,7 +128,7 @@ from hengbot.item_reservation import decision_memo
 from hengbot.model import Position
 from hengbot.policy_constants import RANGED_MAX_DISTANCE, REST_MACRO, WAIT_KEY
 from hengbot.projection_path import projection_path
-from hengbot.q2_kill_credit import _killed as kill_line
+from hengbot.game_messages import killed as kill_line
 from hengbot.q34_recharge import REST_KEY as RECHARGE_REST_KEY
 
 FIELD = "summon_answer"

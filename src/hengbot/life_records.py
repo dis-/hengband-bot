@@ -130,7 +130,7 @@ def _count(table: dict, name: str, times: int = 1) -> None:
 def kill_lines(messages) -> int:
     """The kill lines among ``messages`` (game_messages: the player's kill and the died message),
     a repeated line's ``<xN>`` counted N times."""
-    from hengbot.q2_kill_credit import _killed  # the one parser of a kill line
+    from hengbot.game_messages import killed as _killed  # the one parser of a kill line
     total = 0
     for message in messages:
         killed = _killed(message)

@@ -8,7 +8,7 @@ Source: C:/hengband-backups/pdca/captures (from ~/hengbot-soak/n1-c/life-217, Qu
  * The tracked races' kill lines the earlier processes read, from their decision logs
    (``n1c-217-q33-hold-1119/n1c-q33-decisions.jsonl.gz``: the three Its, 18:30;
    ``n1c-217-q33-loop2-1119/decisions.jsonl.gz``: the three Dagons and the three Bokrugs, 20:25-20:26),
-   each board once: (kill line, game turn), every kill line (q2_kill_credit ``_killed``).
+   each board once: (kill line, game turn), every kill line (game_messages ``killed``).
 
 Run: PYTHONPATH=src python tests/extract_n1c_217_q33_resume_1119_fixture.py [CAPTURES]
 """
@@ -18,7 +18,7 @@ import json
 import sys
 from pathlib import Path
 
-from hengbot.q2_kill_credit import _killed
+from hengbot.game_messages import killed as _killed
 
 ROOT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("C:/hengband-backups/pdca/captures")
 OUTPUT = Path(__file__).with_name("fixtures") / "n1c-217-q33-resume-1119.json.gz"

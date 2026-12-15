@@ -401,8 +401,6 @@ FUNDRAISING_UPSTAIRS_DOOR_ATTEMPT_LIMIT = Q34_OPENING_DOOR_ATTEMPT_LIMIT
 QUEST_SEARCH_DOOR_PICK_LIMIT = Q34_OPENING_DOOR_ATTEMPT_LIMIT
 # Gold is collected by walking onto it; 'g' is only a bounded fallback.
 POST_CLEAR_PICKUP_ATTEMPT_LIMIT = 3
-# Japanese monster-death messages (living, undead/nonliving, destroyed).
-FIXED_TARGET_DEFEAT_VERBS = ("を倒した", "を殺した", "を破壊した")
 # A dig the game refuses without a turn (an unmarked or gone wall, cmd-tunnel.cpp) three times on
 # one game turn is given up; a dig that takes turns is bounded by tunnel_feasibility.not_dug.
 RUBBLE_REJECT_LIMIT = 3

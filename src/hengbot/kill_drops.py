@@ -54,19 +54,10 @@ def _memory(policy, snapshot) -> dict:
 
 
 def _kill_line_name(line: str) -> str | None:
-    """The monster a kill line names (game_messages), else None."""
+    """The monster a kill line names (game_messages.killed, the one parser), else None."""
     from hengbot.unseen_strike import message_text  # import cycle
-    line = message_text(line)
-    for prefix in (game_messages.ECHIZEN_PREFIX, game_messages.ECHIZEN_PREFIX_EN):
-        if line.startswith(prefix):
-            line = line[len(prefix):]
-    for suffix in game_messages.KILL_LINES:
-        if line.endswith(suffix):
-            return line[:-len(suffix)] or None
-    for prefix in game_messages.KILL_LINES_EN:
-        if line.startswith(prefix):
-            return line[len(prefix):].rstrip(".!") or None
-    return None
+    killed = game_messages.killed(message_text(line))
+    return (killed[0] or None) if killed is not None else None
 
 
 def _rows(snapshot) -> dict:
