@@ -77,6 +77,7 @@ LINT_TIERS: dict[str, tuple[str, str]] = {
     'state_registry_lint': (REPORT, 'state_registry.py touched by 139 commits; no [Fix] names the lint'),
     'town_visit_plan_lint': (REPORT, 'family -> stage rows (town rebuild 3-x); no [Fix] names the lint'),
     'departure_rescue_lint': (REPORT, 'leaf -> rescue rows; 11 commits to departure_rescues.py'),
+    'deep_metrics_rule_lint': (REPORT, 'owner 12-15 80F+ changes name their deep_metrics rows; never blocks'),
     # -- drop: not run by the landing
     'lint_health_lint': (DROP, 'a lint of the lints: runs every lint again and reads the frozen KNOWN_FAILURES'),
     'ownership_claim_lint': (DROP, 'reports a count toward a target and never fails (its docstring)'),
