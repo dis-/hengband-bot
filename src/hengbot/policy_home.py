@@ -4207,12 +4207,17 @@ class HomeMixin:
         added_weight = max(0, item.weight) * max(
             1, item.count if quantity is None else quantity
         )
-        if current_weight > limit:
+        if current_weight > limit or (snapshot.in_town
+                                      and spare_gear.mining_kit_piece(self, snapshot, item)):
             # This addition cannot create an overload which already exists, and the town's
             # shedding owns recovery; but the load after it must still depart by the relief's
             # ladder (overweight_departure ``addition_departs``, the one weight answer of an
             # acquisition).  It admitted any weight before (n1-a life-546 2026-12-01, the halt
-            # of 190.1 lb on a 180.0 lb limit).
+            # of 190.1 lb on a 180.0 lb limit).  The mining kit needed now is weighed by the
+            # same ladder under the limit too: the relief holds it (``_weight_deposit_holds``
+            # reads ``spare_gear.mining_kit_piece``), so its load departs by that ladder, and
+            # the raw limit refused the Home's shovel of a ``prepare`` set (n1-a life-547
+            # 2026-12-15 13:11, the 1F scavenge past 54 buried treasures).
             return overweight_departure.addition_departs(self, snapshot, added_weight, item=item)
         return current_weight + added_weight <= limit
 
@@ -4298,15 +4303,15 @@ class HomeMixin:
                     for category in blocking_categories
                     if category.startswith("quest-")
                 )
-            if spare_gear.mining_planned(self, snapshot):
+            if spare_gear.mining_kit_piece(self, snapshot, item):
                 if item.is_treasure_detection_scroll:
                     categories.add("fundraising-detection")
                 # A digger beyond the ones the mining plan keeps is plain
                 # surplus; the ammunition fit must count it as shed.
                 if item.is_digging_tool and self._retention_reservation(snapshot, item) > 0:
                     categories.add("fundraising-digger")
-                if item.is_light:
-                    categories.add("fundraising-light")
+            if item.is_light and spare_gear.mining_planned(self, snapshot):
+                categories.add("fundraising-light")
             return categories & blocking_categories
 
         def required_supply(item: InventoryItem) -> bool:

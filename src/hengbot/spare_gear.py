@@ -46,6 +46,22 @@ def mining_planned(policy: Any, snapshot: Any) -> bool:
         and snapshot.player.gold < FUNDRAISING_START_GOLD)
 
 
+def mining_kit_piece(policy: Any, snapshot: Any, item: Any) -> bool:
+    """A piece of the mining kit (a digging tool or a Treasure Detection scroll) while the kit is
+    needed now (``mining_planned``): the one answer the weight relief's holds
+    (policy_home ``_weight_deposit_holds``) and the weight of an acquisition
+    (``_can_add_item_without_overweight``) both read, so the kit is one unit for the set.
+
+    n1-a life-547 2026-12-15 13:11 (Amberite Chaos Warrior Lv34): a ``prepare`` set took five
+    Treasure Detection from Home and bought five more, while the Home's Dwarven shovel (12.0 lb)
+    was refused on the raw weight limit (about 170 lb of 170.0 lb), which the relief would have
+    departed with at no speed lost; the set turned into the diggerless scavenge, read a scroll on
+    Yeek 1F and walked past the 54 buried treasures it showed.
+    """
+    return bool((item.is_digging_tool or item.is_treasure_detection_scroll)
+                and mining_planned(policy, snapshot))
+
+
 def _breach_required(policy: Any, snapshot: Any) -> int:
     """The next quest's wall_breach carry (Q2's corridor), 0 without one.
 
