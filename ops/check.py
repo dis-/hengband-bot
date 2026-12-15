@@ -8,12 +8,20 @@ not stop it (coordinator 2026-12-13: with no baseline a red sibling is informati
 blocking on it re-creates the "red on main" loop the owner asked to end).  The lints run by tier (``LINT_TIERS``): blocking ones stop the landing, report-only ones print
 ``LINT REPORT:`` lines, dropped ones do not run.
 
+2026-12-15 (gate-align-1215): the check gives the merge's verdict.  ``land`` hands the branch to
+``<guard-tools>/merge_with_hold.sh`` -> ``pdca_merge.py``, which regenerates the town work manifest,
+runs an import check and stops on every lint of its own list.  So the check also runs that import
+check, and every lint ``merge_gate_lints`` reads from pdca_merge.py blocks whatever its tier here; a
+listed lint with no script fails, as it does there.  The final line of ``check`` and ``land --dry-run``
+is ``GATE-OK`` or ``GATE-FAILED <stages>``.
+
 Everything runs in ``tree`` (a checkout of the commit being landed), with that tree's own
 ``scripts/*_lint.py`` and its test runner ``scripts/known_failures_check.py`` (``run_modules`` only).
 """
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
+import ast
 import importlib.util
 import json
 import os
@@ -70,13 +78,16 @@ LINT_TIERS: dict[str, tuple[str, str]] = {
     'transaction_room_lint': (BLOCK, 'town-work audit cause 1 (12-02)'),
     'wait_registry_lint': (BLOCK, 'owner 12-10 one wait table for the haste upkeep'),
     'weight_halt_lint': (BLOCK, 'six weight-caused town stops in three days (11-30)'),
-    # -- report: registration bookkeeping; a finding has only ever meant "add a row"
-    'item_sink_lint': (REPORT, '103 s; refused 2 landings, both closed by Register commits; 89 commits to its adapters'),
-    'town_structure_lint': (REPORT, '60 s; the same 2 refusals; town_work_review.json touched by 816 commits'),
-    'reason_registry_lint': (REPORT, 'reasons.py touched by 99 commits; no [Fix] names the lint'),
-    'state_registry_lint': (REPORT, 'state_registry.py touched by 139 commits; no [Fix] names the lint'),
-    'town_visit_plan_lint': (REPORT, 'family -> stage rows (town rebuild 3-x); no [Fix] names the lint'),
-    'departure_rescue_lint': (REPORT, 'leaf -> rescue rows; 11 commits to departure_rescues.py'),
+    # -- block at the merge: C:/hengband-backups/guard-tools/pdca_merge.py (behind ``land``) stops the
+    # landing on these, so the check blocks on them too (2026-12-15: three landings had CHECK-OK
+    # here while they were REPORT, then HELD at the merge).  ``merge_gate_lints`` re-reads that list.
+    'item_sink_lint': (BLOCK, 'pdca_merge.py blocks on it (owner 11-17 Q9 baseline)'),
+    'town_structure_lint': (BLOCK, 'pdca_merge.py blocks on it (owner 11-17 Q9 baseline)'),
+    'reason_registry_lint': (BLOCK, 'pdca_merge.py blocks on it (owner 11-16 zero-violation lints)'),
+    'state_registry_lint': (BLOCK, 'pdca_merge.py blocks on it (owner 11-17 Q8)'),
+    'town_visit_plan_lint': (BLOCK, 'pdca_merge.py blocks on it (owner 11-16 zero-violation lints)'),
+    'departure_rescue_lint': (BLOCK, 'pdca_merge.py blocks on it (owner 11-16 zero-violation lints)'),
+    # -- report: printed, never stops a landing (pdca_merge.py does not run it either)
     'deep_metrics_rule_lint': (REPORT, 'owner 12-15 80F+ changes name their deep_metrics rows; never blocks'),
     # -- drop: not run by the landing
     'lint_health_lint': (DROP, 'a lint of the lints: runs every lint again and reads the frozen KNOWN_FAILURES'),
@@ -101,6 +112,43 @@ def tier_of(name: str) -> str:
     return LINT_TIERS.get(name, (BLOCK, ''))[0]
 
 
+MERGE_SCRIPT = 'pdca_merge.py'
+IMPORT_CHECK = 'import hengbot.cli, hengbot.policy, hengbot.spectator_tiles'   # pdca_merge.py's
+
+
+def merge_gate_lints(guard_tools: Path | None) -> tuple[str, ...] | None:
+    """The lints ``<guard_tools>/pdca_merge.py`` stops a landing on (its ``for lint in (...)`` tuple).
+
+    Read from the file, not copied, so an edit there cannot make the two gates disagree again.
+    None when the file is absent or has no such loop (the check then prints ``MERGE-GATE unknown``).
+    """
+    if guard_tools is None:
+        return None
+    path = Path(guard_tools) / MERGE_SCRIPT
+    try:
+        tree = ast.parse(path.read_text(encoding='utf-8'))
+    except (OSError, SyntaxError, UnicodeDecodeError):
+        return None
+    for node in ast.walk(tree):
+        if (isinstance(node, ast.For) and isinstance(node.target, ast.Name) and node.target.id == 'lint'
+                and isinstance(node.iter, ast.Tuple)):
+            names = tuple(element.value for element in node.iter.elts
+                          if isinstance(element, ast.Constant) and isinstance(element.value, str))
+            if names:
+                return names
+    return None
+
+
+def run_import_check(tree: Path, emit=print) -> bool:
+    """pdca_merge.py's import check (PYTHONPATH src;tests) in ``tree``."""
+    env = {**os.environ, 'PYTHONPATH': os.pathsep.join(str(tree / part) for part in ('src', 'tests'))}
+    run = subprocess.run([sys.executable, '-c', IMPORT_CHECK], cwd=tree, env=env, capture_output=True,
+                         text=True, encoding='utf-8', errors='replace', timeout=LINT_TIMEOUT)
+    emit(f'IMPORT {"ok" if run.returncode == 0 else "FAIL"} rc={run.returncode} '
+         f'{run.stderr.strip()[-300:]}'.rstrip())
+    return run.returncode == 0
+
+
 @dataclass
 class LintResult:
     name: str
@@ -120,11 +168,24 @@ def run_lint_process(script: Path, tree: Path, env: dict[str, str]) -> tuple[int
         return -1, f'timeout after {LINT_TIMEOUT}s'
 
 
-def run_lints(tree: Path, emit=print) -> list[LintResult]:
+def run_lints(tree: Path, emit=print, merge_lints: tuple[str, ...] | None = None) -> list[LintResult]:
+    """Every lint in ``tree``, one process at a time; ``merge_lints`` (pdca_merge.py's list) always block."""
     out: list[LintResult] = []
     env = tree_env(tree)
-    for script in discover_lints(tree):
+    scripts = discover_lints(tree)
+    if merge_lints is None:
+        emit(f'MERGE-GATE unknown: no {MERGE_SCRIPT} lint list read; LINT_TIERS alone decides')
+    else:
+        present = {script.stem for script in scripts}
+        for name in merge_lints:
+            if name not in present:
+                emit(f'LINT FAIL {name} rc=missing: {MERGE_SCRIPT} runs it and stops when the script is absent')
+                out.append(LintResult(name, 1, 'missing script', 0.0, BLOCK))
+    for script in scripts:
         tier = tier_of(script.stem)
+        if merge_lints and script.stem in merge_lints and tier != BLOCK:
+            emit(f'LINT promoted {script.stem}: {MERGE_SCRIPT} blocks on it (LINT_TIERS says {tier})')
+            tier = BLOCK
         if tier == DROP:
             emit(f'LINT skip {script.stem} (dropped from the landing: {LINT_TIERS[script.stem][1]})')
             continue
@@ -206,6 +267,22 @@ class CheckResult:
     lints: list[LintResult] = field(default_factory=list)
     selection: dict = field(default_factory=dict)
     tests: TestResult | None = None
+    import_ok: bool = True
+    manifest_ok: bool = True
+
+    @property
+    def failed_stages(self) -> list[str]:
+        """The stages that stop a landing, in the order they run (empty = the landing would pass)."""
+        stages = ['manifest'] * (not self.manifest_ok) + ['import'] * (not self.import_ok)
+        bad = [lint.name for lint in self.lints if lint.returncode and lint.tier != REPORT]
+        if bad:
+            stages.append('lints:' + ','.join(bad))
+        if self.tests is None:
+            if not stages:
+                stages.append('tests:not-run')
+        elif self.tests.own_failing:
+            stages.append(f'tests:{len(self.tests.own_failing)}-own-failing')
+        return stages
 
     @property
     def lint_bad(self) -> int:
@@ -217,7 +294,7 @@ class CheckResult:
 
     @property
     def ok(self) -> bool:
-        return self.lint_bad == 0 and self.tests is not None and not self.tests.own_failing
+        return not self.failed_stages
 
     def write(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)

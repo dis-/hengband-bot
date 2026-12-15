@@ -42,6 +42,7 @@ ALLOWLIST_FILES = (
     'scripts/state_registry_restart_baseline.json',
     'scripts/store_attempt_ledger_lint_baseline.json',
     'scripts/test_fakery_lint_baseline.json',
+    'scripts/test_fakery_lint_recorded_baseline.json',
     'scripts/town_structure_lint_baseline.json',
     'tests/KNOWN_FAILURES.txt',
 )

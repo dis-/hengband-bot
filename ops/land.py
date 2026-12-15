@@ -6,7 +6,8 @@ section 9 has the rule; ``ops/select_tests.py`` the test selection; ``ops/check.
 
     python ops/land.py select-tests <branch> [--base main] [--ceiling N] [--all-selected]
     python ops/land.py check <branch> [--tree PATH] [--workers 2] [--batch 6] [--out FILE]
-    python ops/land.py land <branch> --dry-run      # rebase (in a throwaway worktree) + check only
+    python ops/land.py land <branch> --dry-run      # rebase (in a throwaway worktree) + check only;
+                                                    # the pre-report gate: last line GATE-OK / GATE-FAILED
     python ops/land.py land <branch>                # + merge, push, deploy (the real landing)
 
 ``land`` without ``--dry-run``:
@@ -108,17 +109,61 @@ def rebase_onto(tree: Path, onto: str) -> bool:
     return True
 
 
-def regenerate_manifest(tree: Path) -> None:
-    """``town_work_manifest.py --write`` and a commit when the manifest changed (as the old scripts did)."""
-    script = tree / 'scripts' / 'town_work_manifest.py'
+MANIFEST_SCRIPT = 'scripts/town_work_manifest.py'
+
+
+def write_manifest(tree: Path) -> bool:
+    """``town_work_manifest.py --write`` in ``tree``; False (and the reason) when it fails.
+
+    pdca_merge.py (merge_gate.merge_branch) stops the landing when this regeneration fails, so the
+    check fails on it too.
+    """
+    script = tree / MANIFEST_SCRIPT
     if not script.exists():
-        return
-    subprocess.run([sys.executable, str(script), '--write'], cwd=tree, env=checking.tree_env(tree),
-                   capture_output=True, text=True, encoding='utf-8', errors='replace')
+        return True
+    run = subprocess.run([sys.executable, str(script), '--write'], cwd=tree, env=checking.tree_env(tree),
+                         capture_output=True, text=True, encoding='utf-8', errors='replace')
+    if run.returncode:
+        tail = (run.stdout + run.stderr).strip().splitlines()
+        emit(f'MANIFEST-FAILED rc={run.returncode}: {tail[-1][:300] if tail else "(no output)"}')
+        return False
+    return True
+
+
+def regenerate_manifest(tree: Path) -> bool:
+    """``town_work_manifest.py --write`` and a commit when the manifest changed (as the old scripts did)."""
+    if not write_manifest(tree):
+        return False
     if not is_clean(tree):
         git('commit', '-qam', 'Regenerate the town work manifest after the rebase\n\n'
             'town_work_manifest.py --write after rebasing onto main (ops/land.py).', cwd=tree)
         emit('MANIFEST-REGENERATED')
+    return True
+
+
+def check_manifest_in_place(tree: Path) -> bool:
+    """Regenerate the manifest in the implementer's tree, report staleness, and put the tree back.
+
+    The lints then read the manifest the landing would commit; the worktree is left as it was
+    (``git checkout`` of the changed files), and ``MANIFEST-STALE`` tells the implementer to commit
+    the regenerated file (the landing would commit it anyway, so it does not fail the gate).
+    """
+    if not write_manifest(tree):
+        restore_tracked(tree)
+        return False
+    changed = [line[3:] for line in git('status', '--porcelain', cwd=tree).stdout.splitlines()
+               if not line.startswith('??')]
+    if changed:
+        emit(f'MANIFEST-STALE {",".join(changed)}: the landing regenerates and commits it; run '
+             f'`{MANIFEST_SCRIPT} --write` after your last source edit and commit it')
+    return True
+
+
+def restore_tracked(tree: Path) -> None:
+    changed = [line[3:] for line in git('status', '--porcelain', cwd=tree).stdout.splitlines()
+               if not line.startswith('??')]
+    if changed:
+        git('checkout', '--', *changed, cwd=tree)
 
 
 # ---------------------------------------------------------------- stages
@@ -138,10 +183,19 @@ def do_select(repo: Path, head: str, base: str, ceiling: int) -> selecting.Selec
     return selection
 
 
-def do_check(tree: Path, base: str, args) -> checking.CheckResult:
+def do_check(tree: Path, base: str, args, manifest_ok: bool = True) -> checking.CheckResult:
+    """The landing's blocking set on ``tree``: manifest, import check, lints, the selected tests."""
     head = rev('HEAD', tree)
-    result = checking.CheckResult(str(tree), head)
-    result.lints = checking.run_lints(tree, emit)
+    result = checking.CheckResult(str(tree), head, manifest_ok=manifest_ok)
+    if not manifest_ok:
+        emit('CHECK-FAILED manifest')
+        return result
+    result.import_ok = checking.run_import_check(tree, emit)
+    if not result.import_ok:
+        emit('CHECK-FAILED import')
+        return result
+    merge_lints = checking.merge_gate_lints(Path(args.guard_tools))
+    result.lints = checking.run_lints(tree, emit, merge_lints)
     if result.lint_bad:
         emit('CHECK-FAILED lints')
         return result
@@ -161,9 +215,24 @@ def default_out(branch: str) -> Path:
     return Path(tempfile.gettempdir()) / 'hengbot-land' / f'{branch.replace("/", "_")}-{stamp}.json'
 
 
-def finish(code: int) -> int:
+def finish(code: int, gate: str | None = None) -> int:
+    """``LAND-RC=<n>``; for ``check`` and ``land --dry-run`` the gate verdict is the last line."""
     emit(f'LAND-RC={code}')
+    if gate is not None:
+        emit(gate)
     return code
+
+
+def gate_line(result: checking.CheckResult | None, stage: str = '') -> str:
+    if result is None:
+        return f'GATE-FAILED {stage}'
+    stages = result.failed_stages
+    return 'GATE-OK' if not stages else f'GATE-FAILED {" ".join(stages)}'
+
+
+def workers_for(args, default: int) -> None:
+    if args.workers is None:
+        args.workers = default
 
 
 def cmd_select(args) -> int:
@@ -186,12 +255,17 @@ def cmd_check(args) -> int:
         return finish(RC_USAGE)
     if rev('HEAD', tree) != rev(args.branch, repo) or not is_clean(tree):
         emit(f'TREE-MISMATCH: {tree} is not a clean checkout of {args.branch}')
-        return finish(RC_USAGE)
+        return finish(RC_USAGE, 'GATE-FAILED tree-not-clean')
+    workers_for(args, 1)
     args.out = args.out or str(default_out(args.branch))
-    result = do_check(tree, args.base, args)
+    try:
+        manifest_ok = check_manifest_in_place(tree)
+        result = do_check(tree, args.base, args, manifest_ok)
+    finally:
+        restore_tracked(tree)
     result.write(Path(args.out))
     emit(f'RESULT {args.out}')
-    return finish(RC_OK if result.ok else RC_CHECK_FAILED)
+    return finish(RC_OK if result.ok else RC_CHECK_FAILED, gate_line(result))
 
 
 def sh() -> str:
@@ -206,9 +280,11 @@ def cmd_land(args) -> int:
     repo = repo_root(Path(args.repo))
     branch = args.branch
     tree = branch_worktree(repo, branch)
+    dry = 'GATE-FAILED ' if args.dry_run else None
     if tree is None or not is_clean(tree):
         emit(f'NO-TREE: {branch} needs a clean worktree of its own')
-        return finish(RC_USAGE)
+        return finish(RC_USAGE, dry and dry + 'tree-not-clean')
+    workers_for(args, 1 if args.dry_run else 2)
     main_before = rev(args.base, repo)
     emit(f'MAIN {main_before[:10]}  BRANCH {rev(branch, repo)[:10]}  {"DRY-RUN" if args.dry_run else "LAND"}')
     args.out = args.out or str(default_out(branch))
@@ -222,17 +298,17 @@ def cmd_land(args) -> int:
         else:
             work = tree
         if not rebase_onto(work, main_before):
-            return finish(RC_REBASE)
-        regenerate_manifest(work)
+            return finish(RC_REBASE, dry and dry + 'rebase')
+        manifest_ok = regenerate_manifest(work)
         emit(f'REBASED {rev("HEAD", work)[:10]} markers={_markers(work)}')
-        result = do_check(work, args.base, args)
+        result = do_check(work, args.base, args, manifest_ok)
         result.write(Path(args.out))
         emit(f'RESULT {args.out}')
         if not result.ok:
-            return finish(RC_CHECK_FAILED)
+            return finish(RC_CHECK_FAILED, dry and gate_line(result))
         if args.dry_run:
             emit('DRY-RUN-END (not merged, not tagged, not pushed, not deployed)')
-            return finish(RC_OK)
+            return finish(RC_OK, gate_line(result))
         return finish(publish(repo, branch, main_before, result, args))
     finally:
         if throwaway is not None:
@@ -295,8 +371,12 @@ def parser() -> argparse.ArgumentParser:
                        help=f'most sibling test modules to run; own tests are never cut '
                             f'(default {selecting.DEFAULT_CEILING})')
         if tests:
-            p.add_argument('--workers', type=int, default=2,
-                           help='test lanes (known_failures_check caps at 2; 2 measured safe 2026-12-10)')
+            p.add_argument('--workers', type=int, default=None,
+                           help='test lanes (known_failures_check caps at 2); default 1 for check and '
+                                '--dry-run (one python at a time), 2 for the real landing')
+            p.add_argument('--guard-tools', default=str(DEFAULT_GUARD_TOOLS),
+                           help='directory of pdca_merge.py (its lint list), merge_with_hold.sh and '
+                                'deploy_viewing.sh (env HENGBOT_GUARD_TOOLS)')
             p.add_argument('--batch', type=int, default=6, help='modules per test process')
             p.add_argument('--out', help='machine-readable result (default: %%TEMP%%/hengbot-land/...)')
 
@@ -311,8 +391,6 @@ def parser() -> argparse.ArgumentParser:
     p = sub.add_parser('land', help='rebase, check, merge, push, deploy')
     common(p, tests=True)
     p.add_argument('--dry-run', action='store_true', help='rebase a throwaway copy and check; nothing else')
-    p.add_argument('--guard-tools', default=str(DEFAULT_GUARD_TOOLS),
-                   help='directory of merge_with_hold.sh / deploy_viewing.sh (env HENGBOT_GUARD_TOOLS)')
     p.add_argument('--owner', default='opus', help='owner field of the checks.json entry')
     p.add_argument('--tag', action='store_true', help='also create and push a bot-<sha9> tag')
     p.add_argument('--no-deploy', action='store_true', help='stop after the push')

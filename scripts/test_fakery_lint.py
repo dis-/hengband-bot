@@ -449,11 +449,104 @@ def analyze_source(source: str, path: Path = Path("fixture.py")) -> list[Finding
             if marker_line < finding.line and lines[marker_line - 1].strip() and not lines[marker_line - 1].lstrip().startswith("#"):
                 break
         qualified.append(replace(finding, allowed_reason=allowance) if allowance else finding)
-    stale = sorted(set(markers) - used_markers)
+    # recorded-mutated markers are matched by analyze_recorded_mutations, not here.
+    stale = sorted(line for line in set(markers) - used_markers if markers[line][0] != RECORDED_RULE)
     for line in stale:
         rule, _reason = markers[line]
         qualified.append(Finding(path, line, "stale-allowance", f"inline allowance for {rule} matches no finding", "<marker>"))
     return qualified
+
+
+# ---------------------------------------------------------------- recorded-mutated (2026-12-15)
+# A ``*_recorded.py`` test proves a fix on the captured board unmodified (MAINTAINABILITY.md
+# "Before you report" (b)).  A function there that edits the board -- dataclasses.replace, an
+# assignment into a captured dict, a hand-made StoreItem/InventoryItem -- carries
+# ``# TEST_FAKERY_LINT_ALLOW: recorded-mutated: <why>`` inside it or just above its def, which
+# labels it a constructed extra case.  Findings of 2026-12-15 are in
+# scripts/test_fakery_lint_recorded_baseline.json, so only new recorded tests are held to it.
+# Limitation: a dict assignment counts only when the subscripted name reads as captured data
+# (_CAPTURED_NAME), so storing a board into a ``boards`` dict also counts (declare it); a mutation
+# inside an imported helper is not seen.
+RECORDED_RULE = "recorded-mutated"
+RECORDED_LINT = "test_fakery_lint_recorded"
+_CONSTRUCTED_ITEMS = frozenset({"StoreItem", "InventoryItem"})
+_CAPTURED_NAME = re.compile(r"board|raw|snapshot|frame|response|capture|record|screen", re.I)
+
+
+def _root_name(node: ast.AST) -> str | None:
+    """The base name of ``a.b[c]``; for ``self.raw[...]`` / ``cls.boards[...]`` the first attribute."""
+    attribute = None
+    while isinstance(node, (ast.Subscript, ast.Attribute)):
+        if isinstance(node, ast.Attribute):
+            attribute = node.attr
+        node = node.value
+    if not isinstance(node, ast.Name):
+        return None
+    return attribute if node.id in {"self", "cls"} and attribute else node.id
+
+
+def _mutation_shape(node: ast.AST) -> str | None:
+    if isinstance(node, ast.Call):
+        func = node.func
+        if isinstance(func, ast.Name) and func.id == "replace":
+            return "dataclasses.replace"
+        if isinstance(func, ast.Attribute) and func.attr == "replace" and _root_name(func) == "dataclasses":
+            return "dataclasses.replace"
+        name = _call_name(node)
+        if name in _CONSTRUCTED_ITEMS:
+            return f"constructs {name}"
+    if isinstance(node, (ast.Assign, ast.AugAssign)):
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+        for target in targets:
+            if isinstance(target, ast.Subscript) and _CAPTURED_NAME.search(_root_name(target) or ""):
+                return "assigns into a captured dict"
+    return None
+
+
+def analyze_recorded_mutations(source: str, path: Path = Path("fixture_recorded.py")) -> list[Finding]:
+    """One finding per (innermost function, mutation shape) of a ``*_recorded.py`` file."""
+    tree = ast.parse(source, filename=str(path))
+    lines = source.splitlines()
+    markers = {line for line, (rule, _reason) in _markers(lines).items() if rule == RECORDED_RULE}
+    reasons = {line: reason for line, (rule, reason) in _markers(lines).items() if rule == RECORDED_RULE}
+    findings: list[Finding] = []
+    used: set[int] = set()
+
+    def visit(node: ast.AST, function: ast.AST | None) -> None:
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                visit(child, child)
+                continue
+            shape = _mutation_shape(child)
+            if shape:
+                seen.setdefault((id(function), shape), (function, child.lineno, shape))
+            visit(child, function)
+
+    seen: dict[tuple[int, str], tuple[ast.AST | None, int, str]] = {}
+    visit(tree, None)
+    for function, line, shape in seen.values():
+        if function is None:
+            name, span = "<module>", range(max(1, line - 5), line + 1)
+        else:
+            start = min([function.lineno, *(d.lineno for d in function.decorator_list)])
+            name, span = function.name, range(max(1, start - 5), (function.end_lineno or line) + 1)
+        declared = [marker for marker in sorted(markers) if marker in span]
+        used.update(declared)
+        findings.append(Finding(path, line, RECORDED_RULE,
+                                f"{name} mutates the captured board ({shape})", name,
+                                reasons[declared[0]] if declared else None))
+    for line in sorted(markers - used):
+        findings.append(Finding(path, line, "stale-allowance",
+                                f"inline allowance for {RECORDED_RULE} matches no finding", "<marker>"))
+    return sorted(findings, key=lambda finding: finding.line)
+
+
+def scan_recorded(tests: Path = TESTS) -> list[Finding]:
+    findings = []
+    for path in sorted(tests.glob("*_recorded.py")):
+        relative = path.relative_to(ROOT) if path.is_relative_to(ROOT) else path
+        findings.extend(analyze_recorded_mutations(path.read_text(encoding="utf-8"), relative))
+    return findings
 
 
 def scan_tests(tests: Path = TESTS) -> list[Finding]:
@@ -473,7 +566,39 @@ def main() -> int:
                         help="record the current undeclared findings as the baseline")
     parser.add_argument("--no-baseline", action="store_true",
                         help="fail on every undeclared finding (the pre-baseline behaviour)")
+    parser.add_argument("--write-recorded-baseline", action="store_true",
+                        help=f"record the current undeclared {RECORDED_RULE} findings as their baseline")
     args = parser.parse_args()
+    if args.path.is_dir() and args.path.resolve() == TESTS.resolve():
+        recorded_code = recorded_gate(args)
+        if args.write_recorded_baseline:
+            return recorded_code
+    else:
+        recorded_code = 0
+        if args.path.name.endswith("_recorded.py"):
+            recorded = analyze_recorded_mutations(args.path.read_text(encoding="utf-8"), args.path)
+            for finding in recorded:
+                print(finding.render())
+            recorded_code = int(any(not finding.allowed_reason for finding in recorded))
+    code = fakery_gate(args)
+    return max(code, recorded_code)
+
+
+def recorded_gate(args) -> int:
+    """The recorded-mutated rule over tests/*_recorded.py against its own baseline."""
+    findings = scan_recorded(args.path)
+    undeclared = [finding for finding in findings if not finding.allowed_reason]
+    declared = [finding for finding in findings if finding.allowed_reason]
+    print(f"test-fakery-lint {RECORDED_RULE}: {len(undeclared)} undeclared, {len(declared)} declared "
+          f"in {len(list(args.path.glob('*_recorded.py')))} *_recorded.py files")
+    import lint_baseline
+    flags = (["--write-baseline"] * args.write_recorded_baseline
+             + ["--no-baseline"] * args.no_baseline)
+    return lint_baseline.gate(RECORDED_LINT, f"test-fakery-lint {RECORDED_RULE}", undeclared, baseline_key,
+                              render=Finding.render, argv=flags)
+
+
+def fakery_gate(args) -> int:
     findings = scan_tests(args.path) if args.path.is_dir() else analyze_source(args.path.read_text(encoding="utf-8"), args.path)
     for finding in findings:
         print(finding.render())
