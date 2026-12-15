@@ -3543,13 +3543,9 @@ class HomeMixin:
                 return item.count, "experience-potion"
             if (
                 item.sval == SV_POTION_RESTORE_EXP
-                and snapshot.player.exp_drained
-                and (
-                    self._carried_aware_potion(snapshot, SV_POTION_EXPERIENCE)
-                    is not None
-                    or self._home_experience_potion(snapshot) is not None
-                )
+                and self._experience_restore_wanted(snapshot)
             ):
+                # Kept until drunk (policy_shop _experience_restore_wanted).
                 return item.count, "experience-restore"
         if item.is_recall_rod:
             # The departure's recall read (_recall_supply_units): one rod is
@@ -6669,6 +6665,13 @@ class HomeMixin:
                 and self._experience_drain_known(snapshot)
             ):
                 # Withdrawn and drunk, never offered for sale or destruction.
+                continue
+            if (
+                item.tval == TVAL_POTION
+                and item.sval == SV_POTION_RESTORE_EXP
+                and self._experience_restore_wanted(snapshot)
+            ):
+                # The Home's restore is taken before the Temple's (supervisor 2026-12-16).
                 continue
             if quest_optional_carry.wanted_kind(self, snapshot, item):
                 continue

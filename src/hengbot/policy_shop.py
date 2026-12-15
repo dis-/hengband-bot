@@ -11,7 +11,7 @@ from hengbot.shop_purchase_dispatch import next_purchase_key, past_unbindable_sa
 from hengbot.equipment_route_handoff import equipment_route_key, refuses_route
 from hengbot.town_pack_headroom import acquisition_waits
 from hengbot import casting_stat_drain, heroism_potion, realm_spell_book, torch_release, town_pack_headroom
-from hengbot import town_parted_kinds
+from hengbot import experience_restore, town_parted_kinds
 from hengbot import trap_detection_scrolls
 from hengbot import bm_destruction_fund, bm_tour, destruction_means, purchase_source_journal
 from hengbot.item_reservation import (
@@ -894,7 +894,10 @@ class ShopMixin(InStoreMixin):
 
     # Potion of Experience (user decision 2026-09-22): drink it right away, but
     # first undo a temporary experience drain with Restore Life Levels, buying
-    # one from an observed shelf when none is carried.  The drain is printed
+    # one from an observed shelf when none is carried.  A drain worth it by
+    # itself is restored the same way, without the Experience potion
+    # (supervisor 2026-12-16, experience_restore): one bought per visit and
+    # drunk in town, never a departure requirement.  The drain is printed
     # only by protocol 3; before it the drain is unknown and nothing here acts.
     @staticmethod
     def _experience_drain_known(snapshot: Snapshot) -> bool:
@@ -934,18 +937,48 @@ class ShopMixin(InStoreMixin):
             None,
         )
 
+    def _experience_restore_wanted(self, snapshot: Snapshot) -> bool:
+        """A Restore Life Levels is wanted now: the one answer for buying, keeping and drinking.
+
+        The printed drain, and either a Potion of Experience carried or at Home (user
+        2026-09-22: restore first, then drink it), or a drain worth a restore by itself
+        (supervisor 2026-12-16, experience_restore.drain_wants_restore).
+        """
+        if not (self._experience_drain_known(snapshot) and snapshot.player.exp_drained):
+            return False
+        return (
+            experience_restore.drain_wants_restore(snapshot.player)
+            or self._carried_aware_potion(snapshot, SV_POTION_EXPERIENCE) is not None
+            or self._home_experience_potion(snapshot) is not None
+        )
+
+    def _home_restore_life_levels(self, snapshot: Snapshot) -> InventoryItem | None:
+        """An addressable Restore Life Levels in the current Home catalogue, while wanted."""
+        if (
+            not self._home_knowledge_current
+            or not self._experience_restore_wanted(snapshot)
+        ):
+            return None
+        return next(
+            (
+                item
+                for index, item in enumerate(self._home_knowledge_items)
+                if index < self._home_knowledge_valid_before
+                and item.tval == TVAL_POTION
+                and item.aware
+                and item.sval == SV_POTION_RESTORE_EXP
+                and self._item_signature(item) not in self._deferred_home_items
+            ),
+            None,
+        )
+
     def _experience_restore_purchase_wanted(self, snapshot: Snapshot) -> bool:
-        """Drained, an Experience potion carried or at Home, no restore carried."""
+        """Wanted, none carried, and none at Home to take first (supervisor 2026-12-16)."""
         return bool(
-            self._experience_drain_known(snapshot)
-            and snapshot.player.exp_drained
+            self._experience_restore_wanted(snapshot)
             and self._carried_aware_potion(snapshot, SV_POTION_RESTORE_EXP)
             is None
-            and (
-                self._carried_aware_potion(snapshot, SV_POTION_EXPERIENCE)
-                is not None
-                or self._home_experience_potion(snapshot) is not None
-            )
+            and self._home_restore_life_levels(snapshot) is None
         )
 
     def _experience_restore_check_wanted(self, snapshot: Snapshot) -> bool:
@@ -1016,7 +1049,9 @@ class ShopMixin(InStoreMixin):
         return None
 
     def _queue_home_experience_potion(self, snapshot: Snapshot) -> bool:
-        """File the Home-first withdrawal of a stored Potion of Experience."""
+        """File the Home-first withdrawal of a stored Potion of Experience, or of one stored
+        Restore Life Levels while a restore is wanted and none is carried (before the Temple's
+        shelf, supervisor 2026-12-16)."""
         errand = self._home_errand
         if errand.active and errand.request is not None:
             return errand.request.purpose == "experience-potion"
@@ -1027,13 +1062,20 @@ class ShopMixin(InStoreMixin):
         ):
             return False
         stored = self._home_experience_potion(snapshot)
-        if stored is None:
+        count = None if stored is None else max(1, stored.count)
+        if (
+            stored is None
+            and self._carried_aware_potion(snapshot, SV_POTION_RESTORE_EXP) is None
+        ):
+            stored = self._home_restore_life_levels(snapshot)
+            count = 1
+        if stored is None or count is None:
             return False
         return self._file_home_errand(
             snapshot,
             HomeErrandRequest(
                 self._item_signature(stored),
-                max(1, stored.count),
+                count,
                 "home-catalog",
                 "experience-potion",
             ),
@@ -1044,7 +1086,11 @@ class ShopMixin(InStoreMixin):
     def _experience_potion_quaff_key(
         self, snapshot: Snapshot, hostiles: list[MonsterState]
     ) -> str | None:
-        """Drink Restore Life Levels, then the Potion of Experience."""
+        """Drink Restore Life Levels while a restore is wanted, then the Potion of Experience.
+
+        A restore is wanted for a waiting Potion of Experience (user 2026-09-22) or for a drain
+        worth it by itself (supervisor 2026-12-16), in town or in the dungeon, on a calm board.
+        """
         if not self._experience_drain_known(snapshot):
             return None
         player = snapshot.player
@@ -1056,11 +1102,9 @@ class ShopMixin(InStoreMixin):
         ):
             return None
         experience = self._carried_aware_potion(snapshot, SV_POTION_EXPERIENCE)
-        if experience is None:
-            return None
         if player.exp_drained:
             restore = self._carried_aware_potion(snapshot, SV_POTION_RESTORE_EXP)
-            if restore is None:
+            if restore is None or not self._experience_restore_wanted(snapshot):
                 return None
             self.last_reason = "experience:quaff-restore-life-levels"
             key = reserved_item_command(self, snapshot, "quaff", restore)
@@ -1071,6 +1115,8 @@ class ShopMixin(InStoreMixin):
                 expected_effect="experience-restored",
             )
             return key
+        if experience is None:
+            return None
         self.last_reason = "experience:quaff"
         key = reserved_item_command(self, snapshot, "quaff", experience)
         self._offer_execution(
