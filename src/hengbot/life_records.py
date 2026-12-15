@@ -307,7 +307,7 @@ class LifeSummary:
         self.finale.note(policy, snapshot, reason, fresh)
         self._guarded("arrivals", self.arrivals.note, snapshot, key, reason, facts, now, fresh)
         self._guarded("arrivals", self.arrivals.note_return, policy, snapshot, reason)
-        self._guarded("floor_tally", self.floor_tally.note, policy, snapshot, fresh, now,
+        self._guarded("floor_tally", self.floor_tally.tally_board, policy, snapshot, fresh, now,
                       self.arrivals, pickups(messages) if fresh else 0)
         self._guarded("speed_items", self.speed_items.note, snapshot, now)
         self._guarded("staff_losses", self.staff_losses.note, snapshot, key, reason, now)
@@ -351,7 +351,7 @@ class LifeSummary:
             self.destruction["uses"] += 1
             self.finale.note_destruction()
             self._guarded("arrivals", self.arrivals.note_destruction)
-            self._guarded("floor_tally", self.floor_tally.note_cast, policy, pending,
+            self._guarded("floor_tally", self.floor_tally.tally_cast, policy, pending,
                           self.arrivals)
             self.outstanding = pending
         self.seen_pending = pending

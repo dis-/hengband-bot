@@ -9,11 +9,11 @@ compared, because (1) a life's ``jsonlog/`` (``arrivals.jsonl``, ``speed-items.j
 from the server some time after the life ends (the server's budget script removes whole
 ``life-NNN`` directories), and (2) a line did not name the build that made it.
 
-- ``build()``: the name of the checkout the process runs from (``src/hengbot`` two levels up,
-  symlinks resolved), the same id the soak runner writes on every events.jsonl line
+- ``BUILD`` (``checkout_build()``, read once at import): the name of the checkout the process
+  runs from (``src/hengbot`` two levels up, symlinks resolved), the same id the soak runner writes on every events.jsonl line
   (linux_soak.py ``Instance.log`` ``"build": self.code.name`` of the resolved code path, e.g.
-  ``bot-0bc441724``).  Read once a process.
-- ``append(summary_path, name, text)``: the text a record has just appended to
+  ``bot-0bc441724``).
+- ``append_slot_copy(summary_path, name, text)``: the text a record has just appended to
   ``<life>/jsonlog/<name>`` is appended to ``<slot>/deep-metrics/<life>-<name>`` too, where
   ``<slot>`` is the life directory's parent (``~/hengbot-soak/n1-b``).  The budget script removes
   ``life-NNN`` directories and old runner outputs only, so the copy outlives the life.  A summary
@@ -34,22 +34,24 @@ DIRECTORY = "deep-metrics"
 JSONLOG = "jsonlog"
 BUILD_CHARS = 40
 _LIFE = re.compile(r"^life-\d+$")
-_BUILD: list = []
 failures = 0   # this process's failed copies (never raised)
 
 
-def build() -> str:
-    """The checkout's directory name (the events.jsonl ``build``), read once."""
-    if not _BUILD:
-        try:
-            name = Path(__file__).resolve().parents[2].name
-        except (OSError, IndexError, RuntimeError):
-            name = ""
-        _BUILD.append(name[:BUILD_CHARS] or "?")
-    return _BUILD[0]
+def checkout_build() -> str:
+    """The checkout's directory name (the events.jsonl ``build``)."""
+    try:
+        name = Path(__file__).resolve().parents[2].name
+    except (OSError, IndexError, RuntimeError):
+        name = ""
+    return name[:BUILD_CHARS] or "?"
 
 
-def copy_path(summary_path, name: str) -> Path | None:
+# Read once at import: arrival_record reads the constant, so no decision-time call is added
+# (town_work_data_proof follows calls by their bare names).
+BUILD = checkout_build()
+
+
+def slot_copy_path(summary_path, name: str) -> Path | None:
     """``<slot>/deep-metrics/<life>-<name>`` for a summary in ``<slot>/<life>/jsonlog/``."""
     jsonlog = Path(summary_path).parent
     life = jsonlog.parent
@@ -58,11 +60,11 @@ def copy_path(summary_path, name: str) -> Path | None:
     return life.parent / DIRECTORY / f"{life.name}-{name}"
 
 
-def append(summary_path, name: str, text: str) -> bool:
+def append_slot_copy(summary_path, name: str, text: str) -> bool:
     """Append ``text`` to the slot's copy of ``name``; False (counted) when it could not."""
     global failures
     try:
-        path = copy_path(summary_path, name)
+        path = slot_copy_path(summary_path, name)
         if path is None:
             return False
         path.parent.mkdir(exist_ok=True)

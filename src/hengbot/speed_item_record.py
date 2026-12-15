@@ -22,7 +22,8 @@ a line of ``FILE`` (``speed-items.jsonl`` beside the life summary):
   type when in a store), ``initial`` (held on the first board this record saw).
 
 The last signature is kept in the life summary, so a restart does not see the held items anew.
-Every written line is also appended to the slot's copy (deep_metrics_copy ``append``, 2026-12-15).
+Every written line is also appended to the slot's copy (deep_metrics_copy
+``append_slot_copy``, 2026-12-15).
 """
 from __future__ import annotations
 
@@ -172,4 +173,4 @@ class SpeedItems:
             return
         self.closed = []
         from hengbot import deep_metrics_copy  # the slot's copy outlives the life (2026-12-15)
-        deep_metrics_copy.append(summary_path, FILE, text)
+        deep_metrics_copy.append_slot_copy(summary_path, FILE, text)

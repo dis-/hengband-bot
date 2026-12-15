@@ -107,10 +107,10 @@ class LineWriterTest(_Slot):
         self.assertEqual(life_records.state(self.policy).record_errors, {})
 
     def test_a_directory_that_is_not_a_life_gets_no_copy(self):
-        self.assertIsNone(deep_metrics_copy.copy_path(self.slot / "x" / "life-summary.json", "a"))
-        self.assertIsNone(deep_metrics_copy.copy_path(
+        self.assertIsNone(deep_metrics_copy.slot_copy_path(self.slot / "x" / "life-summary.json", "a"))
+        self.assertIsNone(deep_metrics_copy.slot_copy_path(
             self.slot / "life-007" / "other" / "life-summary.json", "a"))
-        self.assertEqual(deep_metrics_copy.copy_path(self.jsonlog / "life-summary.json", "a"),
+        self.assertEqual(deep_metrics_copy.slot_copy_path(self.jsonlog / "life-summary.json", "a"),
                          self.slot / "deep-metrics" / "life-007-a")
 
 
@@ -174,7 +174,7 @@ class FloorTallyTest(_Slot):
         self.assertEqual(line["sn"], 2)   # the cells walked are this process's only
 
     def test_a_failing_tally_is_counted_not_raised(self):
-        with mock.patch.object(deep_floor_tally.FloorTally, "note", side_effect=RuntimeError("x")):
+        with mock.patch.object(deep_floor_tally.FloorTally, "tally_board", side_effect=RuntimeError("x")):
             observe(self.policy, board(turn=10))
             observe(self.policy, board(depth=86, turn=20))
         life = life_records.state(self.policy)

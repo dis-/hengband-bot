@@ -48,7 +48,7 @@ WALL_GAP_CAP_SECONDS = 300   # life_records.WALL_GAP_CAP_SECONDS (import cycle)
 ALIVE, KILLED, ERASED = 0, 1, 2
 
 
-def _jewels(snapshot) -> Counter:
+def _tally_jewels(snapshot) -> Counter:
     found = Counter()
     for row in snapshot.found_items or ():
         for tval in row[3:]:
@@ -57,12 +57,12 @@ def _jewels(snapshot) -> Counter:
     return found
 
 
-def _cell(name: str) -> Position:
+def _tally_cell(name: str) -> Position:
     y, x = name.split(",")[:2]
     return Position(int(y), int(x))
 
 
-def _bump(counts: dict, name: str, part: str | None = None, times: int = 1) -> None:
+def _tally_bump(counts: dict, name: str, part: str | None = None, times: int = 1) -> None:
     if part is None:
         counts[name] = counts.get(name, 0) + times
     else:
@@ -103,7 +103,7 @@ class FloorTally:
         tally.wall = stored.get("wall")
         return tally
 
-    def _follow(self, arrivals) -> dict | None:
+    def _tally_follow(self, arrivals) -> dict | None:
         """The open arrival line; a new line starts the counters anew."""
         line = arrivals.open
         if line is None:
@@ -116,7 +116,7 @@ class FloorTally:
             self.line = key
         return line
 
-    def _emit(self, line: dict) -> None:
+    def _tally_emit(self, line: dict) -> None:
         for name, value in self.counts.items():
             if isinstance(value, dict):
                 value = {part: count for part, count in value.items() if count}
@@ -124,10 +124,10 @@ class FloorTally:
                 line[name] = value
 
     # -- one decision -------------------------------------------------------------------------
-    def note(self, policy, snapshot, fresh: bool, now: float, arrivals, picked: int) -> None:
+    def tally_board(self, policy, snapshot, fresh: bool, now: float, arrivals, picked: int) -> None:
         """One decision; ``picked`` the board's pickup lines (arrival_record ``pickups``, passed
         by life_records so this module reads no record module)."""
-        line = self._follow(arrivals)
+        line = self._tally_follow(arrivals)
         if line is None:
             return
         if self.wall is not None and 0 < now - self.wall <= WALL_GAP_CAP_SECONDS:
@@ -139,22 +139,22 @@ class FloorTally:
             from hengbot.destruction_use import FLASH
             if any(message in FLASH for message in snapshot.messages):
                 flash, self.cast = self.cast, None
-        self._note_jewels(fresh and picked > 0, here, flash, snapshot)
-        self._note_monsters(policy, snapshot, fresh, flash)
+        self._tally_jewels_board(fresh and picked > 0, here, flash, snapshot)
+        self._tally_droppers_board(policy, snapshot, fresh, flash)
         cell = (here.y, here.x)
         if self.position is not None and cell != self.position:
             if max(abs(cell[0] - self.position[0]), abs(cell[1] - self.position[1])) == 1:
-                _bump(self.counts, "sv" if cell in self.cells else "sn")
+                _tally_bump(self.counts, "sv" if cell in self.cells else "sn")
         self.cells.add(cell)
         self.position = cell
-        self._emit(line)
+        self._tally_emit(line)
 
-    def _erased(self, flash, name: str) -> bool:
+    def _tally_erased(self, flash, name: str) -> bool:
         return (flash is not None
-                and game_distance(Position(flash[0], flash[1]), _cell(name)) <= flash[2])
+                and game_distance(Position(flash[0], flash[1]), _tally_cell(name)) <= flash[2])
 
-    def _note_jewels(self, picking: bool, here: Position, flash, snapshot) -> None:
-        found = _jewels(snapshot)
+    def _tally_jewels_board(self, picking: bool, here: Position, flash, snapshot) -> None:
+        found = _tally_jewels(snapshot)
         picked_here = {(here.y, here.x)}
         if self.position is not None:
             picked_here.add(tuple(self.position))
@@ -162,18 +162,18 @@ class FloorTally:
             fallen = count - found.get(name, 0)
             if fallen <= 0:
                 continue
-            cell = _cell(name)
-            if self._erased(flash, name):
-                _bump(self.counts, "jw", "e", fallen)
+            cell = _tally_cell(name)
+            if self._tally_erased(flash, name):
+                _tally_bump(self.counts, "jw", "e", fallen)
             elif picking and (cell.y, cell.x) in picked_here:
-                _bump(self.counts, "jw", "p", fallen)
+                _tally_bump(self.counts, "jw", "p", fallen)
         for name, count in found.items():
             risen = count - self.jewels.get(name, 0)
             if risen > 0:
-                _bump(self.counts, "jw", "s", risen)
+                _tally_bump(self.counts, "jw", "s", risen)
         self.jewels = dict(found)
 
-    def _note_monsters(self, policy, snapshot, fresh: bool, flash) -> None:
+    def _tally_droppers_board(self, policy, snapshot, fresh: bool, flash) -> None:
         knowledge = getattr(policy, "_monrace_knowledge", None)
         if knowledge is None:
             return
@@ -191,7 +191,7 @@ class FloorTally:
                     self.plain.add(name)
                     continue
                 row = self.monsters[name] = [monster.position.y, monster.position.x, ALIVE]
-                _bump(self.counts, "gd", "n")
+                _tally_bump(self.counts, "gd", "n")
             if row[2] == ALIVE:
                 row[0], row[1] = monster.position.y, monster.position.x
         killed = Counter()
@@ -204,30 +204,30 @@ class FloorTally:
         for name, row in self.monsters.items():
             if row[2] != ALIVE or name in shown:
                 continue
-            if self._erased(flash, f"{row[0]},{row[1]}"):
+            if self._tally_erased(flash, f"{row[0]},{row[1]}"):
                 row[2] = ERASED
-                _bump(self.counts, "gd", "e")
+                _tally_bump(self.counts, "gd", "e")
                 continue
             race = knowledge.get(int(name.split(":")[1]))
             names = [title for title in getattr(race, "names", ()) if killed.get(title)]
             if names:
                 killed[names[0]] -= 1
                 row[2] = KILLED
-                _bump(self.counts, "gd", "k")
+                _tally_bump(self.counts, "gd", "k")
 
-    def note_cast(self, policy, pending, arrivals) -> None:
+    def tally_cast(self, policy, pending, arrivals) -> None:
         """A *Destruction* use this decision made (life_records ``note_use``; ``pending`` is
         destruction_use ``Memory.pending``: floor, turn, position)."""
-        line = self._follow(arrivals)
+        line = self._tally_follow(arrivals)
         if line is None:
             return
         from hengbot import destruction_use
         powerful = bool(getattr(getattr(policy, destruction_use.MEMORY, None), "powerful", False))
         if powerful:
-            _bump(self.counts, "dp")
+            _tally_bump(self.counts, "dp")
         centre = pending[2]
         y, x = (centre.y, centre.x) if hasattr(centre, "y") else (centre[0], centre[1])
         radius = (destruction_use.POWERED_WORST_RADIUS if powerful
                   else destruction_use.WORST_RADIUS)
         self.cast = [y, x, radius]
-        self._emit(line)
+        self._tally_emit(line)

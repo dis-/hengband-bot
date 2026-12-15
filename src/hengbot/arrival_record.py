@@ -51,9 +51,10 @@ The line (short keys: ~15,000 arrivals per life stay under ``SIZE_BUDGET_BYTES``
   not be read), and ``of`` 1 when it began on an earlier floor (kept while the latch or the
   Recall stayed up).  A Recall read without the latch has ``rd`` and no ``rt``.
 - ``b`` (owner 2026-12-15 「80F以降の判断の更新は効果を測定できるようにして」): the build that
-  opened the line (deep_metrics_copy ``build``, the events.jsonl ``build``).  The floor's own
+  opened the line (deep_metrics_copy ``BUILD``, the events.jsonl ``build``).  The floor's own
   counters of the same date (``ws``, ``dp``, ``sv`` / ``sn``, ``jw``, ``gd``) are deep_floor_tally's.
-  Every written line is also appended to the slot's copy (deep_metrics_copy ``append``), which
+  Every written line is also appended to the slot's copy
+  (deep_metrics_copy ``append_slot_copy``), which
   outlives the life directory; ``scripts/deep_metrics.py`` reads both.
 """
 from __future__ import annotations
@@ -233,7 +234,7 @@ class Arrivals:
                      "bar": list(player.status_bar or ())[:BAR_ITEMS],
                      "h": _hostiles(snapshot, facts), "fd": [], "lt": snapshot.turn, "dec": 0,
                      "mh": 1.0, "k": 0, "pk": 0, "esc": {}}
-        self.open["b"] = deep_metrics_copy.build()
+        self.open["b"] = deep_metrics_copy.BUILD
 
     def _go_on(self, line: dict, snapshot, key: str, reason: str, fresh: bool) -> None:
         from hengbot import deep_exposure
@@ -325,7 +326,7 @@ class Arrivals:
         except OSError:
             return  # kept for the next decision's write
         self.closed = []
-        deep_metrics_copy.append(summary_path, FILE, text)
+        deep_metrics_copy.append_slot_copy(summary_path, FILE, text)
 
     def heartbeat(self) -> dict:
         """The heartbeat's block (life_records ``current``)."""
