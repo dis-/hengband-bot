@@ -96,8 +96,11 @@ def strike_key(policy, snapshot, reason: str) -> str | None:
         return None
     if (device := absorbed_power_key(policy, snapshot)) is not None:
         return device
-    policy.last_reason = reason
-    return ALTER_KEY + policy._direction_key(snapshot.player.position, cells[0])
+    from hengbot import combat_answer  # import cycle: combat_answer reads emergency_key
+
+    return combat_answer.armed_blow_key(
+        policy, snapshot, cells[0], reason,
+        blow=lambda cell: ALTER_KEY + policy._direction_key(snapshot.player.position, cell))
 
 
 def absorbed_power_key(policy, snapshot) -> str | None:

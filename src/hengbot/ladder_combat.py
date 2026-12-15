@@ -206,8 +206,8 @@ def key(
         ):
             # A declared walk-out must keep moving toward its known exit at
             # low HP too. One projected-easy corridor kill is safer than the
-            # generic flee rung retreating back into the floor.
-            policy.last_reason = "combat:disengage-clear-path"
+            # generic flee rung retreating back into the floor.  The bump's reason
+            # ("combat:disengage-clear-path", or the re-arm's) is the blow exit's.
             return blocker
         if (stand := town_last_stand.key(policy, snapshot, strategic_hostiles, "flee:cornered-attack")) is not None:
             return stand

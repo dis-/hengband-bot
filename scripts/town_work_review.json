@@ -7849,6 +7849,17 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "policy_town.py:TownMixin._town_friendly_blow_offered": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "The town hunt's blow at a friendly town monster ('+' direction 'y'), offered to the executor as town-monster.attack-friendly; run as the blow callback of combat_answer.armed_blow_key from _town_kill_mob_key.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "policy_town.py:TownMixin._town_hunt_adjacent_strike": {
     "classification": "producer",
     "rows": [
@@ -13215,6 +13226,17 @@
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "evidence": "The fixed order at one target: me_ranged_first.attack_key, else the rung's reason and blow; child of the combat, flee and emergency rungs, town_last_stand.key and _opening_q1_strike; the callers hold the gates.",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "combat_answer.py:armed_blow_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "evidence": "The one exit of a blow a rung sends itself: the re-arm of a digger in a weapon hand (_digger_off, _restore_mining_combat_hand_key), else the caller's blow callback or direct_blow, under the caller's gates (the town's friendly blow in _town_kill_mob_key).",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
   "combat_answer.py:direct_blow": {

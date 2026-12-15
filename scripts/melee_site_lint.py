@@ -12,6 +12,9 @@ is not a missile's ``suffix=`` -- or an alter attack
 of the same function tests the predicate, or an earlier ``if`` of the same
 function returns when the predicate fails (``if not pred(...)`` or
 ``if ... or not pred(...)``).
+
+Also (``blows_outside_exit``): every melee site leaves by the blow's one exit,
+combat_answer ``armed_blow_key`` (the re-arm of a digger in a weapon hand first).
 """
 
 from __future__ import annotations
@@ -170,6 +173,64 @@ def ungated_approaches(sources: dict) -> list[str]:
     return found
 
 
+# The blow's one exit (2026-12-16, after n1-a life-548/549 swung shovels on rungs whose blow did
+# not pass the re-arm): every melee site and every use of ``direct_blow`` outside the exit module
+# lies inside a ``blow=`` lambda, the callback the exit (combat_answer ``armed_blow_key``,
+# ``strike_key``, ``adjacent_attack``) runs after its re-arm.  A direction at a monster that is not
+# a blow (a missile's, a device's or a throw's aim) is registered here with what it aims.
+EXIT_MODULE = "combat_answer.py"
+BLOW_KEYWORD = "blow"
+BLOW_COMPOSER = "direct_blow"
+NOT_A_BLOW = {
+    ("supply_fight.py", "_aim"): "the ammunition's and the wand's direction (suffix of fire/aim)",
+    ("arena.py", "_power_attack_key"): "the absorbed attack power's direction",
+    ("me_q1_torch.py", "attack_key"): "the thrown torch's and the magic missile's direction",
+    ("teleport_follower.py", "away_key"): "the Teleport Other beam's direction",
+}
+
+
+def _in_blow_callback(node: ast.AST, parents: dict) -> bool:
+    ancestor = parents.get(node)
+    while ancestor is not None:
+        if isinstance(ancestor, ast.Lambda):
+            holder = parents.get(ancestor)
+            if isinstance(holder, ast.keyword) and holder.arg == BLOW_KEYWORD:
+                return True
+        ancestor = parents.get(ancestor)
+    return False
+
+
+def _composes_blow(node: ast.AST, parents: dict) -> bool:
+    if isinstance(node, ast.Attribute) and node.attr == BLOW_COMPOSER:
+        return True
+    if isinstance(node, ast.Name) and node.id == BLOW_COMPOSER:
+        return True
+    return _is_site(node, parents)
+
+
+def blows_outside_exit(sources: dict) -> list[str]:
+    """``sources``: file name -> source.  The blows composed outside the exit, and the
+    registered aims the source no longer has."""
+    found, seen = [], set()
+    for filename, source in sorted(sources.items()):
+        if filename == EXIT_MODULE:
+            continue
+        tree = ast.parse(source)
+        parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+        for node in ast.walk(tree):
+            if not _composes_blow(node, parents) or _in_blow_callback(node, parents):
+                continue
+            key = (filename, _enclosing_function(node, parents))
+            if key in NOT_A_BLOW:
+                seen.add(key)
+                continue
+            found.append(f"{filename}:{node.lineno}: {key[1]} sends a blow outside "
+                         f"combat_answer.armed_blow_key: {ast.unparse(node)}")
+    found += [f"{filename}: aim entry {name} not found" for filename, name in sorted(NOT_A_BLOW)
+              if (filename, name) not in seen and filename in sources]
+    return found
+
+
 def main(argv: list[str] | None = None) -> int:
     import sys
     import lint_baseline
@@ -178,6 +239,12 @@ def main(argv: list[str] | None = None) -> int:
     print(f"melee sites: {total}, unguarded: {len(problems)}")
     for problem in problems:
         print(problem)
+    outside = blows_outside_exit({path.name: path.read_text(encoding="utf-8")
+                                  for path in sorted(POLICY_ROOT.glob("*.py"))})
+    for problem in outside:
+        print(f"strike-exit: {problem}")
+    if outside:
+        return 1
     gated = ungated_approaches({path.name: path.read_text(encoding="utf-8")
                                 for path in sorted(POLICY_ROOT.glob("quest_*.py"))})
     for problem in gated:

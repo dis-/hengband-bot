@@ -2126,6 +2126,13 @@
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "combat_answer.py:armed_blow_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "combat_answer.py:direct_blow": {
     "classification": "producer",
     "rows": [
@@ -16046,6 +16053,13 @@
       "data/no-independent-credit"
     ],
     "delegation": "retained child; no independent command"
+  },
+  "policy_town.py:TownMixin._town_friendly_blow_offered": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
   "policy_town.py:TownMixin._town_hunt_adjacent_strike": {
     "classification": "producer",

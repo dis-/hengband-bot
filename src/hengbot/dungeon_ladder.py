@@ -197,8 +197,9 @@ LADDER = (
         *I("status-threat:wait"),
         *E("_escape_by_stairs"),
         *I("flee:stairs-quest-fail|flee:stairs"),
+        # Its reason (combat:disengage-clear-path, or the re-arm's) is set by the blow exit
+        # (combat_answer.armed_blow_key), not inline.
         *E("_blocking_escape_melee_key"),
-        *I("combat:disengage-clear-path"),
         *D("town_last_stand.key", "me_ranged_first.outpaced_afraid_key"),
         # n1-c life-209: a declared walk-out that wins the race to its up-stair walks on to it.
         *I("flee:seek-upstairs"),

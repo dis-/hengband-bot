@@ -85,8 +85,23 @@ def _melee(strike: _Strike) -> Answer:
     return Answer(direct_blow(strike.policy, strike.snapshot, strike.target))
 
 
+# The blow's exit: what the hands hold is answered before any blow leaves (``armed_blow_key``).
+_BLOW = (_digger_off, _melee)
+
 # The answers in their order while the game allows a blow; melee always answers.
-_MELEE_OPEN = (_ranged_first, _digger_off, _melee)
+_MELEE_OPEN = (_ranged_first, *_BLOW)
+
+
+def armed_blow_key(policy, snapshot, target, reason: str, blow: Callable | None = None) -> str:
+    """The one exit of every melee blow a rung sends itself, without ``strike_key``'s ranged-first
+    answer: the re-arm (``_digger_off``) while a digger is in a weapon hand, else the blow under
+    ``reason``.  ``blow`` takes ``target`` (a monster, or the cell an unseen strike aims at) and
+    sends it; default ``direct_blow``.  The caller holds the gates (fear, NO_MELEE).
+    scripts/melee_site_lint.py fails a blow composed outside this module or a ``blow=`` lambda:
+    n1-a life-548/549 (2026-12-15) died swinging shovels on rungs whose blow bypassed the re-arm."""
+    strike = _Strike(policy, snapshot, target, reason, blow)
+    return next(answer.key for provider in _BLOW
+                if (answer := provider(strike)) is not None)
 
 
 def strike_key(policy, snapshot, target, reason: str, blow: Callable | None = None) -> str | None:

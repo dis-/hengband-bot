@@ -61,7 +61,6 @@
     "quest_find_exit.py:_clear_the_way_key: _clear_the_way_key calls a claims producer outside its entry/adapter": 1,
     "quest_find_exit.py:_dig: _dig calls a claims producer outside its entry/adapter": 1,
     "quest_plan_base.py:_shot: _shot calls a claims producer outside its entry/adapter": 1,
-    "retreat_enclosure.py:_strike_key: _strike_key calls a claims producer outside its entry/adapter": 1,
     "summon_response.py:_shot_at: _shot_at calls a claims producer outside its entry/adapter": 1,
     "supply_fight.py:_aim: _aim calls a claims producer outside its entry/adapter": 1,
     "teleport_follower.py:away_key: away_key calls a claims producer outside its entry/adapter": 1,
