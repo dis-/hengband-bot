@@ -460,7 +460,7 @@ class SupplyMixin:
                 if mana_food
                 else self._store_item_is_supply(item, kind)
             )
-            and not self._purchase_churn_rejected(store_type, item)
+            and not self._purchase_churn_rejected(store_type, item, snapshot)
         )
 
     def _visit_supplier_pages(self, snapshot: Snapshot) -> dict[int, object]:

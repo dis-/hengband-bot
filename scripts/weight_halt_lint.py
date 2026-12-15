@@ -427,6 +427,8 @@ LIMIT_READ_SITES = {
         "the departure leaf: no limit known is unknown, else _inventory_overweight",
     "surplus_artifact_sale.py:relief_key":
         "a diagnostic record of the load and the limit",
+    "town_parted_kinds.py:parted_kind_required":
+        "the kit needed now beats the visit's sold-kind ledger (a rebuy, not a weight answer)",
     "town_pack_budget.py:destruction_staff_step_admits":
         "the forced slowdown step of the *Destruction* staff (a ladder step, owner 2026-12-11)",
     "town_terminal.py:supply_load_retained":

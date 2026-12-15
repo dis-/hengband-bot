@@ -4,7 +4,7 @@ from hengbot.class_roles import realm_books_unusable
 from hengbot import item_need
 
 from hengbot import safety_watch
-from hengbot import spare_gear
+from hengbot import spare_gear, town_parted_kinds
 from hengbot import random_quest_hold
 from hengbot import angband_finale, angband_hold, deep_admission, deep_climb, deep_fall_guard, dive_floor, fallback_depth_floor
 from hengbot import hunt_items, me_capped_pickup, sellable_artifacts
@@ -488,7 +488,11 @@ class PolicyHelpersMixin:
                         for tval in grid.object_tvals)
                 and angband_finale.no_ammunition(self, snapshot)):
             return True
-        if self._town_pile_of_sold_ammunition(snapshot, grid):
+        # A town pile of kinds this visit sold on purpose (the ordinary sale's or the weight
+        # relief's, town_parted_kinds) is not picked up again: n1-a life-547 2026-12-15 05:25,
+        # the bolt fired in town picked up after the relief sold the bolts, stopped on
+        # town:blocked:overweight-surplus-rebuy-loop.  The kit needed now is loot again.
+        if town_parted_kinds.parted_floor_pile(self, snapshot, grid):
             return True
         return bool(grid.object_tvals) and all(
             tval in UNWANTED_TVALS or tval in {1, 3, 10} or
@@ -498,24 +502,6 @@ class PolicyHelpersMixin:
                                        is_equipment=True)).is_ammo
                 and self._junk_class(snapshot, probe) == "unused-ammo")
             for tval in grid.object_tvals)
-
-    def _town_pile_of_sold_ammunition(self, snapshot: Snapshot, grid) -> bool:
-        """Whether ``grid`` is a town pile of the worn launcher's ammunition alone after this
-        visit's weight relief sold rounds of it (policy_home ``_overweight_surplus_sold_ammo``).
-
-        The relief's sale trims the visit's demand for the rounds: no Home take
-        (home_take_admission ``SOLD_THIS_VISIT``) and no purchase (``_ammo_procurement_target``)
-        brings them back, and neither does the floor.  The board shows only a pile's tvals, so
-        the pile stands for any rounds of that tval.  n1-a life-547 2026-12-15 05:25: 8 plain
-        bolts sold at the Weaponsmith (35 -> 27), the one bolt fired at a town monster just before
-        was picked up again (seek-loot, 27 -> 28), and the relief, choosing the bolts once more,
-        stopped on town:blocked:overweight-surplus-rebuy-loop.
-        """
-        if not snapshot.in_town or not grid.object_tvals:
-            return False
-        launcher = self._equipped_launcher(snapshot)
-        return (launcher is not None and self._overweight_surplus_sold_ammo(snapshot)
-                and all(tval == launcher.ammo_tval for tval in grid.object_tvals))
 
     def _find_worthless_junk(self, snapshot: Snapshot) -> InventoryItem | None:
         return self._first_item(
