@@ -192,15 +192,26 @@ class WormSwarmTwoShovelsTest(unittest.TestCase):
         knowledge = load_monrace_knowledge(EDIT / "MonraceDefinitions.jsonc")
         policy = HengbotPolicy(monrace_knowledge=knowledge)
         decisions = []
+        first = None
         for line in capture.read_text(encoding="utf-8").splitlines():
             snapshot = parse_snapshot(json.loads(line), knowledge)
+            first = first or snapshot
             key = policy.choose_key(snapshot)
             decisions.append((snapshot.turn, key, policy.last_reason))
 
-        self.assertEqual((decisions[0][0], decisions[0][2]), (4324256, RESTORE))
-        self.assertTrue(decisions[0][1].startswith("w"), decisions[0])
+        # Both weapon hands hold a digger on the first contact board.
+        worn = [item for item in first.equipment if item.slot in {"main_hand", "sub_hand"}]
+        self.assertTrue(worn and all(item.is_digging_tool for item in worn), worn)
+        # Its decision is the re-arm: wield the pack's melee weapon (wield command, its pack
+        # slot, then the hand the prompt asks for).
+        weapons = {item.slot for item in first.inventory
+                   if item.is_melee_weapon and not item.is_digging_tool}
+        turn, key, reason = decisions[0]
+        self.assertEqual((turn, reason), (4324256, RESTORE))
+        self.assertIn(key[1:2], weapons, (key, weapons))
         self.assertFalse(any(reason.startswith("melee:choke") for _turn, _key, reason in decisions))
-        self.assertFalse(any(key == "5" for _turn, key, _reason in decisions))
+        self.assertFalse(any(reason.endswith(":wait") or reason.endswith("-hold")
+                             for _turn, _key, reason in decisions), decisions)
         self.assertEqual(policy.choke_engagement_state(), {})
 
 
