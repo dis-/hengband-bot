@@ -154,11 +154,12 @@ def home_takes(policy: Any, snapshot: Any) -> list:
 def next_home_take(policy: Any, snapshot: Any) -> Any:
     """The next Home stack to take out to drop, or None: the last shelf slot first (a take shifts
     only the later slots), when the pack's budget and its weight limit admit it."""
+    from hengbot import pack_weight_answer
     from hengbot.town_pack_budget import home_take_fits
     takes = home_takes(policy, snapshot)
     item = takes[-1] if takes else None
     if (item is None or not home_take_fits(snapshot, item, item.count, policy=policy)
-            or not policy._can_add_item_without_overweight(snapshot, item)):
+            or not pack_weight_answer.weight_addition_admitted(policy, snapshot, item)):
         return None
     return item
 

@@ -95,7 +95,7 @@ def table_pick(policy: Any, snapshot: Any):
         for item in store.items:
             if rung.match(context, item) is None:
                 continue
-            if (policy._purchase_churn_rejected(store.store_type, item)
+            if (policy._purchase_churn_rejected(store.store_type, item, snapshot)
                     or policy._absorbed_power_refuses_purchase(snapshot, item)):
                 continue
             quantity = policy._purchase_quantity(snapshot, item)

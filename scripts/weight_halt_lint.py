@@ -30,7 +30,7 @@ ladder must be total.  Two more checks (``ladder_findings``):
     with an acquiring kind (``ACQUIRING_KINDS``) anywhere else fails, and a town module's
     ``reserved_item_command`` with a kind that is not a literal must be a registered dispatcher
     (``KIND_DISPATCHERS``, each with why it never acquires).  The composer's admissions
-    (``purchase_fits``, ``home_take_fits``) and ``_can_add_item_without_overweight`` must call the
+    (``purchase_fits``, ``home_take_fits``) and pack_weight_answer ``weight_addition_admitted`` must call the
     weight answer (``WEIGHT_ANSWERS``), every call of an admission must pass ``policy=`` (the
     weight needs the policy), and the registered planners (``ACQUISITION_PLANNERS``) must call an
     admission or the answer.
@@ -39,6 +39,12 @@ ladder must be total.  Two more checks (``ladder_findings``):
     ``return UNANSWERED`` but the not-a-weight-halt guard sits under a refused ``give_way``; and
     the town end's weight leaf (``inventory_weight_ready`` named ``survival:``/``unmet:``) is a
     cause the chain relieves (``relief_cause``).
+
+Extended 2026-12-15 (n1-a life-547 13:11, the relief held the Home's shovel while its take read the
+raw limit): (iv) ``limit_read_findings``, the weight question is answered in one place.  A function
+outside pack_weight_answer and overweight_departure that reads the weight limit or the kit
+predicate (``LIMIT_READS``) must be registered in ``LIMIT_READ_SITES`` with the other question it
+answers.
 """
 
 from __future__ import annotations
@@ -166,12 +172,12 @@ WEIGHT_ANSWERS = {
     ("town_pack_budget.py", "home_take_fits"): {"take_weight_departs"},
     ("town_pack_budget.py", "take_weight_departs"): {"take_departs"},
     ("town_pack_budget.py", "weight_departs"): {"addition_departs"},
-    ("policy_home.py", "_can_add_item_without_overweight"): {"addition_departs"},
+    ("pack_weight_answer.py", "weight_addition_admitted"): {"addition_departs"},
 }
 ADMISSIONS = frozenset({"purchase_fits", "home_take_fits"})
 # The planners that queue or choose weight for the town (the purchase, the Home take, the mining
 # kit's digger, the standing digger take): each asks an admission or the answer.
-ANSWER_NAMES = ADMISSIONS | {"_can_add_item_without_overweight", "_home_take_composable",
+ANSWER_NAMES = ADMISSIONS | {"weight_addition_admitted", "_home_take_composable",
                              "_shelf_row_composable", "_home_digger_takeable", "addition_departs"}
 ACQUISITION_PLANNERS = (
     ("item_reservation.py", "store_item_key"),
@@ -387,8 +393,102 @@ def _is_cause_guard(test: ast.AST) -> bool:
                for node in ast.walk(test))
 
 
+# --- (iv) the weight question is answered in one place (review 2026-12-15) ------------------
+# n1-a life-547 2026-12-15 13:11: the relief held the Home's shovel as the open set's kit while
+# the take of it read the raw limit privately, and the set walked 1F without a digger.  "May this
+# be added, and which kit does the weight keep" is pack_weight_answer's; the ladder's own steps are
+# overweight_departure's.  Any other function that reads the weight limit or the kit predicate is
+# registered below with why it asks another question; a new one fails.
+LIMIT_READS = frozenset({"_inventory_weight_limit", "_weight_deposit_limit", "mining_kit_piece"})
+LIMIT_ANSWER_MODULES = frozenset({"pack_weight_answer.py", CONTAINER})
+LIMIT_READ_SITES = {
+    "equipment_swap_weight.py:withdraw_overload":
+        "an equipment swap's refusal record before its first step (swap_departs asks the ladder)",
+    "home_identification.py:weight_keeps":
+        "whether the relief's deposit puts an identification take back (its own line, the "
+        "_inventory_overweight limit), not whether the take departs",
+    "home_supply_cap.py:take_fits":
+        "the cap tidy's round trip to the next store (no speed lost), a sale ware, not kit",
+    "policy_home.py:HomeMixin._inventory_overweight":
+        "the one 'is the pack over the relief's line' answer the relief and the leaf read",
+    "policy_home.py:HomeMixin._weight_deposit_limit":
+        "the relief's line (the finale's limit and this visit's waiver)",
+    "policy_home.py:HomeMixin._overweight_surplus_sale_key":
+        "how much the relief's sale must shed (the excess), not whether to add",
+    "policy_home.py:HomeMixin._ammo_carry_target":
+        "how many rounds the plan fits under the limit (the retention target)",
+    "policy_home.py:HomeMixin._weight_relief_selection":
+        "the relief's record of the excess it sheds",
+    "policy_home.py:HomeMixin._overweight_home_deposit":
+        "the deposit that clears the excess at once",
+    "policy_supply.py:SupplyMixin._compute_supply_ledger":
+        "the food target read at the speed without the overload (n1-a life-546 2026-12-12)",
+    "policy_town.py:TownMixin._departure_minimum":
+        "the departure leaf: no limit known is unknown, else _inventory_overweight",
+    "surplus_artifact_sale.py:relief_key":
+        "a diagnostic record of the load and the limit",
+    "town_parted_kinds.py:parted_kind_required":
+        "the kit needed now beats the visit's sold-kind ledger (a rebuy, not a weight answer)",
+    "town_pack_budget.py:destruction_staff_step_admits":
+        "the forced slowdown step of the *Destruction* staff (a ladder step, owner 2026-12-11)",
+    "town_terminal.py:supply_load_retained":
+        "a diagnostic record of the refused wares, the load and the limit",
+}
+
+
+def _qualified_functions(tree: ast.AST):
+    """(``Class.method``, ``function`` or ``outer.inner``, node) of every function."""
+    def visit(node, prefix):
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+                if not isinstance(child, ast.ClassDef):
+                    yield f"{prefix}{child.name}", child
+                yield from visit(child, f"{prefix}{child.name}.")
+            else:
+                yield from visit(child, prefix)
+    yield from visit(tree, "")
+
+
+def _own_calls(function: ast.AST):
+    """The calls of ``function``'s body outside its nested functions and classes (a lambda's
+    calls are its own)."""
+    stack = list(ast.iter_child_nodes(function))
+    while stack:
+        node = stack.pop()
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        if isinstance(node, ast.Call):
+            yield node
+        stack.extend(ast.iter_child_nodes(node))
+
+
+def limit_read_sites(source: str, filename: str) -> list[str]:
+    """``<file>:<function>`` of every function of one file outside the answer modules that calls
+    a ``LIMIT_READS`` name in its own body."""
+    if filename in LIMIT_ANSWER_MODULES:
+        return []
+    return [f"{filename}:{name}" for name, function in _qualified_functions(ast.parse(source))
+            if any(_call_name(call) in LIMIT_READS for call in _own_calls(function))]
+
+
+def limit_read_findings(root: Path = POLICY_ROOT, sites: dict[str, str] | None = None) -> list[str]:
+    """(iv) over the bot's sources: a private read of the weight limit or the kit outside
+    pack_weight_answer and overweight_departure that ``LIMIT_READ_SITES`` does not register."""
+    sites = LIMIT_READ_SITES if sites is None else sites
+    found = set()
+    for path in sorted(root.rglob("*.py")):
+        found.update(limit_read_sites(path.read_text(encoding="utf-8"), path.name))
+    out = [f"{site}: reads the weight limit or the kit privately; ask "
+           f"pack_weight_answer.weight_addition_admitted / weight_kit_categories, or register the "
+           f"site in LIMIT_READ_SITES with the other question it answers"
+           for site in sorted(found - set(sites))]
+    out += [f"{site}: registered in LIMIT_READ_SITES but reads no limit; remove the entry"
+            for site in sorted(set(sites) - found)]
+    return out
+
+
 def main() -> int:
-    found = findings() + ladder_findings()
+    found = findings() + ladder_findings() + limit_read_findings()
     for finding in found:
         print(f"weight-halt-lint: {finding}")
     print(f"weight-halt-lint: {len(found)} violation(s)")

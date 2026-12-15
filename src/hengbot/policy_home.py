@@ -7,7 +7,7 @@ from hengbot.item_identity import (
     MemorySignatures, display_signature,
     remembered_stack, same_memory,
 )
-from hengbot import bm_destruction_fund, destruction_means, home_cap, home_cash_sale, home_supply_cap, item_fate, mining_oil_sale, slot_lending, spare_gear, torch_release
+from hengbot import bm_destruction_fund, destruction_means, home_cap, home_cash_sale, home_supply_cap, item_fate, mining_oil_sale, pack_weight_answer, slot_lending, spare_gear, torch_release
 from hengbot.item_reservation import (
     item_available,
     reservation_query_memo,
@@ -2156,7 +2156,7 @@ class HomeMixin:
             # only past their keep in a nearly full Home, owner 2026-11-19 「上限を置かない」 as
             # refined 2026-12-07, home_supply_cap), a ware the pack can carry.
             if (not relief.cap or (home_cap.sheds(self, snapshot, item)
-                                   and (self._can_add_item_without_overweight(snapshot, item)
+                                   and (pack_weight_answer.weight_addition_admitted(self, snapshot, item)
                                         or home_supply_cap.take_fits(self, snapshot, item))))
             and (result := self._home_full_sale_candidate(probes[id(item)], item))]
         if relief.cap and pack_bound and not junk and not cap_identify and not candidates:
@@ -2359,7 +2359,7 @@ class HomeMixin:
             # Junk is destroyed outside or walked to its buyer alone: the batch is sold first.
             return self._home_sweep_batch_ends(relief)
         # The sweep destroys junk only, a ware the pack can carry.
-        if junk and self._can_add_item_without_overweight(snapshot, junk[0][1]):
+        if junk and pack_weight_answer.weight_addition_admitted(self, snapshot, junk[0][1]):
             relief.sweep_class = self._junk_class(replace(
                 snapshot, inventory=(*snapshot.inventory, junk[0][0])),
                 junk[0][0])
@@ -4194,32 +4194,8 @@ class HomeMixin:
     def _identify_staff_take_overloads(self, snapshot: Snapshot, item, quantity: int = 1) -> bool:
         """An Identify staff Home take that would put the pack over the limit."""
         return (item.tval == TVAL_STAFF and item.sval == SV_STAFF_IDENTIFY
-                and not self._can_add_item_without_overweight(snapshot, item, quantity=quantity))
-
-    def _can_add_item_without_overweight(
-        self, snapshot: Snapshot, item: InventoryItem | StoreItem,
-        *, quantity: int | None = None,
-    ) -> bool:
-        limit = self._inventory_weight_limit(snapshot)
-        if limit is None:
-            return True
-        current_weight = self._inventory_weight(snapshot)
-        added_weight = max(0, item.weight) * max(
-            1, item.count if quantity is None else quantity
-        )
-        if current_weight > limit or (snapshot.in_town
-                                      and spare_gear.mining_kit_piece(self, snapshot, item)):
-            # This addition cannot create an overload which already exists, and the town's
-            # shedding owns recovery; but the load after it must still depart by the relief's
-            # ladder (overweight_departure ``addition_departs``, the one weight answer of an
-            # acquisition).  It admitted any weight before (n1-a life-546 2026-12-01, the halt
-            # of 190.1 lb on a 180.0 lb limit).  The mining kit needed now is weighed by the
-            # same ladder under the limit too: the relief holds it (``_weight_deposit_holds``
-            # reads ``spare_gear.mining_kit_piece``), so its load departs by that ladder, and
-            # the raw limit refused the Home's shovel of a ``prepare`` set (n1-a life-547
-            # 2026-12-15 13:11, the 1F scavenge past 54 buried treasures).
-            return overweight_departure.addition_departs(self, snapshot, added_weight, item=item)
-        return current_weight + added_weight <= limit
+                and not pack_weight_answer.weight_addition_admitted(
+                    self, snapshot, item, quantity=quantity))
 
     def _weight_deposit_candidates(
         self, snapshot: Snapshot, *, include_ammo: bool = True,
@@ -4275,12 +4251,15 @@ class HomeMixin:
             surplus_identify_staff = None
 
         def required_supply_categories(item: InventoryItem) -> set[str]:
-            categories = set(self._cross_town_item_categories(item))
-            categories.update(
-                category.split(":", 1)[0]
-                for category in tuple(categories)
-                if category.startswith(("identification-source:", "stat-restore:"))
-            )
+            # The kit the weight keeps is one answer for the relief and every acquisition
+            # (pack_weight_answer ``weight_kit_categories``); the relief adds the carried quest
+            # force below and drops a digger the mining plan does not reserve.
+            categories = pack_weight_answer.weight_kit_categories(self, snapshot, item)
+            # A digger beyond the ones the mining plan keeps is plain surplus; the ammunition
+            # fit must count it as shed.
+            if ("fundraising-digger" in categories
+                    and self._retention_reservation(snapshot, item) <= 0):
+                categories.discard("fundraising-digger")
             strategy = (
                 self._carry_procurement_strategy(snapshot)
                 or self._quest_strategy_for_errand_or_floor(snapshot)
@@ -4303,15 +4282,6 @@ class HomeMixin:
                     for category in blocking_categories
                     if category.startswith("quest-")
                 )
-            if spare_gear.mining_kit_piece(self, snapshot, item):
-                if item.is_treasure_detection_scroll:
-                    categories.add("fundraising-detection")
-                # A digger beyond the ones the mining plan keeps is plain
-                # surplus; the ammunition fit must count it as shed.
-                if item.is_digging_tool and self._retention_reservation(snapshot, item) > 0:
-                    categories.add("fundraising-digger")
-            if item.is_light and spare_gear.mining_planned(self, snapshot):
-                categories.add("fundraising-light")
             return categories & blocking_categories
 
         def required_supply(item: InventoryItem) -> bool:
@@ -4331,9 +4301,10 @@ class HomeMixin:
                 and not (item.is_torch and torch_release.released(self, snapshot))
             )
 
-        mining_planned = self._fundraising_mode in {
-            "prepare", "mine", "scavenge"
-        }
+        # The deposit order puts a digger first only when no mining set is open or about to open:
+        # the same "kit needed now" the holds above read (spare_gear ``mining_planned``), so a
+        # poor town's digger is not deposited ahead of plain surplus while the acquisition keeps it.
+        mining_planned = spare_gear.mining_planned(self, snapshot)
 
         def hold(item: InventoryItem) -> str | None:
             """The first reason ``item`` is no Home weight deposit, or None."""

@@ -29,7 +29,7 @@ from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from hengbot import home_cap, home_ledger, item_fate, town_pack_budget
+from hengbot import home_cap, home_ledger, item_fate, pack_weight_answer, town_pack_budget
 from hengbot.latch_onset_capture import checkpoint_bytes, restore_checkpoint_bytes
 from hengbot.policy import HengbotPolicy
 from support.town_arrival_fixture import load
@@ -170,9 +170,13 @@ class HomeCapTidyRecordedTest(unittest.TestCase):
         # 195.0 lb), no ware the cap sheds can be carried more.
         self.assertEqual((policy._inventory_weight(board), policy._inventory_weight_limit(board)),
                          (1949, 1950))
-        self.assertFalse(any(policy._can_add_item_without_overweight(board, item)
+        # A shed supply the relief keeps as kit (pack_weight_answer ``weight_kit_categories``) is
+        # weighed by the ladder, as the tidy's ``home_supply_cap.take_fits`` already weighed it;
+        # the batch above is the same.  Every other shed ware is past the raw limit.
+        self.assertFalse(any(pack_weight_answer.weight_addition_admitted(policy, board, item)
                              for item in policy._home_knowledge_items
-                             if home_cap.sheds(policy, board, item)))
+                             if home_cap.sheds(policy, board, item)
+                             and not pack_weight_answer.weight_kit_protected(policy, board, item)))
         self.assertEqual(len(takes), len(board.inventory) - len(self.arrival.inventory))
         self.assertGreater(len(takes), 1)
         self.assertEqual(relief.remaining, 239 - home_ledger.HOME_KEEP_CAP - len(takes))

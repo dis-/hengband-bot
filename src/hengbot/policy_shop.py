@@ -6,11 +6,12 @@ from hengbot.town_pack_budget import identify_staff_take_room, incoming_slots, p
 from hengbot.item_identity import display_signature, sale_identity, sale_identity_of_signature
 from hengbot.item_identity import same_memory
 from hengbot import angband_finale, food_supply
-from hengbot import home_take_admission, sale_progress, store_settlement
+from hengbot import home_take_admission, pack_weight_answer, sale_progress, store_settlement
 from hengbot.shop_purchase_dispatch import next_purchase_key, past_unbindable_sale
 from hengbot.equipment_route_handoff import equipment_route_key, refuses_route
 from hengbot.town_pack_headroom import acquisition_waits
 from hengbot import casting_stat_drain, heroism_potion, realm_spell_book, torch_release, town_pack_headroom
+from hengbot import town_parted_kinds
 from hengbot import trap_detection_scrolls
 from hengbot import bm_destruction_fund, bm_tour, destruction_means, purchase_source_journal
 from hengbot.item_reservation import (
@@ -2617,33 +2618,24 @@ class ShopMixin(InStoreMixin):
             )
         return None
 
-    def _purchase_churn_rejected(self, store_type: int, item: StoreItem) -> bool:
-        sold_class = (item.tval, item.sval) in self._town_visit_sale_signatures
+    def _purchase_churn_rejected(self, store_type: int, item: StoreItem,
+                                 snapshot: Snapshot | None = None) -> bool:
+        """Whether buying ``item`` would buy back what this visit sold on purpose.
+
+        The kinds the visit sold are one ledger (town_parted_kinds ``parted_kinds_this_visit``:
+        the ordinary sale and the weight relief's), plus this store's latched classes; the kit
+        needed now is bought back whatever was sold (``parted_kind_required``: the mining kit
+        while a set is open or about to open, c4-a life-014 2026-10-20 14:00, and the fuller
+        Identify staff of the swap).  ``snapshot`` None (a caller with no board) reads only the
+        open mining set.
+        """
         latched = (store_type, item.tval, item.sval) in getattr(
             self._town_visit_ledger, "purchase_churn_class_exclusions", set()
         )
-        return (
-            (sold_class or latched)
-            and not self._identify_staff_swap_purchase(item)
-            and not self._mining_kit_detection_rebuy(item)
-        )
-
-    def _mining_kit_detection_rebuy(self, item: StoreItem) -> bool:
-        """Whether ``item`` restocks the detection of an active mining plan.
-
-        While a fundraising set is planned the retention authority keeps
-        Treasure Detection up to the same stock target the buyer fills
-        (``mining:detection``), so no sale in that set can be undone by this
-        purchase.  A sale earlier in the visit was made for an older plan:
-        live 2026-10-20 14:00 (c4-a life-014) sold six scrolls as Home-full
-        surplus, then the Identify-staff stockout time-pass needed one, and
-        the refused rebuy left its kit with no supplier
-        (town:blocked:departure-unsatisfiable).
-        """
-        return (
-            item.is_treasure_detection_scroll
-            and self._fundraising_mode in {"prepare", "mine", "scavenge"}
-        )
+        sold = (item.tval, item.sval) in town_parted_kinds.parted_kinds_this_visit(self)
+        if not (latched or sold):
+            return False
+        return not town_parted_kinds.parted_kind_required(self, snapshot, item)
 
     def _purchase_churn_rows(self, snapshot: Snapshot) -> tuple[StoreItem, ...]:
         store = snapshot.store
@@ -2651,7 +2643,7 @@ class ShopMixin(InStoreMixin):
             return ()
         return tuple(
             item for item in store.items
-            if self._purchase_churn_rejected(store.store_type, item)
+            if self._purchase_churn_rejected(store.store_type, item, snapshot)
         )
 
     def _pending_disposal_completed(self, snapshot: Snapshot) -> bool:
@@ -2746,7 +2738,7 @@ class ShopMixin(InStoreMixin):
                     commit_state=commit_churn,
                 )
                 if item is None or not self._purchase_churn_rejected(
-                    store.store_type, item
+                    store.store_type, item, snapshot
                 ):
                     break
                 cls = (item.tval, item.sval)
@@ -3836,7 +3828,7 @@ class ShopMixin(InStoreMixin):
             for item in store.items:
                 matches = rung.match(PurchaseContext(snapshot), item)
                 if matches is None or self._purchase_churn_rejected(
-                    store.store_type, item
+                    store.store_type, item, snapshot
                 ) or self._absorbed_power_refuses_purchase(snapshot, item):
                     continue
                 quantity = self._purchase_quantity(snapshot, item)
@@ -3934,7 +3926,7 @@ class ShopMixin(InStoreMixin):
         excluded_classes.update(
             (item.tval, item.sval)
             for item in store.items
-            if self._purchase_churn_rejected(store.store_type, item)
+            if self._purchase_churn_rejected(store.store_type, item, snapshot)
             or me_capability.replaced_by_absorbed(self, snapshot, item, me_capability.ORDER)
         )
         items = tuple(
@@ -5977,7 +5969,7 @@ class ShopMixin(InStoreMixin):
                         it
                         for it in store.items
                         if self._weapon_is_inferior(it)
-                        and self._can_add_item_without_overweight(snapshot, it)
+                        and pack_weight_answer.weight_addition_admitted(self, snapshot, it)
                         # Do not withdraw a spare the Weapon Smith already refused
                         # (it would clog the pack with something no sale can clear).
                         and display_signature(it) not in self._unsellable_items

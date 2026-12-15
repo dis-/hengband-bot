@@ -27939,7 +27939,7 @@
     "delegation": "Selected child owns admission and observed effects; no independent success.",
     "evidence": "Pure read: whether a load departs once shed_candidates sheds what it may; no command."
   },
-  "policy_home.py:HomeMixin._can_add_item_without_overweight": {
+  "pack_weight_answer.py:weight_addition_admitted": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -27948,7 +27948,7 @@
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "Existing Home inventory, sale, consumption and route effect observers.",
     "delegation": "Selected child owns admission and observed effects; no independent success.",
-    "evidence": "Pure read: the weight admission of an addition (within the limit, or addition_departs when already over); no command."
+    "evidence": "Pure read: the weight admission of an addition (within the raw limit; the kit the relief keeps, weight_kit_categories, or any addition when already over, by addition_departs); no command."
   },
   "town_pack_budget.py:weight_departs": {
     "classification": "data",
