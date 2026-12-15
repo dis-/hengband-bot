@@ -16,9 +16,12 @@ The rule (supervisor 2026-12-16, under the owner's 2026-12-02 delegation of in-g
 DECISIONS.md): on 50F+ (the walker's own depth, hunt_items ``walk_key``), a good dropper shown on
 the floor visit but not in view is walked to while drop_hunt would fight it in view:
 
-- the candidates (``_candidates``): the good droppers of the memory ``DROP_SEEK``
-  (monster_memory: every board's shown ones, at their last shown cell, forgotten when gone or
-  erased by *Destruction*) not in view and not ended on this visit.  One shown on this board
+- the memory ``DROP_SEEK`` (monster_memory): every hostile shown on the visit (in view, detected,
+  telepathy) at its last shown cell, forgotten when gone, after monster_memory's window
+  (``UNSEEN_GAME_TURNS``) unseen, or erased by *Destruction*.  A detection shows a monster for one
+  board; the memory keeps the company of a later board's reading.
+- the candidates (``_candidates``): the good droppers of that memory not in view and not ended on
+  this visit.  One shown on this board
   (detection, telepathy) is read as shown.  One not shown is read only when it was shown asleep and
   its sleep still holds (t1_spell_range ``sleep_holds``): an awake one not shown is somewhere
   unknown, and is not walked to.  Its HP is then read as full (it may have regenerated).
@@ -28,7 +31,11 @@ the floor visit but not in view is walked to while drop_hunt would fight it in v
   so asleep or awake, near or far, is read as beside the player and awake), with the company: every
   other hostile known (in view, detected, remembered here, the remembered T1s of t1_spell_range
   ``known_t1s``) with a line to the dropper's cell (line_of_fire ``projectable``, the unknown
-  grids open), projected together from contact over the same actions.
+  grids open), projected together from contact over the same actions.  The reading depends on the
+  player's HP, speed, MP, charges and status, so a "fight" answer is never kept past its board:
+  the walk's own target is read again on every board.  Only a "no fight" answer is kept, while the
+  target and its company read the same and the player's HP, MP and speed are not higher than when
+  it was read (``_fit``).
 - the gate, every board (hunted_fetch ``step_refusal``: 即死, an awake T1 in line, a T1 that
   threatens or came nearer, the loot owner's block), and no walk while a town return or a Recall
   is under way (``returning``).
@@ -73,7 +80,8 @@ STALL_DECISIONS = HUNT_RANGE
 REACHED = "reached"
 # {"floor", "walking": key | None, "best": int, "stall": int, "steps": int, "stopped": str | None,
 #  "ended": {key: reason}, "started": set, "reached": set, "killed": set, "names": {key: name},
-#  "why": Counter of the started walks' abandon reasons, "verdicts": {key: (sign, bool)}}
+#  "why": Counter of the started walks' abandon reasons,
+#  "verdicts": {key: (turn, sign, (hp, mp, speed), bool)}}
 MEMORY = "_drop_seek_memory"
 
 
@@ -91,11 +99,17 @@ def _seek_applies(snapshot) -> bool:
     return not snapshot.in_town and snapshot.dungeon_level >= DEEP_FLOOR_DEPTH
 
 
-def _remember_droppers(policy, snapshot) -> list:
+def _remember_hostiles(_policy, snapshot) -> list:
     if not _seek_applies(snapshot):
         return []
     return [monster for monster in monster_memory.shown_by_index(snapshot).values()
-            if monster.hostile and drop_hunt.race_qualifies(policy, snapshot, monster)]
+            if monster.hostile]
+
+
+def _droppers(policy, snapshot) -> dict:
+    """The good droppers of the memory: {(index, race): (MonsterState, last shown turn)}."""
+    return {key: entry for key, entry in monster_memory.entries(policy, snapshot, DROP_SEEK).items()
+            if drop_hunt.race_qualifies(policy, snapshot, entry[0])}
 
 
 def seek_observe(policy, snapshot) -> None:
@@ -103,7 +117,7 @@ def seek_observe(policy, snapshot) -> None:
     the droppers walked to."""
     from hengbot import t1_spell_range  # import cycle
 
-    monster_memory.observe(policy, snapshot, DROP_SEEK, _remember_droppers,
+    monster_memory.observe(policy, snapshot, DROP_SEEK, _remember_hostiles,
                            t1_spell_range.gone_from_cell)
     if not _seek_applies(snapshot):
         return
@@ -141,7 +155,7 @@ def _candidates(policy, snapshot, memory) -> list:
     shown = monster_memory.shown_by_index(snapshot)
     in_view = {monster.index for monster in snapshot.visible_monsters}
     found = []
-    for key, (monster, _turn) in monster_memory.entries(policy, snapshot, DROP_SEEK).items():
+    for key, (monster, _turn) in _droppers(policy, snapshot).items():
         if key in memory["ended"] or key[0] in in_view:
             continue
         now = shown.get(key[0])
@@ -171,20 +185,32 @@ def _company(policy, snapshot, target) -> list:
 
 
 def _fit(policy, snapshot, memory, target) -> bool:
-    """drop_hunt would fight ``target`` at its cell with its company (the module's docstring);
-    the fight's reading is kept while the target's HP and its company are the same."""
+    """drop_hunt would fight ``target`` at its cell with its company (the module's docstring).
+
+    fight_holds reads the player's HP, speed, MP, charges and status, so the kept answer is
+    compared with them: on the same board (the same turn) with the same target and company either
+    answer is reused; on a later board a "fight" answer is read again (the player may have lost HP,
+    speed, MP or charges on the way), and a "no fight" one is reused only while the target and its
+    company (index, race, cell, HP, asleep) read the same and none of the player's HP, MP and speed
+    is higher than when it was read (a recovery may turn it into a fight)."""
     if (not drop_hunt.active(policy, snapshot) or not drop_hunt.race_qualifies(policy, snapshot, target)
             or drop_hunt.dropped(policy, snapshot, target)):
         return False
     company = _company(policy, snapshot, target)
-    sign = (target.hp, target.fast, tuple(sorted((monster.index, monster.race_id, monster.asleep)
-                                                 for monster in company)))
+    sign = tuple((monster.index, monster.race_id, monster.position, monster.hp, monster.fast,
+                  monster.asleep) for monster in (target, *sorted(company, key=lambda m: m.index)))
+    player = snapshot.player
+    held = (player.hp, player.mp, player.speed)
     key = (target.index, target.race_id)
     kept = memory["verdicts"].get(key)
-    if kept is not None and kept[0] == sign:
-        return kept[1]
+    if kept is not None and kept[1] == sign:
+        turn, _sign, then, verdict = kept
+        if turn == snapshot.turn and then == held:
+            return verdict
+        if not verdict and all(now <= before for now, before in zip(held, then)):
+            return False
     verdict = drop_hunt.fight_holds(policy, snapshot, target, company)
-    memory["verdicts"][key] = (sign, verdict)
+    memory["verdicts"][key] = (snapshot.turn, sign, held, verdict)
     return verdict
 
 
@@ -213,7 +239,7 @@ def seek_key(policy, snapshot, hostiles=None) -> str | None:
             _end(memory, walking, "budget")
         return None
     if walking is None and not any(
-            key not in memory["ended"] for key in monster_memory.entries(policy, snapshot, DROP_SEEK)):
+            key not in memory["ended"] for key in _droppers(policy, snapshot)):
         return None
     if hostiles is None:
         hostiles = policy._strategic_hostiles(snapshot)

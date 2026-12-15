@@ -153,7 +153,7 @@ class DropSeek1216RecordedTest(unittest.TestCase):
         self.assertTrue(drop_hunt.fight_holds(policy, board, drake))   # alone it is fought
         _board, _key, _reason = self.decide(policy, raw, board)
         memory = self.memory(policy)
-        self.assertIs(memory["verdicts"][(drake.index, drake.race_id)][1], False)
+        self.assertIs(memory["verdicts"][(drake.index, drake.race_id)][3], False)
         self.assertNotIn(memory["walking"], {(drake.index, 1202), (twin.index, 1202)})
 
     def test_d_an_abandoned_dropper_is_not_walked_to_again_on_the_visit(self):
@@ -199,6 +199,47 @@ class DropSeek1216RecordedTest(unittest.TestCase):
         _board, _key, reason = self.decide(policy, raw, board)
         self.assertTrue(reason.startswith(hunted_fetch.REASON), reason)
         self.assertEqual(self.memory(policy)["started"], set())
+
+    def seek_on(self, policy, board):
+        """drop_seek's own observe and key on ``board`` (the rungs above it not asked)."""
+        merged = policy._with_grid_memory(board)
+        policy._build_grid_index(merged)
+        drop_seek.seek_observe(policy, merged)
+        return merged, drop_seek.seek_key(policy, merged)
+
+    @staticmethod
+    def later_board(board, hp):
+        # TEST_FAKERY_LINT_ALLOW: recorded-mutated: (f)/(g) read the detection board again one turn later with the player's HP changed
+        """``board`` one game turn later with the player's HP at ``hp``."""
+        return replace(board, turn=board.turn + 1, player=replace(board.player, hp=hp))
+
+    def test_f_a_fight_read_at_full_hp_is_read_again_after_the_hp_fell(self):
+        policy, raw = self.replay_to(DETECTED)
+        board = self.board(policy, raw)
+        _merged, key = self.seek_on(policy, board)
+        self.assertIsNotNone(key)
+        walking = self.memory(policy)["walking"]
+        target = self.droppers(policy, board)[walking]
+        low = self.later_board(board, board.player.max_hp // 3)
+        self.assertFalse(drop_hunt.fight_holds(policy, low, target,
+                                               drop_seek._company(policy, low, target)))
+        _merged, key = self.seek_on(policy, low)
+        self.assertIsNone(key)
+        self.assertEqual(self.memory(policy)["ended"].get(walking), "unfit")
+        self.assertIsNone(self.memory(policy)["walking"])
+
+    def test_g_a_no_fight_read_at_low_hp_is_read_again_after_the_hp_came_back(self):
+        # TEST_FAKERY_LINT_ALLOW: recorded-mutated: the detection board with the player's HP at a third, then one turn later at its recorded HP
+        policy, raw = self.replay_to(DETECTED)
+        board = self.board(policy, raw)
+        low = replace(board, player=replace(board.player, hp=board.player.max_hp // 3))
+        _merged, key = self.seek_on(policy, low)
+        self.assertIsNone(key)
+        self.assertIsNone(self.memory(policy)["walking"])
+        self.assertFalse(any(kept[3] for kept in self.memory(policy)["verdicts"].values()))
+        _merged, key = self.seek_on(policy, self.later_board(board, board.player.hp))
+        self.assertIsNotNone(key)
+        self.assertIn(self.memory(policy)["walking"], self.droppers(policy, board))
 
 
 if __name__ == "__main__":
