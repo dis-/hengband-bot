@@ -105,9 +105,10 @@
   block は落ちたら止める（`LINT FAIL`）、report は `LINT REPORT:` を出すだけ（行の登録の帳簿で、落ちても「行を足す」
   しか意味しなかったもの）、drop は走らせない（検査の検査など）。表に無い新しい検査は block（`LINT unclassified` と出る）。
   新しい検査を足したら表に 1 行足す（`tests/test_land_tool.py` が表と scripts の食い違いで落ちる）。
-- 実装役が渡す前に走らせるもの: 自分のテストのモジュールと、`python ops/land.py select-tests <枝>` が出す兄弟のモジュール
-  （`python scripts/known_failures_check.py <モジュール…>`、落ちれば終了コード 1）。自分のテストは全部通し、
-  兄弟の赤は報告に書く。全体のテストは走らせない。
+  `pdca_merge.py`（取り込みの後段）が止める検査は、表で何と書いてあっても block として走る（`LINT promoted`。
+  2026-12-15、表の report だった 6 本で `CHECK-OK` の後に `HELD` が 3 回出た）。check は同じ import の確かめも走らせる。
+- 実装役が渡す前に走らせるもの: 11 の 1 行（`land <枝> --dry-run`）。自分のテストは全部通し、兄弟の赤は報告に書く。
+  全体のテストは走らせない。
 - 測った数（2026-12-13、選ぶだけ、上限 24 の時）: 以前の選び方 → 今の選び方で、df6d67cd2d は 8 → 3、c077ba29a7 は 24（外れ 22）→ 6、
   5373a0343b は 24（外れ 154）→ 2 モジュール。2026-12-10 の検査は 44 本を順に 572 秒（item_sink 104 秒、town_structure 60 秒）。
 - 外に残る物: 配備（`deploy_viewing.sh`、サーバの鍵）と `merge_with_hold.sh`・`pdca_merge.py`（C:\hengband-backups の
@@ -136,3 +137,19 @@
 なぜ: 80〜90F のスピードの指輪探しで勝利までの時間が 10〜25 時間延びたのに、直しの前後を比べられなかった
 （ライフの記録はライフの終わりの後にサーバから消える、行にビルドが無い、決まった表が無く毎回スナップショットを
 手で読んだ）。
+
+## 11. 報告の前に（before you report）
+
+- 渡す前に、枝の作業場所（きれいな状態で、コミット済み）で次の 1 行を走らせ、最後の行を報告に写す:
+  `bash <pywait.sh> 3600 -X utf8 ops/land.py land <枝> --dry-run`（main へ載せ直した使い捨ての写しで、
+  町の仕事の一覧の作り直し・import の確かめ・取り込みが止める検査の全部・自分のテストを、取り込みと同じ順で 1 つずつ走らせる。
+  main は動かさず、push も配備もしない）。最後の行が `GATE-OK` でなければ渡さない（`GATE-FAILED <段>` の段を直す）。
+  `MANIFEST-STALE` と出たら `scripts/town_work_manifest.py --write` の結果をコミットする（取り込みは自分で作り直すので止めないが、差分を見せる）。
+- (a) 再発の直しは、同じ問いを読む所・作る所を全部挙げる: `git grep` の数と file:line、残す所はその理由を、
+  コミットの本文と `DECISIONS.md` の行に書く（3 の「1つの問いに答える所は1か所」）。
+- (b) `*_recorded.py` のテストは、記録した盤面をそのまま通して直しを示す。作った盤面（`replace(`、記録の辞書への代入、
+  手で作った `StoreItem(`・`InventoryItem(`）は追加の場合だけにし、その関数に
+  `# TEST_FAKERY_LINT_ALLOW: recorded-mutated: <何を作ったか>` を書いて分かるようにする（`test_fakery_lint` の
+  `recorded-mutated`。2026-12-15 の分は `scripts/test_fakery_lint_recorded_baseline.json` にあり、新しいテストだけが対象）。
+- (c) 直しの条件はゲームの原因から書く。一度見た形から書かない。例: 548 の直しは「主の手に武器、副の手に掘る道具」を
+  条件にし、両手に掘る道具を持った 549 を外した（原因は「掘る道具を持ったまま打つ」）。

@@ -238,12 +238,32 @@ class CheckGateTest(unittest.TestCase):
         self.ran_modules: list[str] = []
         tiers = {'block_lint': (checking.BLOCK, 'fixture'), 'report_lint': (checking.REPORT, 'fixture'),
                  'dropped_lint': (checking.DROP, 'fixture')}
+        # The merge's lint list (guard-tools pdca_merge.py), read by ops/check.py merge_gate_lints.
+        self.guard = self.directory / 'guard'
+        self.merge_lints(('block_lint',))
+        self.import_ok = True
+        self.manifest = None        # None: no regeneration; else (ok, text written into a tracked file)
         patches = [mock.patch.dict(checking.LINT_TIERS, tiers),
                    mock.patch.object(checking, 'run_lint_process', side_effect=self.fake_lint),
+                   mock.patch.object(checking, 'run_import_check', side_effect=lambda tree, emit: self.import_ok),
+                   mock.patch.object(land, 'write_manifest', side_effect=self.fake_manifest),
                    mock.patch.object(checking, 'load_runner', return_value=self)]
         for patch in patches:
             patch.start()
             self.addCleanup(patch.stop)
+
+    def merge_lints(self, names) -> None:
+        listed = ', '.join(f'"{name}"' for name in names)
+        write(self.guard / 'pdca_merge.py',
+              f'def main():\n    for lint in ({listed},):\n        script = lint\n')
+
+    def fake_manifest(self, tree):
+        if self.manifest is None:
+            return True
+        ok, text = self.manifest
+        if text:
+            write(Path(tree) / 'src' / 'hengbot' / 'thing.py', text)
+        return ok
 
     def fake_lint(self, script, tree, env):
         name = Path(script).stem
@@ -260,8 +280,64 @@ class CheckGateTest(unittest.TestCase):
         stream = io.StringIO()
         with contextlib.redirect_stdout(stream):
             code = land.main(['check', 'topic', '--repo', str(self.repo), '--tree', str(self.repo),
-                              '--out', str(out)])
+                              '--out', str(out), '--guard-tools', str(self.guard)])
         return code, stream.getvalue(), json.loads(out.read_text(encoding='utf-8'))
+
+    def last_line(self, text: str) -> str:
+        return text.strip().splitlines()[-1]
+
+    # 2026-12-15 gate-align-1215: the check gives the merge's (pdca_merge.py's) verdict.
+    def test_a_report_lint_the_merge_blocks_on_blocks_here(self):
+        """The 12-15 holds: town_structure_lint was REPORT here (CHECK-OK) and stopped pdca_merge."""
+        self.merge_lints(('block_lint', 'report_lint'))
+        self.lint_codes['report_lint'] = 1
+        code, text, result = self.run_check()
+        self.assertEqual(code, land.RC_CHECK_FAILED, text)
+        self.assertIn('LINT promoted report_lint: pdca_merge.py blocks on it', text)
+        self.assertIn('LINT FAIL report_lint rc=1', text)
+        self.assertEqual(self.last_line(text), 'GATE-FAILED lints:report_lint')
+        self.assertFalse(result['ok'])
+
+    def test_a_lint_the_merge_lists_without_a_script_fails(self):
+        self.merge_lints(('block_lint', 'gone_lint'))
+        code, text, _ = self.run_check()
+        self.assertEqual(code, land.RC_CHECK_FAILED, text)
+        self.assertIn('LINT FAIL gone_lint rc=missing', text)
+        self.assertEqual(self.last_line(text), 'GATE-FAILED lints:gone_lint')
+
+    def test_without_the_merge_script_the_table_decides_and_says_so(self):
+        (self.guard / 'pdca_merge.py').unlink()
+        self.lint_codes['report_lint'] = 1
+        code, text, _ = self.run_check()
+        self.assertEqual(code, land.RC_OK, text)
+        self.assertIn('MERGE-GATE unknown', text)
+
+    def test_a_failing_import_check_fails_before_the_lints(self):
+        self.import_ok = False
+        code, text, _ = self.run_check()
+        self.assertEqual(code, land.RC_CHECK_FAILED, text)
+        self.assertEqual(self.ran_lints, [])
+        self.assertEqual(self.last_line(text), 'GATE-FAILED import')
+
+    def test_a_green_check_ends_with_gate_ok(self):
+        code, text, _ = self.run_check()
+        self.assertEqual(code, land.RC_OK, text)
+        self.assertEqual(self.last_line(text), 'GATE-OK')
+
+    def test_a_stale_manifest_is_reported_and_the_tree_is_put_back(self):
+        self.manifest = (True, 'def value():\n    return 3\n')
+        code, text, _ = self.run_check()
+        self.assertEqual(code, land.RC_OK, text)
+        self.assertIn('MANIFEST-STALE src/hengbot/thing.py', text)
+        self.assertEqual(git(self.repo, 'status', '--porcelain', '--untracked-files=no'), '')
+        self.assertEqual(self.last_line(text), 'GATE-OK')
+
+    def test_a_failing_manifest_regeneration_fails(self):
+        self.manifest = (False, 'def value():\n    return 3\n')
+        code, text, _ = self.run_check()
+        self.assertEqual(code, land.RC_CHECK_FAILED, text)
+        self.assertEqual(git(self.repo, 'status', '--porcelain', '--untracked-files=no'), '')
+        self.assertEqual(self.last_line(text), 'GATE-FAILED manifest')
 
     def test_green_selection_passes_and_dropped_lints_do_not_run(self):
         code, text, result = self.run_check()
@@ -329,6 +405,13 @@ class LintTierTableTest(unittest.TestCase):
         self.assertEqual(sorted(set(checking.LINT_TIERS) - scripts), [])
         self.assertTrue(all(tier in (checking.BLOCK, checking.REPORT, checking.DROP) and reason
                             for tier, reason in checking.LINT_TIERS.values()))
+
+    def test_every_lint_the_merge_blocks_on_blocks_in_the_table(self):
+        """2026-12-15: the table and guard-tools pdca_merge.py give one verdict (run-time promotion is the net)."""
+        merge = checking.merge_gate_lints(land.DEFAULT_GUARD_TOOLS)
+        if merge is None:
+            self.skipTest(f'no {checking.MERGE_SCRIPT} under {land.DEFAULT_GUARD_TOOLS}')
+        self.assertEqual(sorted(name for name in merge if checking.tier_of(name) != checking.BLOCK), [])
 
 
 class DecisionsUnionMergeTest(unittest.TestCase):
