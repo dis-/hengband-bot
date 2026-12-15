@@ -49,27 +49,33 @@ def _ranged_first(strike: _Strike) -> Answer | None:
     return None if key is None else Answer(key)
 
 
-def _stray_digger_off(strike: _Strike) -> Answer | None:
-    """A digger left in the off hand beside a main-hand weapon comes off before any blow.
+def _digger_off(strike: _Strike) -> Answer | None:
+    """A digger worn in a weapon hand goes back to the combat loadout before any blow.
 
     Two melee weapons in the hands put the two-weapon penalty on every blow
     (player-status.cpp calc_double_weapon_penalty: 100 - skill_exp[TWO_WEAPON] / 160 - (130 -
-    weight) / 8 off the to-hit), and a digger is a melee weapon there.  The contact re-arm of a
-    mining run (``_restore_mining_combat_hand_key``) wields the weapon into the main hand on one
-    board and takes the off-hand digger off on the next; a survival rung that took that next
-    board struck with the penalty on.  n1-a life-548 (2026-12-15 14:13, Lv1 Chaos Warrior, Yeek
-    cave 1F, to-hit (-73,+2)): 'wga' put the broad sword beside the shovel, then
-    emergency:cornered-attack missed a 2d2 HP insect swarm on five boards, HP 41 -> 0.
-    The takeoff is the restore's own (one turn); the blow follows on the next board."""
-    if mining_loadout.stray_off_hand_digger(strike.snapshot) is None:
+    weight) / 8 off the to-hit), and a digger is a melee weapon there; a shovel's own blow is
+    1d2.  The mining loadout wears a digger in each hand (calc_skill_dig sums both hands'
+    TUNNEL pval * 20 and weight / 10).  The re-arm (``_restore_mining_combat_hand_key``: the
+    main hand's weapon back, then the off-hand digger off, one per board) answers first whenever
+    it has a step, on every rung's blow.  The contact re-arm of the mining rungs waited
+    MINING_COMBAT_CONTACT_LIMIT contacts and the survival rungs never asked it:
+    n1-a life-548 (2026-12-15 14:13, Lv1 Chaos Warrior, Yeek cave 1F, to-hit (-73,+2)): 'wga' put
+    the broad sword beside the shovel, then emergency:cornered-attack missed a 2d2 HP insect
+    swarm on five boards, HP 41 -> 0.  n1-a life-549 (16:20, the same character class and floor):
+    a shovel in each hand and the broad sword in the pack, emergency:cornered-attack swung nine
+    times at 巨大ハツカネズミ, every blow missed, HP 51 -> 0.  With no weapon carried the restore
+    has no step and the blow goes on."""
+    if not any((worn := mining_loadout.worn_in_slot(strike.snapshot, slot)) is not None
+               and worn.is_digging_tool for slot in mining_loadout.HANDS):
         return None
     key = strike.policy._restore_mining_combat_hand_key(
-        strike.snapshot, STRAY_DIGGER_REASON, goal=mining_loadout.ROLLBACK_GOAL)
+        strike.snapshot, DIGGER_OFF_REASON, goal=mining_loadout.ROLLBACK_GOAL)
     return None if key is None else Answer(key)
 
 
-# The reason of ``_stray_digger_off``'s takeoff (the contact re-arm's own reason).
-STRAY_DIGGER_REASON = "melee:restore-weapon"
+# The reason of ``_digger_off``'s re-arm (the contact re-arm's own reason).
+DIGGER_OFF_REASON = "melee:restore-weapon"
 
 
 def _melee(strike: _Strike) -> Answer:
@@ -80,7 +86,7 @@ def _melee(strike: _Strike) -> Answer:
 
 
 # The answers in their order while the game allows a blow; melee always answers.
-_MELEE_OPEN = (_ranged_first, _stray_digger_off, _melee)
+_MELEE_OPEN = (_ranged_first, _digger_off, _melee)
 
 
 def strike_key(policy, snapshot, target, reason: str, blow: Callable | None = None) -> str | None:

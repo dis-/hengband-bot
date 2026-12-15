@@ -12,7 +12,7 @@ calc_double_weapon_penalty), nearly every blow missed and HP 41 -> 0 at decision
 
 The contact re-arm takes the off-hand digger off on the board after the wield
 (``_restore_mining_combat_hand_key``, sub_hand ``take_back``); the survival rung's blow took
-that board.  Now every blow answer (combat_answer ``_stray_digger_off``) takes such a digger off
+that board.  Now every blow answer (combat_answer ``_digger_off``) takes such a digger off
 first.
 
 Pins: (a) the record (the off-hand shovel on the board of decision 332, the recorded blow);
