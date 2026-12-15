@@ -412,10 +412,23 @@ def _walk_step(policy, snapshot, targets):
     waited for the sleeping ミッド・タイタン at 15, and Recall was read in its place); since owner
     2026-11-17 Q1 (「脅威のどれか1体が半径13以内なら使う」) the use itself answers there first
     (``usable(leaving=targets)``: any of them in the radius), so the walk is asked only when the
-    use's other gates refuse it."""
+    use's other gates refuse it.
+
+    No subject whose remembered cell the board disproves (deep_t1_verdict ``cell_disproved``,
+    2026-12-16): n1-c life-239 (Angband 90F, 2026-12-16 02:34, turns 6519953-6519971) walked
+    toward 『八岐大蛇』 remembered at (32,78), 14 off, while the telepathy proved it 21 or more
+    away; on the use cell 13 off the use refused it (not shown: ``_threat_in_reach``), the verdict
+    read ``PENDING``, the explore stepped back to 14, the walk stepped in again, and the
+    oscillation ended in ``stuck:deep-recall`` at full HP."""
     from hengbot import deep_t1_verdict, destruction_use, threat_tiers  # import cycle
 
     if not destruction_use.approach_gates(policy, snapshot):
+        return None
+    # A remembered T1 the board proves gone from its last shown cell is no subject: the walk to a
+    # use cell of that cell ends where the use refuses it (deep_t1_verdict ``cell_disproved``).
+    targets = [monster for monster in targets
+               if not deep_t1_verdict.cell_disproved(policy, snapshot, monster)]
+    if not targets:
         return None
     # The approach's subject committed for the floor visit (deep_t1_verdict ``approach_commit``,
     # n1-b life-424 81F 2026-12-01): the same subject on every board.

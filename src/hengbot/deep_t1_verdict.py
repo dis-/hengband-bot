@@ -293,6 +293,18 @@ def nearest_reading(policy, snapshot, monster) -> tuple:
     return max(readings, key=lambda reading: reading[0])
 
 
+def cell_disproved(policy, snapshot, monster) -> bool:
+    """``monster`` is remembered, not shown, and the board proves it farther than its last shown
+    cell (``nearest_reading``: the telepathy's or a detection's bound above that cell's distance):
+    it has left that cell, so no walk goes to a use cell of it (deep_teleport ``_walk_step``).
+    The use asks only a shown monster (destruction_use ``_threat_in_reach``), so a walk to that cell
+    ended where the use refused it and the floor's own ladder walked back (n1-c life-239, 90F,
+    2026-12-16).  Its threat is read as before (``threatens_now`` reads the same bound)."""
+    least, bound = nearest_reading(policy, snapshot, monster)
+    return (bound in (TELEPATHY, DETECTION)
+            and least > game_distance(monster.position, snapshot.player.position))
+
+
 def stays_put(policy, monster) -> bool:
     """``monster``'s own race is shown (``_race_shown``: not a shadower) and closes no distance by
     its own actions (immobile_threat_memory ``stays_put``: NEVER_MOVE, no spell that moves it).
