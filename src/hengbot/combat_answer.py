@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from typing import Callable, NamedTuple
 
-from hengbot import attack_expectation, blind_strike, heroism_potion, me_ranged_first
+from hengbot import attack_expectation, blind_strike, heroism_potion, me_ranged_first, mining_loadout
 
 
 class Answer(NamedTuple):
@@ -49,6 +49,29 @@ def _ranged_first(strike: _Strike) -> Answer | None:
     return None if key is None else Answer(key)
 
 
+def _stray_digger_off(strike: _Strike) -> Answer | None:
+    """A digger left in the off hand beside a main-hand weapon comes off before any blow.
+
+    Two melee weapons in the hands put the two-weapon penalty on every blow
+    (player-status.cpp calc_double_weapon_penalty: 100 - skill_exp[TWO_WEAPON] / 160 - (130 -
+    weight) / 8 off the to-hit), and a digger is a melee weapon there.  The contact re-arm of a
+    mining run (``_restore_mining_combat_hand_key``) wields the weapon into the main hand on one
+    board and takes the off-hand digger off on the next; a survival rung that took that next
+    board struck with the penalty on.  n1-a life-548 (2026-12-15 14:13, Lv1 Chaos Warrior, Yeek
+    cave 1F, to-hit (-73,+2)): 'wga' put the broad sword beside the shovel, then
+    emergency:cornered-attack missed a 2d2 HP insect swarm on five boards, HP 41 -> 0.
+    The takeoff is the restore's own (one turn); the blow follows on the next board."""
+    if mining_loadout.stray_off_hand_digger(strike.snapshot) is None:
+        return None
+    key = strike.policy._restore_mining_combat_hand_key(
+        strike.snapshot, STRAY_DIGGER_REASON, goal=mining_loadout.ROLLBACK_GOAL)
+    return None if key is None else Answer(key)
+
+
+# The reason of ``_stray_digger_off``'s takeoff (the contact re-arm's own reason).
+STRAY_DIGGER_REASON = "melee:restore-weapon"
+
+
 def _melee(strike: _Strike) -> Answer:
     strike.policy.last_reason = strike.reason
     if strike.blow is not None:
@@ -57,7 +80,7 @@ def _melee(strike: _Strike) -> Answer:
 
 
 # The answers in their order while the game allows a blow; melee always answers.
-_MELEE_OPEN = (_ranged_first, _melee)
+_MELEE_OPEN = (_ranged_first, _stray_digger_off, _melee)
 
 
 def strike_key(policy, snapshot, target, reason: str, blow: Callable | None = None) -> str | None:
