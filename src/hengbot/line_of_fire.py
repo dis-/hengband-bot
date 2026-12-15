@@ -149,6 +149,11 @@ READERS = {
         "the survival gate's path gate (mspell-lite.cpp:209-212) when asked",
     ("glass_reach", "passing_abilities", "projectable"):
         "a spell crossing glass: projectable through it",
+    ("policy_combat", "_immobile_summoner_key", "projectable"):
+        "the grids a remembered immobile summoner's line reaches (avoided), unknown grids open "
+        "(n1-a life-547 2026-12-15)",
+    ("policy_combat", "_immobile_summoner_zone_key", "projectable"):
+        "whether a remembered status breeder's zone line (the same as the zone's) covers the player",
     ("policy_combat", "_ranged_attack_key", "projectable"):
         "the player's shot has a target a line projects to (from the player to the monster)",
     ("policy_combat", "_offset_spell_reach", "projectable"):
@@ -176,10 +181,6 @@ READERS = {
         "the survival gate's line",
     ("glass_reach", "passing_abilities", "straight_line"):
         "a spell crossing glass: the line with the map memory through it",
-    ("policy_combat", "_immobile_summoner_key", "straight_line"):
-        "the grids a remembered immobile summoner's line reaches (avoided)",
-    ("policy_combat", "_immobile_summoner_zone_key", "straight_line"):
-        "whether a remembered status breeder's zone line (the same as the zone's) covers the player",
     ("policy_combat", "_ranged_scroll_lock_threats", "straight_line"):
         "a caster's line for the scroll lock (the board's line, no map memory)",
     ("policy", "exposed_to", "straight_line"):

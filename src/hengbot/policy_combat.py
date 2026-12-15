@@ -433,12 +433,18 @@ class CombatMixin:
         if not remembered:
             self._immobile_summoner_avoid_cells = set()
             return None
+        # The zone is the game's projectable() with the unknown grids open (owner 2026-11-08
+        # 「未知のマスを壁と見ない」, the danger reading): n1-a life-547 (Angband 47F, 2026-12-15
+        # 14:12, turn 5356903-5356913) explored from (5,33) to (3,31) while 忍耐強きもの
+        # 『イブ=ツトゥル』 (NEVER_MOVE, BR_NUKE/BR_CHAO, known by telepathy at (9,41)) lay 11-13
+        # grids east across unexplored grids; the straight line read them as walls, the zone held
+        # neither cell, and the nuke and chaos breaths killed it there.
         cells = {
             position
             for position, grid in snapshot.grids.items()
             if grid.enterable and any(
                 self._monster_cast_distance(source, position) <= MONSTER_SPELL_MAX_RANGE
-                and line_of_fire.straight_line(self, snapshot, source, position)
+                and line_of_fire.projectable(self, snapshot, source, position)
                 for source in remembered
             )
         }
@@ -555,7 +561,7 @@ class CombatMixin:
         reason = (status_breeder_avoid.STEP_OUT_REASON if any(
             status_breeder_avoid.race_kept_away(self, snapshot, race_id)
             and self._monster_cast_distance(source, here) <= MONSTER_SPELL_MAX_RANGE
-            and line_of_fire.straight_line(self, snapshot, source, here)
+            and line_of_fire.projectable(self, snapshot, source, here)
             for source, race_id in sources.items()) else IMMOBILE_SUMMONER_AVOID_REASON)
         try:
             step = immobile_threat_memory.step_out_of(self, snapshot, cells, reason)

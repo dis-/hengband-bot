@@ -5523,7 +5523,16 @@ class TownMixin:
             if self._planned_mining_runs is None:
                 self._activate_partial_mining_plan(snapshot)
             detection_low =self._count_treasure_detection_scrolls(snapshot) < self._mining_detection_scroll_target(snapshot)
-            if detection_low and STORE_HOME in self._town_store_attempted and STORE_ALCHEMIST in self._town_store_attempted:
+            # Home is asked for the set's Treasure Detection unless its current knowledge holds
+            # none: a Home with nothing for the set is no supplier left to try.  n1-a life-548
+            # (2026-12-15 14:12, Lv1 Chaos Warrior, 6 gold): the poverty set (fundraising_route ``POVERTY``)
+            # waited on a Home it had no errand at, the town end closed the set and the visit
+            # stopped town:blocked:survival:recall_departure_ready with the 1F scavenge open.
+            home_tried = (STORE_HOME in self._town_store_attempted
+                          or (self._home_knowledge_current
+                              and not self._home_knowledge_invalidated
+                              and not self._has_known_fundraising_detection(snapshot)))
+            if detection_low and home_tried and STORE_ALCHEMIST in self._town_store_attempted:
                 if self._count_treasure_detection_scrolls(snapshot) > 0:
                     self._activate_partial_mining_plan(snapshot)
                     self._fundraising_mode = "mine"
