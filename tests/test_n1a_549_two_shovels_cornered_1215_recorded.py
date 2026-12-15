@@ -181,10 +181,10 @@ class TwoShovelsCorneredTest(unittest.TestCase):
 
 
 class WormSwarmTwoShovelsTest(unittest.TestCase):
-    """The recorded worm swarm of 2026-09-21 (tests/fixtures/choke-hold-lower-bound-20260921.jsonl,
-    also replayed by test_policy_combat ``test_recorded_worm_swarm_below_ten_percent_never_starts_choke``)
+    """The recorded worm swarm of 2026-09-21 (tests/fixtures/choke-hold-lower-bound-20260921.jsonl)
     wears a shovel in each hand: its first contact now re-arms (``_digger_off``) where it struck
-    ('7', 'melee') before.  The rest of that test's pins hold: no choke hold, no wait."""
+    ('7', 'melee') before.  The older pins of that replay hold here: no choke hold, no wait (the
+    test_policy_combat replay that pinned the strike was removed for this one on 2026-12-16)."""
 
     def test_first_contact_rearms_and_no_choke_starts(self):
         from hengbot.policy import HengbotPolicy
