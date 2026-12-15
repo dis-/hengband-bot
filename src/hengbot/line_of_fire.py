@@ -55,6 +55,14 @@ be the only one).  The readings, by name:
   S7-3: the glass class, a stop on LOS instead of PROJECTION, was one of these).
 - ``fire_reaches``: the survival gate's "under fire" (within reach, a line of fire, a one-turn
   predicted damage above zero).
+- ``known_sight``: the player's own sight over the known board, an unknown grid stopping it (the
+  action side: certifying what the player sees).
+- ``own_line`` (not a reading of this module): a line of sight walked by hand elsewhere, each
+  listed in ``READERS`` with why (a fixed quest's map read from its file).
+
+``SIDES`` says for each reader whether it asks "can the enemy hurt / reach / see the player"
+(danger: the unknown grids open) or "can the player hit / reach / see it" (action), or counts
+(coordinator 2026-12-15, los-readers-1215).
 
 Which caller reads which, and why, is ``READERS`` below; scripts/line_of_fire_lint.py fails on a
 call of these readings the table does not list, on a stale row, on a line-of-fire
@@ -146,7 +154,21 @@ READERS = {
     ("line_of_fire", "danger", "projectable"):
         "the danger reading's awake half",
     ("line_of_fire", "fire_reaches", "projectable"):
-        "the survival gate's path gate (mspell-lite.cpp:209-212) when asked",
+        "the survival gate's path gate (mspell-lite.cpp:209-212), unknown grids open",
+    ("trap_warning", "_monster_could_warn", "projectable"):
+        "the game's warning forecast of a monster (warning.cpp:362 projectable): a trap is blamed "
+        "only when no known monster's line reaches the step, unknown grids open (los-readers-1215)",
+    ("policy_combat", "_ranged_scroll_lock_threats", "danger"):
+        "a blinding or confusing caster's line for the scroll lock (los-readers-1215: the straight "
+        "line read an unknown grid as a wall)",
+    ("policy", "exposed_to", "cell_exposed"):
+        "a named unseen shooter's line to a cover grid: cover behind unexplored grids is no cover "
+        "(los-readers-1215)",
+    ("paralyzer_contact", "spell_contact", "danger"):
+        "a paralyzing caster with a line to the player (los-readers-1215: the n1-a life-501 / 547 "
+        "shape, an unknown grid read as a wall)",
+    ("threat_escape", "need_not_fight", "danger"):
+        "a shrieker with a line to the player (los-readers-1215)",
     ("glass_reach", "passing_abilities", "projectable"):
         "a spell crossing glass: projectable through it",
     ("policy_combat", "_immobile_summoner_key", "projectable"):
@@ -181,14 +203,19 @@ READERS = {
         "the survival gate's line",
     ("glass_reach", "passing_abilities", "straight_line"):
         "a spell crossing glass: the line with the map memory through it",
-    ("policy_combat", "_ranged_scroll_lock_threats", "straight_line"):
-        "a caster's line for the scroll lock (the board's line, no map memory)",
-    ("policy", "exposed_to", "straight_line"):
-        "a named unseen shooter's line to a cover grid",
-    ("paralyzer_contact", "spell_contact", "straight_line"):
-        "a paralyzing caster with a line to the player",
-    ("threat_escape", "need_not_fight", "straight_line"):
-        "a shrieker with a line to the player",
+    # known_sight: the player's own sight over the known board (an unknown grid stops it).
+    ("policy", "_player_can_see_empty_cell", "known_sight"):
+        "certifying a cell empty by the player's light: an unexplored grid is no sight",
+    ("policy_opening", "_opening_q1_shot", "known_sight"):
+        "the Q1 opening's shot on a clear row, column or diagonal the player sees",
+    # own_line: a line of sight walked by hand outside this module, each listed with why.
+    ("quest25_geometry", "los", "own_line"):
+        "the game's los() over Quest 25's map read from its file (no unknown grid: the map is the "
+        "quest file's), as quest_exposure's own_stop row",
+    ("sealed_pocket", "_line", "own_line"):
+        "Stone to Mud's dig along one of the eight directions out of a sealed pocket: it counts the "
+        "walls one beam melts, not a line of fire; a wall the board does not show is nothing to "
+        "aim at (the action side)",
     # player_projectable: the player's own bolt (glass stops it).
     ("immobile_ranged_kill", "_shooting_cell", "player_projectable"):
         "a grid the player's shot reaches an immobile summoner from",
@@ -265,6 +292,82 @@ READERS = {
     ("summoner_wait", "_shot_at", "fire_reaches"):
         "a hold grid a visible hostile can shoot (owner 2026-11-02 「撃たれない場所で待つ」)",
 }
+
+# Which side of the rule each reader of READERS is on (coordinator 2026-12-15, los-readers-1215,
+# after n1-c life-171, n1-b life-416 and n1-a life-547 each died of one reader that read an
+# unexplored grid as a wall, its siblings left as they were):
+#   danger: can the enemy hurt / reach / see the player -> the unknown grids are OPEN (owner
+#           2026-11-08 「未知のマスを壁と見ない」); scripts/line_of_fire_lint.py fails a danger reader
+#           that reads no reading of OPEN_READINGS;
+#   action: can the player hit / reach / see it -> an unknown grid closed is the safe side (the
+#           player's own bolt readings open them: player_path, unchanged, see the 1215 table);
+#   count:  what the escape and summon counts count (owner 2026-11-14 「射線が通っている場合のみ」);
+#   map:    a fixed quest's map read from its file: no unknown grid;
+#   compose: a reading of this module built from the others.
+SIDES = {
+    ("line_of_fire", "_note"): "count",
+    ("line_of_fire", "counting"): "count",
+    ("summon_response", "_in_fire"): "count",
+    ("deep_teleport", "note_teleport"): "count",
+    ("deep_teleport", "observe"): "count",
+    ("policy_combat", "threat_prediction"): "danger",
+    ("deep_teleport", "in_fire_p95"): "danger",
+    ("deep_teleport", "compute"): "danger",
+    ("recall_wait_teleport", "_t1_in_fire"): "danger",
+    ("amberite_curse", "struck"): "danger",
+    ("quest_plan_base", "fires_at_player"): "danger",
+    ("hunted_fetch", "refusal"): "danger",
+    ("me_powers", "_sensed_unbeatable_in_fire"): "danger",
+    ("rest_disturbance", "ends_rest"): "danger",
+    ("line_of_fire", "danger"): "compose",
+    ("line_of_fire", "fire_reaches"): "compose",
+    ("line_of_fire", "cell_exposed"): "compose",
+    ("line_of_fire", "player_reaches"): "compose",
+    ("line_of_fire", "player_projectable"): "compose",
+    ("glass_reach", "passing_abilities"): "danger",
+    ("trap_warning", "_monster_could_warn"): "danger",
+    ("policy_combat", "_ranged_scroll_lock_threats"): "danger",
+    ("policy", "exposed_to"): "danger",
+    ("paralyzer_contact", "spell_contact"): "danger",
+    ("threat_escape", "need_not_fight"): "danger",
+    ("policy_combat", "_immobile_summoner_key"): "danger",
+    ("policy_combat", "_immobile_summoner_zone_key"): "danger",
+    ("policy_combat", "_ranged_attack_key"): "action",
+    ("policy_combat", "_offset_spell_reach"): "danger",
+    ("policy_combat", "_summoner_may_summon_at"): "danger",
+    ("policy_combat", "_note_summoner_counter_targets"): "danger",
+    ("return_yield", "awake_visible_hostile_projectable"): "danger",
+    ("threat_escape", "out_of_reach"): "danger",
+    ("t1_spell_range", "_sleep_holds"): "danger",
+    ("threat_tiers", "_seen_and_projectable"): "danger",
+    ("hunted_fetch", "_refused"): "danger",
+    ("policy", "_player_can_see_empty_cell"): "action",
+    ("policy_opening", "_opening_q1_shot"): "action",
+    ("quest25_geometry", "los"): "map",
+    ("sealed_pocket", "_line"): "action",
+    ("immobile_ranged_kill", "_shooting_cell"): "action",
+    ("angband_finale_battle", "crowding"): "danger",
+    ("angband_finale_battle", "_opens_line"): "action",
+    ("angband_finale_battle", "_wait_cell_fits"): "action",
+    ("angband_finale_battle", "_fight_key"): "action",
+    ("angband_finale_battle", "_exposed"): "danger",
+    ("melee_finale_battle", "_exposed_to"): "danger",
+    ("me_ranged_first", "_clear_projection"): "action",
+    ("policy_combat", "_offset_fire_aim"): "action",
+    ("sealed_pocket", "opens"): "action",
+    ("quest_firing_cells", "reach"): "action",
+    ("breeder_area_attack", "_projectable"): "action",
+    ("breeder_area_attack", "_ray"): "action",
+    ("breeder_area_attack", "_grid_ray"): "action",
+    ("quest_exposure", "projectable"): "map",
+    ("quest_summon_answer", "_sight_line"): "map",
+    ("quest_lure_approach", "_reaches"): "map",
+    ("policy_combat", "_forbid_wait_while_damaged"): "danger",
+    ("summoner_wait", "_shot_at"): "danger",
+}
+# The readings that read an unknown grid as open: a danger reader reads at least one of them.
+OPEN_READINGS = frozenset({"danger", "projectable", "cell_exposed", "fire_reaches",
+                           "player_projectable", "player_reaches", "player_path"})
 
 
 def _stops(policy, snapshot, position: Position) -> bool:
@@ -377,6 +480,31 @@ def straight_line(policy, snapshot, origin: Position, target: Position, *,
             grid = memory
         if grid is None or not grid.allows_los or (
                 not across_glass and glass_reach.stops(policy, grid)):
+            return False
+    return True
+
+
+def known_sight(snapshot, origin: Position, target: Position) -> bool:
+    """The player's own sight from ``origin`` to ``target`` over the known board: every grid the
+    straight line passes, ``target`` included, is known and allows LOS.  An unknown grid stops
+    it: this is the action side (can the player see or shoot it), where reading an unexplored
+    grid as open would certify what the player has not seen.  Glass does not stop it (LOS).
+    The board's straight line as ``straight_line`` walks it."""
+    y0, x0 = origin.y, origin.x
+    y1, x1 = target.y, target.x
+    dy, dx = abs(y1 - y0), abs(x1 - x0)
+    sy, sx = (1 if y0 < y1 else -1), (1 if x0 < x1 else -1)
+    error = dx - dy
+    while (y0, x0) != (y1, x1):
+        twice = error * 2
+        if twice > -dy:
+            error -= dy
+            x0 += sx
+        if twice < dx:
+            error += dx
+            y0 += sy
+        grid = snapshot.grid_at(Position(y0, x0))
+        if grid is None or not grid.known or not grid.allows_los:
             return False
     return True
 
@@ -499,8 +627,7 @@ def player_path(policy, snapshot, source: Position, target: Position, max_range:
     )
 
 
-def fire_reaches(policy, snapshot, monster, cell: Position, *,
-                 projectable_path: bool = False) -> bool:
+def fire_reaches(policy, snapshot, monster, cell: Position) -> bool:
     """Whether a visible hostile can shoot the player standing on ``cell``.
 
     This is the survival gate's "under fire" test: within the game's reach, a line of fire and
@@ -508,13 +635,16 @@ def fire_reaches(policy, snapshot, monster, cell: Position, *,
     breaths, arrows and direct spells) is a spell of make_attack_spell, which never casts at a
     player whose cdis exceeds get_max_range() = 18 (mspell-attack.cpp:320,
     angband-system.cpp:45-48); its projection path also ends at that range
-    (projection-path-calculator.cpp:262-272).  ``projectable_path`` adds the game's own path
-    gate: a monster casts only when projectable() reaches the player (mspell-lite.cpp:209-212
-    decide_lite_projection), ``projectable``."""
+    (projection-path-calculator.cpp:262-272).  The line is the board's straight line or the
+    game's own path gate, projectable() (a monster casts only when it reaches the player,
+    mspell-lite.cpp:209-212 decide_lite_projection) with the unknown grids open (owner
+    2026-11-08 「未知のマスを壁と見ない」; coordinator 2026-12-15, los-readers-1215: the survival
+    gate read the straight line alone, an unknown grid a wall, while summoner_wait's hold read
+    the path gate too -- one question, two answers)."""
     if policy._monster_cast_distance(monster.position, cell) > MONSTER_SPELL_MAX_RANGE:
         return False
-    reaches = straight_line(policy, snapshot, monster.position, cell) or (
-        projectable_path and projectable(policy, snapshot, monster.position, cell)
+    reaches = straight_line(policy, snapshot, monster.position, cell) or projectable(
+        policy, snapshot, monster.position, cell
     ) or bool(glass_reach.passing_abilities(
         policy, snapshot, monster, policy._monrace_knowledge.get(monster.race_id), cell))
     return reaches and policy._predicted_damage(snapshot, [monster], turns=1) > 0

@@ -31,6 +31,19 @@ def leaves_floor_by(policy, snapshot, grid, *, allow_descent: bool, exit_locked:
         or (allow_descent and policy._is_descent_target(snapshot, grid)))
 
 
+def remembered_exit_stairs(policy, snapshot) -> set:
+    """The remembered stairs (out of view too) the stuck ladder takes off this floor: policy
+    ``_remembered_stair_goals`` on ``leaves_floor_by``'s terms -- the descent only when not
+    ``_descent_is_blocked``, and none while an active quest locks the floor's exits
+    (``_floor_navigation_exit_locked``).  The way-on readers (engagement_avoid_seal,
+    immobile_ranged_kill) read it, so a stair no walk may take is no way on for any of them
+    (coordinator 2026-12-15, los-readers-1215, after n1-d life-011: two readers of "is this stair
+    a way off the floor" disagreed and the bot paced a pocket)."""
+    if policy._floor_navigation_exit_locked(snapshot):
+        return set()
+    return policy._remembered_stair_goals(snapshot, not policy._descent_is_blocked(snapshot))
+
+
 def key(policy, snapshot, *, strategic_hostiles, physical_hostiles, here):
     """The idle layer's answer: the last layer, it always answers."""
     player = snapshot.player
@@ -338,8 +351,7 @@ def key(policy, snapshot, *, strategic_hostiles, physical_hostiles, here):
     if forgetting_maze and not floor_exit_locked:
         # The maze forgets every cell out of view, so a remembered stair is no
         # grid on the board: it is a goal by its cell (n1-c life-156, Labyrinth 10F).
-        goal_route.with_remembered_goals(
-            stair_goal, policy._remembered_stair_goals(snapshot, allow_descent))
+        goal_route.with_remembered_goals(stair_goal, remembered_exit_stairs(policy, snapshot))
     policy._claim_target_capture = []
     try:
         step = policy._nearest_goal_step(snapshot, stair_goal)

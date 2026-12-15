@@ -3458,9 +3458,9 @@ class CombatMixin:
             if (
                 knowledge.spell_frequency > 0
                 and knowledge.abilities
-                and line_of_fire.straight_line(
-                    self, snapshot, monster.position, snapshot.player.position
-                )
+                # The caster's line of fire, the unknown grids open (``danger``, owner
+                # 2026-11-08 「未知のマスを壁と見ない」; los-readers-1215).
+                and line_of_fire.danger(self, snapshot, monster)
             ):
                 selection = source_selection_probabilities(
                     knowledge,

@@ -20148,6 +20148,17 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
   },
+  "line_of_fire.py:known_sight": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the player's own straight sight over the known board, an unknown grid stopping it (a bool; moved from policy HengbotPolicy._line_of_sight_over_known_grids, los-readers-1215), read by the empty-cell certificate and the Q1 opening's shot; no command",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
   "deep_teleport.py:fire_reading.compute": {
     "classification": "data",
     "rows": [

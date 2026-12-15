@@ -7481,9 +7481,12 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             return None
 
         def exposed_to(cell: Position) -> bool:
+            # A named shooter's line of fire to the cover cell, the unknown grids open
+            # (line_of_fire ``cell_exposed``, owner 2026-11-08 「未知のマスを壁と見ない」): cover
+            # behind unexplored grids is no cover (los-readers-1215).
             if named_shooters:
                 return any(
-                    line_of_fire.straight_line(self, snapshot, m.position, cell)
+                    line_of_fire.cell_exposed(self, snapshot, m, cell)
                     for m in named_shooters
                 )
             # The attacker's square is unknown: a choke square is the cover.
@@ -9362,29 +9365,6 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
 
 
 
-    @staticmethod
-    def _line_of_sight_over_known_grids(
-        snapshot: Snapshot, origin: Position, target: Position
-    ) -> bool:
-        """Return whether every known grid between two cells allows LOS."""
-        y0, x0 = origin.y, origin.x
-        y1, x1 = target.y, target.x
-        dy, dx = abs(y1 - y0), abs(x1 - x0)
-        sy, sx = (1 if y0 < y1 else -1), (1 if x0 < x1 else -1)
-        error = dx - dy
-        while (y0, x0) != (y1, x1):
-            twice = error * 2
-            if twice > -dy:
-                error -= dy
-                x0 += sx
-            if twice < dx:
-                error += dx
-                y0 += sy
-            grid = snapshot.grid_at(Position(y0, x0))
-            if grid is None or not grid.known or not grid.allows_los:
-                return False
-        return True
-
     def _player_can_see_empty_cell(
         self,
         snapshot: Snapshot,
@@ -9417,9 +9397,9 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             or snapshot.player.position.distance_to(position) > snapshot.light_radius
         ):
             return False
-        return self._line_of_sight_over_known_grids(
-            snapshot, snapshot.player.position, position
-        )
+        # Certifying the cell empty: an unknown grid on the way is no sight (line_of_fire
+        # ``known_sight``, the action side).
+        return line_of_fire.known_sight(snapshot, snapshot.player.position, position)
 
     def _is_dark(self, snapshot: Snapshot) -> bool:
         if snapshot.can_see_own_grid is not None:

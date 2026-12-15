@@ -119,7 +119,7 @@ def _shot_at(policy, snapshot, cell):
     """A visible hostile reaches ``cell`` by the survival gate's fire test
     or by the game's projectable() spell gate."""
     return policy._took_damage and cell == snapshot.player.position or any(
-        line_of_fire.fire_reaches(policy, snapshot, monster, cell, projectable_path=True)
+        line_of_fire.fire_reaches(policy, snapshot, monster, cell)
         for monster in policy._physical_hostiles(snapshot)
     )
 

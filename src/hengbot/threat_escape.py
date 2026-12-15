@@ -265,7 +265,9 @@ def need_not_fight(policy, snapshot, monster, row, protected: bool) -> str | Non
         return None
     if row.get("can_teleport_player_to"):
         return None
-    if knowledge is not None and "SHRIEK" in knowledge.abilities and line_of_fire.straight_line(policy, snapshot, monster.position, snapshot.player.position) and policy._monster_cast_distance(
+    # A shrieker's line of fire, the unknown grids open (``danger``, owner 2026-11-08
+    # 「未知のマスを壁と見ない」; los-readers-1215).
+    if knowledge is not None and "SHRIEK" in knowledge.abilities and line_of_fire.danger(policy, snapshot, monster) and policy._monster_cast_distance(
             monster.position, snapshot.player.position) <= MONSTER_SPELL_MAX_RANGE:
         return None
     if monster.can_summon and policy._summoner_may_summon_next_turn(snapshot, monster):

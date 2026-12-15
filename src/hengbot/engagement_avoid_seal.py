@@ -44,7 +44,9 @@ def _way_on(policy, snapshot, start: Position, closed: frozenset, *,
     it was) walked straight back onto it: 15 leaves and 14 pickups until the loop detector."""
     if snapshot.player.recalling and not snapshot.in_town:
         return True
-    stairs =policy._remembered_stair_goals(snapshot, not policy._descent_is_blocked(snapshot))
+    from hengbot import ladder_idle  # import cycle
+
+    stairs = ladder_idle.remembered_exit_stairs(policy, snapshot)
     avoid = policy._engagement_avoid_cells
     if not retreat_vetoes:
         avoid = avoid - policy._engagement_owned_avoid_cells

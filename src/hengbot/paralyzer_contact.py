@@ -50,12 +50,17 @@ def paralyses_by_spell(knowledge) -> bool:
 
 
 def spell_contact(policy, snapshot, monster) -> bool:
-    """Whether an awake spell paralyser has the player in sight: in range and a clear line
-    (the 09-18 leave's contact for a paralyser that needs no blow)."""
+    """Whether an awake spell paralyser has the player in sight: in range and a line of fire
+    (the 09-18 leave's contact for a paralyser that needs no blow).
+
+    The line is ``line_of_fire.danger``: an unknown grid is not a wall (owner 2026-11-08
+    「未知のマスを壁と見ない」).  The board's straight line read an unexplored grid between a
+    paralysing caster and the player as rock, so no leave was read while its HOLD could land
+    (coordinator 2026-12-15, los-readers-1215: the shape of n1-a life-547's zone, 47F)."""
     if monster.asleep or not paralyses_by_spell(policy._monrace_knowledge.get(monster.race_id)):
         return False
     return (monster.distance <= MONSTER_SPELL_MAX_RANGE
-            and line_of_fire.straight_line(policy, snapshot, monster.position, snapshot.player.position))
+            and line_of_fire.danger(policy, snapshot, monster))
 
 
 # Owner 2026-11-09 (n1-a life-501, イークの洞穴13階: a ゲイザー and ボルドールの息子『オルファックス』

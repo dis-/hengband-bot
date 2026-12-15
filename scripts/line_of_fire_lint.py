@@ -25,6 +25,16 @@ Findings:
   a known grid without LOS instead of one without PROJECTION, written by hand and passed to
   ``projection_path``; read ``line_of_fire.player_path`` instead, or list the call with why.
 
+- a line of sight walked by hand outside line_of_fire (a ``while`` loop stepping two
+  coordinates over the board's or a map's grids, as policy ``_line_of_sight_over_known_grids``
+  did) that ``READERS`` does not list under the reading ``own_line`` (coordinator 2026-12-15,
+  los-readers-1215: a second sight helper outside this lint read unexplored grids as walls for
+  the warning forecast; the next private helper cannot be added silently);
+- with a ``SIDES`` table in line_of_fire: a reader of ``READERS`` without its side, a stale side,
+  and a ``danger`` reader (can the enemy hurt / reach / see the player) that reads no reading of
+  ``OPEN_READINGS`` (owner 2026-11-08 「未知のマスを壁と見ない」: n1-c life-171, n1-b life-416 and
+  n1-a life-547 each died of one danger reader that read an unknown grid as a wall).
+
     python scripts/line_of_fire_lint.py          # exit 1 on a finding
     python scripts/line_of_fire_lint.py --print  # the (module, function, reading) of every call
 """
@@ -40,7 +50,16 @@ POLICY_ROOT = ROOT / "src" / "hengbot"
 TEST_ROOT = ROOT / "tests"
 MODULE = "line_of_fire"
 READINGS = frozenset({"counting", "counting_reaches", "danger", "projectable", "straight_line",
-                      "player_projectable", "player_reaches", "cell_exposed", "player_path", "fire_reaches"})
+                      "player_projectable", "player_reaches", "cell_exposed", "player_path", "fire_reaches",
+                      "known_sight"})
+# A line of sight walked by hand outside line_of_fire: READERS lists each with why.
+OWN_LINE = "own_line"
+# What a hand-walked line reads per step (the board's grids or a quest map's kinds).
+LINE_STEP_READS = frozenset({"allows_los", "grid_at", "passable", "PROJECTING_KINDS",
+                             "_may_block_projection", "_stops_player_projection"})
+# The modules that walk the game's own lines (the ported project_path).
+LINE_MODULES = frozenset({MODULE, "projection_path"})
+SIDE_NAMES = frozenset({"danger", "action", "count", "map", "compose"})
 # counting_reaches is the counting reading from a cell; the table names ``counting`` for it.
 TABLE_NAME = {"counting_reaches": "counting"}
 # A projection_path given a stop of its own outside line_of_fire: READERS lists each with why.
@@ -48,7 +67,8 @@ OWN_STOP = "own_stop"
 # The blockers that are the bot's projection readings (policy_combat): not a stop of one's own.
 PROJECTION_BLOCKERS = frozenset({"_may_block_projection", "_stops_player_projection"})
 RETIRED_METHODS = frozenset({"_monster_in_line_of_fire", "_has_line_of_fire", "_may_project",
-                             "_player_may_project", "_fire_reaches"})
+                             "_player_may_project", "_fire_reaches",
+                             "_line_of_sight_over_known_grids"})
 RETIRED_MODULE_NAMES = frozenset({"in_fire", "reaches"})
 
 
@@ -60,6 +80,35 @@ def readers_table(root: Path = POLICY_ROOT) -> dict:
                 isinstance(target, ast.Name) and target.id == "READERS" for target in node.targets):
             return ast.literal_eval(node.value)
     raise SystemExit(f"{MODULE}.py has no READERS table")
+
+
+def _module_value(root: Path, name: str):
+    """A literal assignment of line_of_fire (``frozenset({...})`` read as its set), or None."""
+    tree = ast.parse((root / f"{MODULE}.py").read_text(encoding="utf-8"))
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+                isinstance(target, ast.Name) and target.id == name for target in node.targets):
+            value = node.value
+            if isinstance(value, ast.Call) and getattr(value.func, "id", None) == "frozenset":
+                return frozenset(ast.literal_eval(value.args[0]))
+            return ast.literal_eval(value)
+    return None
+
+
+def walks_a_line(function) -> bool:
+    """``function`` walks a line by hand: a ``while`` loop that steps two coordinates
+    (augmented assignments to two names), in a function that reads a grid per step."""
+    stepping = False
+    for node in ast.walk(function):
+        if isinstance(node, ast.While):
+            names = {sub.target.id for sub in ast.walk(node)
+                     if isinstance(sub, ast.AugAssign) and isinstance(sub.target, ast.Name)}
+            stepping = stepping or len(names) >= 2
+    if not stepping:
+        return False
+    return any((isinstance(node, ast.Attribute) and node.attr in LINE_STEP_READS)
+               or (isinstance(node, ast.Name) and node.id in LINE_STEP_READS)
+               for node in ast.walk(function))
 
 
 class _Calls(ast.NodeVisitor):
@@ -79,6 +128,8 @@ class _Calls(ast.NodeVisitor):
     def visit_FunctionDef(self, node) -> None:
         if node.name in RETIRED_METHODS:
             self.retired.append((self.module, node.lineno, f"def {node.name}"))
+        if not self.stack and self.module not in LINE_MODULES and walks_a_line(node):
+            self.calls.append((self.module, node.name, OWN_LINE, node.lineno))
         self._scope(node, node.name)
 
     visit_AsyncFunctionDef = visit_FunctionDef
@@ -138,6 +189,33 @@ def scan(root: Path = POLICY_ROOT, tests: Path = TEST_ROOT):
     return calls, retired, computed
 
 
+def _side_findings(root: Path, table: dict) -> list[str]:
+    """SIDES against READERS: each reader has a side, and a danger reader reads an open reading."""
+    sides = _module_value(root, "SIDES")
+    if sides is None:
+        return []
+    open_readings = _module_value(root, "OPEN_READINGS") or frozenset()
+    readings: dict = {}
+    for module, function, reading in table:
+        readings.setdefault((module, function), set()).add(reading)
+    lines = []
+    for key in sorted(set(readings) - set(sides)):
+        lines.append(f"line_of_fire.READERS reader {key} has no row in line_of_fire.SIDES: add "
+                     f"whether it asks danger (the enemy hurts / reaches / sees the player: the "
+                     f"unknown grids open) or action (the player hits / reaches / sees it)")
+    for key in sorted(set(sides) - set(readings)):
+        lines.append(f"line_of_fire.SIDES row {key} has no reader in READERS: remove it")
+    for key, side in sorted(sides.items()):
+        if side not in SIDE_NAMES:
+            lines.append(f"line_of_fire.SIDES row {key} has the unknown side {side!r}")
+        elif side == "danger" and key in readings and not readings[key] & open_readings:
+            lines.append(f"{key[0]}.py {key[1]} is a danger reader that reads only "
+                         f"{sorted(readings[key])}, which read an unknown grid as a wall (owner "
+                         f"2026-11-08 「未知のマスを壁と見ない」): read line_of_fire.danger, "
+                         f"projectable or cell_exposed")
+    return lines
+
+
 def findings(root: Path = POLICY_ROOT, tests: Path = TEST_ROOT) -> list[str]:
     calls, retired, computed = scan(root, tests)
     table = readers_table(root)
@@ -146,7 +224,11 @@ def findings(root: Path = POLICY_ROOT, tests: Path = TEST_ROOT) -> list[str]:
     for module, function, reading, line in calls:
         if (module, function, reading) in table:
             continue
-        if reading == OWN_STOP:
+        if reading == OWN_LINE:
+            lines.append(f"{module}.py:{line} {function} walks a line of sight of its own: read "
+                         f"line_of_fire (danger / projectable / known_sight), or add ({module!r}, "
+                         f"{function!r}, {OWN_LINE!r}) to line_of_fire.READERS and its side to SIDES")
+        elif reading == OWN_STOP:
             lines.append(f"{module}.py:{line} {function} passes a stop of its own to projection_path "
                          f"(the glass class: a stop on LOS, not PROJECTION): read "
                          f"line_of_fire.player_path, or add ({module!r}, {function!r}, {OWN_STOP!r}) "
@@ -156,6 +238,7 @@ def findings(root: Path = POLICY_ROOT, tests: Path = TEST_ROOT) -> list[str]:
                          f"line_of_fire.READERS: add the row with why it reads that one")
     for key in sorted(set(table) - seen):
         lines.append(f"line_of_fire.READERS row {key} has no call: remove it")
+    lines += _side_findings(root, table)
     for module, line, name in retired:
         lines.append(f"{module}.py:{line} uses the retired {name}: read line_of_fire by name")
     for module, line, name in computed:

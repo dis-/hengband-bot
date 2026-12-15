@@ -209,7 +209,18 @@ def _with_zone_released(policy, snapshot, search):
 
 
 def _way_on_reached(policy, snapshot, through: frozenset) -> bool:
-    """A walk over the routes (and ``through``) reaches a frontier or a way down."""
+    """A walk over the routes (and ``through``) reaches a frontier or a way down: a down stair
+    the stuck ladder takes (ladder_idle ``leaves_floor_by``: not while the descent is blocked
+    or a quest locks the exits; los-readers-1215, one answer to "is this stair a way off")."""
+    from hengbot import ladder_idle  # import cycle
+
+    allow_descent = not policy._descent_is_blocked(snapshot)
+    exit_locked = policy._floor_navigation_exit_locked(snapshot)
+
+    def way_down(grid) -> bool:
+        return grid.has_down_stairs and ladder_idle.leaves_floor_by(
+            policy, snapshot, grid, allow_descent=allow_descent, exit_locked=exit_locked)
+
     start = snapshot.player.position
     seen = {start}
     queue = deque([start])
@@ -217,7 +228,7 @@ def _way_on_reached(policy, snapshot, through: frozenset) -> bool:
         position = queue.popleft()
         grid = snapshot.grids.get(position)
         if position != start and grid is not None and (
-                grid.has_down_stairs or policy._is_frontier(snapshot, grid)):
+                way_down(grid) or policy._is_frontier(snapshot, grid)):
             return True
         for neighbor in policy._walkable_neighbors(snapshot, position, through=through):
             if neighbor not in seen and neighbor not in policy._engagement_avoid_cells:
@@ -250,7 +261,9 @@ def _ring_through(policy, monster: MonsterState) -> frozenset:
 def _remembered_way_on(policy, snapshot, through: frozenset) -> tuple[bool, frozenset]:
     """Whether a walk over the routes (and ``through``) reaches a remembered frontier or a
     stair the stuck walk would take, and the cells it reached."""
-    stairs = policy._remembered_stair_goals(snapshot, not policy._descent_is_blocked(snapshot))
+    from hengbot import ladder_idle  # import cycle
+
+    stairs = ladder_idle.remembered_exit_stairs(policy, snapshot)
     start = snapshot.player.position
     seen = {start}
     queue = deque([start])
