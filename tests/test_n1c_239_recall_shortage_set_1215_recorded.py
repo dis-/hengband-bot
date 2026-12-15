@@ -18,13 +18,13 @@ shopping for the Word of Recall no store here sells; the other towns' trip was s
 cause that mines whatever the recall depth), cleared the store attempts and returned None.  The
 same decision went on to the town end, which read the set just opened as one it could not finish,
 closed it (town_end_mining ``close_unfinishable``, no other set this visit) and named the stop.
-Now the town end, where it would close a set opened earlier in the same decision
-(town_terminal ``opened_on_this_board``), yields the board (``fundraise:departure-shortage-mining``,
-the departure shortage's own yield of 2026-12-14) and the town owners take the set up from the
+Now the town end never closes an open set that can still leave town: it adopts it as its own 1F
+cycle (town_end_mining ``adopt``, ``town:end-mining-adopt``, coordinator 2026-12-15, which
+replaced the same-decision yield of 611ebbac86) and the town owners take the set up from the
 next board.  Where the end departs (the visit before, Recall at the dive's line) it still departs.
 
 Pins: (a) the recording and the replay's fidelity to it (the visit before opens a set and departs
-by the waiver as recorded); (b) the stop board: the yield with the set open, no close (unfixed: the
+by the waiver as recorded); (b) the stop board: the adoption with the set open, no close (unfixed: the
 recorded ``('5', STOP)`` with ``<town-end-mining-close>``); (c) the stop board three times more: no
 town:blocked, the set stays open.
 
@@ -60,7 +60,7 @@ from tests.support.recorded import EDIT, _policy
 
 FIXTURE = Path(__file__).with_name("fixtures") / "town-stops-1215-recall"
 STOP = "town:blocked:survival:recall_departure_ready"
-YIELD = "fundraise:departure-shortage-mining"
+ADOPT = "town:end-mining-adopt"
 BOARDS = ("player_turn", "store")
 VISIT_BEFORE = 43  # the visit before's first town board
 DEPARTURE = 64     # recorded rfa town:repetition-depart:recall
@@ -153,11 +153,11 @@ class RecallShortageSetTest(unittest.TestCase):
         self.assertFalse(policy._recall_adequate(stop))
 
     # (b) ----------------------------------------------------------------------------------
-    def test_the_stop_board_yields_the_opened_set(self):
+    def test_the_stop_board_adopts_the_opened_set(self):
         policy, _rows = self.to_stop_board()
         key, reason, out = self.decide(policy, STOP_BOARD)
         # Unfixed: ('5', STOP) with <town-end-mining-close> mode=prepare in the stdout.
-        self.assertEqual((key, reason), ("5", YIELD), out)
+        self.assertEqual((key, reason), ("5", ADOPT), out)
         self.assertNotIn("<town-end-mining-close>", out)
         self.assertEqual(policy._fundraising_mode, "prepare")
         self.assertIsNone(policy._town_blocked_reason)

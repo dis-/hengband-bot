@@ -21091,6 +21091,13 @@
     ],
     "delegation": "none"
   },
+  "shop_purchase_dispatch.py:past_unbindable_sale": {
+    "classification": "operation",
+    "rows": [
+      "shop-buy"
+    ],
+    "delegation": "next_purchase_key"
+  },
   "sleeper_reach_memory.py:remembered": {
     "classification": "data",
     "rows": [
@@ -22356,6 +22363,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "town_end_mining.py:adopt_open_set": {
+    "classification": "producer",
+    "rows": [
+      "fundraising"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "town_end_mining.py:home_kit_route_key": {
     "classification": "producer",
     "rows": [
@@ -22873,6 +22887,13 @@
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "town_terminal.py:adopted_set_key": {
+    "classification": "producer",
+    "rows": [
+      "fundraising"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "town_terminal.py:commit_refusal": {
     "classification": "data",
     "rows": [
@@ -22964,13 +22985,6 @@
     ],
     "delegation": "no independent success"
   },
-  "town_terminal.py:opened_set_yield_key": {
-    "classification": "producer",
-    "rows": [
-      "fundraising"
-    ],
-    "delegation": "row-specific selected operation; shared child rows remain shadow"
-  },
   "town_terminal.py:overweight_home_key": {
     "classification": "producer",
     "rows": [
@@ -23034,6 +23048,13 @@
       "fundraising"
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "town_terminal.py:set_can_leave": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
   },
   "town_terminal.py:shopping_intended_terminal": {
     "classification": "data",

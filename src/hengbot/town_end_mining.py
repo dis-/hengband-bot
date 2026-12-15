@@ -41,6 +41,7 @@ from hengbot.policy_constants import WAIT_KEY
 
 MINING_MODES = frozenset({"prepare", "mine", "scavenge"})
 START_REASON = "town:end-mining-cycle"
+ADOPT_REASON = "town:end-mining-adopt"
 # Stages: prepared in town, on the run's floor, back in town (cycle done),
 # or departed ordinarily because the retried conditions held in town.
 STAGE_TOWN = "town"
@@ -133,6 +134,53 @@ def closed_unfinishable(policy: Any) -> bool:
     return CLOSED_UNFINISHABLE in policy._town_visit_ledger.rearmed_work_signatures
 
 
+ADOPTED = "town-end-mining-adopted"
+# The adoptions of one open set in a visit on the same pack, gear and purse (``adoption_spent``):
+# the one re-arm of the stores the set's departure waits on.  A second town end with nothing
+# changed means those stores could not move the set (reasons.BOUNDED_WAITS).
+ADOPTIONS_PER_STATE = 1
+
+
+def _adoption_signature(policy: Any, board: Any) -> tuple:
+    return (ADOPTED, policy._town_workflow_progress_state(board))
+
+
+def adoption_spent(policy: Any, board: Any) -> bool:
+    """Whether this visit already adopted the open set on the same pack, gear and purse.
+
+    The adoption re-arms the stores the set's own departure waits on; when the town end comes back
+    with nothing changed, those servers could not move the set, and it cannot leave town."""
+    return _adoption_signature(policy, board) in policy._town_visit_ledger.rearmed_work_signatures
+
+
+def adopt_open_set(policy: Any, board: Any, unmet: tuple[str, ...]) -> str:
+    """Take an open mining set (any owner's) as the town end's own 1F cycle for ``unmet``.
+
+    Coordinator 2026-12-15 (owner 2026-11-30 「採掘をもう1回許す・足りなければ出発（止まらない）」):
+    the town end never closes a set that can still leave town.  The leaves the set was opened for
+    are the leaves the town end would mine for, and a closed set left only the stop: n1-a
+    life-546 2026-12-03, n1-d life-010 2026-12-14, n1-c life-239 and n1-a life-548/549/550
+    2026-12-15, each a new way of opening the set.  The set keeps its mode and its kit; the record
+    is the cycle's (``start``: the run mines its floor out, its return ends the set and the leaves
+    are retried) and the stores the set's departure waits on are asked again
+    (``_town_store_attempted``, the errand plan), once per state of the pack, gear and purse
+    (``adoption_spent``).
+    """
+    _record_cycle(policy, board, unmet)
+    policy._town_visit_ledger.rearmed_work_signatures.add(_adoption_signature(policy, board))
+    print(f"<town-end-mining-adopt> mode={policy._fundraising_mode} unmet={','.join(unmet)}",
+          flush=True)
+    policy._town_store_attempted.clear()
+    policy._retire_town_errand_plan_for_rebuild()
+    release_home_for_kit(policy, board)
+    policy.last_reason = ADOPT_REASON
+    policy._offer_execution(
+        WAIT_KEY, producer="fundraising", work_id="fundraise:town-end-mining-adopt",
+        next_step="fundraising.prepare-one-mining-run",
+        expected_effect="town-end-conditions-retried")
+    return WAIT_KEY
+
+
 def home_kit_route_key(policy: Any, board: Any) -> str | None:
     """Route a tried Home for the kit an open mining set can still take there.
 
@@ -180,8 +228,8 @@ def release_home_for_kit(policy: Any, board: Any) -> None:
     policy._rearm_town_store_for_new_work(STORE_HOME, release_visit_bound=True)
 
 
-def start(policy: Any, board: Any, unmet: tuple[str, ...]) -> str:
-    """Open one mining cycle for ``unmet`` through the fundraising owners."""
+def _record_cycle(policy: Any, board: Any, unmet: tuple[str, ...]) -> None:
+    """Record a cycle of this stay for ``unmet`` in town (``start`` and ``adopt_open_set``)."""
     previous = cycle(policy)
     repeated = previous is not None and previous.unmet == unmet
     # A cycle back from its run is this stay's; one reopened in town has not run yet.
@@ -192,6 +240,11 @@ def start(policy: Any, board: Any, unmet: tuple[str, ...]) -> str:
         unmet=unmet, cycles=previous.cycles + 1 if repeated else 1,
         started_turn=board.turn, stage=STAGE_TOWN,
         visit_epoch=policy._town_visit_epoch, chain=chain))
+
+
+def start(policy: Any, board: Any, unmet: tuple[str, ...]) -> str:
+    """Open one mining cycle for ``unmet`` through the fundraising owners."""
+    _record_cycle(policy, board, unmet)
     policy._open_one_mining_run()
     release_home_for_kit(policy, board)
     policy.last_reason = START_REASON

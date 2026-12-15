@@ -1186,11 +1186,15 @@ BOUNDED_WAITS: list[BoundedWait] = [
     BoundedWait("depart:destruction-rest", "me_town_rest.REST_TRIES",
                 "the town rest before a 50F+ dive (supervisor 2026-12-03)"),
     # The board that opens the departure shortage's mining set yields it to the town owners
-    # (ladder_objectives, n1-d life-010 2026-12-14), and so does the town end for a set another
-    # owner opened earlier in the same decision (town_terminal, n1-c life-239 2026-12-15).
+    # (ladder_objectives, n1-d life-010 2026-12-14).
     BoundedWait("fundraise:departure-shortage-mining",
                 "ladder_objectives.DEPARTURE_SHORTAGE_MINING_WAITS",
-                "one board per opened set: each yields only on the board it opened the set"),
+                "one board per opened set: the rung asks only with no mining set open"),
+    # The town end takes an open mining set as its own 1F cycle and yields the board to the set's
+    # owners (town_end_mining ``adopt``, coordinator 2026-12-15): once per state of the pack, gear
+    # and purse in a visit.
+    BoundedWait("town:end-mining-adopt", "town_end_mining.ADOPTIONS_PER_STATE",
+                "one board per visit and state of the pack, gear and purse (adoption_spent)"),
 ]
 
 

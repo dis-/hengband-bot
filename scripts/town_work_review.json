@@ -10576,6 +10576,17 @@
     "observer": "store purchase effect observer",
     "delegation": "none"
   },
+  "shop_purchase_dispatch.py:past_unbindable_sale": {
+    "classification": "operation",
+    "rows": [
+      "shop-buy"
+    ],
+    "context": "Observed ordinary-shop page; invoked by policy_shop _store_sell_key and the batch path of _shop.",
+    "evidence": "coordinator 2026-12-15 (n1-a life-550 16:21): a sale that cannot be bound to a sale tag (an @ command inscription, shop:sale-inscription-unavailable-leave) has no operation, so the page's purchase (next_purchase_key) is answered first; the sale ESC is kept only when nothing is to be bought.  550's General page offered the {@v0=g} torch twice and never bought the 4-gold food.",
+    "admission": "@claims(ClaimOwner.SHOP_BUY)",
+    "observer": "store purchase effect observer",
+    "delegation": "next_purchase_key"
+  },
   "equipment_route_handoff.py:equipment_route_key": {
     "classification": "producer",
     "rows": [
@@ -12572,6 +12583,17 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
   },
+  "town_end_mining.py:adopt_open_set": {
+    "classification": "producer",
+    "rows": [
+      "fundraising"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "coordinator 2026-12-15 (owner 2026-11-30 「採掘をもう1回許す・足りなければ出発（止まらない）」): the town end's verdict adopt (an open mining set that can still leave town, town_terminal set_can_leave, not yet adopted on this pack, gear and purse) takes the set as the town end's own 1F cycle: records the cycle (_record_cycle), re-arms the stores (_town_store_attempted, the errand plan, Home for the kit) and offers WAIT under town:end-mining-adopt (reasons.BOUNDED_WAITS, ADOPTIONS_PER_STATE).  Reached from town_terminal.adopted_set_key.  n1-c life-239, n1-a life-548/550 2026-12-15: each open set was closed and the visit stopped on town:blocked:survival:<leaf>.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "town_end_mining.py:start": {
     "classification": "producer",
     "rows": [
@@ -12579,17 +12601,6 @@
     ],
     "context": "Possible town/store context: retained conservatively; no module exclusion.",
     "evidence": "owner decision 2026-11-02 「満たせなければ採掘を1サイクル行い再度トライ。条件未達の出発は拒否する。」: opens one one-run mining set (_open_one_mining_run) and offers WAIT under fundraise:town-end-mining; reached from force_visit_departure when a departure condition is unmet, and from town_terminal.safer_fallback_key when a requirement's rescues are spent (coordinator 2026-11-28).",
-    "admission": "_town_producer_entry / town_work.validate_emit",
-    "observer": "shadow-v1 (effect observers pending later slices)",
-    "delegation": "row-specific selected operation; shared child rows remain shadow"
-  },
-  "town_terminal.py:opened_set_yield_key": {
-    "classification": "producer",
-    "rows": [
-      "fundraising"
-    ],
-    "context": "Possible town/store context: retained conservatively; no module exclusion.",
-    "evidence": "Asked by town_end_key (both close sites) and policy_town force_visit_departure where the town end would close a mining set opened earlier in the same public decision (opened_on_this_board; fundraising_route.open_set records the decision): offers WAIT under fundraise:departure-shortage-mining (reasons.BOUNDED_WAITS, one board a set) so the town owners take the set up from the next board.  n1-c life-239 2026-12-15 04:22: the cross-town funds opened the set and the same decision's town end closed it and stopped on town:blocked:survival:recall_departure_ready.",
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
@@ -27069,6 +27080,17 @@
     ],
     "context": "Possible town/store context: retained conservatively; no module exclusion.",
     "evidence": "coordinator 2026-11-28 (MAINTAINABILITY.md rule 2, n1-a life-545 05:06): the weight's answer once Home and the purchase deposit gave nothing -- a sellable surplus goes to the relief's sale (_overweight_surplus_sale_key through _town_producer_entry), a retained-only or home-unreachable load gives way at no speed lost (give_way) or sheds through the same sale; asked by the town end's last rescue of inventory_weight_ready (departure_rescues overweight-give-way) and by overweight_home_key before Home's spent route names its stop.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "town_terminal.py:adopted_set_key": {
+    "classification": "producer",
+    "rows": [
+      "fundraising"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "coordinator 2026-12-15: asked by town_end_key (three verdict reads) and policy_town force_visit_departure where the verdict is adopt (an open mining set that can still leave town): town_end_mining.adopt_open_set takes the set as the town end's 1F cycle (WAIT under town:end-mining-adopt) and the visit departure is recorded as a mining cycle (cause town-end-adopted-set).  Replaces the same-decision yield of 611ebbac86 (any set, wherever it was opened).",
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"

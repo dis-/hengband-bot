@@ -2433,6 +2433,9 @@ class TownEndMaterial:
     # The character's gold comes from a dive, never the 1F mining (fundraising_route ``dives``,
     # owner 2026-11-25 「帰還の深さ50F以上なら潜る」).
     dives_for_gold: bool = False
+    # The open mining set can still leave town (``set_can_leave``) and this visit has not adopted
+    # it on the same pack, gear and purse (town_end_mining ``adoption_spent``).
+    mining_set_adoptable: bool = False
 
 
 class TownEnd(NamedTuple):
@@ -2499,6 +2502,8 @@ def gather_town_end(policy: Any, board: Any, *, waive_top_ups: bool = False) -> 
         waived = set(departure_leaf_classes.town_end_waivable(policy, board, unmet))
         unmet = tuple(name for name in unmet if name not in waived)
     leaves = tuple(dict.fromkeys((*survival_unmet, *unmet)))
+    can_leave = set_can_leave(policy, board, minimum)
+    mining_set_open = town_end_mining.mining_set_open(policy)
     return TownEndMaterial(
         unmet=unmet,
         survival_unmet=survival_unmet,
@@ -2513,15 +2518,24 @@ def gather_town_end(policy: Any, board: Any, *, waive_top_ups: bool = False) -> 
         mining_runs_spent=town_end_mining.runs_spent(policy),
         # A set this visit closed as unfinishable reads closed even if an owner keeps its mode
         # (town_end_mining ``close_unfinishable``): the end reads it once, never again.
-        mining_set_open=(town_end_mining.mining_set_open(policy)
+        mining_set_open=(mining_set_open
                          and not town_end_mining.closed_unfinishable(policy)),
         mining_startable=(
-            all(minimum["values"][name] is True for name in MINING_START_TRANSFER_LEAVES)
-            and not policy._opening_q34_holds_fundraising(board)
+            can_leave
             and not town_end_mining.closed_in_town(policy)
-            and not town_end_mining.closed_unfinishable(policy)
-            # The stay's runs could not wield their digger (unwieldable_digger, the one answer).
-            and not unwieldable_digger.refuses(policy)))
+            and not town_end_mining.closed_unfinishable(policy)),
+        mining_set_adoptable=(mining_set_open and can_leave
+                              and not town_end_mining.adoption_spent(policy, board)))
+
+
+def set_can_leave(policy: Any, board: Any, minimum: dict) -> bool:
+    """Whether a 1F mining run can leave this town at all, by the game's causes: no Home, store or
+    equipment transfer is in flight (``MINING_START_TRANSFER_LEAVES``), the opening Q34 does not
+    hold the fundraising (``_opening_q34_holds_fundraising``), and the stay's runs could wield
+    their digger (unwieldable_digger ``refuses``, the one answer)."""
+    return (all(minimum["values"][name] is True for name in MINING_START_TRANSFER_LEAVES)
+            and not policy._opening_q34_holds_fundraising(board)
+            and not unwieldable_digger.refuses(policy))
 
 
 def verdict_town_end(material: TownEndMaterial) -> TownEnd:
@@ -2538,17 +2552,21 @@ def verdict_town_end(material: TownEndMaterial) -> TownEnd:
     * ``waive``: the rescues are spent and the mining is spent or cannot start, and every leaf
       departs without it (``departs_when_spent``): depart and retry on the next visit (owner
       2026-11-30 「採掘をもう1回許す」).
-    * ``close``: what would be a stop while a mining set is open.  An open set never ends in a
-      stop (coordinator 2026-12-03 (c)): the town end closes it (town_end_mining
-      ``close_unfinishable``) and reads the verdict again, where the stop remains only when no
-      route is left.
+    * ``adopt``: what would be a stop while a mining set is open that can still leave town
+      (``mining_set_adoptable``).  The town end takes the set as its own 1F cycle
+      (town_end_mining ``adopt_open_set``, coordinator 2026-12-15): the leaves are retried on its return.
+    * ``close``: the same while the open set cannot leave town (``set_can_leave``: a transfer in
+      flight, the opening Q34, an unwieldable digger), or its adoption on the same pack, gear and
+      purse left it in town.  The town end closes it (town_end_mining ``close_unfinishable``) and
+      reads the verdict again, where the stop remains only when no route is left.
     """
     unmet = tuple(dict.fromkeys((*material.survival_unmet, *material.unmet)))
     if not unmet:
         return TownEnd("depart", ())
+    open_set = ("adopt" if material.mining_set_adoptable else "close")
     halting = tuple(name for name in unmet if not departure_leaf_classes.safer_fallback((name,)))
     if halting:
-        return TownEnd("close" if material.mining_set_open else "stop", halting)
+        return TownEnd(open_set if material.mining_set_open else "stop", halting)
     mandatory = tuple(name for name in unmet if name not in material.departs_when_spent)
     # A departure that may leave now (every leaf waivable) of a character that dives for its gold
     # mines nothing: the dive earns what the top-up lacked (owner 2026-11-25 「帰還の深さ50F以上
@@ -2565,7 +2583,7 @@ def verdict_town_end(material: TownEndMaterial) -> TownEnd:
     if mine:
         return TownEnd("mine", unmet)
     if mandatory:
-        return TownEnd("close" if material.mining_set_open else "stop", mandatory)
+        return TownEnd(open_set if material.mining_set_open else "stop", mandatory)
     return TownEnd("waive", unmet)
 
 
@@ -2773,28 +2791,26 @@ def admitted_landing_key(policy: Any, board: Any, material: TownEndMaterial, end
     return policy.force_visit_departure(board, ADMITTED_LANDING_CAUSE, waive_top_ups=True)
 
 
-def opened_on_this_board(policy: Any) -> bool:
-    """Whether the open mining set was opened earlier in this decision (fundraising_route
-    ``open_set`` records the decision).  The town end yields such a board to the town owners
-    rather than close the set none of them has seen yet (n1-c life-239 2026-12-15)."""
-    serial = fundraising_route.public_decision_serial(policy)
-    return (policy._fundraising_mode == "prepare" and serial is not None
-            and getattr(policy, "_mining_set_opened_decision", None) == serial)
+ADOPT_CAUSE = "town-end-adopted-set"
 
 
-def opened_set_yield_key(policy: Any) -> str:
-    """Yield the board on which the open mining set was opened (``opened_on_this_board``).
+def adopted_set_key(policy: Any, board: Any, conditions: tuple[str, ...]) -> str:
+    """Take the open mining set as the town end's 1F cycle for ``conditions`` (verdict ``adopt``,
+    town_end_mining ``adopt_open_set``) and record it as the forced departure records its own cycle.
 
-    The town owners take the set up from the next board, as the departure shortage's opening rung
-    does (ladder_objectives).  Read on, the end closed the set none of them had seen and named the
-    stop.  n1-c life-239 2026-12-15 04:22: 25 gold, Word of Recall 2 of 11, the cross-town trip's
-    funds (policy_shop ``_cross_town_funds_short``) opened the set on the first town board;
-    town:blocked:survival:recall_departure_ready."""
-    policy.last_reason = "fundraise:departure-shortage-mining"
-    policy._offer_execution(
-        WAIT_KEY, producer="fundraising", work_id="fundraise:departure-shortage-mining",
-        next_step="fundraising.prepare", expected_effect="fundraising-set-started")
-    return WAIT_KEY
+    The leaves the town end would stop on are the ones a 1F run answers (gold, the restocked
+    shelves), wherever the set was opened: n1-c life-239 2026-12-15 04:22 (the cross-town trip's
+    funds, in the same decision), n1-a life-548 14:12 (the poverty set, 14 decisions earlier),
+    n1-a life-550 16:21 (a "mine" set back from its second run, its departure refused for food).
+    Each was closed and stopped on town:blocked:survival:<leaf>."""
+    minimum, _destination, depth = policy._visit_departure_minimum(board)
+    closed_work = {"reason": policy.last_reason, "blocked_reason": policy._town_blocked_reason,
+                   "unmet": list(conditions), "mode": policy._fundraising_mode}
+    key = town_end_mining.adopt_open_set(policy, board, conditions)
+    policy._town_blocked_reason = None
+    policy._record_visit_departure(board, ADOPT_CAUSE, minimum, "mining_cycle", "yeek-income",
+                                   depth, closed_work)
+    return key
 
 
 def town_end_key(policy: Any, board: Any) -> str:
@@ -2870,8 +2886,8 @@ def town_end_key(policy: Any, board: Any) -> str:
             policy, board, (*material.survival_unmet, *material.unmet)):
         material = gather_town_end(policy, board)
     end = verdict_town_end(material)
-    if end.kind == "close" and opened_on_this_board(policy):
-        return opened_set_yield_key(policy)
+    if end.kind == "adopt":
+        return adopted_set_key(policy, board, end.conditions)
     if end.kind == "close":
         # Coordinator 2026-12-03 (c): the open set is closed and the end read again, as closed.
         town_end_mining.close_unfinishable(policy, board)
@@ -2910,6 +2926,8 @@ def town_end_key(policy: Any, board: Any) -> str:
         # ``relief_spent_key``): the end is read again.  n1-a life-545 2026-11-28 05:06.
         material = gather_town_end(policy, board)
         end = verdict_town_end(material)
+        if end.kind == "adopt":
+            return adopted_set_key(policy, board, end.conditions)
         if end.kind in FORCED_KINDS:
             if holds_town(policy, board):
                 key = _quest_reward_first_key(policy, board)
@@ -2931,9 +2949,9 @@ def town_end_key(policy: Any, board: Any) -> str:
                 return key
         # The rescues are spent: the verdict reads the mining (departure_leaf_classes).
         end = verdict_town_end(replace(material, rescues_spent=True))
-        if end.kind == "close" and opened_on_this_board(policy):
-            # A rescue of this board opened the set (departure_rescues ``_cross_town``).
-            return opened_set_yield_key(policy)
+        if end.kind == "adopt":
+            # Also a set a rescue of this board opened (departure_rescues ``_cross_town``).
+            return adopted_set_key(policy, board, end.conditions)
         if end.kind == "close":
             # Coordinator 2026-12-03 (c): the open set is closed and the end read again, as closed.
             town_end_mining.close_unfinishable(policy, board)
