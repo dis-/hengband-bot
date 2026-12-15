@@ -75,11 +75,13 @@ SIDECAR_MANIFEST = "sidecars.json"
 # A larger runtime file (an append-only report log) is listed, not copied.
 SIDECAR_LIMIT_BYTES = 8 * 1024**2
 # The latches the CLI's wall-clock timers set on the policy between decisions
-# (cli._request_due_dump, cli._request_due_me_powers_refresh).
+# (cli._request_due_dump, cli._request_due_me_powers_refresh,
+# cli._request_due_realm_spells_refresh).
 CLI_LATCHES = (
     "_periodic_dump_requested",
     "_periodic_save_requested",
     "_me_power_refresh_pending",
+    "_realm_spell_refresh_pending",
 )
 # A visit's journal stops growing past this size.  Every incident capture of
 # the visit carries the journal (2026-11-03: 11-57 MB captures, the viewing

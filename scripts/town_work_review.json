@@ -26415,6 +26415,17 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
   },
+  "realm_spell_book.py:_refresh_pending_book": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Owner 2026-12-15 「n1-a 覚えている魔法と現在の成功率の一覧を観戦画面に追加」: the first carried book the CLI's wall-clock refresh latched (request_spell_list_refresh) on a board me_powers_refresh's periodic read would also take; drops books no longer carried and returns a book index, no command.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
   "realm_spell_book.py:retained_count": {
     "classification": "data",
     "rows": [

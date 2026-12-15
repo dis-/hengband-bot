@@ -185,6 +185,9 @@ CHARACTER_DUMP_INTERVAL_SECONDS = 1800
 # The spectator's absorbed-device lists (viewer only): a kind older than this is read
 # again; a list the bot opened for its own use is fresh already.
 ME_POWERS_REFRESH_SECONDS = 600
+# The spectator's caster spell lists (owner 2026-12-15 「覚えている魔法と現在の成功率の一覧」):
+# the same cadence as the absorbed-device lists; a list a cast or study drew is fresh already.
+REALM_SPELLS_REFRESH_SECONDS = ME_POWERS_REFRESH_SECONDS
 
 
 class CharacterDumpCadence:
@@ -258,6 +261,28 @@ def _request_due_me_powers_refresh(
         return next_refresh_at
     from hengbot.me_powers_refresh import request_refresh
     request_refresh(policy, stale)
+    return now + interval_seconds
+
+
+def _request_due_realm_spells_refresh(
+    policy, spectator, now: float, next_refresh_at: float,
+    interval_seconds: float = REALM_SPELLS_REFRESH_SECONDS,
+) -> float:
+    """Latch one turn-free re-read of the caster's spell lists the spectator shows.
+
+    As ``_request_due_me_powers_refresh``: viewer-only (it needs a spectator), the cadence is
+    the age of the lists the spectator holds (they survive a restart), at most one cycle per
+    interval per process, and only the books whose list is that old.  The read itself is
+    realm_spell_book.periodic_key's (a safe filler only; the browse takes no game time).
+    """
+    from hengbot import realm_spell_book
+    if (spectator is None or interval_seconds == 0 or now < next_refresh_at
+            or getattr(policy, realm_spell_book.REFRESH_PENDING, ())):
+        return next_refresh_at
+    stale = spectator.realm_spell_stale_books(interval_seconds)
+    if not stale:
+        return next_refresh_at
+    realm_spell_book.request_spell_list_refresh(policy, stale)
     return now + interval_seconds
 
 
@@ -4948,6 +4973,7 @@ def _run_follow(
         dump_cadence = CharacterDumpCadence(_periodic_interval(
             args.dump_interval_seconds, CHARACTER_DUMP_INTERVAL_SECONDS))
         next_me_refresh_at = next_dump_at
+        next_spell_refresh_at = next_dump_at
         poll_wait_started_at = time.perf_counter()
         barrier_board_seen = None
         while True:
@@ -5228,6 +5254,11 @@ def _run_follow(
                         policy, spectator, now, next_me_refresh_at,
                         _periodic_interval(args.dump_interval_seconds,
                                            ME_POWERS_REFRESH_SECONDS),
+                    )
+                    next_spell_refresh_at = _request_due_realm_spells_refresh(
+                        policy, spectator, now, next_spell_refresh_at,
+                        _periodic_interval(args.dump_interval_seconds,
+                                           REALM_SPELLS_REFRESH_SECONDS),
                     )
                     recorder.before_floor_change(policy, snapshot.floor_key)
                     store_leave_was_inflight = (

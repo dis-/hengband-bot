@@ -362,7 +362,8 @@ def observe_list(policy, record) -> None:
     """Keep a ``spell_list`` record of a book of a realm in REALMS (cli ``_dispatch_response_lines``).
 
     The list shows one book (its spells' ids); the record's ``player`` is the board it was drawn
-    under (its mana and stun are in the fails shown)."""
+    under (its mana and stun are in the fails shown).  Each row keeps the name the game drew; the
+    spectator page lists the learned rows (spectator ``observe_realm_spells``, owner 2026-12-15)."""
     data = record.get("spell_list") if isinstance(record, dict) else None
     if not isinstance(data, dict) or data.get("realm_id") not in REALMS:
         return
@@ -371,7 +372,7 @@ def observe_list(policy, record) -> None:
         if not isinstance(row, dict) or not isinstance(row.get("spell_id"), int):
             continue
         rows[row["spell_id"]] = {
-            "status": str(row.get("status", "")),
+            "status": str(row.get("status", "")), "name": row.get("name"),
             "level": row.get("level"), "mana": row.get("mana"), "fail": row.get("fail"),
         }
     books = {spell_id // SPELLS_PER_BOOK for spell_id in rows}
@@ -383,6 +384,9 @@ def observe_list(policy, record) -> None:
     lists[books.pop()] = {
         "realm_id": data["realm_id"],
         "turn": record.get("turn"),
+        # The decision the list was shown on: a re-read on the same game turn (browsing takes no
+        # time) is a new reading for the spectator's age of the list (spectator ``realm_spells``).
+        "sequence": getattr(policy, "_decision_sequence", None),
         "mp": player.get("mp"),
         "level": player.get("level"),
         "stun_rank": status.get("stun_rank"),

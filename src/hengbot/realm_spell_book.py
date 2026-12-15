@@ -21,18 +21,27 @@ Owner 2026-11-26 (verbatim): 「盗賊は魔法を使える。無視する戦略
   cli hands to realm_spells.observe_list.  A cast and a study show it too.  Read at the head of a decision
   while a carried book's list is missing (``resume_read_key``: a restarted process, a new book;
   at most RESUME_READ_ATTEMPTS reads of a book, RESUME_RETRY_DECISIONS apart), and on a safe
-  filler when the character's level differs from the list's (``periodic_key``).
+  filler when the character's level differs from the list's or the spectator's list is older
+  than the CLI's refresh interval (``periodic_key``, ``request_spell_list_refresh``).
 """
 
 from __future__ import annotations
 
 from hengbot import realm_spells
 from hengbot.model import STORE_BLACK, STORE_BOOK, STORE_MAGIC
+from hengbot.policy_constants import (
+    CHARACTER_DUMP_MACRO, HOME_CHARACTER_DUMP_MACRO, SKILL_KNOWLEDGE_MACRO,
+)
 
 RETENTION_BRANCH = "realm-spell-book"
 STUDY_REASON = "realm-spell:study"
 BROWSE_REASON = "periodic:realm-spells"
 RESUME_ATTEMPTS = "_realm_spell_resume_attempts"
+# The books the spectator's wall-clock refresh latched (``request_spell_list_refresh``).
+REFRESH_PENDING = "_realm_spell_refresh_pending"
+# Bookkeeping keys that already took the board (Ctrl-S save, dumps, ~f), as me_powers_refresh's.
+_BOOKKEEPING_KEYS = ("\x13", CHARACTER_DUMP_MACRO, HOME_CHARACTER_DUMP_MACRO,
+                     SKILL_KNOWLEDGE_MACRO)
 RESUME_READ_ATTEMPTS = 3
 RESUME_RETRY_DECISIONS = 5
 
@@ -207,8 +216,39 @@ def _stale_book(policy, snapshot) -> int | None:
     return None
 
 
+def request_spell_list_refresh(policy, books) -> None:
+    """Latch one turn-free re-read of ``books`` (the CLI's wall-clock timer: the books whose list
+    the spectator shows is older than the interval, cli ``_request_due_realm_spells_refresh``).
+
+    Owner 2026-12-15 「n1-a 覚えている魔法と現在の成功率の一覧を観戦画面に追加」: the list read
+    on a level change alone kept a success rate the stats, the equipment and the proficiency had
+    since changed; the Magic-Eater's lists are refreshed on the same timer (me_powers_refresh)."""
+    setattr(policy, REFRESH_PENDING, tuple(sorted(set(books))))
+
+
+def _refresh_pending_book(policy, snapshot, key) -> int | None:
+    """The first latched book still carried, on a board me_powers_refresh's periodic read would
+    also take (no bookkeeping key, not confused or paralyzed, no warning prompt); else None.
+    A latched book no longer carried is dropped."""
+    pending = tuple(getattr(policy, REFRESH_PENDING, ()) or ())
+    if not pending:
+        return None
+    carried = set(_carried_books(snapshot, policy))
+    pending = tuple(book for book in pending if book in carried)
+    setattr(policy, REFRESH_PENDING, pending)
+    player = snapshot.player
+    if not pending or key in _BOOKKEEPING_KEYS or player.confused or player.paralyzed:
+        return None
+    from hengbot.policy import WARNING_PROMPT_MESSAGE_PREFIXES, home_page_message_body
+    if any(home_page_message_body(message).startswith(WARNING_PROMPT_MESSAGE_PREFIXES)
+           for message in snapshot.messages):
+        return None
+    return pending[0]
+
+
 def periodic_key(policy, snapshot, key):
-    """In place of a safe filler: the study, else the read of a list shown at another level."""
+    """In place of a safe filler: the study, else the read of a list shown at another level, else
+    the read of a list the wall-clock refresh latched (``request_spell_list_refresh``)."""
     if key is None or not _commandable(policy, snapshot):
         return key
     if ((policy.last_reason or "").startswith("periodic:")
@@ -220,8 +260,14 @@ def periodic_key(policy, snapshot, key):
     if studied is not None:
         return studied
     book = _stale_book(policy, snapshot)
+    if book is None:
+        book = _refresh_pending_book(policy, snapshot, key)
     browsed = None if book is None else browse_key(policy, snapshot, book, "periodic-realm-spells")
-    return key if browsed is None else browsed
+    if browsed is None:
+        return key
+    pending = getattr(policy, REFRESH_PENDING, ()) or ()
+    setattr(policy, REFRESH_PENDING, tuple(other for other in pending if other != book))
+    return browsed
 
 
 # do_cmd_study (cmd-spell.cpp:862-871): 「<name>の呪文を学んだ。」 / "You have learned the spell of <name>."
