@@ -127,7 +127,7 @@ def build_timeline(path: Path) -> tuple[list, list]:
     return times, builds
 
 
-def lines_of(path: Path):
+def _raw_lines(path: Path):
     with path.open(encoding="utf-8", errors="replace") as stream:
         for text in stream:
             try:
@@ -136,6 +136,25 @@ def lines_of(path: Path):
                 continue
             if isinstance(line, dict) and "w" in line and "d" in line:
                 yield line
+
+
+def arrival_of(line: dict) -> tuple:
+    """One arrival: its game turn and floor (``t``, ``dg``, ``d``)."""
+    return line.get("t"), line.get("dg"), line.get("d")
+
+
+def lines_of(path: Path):
+    """The file's lines, one per arrival: after a restart the open line is written again with
+    the same arrival turn and floor (about 1% of the lines, supervisor 2026-12-16); only the last
+    written one (the closed line, with the whole floor) is read.  No other arrival comes between
+    the two (the restart goes on on the same floor), so the order holds.  Two passes; only the
+    arrivals' keys are held."""
+    last: dict = {}
+    for number, line in enumerate(_raw_lines(path)):
+        last[arrival_of(line)] = number
+    for number, line in enumerate(_raw_lines(path)):
+        if last[arrival_of(line)] == number:
+            yield line
 
 
 def parse_time(text: str | None) -> float | None:
@@ -184,6 +203,16 @@ class Group:
         self.per_floor("idle", not line.get("k") and not line.get("pk"))
         casts = (line.get("esc") or {}).get("destruction", 0)
         self.per_floor("casts", casts)
+        if new and span is not None:
+            # The hours of the lines that carry the floor tallies (``gd``): the rate's denominator.
+            self.sums["tally seconds"] += span
+        seek = line.get("ds")
+        if isinstance(seek, dict):
+            self.counts["ds"] += 1
+            for part in ("st", "re", "ki", "ab"):
+                self.sums[f"ds.{part}"] += seek.get(part, 0)
+            for why, count in (seek.get("why") or {}).items():
+                self.tables["drop seek abandon reason"][why] += count
         if new:
             self.per_floor("powered", line.get("dp", 0))
             self.per_floor("ordinary", casts - line.get("dp", 0))
@@ -280,6 +309,18 @@ def metrics(group: Group) -> dict:
                                        group.counts["gd"] < MIN_FLOORS) if group.counts["gd"] else None)
     for label, part in (("good droppers killed %", "k"), ("good droppers erased %", "e")):
         out[label] = _share(group.sums[f"gd.{part}"], droppers) if group.counts["gd"] else None
+    tally_hours = group.sums["tally seconds"] / 3600
+    killed = group.sums["gd.k"]
+    out["good droppers killed per hour"] = (
+        (killed / tally_hours, math.sqrt(killed) / tally_hours, round(tally_hours, 1),
+         tally_hours < MIN_HOURS) if group.counts["gd"] and tally_hours > 0 else None)
+    started = group.sums["ds.st"]
+    out["drop seek started per floor"] = ((started / group.counts["ds"], None, group.counts["ds"],
+                                          group.counts["ds"] < MIN_FLOORS)
+                                         if group.counts["ds"] else None)
+    for label, part in (("drop seek reached %", "re"), ("drop seek killed %", "ki"),
+                        ("drop seek abandoned %", "ab")):
+        out[label] = _share(group.sums[f"ds.{part}"], started) if group.counts["ds"] else None
     steps = group.sums["sv"] + group.sums["sn"]
     out["steps on walked cells %"] = _share(group.sums["sv"], steps) if group.counts["jw"] else None
     out["recall-ended floors %"] = _share(group.tables["end"]["recall"], group.floors)

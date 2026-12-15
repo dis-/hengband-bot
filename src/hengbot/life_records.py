@@ -320,6 +320,8 @@ class LifeSummary:
         """The open floor's hunted items (hunted_fetch ``report``) into its arrival line."""
         from hengbot import hunted_fetch  # read only: the record never steers a decision
         self.arrivals.note_hunted(hunted_fetch.report(policy, snapshot))
+        from hengbot import drop_seek  # read only, as above
+        self.arrivals.note_drop_seek(drop_seek.seek_report(policy, snapshot))
 
     def _guarded(self, name: str, call, *args) -> None:
         """The 2026-12-10 records: a failure is counted, never raised into the decision writer."""
