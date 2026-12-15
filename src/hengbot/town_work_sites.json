@@ -7020,6 +7020,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "line_of_fire.py:known_sight": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "line_of_fire.py:projectable": {
     "classification": "data",
     "rows": [
@@ -10383,13 +10390,6 @@
     "delegation": "selected child; no independent success"
   },
   "policy.py:HengbotPolicy._light_to_wield": {
-    "classification": "data",
-    "rows": [
-      "data/no-independent-credit"
-    ],
-    "delegation": "selected child; no independent success"
-  },
-  "policy.py:HengbotPolicy._line_of_sight_over_known_grids": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"

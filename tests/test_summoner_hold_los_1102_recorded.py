@@ -150,7 +150,7 @@ class SummonerHoldUnderFireTest(executor_pins.ProductionHarness):
         destination = policy._validated_choke_route(
             shot, [m for m in shot.visible_monsters if m.race_id == CRYPT_CREEP],
             admit=lambda cell: cell not in policy._engagement_avoid_cells
-            and not any(line_of_fire.fire_reaches(policy, shot, m, cell, projectable_path=True)
+            and not any(line_of_fire.fire_reaches(policy, shot, m, cell)
                         for m in shot.visible_monsters))[0]
         self.assertGreater(
             policy._monster_cast_distance(Position(2, 16), destination), 18)

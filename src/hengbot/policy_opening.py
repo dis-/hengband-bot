@@ -30,7 +30,7 @@ from hengbot.policy_constants import (
     QUEST_STATUS_FINISHED,
 )
 from hengbot.item_reservation import decision_memo
-from hengbot import approach_answer, combat_answer, me_capability, me_ranged_first
+from hengbot import approach_answer, combat_answer, line_of_fire, me_capability, me_ranged_first
 from hengbot.magic_eater_devices import PLAYER_CLASS_MAGIC_EATER
 from hengbot.quest_strategies import (
     acceptance_dps_floor, acceptance_hp_floor, carry_floor, is_heal_potion_for,
@@ -384,7 +384,7 @@ class OpeningRouteMixin:
         here = snapshot.player.position
         for monster in sorted(hostiles, key=lambda each: each.distance):
             dy, dx = abs(monster.position.y - here.y), abs(monster.position.x - here.x)
-            if not (dy == 0 or dx == 0 or dy == dx) or not self._line_of_sight_over_known_grids(
+            if not (dy == 0 or dx == 0 or dy == dx) or not line_of_fire.known_sight(
                     snapshot, here, monster.position):
                 continue
             key = me_ranged_first.attack_key(self, snapshot, monster)

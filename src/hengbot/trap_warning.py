@@ -32,6 +32,7 @@ from __future__ import annotations
 
 from collections import deque
 
+from hengbot import line_of_fire
 from hengbot import quest_room_sweep
 from hengbot import search_ban
 from hengbot.model import Position
@@ -50,12 +51,16 @@ def _awake_hostiles(snapshot) -> list:
 
 
 def _monster_could_warn(policy, snapshot, cell: Position) -> bool:
-    """A known monster the game's forecast for a step onto ``cell`` would count."""
+    """A known monster the game's forecast for a step onto ``cell`` would count: beside it, or
+    with the game's line to it, projectable() (warning.cpp:362), the unknown grids open
+    (line_of_fire ``projectable``, owner 2026-11-08 「未知のマスを壁と見ない」).  Blaming a trap
+    instead ends in the walk across with its 'y'; the sight over known grids read an unexplored
+    grid as rock, though the game reads the real cave (los-readers-1215)."""
     for monster in _awake_hostiles(snapshot):
         spot = monster.position
         if game_distance((spot.y, spot.x), (cell.y, cell.x)) > WARNING_RANGE:
             continue
-        if spot.distance_to(cell) <= 1 or policy._line_of_sight_over_known_grids(snapshot, spot, cell):
+        if spot.distance_to(cell) <= 1 or line_of_fire.projectable(policy, snapshot, spot, cell):
             return True
     return False
 
