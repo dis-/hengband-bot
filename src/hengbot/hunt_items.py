@@ -140,9 +140,32 @@ def _jewellery_kept(policy, snapshot, tval, sval) -> bool:
     return policy._junk_class(snapshot, probe) is None
 
 
+def hunted_kind(policy, snapshot, tval, sval) -> bool:
+    """``(tval, sval)`` is the kind the character's own unmet hunt names: the Ring of Speed while
+    the permanent speed misses a depth speed row (``speed_row_missed``).  The one definition of a
+    hunted item (hunted_fetch, supervisor 2026-12-15); ``hunt_kind`` reads it as its first clause."""
+    return sval is not None and (tval, sval) == RING_OF_SPEED and speed_row_missed(policy, snapshot)
+
+
+def hunted_piles(policy, snapshot) -> frozenset:
+    """Every found pile of the board holding a hunted item (``hunted_kind``).  The row's kinds
+    are read before the speed row, so a board with no Ring of Speed found asks nothing more."""
+    from hengbot.item_reservation import decision_memo
+
+    def compute():
+        rows = [Position(row[0], row[1]) for row in snapshot.found_items or ()
+                if RING_OF_SPEED[0] in row[3:]]
+        found = frozenset(position for position in rows
+                          if RING_OF_SPEED in _pile_kinds(snapshot, position))
+        if not found or not speed_row_missed(policy, snapshot):
+            return frozenset()
+        return found
+    return decision_memo(policy, "hunt-items-hunted", snapshot, None, compute)
+
+
 def hunt_kind(policy, snapshot, tval, sval) -> bool:
     """``(tval, sval)`` (``sval`` None: an unaware kind) is a hunt item's kind."""
-    if sval is not None and (tval, sval) == RING_OF_SPEED and speed_row_missed(policy, snapshot):
+    if hunted_kind(policy, snapshot, tval, sval):
         return True
     if _ring_for_excluded_rows(tval, sval):
         return False
@@ -233,8 +256,13 @@ def _memory(policy, snapshot) -> dict:
     return memory
 
 
+def walk_memory(policy, snapshot) -> dict:
+    """This floor visit's walk memory ("decisions" spent, piles "tried"), for other modules."""
+    return _memory(policy, snapshot)
+
+
 def walk_key(policy, snapshot, hostiles, *, max_path_distance=None, reason=SEEK_REASON,
-             kill_drops_too=True) -> str | None:
+             kill_drops_too=True, only=None, avoid=frozenset()) -> str | None:
     """The pickup of (or the room for, or the step toward) the nearest hunt pile the loot owner
     may take, else None: the shortest walk over the known floor and, on 50F+, over the cells the
     map does not hold (recall_wait_unknown_path, owner 2026-11-23 「見ていないマスも通って向かう」), within
@@ -248,7 +276,10 @@ def walk_key(policy, snapshot, hostiles, *, max_path_distance=None, reason=SEEK_
     the explored dead end's stairs and Recall (explored_floor ``recall_key``, its ``exhausted``
     end too) and the Recall of a return no emergency starts (ladder_objectives, whose ordinary
     sweep reaches 12 and only for the supply triggers) -- take them first.  The calm recall wait
-    passes False: its ordinary loot walk right after takes every reachable item anyway."""
+    passes False: its ordinary loot walk right after takes every reachable item anyway.
+
+    ``only``: the piles the walk may go to (hunted_fetch: the hunted piles alone, no kill drops);
+    ``avoid``: cells the walk keeps off besides the walks' own (hunted_fetch's refused cells)."""
     from hengbot import full_pack_exchange, kill_drops, recall_wait_unknown_path  # import cycle
     from hengbot.policy_constants import DEEP_FLOOR_DEPTH, PACK_CAPACITY
 
@@ -260,10 +291,11 @@ def walk_key(policy, snapshot, hostiles, *, max_path_distance=None, reason=SEEK_
     full = len(snapshot.inventory) >= PACK_CAPACITY
     if full and full_pack_exchange.spare(policy, snapshot) is None:
         return None
-    piles = {position for position in hunt_piles(policy, snapshot) & policy._loot_candidates(snapshot)
+    hunted = hunt_piles(policy, snapshot) if only is None else frozenset(only)
+    piles = {position for position in hunted & policy._loot_candidates(snapshot)
              if position not in memory["tried"]
              and (not full or full_pack_exchange.single(snapshot, position))}
-    if not piles and kill_drops_too and not full:
+    if not piles and kill_drops_too and only is None and not full:
         # The kept kill drops after the hunt piles (kill_drops, supervisor 2026-11-29); a full
         # pack makes room only for a hunt pile (rule 4).
         piles = {position for position in kill_drops.kept_piles(policy, snapshot)
@@ -282,7 +314,8 @@ def walk_key(policy, snapshot, hostiles, *, max_path_distance=None, reason=SEEK_
         return answer
     answer = recall_wait_unknown_path.walk(policy, snapshot, hostiles, max_path_distance, reason,
                                            candidates=piles,
-                                           unknown=snapshot.dungeon_level >= DEEP_FLOOR_DEPTH)
+                                           unknown=snapshot.dungeon_level >= DEEP_FLOOR_DEPTH,
+                                           avoid_more=avoid)
     if answer is not None:
         memory["decisions"] += 1
     return answer

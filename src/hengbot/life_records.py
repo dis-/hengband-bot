@@ -309,10 +309,17 @@ class LifeSummary:
         self._guarded("arrivals", self.arrivals.note_return, policy, snapshot, reason)
         self._guarded("floor_tally", self.floor_tally.tally_board, policy, snapshot, fresh, now,
                       self.arrivals, pickups(messages) if fresh else 0)
+        self._guarded("arrivals", self._note_hunted, policy, snapshot)
+        self._guarded("arrivals", self._note_loot, policy, snapshot, reason, fresh)
         self._guarded("speed_items", self.speed_items.note, snapshot, now)
         self._guarded("staff_losses", self.staff_losses.note, snapshot, key, reason, now)
         self._guarded("town_time", self.town_time.note, policy, snapshot, reason, now,
                       WALL_GAP_CAP_SECONDS)
+
+    def _note_hunted(self, policy, snapshot) -> None:
+        """The open floor's hunted items (hunted_fetch ``report``) into its arrival line."""
+        from hengbot import hunted_fetch  # read only: the record never steers a decision
+        self.arrivals.note_hunted(hunted_fetch.report(policy, snapshot))
 
     def _guarded(self, name: str, call, *args) -> None:
         """The 2026-12-10 records: a failure is counted, never raised into the decision writer."""
@@ -336,23 +343,42 @@ class LifeSummary:
             if snapshot.floor_key != floor:
                 self.destruction["unsettled"] += 1
                 self.outstanding = None
+                self._guarded("arrivals", self.arrivals.settle_circle, snapshot, False)
             elif any(message in destruction_use.FLASH for message in snapshot.messages):
                 self.destruction["landed"] += 1
                 self.outstanding = None
+                self._guarded("arrivals", self.arrivals.settle_circle, snapshot, True)
             elif snapshot.turn != turn:
                 self.destruction["failed"] += 1
                 self.outstanding = None
+                self._guarded("arrivals", self.arrivals.settle_circle, snapshot, False)
 
-    def note_use(self, policy) -> None:
-        """After the decision: a new ``Memory.pending`` is a use this decision made."""
+    def _note_loot(self, policy, snapshot, reason: str, fresh: bool) -> None:
+        """The arrival line's item tally (arrival_record ``note_loot``), from destruction_loot's
+        record of the deferred use (``record``)."""
+        from hengbot import destruction_loot
+        record = destruction_loot.record(policy, snapshot) or {}
+        deferred_pick = (reason == destruction_loot.PICKUP_REASON
+                         and record.get("deferred") == snapshot.turn)
+        self.arrivals.note_loot(snapshot, fresh, deferred_pick, record.get("cancel_turn"))
+
+    def note_use(self, policy, snapshot=None) -> None:
+        """After the decision: a new ``Memory.pending`` is a use this decision made; with
+        ``snapshot`` (its board) the piles in its sure radius await the flash (arrival_record
+        ``note_circle``)."""
         from hengbot import destruction_use
-        pending = getattr(getattr(policy, destruction_use.MEMORY, None), "pending", None)
+        memory = getattr(policy, destruction_use.MEMORY, None)
+        pending = getattr(memory, "pending", None)
         if pending is not None and pending != self.seen_pending:
             self.destruction["uses"] += 1
             self.finale.note_destruction()
             self._guarded("arrivals", self.arrivals.note_destruction)
             self._guarded("floor_tally", self.floor_tally.tally_cast, policy, pending,
                           self.arrivals)
+            if snapshot is not None:
+                radius = (destruction_use.POWERED_RADIUS if getattr(memory, "powerful", False)
+                          else destruction_use.GUARANTEED_RADIUS)
+                self._guarded("arrivals", self.arrivals.note_circle, snapshot, pending[2], radius)
             self.outstanding = pending
         self.seen_pending = pending
 
@@ -389,7 +415,7 @@ def observe(policy, snapshot, key: str, reason: str, facts: dict | None, now: fl
         life = LifeSummary()
         setattr(policy, STATE, life)
     life.note(policy, snapshot, key, reason, facts, now)
-    life.note_use(policy)
+    life.note_use(policy, snapshot)
     life.finale.write(getattr(policy, PATH))
     life.arrivals.write(getattr(policy, PATH))
     life.speed_items.write(getattr(policy, PATH))

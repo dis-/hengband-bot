@@ -569,9 +569,19 @@ def _stuck_goals(policy, snapshot) -> tuple[set, set]:
         elif policy._is_frontier(snapshot, grid):
             frontiers.add(grid.position)
     policy.last_reason = reason
+    # Supervisor 2026-12-15: a hunted item the gate lets the walk go to is a goal too
+    # (hunted_fetch ``stuck_goals``), so the melt toward the goals reaches it before Recall.
+    from hengbot import hunted_fetch  # import cycle
+    frontiers |= hunted_fetch.stuck_goals(policy, snapshot)
     # Below the Ring of Speed hunt's band the leave heads for a down staircase when one is
     # known (ring_band ``leave_stairs``, supervisor 2026-12-03); the others are no goal then.
     return ring_band.leave_stairs(policy, snapshot, stairs, downs), frontiers
+
+
+def _acting(deep_t1_verdict, policy, snapshot) -> tuple:
+    """The acting T1s of this board's deep verdict (none without one)."""
+    found = deep_t1_verdict.verdict(policy, snapshot)
+    return tuple(found.acting) if found is not None else ()
 
 
 def _stairs_distance(cell, stairs) -> int:
@@ -639,6 +649,13 @@ def stuck_key(policy, snapshot, *, recall: bool = True) -> str | None:
     committed = deep_t1_verdict.committed_walk_key(policy, snapshot)
     if committed is not None:
         return committed
+    # Supervisor 2026-12-15 (hunted_fetch): a hunted item still fetchable is walked to before
+    # the goals, the melt and Recall, within the hunt walker's bound.
+    from hengbot import hunted_fetch  # import cycle
+    held = hunted_fetch.key(policy, snapshot, lined=_acting(deep_t1_verdict, policy, snapshot),
+                            reason=hunted_fetch.STUCK_REASON)
+    if held is not None:
+        return held
     here = snapshot.player.position
     memory = getattr(policy, STUCK_MEMORY, None)
     reached = memory[1] if memory is not None and memory[0] == snapshot.floor_key else frozenset()

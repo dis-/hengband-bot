@@ -273,6 +273,8 @@ LADDER = (
         *P("_fundraising_key#1"),
         *E("_pack_pressure_identify_key", "_full_pack_destroy_key"),
         *P("full_pack_exchange.key", "hunt_items.walk_key"),
+        # Supervisor 2026-12-15: the hunted item (hunted_fetch) above the loot, returns and explore.
+        *P("hunted_fetch.key"),
         *P("_chest_processing_key#2", "_normal_loot_key#1"),
         *E("_navigation_livelock_key"),
         *P("_return_to_town_key#2"),

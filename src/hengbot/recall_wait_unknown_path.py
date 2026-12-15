@@ -69,10 +69,11 @@ def _note_bump(policy, snapshot) -> None:
 
 
 def path(policy, snapshot, hostiles, max_path_distance, candidates=None, *,
-         unknown=True) -> list[Position]:
+         unknown=True, avoid_more=frozenset()) -> list[Position]:
     """[first step, ..., the item]: the shortest walk within ``max_path_distance`` (None: no
     bound) to a loot candidate (``candidates``: those alone; hunt_items' walk) with the unknown
-    cells as floor (``unknown`` False: the known floor alone), or []."""
+    cells as floor (``unknown`` False: the known floor alone), or [].  ``avoid_more``: cells kept
+    off besides the shared avoid set and the walk vetoes (hunted_fetch's refused cells)."""
     if candidates is None:
         candidates = policy._loot_candidates(snapshot)
     if not candidates or (max_path_distance is not None and max_path_distance <= 0):
@@ -100,7 +101,7 @@ def path(policy, snapshot, hostiles, max_path_distance, candidates=None, *,
             if _unknown(policy, snapshot, key):
                 neighbors.append(Position(*key))
         for neighbor in neighbors:
-            if (neighbor in parent or neighbor in avoid or neighbor in veto
+            if (neighbor in parent or neighbor in avoid or neighbor in veto or neighbor in avoid_more
                     or policy._in_unseen_attack_area(snapshot, neighbor)):
                 continue
             parent[neighbor] = position
@@ -120,12 +121,13 @@ def key(policy, snapshot, hostiles) -> str | None:
 
 
 def walk(policy, snapshot, hostiles, max_path_distance, reason, *, candidates=None,
-         unknown=True) -> str | None:
+         unknown=True, avoid_more=frozenset()) -> str | None:
     """The first step of the walk ``path`` plans (its arguments) under ``reason``, its unknown
     cell remembered for the bump (``MEMORY``); None for no walk.  hunt_items' walk takes its
     steps here too."""
     _note_bump(policy, snapshot)
-    route = path(policy, snapshot, hostiles, max_path_distance, candidates, unknown=unknown)
+    route = path(policy, snapshot, hostiles, max_path_distance, candidates, unknown=unknown,
+                 avoid_more=avoid_more)
     if not route:
         return None
     step = route[0]

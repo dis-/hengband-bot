@@ -434,6 +434,9 @@ REGISTRY = (
     # hunt_items
     S("_hunt_walk_memory", "hunt_items", FLOOR,
       "the floor visit's walk to the hunt piles before and during a Recall: its decisions (WALK_DECISIONS_MAX) and the piles stood on and not taken (supervisor 2026-11-28)."),
+    # hunted_fetch
+    S("_hunted_fetch_memory", "hunted_fetch", FLOOR,
+      "the floor visit's hunted items (known, fetched), the reason the last ask declined, the fetch's steps and its stop, and the shown monsters' cells of the last board (supervisor 2026-12-15)."),
     # destruction_means
     S("_destruction_home_staves", "destruction_means", LIFE,
       "the last complete Home catalogue's known *Destruction* staves (charged and empty)"),
@@ -2754,6 +2757,9 @@ RESTART = {
     "_hunt_walk_memory": Restart(MAY_BE_LOST, "hunt_items",
                                  "a new process walks to the piles again within a fresh "
                                  "WALK_DECISIONS_MAX"),
+    "_hunted_fetch_memory": Restart(MAY_BE_LOST, "hunted_fetch",
+                                    "a new process counts the floor's hunted items again from "
+                                    "its board and walks within the hunt walker's bound"),
     "_quest_value_verdicts": Restart(REBUILT, "quest_value",
                                      "the log's view: the next decision asks the verdicts again"),
     # town_end_mining.

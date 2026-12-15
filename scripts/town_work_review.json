@@ -21142,6 +21142,18 @@
     "delegation": "row-specific selected operation; shared child rows remain shadow",
     "evidence": "The nearest valuable pile inside the worst radius, the hunt piles first (supervisor 2026-11-28), withheld only by a hostile in view whose predicted damage over the walk is not survivable: walked to (destruction-loot:fetch) and picked up underfoot through _current_floor_item_key (destruction-loot:pickup), a full pack making room for a hunt pile by full_pack_exchange.key."
   },
+  "destruction_loot.py:_fetch_kept": {
+    "classification": "producer",
+    "rows": [
+      "destruction",
+      "loot-exploration"
+    ],
+    "context": "Dungeon only: the callers of destruction_loot._fetch (key, _hunt_key, continue_fetch) ask it instead; never in town.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow",
+    "evidence": "destruction_loot._fetch's answer; a deferred use (destruction_loot.deferred, 2026-12-15) that finds nothing to walk to keeps the fetch begun before it (MEMORY fetch, frontier)."
+  },
   "explored_floor.py:recall_key": {
     "classification": "producer",
     "rows": [
@@ -29530,5 +29542,105 @@
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
+  },
+  "hunted_fetch.py:key": {
+    "context": "Dungeon only: hunted_fetch._applies holds (not in town, dungeon_level >= 50); asked by ladder_objectives' rung, threat_tiers.sensed_t1_leave_key, deep_t1_verdict's LEAVE and recall-wait countdown and deep_teleport.stuck_key; town returns None.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "classification": "producer",
+    "delegation": "row-specific selected operation; shared child rows remain shadow",
+    "rows": [
+      "departure",
+      "loot-exploration"
+    ],
+    "evidence": "Supervisor 2026-12-15 (ring-fetch-1215, owner 2026-12-14/15 efficiency): the step, pickup or area-mapping read toward the hunted item (Ring of Speed while permanent speed misses the speed row) through hunt_items.walk_key(only=...) over unknown cells, while no T1 refusal holds and within WALK_DECISIONS_MAX and the hunted bound; None otherwise (the leaving, Recall or descent key goes on)."
+  },
+  "hunted_fetch.py:_map_key": {
+    "context": "Dungeon only: hunted_fetch._applies holds (not in town, dungeon_level >= 50); asked by ladder_objectives' rung, threat_tiers.sensed_t1_leave_key, deep_t1_verdict's LEAVE and recall-wait countdown and deep_teleport.stuck_key; town returns None.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "classification": "producer",
+    "delegation": "row-specific selected operation; shared child rows remain shadow",
+    "rows": [
+      "loot-exploration"
+    ],
+    "evidence": "Supervisor 2026-12-15: area_mapping.loot_enclosure_key's read of a mapping device when no route to the hunted pile is known and no mapped disc covers the player; None otherwise. Asked only by hunted_fetch.key."
+  },
+  "hunted_fetch.py:refusal": {
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success",
+    "evidence": "Data/selector result; no independent command or effect credit. pure reader: hunted_fetch.refusal names why the board refuses the hunted walk (instant-death, t1-in-fire, t1-threatens, t1-nearer, leave-t1-moves) or None; no key, no send seam, no store or town action (supervisor 2026-12-15)."
+  },
+  "hunted_fetch.py:_refused": {
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success",
+    "evidence": "Data/selector result; no independent command or effect credit. pure predicate: hunted_fetch._refused says whether a route cell is in a T1's line of fire or contact; no key, no send seam (supervisor 2026-12-15)."
+  },
+  "hunted_fetch.py:piles": {
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success",
+    "evidence": "Data/selector result; no independent command or effect credit. pure reader: hunted_fetch.piles, the hunted piles this floor visit has not tried; no key, no send seam (supervisor 2026-12-15)."
+  },
+  "hunt_items.py:hunted_piles": {
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success",
+    "evidence": "Data/selector result; no independent command or effect credit. pure reader: hunt_items.hunted_piles, the found piles holding the hunted kind (memoised per decision); no key, no send seam (supervisor 2026-12-15)."
+  },
+  "hunt_items.py:walk_memory": {
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success",
+    "evidence": "Data/selector result; no independent command or effect credit. state accessor: hunt_items.walk_memory returns this floor visit's walk memory (decisions spent, piles tried) for hunted_fetch; no key, no send seam, no store or town action (supervisor 2026-12-15)."
+  },
+  "hunt_items.py:_memory": {
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success",
+    "evidence": "Data/selector result; no independent command or effect credit. state accessor: hunt_items._memory returns (and on a new floor resets) the walk memory dict on the policy; no key, no send seam, no store or town action (supervisor 2026-12-15)."
+  },
+  "deep_teleport.py:_acting": {
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success",
+    "evidence": "Data/selector result; no independent command or effect credit. pure reader: deep_teleport._acting, the acting T1s of the board's deep verdict (none without one), passed to hunted_fetch.key as lined; no key, no send seam (supervisor 2026-12-15)."
   }
 }
