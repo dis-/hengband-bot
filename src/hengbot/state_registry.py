@@ -832,6 +832,9 @@ REGISTRY = (
       "policy: fruitless disengage spent this decision (no comment at its definition)"),
     S("_fundraising_mode", "policy", LIFE,
       "policy: fundraising mode (no comment at its definition)"),
+    S("_mining_set_opened_decision", "policy", LIFE,
+      "The decision on which fundraising_route open_set last opened a mining set; the town end "
+      "yields that board instead of closing the set (n1-c life-239 2026-12-15)."),
     S("_fundraising_runs_started", "policy", LIFE,
       "Unknown on a fresh attachment until save-backed progress proves that Yeek Cave has never been entered."),
     S("_hazard_cache", "policy", LIFE,
@@ -2586,6 +2589,10 @@ RESTART = {
     "_bm_tour": Restart(REBUILT, "bm_tour", "a new process's first town board opens the record"),
     # dive_haul ``filled_pack``: without the dive's start stacks a full pack reads filled (the
     # pack-full return as before the field); the next dive's start records them again.
+    # fundraising_route ``open_set``: a decision's mark; a new process's decisions are new ones,
+    # so its town end closes a set opened before the restart as it did before this field.
+    "_mining_set_opened_decision": Restart(MAY_BE_LOST, "fundraising_route",
+                                           "a new process's decisions never match the old mark"),
     "_dive_start_stacks": Restart(MAY_BE_LOST, "dive_haul",
                                   "a new process reads a full pack as filled until the next dive starts"),
     # guardian_bounce_fallback: the guardian switch's waits of this visit; a new process counts

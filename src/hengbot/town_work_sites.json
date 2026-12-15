@@ -22957,6 +22957,13 @@
     ],
     "delegation": "no independent success"
   },
+  "town_terminal.py:opened_set_yield_key": {
+    "classification": "producer",
+    "rows": [
+      "fundraising"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "town_terminal.py:overweight_home_key": {
     "classification": "producer",
     "rows": [

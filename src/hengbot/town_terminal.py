@@ -35,6 +35,7 @@ from hengbot.policy_constants import (
     SUPPLY_LOAD_RETAINED,
     TOWN_TELEPORT_COST,
     TOWN_TRAVEL_STALL_LIMIT,
+    WAIT_KEY,
 )
 from hengbot.departure_readiness import readiness_table
 from hengbot.item_identity import sale_identity_of_signature
@@ -2772,6 +2773,30 @@ def admitted_landing_key(policy: Any, board: Any, material: TownEndMaterial, end
     return policy.force_visit_departure(board, ADMITTED_LANDING_CAUSE, waive_top_ups=True)
 
 
+def opened_on_this_board(policy: Any) -> bool:
+    """Whether the open mining set was opened earlier in this decision (fundraising_route
+    ``open_set`` records the decision).  The town end yields such a board to the town owners
+    rather than close the set none of them has seen yet (n1-c life-239 2026-12-15)."""
+    serial = fundraising_route.public_decision_serial(policy)
+    return (policy._fundraising_mode == "prepare" and serial is not None
+            and getattr(policy, "_mining_set_opened_decision", None) == serial)
+
+
+def opened_set_yield_key(policy: Any) -> str:
+    """Yield the board on which the open mining set was opened (``opened_on_this_board``).
+
+    The town owners take the set up from the next board, as the departure shortage's opening rung
+    does (ladder_objectives).  Read on, the end closed the set none of them had seen and named the
+    stop.  n1-c life-239 2026-12-15 04:22: 25 gold, Word of Recall 2 of 11, the cross-town trip's
+    funds (policy_shop ``_cross_town_funds_short``) opened the set on the first town board;
+    town:blocked:survival:recall_departure_ready."""
+    policy.last_reason = "fundraise:departure-shortage-mining"
+    policy._offer_execution(
+        WAIT_KEY, producer="fundraising", work_id="fundraise:departure-shortage-mining",
+        next_step="fundraising.prepare", expected_effect="fundraising-set-started")
+    return WAIT_KEY
+
+
 def town_end_key(policy: Any, board: Any) -> str:
     """End a town visit that no owner can continue (the only town fallback).
 
@@ -2845,6 +2870,8 @@ def town_end_key(policy: Any, board: Any) -> str:
             policy, board, (*material.survival_unmet, *material.unmet)):
         material = gather_town_end(policy, board)
     end = verdict_town_end(material)
+    if end.kind == "close" and opened_on_this_board(policy):
+        return opened_set_yield_key(policy)
     if end.kind == "close":
         # Coordinator 2026-12-03 (c): the open set is closed and the end read again, as closed.
         town_end_mining.close_unfinishable(policy, board)
@@ -2904,6 +2931,9 @@ def town_end_key(policy: Any, board: Any) -> str:
                 return key
         # The rescues are spent: the verdict reads the mining (departure_leaf_classes).
         end = verdict_town_end(replace(material, rescues_spent=True))
+        if end.kind == "close" and opened_on_this_board(policy):
+            # A rescue of this board opened the set (departure_rescues ``_cross_town``).
+            return opened_set_yield_key(policy)
         if end.kind == "close":
             # Coordinator 2026-12-03 (c): the open set is closed and the end read again, as closed.
             town_end_mining.close_unfinishable(policy, board)
