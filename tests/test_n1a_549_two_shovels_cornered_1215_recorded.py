@@ -179,5 +179,29 @@ class TwoShovelsCorneredTest(unittest.TestCase):
         self.assertEqual(key, "6", reason)
 
 
+class WormSwarmTwoShovelsTest(unittest.TestCase):
+    """The recorded worm swarm of 2026-09-21 (tests/fixtures/choke-hold-lower-bound-20260921.jsonl,
+    also replayed by test_policy_combat ``test_recorded_worm_swarm_below_ten_percent_never_starts_choke``)
+    wears a shovel in each hand: its first contact now re-arms (``_digger_off``) where it struck
+    ('7', 'melee') before.  The rest of that test's pins hold: no choke hold, no wait."""
+
+    def test_first_contact_rearms_and_no_choke_starts(self):
+        from hengbot.policy import HengbotPolicy
+        capture = Path(__file__).with_name("fixtures") / "choke-hold-lower-bound-20260921.jsonl"
+        knowledge = load_monrace_knowledge(EDIT / "MonraceDefinitions.jsonc")
+        policy = HengbotPolicy(monrace_knowledge=knowledge)
+        decisions = []
+        for line in capture.read_text(encoding="utf-8").splitlines():
+            snapshot = parse_snapshot(json.loads(line), knowledge)
+            key = policy.choose_key(snapshot)
+            decisions.append((snapshot.turn, key, policy.last_reason))
+
+        self.assertEqual((decisions[0][0], decisions[0][2]), (4324256, RESTORE))
+        self.assertTrue(decisions[0][1].startswith("w"), decisions[0])
+        self.assertFalse(any(reason.startswith("melee:choke") for _turn, _key, reason in decisions))
+        self.assertFalse(any(key == "5" for _turn, key, _reason in decisions))
+        self.assertEqual(policy.choke_engagement_state(), {})
+
+
 if __name__ == "__main__":
     unittest.main()

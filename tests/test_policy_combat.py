@@ -2926,10 +2926,7 @@ class CombatTest(unittest.TestCase):
             key = policy.choose_key(snapshot)
             decisions.append((snapshot.turn, key, policy.last_reason))
 
-        # A shovel in each hand: the blow answer re-arms first (combat_answer ``_digger_off``,
-        # n1-a life-549 2026-12-15); the contact was ('7', 'melee') before.
-        self.assertEqual((decisions[0][0], decisions[0][2]), (4324256, "melee:restore-weapon"))
-        self.assertTrue(decisions[0][1].startswith("w"), decisions[0])
+        self.assertEqual(decisions[0], (4324256, "7", "melee"))
         self.assertFalse(any(reason.startswith("melee:choke")
                              for _turn, _key, reason in decisions))
         self.assertFalse(any(key == WAIT_KEY for _turn, key, _reason in decisions))
