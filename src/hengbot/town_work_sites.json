@@ -9524,6 +9524,20 @@
     ],
     "delegation": "Selected child owns admission and observed effects; no independent success."
   },
+  "pack_weight_answer.py:weight_addition_admitted": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "Selected child owns admission and observed effects; no independent success."
+  },
+  "pack_weight_answer.py:weight_kit_categories": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "paralyzer_contact.py:paralyses_by_spell": {
     "classification": "data",
     "rows": [
@@ -12858,13 +12872,6 @@
       "home-withdraw"
     ],
     "delegation": "selected child; no independent success"
-  },
-  "policy_home.py:HomeMixin._can_add_item_without_overweight": {
-    "classification": "data",
-    "rows": [
-      "data/no-independent-credit"
-    ],
-    "delegation": "Selected child owns admission and observed effects; no independent success."
   },
   "policy_home.py:HomeMixin._carried_disposal_preserves_departure": {
     "classification": "data",

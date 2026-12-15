@@ -391,13 +391,14 @@ def next_home_absorb_take(policy, snapshot):
     between takes), when its whole stack the pack's budget (town_pack_budget.home_take_fits) and
     weight limit admit.  The copies taken wait carried (``absorbed_in_town``) until no more
     is taken, then the town absorbs them (``town_absorb_candidate``)."""
+    from hengbot import pack_weight_answer
     from hengbot.town_pack_budget import home_take_fits
 
     takes = home_absorb_takes(policy, snapshot)
     item = takes[-1] if takes else None
     # Only the last: an earlier one taken first would move its address (a census before it).
     if (item is None or not home_take_fits(snapshot, item, item.count, policy=policy)
-            or not policy._can_add_item_without_overweight(snapshot, item)):
+            or not pack_weight_answer.weight_addition_admitted(policy, snapshot, item)):
         return None
     return item
 

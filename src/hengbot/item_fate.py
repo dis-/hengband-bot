@@ -18,7 +18,7 @@ from hengbot.home_full_relief import relief_of
 from dataclasses import replace
 from typing import Any
 
-from hengbot import ability_sources, item_need, item_use_route, spare_gear, town_pack_budget
+from hengbot import ability_sources, item_need, item_use_route, pack_weight_answer, spare_gear, town_pack_budget
 from hengbot.baseitem_knowledge import item_base_cost
 from hengbot.class_roles import refused_by_anti_magic
 from hengbot.equipment_rules import ANTI_MAGIC_SEARCH_BANNED_FLAGS, TR_NO_AC
@@ -736,7 +736,7 @@ def urgent_sweep_wares(policy: Any, snapshot: Any, stock: Any, count: int) -> li
         ware = next(((result, item) for item in stock
                      if policy._item_signature(item) == signature
                      and (result := policy._home_full_sale_candidate(snapshot, item)) is not None
-                     and policy._can_add_item_without_overweight(snapshot, item)), None)
+                     and pack_weight_answer.weight_addition_admitted(policy, snapshot, item)), None)
         if ware is not None:
             rows.append(ware)
     return rows
@@ -753,7 +753,7 @@ def ordinary_sweep_ware(policy: Any, snapshot: Any, stock: Any) -> Any:
                 # Owner 2026-11-19: clearly useless stock is not hoarded (``clearly_useless``).
                 or clearly_useless(policy, snapshot, replace(item, slot=HOME_STOCK_SLOT)))
             and (result := policy._home_full_sale_candidate(snapshot, item)) is not None
-            and policy._can_add_item_without_overweight(snapshot, item)]
+            and pack_weight_answer.weight_addition_admitted(policy, snapshot, item)]
     # Clearly useless stock first, then the cheapest.
     return min(rows, key=lambda entry: (clearly_useless(policy, snapshot, entry[0][0]) is None,
                                         sale_value(policy, entry[0][0]))) if rows else None
@@ -775,7 +775,7 @@ def sweep_identify_ware(policy: Any, snapshot: Any, stock: Any) -> Any:
             continue
         candidate = policy._home_full_discard_candidate(snapshot, item, identify=True)
         if (candidate is not None
-                and policy._can_add_item_without_overweight(snapshot, item)
+                and pack_weight_answer.weight_addition_admitted(policy, snapshot, item)
                 and policy._unaware_consumable_identifiable_now(snapshot, candidate)):
             return candidate, item
     return None

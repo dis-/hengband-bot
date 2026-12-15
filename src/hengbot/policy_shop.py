@@ -6,7 +6,7 @@ from hengbot.town_pack_budget import identify_staff_take_room, incoming_slots, p
 from hengbot.item_identity import display_signature, sale_identity, sale_identity_of_signature
 from hengbot.item_identity import same_memory
 from hengbot import angband_finale, food_supply
-from hengbot import home_take_admission, sale_progress, store_settlement
+from hengbot import home_take_admission, pack_weight_answer, sale_progress, store_settlement
 from hengbot.shop_purchase_dispatch import next_purchase_key, past_unbindable_sale
 from hengbot.equipment_route_handoff import equipment_route_key, refuses_route
 from hengbot.town_pack_headroom import acquisition_waits
@@ -5977,7 +5977,7 @@ class ShopMixin(InStoreMixin):
                         it
                         for it in store.items
                         if self._weapon_is_inferior(it)
-                        and self._can_add_item_without_overweight(snapshot, it)
+                        and pack_weight_answer.weight_addition_admitted(self, snapshot, it)
                         # Do not withdraw a spare the Weapon Smith already refused
                         # (it would clog the pack with something no sale can clear).
                         and display_signature(it) not in self._unsellable_items

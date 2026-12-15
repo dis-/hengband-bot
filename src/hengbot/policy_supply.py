@@ -1,5 +1,5 @@
 from __future__ import annotations
-from hengbot import angband_finale, food_supply, home_take_admission, meal
+from hengbot import angband_finale, food_supply, home_take_admission, meal, pack_weight_answer
 from hengbot import combat_answer, destruction_use, goal_route, lamp_fuel, left_cells, me_capability, me_staff_sequence, random_quest_reserve, unseen_strike, wilderness_exit
 from hengbot import heroism_potion, optional_stock, quest_force_rows, quest_supply_gate, torch_release, town_pack_headroom
 from hengbot import blind_teleport_staff, casting_stat_drain, deep_detection_rod, deep_teleport, destruction_means, me_deep_launcher, realm_spell_book, realm_spells, teleport_away_carry
@@ -482,7 +482,7 @@ class SupplyMixin:
     def _shelf_row_composable(self, snapshot: Snapshot, item) -> bool:
         """Whether this visit's composer buys one of the shelf row ``item``: the purse above the
         inn fare (item_reservation ``purchase_funded``), the pack's reserve (town_pack_budget
-        ``purchase_fits``) and the weight (``_can_add_item_without_overweight``).
+        ``purchase_fits``) and the weight (``pack_weight_answer.weight_addition_admitted``).
 
         The one answer for "can this visit buy it" outside the shop (MAINTAINABILITY.md rule 3):
         a ware the composer refuses is a gap the town end mines for or departs without, never a
@@ -491,7 +491,7 @@ class SupplyMixin:
         """
         return (purchase_funded(self, snapshot, item, 1)
                 and purchase_fits(snapshot, item, 1, policy=self)
-                and self._can_add_item_without_overweight(snapshot, item, quantity=1))
+                and pack_weight_answer.weight_addition_admitted(self, snapshot, item, quantity=1))
 
     def _home_take_composable(self, snapshot: Snapshot, item) -> bool:
         """Whether this visit's composer takes one of the Home stack ``item``: not deferred, the
@@ -500,7 +500,7 @@ class SupplyMixin:
         return (self._item_signature(item) not in self._deferred_home_items
                 and home_take_fits(snapshot, item, 1, policy=self)
                 and home_take_admission.admit(self, snapshot, item, 1)
-                and self._can_add_item_without_overweight(snapshot, item, quantity=1))
+                and pack_weight_answer.weight_addition_admitted(self, snapshot, item, quantity=1))
 
     def _supply_purchase_gap(self, snapshot: Snapshot, kind: str) -> bool:
         """The ``kind`` shortage is a purchase gap the town end mines for.

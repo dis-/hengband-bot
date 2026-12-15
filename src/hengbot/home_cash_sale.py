@@ -26,7 +26,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from hengbot import item_fate
+from hengbot import item_fate, pack_weight_answer
 from hengbot.item_reservation import decision_memo
 from hengbot.policy_constants import FUNDRAISING_START_GOLD
 
@@ -99,7 +99,7 @@ def wares(policy: Any, snapshot: Any, stock: Any) -> list:
     rows = [(result, item) for item in stock
             if ware(policy, snapshot, item)
             and (result := policy._home_full_sale_candidate(snapshot, item)) is not None
-            and policy._can_add_item_without_overweight(snapshot, item)]
+            and pack_weight_answer.weight_addition_admitted(policy, snapshot, item)]
     return sorted(rows, key=lambda entry: (-item_fate.sale_value(policy, entry[0][0]),
                                            policy._item_signature(entry[0][0])))
 

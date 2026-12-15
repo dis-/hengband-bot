@@ -48,9 +48,9 @@ def mining_planned(policy: Any, snapshot: Any) -> bool:
 
 def mining_kit_piece(policy: Any, snapshot: Any, item: Any) -> bool:
     """A piece of the mining kit (a digging tool or a Treasure Detection scroll) while the kit is
-    needed now (``mining_planned``): the one answer the weight relief's holds
-    (policy_home ``_weight_deposit_holds``) and the weight of an acquisition
-    (``_can_add_item_without_overweight``) both read, so the kit is one unit for the set.
+    needed now (``mining_planned``).  Read only through pack_weight_answer ``weight_kit_categories``
+    (the weight relief's holds, policy_home ``_weight_deposit_holds``, and the weight of an
+    acquisition, ``weight_addition_admitted``), so the kit is one unit for the set.
 
     n1-a life-547 2026-12-15 13:11 (Amberite Chaos Warrior Lv34): a ``prepare`` set took five
     Treasure Detection from Home and bought five more, while the Home's Dwarven shovel (12.0 lb)

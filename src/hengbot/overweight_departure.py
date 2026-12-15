@@ -522,8 +522,8 @@ def addition_departs(policy: Any, snapshot: Any, added: int, *, item: Any = None
     stays over the tolerated weight and the addition stays within the slowdown step the forced
     give-way departs with (``forced_step_admits``, ``forced_residual``).
     The pack's composers ask it through their admissions (town_pack_budget ``purchase_fits`` /
-    ``home_take_fits``) and ``_can_add_item_without_overweight``, so no planner adds weight the
-    ladder cannot leave town with (scripts/weight_halt_lint.py).
+    ``home_take_fits``) and ``pack_weight_answer.weight_addition_admitted``, so no planner adds
+    weight the ladder cannot leave town with (scripts/weight_halt_lint.py).
     """
     if added <= 0 or not getattr(snapshot, "in_town", False):
         return True
