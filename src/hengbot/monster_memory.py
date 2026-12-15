@@ -76,7 +76,11 @@ KEPT_GUARDIAN = Kind("_kept_guardian_seen")
 # The 50F+ monsters T1 alone from contact, at their last shown cell (t1_spell_range: the deep
 # all-detect shows them for one board, n1-c life-226, coordinator 2026-11-30).
 DEEP_T1 = Kind("_deep_t1_seen")
-KINDS = (SLEEPER_REACH, LOOT_BLOCK, DISENCHANT, KEPT_GUARDIAN, DEEP_T1)
+# The hostiles shown on the floor visit at their last shown cell: the good droppers (drop_hunt
+# ``race_qualifies``) are the goals of the walk to a detected one, every one is company of the
+# fight read at a goal (drop_seek, supervisor 2026-12-16).
+DROP_SEEK = Kind("_drop_seek_seen")
+KINDS = (SLEEPER_REACH, LOOT_BLOCK, DISENCHANT, KEPT_GUARDIAN, DEEP_T1, DROP_SEEK)
 # The breeder quest's memory (breeder_quest re-exports it).
 BREEDER_SEEN = Kind("_breeder_quest_seen")
 
@@ -103,6 +107,7 @@ DESTRUCTION_FORGETS = (
     Forgotten("_breeder_quest_seen", "monster_memory", "kind"),
     Forgotten("_kept_guardian_seen", "monster_memory", "kind"),
     Forgotten("_deep_t1_seen", "monster_memory", "kind"),
+    Forgotten("_drop_seek_seen", "monster_memory", "kind"),
     Forgotten("_immobile_summoner_memory", "summoner_wait", "visit"),
     Forgotten("_detected_hold_outwaited", "summoner_wait", "visit"),
     Forgotten("_immobile_threat_memory", "immobile_threat_memory", "visit"),

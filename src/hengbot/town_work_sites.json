@@ -3530,6 +3530,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "drop_hunt.py:fight_holds": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "drop_hunt.py:target": {
     "classification": "data",
     "rows": [
@@ -3543,6 +3550,62 @@
       "data/no-independent-credit"
     ],
     "delegation": "selected child; no independent success"
+  },
+  "drop_seek.py:_candidates": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "drop_seek.py:_company": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "drop_seek.py:_fit": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "drop_seek.py:_goals": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "drop_seek.py:_seek_step": {
+    "classification": "producer",
+    "rows": [
+      "loot-exploration"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "drop_seek.py:_seek_visit": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "drop_seek.py:_target": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "drop_seek.py:seek_key": {
+    "classification": "producer",
+    "rows": [
+      "loot-exploration"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
   "dungeon_shop.py:_on_dungeon_floor": {
     "classification": "data",
@@ -5540,6 +5603,13 @@
     "delegation": "selected child; no independent success"
   },
   "hunted_fetch.py:refusal": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "hunted_fetch.py:step_refusal": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"

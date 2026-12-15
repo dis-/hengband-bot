@@ -29719,5 +29719,104 @@
     ],
     "delegation": "selected child; no independent success",
     "evidence": "Data/selector result; no independent command or effect credit. pure reader: deep_teleport._acting, the acting T1s of the board's deep verdict (none without one), passed to hunted_fetch.key as lined; no key, no send seam (supervisor 2026-12-15)."
+  },
+  "drop_seek.py:seek_key": {
+    "context": "Dungeon only: drop_seek._seek_applies holds (not in town, dungeon_level >= 50); asked by ladder_objectives' rung after hunted_fetch.key; town returns None.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "classification": "producer",
+    "delegation": "row-specific selected operation; shared child rows remain shadow",
+    "rows": [
+      "loot-exploration"
+    ],
+    "evidence": "Supervisor 2026-12-16 (drop-seek-1216, owner 2026-12-14 80F+ efficiency): the step toward a detected good dropper drop_hunt would fight with its company (recall_wait_unknown_path.walk, loot=False) while hunted_fetch.step_refusal holds none and within WALK_DECISIONS_MAX; None otherwise (the leaving, Recall or descent key goes on)."
+  },
+  "drop_seek.py:_seek_step": {
+    "context": "Dungeon only: drop_seek._seek_applies holds (not in town, dungeon_level >= 50); asked by ladder_objectives' rung after hunted_fetch.key; town returns None.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "classification": "producer",
+    "delegation": "row-specific selected operation; shared child rows remain shadow",
+    "rows": [
+      "loot-exploration"
+    ],
+    "evidence": "Supervisor 2026-12-16: the one walk step of drop_seek.seek_key toward the target's neighbour cells over hunted_fetch.safe_route; ends the walk on no route, no progress or no step."
+  },
+  "drop_seek.py:_target": {
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success",
+    "evidence": "Data/selector result; no independent command or effect credit. pure selector: drop_seek._target keeps or ends the walking target and picks the nearest fit dropper; no key, no send seam (supervisor 2026-12-16)."
+  },
+  "drop_seek.py:_candidates": {
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success",
+    "evidence": "Data/selector result; no independent command or effect credit. pure reader: drop_seek._candidates lists remembered droppers not ended on the visit; no key, no send seam (supervisor 2026-12-16)."
+  },
+  "drop_seek.py:_company": {
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success",
+    "evidence": "Data/selector result; no independent command or effect credit. pure reader: drop_seek._company lists the hostiles with a line to the target's cell; no key, no send seam (supervisor 2026-12-16)."
+  },
+  "drop_seek.py:_fit": {
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success",
+    "evidence": "Data/selector result; no independent command or effect credit. pure predicate: drop_seek._fit says whether drop_hunt would fight the dropper with its company; no key, no send seam (supervisor 2026-12-16)."
+  },
+  "drop_seek.py:_seek_visit": {
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success",
+    "evidence": "Data/selector result; no independent command or effect credit. pure reader: drop_seek._seek_visit names the floor visit the walk memory belongs to; no key, no send seam (supervisor 2026-12-16)."
+  },
+  "drop_hunt.py:fight_holds": {
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success",
+    "evidence": "Data/selector result; no independent command or effect credit. pure predicate: drop_hunt.fight_holds says whether the kill reading of a dropper, with the company at its cell, stays inside the HP and reserve; no key, no send seam (supervisor 2026-12-16)."
+  },
+  "hunted_fetch.py:step_refusal": {
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success",
+    "evidence": "Data/selector result; no independent command or effect credit. pure reader: hunted_fetch.step_refusal names why a step of a hunted or seek walk is refused (refusal, then the loot block); no key, no send seam (supervisor 2026-12-16)."
   }
 }

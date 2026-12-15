@@ -7,7 +7,7 @@ hostile in view.  On the recorded floor the first alternation (7611637-7611809, 
 nav:break-oscillation stepped a third way) was: at (33,121) プラネター was shown asleep by the
 telepathy, the verdict read CARRY_ON and the 2026-11-17 approach stepped north ('1');
 at (34,120), one step south, it was out of the telepathy's range, remembered inside its sensing
-radius (t1_spell_range ``_sleep_holds``), read able to act, the verdict read LEAVE (no walk to a
+radius (t1_spell_range ``sleep_holds``), read able to act, the verdict read LEAVE (no walk to a
 use cell outside the band) and the leave's stuck walk stepped back ('9').  The verdict's facts
 were the telepathy's of the moment, and two rungs (the combat layer's approach, the safe-now
 leave) did not read the same commitment.  The tail of the stop (7611999-7612189: the approach,

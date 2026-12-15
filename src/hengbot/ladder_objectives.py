@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from hengbot import deep_climb, deep_detection_rod, deep_fall_guard, finale_prep, reset_recall
 from hengbot import approach_answer, fundraising_route, return_start
-from hengbot import full_pack_exchange, hunt_items, hunt_target, hunted_fetch, sellable_artifacts
+from hengbot import drop_seek, full_pack_exchange, hunt_items, hunt_target, hunted_fetch, sellable_artifacts
 from hengbot.dungeon_ladder import PASS
 from hengbot.home_visit import HomeVisitKind
 from hengbot.item_reservation import reserved_item_command
@@ -279,6 +279,12 @@ def key(policy, snapshot, *, strategic_hostiles, physical_hostiles, physical_adj
             policy, snapshot, strategic_hostiles))
         if fetched is not None:
             return fetched
+        # Supervisor 2026-12-16 (drop_seek): a good dropper known by detection that drop_hunt
+        # would fight in view is walked to, below the hunted item, under hunted_fetch's gate.
+        sought = policy._town_producer_entry("drop_seek.seek_key", lambda: drop_seek.seek_key(
+            policy, snapshot, strategic_hostiles))
+        if sought is not None:
+            return sought
 
     # Process a carried chest while things are calm — BEFORE committing to
     # a supply return: the pipeline takes a couple dozen decisions and the
