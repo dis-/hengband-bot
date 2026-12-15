@@ -101,4 +101,16 @@ def open_set(policy: Any, snapshot: Any, cause: str) -> bool:
         print(f"<mining-set-refused> cause={cause} {unwieldable_digger.REFUSED_REASON}", flush=True)
         return False
     policy._fundraising_mode = "prepare"
+    # town_terminal ``town_end_key`` reads it: the board that opened the set is not the one to
+    # close it (n1-c life-239 2026-12-15).
+    policy._mining_set_opened_decision = public_decision_serial(policy)
     return True
+
+
+def public_decision_serial(policy: Any) -> int | None:
+    """The identity of the public decision (``choose_key``) in progress, or None outside one.
+
+    ``_decision_sequence`` advances on every inner ``_choose_key`` pass, of which one public
+    decision may run several; the decision context is fixed once at the public boundary."""
+    context = getattr(policy, "_decision_context", None)
+    return None if context is None else context.identity

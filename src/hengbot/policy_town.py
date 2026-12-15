@@ -6840,7 +6840,9 @@ class TownMixin:
         condition unmet it starts one mining cycle (town_end_mining) when the
         cycle can start, else the existing fallbacks and the hard stop.
         """
-        from hengbot.town_terminal import TOWN_END_STEP_OFF, gather_town_end, verdict_town_end
+        from hengbot.town_terminal import (
+            TOWN_END_STEP_OFF, gather_town_end, opened_on_this_board, opened_set_yield_key,
+            verdict_town_end)
         if self._visit_departure_committed:
             return self._town_blocked_key(snapshot)
         here = snapshot.grid_at(snapshot.player.position)
@@ -6868,6 +6870,11 @@ class TownMixin:
         # resolve a terminal through _town_blocked_key.
         self._visit_departure_recorded.add(cause)
         end = verdict_town_end(gather_town_end(self, snapshot, waive_top_ups=waive_top_ups))
+        if end.kind == "close" and opened_on_this_board(self):
+            # The set opened on this board is the town owners' from the next one (town_terminal
+            # ``opened_set_yield_key``, n1-c life-239 2026-12-15); the departure is read again then.
+            self._visit_departure_recorded.discard(cause)
+            return opened_set_yield_key(self)
         if end.kind == "close":
             # Coordinator 2026-12-03 (c): an open mining set never ends in a stop; it is
             # closed for the visit and the verdict read again.

@@ -2364,6 +2364,10 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         self._equipment_visit_journal: dict | None = None
         self._equipment_journal_path: Path | None = None
         self._fundraising_mode: str | None = None
+        # The public decision (fundraising_route ``public_decision_serial``) on which ``open_set``
+        # last opened a mining set: the town end yields that board instead of closing the set it
+        # just opened (town_terminal ``opened_on_this_board``).
+        self._mining_set_opened_decision: int | None = None
         self._scavenge_run_start_turn: int | None = None
         self._fundraising_run_purpose: FundraisingPurpose | None = None
         self._fundraising_purpose_record: FundraisingPurposeRecord | None = None
