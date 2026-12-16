@@ -23,8 +23,16 @@ the floor visit but not in view is walked to while drop_hunt would fight it in v
 - the candidates (``_candidates``): the good droppers of that memory not in view and not ended on
   this visit.  One shown on this board
   (detection, telepathy) is read as shown.  One not shown is read only when it was shown asleep and
-  its sleep still holds (t1_spell_range ``sleep_holds``): an awake one not shown is somewhere
-  unknown, and is not walked to.  Its HP is then read as full (it may have regenerated).
+  its sleep still holds (t1_spell_range ``sleep_holds``): a walk is not started to an awake one
+  not shown.  Its HP is then read as full (it may have regenerated).
+- the walk's own target (supervisor drop-seek-lost-1216): once walked to, it is read at its last
+  shown cell, awake and with its HP full, while the memory keeps it -- not shown, and its sleep
+  no longer assumed.  Measured on n1-b life-458 (Angband 88-90F, 2026-12-16 06:42-09:59, the 34
+  floor visits with walks replayed through ``choose_key``): 25 of 39 walks ended "lost", 19 of
+  them on the step the player entered the sleeper's own sensing radius (``sleep_holds`` gives the
+  sleep up there, the race's ``vision``), 15-38 cells off and out of sight; each of the 14 shown
+  again later was asleep on the same cell.  The bound is the memory's own: the cell seen
+  empty, a kill line, *Destruction* or monster_memory's window (``UNSEEN_GAME_TURNS``) forget it.
 - the test (``_fit``): drop_hunt's (``active``: the speed row unmet and the tiers deciding;
   ``race_qualifies``; not ``dropped``) and the fight's (drop_hunt ``fight_holds``: the kill's
   actions within ``KILL_ACTIONS_MAX`` and the p95 below the HP less the reserve, from contact --
@@ -44,7 +52,8 @@ the floor visit but not in view is walked to while drop_hunt would fight it in v
 
 The walk ends (``_end``), the reason kept, and is never started again for that monster on the
 visit: ``reached`` (in view, or beside the player), ``unfit`` (the test fails on a later board),
-``lost`` (not shown and not a sleeper whose sleep holds), ``no-route``, ``no-walk``,
+``gone`` (the memory forgot it), ``not-there`` (the player beside its last shown cell, it not
+shown), ``no-route``, ``no-walk``,
 ``no-progress`` (no shorter route for ``STALL_DECISIONS`` decisions), the gate's reason, ``returning``,
 and ``budget`` (``hunt_items.WALK_DECISIONS_MAX`` steps a visit, the hunt walker's bound).  A gate
 finding of danger (hunted_fetch ``DANGER``) after a step ends the walk for the whole visit, as the
@@ -78,6 +87,12 @@ DROP_SEEK = monster_memory.DROP_SEEK
 # ``_hunt_step``: ``progress["steps"] >= HUNT_RANGE`` cools a target that does not come nearer).
 STALL_DECISIONS = HUNT_RANGE
 REACHED = "reached"
+# The walk's own target out of sight ends: its memory forgot it (its cell seen empty, its kill
+# line, *Destruction*, or monster_memory's window ``UNSEEN_GAME_TURNS``) -- GONE; or the player
+# stands beside its last shown cell and it is not shown, the cell not seen empty (an invisible
+# race is never seen gone, t1_spell_range ``gone_from_cell``) -- NOT_THERE.
+GONE = "gone"
+NOT_THERE = "not-there"
 # {"floor", "walking": key | None, "best": int, "stall": int, "steps": int, "stopped": str | None,
 #  "ended": {key: reason}, "started": set, "reached": set, "killed": set, "names": {key: name},
 #  "why": Counter of the started walks' abandon reasons,
@@ -136,6 +151,12 @@ def seek_observe(policy, snapshot) -> None:
                               and game_distance(near.position, snapshot.player.position) <= 1):
         memory["reached"].add(walking)
         _end(memory, walking, REACHED)
+        return
+    if near is None or near.race_id != walking[1]:
+        remembered = monster_memory.entries(policy, snapshot, DROP_SEEK).get(walking)
+        if remembered is not None and game_distance(
+                remembered[0].position, snapshot.player.position) <= 1:
+            _end(memory, walking, NOT_THERE)
 
 
 def _end(memory, key, why: str) -> None:
@@ -149,7 +170,8 @@ def _end(memory, key, why: str) -> None:
 
 def _candidates(policy, snapshot, memory) -> list:
     """The droppers to read (the module's docstring), nearest first, each as it is read: shown on
-    this board, or a sleeper whose sleep holds at its last shown cell with its HP full."""
+    this board, a sleeper whose sleep holds at its last shown cell with its HP full, or the walk's
+    own target at its last shown cell, awake with its HP full."""
     from hengbot import t1_spell_range  # import cycle
 
     shown = monster_memory.shown_by_index(snapshot)
@@ -164,7 +186,9 @@ def _candidates(policy, snapshot, memory) -> list:
         elif monster.asleep and t1_spell_range.sleep_holds(policy, snapshot, monster):
             found.append(replace(monster, hp=monster.max_hp))
         elif key == memory["walking"]:
-            _end(memory, key, "lost")
+            # The walk's own target out of sight (the module's docstring, "the walk's own
+            # target"): read awake at its last shown cell with its HP full.
+            found.append(replace(monster, hp=monster.max_hp, asleep=False))
     here = snapshot.player.position
     return sorted(found, key=lambda monster: game_distance(here, monster.position))
 
@@ -266,7 +290,7 @@ def _target(policy, snapshot, memory, candidates):
                         if (monster.index, monster.race_id) == walking), None)
         if current is not None and _fit(policy, snapshot, memory, current):
             return current
-        _end(memory, walking, "unfit" if current is not None else "lost")
+        _end(memory, walking, "unfit" if current is not None else GONE)
     return next((monster for monster in candidates if _fit(policy, snapshot, memory, monster)), None)
 
 

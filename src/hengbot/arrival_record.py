@@ -66,7 +66,7 @@ The line (short keys: ~15,000 arrivals per life stay under ``SIZE_BUDGET_BYTES``
 - ``ds`` (supervisor 2026-12-16, drop_seek: the walk to a good dropper known by detection), on every
   line from that build, zeros too: ``st`` walks started, ``re`` reached (in view or beside the
   player), ``ki`` the started ones killed, ``ab`` abandoned, ``why`` {reason: count} of the
-  abandons (``unfit``, ``lost``, ``no-route``, ``no-walk``, ``no-progress``, ``budget``,
+  abandons (``unfit``, ``gone``, ``not-there``, ``no-route``, ``no-walk``, ``no-progress``, ``budget``,
   ``returning``, hunted_fetch's gate reasons).  A target still walked to when the line closes is
   in ``st`` and in no other count.
 - ``lo`` (2026-12-15, owner 2026-12-14/15 「アイテムの回収率を高めなければならない」): the floor items
