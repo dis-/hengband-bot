@@ -127,7 +127,7 @@ class LostArmour550Test(unittest.TestCase):
 
     # (b) ------------------------------------------------------------------------------------
     def test_failed_take_search_chooses_without_piece(self):
-        # TEST_FAKERY_LINT_ALLOW: recorded-mutated: the piece's deferral site set to a failed take
+        # DECLARED CONSTRUCTED: the piece's deferral site set to a failed take
         policy, board = self.replay_to(HOME_ROW - 1)
         quiet(lambda: policy.choose_key(board))   # reads the dump's calibration (see (a))
         _prep, body = self.body(policy, board)
