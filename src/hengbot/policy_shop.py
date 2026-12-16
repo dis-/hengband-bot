@@ -1566,10 +1566,10 @@ class ShopMixin(InStoreMixin):
                     )
                     and STORE_ALCHEMIST in self._town_store_attempted
                     and (
-                        self._find_identification_source(
+                        self._carried_identification_source(
                             snapshot, full=False
                         ) is not None
-                        or self._find_identification_source(
+                        or self._carried_identification_source(
                             snapshot, full=True
                         ) is not None
                     )
@@ -3367,8 +3367,8 @@ class ShopMixin(InStoreMixin):
             target=lambda: self._required_destruction_uses(snapshot),
             rationale="destruction-gate",
         ))
-        add(rung("identify:normal", "identify", lambda: self._identification_need == "normal" and self._find_identification_source(snapshot, full=False, reliable_only=self._identification_requires_reliable_source(snapshot)) is None, lambda i: i.tval == TVAL_SCROLL and i.sval == SV_SCROLL_IDENTIFY))
-        add(rung("identify:full", "star-identify", lambda: self._full_identification_purchase_wanted() and self._find_identification_source(snapshot, full=True, reliable_only=self._identification_requires_reliable_source(snapshot)) is None, lambda i: i.tval == TVAL_SCROLL and i.sval == SV_SCROLL_STAR_IDENTIFY))
+        add(rung("identify:normal", "identify", lambda: self._identification_need == "normal" and self._carried_identification_source(snapshot, full=False) is None, lambda i: i.tval == TVAL_SCROLL and i.sval == SV_SCROLL_IDENTIFY))
+        add(rung("identify:full", "star-identify", lambda: self._full_identification_purchase_wanted() and self._carried_identification_source(snapshot, full=True) is None, lambda i: i.tval == TVAL_SCROLL and i.sval == SV_SCROLL_STAR_IDENTIFY))
         for stat in snapshot.player.drained_stats:
             sval = RESTORE_POTION_SVAL_BY_STAT.get(stat)
             if sval is not None:
@@ -4146,10 +4146,9 @@ class ShopMixin(InStoreMixin):
                 and self._fundraising_supplies_ready(snapshot)
                 and self._fundraising_light_ready(snapshot)
                 and not self._oil_below_departure_target(snapshot)
-                and self._find_identification_source(
+                and self._carried_identification_source(
                     snapshot,
-                    full=False,
-                    reliable_only=self._identification_requires_reliable_source(snapshot),
+                    full=False
                 ) is None
             ):
                 scroll = next(
@@ -4218,10 +4217,9 @@ class ShopMixin(InStoreMixin):
                 self._identification_need is None
                 and self._full_identification_purchase_wanted()
             )
-            if self._find_identification_source(
+            if self._carried_identification_source(
                 snapshot,
-                full=full,
-                reliable_only=self._identification_requires_reliable_source(snapshot),
+                full=full
             ) is None:
                 # No identify source in hand yet: buy one here if this store sells
                 # it. If it does not, fall through rather than abandoning the trip.
@@ -6046,10 +6044,9 @@ class ShopMixin(InStoreMixin):
                     candidate.known
                     and self._identification_flow_candidate(candidate)
                 )
-                if needs_normal and self._find_identification_source(
+                if needs_normal and self._carried_identification_source(
                     snapshot,
                     full=False,
-                    reliable_only=True,
                     reservation_target=self._item_signature(candidate),
                 ) is None:
                     signature = self._item_signature(candidate)
@@ -6061,7 +6058,7 @@ class ShopMixin(InStoreMixin):
                     self._home_candidate_waiting = True
                     self.last_reason = "home:need-identify"
                     return LEAVE_STORE_KEY
-                if needs_full and self._find_identification_source(
+                if needs_full and self._carried_identification_source(
                     snapshot,
                     full=True,
                     reservation_target=self._item_signature(candidate),

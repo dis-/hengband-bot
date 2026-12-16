@@ -45,8 +45,8 @@ def source(policy: Any, board: Any, item: Any):
     """The reliable carried source that identifies the Home ``item`` now."""
     full = bool(item.known and item_requires_full_identification(item)
                 and not item.fully_known)
-    return policy._find_identification_source(
-        board, full=full, reliable_only=True,
+    return policy._carried_identification_source(
+        board, full=full,
         reservation_target=policy._item_signature(item))
 
 

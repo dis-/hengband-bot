@@ -663,7 +663,7 @@ class IdentificationMixin:
                 expected_effect="carried-item-identified",
             )
             return absorbed
-        source = self._find_identification_source(snapshot, full=False)
+        source = self._carried_identification_source(snapshot, full=False)
         if source is None:
             self._offer_execution_no_step(
                 producer="identification", work_id="identify:carried",
@@ -690,7 +690,7 @@ class IdentificationMixin:
         if (target is not None and realm_spells.is_spell_means(src)
                 and self._identify_spell_missed(snapshot, target)):
             # The retried 鑑定 retired on this floor or town visit: a carried staff or scroll.
-            source = self._find_identification_source(snapshot, full=False)
+            source = self._carried_identification_source(snapshot, full=False)
             command, src = source if source is not None else (None, None)
             target = None if src is None else self._first_item(
                 snapshot,
@@ -791,7 +791,7 @@ class IdentificationMixin:
             )
             return None
         from hengbot.me_staff_sequence import identify_power_available
-        source = self._find_identification_source(snapshot, full=False)
+        source = self._carried_identification_source(snapshot, full=False)
         if identify_power_available(self, snapshot):
             source = ("absorbed-power", None)
         if source is None or (source[0] == READ_KEY and self._is_dark(snapshot)):
@@ -1032,10 +1032,9 @@ class IdentificationMixin:
         """
         if self._identification_need is None:
             return False
-        source = self._find_identification_source(
+        source = self._carried_identification_source(
             snapshot,
-            full=self._identification_need == "full",
-            reliable_only=self._identification_requires_reliable_source(snapshot),
+            full=self._identification_need == "full"
         )
         if source is not None:
             return False
@@ -1050,10 +1049,9 @@ class IdentificationMixin:
         """Return whether the current visit can compose the identify errand."""
         if self._identification_need is None:
             return False
-        source = self._find_identification_source(
+        source = self._carried_identification_source(
             snapshot,
-            full=self._identification_need == "full",
-            reliable_only=self._identification_requires_reliable_source(snapshot),
+            full=self._identification_need == "full"
         )
         if source is not None:
             return True
@@ -1307,10 +1305,21 @@ class IdentificationMixin:
         self, snapshot: Snapshot, *, full: bool,
         reservation_target: tuple[str, int, int] | None = None,
     ) -> tuple[str, InventoryItem] | None:
-        """The carried source that may identify a non-worn carried item.
+        """The one answer to "is there a carried identification source" (MAINTAINABILITY.md 3).
 
-        A staff whose modelled rate misses STAFF_IDENTIFY_MIN_SUCCESS is no
-        source: its command is never composed, so nothing else may wait for it.
+        Every reader asks here: the worn, carried and device identification
+        (their bodies and their terminal admissions), the purchases, the town
+        plan, the Home takes and the departure's identification wait.  A staff
+        whose modelled rate misses STAFF_IDENTIFY_MIN_SUCCESS is no source: its
+        command is never composed, so nothing else may wait for it.  Above it a
+        staff or rod serves a worn or device target as it serves a carried one:
+        the executor answers the source and the target each at its own observed
+        prompt (observed_input ``identify:*``), so a failed use leaves no target
+        key on the town map.  n1-a life-550 2026-12-16 11:24 (decisions
+        52208-52230): 「記憶が薄れてしまった。」 left the bow, both rings, the amulet
+        and the *Destruction* staff unknown; two Identify staffs (20 charges)
+        identified the carried ring, and the worn and device identification,
+        asking a scroll-only source, refused them as no-identification-source.
         """
         return self._find_identification_source(
             snapshot, full=full,
@@ -1403,22 +1412,6 @@ class IdentificationMixin:
         self._identify_spell_watch = (watch, streak, sequence)
         return False
 
-    def _identification_requires_reliable_source(self, snapshot: Snapshot) -> bool:
-        """Whether the pending target is worn and therefore needs a scroll.
-
-        Device-use commands can fail before Hengband asks for an item target.
-        Appending the equipment selector to a staff/rod command then feeds those
-        remaining keys to the town map, which can enter the shop underfoot and
-        create an identify/leave loop.  Scroll reading has no device-skill
-        failure, so worn targets deliberately procure and use a scroll.
-        """
-        return (
-            self._identification_candidate is not None
-            or self._device_identification_candidate is not None
-            or self._home_pending_item is not None
-            or self._home_disposal_pending is not None
-        )
-
     def _identification_source_obtainability(
         self, snapshot: Snapshot, *, full: bool, within_pack_budget: bool = False
     ) -> str:
@@ -1431,10 +1424,9 @@ class IdentificationMixin:
         With ``within_pack_budget`` a shelf scroll the town pack budget refuses
         to carry (town_pack_budget.permits) is not obtainable either.
         """
-        if self._find_identification_source(
+        if self._carried_identification_source(
             snapshot,
-            full=full,
-            reliable_only=self._identification_requires_reliable_source(snapshot),
+            full=full
         ) is not None:
             return "available"
         observation = self._town_supplier_stock_observations.get(STORE_ALCHEMIST)

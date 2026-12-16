@@ -295,9 +295,8 @@ def _extra_items(policy: Any, board: Snapshot, depth: int, pure: bool) -> list[S
                                 digger_target))
     if policy._identification_need is not None:
         full = policy._identification_need == "full"
-        source = policy._find_identification_source(
-            board, full=full,
-            reliable_only=policy._identification_requires_reliable_source(board))
+        source = policy._carried_identification_source(
+            board, full=full)
         items.append(SupplyItem("*Identify* source" if full else "Identify source",
                                 int(source is not None), 1))
     # Supervisor 2026-12-14: the Scrolls of Detect Traps the destination's landing lacks

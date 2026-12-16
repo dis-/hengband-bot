@@ -86,7 +86,7 @@ def _source_key(policy, snapshot) -> str | None:
         key = power_key(policy, snapshot, SV_STAFF_IDENTIFY)
         if key is not None:
             return key + FLOOR_CHOICE
-    source = policy._find_identification_source(snapshot, full=False)
+    source = policy._carried_identification_source(snapshot, full=False)
     if source is None:
         return None
     command, item = source

@@ -4714,8 +4714,8 @@ class EquipmentMixin:
             )
             return None
         full = target.known
-        source = self._find_identification_source(
-            snapshot, full=full, reliable_only=True
+        source = self._carried_identification_source(
+            snapshot, full=full
         )
         if source is None:
             signature = self._item_signature(target)
@@ -4729,6 +4729,29 @@ class EquipmentMixin:
             )
             return None
         command, source_item = source
+        if command in (USE_STAFF_KEY, ZAP_ROD_KEY):
+            # A staff or rod can fail before the target chooser opens: the same
+            # unknown count on the same worn target IDENTIFY_FAIL_LIMIT times in a
+            # row sets it aside for this visit (the carried command's watch,
+            # ``_carried_identify_command``), and the next worn target is asked.
+            signature = self._item_signature(target)
+            unknown = sum(1 for it in (*snapshot.inventory, *snapshot.equipment)
+                          if not it.known and not it.is_food)
+            watch = (signature, unknown)
+            if watch == self._identify_watch:
+                self._identify_fail_streak += 1
+                if self._identify_fail_streak >= IDENTIFY_FAIL_LIMIT:
+                    self._identify_watch = None
+                    self._identify_fail_streak = 0
+                    self._defer_identification_candidate(signature, "worn-device-identify-stalled")
+                    self._offer_execution_no_step(
+                        producer="identification", work_id="identify:equipped",
+                        cause="worn-device-identification-stalled",
+                    )
+                    return None
+            else:
+                self._identify_watch = watch
+                self._identify_fail_streak = 0
         self._identification_need = None
         self._identification_candidate = None
         self.last_reason = (

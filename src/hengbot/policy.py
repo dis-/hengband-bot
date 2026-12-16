@@ -9127,7 +9127,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         grid = snapshot.grids.get(position)
         if grid is None or grid.object_count != 1:
             return False
-        return self._find_identification_source(snapshot, full=False) is not None
+        return self._carried_identification_source(snapshot, full=False) is not None
 
     @claims(ClaimOwner.FLOOR_LOOT)
     def _floor_item_identify_key(
@@ -9137,7 +9137,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             snapshot, snapshot.player.position, item
         ):
             return None
-        command, src = self._find_identification_source(snapshot, full=False)
+        command, src = self._carried_identification_source(snapshot, full=False)
         self._look_floor_items.clear()
         self._look_floor_object_counts.clear()
         self.last_reason = "loot:identify-floor-item"

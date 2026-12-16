@@ -1530,7 +1530,7 @@ class QuestMixin(OpeningRouteMixin):
                 len(all_targets) < MORIVANT_FULL_IDENTIFY_THRESHOLD
                 or (self._identification_need != "full" and not home_targets)
                 or signatures in self._morivant_full_identify_attempted
-                or self._find_identification_source(snapshot, full=True) is not None
+                or self._carried_identification_source(snapshot, full=True) is not None
                 or snapshot.visited_town_ids is None
                 or MORIVANT_TOWN_ID not in snapshot.visited_town_ids
                 or snapshot.player.gold

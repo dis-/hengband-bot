@@ -453,21 +453,25 @@ def key(policy, snapshot, *, strategic_hostiles, physical_hostiles, physical_adj
         equipped_identification = policy._town_producer_entry("_town_equipped_identification_key", lambda: policy._town_equipped_identification_key(snapshot, macro=True))
         if equipped_identification is not None:
             return equipped_identification
-    if not mining_holds_identification or identification_ready_in_pack(policy, snapshot):
-        item_processing = policy._town_item_processing_key(snapshot)
-        if item_processing is not None:
-            return item_processing
     # A carried device identified by a held source (the Magic-Eater's
     # absorbed Identify, a carried staff or scroll) spends none of the
     # mining budget either: n1-c life-203 2026-11-12 22:38 held its
     # unknown wand and staff of Light through the mining set whose food
     # gate they would have answered, and stopped three times (owner
     # 「充填できない理由と食事ができない理由は鑑定を後回しにしているロジックの不備」).
+    # The worn gear and the devices go before the pack's other gear: n1-a
+    # life-550 2026-12-16 (「記憶が薄れてしまった。」) carried an unknown *Destruction*
+    # staff, whose charges count for nothing until it is identified
+    # (destruction_means ``charged_staves``), behind a pack of unknown bolts.
     if (not mining_holds_identification
             or gather_identify_device(policy, snapshot).source_held):
         device_processing = policy._town_producer_entry("_town_device_processing_key", lambda: policy._town_device_processing_key(snapshot))
         if device_processing is not None:
             return device_processing
+    if not mining_holds_identification or identification_ready_in_pack(policy, snapshot):
+        item_processing = policy._town_item_processing_key(snapshot)
+        if item_processing is not None:
+            return item_processing
     if not mining_holds_identification:
 
         # A Home-held identification source is upstream of the equipment
