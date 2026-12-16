@@ -21,9 +21,10 @@ modules read this and never the class (scripts/finale_style_lint.py).
 cap's lift, the descent and the battle.  The melee battle loop (stage S4) is not written, so
 ``MELEE`` is not among them: a melee character stays under the 95F cap exactly as before, and
 only the town-side readiness and keeps of stage S2 read ``MELEE`` (melee_finale).  ``SPELL`` is
-not among them either until its attack provider, the cap's lift and the descent are written
-(chaos-finale-mana-storm-1216 stage (b)): its readiness is reported, its stock kept and its book
-bought and learned; the character explores under the 95F cap and fights in melee below it.
+not among them either until its preparation phase is written (spell_finale
+``PREPARATION_IMPLEMENTED``; its battle is written): its readiness is reported, its stock kept
+and its book bought and learned; the character explores under the 95F cap and fights in melee
+below it.
 """
 from __future__ import annotations
 
@@ -36,7 +37,8 @@ SPELL = "spell"
 STYLES = (DEVICE, MELEE, SPELL)
 # The styles whose finale is played (prepared, lifted, descended to and fought).  MELEE joins
 # only with its battle loop (stage S4: scripts/finale_style_lint.py checks the two together);
-# SPELL with its attack provider (spell_finale ``BATTLE_PROVIDER_IMPLEMENTED``).
+# SPELL with its preparation phase and every readiness row met (spell_finale
+# ``PREPARATION_IMPLEMENTED``).
 ACTIVE_STYLES = frozenset({DEVICE})
 
 

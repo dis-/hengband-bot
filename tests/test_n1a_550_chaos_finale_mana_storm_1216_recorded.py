@@ -118,7 +118,7 @@ class ChaosFinaleManaStorm550Test(unittest.TestCase):
         self.assertIn("owned:book_chaos_4 0/1", unmet)
         self.assertIn("carried:book_chaos_4 0/1", unmet)
         self.assertIn("spell:mana_storm", unmet)
-        self.assertIn("battle_loop:spell battle provider not implemented", unmet)
+        self.assertIn("battle_loop:spell preparation phase not implemented", unmet)
         report = policy._angband_finale.report
         self.assertEqual(report["style"], "spell")
         self.assertFalse(report["ready"])

@@ -831,7 +831,20 @@ def recall_permitted(policy, snapshot) -> bool:
         # Coordinator 2026-12-12: no way to the target out of the strong non-targets' lines
         # (``_shut_out_key``).
         or shut_out(policy, snapshot)
+        # Coordinator 2026-12-17 (stage b part 5): the Mana Storm finale with no cast left.
+        or spell_out(policy, snapshot)
         or _melee_abort(policy, snapshot))
+
+
+def spell_out(policy, snapshot) -> bool:
+    """The SPELL style's MP short of one Mana Storm with no Restore Mana carried: no attack is
+    left on this floor (the DEVICE's empty Rockets restore the same way), so the expedition
+    recalls and resupplies (``recall_permitted``) and ``_storm_key`` teleports off the line."""
+    if finale_style.finale_style(snapshot) != finale_style.SPELL:
+        return False
+    from hengbot import spell_finale  # import cycle
+    return (spell_finale.mana_short(policy, snapshot)
+            and _carried(snapshot, angband_finale.RESTORE_MANA) is None)
 
 
 def _melee_abort(policy, snapshot) -> bool:
@@ -1844,7 +1857,13 @@ def _storm_key(policy, snapshot, held: Battle, target) -> str | None:
     if realm_spells.cast_blocked(policy, snapshot):
         return _heal(policy, snapshot)
     if spell_finale.mana_short(policy, snapshot):
-        return _quaff(policy, snapshot, angband_finale.RESTORE_MANA, RESTORE_MANA_REASON)
+        restored = _quaff(policy, snapshot, angband_finale.RESTORE_MANA, RESTORE_MANA_REASON)
+        if restored is not None:
+            return restored
+        # No Restore Mana left (``spell_out``): the leave is decided (Word of Recall in
+        # ``recall_permitted``); this board is in the target's line with no attack, so the
+        # battle's teleport leaves it while the recall counts down.
+        return _teleport(policy, snapshot)
     key = spell_finale.storm_key(policy, snapshot, target.position)
     if key is None:
         return None
@@ -2488,7 +2507,8 @@ def _recall_record(policy, snapshot) -> tuple:
              ("restore-mana-overspent", angband_finale.restore_mana_overspent(policy, snapshot)),
              ("teleports-out", teleports_out(policy, snapshot)),
              ("starving-out", starving_out(policy, snapshot)),
-             ("shut-out", shut_out(policy, snapshot)))
+             ("shut-out", shut_out(policy, snapshot)),
+             ("spell-out", spell_out(policy, snapshot)))
     from hengbot import melee_finale_battle  # import cycle
     return (tuple(name for name, holds in cases if holds)
             + melee_finale_battle.abort_cases(policy, snapshot))

@@ -160,14 +160,36 @@ class DeviceFixtureClassAndSpellSwappedTest(unittest.TestCase):
             _key, reason = decide(self.policy, self.board(mp=cost))
             self.assertEqual(reason, STORM_REASON)
 
-    def test_swapped_never_casts_short_without_restore_mana(self):
+    def test_swapped_short_without_restore_mana_recalls(self):
+        """Part 5 (coordinator 2026-12-17): MP short of one cast and no Restore Mana left -- the
+        battle's own leave: Word of Recall (``spell_out`` among the recall cases), never a cast."""
         cost = realm_spells.need_mana(realm_spells.derived(
             realm_spells.realm_spell(realm_spells.REALM_CHAOS, STORM))[1])
         board = self.board(mp=cost - 1, restore=False)
+        # Absent on main: the assertion fails there, not the lookup.
+        spell_out = getattr(battle, "spell_out", lambda *_: False)
+        with mock.patch.object(finale_style, "ACTIVE_STYLES", SPELL_STYLES):
+            self.assertTrue(spell_out(self.policy, board))
+            _key, reason = decide(self.policy, board)
+            self.assertEqual(reason, battle.RECALL_REASON)
+            self.assertIn("spell-out", battle.battle(self.policy, board).recall_why)
+            self.assertFalse(spell_out(self.policy, self.board(mp=cost - 1)))
+
+    # TEST_FAKERY_LINT_ALLOW: recorded-mutated: the swapped board with the recall counting down
+    def test_swapped_short_while_recalling_teleports_off_the_line(self):
+        """While the recall counts down, the board in Oberon's line (distance 4, the open) with
+        no cast left teleports away instead of standing there."""
+        cost = realm_spells.need_mana(realm_spells.derived(
+            realm_spells.realm_spell(realm_spells.REALM_CHAOS, STORM))[1])
+        board = self.board(mp=cost - 1, restore=False)
+        board = replace(board, player=replace(board.player, recalling=True))
         held = battle.battle(self.policy, board)
         target = battle.target_monster(board)
         with mock.patch.object(finale_style, "ACTIVE_STYLES", SPELL_STYLES):
-            self.assertIsNone(battle._shot_key(self.policy, board, held, target))
+            key = battle._shot_key(self.policy, board, held, target)
+        self.assertIsNotNone(key)
+        self.assertIn(self.policy.last_reason,
+                      {battle.TELEPORT_REASON, battle.TELEPORT_STAFF_REASON})
 
     def test_swapped_blind_heals_before_the_cast(self):
         with mock.patch.object(finale_style, "ACTIVE_STYLES", SPELL_STYLES):
@@ -197,6 +219,15 @@ class DeviceFixtureClassAndSpellSwappedTest(unittest.TestCase):
             board.player, abilities=board.player.abilities | {"resist_blind"}))
         self.assertNotIn("resist_blind", spell_finale.board_missing(self.policy, blind))
         self.assertNotIn(either, spell_finale.board_missing(self.policy, blind))
+
+    def test_spell_not_played_without_its_preparation_phase(self):
+        """Part 5: SPELL joins ACTIVE_STYLES only with its preparation phase and every readiness
+        row met; the battle_loop row names the phase, not the (written) battle."""
+        self.assertIs(getattr(spell_finale, "BATTLE_PROVIDER_IMPLEMENTED", None), True)
+        self.assertIs(getattr(spell_finale, "PREPARATION_IMPLEMENTED", None), False)
+        self.assertNotIn(finale_style.SPELL, finale_style.ACTIVE_STYLES)
+        row = spell_finale.readiness(self.policy, self.board())["battle_loop"]
+        self.assertEqual(row, {"ready": False, "reason": "spell preparation phase not implemented"})
 
     def test_swapped_overspend_reads_the_storm_plan(self):
         board = self.board()
