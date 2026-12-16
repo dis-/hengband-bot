@@ -62,7 +62,8 @@ The per-board order (``key``), the first that answers wins:
     「99F 100Fでの休憩は許可していない」); then on to the last-seen cell;
  6. the battle: the ordinary *Destruction* on the other monsters while the target is shown
     nowhere (owner 2026-11-23 「テレパシーに映らなければ破壊を使って良い」「普通の *破壊* だけにする」); haste and the Resistance potion; the powered Rocket when
-    a line projects and HP - cost >= 800; else the stand on one of the eight rays of the target
+    a line projects and HP - cost >= 800 (the SPELL style: Mana Storm with the MP for it,
+    ``_shot_key``); else the stand on one of the eight rays of the target
     (one ``STAND_SAFE_DISTANCE`` or farther first, then its row or column, then the fewest steps,
     then the farthest the Rocket reaches; drawn again when the target moves on the way, the walk
     never within its teleport distance: owner 2026-11-26 「縦または横でサーペントとラインを合わせる」),
@@ -1014,7 +1015,13 @@ def rocket_list_fresh(policy) -> bool:
 
 def _restore_mana(policy, snapshot, *, empty: bool = False) -> str | None:
     """A Restore Mana when the fresh wand list shows the Rocket empty (``empty``, the fight's
-    call) or short of a whole refill (``_refill_worth``); never on a list a quaff made stale."""
+    call) or short of a whole refill (``_refill_worth``); never on a list a quaff made stale.
+    SPELL: one when the MP is below one Mana Storm (the board's MP needs no list)."""
+    if finale_style.finale_style(snapshot) == finale_style.SPELL:
+        from hengbot import spell_finale  # import cycle
+        if not spell_finale.mana_short(policy, snapshot):
+            return None
+        return _quaff(policy, snapshot, angband_finale.RESTORE_MANA, RESTORE_MANA_REASON)
     if not rocket_list_fresh(policy):
         return None
     if not (empty or _refill_worth(policy, snapshot)):
@@ -1759,15 +1766,7 @@ def _fight_key(policy, snapshot, held: Battle, target) -> str | None:
         if drink is not None:
             return drink
     if line_of_fire.player_reaches(policy, snapshot, target):
-        if rocket_charges(policy, snapshot) <= 0:
-            return _restore_mana(policy, snapshot, empty=True)
-        if not fire_hp_holds(snapshot):
-            # Owner 2026-11-20 Q3: the heal outside the *Healing* rule (absorbed first) raises the
-            # HP to the shot's 800 + cost.
-            return _heal(policy, snapshot)
-        held.stand = None
-        _end_stalemate(held)
-        return _rocket(policy, snapshot, target)
+        return _shot_key(policy, snapshot, held, target)
     # The target's own line is the tactic's (the stand, 先手); a strong non-target's is never
     # entered (owner 2026-11-24 「射線を通さないように近づくないし待つ」, 「サーペントには射線を通さなければ
     # ならない。混同しないように注意」): standing in one, step out of it first.
@@ -1815,6 +1814,44 @@ def _fight_key(policy, snapshot, held: Battle, target) -> str | None:
         if out is not None:
             return out
     return _wait_key(policy, snapshot, held)
+
+
+def _shot_key(policy, snapshot, held: Battle, target) -> str | None:
+    """The attack where the player's line reaches the target: the style's provider (the one seam
+    of the attack; the stand, the lines, the distances and the retreat are the battle's own).
+    DEVICE: the powered Rocket (Restore Mana when it is empty, the heal to 800 + its HP cost
+    first); SPELL: Mana Storm (``_storm_key``)."""
+    if finale_style.finale_style(snapshot) == finale_style.SPELL:
+        return _storm_key(policy, snapshot, held, target)
+    if rocket_charges(policy, snapshot) <= 0:
+        return _restore_mana(policy, snapshot, empty=True)
+    if not fire_hp_holds(snapshot):
+        # Owner 2026-11-20 Q3: the heal outside the *Healing* rule (absorbed first) raises the
+        # HP to the shot's 800 + cost.
+        return _heal(policy, snapshot)
+    held.stand = None
+    _end_stalemate(held)
+    return _rocket(policy, snapshot, target)
+
+
+def _storm_key(policy, snapshot, held: Battle, target) -> str | None:
+    """The SPELL provider (owner 2026-12-16 「最終戦を魔力の嵐で戦う」): Mana Storm from the fourth
+    book at the target's cell (fire_ball to a grid, as the Rocket's).  The cast command is
+    refused while blind, without light or confused (cmd-spell.cpp:948, :959): a Potion of
+    Healing cures blindness and confusion (spells-status.cpp cure_critical_wounds).  Never cast
+    with less MP than the cost: a Restore Mana first.  No HP cost, so no 800 + cost heal."""
+    from hengbot import realm_spells, spell_finale  # import cycle
+    if realm_spells.cast_blocked(policy, snapshot):
+        return _heal(policy, snapshot)
+    if spell_finale.mana_short(policy, snapshot):
+        return _quaff(policy, snapshot, angband_finale.RESTORE_MANA, RESTORE_MANA_REASON)
+    key = spell_finale.storm_key(policy, snapshot, target.position)
+    if key is None:
+        return None
+    held.stand = None
+    _end_stalemate(held)
+    policy.last_reason = spell_finale.STORM_REASON
+    return key
 
 
 def _near_target(aim: Position) -> frozenset:

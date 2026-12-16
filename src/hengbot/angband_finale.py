@@ -261,8 +261,24 @@ def preparing(snapshot) -> bool:
     return finale_style.active(snapshot) and angband_depth(snapshot) >= PREPARE_DEPTH
 
 
+def has_report(snapshot) -> bool:
+    """This character has a finale report (``Memory.report``, the heartbeat's ``finale_unmet``):
+    the played finale's preparation (``preparing``), or a style reported before it is played --
+    the melee finale's candidate (melee_finale, stage S2) and the Mana Storm finale's
+    (spell_finale, chaos-finale-mana-storm-1216).  The one question ``observe``, the heartbeat
+    (life_records ``current``) and the town visit's wait (town_visit_record ``finale_wait``) ask."""
+    from hengbot import melee_finale, spell_finale  # import cycle
+    return (preparing(snapshot) or melee_finale.candidate(snapshot)
+            or spell_finale.candidate(snapshot))
+
+
 def restore_mana_goal(policy, snapshot) -> int | None:
-    """restore_mana_target's computed target, "the plan" (None until a rocket is absorbed)."""
+    """restore_mana_target's computed target, "the plan" (None until a rocket is absorbed); the
+    SPELL style's is the Mana Storm plan (mana_storm ``board``), so the overspend recall
+    (``restore_mana_overspent``) reads the same share of it."""
+    if finale_style.spell(snapshot):
+        from hengbot import mana_storm  # import cycle
+        return mana_storm.board(policy, snapshot).target
     figures = restore_mana_target.plan(policy, snapshot)
     return None if figures is None else figures["target"]
 
@@ -438,15 +454,13 @@ def observe(policy, snapshot) -> None:
             from hengbot import melee_finale, spell_finale  # import cycle
             held.supplied = False
             held.report = {}
-            if melee_finale.candidate(snapshot):
-                # The melee finale's readiness (supervisor 2026-12-05, stage S2): reported only;
-                # the phase is not started and the cap not lifted (finale_style ACTIVE_STYLES).
-                held.report = melee_finale.readiness(policy, snapshot)
-                _keep_home_counts(policy)
-            elif spell_finale.candidate(snapshot):
-                # The Mana Storm finale (chaos-finale-mana-storm-1216 stage a): reported only, as
-                # the melee one; its stock is kept (spell_finale kept_supply).
-                held.report = spell_finale.readiness(policy, snapshot)
+            if has_report(snapshot):
+                # Not played yet (finale_style ACTIVE_STYLES): the phase is not started and the
+                # cap not lifted; reported only, the stock kept.  The melee finale's readiness
+                # (supervisor 2026-12-05, stage S2), else the Mana Storm finale's
+                # (chaos-finale-mana-storm-1216 stage a, spell_finale kept_supply).
+                reporter = melee_finale if melee_finale.candidate(snapshot) else spell_finale
+                held.report = reporter.readiness(policy, snapshot)
                 _keep_home_counts(policy)
             finale_prep.observe(policy, snapshot, None)
             return

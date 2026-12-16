@@ -43,7 +43,12 @@ What one record holds (``Fight.record``):
   absorbed Wand of Rockets, me_powerful_activation ``racial_key``) and ``failed`` (the next fresh
   board's 「呪文をうまく唱えられなかった！」, cmd-magiceat.cpp:503; coordinator 2026-12-16, the INT
   line of the finale's gate);
-* ``style``: how the character fights it (finale_style: ``device``, ``melee``);
+* ``spells``: the Mana Storms ``cast`` (decisions of the reason angband_finale_battle
+  ``_storm_key`` gives), ``failed`` (the next fresh board's 「呪文をうまく唱えられなかった！」,
+  cmd-spell.cpp:1078) and the Potions of Restore Mana drunk (``restore_mana``, the pack's stack
+  falling); ``max_mp``: the max MP on the board the fight opens on (coordinator 2026-12-16, stage b
+  part 6);
+* ``style``: how the character fights it (finale_style: ``device``, ``melee``, ``spell``);
 * ``abort``: why it ended -- ``killed``, ``death``, ``recall:<the battle's recall cases>``
   (angband_finale_battle ``Battle.recall_why``) or ``left-floor:<the last decision's reason>``.
 
@@ -57,7 +62,8 @@ from pathlib import Path
 
 from hengbot.model import (
     DUNGEON_ANGBAND, RESTORE_POTION_SVAL_BY_STAT, STAT_NAMES, SV_POTION_HEALING, SV_POTION_LIFE,
-    SV_POTION_STAR_HEALING, SV_SCROLL_TELEPORT, TVAL_FOOD, TVAL_POTION, TVAL_SCROLL,
+    SV_POTION_RESTORE_MANA, SV_POTION_STAR_HEALING, SV_SCROLL_TELEPORT, TVAL_FOOD, TVAL_POTION,
+    TVAL_SCROLL,
 )
 
 FILE = "finale-fights.jsonl"
@@ -86,6 +92,12 @@ BANISH_WORDS = ("banish",)
 ROCKET = ("wand", 29)
 ROCKET_KEY = "UB3"
 ROCKET_FAILED = ("呪文をうまく唱えられなかった！", "You failed to get the magic off!")
+# angband_finale_battle ``_storm_key``'s reason (spell_finale STORM_REASON) and the Chaos realm's
+# failure line (cmd-spell.cpp:1078 「{}をうまく唱えられなかった！」 with 呪文 / spell).
+STORM_REASON = "angband-finale:mana-storm"
+STORM_FAILED = ("呪文をうまく唱えられなかった！", "You failed to get the spell off!")
+RESTORE_MANA = (TVAL_POTION, SV_POTION_RESTORE_MANA)
+NO_SPELLS = {"cast": 0, "failed": 0, "restore_mana": 0}
 HEALTH_STEPS = 10
 
 
@@ -184,6 +196,10 @@ class Fight:
         self.restores = {name: 0 for name in RESTORES}
         self.restore_carried = {name: _carried(snapshot, kind) for name, kind in RESTORES.items()}
         self.rockets = {"fired": 0, "failed": 0}
+        self.spells = dict(NO_SPELLS)
+        self.spell_pending = False
+        self.restore_mana_carried = _carried(snapshot, RESTORE_MANA)
+        self.max_mp = player.max_mp
         self.start = start_figures(policy, snapshot)
         self.rocket_pending = False
         self.last_reason = ""
@@ -233,6 +249,7 @@ class Fight:
                 self.target_hp.append([snapshot.turn, step])
         text = str(reason or "")
         self._note_rocket(snapshot, key, fresh)
+        self._note_spell(snapshot, text, fresh)
         if any(word in text.casefold() for word in BANISH_WORDS):
             self.uses["banish"] += 1
         self.last_reason = text[:REASON_CHARS]
@@ -250,6 +267,26 @@ class Fight:
             rockets["fired"] += 1
             self.rocket_pending = True
         self.rockets = rockets
+
+    def _note_spell(self, snapshot, reason: str, fresh: bool) -> None:
+        """A Mana Storm's outcome is the next fresh board's: a failure line, else a cast; the
+        Restore Mana drunk is the pack's stack falling.  A record opened before these counters
+        starts them here."""
+        spells = getattr(self, "spells", None) or dict(NO_SPELLS)
+        if fresh and getattr(self, "spell_pending", False):
+            lines = [str(message) for message in snapshot.messages]
+            if any(failed in line for line in lines for failed in STORM_FAILED):
+                spells["failed"] += 1
+            self.spell_pending = False
+        if reason == STORM_REASON:
+            spells["cast"] += 1
+            self.spell_pending = True
+        now = _carried(snapshot, RESTORE_MANA)
+        before = getattr(self, "restore_mana_carried", now)
+        if now < before:
+            spells["restore_mana"] += before - now
+        self.restore_mana_carried = now
+        self.spells = spells
 
     def _note_stats(self, snapshot) -> None:
         """A drain event: a stat the sheet marks drained below the previous board's value; the
@@ -288,6 +325,8 @@ class Fight:
             "potions": dict(self.potions), "summons": self.summons, "uses": dict(self.uses),
             "stat_drains": getattr(self, "stat_drains", 0),
             "rockets": dict(getattr(self, "rockets", None) or {"fired": 0, "failed": 0}),
+            "spells": dict(getattr(self, "spells", None) or NO_SPELLS),
+            "max_mp": getattr(self, "max_mp", None),
             **{name: (getattr(self, "start", None) or {}).get(name) for name in START_FIGURES},
             "restores": dict(getattr(self, "restores", None) or {}),
             "target_seen_boards": self.target_seen, "target_hp": list(self.target_hp),

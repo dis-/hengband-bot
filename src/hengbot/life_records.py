@@ -434,9 +434,10 @@ def current(policy, snapshot, now: float) -> dict:
     the next floor's unmet depth-gate rows (``_missing_required_abilities``, the stairs' and the
     no-depth-progress count's answer through ``_descent_ability_refused``), the alternate dungeon
     and its lease (alternate_lease), and the finale's unmet rows (angband_finale's readiness of
-    the last town board, ``Memory.report``) once the preparation has started (``preparing``).
+    the last town board, ``Memory.report``) for a character that has one (angband_finale
+    ``has_report``: the preparation started, or the melee or Mana Storm finale reported).
     cli calls it inside its observer scope."""
-    from hengbot import alternate_lease, angband_finale, melee_finale
+    from hengbot import alternate_lease, angband_finale
     from hengbot.speed_valuation import permanent_player_speed
     player = snapshot.player
     if snapshot.in_town or snapshot.dungeon_level <= 0:
@@ -460,7 +461,7 @@ def current(policy, snapshot, now: float) -> dict:
             "dungeon": alternate, "reason": reason,
             "lease": alternate_lease.length(getattr(policy, "_alternate_lease", 0)) if leased else None,
             "dives": int(getattr(policy, "_alternate_dives", 0) or 0) if leased else None}
-    if angband_finale.preparing(snapshot) or melee_finale.candidate(snapshot):
+    if angband_finale.has_report(snapshot):
         block["finale_unmet"] = finale_unmet(policy)
         best = finale_owned_best(policy)
         if best is not None:
