@@ -839,6 +839,13 @@
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "angband_finale_battle.py:_shot_key": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "angband_finale_battle.py:_shut_out_key": {
     "classification": "dungeon-only",
     "rows": [
@@ -875,6 +882,13 @@
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
   "angband_finale_battle.py:_stand_step": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "angband_finale_battle.py:_storm_key": {
     "classification": "dungeon-only",
     "rows": [
       "survival"
@@ -7383,6 +7397,48 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "mana_storm.py:board": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "mana_storm.py:cost": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "mana_storm.py:failure": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "mana_storm.py:figures": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "mana_storm.py:remaining_targets": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "mana_storm.py:storm_damage": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "map_memory_record.py:load": {
     "classification": "data",
     "rows": [
@@ -8093,6 +8149,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "me_powerful_activation.py:cost": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "me_powerful_activation.py:pays_safely": {
     "classification": "data",
     "rows": [
@@ -8773,6 +8836,13 @@
       "browse"
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "me_town_rest.py:_int_index": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
   },
   "me_town_rest.py:key": {
     "classification": "producer",
@@ -20324,6 +20394,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "realm_spells.py:cost": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "realm_spells.py:destruction_cast_key": {
     "classification": "data",
     "rows": [
@@ -20408,6 +20485,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "realm_spells.py:need_mana": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "realm_spells.py:realm_of": {
     "classification": "data",
     "rows": [
@@ -20437,6 +20521,13 @@
     "delegation": "selected child; no independent success"
   },
   "realm_spells.py:spell_book_letter": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "realm_spells.py:spell_chance": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -21474,6 +21565,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "spell_finale.py:storm_key": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "stage_closure.py:close_key": {
     "classification": "adapter",
     "rows": [
@@ -22083,6 +22181,13 @@
     "delegation": "selected child; no independent success"
   },
   "threat_projection.py:Projection.affordable": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "threat_projection.py:Projection.cost": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
