@@ -103,6 +103,23 @@ def crossing(policy, snapshot: Snapshot) -> frozenset:
         if max(abs(key[0] - here.y), abs(key[1] - here.x)) > 1)
 
 
+def edge(policy, snapshot: Snapshot, position: Position, through: frozenset | None = None) -> bool:
+    """``position`` is a grid of ``crossing`` (``through``, when the caller holds it) beside
+    unexplored ground outside every circle (policy ``_borders_unexplored``: every destroyed grid
+    counts as explored): the circle's far edge, the explore's frontier goal there.
+
+    The ring between the proven radius (``certain_radius``) and the radius the game drew
+    (13 + randint0(5)) was forgotten by the game too, but it is no destroyed ground here, so it
+    stays unexplored and its unknown grids are no crossing.  The known floor beyond the ring kept
+    its frontiers, but no walk over known or crossing grids reached them, and the explore found no
+    goal.  n1-a life-550 (Angband 57F, 2026-12-17 00:30:54-00:31:07, turns 6955497-6955761): in a
+    pocket of its own circles, 60 frontiers and the up staircase (39,122) all lay beyond such a
+    ring 2-3 grids wide, the wander walked the pocket 60 times and Recall was read at full HP."""
+    key = (position.y, position.x)
+    cells_through = crossing(policy, snapshot) if through is None else through
+    return key in cells_through and policy._borders_unexplored(snapshot, position)
+
+
 def crossing_step(policy, snapshot: Snapshot, goals) -> tuple:
     """(first step, goal) of the shortest walk to the nearest of ``goals`` that may cross the
     destroyed grids the map does not know (``crossing``), else (None, None).  The 50F+ stuck
