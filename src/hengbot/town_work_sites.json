@@ -18695,6 +18695,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "quest_mixed_assault.py:_through": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "quest_mixed_assault.py:active": {
     "classification": "data",
     "rows": [
