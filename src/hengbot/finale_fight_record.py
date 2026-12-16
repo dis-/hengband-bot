@@ -141,14 +141,13 @@ START_FIGURES = ("int", "con", "speed", "rocket_success")
 
 def start_figures(policy, snapshot) -> dict:
     """``START_FIGURES`` on the board the fight opens on; a value the board does not give is None."""
-    from hengbot import class_roles, me_device_attacks, me_power_success
+    from hengbot import finale_style, me_device_attacks, me_power_success
     from hengbot.speed_valuation import permanent_player_speed
     player = snapshot.player
     top = dict(zip(STAT_NAMES, player.stat_top or ()))
     success = None
     power = me_device_attacks.POWERS.get(ROCKET)
-    if (policy is not None and power is not None
-            and class_roles.casts_absorbed_powers(player.class_id)):
+    if policy is not None and power is not None and finale_style.device(snapshot):
         success = me_power_success.success_percent(policy, snapshot, power.kind, power.level)
     return {"int": top.get("int"), "con": top.get("con"),
             "speed": permanent_player_speed(snapshot), "rocket_success": success}
