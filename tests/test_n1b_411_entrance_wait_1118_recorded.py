@@ -74,7 +74,7 @@ class N1b411EntranceWait1118RecordedTest(unittest.TestCase):
         board = self.board
         self.assertEqual(board.player.position, ENTRANCE)
         self.assertEqual(board.grids[CHEST_CELL].object_count, 1)
-        self.assertFalse(floor_step_fits(self.policy, board, CHEST_CELL))
+        self.assertFalse(floor_step_fits(board, CHEST_CELL))
 
         key = self.policy.choose_key(board)
         self.assertEqual((key, self.policy.last_reason),

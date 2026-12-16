@@ -444,7 +444,7 @@ class TownRetiredBurst1110RecordedTest(unittest.TestCase):
         # The gate cell itself: the torch joins the carried 松明(1700ターンの寿命) stack.
         self.assertEqual(board.found_item_names[GATE_TORCH],
                          ("松明(1700ターンの寿命) {明, @v0=g}",))
-        self.assertTrue(town_pack_budget.floor_step_fits(policy, board, GATE_TORCH))
+        self.assertTrue(town_pack_budget.floor_step_fits(board, GATE_TORCH))
 
 
 if __name__ == "__main__":
