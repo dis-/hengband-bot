@@ -2926,8 +2926,8 @@ class TownMixin:
                     expected_effect="device-identified",
                 )
                 return absorbed
-        source = self._find_identification_source(
-            snapshot, full=False, reliable_only=True
+        source = self._carried_identification_source(
+            snapshot, full=False
         )
         if source is None:
             self._request_identification("normal")
@@ -3162,7 +3162,7 @@ class TownMixin:
             return key
 
         if target.known and self._identification_flow_candidate(target):
-            source = self._find_identification_source(
+            source = self._carried_identification_source(
                 snapshot,
                 full=True,
                 reservation_target=self._home_pending_item,
@@ -3467,8 +3467,8 @@ class TownMixin:
             signature, decision = self._home_disposal_pending
             target = self._home_disposal_inventory_item(snapshot)
             if decision == "sell" and target is not None:
-                if not target.known and self._find_identification_source(
-                    snapshot, full=False, reliable_only=True
+                if not target.known and self._carried_identification_source(
+                    snapshot, full=False
                 ) is None:
                     add(STORE_ALCHEMIST, "home-disposal-identify")
                 else:
@@ -3690,8 +3690,8 @@ class TownMixin:
         )
         device_processing_actionable = (
             unknown_device is not None
-            and self._find_identification_source(
-                snapshot, full=False, reliable_only=True
+            and self._carried_identification_source(
+                snapshot, full=False
             ) is not None
         )
         if (
@@ -3903,10 +3903,9 @@ class TownMixin:
             )
         )
         if self._identification_need is not None:
-            source = self._find_identification_source(
+            source = self._carried_identification_source(
                 snapshot,
-                full=self._identification_need == "full",
-                reliable_only=self._identification_requires_reliable_source(snapshot),
+                full=self._identification_need == "full"
             )
             source_first = source is None and STORE_ALCHEMIST not in self._town_store_attempted
             if source_first:
@@ -3946,7 +3945,7 @@ class TownMixin:
             self._identification_need is None
             and self._full_identification_purchase_wanted()
             and STORE_ALCHEMIST not in self._town_store_attempted
-            and self._find_identification_source(snapshot, full=True) is None
+            and self._carried_identification_source(snapshot, full=True) is None
             and self._identification_source_obtainability(snapshot, full=True)
             != "unavailable"
         ):
@@ -5548,10 +5547,9 @@ class TownMixin:
                 snapshot, full=self._identification_need == "full"
             )
             if source_obtainability != "unavailable":
-                if self._find_identification_source(
+                if self._carried_identification_source(
                     snapshot,
-                    full=self._identification_need == "full",
-                    reliable_only=self._identification_requires_reliable_source(snapshot),
+                    full=self._identification_need == "full"
                 ) is None:
                     self._retain_identification_source_owner()
                 return

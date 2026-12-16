@@ -4235,11 +4235,10 @@ class HomeMixin:
         # identification supply as weight surplus during that handoff.
         if any(
             self._identification_flow_owns(item)
-            and self._find_identification_source(
+            and self._carried_identification_source(
                 snapshot,
                 full=bool(item.known and item_requires_full_identification(item)
                           and not item.fully_known),
-                reliable_only=True,
                 reservation_target=self._item_signature(item),
             ) is not None
             for item in snapshot.inventory
@@ -4317,11 +4316,10 @@ class HomeMixin:
             if self._junk_class(snapshot, item) is not None:
                 return "junk"
             if (self._identification_flow_owns(item)
-                    and self._find_identification_source(
+                    and self._carried_identification_source(
                         snapshot,
                         full=bool(item.known and item_requires_full_identification(item)
                                   and not item.fully_known),
-                        reliable_only=True,
                         reservation_target=self._item_signature(item)) is not None):
                 return "identification-flow"
             if unreserved_required_supply(item):
@@ -4636,7 +4634,7 @@ class HomeMixin:
         if (
             snapshot is not None
             and self._disposal_protected_by_identification(item)
-            and self._find_identification_source(snapshot, full=full) is not None
+            and self._carried_identification_source(snapshot, full=full) is not None
         ):
             return False
         if snapshot is not None and self._retention_surplus(snapshot, item) <= 0:
@@ -5635,8 +5633,8 @@ class HomeMixin:
                     # no take that its deposit would put back at once.
                     or staff_sequence_stows(self, snapshot, item)
                     or signature not in observed or signature in self._deferred_home_items
-                    or self._find_identification_source(
-                        snapshot, full=False, reliable_only=True,
+                    or self._carried_identification_source(
+                        snapshot, full=False,
                         reservation_target=signature) is None
                     # The one take admission (pack reserve, the weight deposit's line, a take
                     # the Home got back this visit): n1-a life-546 2026-12-03 08:20.
@@ -5661,10 +5659,9 @@ class HomeMixin:
                 and item_requires_full_identification(item)
                 and not item.fully_known
             )
-            source = self._find_identification_source(
+            source = self._carried_identification_source(
                 snapshot,
                 full=full,
-                reliable_only=True,
                 reservation_target=self._identification_candidate,
             )
             if source is None:
@@ -6728,8 +6725,8 @@ class HomeMixin:
                 self.last_reason = "home-disposal:destroy-refused-superior-item"
             return key
         if not target.known:
-            source = self._find_identification_source(
-                snapshot, full=False, reliable_only=True
+            source = self._carried_identification_source(
+                snapshot, full=False
             )
             if source is None:
                 self._request_identification("normal")
@@ -6750,7 +6747,7 @@ class HomeMixin:
         if self._home_atomic_withdraw_pending is not None:
             queued.add(self._home_atomic_withdraw_pending[0])
         full_identify_available = (
-            self._find_identification_source(snapshot, full=True) is not None
+            self._carried_identification_source(snapshot, full=True) is not None
         )
         for item in store.items:
             if self._is_ammunition(item):
@@ -6804,10 +6801,9 @@ class HomeMixin:
                 )
                 if (
                     needs_normal_identification
-                    and self._find_identification_source(
+                    and self._carried_identification_source(
                         snapshot,
                         full=False,
-                        reliable_only=True,
                         reservation_target=signature,
                     )
                     is None
@@ -6834,10 +6830,9 @@ class HomeMixin:
         if (
             self._identification_need is None
             or self._home_pending_item is not None
-            or self._find_identification_source(
+            or self._carried_identification_source(
                 snapshot,
-                full=self._identification_need == "full",
-                reliable_only=self._identification_requires_reliable_source(snapshot),
+                full=self._identification_need == "full"
             )
             is not None
             or not self._home_knowledge_current
@@ -7027,7 +7022,7 @@ class HomeMixin:
     def _has_actionable_incomplete_home_item(self, snapshot: Snapshot) -> bool:
         """Whether the catalog contains incomplete Home gear usable this visit."""
         full_identify_available = (
-            self._find_identification_source(snapshot, full=True) is not None
+            self._carried_identification_source(snapshot, full=True) is not None
         )
         for owned in self._equipment_catalog.items:
             if owned.origin != "home" or not owned.identification_incomplete:
@@ -7061,8 +7056,8 @@ class HomeMixin:
             needs_normal_identification = awaits_identification(owned.item)
             if (
                 needs_normal_identification
-                and self._find_identification_source(
-                    snapshot, full=False, reliable_only=True
+                and self._carried_identification_source(
+                    snapshot, full=False
                 )
                 is None
                 and STORE_ALCHEMIST in self._town_store_attempted

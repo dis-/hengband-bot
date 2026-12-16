@@ -342,7 +342,8 @@ class IdentifyMaterial:
 
 
 def gather_identify_equipped(policy: Any, board: Any) -> IdentifyMaterial:
-    """Whether a reliable source of the needed kind is carried.
+    """Whether a carried source of the needed kind identifies the worn target (the one answer,
+    policy ``_carried_identification_source``: a staff above STAFF_IDENTIFY_MIN_SUCCESS counts).
 
     The source lookup binds an awaiting identification-source reservation to
     a newly carried source (``_bind_identification_source_reservation``), the
@@ -351,8 +352,8 @@ def gather_identify_equipped(policy: Any, board: Any) -> IdentifyMaterial:
     """
     target = equipped_identification_target(policy, board)
     return IdentifyMaterial(source_held=target is not None and (
-        policy._find_identification_source(
-            board, full=target.known, reliable_only=True) is not None))
+        policy._carried_identification_source(
+            board, full=target.known) is not None))
 
 
 def verdict_identify_equipped(material: IdentifyMaterial) -> Admission:
@@ -370,7 +371,8 @@ def device_identification_target(policy: Any, board: Any) -> Any:
 
 def gather_identify_device(policy: Any, board: Any) -> IdentifyMaterial:
     """Whether the body's source is held: the absorbed Identify first (owner
-    2026-10-30), else the reliable normal source it carries (the same lookups).
+    2026-10-30), else the carried normal source (the one answer, policy
+    ``_carried_identification_source``).
     An unaware potion or scroll is a target only while a carried means
     identifies it (owner 2026-11-15, ``_unaware_consumable_identifiable_now``)."""
     from hengbot.me_staff_sequence import identify_power_command
@@ -381,8 +383,8 @@ def gather_identify_device(policy: Any, board: Any) -> IdentifyMaterial:
         target is not None
         and policy._item_signature(target) not in policy._unidentifiable_sigs
         and identify_power_command(policy, board, target, full=False) is not None
-    ) or policy._find_identification_source(
-        board, full=False, reliable_only=True) is not None)
+    ) or policy._carried_identification_source(
+        board, full=False) is not None)
 
 
 def carried_identification_target(policy: Any, board: Any) -> Any:
@@ -1216,8 +1218,8 @@ def home_disposal_intended_terminal(policy: Any, board: Any) -> TerminalRef | No
 
 
 def gather_home_disposal_identify(policy: Any, board: Any) -> IdentifyMaterial:
-    return IdentifyMaterial(source_held=policy._find_identification_source(
-        board, full=False, reliable_only=True) is not None)
+    return IdentifyMaterial(source_held=policy._carried_identification_source(
+        board, full=False) is not None)
 
 
 def home_full_identify_intended_terminal(policy: Any, board: Any) -> TerminalRef | None:

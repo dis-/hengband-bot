@@ -2491,6 +2491,7 @@ RESET_BY = {
         "policy_observation._observe",
     )),
     "_identify_fail_streak": Reset((
+        "policy_equipment._town_equipped_identification_key",
         "policy_identification._absorbed_identify_key",
         "policy_identification._carried_identify_command",
         "policy_identification._identify_carried_item_key",
