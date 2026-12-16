@@ -106,6 +106,32 @@ class FinaleFightRecordTest(unittest.TestCase):
         [line] = self.lines()
         self.assertEqual(line["rockets"], {"fired": 3, "failed": 1})
 
+    def test_mana_storms_cast_failed_and_restore_mana(self):
+        """Coordinator 2026-12-16 (chaos-finale-battle-1216, part 6): ``spells`` counts the Mana
+        Storms (the battle's reason), the ones the next fresh board shows failed (cmd-spell.cpp:1078)
+        and the Potions of Restore Mana drunk; ``max_mp`` is the opening board's; the fields the
+        ledger reads (``rockets``) stay."""
+        from dataclasses import replace
+        from hengbot.model import SV_POTION_RESTORE_MANA
+        storm = "angband-finale:mana-storm"
+
+        def mana(count):
+            return (potion(count, SV_POTION_RESTORE_MANA, slot="c"),)
+
+        opening = board(turn=1000, oberon_hp=10989, extra=mana(10))
+        self.observe(replace(opening, player=replace(opening.player, mp=420, max_mp=420)),
+                     reason=storm, key="mcf@5,6")
+        self.observe(board(turn=1010, oberon_hp=10000, extra=mana(10)), reason=storm, key="mcf@5,6")
+        self.observe(board(turn=1020, oberon_hp=10000, extra=mana(10),
+                           messages=("呪文をうまく唱えられなかった！",)),
+                     reason="angband-finale:restore-mana", key="qc")
+        self.observe(board(turn=1030, oberon_hp=10000, extra=mana(9)), reason=storm, key="mcf@5,6")
+        self.observe(board(turn=1040, quest_status=2, extra=mana(9)))
+        [line] = self.lines()
+        self.assertEqual(line["spells"], {"cast": 3, "failed": 1, "restore_mana": 1})
+        self.assertEqual(line["max_mp"], 420)
+        self.assertEqual(line["rockets"], {"fired": 0, "failed": 0})
+
     def test_the_figures_at_the_start(self):
         """Coordinator 2026-12-16 (the owner's 「決戦及び準備時間がどう変化するかは記録すること」): the
         displayed INT and CON as the gate reads them, the permanent speed and the Rockets'
