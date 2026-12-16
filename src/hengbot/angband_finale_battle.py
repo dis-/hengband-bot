@@ -229,6 +229,9 @@ class Battle:
     prev_hp: int | None = None
     attacked: bool = False
     summoned: bool = False
+    # The monster indices on the previous board (``_observe``): a hostile not among them after our
+    # own chaotic effect is its summon (``chaotic_summons``).  A class default.
+    prior_monsters: frozenset = frozenset()
     stand: Stand | None = None
     sweep_refusals: int = 0           # the sweep's refused uses in a row
     restoration_read: int | None = None  # the game turn the rod list was last browsed for Restoration
@@ -719,6 +722,23 @@ def _wait_key(policy, snapshot, held: Battle) -> str:
     return WAIT_KEY
 
 
+# cmd-spell.cpp:1123: a failed Chaos-book cast's wild_magic (spells-random.cpp:253), whose rolls
+# 34-38 summon groups, activate_hi_summon and Cyberdemons with no monster's summon message.
+CHAOTIC_EFFECT = ("カオス的な効果を発生した！", "You produce a chaotic effect!")
+
+
+def _monster_indices(snapshot):
+    return {monster.index for monster in (*snapshot.visible_monsters, *snapshot.detected_monsters)}
+
+
+def chaotic_summons(snapshot, held: Battle) -> bool:
+    """Our own chaotic effect on this board with a monster not on the previous board: its summons,
+    answered as a monster's summon (``summoned``: the teleport)."""
+    if not any(effect in message for message in snapshot.messages for effect in CHAOTIC_EFFECT):
+        return False
+    return bool(_monster_indices(snapshot) - held.prior_monsters)
+
+
 def _observe(policy, snapshot, held: Battle) -> None:
     from hengbot import me_powerful_activation, summon_response  # import cycle
     hp = snapshot.player.hp
@@ -736,7 +756,9 @@ def _observe(policy, snapshot, held: Battle) -> None:
         held.hit_below = False
     elif held.attacked:
         held.hit_below = True
-    held.summoned = any(summon_response.summons_of(message) for message in snapshot.messages)
+    held.summoned = (any(summon_response.summons_of(message) for message in snapshot.messages)
+                     or chaotic_summons(snapshot, held))
+    held.prior_monsters = frozenset(_monster_indices(snapshot))
     _note_dud_melt(snapshot, held)
     held.shunned_seen = tuple((monster.name, monster.position.y, monster.position.x)
                               for monster in shunned(policy, snapshot))
