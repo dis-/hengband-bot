@@ -616,7 +616,16 @@ def lookup(reason: str | None) -> Reason | None:
     row = _EXACT.get(reason)
     if row is not None:
         return row
-    return next((row for row in _PATTERNS if fnmatchcase(reason, row.pattern)), None)
+    row = next((row for row in _PATTERNS if fnmatchcase(reason, row.pattern)), None)
+    if row is None and reason.endswith(_ABSORBED_SUFFIX):
+        # The absorbed Teleportation cast where the rung reads its scroll (relocation_means,
+        # policy._read_key appends the cast suffix to the rung's reason): the rung's own row.
+        return lookup(reason[: -len(_ABSORBED_SUFFIX)])
+    return row
+
+
+# me_absorbed_substitutes.CAST_SUFFIX (import cycle).
+_ABSORBED_SUFFIX = ":absorbed-power"
 
 
 ESCAPE_KINDS = (EMERGENCY, RELOCATING, EXCLUDED)

@@ -120,9 +120,11 @@ def escape_means(policy, snapshot, hostiles) -> tuple:
     if readable and not teleport_blocked and not forbidden and scrolls & {8, 9}:
         means.append("teleport-scroll")
     elif (readable and not teleport_blocked and not forbidden
-          and policy._escape_scroll(snapshot) is not None):
+          and (spell := policy._escape_scroll(snapshot)) is not None
+          and not getattr(spell, "is_absorbed_means", False)):
         # The caster's Teleport or Short Teleport in the scrolls' place (realm_spells, read by
-        # the same rungs through policy._escape_scroll).
+        # the same rungs through policy._escape_scroll).  The absorbed Teleportation it may give
+        # (relocation_means) is counted below as "absorbed-teleport".
         means.append("teleport-spell")
     if (readable and not policy._teleport_blocked_by_equipment(snapshot) and not forbidden
             # The scroll, else the caster's Teleport Level (policy_combat._teleport_level_item).
