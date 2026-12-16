@@ -10571,6 +10571,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "policy.py:HengbotPolicy._needs_random_teleport_suppression": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "policy.py:HengbotPolicy._normal_identification_flow_candidate": {
     "classification": "data",
     "rows": [
@@ -12539,6 +12546,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "policy_equipment.py:EquipmentMixin._staged_loadout": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "policy_equipment.py:EquipmentMixin._town_enchant_launcher_key": {
     "classification": "producer",
     "rows": [
@@ -13591,6 +13605,13 @@
       "identification"
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "policy_identification.py:IdentificationMixin._equip_blocked_by_identification": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
   },
   "policy_identification.py:IdentificationMixin._find_identification_source": {
     "classification": "data",
