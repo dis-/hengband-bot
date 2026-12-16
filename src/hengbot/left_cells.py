@@ -181,6 +181,13 @@ def refused(policy, snapshot) -> frozenset:
     return claimed | cells
 
 
+def refused_by(policy, snapshot, prefix: str) -> frozenset:
+    """The live records of the owners named ``prefix...`` alone (the ping-pong guard's, for the
+    town map route, which keeps its own fallback when no way avoids them)."""
+    return frozenset(cell for cell, records in _live_records(policy, snapshot).items()
+                     if any(record.owner.startswith(prefix) for record in records))
+
+
 def refused_yx(policy, snapshot) -> frozenset:
     """``refused`` as (y, x) cells, for the quest plan walks' maps."""
     return frozenset((cell.y, cell.x) for cell in refused(policy, snapshot))

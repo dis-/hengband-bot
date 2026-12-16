@@ -39,8 +39,30 @@ inside or after its window, is escalated (``pingpong-escalate:<A>/<B>``): its wi
 the driver's loop detector is free again, and the navigation is marked exhausted, so the
 existing livelock leave (policy_navigation ``_navigation_livelock_key``: recall, up stairs,
 teleport, else the visible ``livelock:exhausted`` stop) answers, on this board already unless
-the ladder decided a survival reason (``after_ladder``).  In town that leave does not apply
-(it answers nothing there): the driver's own town and loop stops answer.  No new leave.
+the ladder decided a survival reason (``after_ladder``).  No new leave.
+
+**In town the guard's answer binds the town walk** (n1-a life-550, 2026-12-16 20:27-20:36: the
+inn leg town:cross-town-bm-tour:travel-1 stepped (22,92) <-> (23,91) for 1500 decisions; the
+guard saw it from the fourth step and escalated every fourth, and nothing changed: that leave
+answers nothing in town, the driver's cell window does not count town boards
+(cli ``_cell_loop_guard_applies``), and the town map route never read the left cell).  Every
+town walk to a store, building, entrance or inn steps along the town map route (policy_town
+``_town_map_goal_route``); that route asks ``town_route`` here:
+
+- the route: the guard's own left cells (``left_cells.refused_by``) are kept off while a way
+  avoids them (else the route is searched without them, and the alternation is read again);
+- the goal: an escalation in town gives the walk's goal up for this town visit (the target the
+  alternating moves were routed to, ``note_route``; event ``pingpong-give-up:<A>/<B>``): the
+  route to it answers None, so its errand takes the answer it takes when no way leads there
+  (the Black Market tour's leg closes ``travel-refused-<town>``) and the visit goes on;
+- a walk the departure needs (``_departure_walk``: a departure claim's reason, the dungeon
+  entrance, a store a departure shortage is bought at) is not given up: its escalation records
+  the left cell again for another window (``pingpong-escalate``).  The driver's town-residence
+  stop stays the last resort.
+
+A normal tour, a queue at a shop door and the Black Market wait are no round (a wait is no
+move, and a tour does not repeat its moves); a walk round a townsperson repeats its moves only
+while the townsperson does, and its first answer is only a route that keeps off one cell.
 
 GUARD_BOARDS is the loop detector's own window (loop_detection.LOOP_WINDOW, 40 decisions): the
 time the driver already allows a confined walk before calling it stuck.  The guard holds the
@@ -65,6 +87,7 @@ from hengbot.policy_constants import DIRECTION_KEYS
 MEMORY = "_pingpong_guard"
 EVENT = "pingpong"
 ESCALATE_EVENT = "pingpong-escalate"
+GIVE_UP_EVENT = "pingpong-give-up"
 GUARD_BOARDS = LOOP_WINDOW
 ROUND_TRIPS = 2
 CYCLE_MAX_CELLS = LOOP_MAX_DISTINCT
@@ -77,6 +100,7 @@ class Move:
     step: Position
     owner: str
     rank: int | None   # the owner's ladder rank (lower: asked first), None unknown
+    goal: Position | None = None  # the town map route's target the step walked to (town)
 
 
 @dataclass
@@ -90,6 +114,10 @@ class Guard:
     # The previous decision's emitted key and the cell it was decided on (``note_emitted``):
     # the walk the board after reads, the post-ladder rewrites' included.
     emitted: tuple | None = None
+    # This decision's town map routes, first step -> target (``note_route``).
+    routed: dict = field(default_factory=dict)
+    # The town goals given up on this visit: (town id, target) (``town_route``).
+    given_up: set = field(default_factory=set)
 
 
 def _guard(policy, snapshot) -> Guard:
@@ -143,6 +171,7 @@ def observe(policy, snapshot) -> None:
     trips, record the winner's left cell (or escalate a pair seen before)."""
     guard = _guard(policy, snapshot)
     guard.report = guard.escalated = None
+    guard.routed = {}
     if snapshot.store is not None:
         guard.last = None
         guard.moves.clear()
@@ -165,7 +194,8 @@ def observe(policy, snapshot) -> None:
     if not owner or not walked:
         guard.moves.clear()  # a relocation, a move no owner named, or not the owner's walk
         return
-    guard.moves.append(Move(previous, here, owner, _previous_rank(policy)))
+    goal = emitted[2] if len(emitted) > 2 else None
+    guard.moves.append(Move(previous, here, owner, _previous_rank(policy), goal))
     round_ = _round(guard.moves)
     if round_ is None:
         return
@@ -176,20 +206,97 @@ def observe(policy, snapshot) -> None:
     names = tuple(move.owner for move in round_)
     label = "/".join(names)
     if names in guard.windows:
-        guard.report = guard.escalated = f"{ESCALATE_EVENT}:{label}"
         guard.windows[names] = -1  # the window ends: the driver's loop detector is free again
+        if snapshot.in_town:
+            _town_escalation(policy, snapshot, guard, round_, winner, names)
+            return
+        guard.report = guard.escalated = f"{ESCALATE_EVENT}:{label}"
         policy._nav_exhausted = True
         return
-    left_cells.leave(policy, snapshot, (winner.origin,), owner=f"{EVENT}:{label}",
-                     boards=GUARD_BOARDS, step=winner.step)
-    guard.windows[names] = left_cells.decision_of(policy) + GUARD_BOARDS
+    _refuse_step_back(policy, snapshot, guard, winner, names)
     guard.report = f"{EVENT}:{label}"
 
 
+def _refuse_step_back(policy, snapshot, guard: Guard, winner: Move, names: tuple) -> None:
+    """Record the cell the winner left for the window (the loser's walk keeps off it)."""
+    left_cells.leave(policy, snapshot, (winner.origin,), owner=f"{EVENT}:{'/'.join(names)}",
+                     boards=GUARD_BOARDS, step=winner.step)
+    guard.windows[names] = left_cells.decision_of(policy) + GUARD_BOARDS
+
+
+def _town_escalation(policy, snapshot, guard: Guard, round_: tuple, winner: Move,
+                     names: tuple) -> None:
+    """The same round again in town, its route refusal past: give the walk's goal up for this
+    visit, unless the departure needs that walk (then refuse the step back again)."""
+    label = "/".join(names)
+    goals = frozenset(move.goal for move in round_ if move.goal is not None)
+    if goals and not _departure_walk(policy, snapshot, round_, goals):
+        town = policy._effective_town_id(snapshot)
+        if getattr(guard, "given_up", None) is None:  # restored checkpoints predate it
+            guard.given_up = set()
+        guard.given_up.update((town, goal) for goal in goals)
+        guard.report = f"{GIVE_UP_EVENT}:{label}"
+        return
+    _refuse_step_back(policy, snapshot, guard, winner, names)
+    guard.report = f"{ESCALATE_EVENT}:{label}"
+
+
+def _departure_walk(policy, snapshot, round_: tuple, goals: frozenset) -> bool:
+    """Whether the departure needs the alternating walk: a departure claim's reason, or a goal
+    that is the dungeon entrance or the door of a store a departure shortage is bought at (the
+    supplier answer ``_actionable_departure_supplier`` and the supply ledger's obtainable
+    shortages, the stores ``_break_town_cycle`` also keeps)."""
+    from hengbot.town_hold import claim_family_of
+
+    if any(claim_family_of(policy, move.owner) == "departure" for move in round_):
+        return True
+    town_map = policy._town_map if policy._town_map_active(snapshot) else None
+    if town_map is None:
+        return False
+    stores = set()
+    supplier = policy._actionable_departure_supplier(snapshot)
+    if supplier is not None:
+        stores.add(supplier)
+    ledger = policy._supply_ledger(snapshot, policy._planned_depth())
+    for status in policy._ledger_departure_shortages(ledger):
+        if status.obtainable:
+            stores.update(status.stores)
+    needed = {town_map.store_position(store) for store in stores} | {town_map.entrance}
+    return bool(goals & needed)
+
+
+def town_route(policy, snapshot, target: Position) -> tuple[frozenset, bool]:
+    """The town map route's question (module docstring): (the cells it keeps off while a way
+    avoids them, whether ``target`` is given up on this visit)."""
+    guard = getattr(policy, MEMORY, None)
+    if guard is None or guard.floor_key != snapshot.floor_key or not snapshot.in_town:
+        return frozenset(), False
+    if (policy._effective_town_id(snapshot), target) in getattr(guard, "given_up", ()):
+        return frozenset(), True
+    return left_cells.refused_by(policy, snapshot, f"{EVENT}:"), False
+
+
+def note_route(policy, snapshot, route) -> None:
+    """A town map route of this decision: its first step and target (the goal of the step)."""
+    if route is None or not snapshot.in_town:
+        return
+    guard = _guard(policy, snapshot)
+    if getattr(guard, "routed", None) is None:  # restored checkpoints predate it
+        guard.routed = {}
+    guard.routed[route.first_step] = route.target
+
+
 def note_emitted(policy, snapshot, key) -> None:
-    """The decision's final key (policy ``choose_key``'s last seam) and its cell, for the next
-    board's ``observe``."""
-    _guard(policy, snapshot).emitted = (snapshot.player.position, key)
+    """The decision's final key (policy ``choose_key``'s last seam), its cell and the town map
+    route's target that key steps toward (``note_route``), for the next board's ``observe``."""
+    guard = _guard(policy, snapshot)
+    here = snapshot.player.position
+    offset = WALK_OFFSETS.get(key)
+    goal = None
+    if offset is not None:
+        goal = (getattr(guard, "routed", None) or {}).get(
+            Position(here.y + offset[0], here.x + offset[1]))
+    guard.emitted = (here, key, goal)
 
 
 def after_ladder(policy, snapshot, key):
