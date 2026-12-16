@@ -21,7 +21,8 @@ below it, exactly as before.
     weight limit, so they count here and nowhere else; ``realm`` when the realm is not Chaos;
   - ``equipment_worn`` / ``equipment_owned``: the DEVICE gates on the worn board (angband_finale
     ``board_missing``: the 99F depth abilities with telepathy and the required resistances, speed
-    +25, the *Destruction* means, resist curse, resist blindness or light), CON 18/200
+    +25, the *Destruction* means, resist curse; resist blindness itself, ``BLIND_GATE``: the cast
+    command is refused while blind), CON 18/200
     (equipment_optimizer ``FINALE_CON_MINIMUM``) and the INT line (mana_storm ``INT_LINE``) in
     place of the Rockets' 18/120;
   - ``battle_loop``: not ready while the provider is not written.
@@ -34,11 +35,12 @@ below it, exactly as before.
 """
 from __future__ import annotations
 
-from hengbot import finale_style, mana_storm, realm_spells
+from hengbot import ability_sources, finale_style, mana_storm, realm_spells
 
 BATTLE_PROVIDER_IMPLEMENTED = False
 BATTLE_PROVIDER_REASON = "spell battle provider not implemented"
 STORM_REASON = "angband-finale:mana-storm"   # angband_finale_battle ``_storm_key``
+BLIND_GATE = "resist_blind"   # ``board_missing``: in place of the DEVICE's blindness-or-light
 BOOK_ROW = "book_chaos_4"
 BOOK_COPIES = 1
 SERPENT_QUEST = 9          # lib/edit/quests 009_SerpentOfChaos
@@ -135,11 +137,18 @@ def _stat(snapshot, index: int) -> int | None:
 
 
 def board_missing(policy, snapshot) -> list:
-    """The DEVICE gates the worn board misses (angband_finale ``board_missing``), CON 18/200 and
-    the INT line."""
+    """The DEVICE gates the worn board misses (angband_finale ``board_missing``) with resist
+    blindness in place of its blindness-or-light, CON 18/200 and the INT line."""
     from hengbot import angband_finale  # import cycle
     from hengbot.equipment_optimizer import FINALE_CON_GATE, FINALE_CON_MINIMUM
-    missing = list(angband_finale.board_missing(policy, snapshot))
+    either = "|".join(angband_finale.BLIND_OR_LITE)
+    missing = [name for name in angband_finale.board_missing(policy, snapshot) if name != either]
+    # The cast command is refused while blind (cmd-spell.cpp:948), and Oberon casts BLIND and
+    # BRAIN_SMASH (MonraceDefinitions.jsonc:52087, :52094; resisted only by resist blindness,
+    # mspell-status.cpp:311, effect-player-spirit.cpp:119): the DEVICE's resist light in its
+    # place keeps *Destruction*'s flash off but not these, so the SPELL style asks resist blindness.
+    if not ability_sources.has_ability(snapshot.player, BLIND_GATE):
+        missing.append(BLIND_GATE)
     constitution, intelligence = _stat(snapshot, CON_INDEX), _stat(snapshot, INT_INDEX)
     if constitution is not None and constitution < FINALE_CON_MINIMUM:
         missing.append(FINALE_CON_GATE)

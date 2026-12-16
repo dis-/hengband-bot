@@ -183,6 +183,21 @@ class DeviceFixtureClassAndSpellSwappedTest(unittest.TestCase):
             self.assertEqual(self.policy.last_reason, battle.RESTORE_MANA_REASON)
             self.assertIsNone(battle._restore_mana(self.policy, self.board(mp=cost, oberon=False)))
 
+    # TEST_FAKERY_LINT_ALLOW: recorded-mutated: the swapped board's abilities with resist light only, then with resist blindness
+    def test_swapped_gate_asks_resist_blindness_not_light(self):
+        """Part 2: Oberon's BLIND and BRAIN_SMASH blind a player without resist blindness, and the
+        cast command is refused while blind (cmd-spell.cpp:948); resist light does not stand in."""
+        either = "|".join(angband_finale.BLIND_OR_LITE)
+        board = self.board()
+        lite = replace(board, player=replace(
+            board.player, abilities=(board.player.abilities - {"resist_blind"}) | {"resist_lite"}))
+        self.assertNotIn(either, angband_finale.board_missing(self.policy, lite))
+        self.assertIn("resist_blind", spell_finale.board_missing(self.policy, lite))
+        blind = replace(board, player=replace(
+            board.player, abilities=board.player.abilities | {"resist_blind"}))
+        self.assertNotIn("resist_blind", spell_finale.board_missing(self.policy, blind))
+        self.assertNotIn(either, spell_finale.board_missing(self.policy, blind))
+
     def test_swapped_overspend_reads_the_storm_plan(self):
         board = self.board()
         goal = angband_finale.restore_mana_goal(self.policy, board)
