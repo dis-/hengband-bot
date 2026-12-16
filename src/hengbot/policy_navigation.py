@@ -1842,7 +1842,8 @@ class NavigationMixin:
                 or not self._explore_visit_owed(identity.position)
             )
         if identity.kind == ExplorationGoalKind.FRONTIER:
-            return not self._is_remembered_frontier(snapshot, identity.position)
+            return not (self._is_remembered_frontier(snapshot, identity.position)
+                        or destroyed_ground.edge(self, snapshot, identity.position))
         return snapshot.player.position == identity.position
 
     @staticmethod
@@ -2093,7 +2094,8 @@ class NavigationMixin:
                         not new_information_only
                         or self._visit_counts[pos] == 0
                     )
-                    and self._is_remembered_frontier(snapshot, pos)
+                    and (self._is_remembered_frontier(snapshot, pos)
+                         or (through and destroyed_ground.edge(self, snapshot, pos, through)))
                 ):
                     goal = pos
                     break

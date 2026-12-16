@@ -325,6 +325,11 @@ def metrics(group: Group) -> dict:
     steps = group.sums["sv"] + group.sums["sn"]
     out["steps on walked cells %"] = _share(group.sums["sv"], steps) if group.counts["jw"] else None
     out["recall-ended floors %"] = _share(group.tables["end"]["recall"], group.floors)
+    # The floors left by the stuck escapes' Recall (``stuck:deep-recall`` and the other ``stuck:``
+    # triggers), of all floors (stuck-recall-open-floor-1217: n1-a 27% at 50F+).
+    out["stuck-ended floors %"] = _share(
+        sum(count for trigger, count in group.tables["return trigger"].items()
+            if trigger.startswith("stuck")), group.floors)
     trips = group.trips
     out["town round trip seconds (median)"] = ((statistics.median(trips), None, len(trips),
                                                len(trips) < 5) if trips else None)
