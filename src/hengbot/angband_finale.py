@@ -336,13 +336,21 @@ def owned_missing(policy, snapshot) -> list | None:
     meet (owner 2026-11-20 Q9 「現在の装備と自宅の品で満たせるか」): finale_prep's check step's search,
     else the visit's search kept for the report (``owned_best``), else None (no chosen set)."""
     from hengbot import finale_prep
+    best = owned_set(policy)
+    if best is None:
+        return None
+    return finale_prep.set_missing(policy, snapshot, best.loadout, best.metrics)
+
+
+def owned_set(policy):
+    """The set the read-only search chose from the owned gear (``owned_missing``'s): finale_prep's
+    check step's search, else the visit's search kept for the report (``owned_best``), else
+    None."""
     best = getattr(getattr(getattr(policy, "_angband_finale_feasibility", None), "result", None),
                    "best", None)
     if best is None:
         best = getattr(getattr(policy, MEMORY, None), "owned_best", None)
-    if best is None:
-        return None
-    return finale_prep.set_missing(policy, snapshot, best.loadout, best.metrics)
+    return best
 
 
 def owned_report_due(policy, snapshot, catalog) -> bool:
@@ -395,9 +403,17 @@ def readiness(policy, snapshot) -> dict:
     return {"owned": supply_rows(policy, snapshot, lambda kind: owned(policy, snapshot, kind)),
             "carried": supply_rows(policy, snapshot, lambda kind: carried(snapshot, kind)),
             "equipment_owned": {"missing": owned_gear, "ready": not owned_gear,
-                                "judged": "worn" if chosen is None else "owned-search"},
+                                "judged": "worn" if chosen is None else "owned-search",
+                                # Record only (coordinator 2026-12-16): the chosen set's INT,
+                                # Rockets' success and score; no decision reads it.
+                                "best": _owned_figures(policy) if chosen is not None else None},
             "equipment_worn": {"missing": worn, "ready": not worn}}
 
+
+def _owned_figures(policy) -> dict | None:
+    from hengbot.equipment_optimizer import finale_figures
+    best = owned_set(policy)
+    return None if best is None else finale_figures(best)
 
 def ready(rows: dict) -> bool:
     return bool(rows) and all(row["ready"] for row in rows.values())

@@ -37,6 +37,12 @@ What one record holds (``Fight.record``):
   advanced;
 * ``target_hp``: the target's health in the game's health-bar steps (tenths of its HP,
   monster-status display's ten stars), one ``[game turn, tenths]`` row per change;
+* ``int``, ``con``, ``speed``, ``rocket_success``: the figures on the board the fight opens on
+  (``START_FIGURES``; null when the board does not give one);
+* ``rockets``: the powered Rockets ``fired`` (decisions whose key is Powerful Activation of the
+  absorbed Wand of Rockets, me_powerful_activation ``racial_key``) and ``failed`` (the next fresh
+  board's 「呪文をうまく唱えられなかった！」, cmd-magiceat.cpp:503; coordinator 2026-12-16, the INT
+  line of the finale's gate);
 * ``style``: how the character fights it (finale_style: ``device``, ``melee``);
 * ``abort``: why it ended -- ``killed``, ``death``, ``recall:<the battle's recall cases>``
   (angband_finale_battle ``Battle.recall_why``) or ``left-floor:<the last decision's reason>``.
@@ -74,6 +80,12 @@ DAMAGE_ROWS = 4000
 HP_ROWS = 400
 REASON_CHARS = 120
 BANISH_WORDS = ("banish",)
+# Powerful Activation of the absorbed Wand of Rockets (me_powerful_activation
+# ``racial_key("wand", 29)``: U, the wand question's B, the list letter of sval 29) and the
+# failure line of an absorbed power (cmd-item/cmd-magiceat.cpp:503).
+ROCKET = ("wand", 29)
+ROCKET_KEY = "UB3"
+ROCKET_FAILED = ("呪文をうまく唱えられなかった！", "You failed to get the magic off!")
 HEALTH_STEPS = 10
 
 
@@ -120,10 +132,31 @@ def _p95(values: list) -> int | None:
     return ordered[min(len(ordered) - 1, math.ceil(0.95 * len(ordered)) - 1)]
 
 
+# The figures at the fight's start (coordinator 2026-12-16, the owner's 「決戦の知力の要求を下げるのは
+# 良いが、その結果勝率がどうなるか、決戦及び準備時間がどう変化するかは記録すること」): the displayed INT
+# and CON as the finale's gate reads them (the sheet's ``stat_top``, 18/120 = 138), the permanent
+# speed and the Rockets' success the bot computes (me_power_success); null when not read.
+START_FIGURES = ("int", "con", "speed", "rocket_success")
+
+
+def start_figures(policy, snapshot) -> dict:
+    """``START_FIGURES`` on the board the fight opens on; a value the board does not give is None."""
+    from hengbot import finale_style, me_device_attacks, me_power_success
+    from hengbot.speed_valuation import permanent_player_speed
+    player = snapshot.player
+    top = dict(zip(STAT_NAMES, player.stat_top or ()))
+    success = None
+    power = me_device_attacks.POWERS.get(ROCKET)
+    if policy is not None and power is not None and finale_style.device(snapshot):
+        success = me_power_success.success_percent(policy, snapshot, power.kind, power.level)
+    return {"int": top.get("int"), "con": top.get("con"),
+            "speed": permanent_player_speed(snapshot), "rocket_success": success}
+
+
 class Fight:
     """One open fight (persisted in the life summary while it lasts)."""
 
-    def __init__(self, snapshot, depth: int) -> None:
+    def __init__(self, snapshot, depth: int, policy=None) -> None:
         from hengbot import finale_style  # the S1 seam
         quest, race = TARGETS[depth]
         player = snapshot.player
@@ -150,6 +183,9 @@ class Fight:
         self.stat_use = list(player.stat_use)
         self.restores = {name: 0 for name in RESTORES}
         self.restore_carried = {name: _carried(snapshot, kind) for name, kind in RESTORES.items()}
+        self.rockets = {"fired": 0, "failed": 0}
+        self.start = start_figures(policy, snapshot)
+        self.rocket_pending = False
         self.last_reason = ""
 
     def as_record(self) -> dict:
@@ -161,8 +197,9 @@ class Fight:
         fight.__dict__.update(stored)
         return fight
 
-    def note(self, snapshot, reason: str, fresh: bool) -> None:
-        """One decision on the fight's floor (``fresh``: a board not decided on before)."""
+    def note(self, snapshot, reason: str, fresh: bool, key: str = "") -> None:
+        """One decision on the fight's floor (``fresh``: a board not decided on before; ``key``
+        the decision's keys)."""
         from hengbot import summon_response  # import cycle
         player = snapshot.player
         if snapshot.turn > self.last_turn:
@@ -195,9 +232,24 @@ class Fight:
             if (not self.target_hp or self.target_hp[-1][1] != step) and len(self.target_hp) < HP_ROWS:
                 self.target_hp.append([snapshot.turn, step])
         text = str(reason or "")
+        self._note_rocket(snapshot, key, fresh)
         if any(word in text.casefold() for word in BANISH_WORDS):
             self.uses["banish"] += 1
         self.last_reason = text[:REASON_CHARS]
+
+    def _note_rocket(self, snapshot, key: str, fresh: bool) -> None:
+        """A powered Rocket's outcome is the next fresh board's: a failure line, else a cast.  A
+        record opened before these counters starts them here."""
+        rockets = getattr(self, "rockets", None) or {"fired": 0, "failed": 0}
+        if fresh and getattr(self, "rocket_pending", False):
+            lines = [str(message) for message in snapshot.messages]
+            if any(failed in line for line in lines for failed in ROCKET_FAILED):
+                rockets["failed"] += 1
+            self.rocket_pending = False
+        if str(key or "").startswith(ROCKET_KEY):
+            rockets["fired"] += 1
+            self.rocket_pending = True
+        self.rockets = rockets
 
     def _note_stats(self, snapshot) -> None:
         """A drain event: a stat the sheet marks drained below the previous board's value; the
@@ -235,6 +287,8 @@ class Fight:
                 "turns": turns},
             "potions": dict(self.potions), "summons": self.summons, "uses": dict(self.uses),
             "stat_drains": getattr(self, "stat_drains", 0),
+            "rockets": dict(getattr(self, "rockets", None) or {"fired": 0, "failed": 0}),
+            **{name: (getattr(self, "start", None) or {}).get(name) for name in START_FIGURES},
             "restores": dict(getattr(self, "restores", None) or {}),
             "target_seen_boards": self.target_seen, "target_hp": list(self.target_hp),
             "abort": abort,
@@ -273,7 +327,7 @@ class FinaleFights:
         self.count += 1
         self.open = None
 
-    def note(self, policy, snapshot, reason: str, fresh: bool) -> None:
+    def note(self, policy, snapshot, reason: str, fresh: bool, key: str = "") -> None:
         """One decision: open, go on with or close the fight of this board."""
         depth = finale_floor(snapshot)
         fight = self.open
@@ -288,8 +342,8 @@ class FinaleFights:
         if fight is None:
             if _quest_done(snapshot, depth):
                 return  # nothing to fight on this visit (angband_finale_battle ``done_on_arrival``)
-            fight = self.open = Fight(snapshot, depth)
-        fight.note(snapshot, reason, fresh)
+            fight = self.open = Fight(snapshot, depth, policy)
+        fight.note(snapshot, reason, fresh, key)
         if _quest_done(snapshot, depth):
             self._close("killed", snapshot.player.hp)
 
