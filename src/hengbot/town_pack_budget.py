@@ -159,6 +159,37 @@ def rearm_reserve_use(policy, snapshot, item) -> int:
     return MINIMUM_LEAF_RESERVE_USE
 
 
+def suppression_recovery_reserve_use(policy, snapshot, item) -> int:
+    """The reserve slots the Home take of ``item`` for its random-teleport inscription may fill
+    when ``item`` gives an ability the worn kit lacks at the landing (suppression_take
+    ``recovers_depth_gap``): the recovery swap's room (``transaction_capacity(True)``), as the swap
+    that wears it would.  Only the take the producer armed (policy
+    ``_home_random_teleport_withdrawal``); none for anything else.  n1-a life-550 2026-12-17
+    01:55: 20 of 23 slots, the Home's ウルクの汚れたボロ服 recovering resist_elec and resist_fire."""
+    if policy is None or not getattr(item, "is_equipment", False):
+        return 0
+    latched = getattr(policy, "_home_random_teleport_withdrawal", None)
+    if latched is None or policy._item_signature(item) != latched:
+        return 0
+    return recovery_take_reserve(policy, snapshot, item)
+
+
+def recovery_take_reserve(policy, snapshot, item) -> int:
+    """The reserve a take that recovers a missing depth ability may fill (0 for any other)."""
+    from hengbot import suppression_take
+    if not suppression_take.recovers_depth_gap(policy, snapshot, item):
+        return 0
+    return MIN_TERMINAL_FREE_PACK_SLOTS - SURVIVAL_FREE_SLOTS
+
+
+def recovery_take_fits(policy, snapshot, item) -> bool:
+    """Whether the take of one ``item`` that recovers a missing depth ability fits the pack
+    (``recovery_take_reserve``) and departs under the weight limit (``take_weight_departs``)."""
+    return (take_weight_departs(policy, snapshot, item, 1)
+            and permits(snapshot, incoming_slots(snapshot, item, 1),
+                        reserve_used=recovery_take_reserve(policy, snapshot, item)))
+
+
 def transaction_step_fits(policy, snapshot, item, slots: int) -> bool:
     """Whether a takeoff or wear of ``item`` adding ``slots`` new stacks fits the pack: the
     terminal reserve, less the room the open session's plan recorded for it
@@ -210,6 +241,7 @@ def home_take_fits(snapshot, item, quantity: int, *, policy, batch_slots: int | 
     return permits(snapshot, slots,
                    reserve_used=max(int(used_at_once(item)),
                                     transaction_reserve_use(policy, item),
+                                    suppression_recovery_reserve_use(policy, snapshot, item),
                                     leaf_reserve_use(policy, snapshot, item)))
 
 

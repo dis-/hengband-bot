@@ -7,6 +7,7 @@ from hengbot import anti_magic_watch, casting_stat_drain, magic_absorption, mele
 from hengbot import approach_answer, fundraising_route, restock_wait, return_start
 from hengbot import me_power_success, ongoing_damage, safety_watch
 from hengbot import angband_cap, angband_hold, equipment_rules, item_identity
+from hengbot import suppression_take
 from hengbot.item_identity import MemorySignatureList, MemorySignatures, same_memory
 from hengbot.item_reservation import reserved_item_command, reservation_verdict
 from hengbot.item_reservation import purchase_funded, reservation_decision, item_available
@@ -13425,7 +13426,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         preparation = self._prepare_equipment_optimization(snapshot)
         return any(
             owned.origin == "home"
-            and self._item_signature(owned.item) not in self._deferred_home_items
+            and not suppression_take.deferral_refuses(self, snapshot, owned)
             for owned in self._selected_random_teleport_suppressions(preparation)
         )
 
@@ -13445,7 +13446,10 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
 
         Pack and equipped candidates pass through the same ownership-aware
         command serializer that the producer uses. Home candidates are
-        actionable only when the producer can arm their ordinary withdrawal.
+        actionable only when the producer can arm their ordinary withdrawal:
+        outside, no other take pending, the visit's deferral not refusing it
+        and the pack with room (suppression_take, the one answer the Home
+        route's need and the loadout search read too).
         """
         from hengbot.policy_constants import EQUIPMENT_SLOT_KEY, LEAVE_STORE_KEY
 
@@ -13480,8 +13484,8 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             if (
                 snapshot.store is None
                 and self._home_pending_item is None
-                and signature not in self._deferred_home_items
-                and self._town_pack_space_ready(snapshot)
+                and not suppression_take.deferral_refuses(self, snapshot, owned)
+                and suppression_take.take_room(self, snapshot, owned)
             ):
                 return ("home", signature)
         return None
