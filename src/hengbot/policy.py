@@ -11244,6 +11244,13 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             cross_rules.produce(self, cross_rules.DEEP_TELEPORT)  # record only
         if (takeoff := self._anti_teleport_takeoff_key(snapshot, item)) is not None:
             return takeoff
+        from hengbot import relocation_means  # import cycle
+        if relocation_means.is_absorbed_means(item):
+            # The absorbed Teleportation in the scroll's place: cast under the rung's reason with
+            # the suffix me_device_attacks_input answers its prompts for.
+            from hengbot import me_absorbed_substitutes
+            reason = (self.last_reason or "relocation").removesuffix(me_absorbed_substitutes.CAST_SUFFIX)
+            return me_absorbed_substitutes.cast(self, snapshot, me_absorbed_substitutes.TELEPORTATION, reason)
         from hengbot import realm_spells
         if not suffix and item.is_recall_scroll and snapshot.dungeon_level == 0 \
                 and not snapshot.player.recalling:
@@ -15281,6 +15288,10 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             # caster's Teleport stands in for it, then Short Teleport for a missing Phase Door
             # (realm_spells; a scroll never fails, so a carried one is read first).
             teleport = self._spell_escape_means(snapshot, SV_SCROLL_TELEPORT)
+        # Coordinator 2026-12-16 (n1-c life-240): the absorbed Teleportation with no Teleportation
+        # scroll left, and before the scroll off an urgent board (relocation_means, the one owner).
+        from hengbot import relocation_means  # import cycle
+        teleport = relocation_means.relocation_choice(self, snapshot, teleport)
         if teleport is not None or teleport_only:
             return teleport
         return (self._find_phase_scroll(snapshot)

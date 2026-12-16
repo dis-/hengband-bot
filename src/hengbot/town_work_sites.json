@@ -20562,6 +20562,20 @@
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "relocation_means.py:absorbed_teleportation": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "relocation_means.py:relocation_choice": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "reset_recall.py:carried": {
     "classification": "data",
     "rows": [

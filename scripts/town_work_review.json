@@ -29950,5 +29950,27 @@
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
+  },
+  "relocation_means.py:absorbed_teleportation": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Coordinator 2026-12-16 (n1-c life-240, 48F death with the absorbed Teleportation unused): the class-16 absorbed Teleportation as a pseudo item (AbsorbedMeans, the Teleportation scroll's tval/sval) when cast_blocked allows it and it has a charge, under the scroll finders' refusals; None in a store; no command.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "relocation_means.py:relocation_choice": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "The one owner of which relocation means policy._escape_scroll returns: the found Teleportation scroll, or the absorbed Teleportation in its place when none is found or before it when the departure is not urgent and the power is reliable; no command.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
   }
 }
