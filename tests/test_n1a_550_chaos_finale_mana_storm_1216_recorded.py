@@ -218,6 +218,40 @@ class ChaosFinaleManaStorm550Test(unittest.TestCase):
         shallow = replace(near, dungeon_recall_depths=board.dungeon_recall_depths)
         self.assertEqual(healing_reserve.gate(policy, shallow, healing), 0)
 
+    # (g) ------------------------------------------------------------------------------------
+    # TEST_FAKERY_LINT_ALLOW: recorded-mutated: the learned spell (a list row) and the fourth book added at Lv45
+    def test_g_black_market_buys_restore_mana_and_star_healing(self):
+        """Stage b part 3 (coordinator 2026-12-16): the visited Black Market's optional purchase
+        owes Restore Mana and *Healing* up to the carry, only once Mana Storm is learned and the
+        fourth book owned; never Healing or Resistance for this style."""
+        from hengbot.model import SV_POTION_RESTORE_MANA, SV_POTION_STAR_HEALING
+        policy, board = self.town()
+        restore = (TVAL_POTION, SV_POTION_RESTORE_MANA)
+        star = (TVAL_POTION, SV_POTION_STAR_HEALING)
+        self.assertEqual(angband_finale.shortage(policy, board, restore), 0)   # recorded Lv40
+        learned, _book = self.with_book(board, 45)
+        self.assertEqual(angband_finale.shortage(policy, learned, star), 0)     # not learned
+        level, mana, _ = realm_spells.derived(realm_spells.realm_spell(realm_spells.REALM_CHAOS,
+                                                                       STORM))
+        realm_spells.observe_list(policy, {
+            "type": "spell_list", "turn": learned.turn,
+            "player": {"mp": learned.player.mp, "level": 45, "status": {"stun_rank": 0}},
+            "spell_list": {"realm_id": realm_spells.REALM_CHAOS, "spells": [
+                {"spell_id": STORM, "level": level, "mana": realm_spells.need_mana(mana),
+                 "fail": 43, "status": "available"}]}})
+        figures = mana_storm.board(policy, learned)
+        self.assertEqual(angband_finale.shortage(policy, learned, restore),
+                         figures.carry - angband_finale.owned(policy, learned, restore))
+        self.assertEqual(angband_finale.shortage(policy, learned, star),
+                         max(0, 15 - angband_finale.owned(policy, learned, star)))
+        self.assertGreater(angband_finale.shortage(policy, learned, restore), 0)
+        self.assertEqual(angband_finale.shortage(policy, learned, (TVAL_POTION, SV_POTION_HEALING)), 0)
+        ware = InventoryItem(slot="a", name="魔力復活の薬", count=5, tval=TVAL_POTION,
+                             sval=SV_POTION_RESTORE_MANA, aware=True, known=True)
+        self.assertTrue(angband_finale.black_market_wanted(policy, learned, ware))
+        no_book = replace(learned, inventory=board.inventory)
+        self.assertEqual(angband_finale.shortage(policy, no_book, restore), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

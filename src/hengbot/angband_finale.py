@@ -60,8 +60,9 @@ from dataclasses import dataclass, field
 from hengbot import ability_sources, finale_style
 from hengbot import restore_mana_target
 from hengbot.model import (
-    DUNGEON_ANGBAND, SV_POTION_HEALING, SV_POTION_RESISTANCE, SV_POTION_RESTORE_MANA,
-    SV_POTION_STAR_HEALING, SV_SCROLL_TELEPORT, TVAL_FOOD, TVAL_POTION, TVAL_SCROLL,
+    DUNGEON_ANGBAND, STORE_BLACK, SV_POTION_HEALING, SV_POTION_RESISTANCE,
+    SV_POTION_RESTORE_MANA, SV_POTION_STAR_HEALING, SV_SCROLL_TELEPORT, TVAL_FOOD, TVAL_POTION,
+    TVAL_SCROLL,
 )
 
 # The floor the 95F exploration happens on (angband_cap.ANGBAND_DEPTH_CAP): a character whose
@@ -599,7 +600,12 @@ def shortage(policy, snapshot, kind) -> int:
     """What the purchases still owe the count of ``kind``: the stock owned (pack and Home) while
     the character prepares; for a melee-finale candidate the *Healing* short of the Serpent's
     count (melee_finale ``shortage``, supervisor 2026-12-05), which the Black Market's existing
-    purchase buys (``black_market_wanted``)."""
+    purchase buys (``black_market_wanted``); for the Mana Storm finale's candidate the Restore Mana
+    and *Healing* short of its carry once the spell is learned and the book owned (spell_finale
+    ``shortage``)."""
+    if not preparing(snapshot) and finale_style.spell(snapshot):
+        from hengbot import spell_finale  # import cycle
+        return spell_finale.shortage(policy, snapshot, kind)
     if not preparing(snapshot) or _melee(snapshot):
         from hengbot import melee_finale  # import cycle
         return melee_finale.shortage(policy, snapshot, kind)
@@ -709,6 +715,13 @@ def black_market_units(policy, snapshot, item) -> int:
     quantities are unchanged)."""
     if preparing(snapshot) and not _melee(snapshot):
         return 0
+    if finale_style.spell(snapshot):
+        # The Mana Storm finale's Restore Mana and *Healing* (spell_finale ``shortage``).
+        store = getattr(snapshot, "store", None)
+        if (store is None or store.store_type != STORE_BLACK
+                or not getattr(item, "aware", True)):
+            return 0
+        return shortage(policy, snapshot, _kind(item))
     from hengbot import melee_finale  # import cycle
     return melee_finale.black_market_units(policy, snapshot, item)
 

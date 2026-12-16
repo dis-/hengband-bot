@@ -64,6 +64,30 @@ def _carry(policy, snapshot) -> dict:
     return carry
 
 
+def purchase_kinds() -> tuple:
+    """The Black Market wares the SPELL style buys ahead (coordinator 2026-12-16, stage b part 3):
+    Restore Mana and *Healing* (no town store sells them, store/articles-on-sale.cpp)."""
+    from hengbot import angband_finale  # import cycle
+    return (angband_finale.RESTORE_MANA, angband_finale.STAR_HEALING)
+
+
+def purchase_due(policy, snapshot) -> bool:
+    """The purchases start once Mana Storm is learned and the fourth book owned (Home included)."""
+    return (candidate(snapshot) and realm_spells.learned(policy, mana_storm.SPELL_ID)
+            and _book_count(policy, snapshot, owned=True) >= BOOK_COPIES)
+
+
+def shortage(policy, snapshot, kind) -> int:
+    """What the visited Black Market's optional purchase still owes the carry of a
+    ``purchase_kinds`` ware (pack and Home counted), else 0.  The optional purchase keeps the full
+    departure resupply's gold (policy_shop ``_black_market_optional_reserve_cap``)."""
+    if kind not in purchase_kinds() or not purchase_due(policy, snapshot):
+        return 0
+    from hengbot import angband_finale  # import cycle
+    target = _carry(policy, snapshot).get(kind) or 0
+    return max(0, target - angband_finale.owned(policy, snapshot, kind))
+
+
 def storm_cost(policy) -> int:
     """Mana Storm's mana: the last spell list's (it falls with the proficiency), else the formula
     at no proficiency."""
