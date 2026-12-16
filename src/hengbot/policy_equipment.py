@@ -45,6 +45,7 @@ from hengbot.wilderness_map import WildernessMap
 from hengbot.dungeon_knowledge import DungeonInfo
 from hengbot.speed_valuation import loadout_speed
 from hengbot.equipment_optimizer import (
+    ABILITY_FLAG,
     AMMUNITION_TVALS,
     FIXED_SLOTS,
     SLOT_BODY,
@@ -60,6 +61,7 @@ from hengbot.equipment_optimizer import (
     divable_depth,
     equipment_identity,
     equipment_move_identity,
+    loadout_abilities,
     operational_equipment_candidate,
     optimizer_item_projection,
     random_teleport_is_suppressed,
@@ -979,6 +981,14 @@ class EquipmentMixin:
         Keep their worn replacements in place until those items are actionable;
         coupled hand moves and moves using a retained source wait together
         to avoid assigning one physical item to two slots. Departure still compares against the full selected set.
+
+        The stage never takes off a depth ability (equipment_optimizer ``loadout_abilities``) that
+        both the worn kit and the selected set hold: a slot whose worn piece gives one the stage
+        would lack waits too, so the piece stays on until the waiting piece that replaces it is
+        worn.  n1-a life-550 2026-12-16 16:22 (decisions 19174-19199): the band-90 set wore the
+        Home's unidentified バジリスクの金の冠 {r毒} on the head, which waited for its *Identify*;
+        the body went ahead, 全耐性の強化鎖かたびら {r毒乱} was stowed and the worn kit lost
+        resist_pois for the 70F landing.
         """
         if not catalog:
             return target
@@ -996,6 +1006,25 @@ class EquipmentMixin:
             )
             and owned.id != getattr(current.item_at(slot), "id", None)
         }
+        if not waiting_slots:
+            return target
+        kept = loadout_abilities(current) & loadout_abilities(target)
+        while True:
+            self._close_waiting_slots(current, target, waiting_slots)
+            staged = self._staged_loadout(current, target, waiting_slots)
+            lost = {ABILITY_FLAG[name] for name in kept - loadout_abilities(staged)}
+            holders = {
+                slot for slot, worn in current.slots
+                if slot not in waiting_slots and worn.flags & lost
+            }
+            if not holders:
+                return staged
+            waiting_slots.update(holders)
+
+    @staticmethod
+    def _close_waiting_slots(current: Loadout, target: Loadout, waiting_slots: set) -> None:
+        """Add to ``waiting_slots`` the slots whose target piece is a worn piece a waiting slot
+        keeps, and both hands when either hand waits."""
         while waiting_slots:
             retained_ids = {
                 worn.id for slot in waiting_slots
@@ -1008,10 +1037,12 @@ class EquipmentMixin:
             if waiting_slots & {SLOT_MAIN_HAND, SLOT_SUB_HAND}:
                 dependent_slots.update({SLOT_MAIN_HAND, SLOT_SUB_HAND})
             if dependent_slots <= waiting_slots:
-                break
+                return
             waiting_slots.update(dependent_slots)
-        if not waiting_slots:
-            return target
+
+    @staticmethod
+    def _staged_loadout(current: Loadout, target: Loadout, waiting_slots: set) -> Loadout:
+        """``target`` with each waiting slot holding what ``current`` wears there."""
         slots = dict(target.slots)
         for slot in waiting_slots:
             worn = current.item_at(slot)

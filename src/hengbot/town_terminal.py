@@ -3024,10 +3024,17 @@ def supply_load_retained(policy, board, end) -> dict | None:
     from hengbot import item_fate, town_pack_budget
     if board.store is not None or not board.in_town:
         return None
+    # Only a ware that supplies one of the stop's conditions names the load: n1-a life-550
+    # 2026-12-16 16:24:10 stopped as supply-load-retained:depth_abilities on a refused *Identify*
+    # scroll, which supplies no depth ability.
+    table = readiness_table(policy, board)
+    kinds = {kind for name in end.conditions for kind in table.leaf_kinds(name)}
     refused = []
     for store_type, page in sorted(policy._visit_supplier_pages(board).items()):
         ware = policy._next_purchase_unreserved(replace(board, store=page))
         if ware is None or policy._shelf_row_composable(board, ware):
+            continue
+        if not any(policy._supply_ware(board, kind, store_type, ware) for kind in kinds):
             continue
         weight_departs = town_pack_budget.weight_departs(policy, board, ware, 1)
         slots = town_pack_budget.incoming_slots(board, ware, 1)
