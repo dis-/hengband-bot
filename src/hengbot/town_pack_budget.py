@@ -43,8 +43,10 @@ def explicit_pickup_cells(cells):
     """Let a walk end on cells whose objects the caller picks up on purpose.
 
     The floor-step budget is for implicit pickups (walking over a pile in
-    town picks it up); a mandatory pickup's own cell is not one.  Only
-    town_quest_reward asks it, for its allowlisted reward cells.
+    town picks it up); a mandatory pickup's own cell is not one.
+    town_quest_reward asks it for its allowlisted reward cells, and the town
+    map route (policy_town ``_town_map_goal_route_search``) for the refused
+    piles when no way to its target avoids them (``admit_route_piles``).
     """
     token = _EXPLICIT_PICKUP_CELLS.set(frozenset(cells))
     try:
@@ -658,24 +660,133 @@ def stacking_pile_objects(snapshot, grid) -> int:
     return stacking
 
 
-def floor_step_fits(snapshot, position) -> bool:
-    if pile_fits(snapshot, position):
+PILE_MEMORY = "_town_pile_memory"
+
+
+def observe_piles(policy, snapshot) -> None:
+    """Remember the town piles seen on this visit until their cell is seen empty.
+
+    A town board carries a pile only while its cell is in view, so the budget
+    read from the board alone answered by visibility.  n1-a life-550
+    (2026-12-16 20:27-20:36, town 0, inn leg town:cross-town-bm-tour:travel-1,
+    19 of 23 slots used): worthless piles lay on (22,93) and (22,94) in the
+    row-22 passage.  From (22,92) the pile was in view and refused, so the
+    route went round by (23,91); from (23,91) it was out of view and passed,
+    so the route came back by (22,92): '9' and '1' for 1500 decisions until
+    loop-detected.  The pile's slots are kept, not the verdict, so the
+    reserve is asked again on every board (``pile_fits``): the pack getting
+    room admits it.  A new floor key (leaving town) starts an empty memory.
+    The policy's loot memory (``_known_loot``) is not this one: it drops junk
+    piles, and junk is exactly what the budget refuses to pick up here.
+    """
+    if not getattr(snapshot, "in_town", False):
+        setattr(policy, PILE_MEMORY, None)
+        return
+    piles = _visit_memory(policy, snapshot)["piles"]
+    for grid in snapshot.grids.values():
+        if not _seen_now(grid):
+            continue
+        if grid.object_count > 0:
+            piles[grid.position] = pile_slots(grid, snapshot)
+        else:
+            piles.pop(grid.position, None)
+
+
+def _visit_memory(policy, snapshot) -> dict:
+    """This town visit's memory, a new one on a new floor key."""
+    floor = tuple(snapshot.floor_key)
+    memory = getattr(policy, PILE_MEMORY, None)
+    if memory is None or memory["floor"] != floor:
+        memory = {"floor": floor, "piles": {}}
+        setattr(policy, PILE_MEMORY, memory)
+    return memory
+
+
+def _seen_now(grid) -> bool:
+    """Whether the board shows the cell's objects now.
+
+    A cell the wire board carries shows the objects the game's map shows
+    there; a cell merged from the policy's remembered map
+    (``currently_observed`` false) carries no objects at all.  ``in_view`` is
+    not a test: the protocol-4 board of n1-a life-550 had it false on every
+    cell, the player's own included.
+    """
+    return grid.currently_observed
+
+
+def remembered_piles(policy, snapshot) -> dict:
+    """This town visit's remembered piles (``observe_piles``): position -> pack slots."""
+    memory = getattr(policy, PILE_MEMORY, None) if policy is not None else None
+    if memory is None or memory["floor"] != tuple(snapshot.floor_key):
+        return {}
+    return memory["piles"]
+
+
+def _step_slots(policy, snapshot, position) -> int:
+    """Pack slots a step onto ``position`` fills: the pile shown now, else the remembered one."""
+    grid = snapshot.grids.get(position)
+    if grid is not None and grid.object_count > 0:
+        return pile_slots(grid, snapshot)
+    return remembered_piles(policy, snapshot).get(position, 0)
+
+
+def floor_step_fits(policy, snapshot, position) -> bool:
+    """The one answer to "may a town walk step onto ``position``" for the pack budget.
+
+    A refused pile is still a step when it is a sealed pocket's way out
+    (``sealed_pile_exits``) or when this board's town route found no way to
+    its target without the refused piles (``admit_route_piles``).
+    """
+    if pile_fits(policy, snapshot, position):
         return True
-    return position in sealed_pile_exits(snapshot)
+    return (position in sealed_pile_exits(policy, snapshot)
+            or position in _route_admitted(policy, snapshot))
 
 
-def pile_fits(snapshot, position) -> bool:
-    """The budget alone: a walk onto ``position`` keeps the terminal reserve."""
+def admit_route_piles(policy, snapshot, cells) -> None:
+    """Let this board's walk cross refused piles: no route to the target avoids them.
+
+    Only the town map route (policy_town ``_town_map_goal_route_search``)
+    calls it, after its search without them failed: a remembered pile must
+    not leave the only way to a target without a path.  The pickup is the
+    cost, as for a sealed pocket's way out.  Kept for the board's turn only.
+    """
+    _visit_memory(policy, snapshot)["route_admitted"] = (snapshot.turn, frozenset(cells))
+
+
+def _route_admitted(policy, snapshot) -> frozenset:
+    memory = getattr(policy, PILE_MEMORY, None) if policy is not None else None
+    if memory is None or memory["floor"] != tuple(snapshot.floor_key):
+        return frozenset()
+    turn, cells = memory.get("route_admitted") or (None, frozenset())
+    return cells if turn == snapshot.turn else frozenset()
+
+
+def pile_fits(policy, snapshot, position) -> bool:
+    """The budget alone: a walk onto ``position`` keeps the terminal reserve.
+
+    The pile is the one the board shows, else the one this visit remembers
+    there (``observe_piles``), so the answer does not depend on whether the
+    cell is in view.
+    """
     if not getattr(snapshot, "in_town", False) or position in _EXPLICIT_PICKUP_CELLS.get():
         return True
-    grid = snapshot.grids.get(position)
-    return grid is None or permits(snapshot, pile_slots(grid, snapshot))
+    return permits(snapshot, _step_slots(policy, snapshot, position))
 
 
-_SEALED_CACHE: list = [None, frozenset()]
+def refused_piles(policy, snapshot) -> frozenset:
+    """Every shown or remembered town pile the budget refuses a step onto (``pile_fits``)."""
+    if not getattr(snapshot, "in_town", False):
+        return frozenset()
+    cells = {grid.position for grid in snapshot.grids.values() if grid.object_count > 0}
+    cells.update(remembered_piles(policy, snapshot))
+    return frozenset(cell for cell in cells if not pile_fits(policy, snapshot, cell))
 
 
-def sealed_pile_exits(snapshot) -> frozenset:
+_SEALED_CACHE: list = [None, None, frozenset()]
+
+
+def sealed_pile_exits(policy, snapshot) -> frozenset:
     """Refused piles that are the only way out of the player's cell or into an entrance.
 
     The budget keeps a walk off a pile whose pickup would eat the terminal
@@ -690,16 +801,16 @@ def sealed_pile_exits(snapshot) -> frozenset:
     travel-morivant-unavailable).  Where every passable non-entrance
     neighbour of the player's cell, or of a town entrance, is such a pile,
     those piles are walkable: the pickup is the cost, and the town's own
-    disposal and deposit flows restore the reserve afterwards.
+    disposal and deposit flows restore the reserve afterwards.  The refused
+    piles are the shown and the remembered ones (``refused_piles``).
     """
     if not getattr(snapshot, "in_town", False):
         return frozenset()
-    cached_board, cached = _SEALED_CACHE
-    if cached_board is snapshot:
+    cached_board, cached_policy, cached = _SEALED_CACHE
+    if cached_board is snapshot and cached_policy is policy:
         return cached
     grids = snapshot.grids
-    refused = {grid.position for grid in grids.values()
-               if grid.object_count > 0 and not pile_fits(snapshot, grid.position)}
+    refused = refused_piles(policy, snapshot)
     exits: set = set()
     if refused:
         centres = {snapshot.player.position}
@@ -719,7 +830,7 @@ def sealed_pile_exits(snapshot) -> frozenset:
             if ways and all(way in refused for way in ways):
                 exits.update(ways)
     result = frozenset(exits)
-    _SEALED_CACHE[0], _SEALED_CACHE[1] = snapshot, result
+    _SEALED_CACHE[0], _SEALED_CACHE[1], _SEALED_CACHE[2] = snapshot, policy, result
     return result
 
 
@@ -731,11 +842,16 @@ def _entrance(grid) -> bool:
     return grid.store_number >= 0 or grid.building_special >= 0 or grid.has_entrance
 
 
-def native_travel_fits(snapshot) -> bool:
-    # Native travel can traverse several pickup tiles before the next board.
-    return (not getattr(snapshot, "in_town", False)
-            or permits(snapshot, sum(pile_slots(grid, snapshot)
-                                     for grid in snapshot.grids.values())))
+def native_travel_fits(policy, snapshot) -> bool:
+    """Whether native travel may run: it can cross several piles before the next board.
+
+    The piles are the shown and the remembered ones (``_step_slots``).
+    """
+    if not getattr(snapshot, "in_town", False):
+        return True
+    cells = {grid.position for grid in snapshot.grids.values() if grid.object_count > 0}
+    cells.update(remembered_piles(policy, snapshot))
+    return permits(snapshot, sum(_step_slots(policy, snapshot, cell) for cell in cells))
 
 
 def incoming_slots(snapshot, item, quantity: int, stacks=None) -> int:

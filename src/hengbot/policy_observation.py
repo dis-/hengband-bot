@@ -23,7 +23,7 @@ from hengbot.town_visit import floor_holds, is_fresh_visit, town_holds
 from hengbot.warrior_optimization import character_intrinsic_flags
 from hengbot.equipment_optimizer import equipment_identity
 from hengbot.unwanted_kinds import own_book_tvals
-from hengbot import upkeep_substitute
+from hengbot import town_pack_budget, upkeep_substitute
 
 
 def _stuck_answer(reason: str | None) -> bool:
@@ -1392,6 +1392,8 @@ class ObservationMixin:
 
         # Owner 2026-11-20: the cells a named artifact was dropped on are not loot (sellable_artifacts).
         sellable_artifacts.observe(self, snapshot)
+        # The floor-step budget reads the piles seen on this town visit, not only those in view.
+        town_pack_budget.observe_piles(self, snapshot)
         treasure_before_observation = set(self._known_treasure)
         for grid in snapshot.grids.values():
             if grid.has_gold:

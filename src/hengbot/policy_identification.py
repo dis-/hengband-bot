@@ -363,7 +363,7 @@ class IdentificationMixin:
                     # where it is a sealed pocket's way out (floor_step_fits).
                     step = self._nearest_goal_step(
                         snapshot, lambda candidate: candidate.position in contents
-                        and pile_fits(snapshot, candidate.position)
+                        and pile_fits(self, snapshot, candidate.position)
                     )
                     if step is not None:
                         self.last_reason = "chest:collect-contents"
@@ -1696,7 +1696,7 @@ class IdentificationMixin:
         # The budget alone (pile_fits): a pile admitted only as the way out
         # of a sealed pocket (floor_step_fits) is still no loot target.
         refused_piles = {position for position in candidates
-                         if not pile_fits(snapshot, position)}
+                         if not pile_fits(self, snapshot, position)}
         self._deferred_loot.update(refused_piles)
         candidates -= refused_piles
         candidates = {

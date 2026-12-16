@@ -13,7 +13,8 @@ from hengbot import heroism_potion, quest_optional_carry, realm_spell_book, torc
 from hengbot import trap_detection_scrolls
 from hengbot import item_fate, launcher_upgrade, mining_oil_sale, spare_gear, surplus_artifact_sale
 from hengbot import bm_destruction_fund, casting_stat_drain, destruction_means
-from hengbot.town_pack_budget import explicit_pickup_cells_now, home_take_fits, native_travel_fits
+from hengbot.town_pack_budget import (admit_route_piles, explicit_pickup_cells, explicit_pickup_cells_now,
+                                      home_take_fits, native_travel_fits, refused_piles)
 from hengbot import destruction_use, ability_gear, consumable_policy, me_capability, town_pack_headroom
 from hengbot import item_use_route
 from hengbot import guardian_bounce_fallback, guardian_rumor, home_identification, home_pass_charge, town_end_mining, town_travel, unwieldable_digger
@@ -5826,7 +5827,7 @@ class TownMixin:
             # travel macro is issued through this method.
             no_route("hallucinated")
             return None
-        if not native_travel_fits(snapshot):
+        if not native_travel_fits(self, snapshot):
             no_route("pack-budget-floor-pickup")
             return None
         if goal not in snapshot.grids:
@@ -9826,7 +9827,18 @@ class TownMixin:
                             edges + 1,
                         )
                     )
-        return None
+        # No way avoids the refused piles (shown or remembered): cross them
+        # rather than leave the walk without a path (town_pack_budget
+        # ``admit_route_piles``).
+        refused = refused_piles(self, snapshot) - explicit_pickup_cells_now()
+        if not refused:
+            return None
+        with explicit_pickup_cells(explicit_pickup_cells_now() | refused):
+            route = self._town_map_goal_route_search(
+                snapshot, start, target, blocked, entrance_cells, allow_entrance_fallback)
+        if route is not None:
+            admit_route_piles(self, snapshot, {route.first_step} & refused)
+        return route
 
     def _town_map_descent_entrance(self, snapshot: Snapshot) -> Position | None:
         """The town map's '>' entrance, but only when the bot would descend on
