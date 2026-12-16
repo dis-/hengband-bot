@@ -49,11 +49,9 @@ class N1a550TownPileMemory1216Test(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.decisions = json.loads(_xz("decisions.json.xz"))
-        cls.boards = {}
-        for line in _xz("boards.jsonl.xz").splitlines():
-            if line.strip():
-                board = parse_snapshot(json.loads(line))
-                cls.boards[board.turn] = board
+        boards = [parse_snapshot(json.loads(line))
+                  for line in _xz("boards.jsonl.xz").splitlines() if line.strip()]
+        cls.boards = {board.turn: board for board in boards}
 
     def replay(self):
         """Yield (policy, board as decided, recorded key) for every recorded decision."""
