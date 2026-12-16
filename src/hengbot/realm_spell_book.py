@@ -347,9 +347,17 @@ PURCHASE_SPELL = {1: realm_spells.MAGIC_MAPPING, 2: realm_spells.TELEPORT_LEVEL,
 # The Chaos realm (supervisor 2026-12-14, n1-a's Chaos Warrior): the second book [カオス秘術] for
 # Teleport Other (level 25), then Word of Destruction (30) in the same book; the store tables
 # (articles-on-sale.cpp BOOK: CHAOS_BOOK 0 and 1, the Bookstore only, not the Magic shop) and the
-# costs (BaseitemDefinitions.jsonc ids 383 / 384: 100 / 1000) are the Sorcery's.  Its third and
-# fourth books hold attack spells the stage-1 bot does not cast: not bought.
-CHAOS_PURCHASE_SPELL = {1: realm_spells.CHAOS_TELEPORT_OTHER}
+# costs (BaseitemDefinitions.jsonc ids 383 / 384: 100 / 1000) are the Sorcery's.  The fourth book
+# [ハルマゲドン大全] for Mana Storm (level 45), the finale's attack (supervisor 2026-12-16,
+# chaos-finale-mana-storm-1216, finale_style SPELL): no store table names it, so it is bought where
+# a visited Black Market shows it, from the gold above the full departure resupply
+# (``purchase_units``), one copy; a found second copy is the kept spare (``SPARE_BOOKS_BY_TVAL``).
+# Id 386 is IGNORE_ACID / ELEC / FIRE / COLD: it does not burn, only a thief takes it.  The third
+# book holds attack spells the bot does not cast: not bought.
+CHAOS_FINALE_BOOK = realm_spells.realm_spell(realm_spells.REALM_CHAOS,
+                                             realm_spells.CHAOS_MANA_STORM).book
+CHAOS_PURCHASE_SPELL = {1: realm_spells.CHAOS_TELEPORT_OTHER,
+                        CHAOS_FINALE_BOOK: realm_spells.CHAOS_MANA_STORM}
 PURCHASE_SPELLS = {realm_spells.REALM_SORCERY: PURCHASE_SPELL,
                    realm_spells.REALM_CHAOS: CHAOS_PURCHASE_SPELL}
 # The store whose tables stock each realm's first two books (articles-on-sale.cpp).
@@ -438,5 +446,11 @@ def home_missing(policy, snapshot, item) -> int:
     home = [stock for stock in (getattr(policy, "_home_knowledge_items", ()) or ())
             if is_cast_book(stock) and stock.tval == item.tval and stock.sval == item.sval]
     if not home or item is not home[0]:
+        return 0
+    if ((item.tval, item.sval) == (realm_spells.CHAOS.book_tval, CHAOS_FINALE_BOOK)
+            and snapshot.player.level + SECOND_BOOK_LEAD_LEVELS
+            < _purchase_level(realm_spells.REALM_CHAOS, CHAOS_FINALE_BOOK)):
+        # The finale's book is carried only once its spell is near (chaos-finale-mana-storm-1216):
+        # before that it waits at Home, out of a thief's reach.
         return 0
     return int(realm_spells.book_item(snapshot, item.sval, item.tval) is None)

@@ -83,6 +83,8 @@ LEARN_LEVEL_PERCENT, MANA_COST_PERCENT, DIFFICULTY_STEP = 30, 15, 3
 PY_MAX_LEVEL = 50
 # mod_need_mana (spell/spell-info.cpp:41-60) and SPELL_EXP_EXPERT (player/player-skill.cpp:34).
 MANA_CONST, MANA_DIV, SPELL_EXP_EXPERT = 2400, 4, 1400
+DEC_MANA_DIV = 3
+SPELL_EXP_MASTER = 1600     # player/player-skill.cpp:35 (spell_chance's second -1)
 MAX_FAILURE = 95
 CLASS_MIN_FAILURE = 5       # has_magic_fail_rate_cap (spell-info.cpp:168-173)
 # player/player-status-table.cpp adj_mag_fail / adj_mag_stat, by stat index (3 .. 18/220+).
@@ -220,6 +222,9 @@ CHAOS_SPELLS = (
     _chaos(31, "Call_the_Void", ("虚無召来", "Call the Void"), 49, 100, 85),
 )
 CHAOS_TELEPORT_SELF, CHAOS_TELEPORT_OTHER, CHAOS_WORD_OF_DESTRUCTION = 7, 13, 14
+# realm-chaos.cpp:468-470: fire_ball(MANA, dir, 300 + plev * 4, rad 4), the finale's attack
+# (finale_style SPELL, mana_storm).
+CHAOS_MANA_STORM = 29
 
 
 @dataclass(frozen=True)
@@ -247,10 +252,13 @@ class Realm:
 SORCERY = Realm(REALM_SORCERY, TVAL_SORCERY_BOOK, SPELLS, {PLAYER_CLASS_ROGUE: -2}, CAST_BOOKS,
                 LEARN_ORDER, ESCAPE_SPELLS, (TELEPORT, PHASE_DOOR))
 # The Chaos Warrior's study order (supervisor 2026-12-14): the escape, the *Destruction*, the
-# Teleport Away, then the rest of the four books in book order.  It casts only the three: its fight
-# is melee (class_roles WARRIOR_PLAY_CLASSES); the other spells are learned (the study needs one per
-# new slot) but not cast (stage 2).
-CHAOS_LEARN_PRIORITY = (CHAOS_TELEPORT_SELF, CHAOS_WORD_OF_DESTRUCTION, CHAOS_TELEPORT_OTHER)
+# Teleport Away, then Mana Storm (supervisor 2026-12-16, chaos-finale-mana-storm-1216: the finale's
+# attack, finale_style SPELL, learned at the first slot once Lv45 and the fourth book allow it), then
+# the rest of the four books in book order.  Below 95F it casts only the first three: its ordinary
+# fight is melee (class_roles WARRIOR_PLAY_CLASSES); the other spells are learned (the study needs one
+# per new slot) but not cast.
+CHAOS_LEARN_PRIORITY = (CHAOS_TELEPORT_SELF, CHAOS_WORD_OF_DESTRUCTION, CHAOS_TELEPORT_OTHER,
+                        CHAOS_MANA_STORM)
 CHAOS = Realm(REALM_CHAOS, TVAL_CHAOS_BOOK, CHAOS_SPELLS, {PLAYER_CLASS_CHAOS_WARRIOR: 0},
               (0, 1, 2, 3),
               CHAOS_LEARN_PRIORITY + tuple(spell.spell_id for spell in CHAOS_SPELLS
@@ -320,10 +328,11 @@ def derived(spell: Spell, aptitude: int | None = None) -> tuple[int, int, int]:
     return level, mana, difficulty
 
 
-def need_mana(mana: int, exp: int = 0) -> int:
-    """mod_need_mana for a magic realm without dec_mana: the cost at proficiency ``exp``."""
+def need_mana(mana: int, exp: int = 0, *, dec_mana: bool = False) -> int:
+    """mod_need_mana (spell-info.cpp:44-62) for a magic realm: the cost at proficiency ``exp``,
+    ``dec_mana`` worn (DEC_MANA_DIV 3 for MANA_DIV 4)."""
     need = mana * (MANA_CONST + SPELL_EXP_EXPERT - exp) + (MANA_CONST - 1)
-    return max(1, need * MANA_DIV // (MANA_CONST * MANA_DIV))
+    return max(1, need * (DEC_MANA_DIV if dec_mana else MANA_DIV) // (MANA_CONST * MANA_DIV))
 
 
 def _int_index(player) -> int | None:
@@ -348,12 +357,28 @@ def stun_penalty(player) -> int:
 def formula_fail(spell: Spell, player, *, mana_short: int = 0) -> int:
     """spell_chance with no proficiency, equipment or alignment term (the list's number is the
     game's own; this is only the reading before a list was shown)."""
-    level, _mana, difficulty = derived(spell)
-    index = _int_index(player)
-    stat = ADJ_MAG_STAT[max(0, min(index, len(ADJ_MAG_STAT) - 1))] if index is not None else 0
-    chance = difficulty - 3 * (player.level - level) - 3 * (stat - 1) + 5 * max(0, mana_short)
-    chance = max(chance, min_failure(player)) + stun_penalty(player)
-    return min(chance, MAX_FAILURE)
+    return spell_chance(spell, player.level, _int_index(player), mana_short=mana_short,
+                        stun=stun_penalty(player))
+
+
+def spell_chance(spell: Spell, level: int, int_index: int | None, *, exp: int = 0,
+                 dec_mana: bool = False, easy_spell: bool = False, mana_short: int = 0,
+                 stun: int = 0) -> int:
+    """spell_chance (spell-info.cpp:144-247) for a class of the fail-rate cap with no riding,
+    alignment, icky-wield or hard-spell term: the realm's difficulty less 3 per level above the
+    spell's and 3 per adj_mag_stat step, 5 per missing mana, the DEC_MANA / EASY_SPELL steps of
+    mod_spell_chance_1, the floor adj_mag_fail (at least 5), the stun, the 95 cap, the proficiency's
+    -1 at EXPERT and at MASTER, then mod_spell_chance_2's DEC_MANA -1 (never below 0)."""
+    spell_level, _mana, difficulty = derived(spell)
+    stat = (ADJ_MAG_STAT[max(0, min(int_index, len(ADJ_MAG_STAT) - 1))]
+            if int_index is not None else 0)
+    chance = difficulty - 3 * (level - spell_level) - 3 * (stat - 1) + 5 * max(0, mana_short)
+    chance -= 4 if dec_mana and easy_spell else 3 if easy_spell else 2 if dec_mana else 0
+    floor = (ADJ_MAG_FAIL[max(0, min(int_index, len(ADJ_MAG_FAIL) - 1))]
+             if int_index is not None else 0)
+    chance = min(max(chance, max(CLASS_MIN_FAILURE, floor)) + stun, MAX_FAILURE)
+    chance -= int(exp >= SPELL_EXP_EXPERT) + int(exp >= SPELL_EXP_MASTER)
+    return max(chance - int(dec_mana), 0)
 
 
 # -- what the game showed ---------------------------------------------------------------------

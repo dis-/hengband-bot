@@ -1,0 +1,169 @@
+"""The Mana Storm finale's town side: readiness, the finale_unmet rows and the kept stock (stage a).
+
+Owner 2026-12-16 (verbatim): 「n1-a 混沌の戦士(カオス)は最終戦を魔力の嵐で戦う方が条件を満たしやすい
+ことが多い。最終戦用の準備をしておいて」.  Supervisor 2026-12-16 (chaos-finale-mana-storm-1216, stage
+a): the Chaos Warrior's finale (finale_style ``SPELL``) is the DEVICE plan with Mana Storm as the
+attack.  Its battle provider, the 95F cap's lift and the descent are stage (b) and not written, so
+the style is not played (finale_style ``ACTIVE_STYLES``) and the readiness is never ready
+(``BATTLE_PROVIDER_IMPLEMENTED``): the character explores under the 95F cap and fights in melee
+below it, exactly as before.
+
+* ``candidate``: the SPELL style with the Serpent of Chaos alive, at any level -- the preparation
+  starts now (the book is bought and learned from Lv42 / Lv45: realm_spell_book, realm_spells).
+* ``readiness`` (angband_finale ``observe`` keeps it on a town board as the finale's report; the
+  heartbeat's ``finale_unmet`` lists its unmet rows, life_records):
+  - ``owned`` / ``carried``: the DEVICE carry (angband_finale ``CARRY``: Healing 30, *Healing* 15,
+    Resistance 20, Teleportation 40), the Restore Mana of the Mana Storm plan's carry (mana_storm
+    ``board``), and the fourth book ``book_chaos_4`` (one copy);
+  - ``spell``: ``mana_storm`` learned, ``mana_storm_casts`` per full MP (at least
+    mana_storm ``MIN_CASTS_PER_MP``) and ``mana_storm_failure`` (at most ``MAX_FAILURE``) on this
+    board -- the board's ``max_mp`` holds the gloves that cumber spells and the armour above the
+    weight limit, so they count here and nowhere else; ``realm`` when the realm is not Chaos;
+  - ``equipment_worn`` / ``equipment_owned``: the DEVICE gates on the worn board (angband_finale
+    ``board_missing``: the 99F depth abilities with telepathy and the required resistances, speed
+    +25, the *Destruction* means, resist curse, resist blindness or light), CON 18/200
+    (equipment_optimizer ``FINALE_CON_MINIMUM``) and the INT line (mana_storm ``INT_LINE``) in
+    place of the Rockets' 18/120;
+  - ``battle_loop``: not ready while the provider is not written.
+* ``kept_supply`` (item_fate ``supply_kept``): a stack of the carry's kinds is never sold or
+  destroyed while the rest of the owned stock (pack and Home) is short of its count, from now on.
+* ``reserve_due`` (healing_reserve ``finale_reserve``): the ordinary heals stop drinking the
+  Healing family below the carry only once the finale is near -- Mana Storm learned, the fourth
+  book owned and the 95F recall depth reached (coordinator 2026-12-16: before that the character
+  fights in melee at 60-70F with no absorbed heal, and refusing the potions costs more than it saves).
+"""
+from __future__ import annotations
+
+from hengbot import finale_style, mana_storm, realm_spells
+
+BATTLE_PROVIDER_IMPLEMENTED = False
+BATTLE_PROVIDER_REASON = "spell battle provider not implemented"
+BOOK_ROW = "book_chaos_4"
+BOOK_COPIES = 1
+SERPENT_QUEST = 9          # lib/edit/quests 009_SerpentOfChaos
+CON_INDEX, INT_INDEX = 4, 1   # PlayerState.stat_use order (STR, INT, WIS, DEX, CON, CHR)
+
+
+def candidate(snapshot) -> bool:
+    """The SPELL style with the Serpent of Chaos alive."""
+    if not finale_style.spell(snapshot):
+        return False
+    from hengbot import angband_finale  # import cycle
+    quest = (getattr(snapshot, "quests", None) or {}).get(SERPENT_QUEST)
+    return quest is None or quest.status not in angband_finale.DONE_STATUSES
+
+
+def _carry(policy, snapshot) -> dict:
+    """{kind: count}: the DEVICE carry and the plan's Restore Mana (None: not computable)."""
+    from hengbot import angband_finale  # import cycle
+    carry = dict(angband_finale.CARRY)
+    carry[angband_finale.RESTORE_MANA] = mana_storm.board(policy, snapshot).carry
+    return carry
+
+
+def _row(measured: int, required: int | None) -> dict:
+    return {"measured": measured, "required": required,
+            "ready": required is not None and measured >= required}
+
+
+def _book_count(policy, snapshot, *, owned: bool) -> int:
+    from hengbot import realm_spell_book  # import cycle
+    tval = realm_spells.CHAOS.book_tval
+    carried = sum(item.count for item in snapshot.inventory
+                  if realm_spell_book.is_cast_book(item) and item.tval == tval
+                  and item.sval == mana_storm.BOOK)
+    return realm_spell_book._owned(policy, snapshot, mana_storm.BOOK, tval) if owned else carried
+
+
+def supply_rows(policy, snapshot, *, owned: bool = True) -> dict:
+    """The carry's rows and the book's, counted in the pack and the Home (``owned``) or the pack."""
+    from hengbot import angband_finale  # import cycle
+    rows = {}
+    for kind, count in _carry(policy, snapshot).items():
+        measured = (angband_finale.owned(policy, snapshot, kind) if owned
+                    else angband_finale.carried(snapshot, kind))
+        rows[angband_finale.SUPPLY_NAMES[kind]] = _row(measured, count)
+    rows[BOOK_ROW] = _row(_book_count(policy, snapshot, owned=owned), BOOK_COPIES)
+    return rows
+
+
+def spell_rows(policy, snapshot) -> dict:
+    """The spell's conditions on this board (mana_storm ``board``)."""
+    figures = mana_storm.board(policy, snapshot)
+    rows = {"mana_storm": {"ready": realm_spells.learned(policy, mana_storm.SPELL_ID)},
+            "mana_storm_casts": _row(figures.casts, mana_storm.MIN_CASTS_PER_MP)}
+    rows["mana_storm_failure"] = {"measured": figures.fail, "required": mana_storm.MAX_FAILURE,
+                                  "ready": figures.fail <= mana_storm.MAX_FAILURE}
+    realm = realm_spells.realm_of(policy, snapshot)
+    if realm is None or realm.realm_id != realm_spells.REALM_CHAOS:
+        rows["realm"] = {"ready": False}
+    return rows
+
+
+def _stat(snapshot, index: int) -> int | None:
+    values = getattr(snapshot.player, "stat_use", ()) or ()
+    return int(values[index]) if len(values) > index else None
+
+
+def board_missing(policy, snapshot) -> list:
+    """The DEVICE gates the worn board misses (angband_finale ``board_missing``), CON 18/200 and
+    the INT line."""
+    from hengbot import angband_finale  # import cycle
+    from hengbot.equipment_optimizer import FINALE_CON_GATE, FINALE_CON_MINIMUM
+    missing = list(angband_finale.board_missing(policy, snapshot))
+    constitution, intelligence = _stat(snapshot, CON_INDEX), _stat(snapshot, INT_INDEX)
+    if constitution is not None and constitution < FINALE_CON_MINIMUM:
+        missing.append(FINALE_CON_GATE)
+    if intelligence is not None and intelligence < mana_storm.INT_LINE:
+        missing.append(mana_storm.INT_LINE_LABEL)
+    return sorted(missing)
+
+
+def readiness(policy, snapshot) -> dict:
+    """The rows on this board (record and report only: never ready before stage b)."""
+    worn = board_missing(policy, snapshot)
+    report = {
+        "style": finale_style.SPELL,
+        "owned": supply_rows(policy, snapshot),
+        "carried": supply_rows(policy, snapshot, owned=False),
+        "spell": spell_rows(policy, snapshot),
+        "equipment_owned": {"missing": list(worn), "ready": not worn, "judged": "worn"},
+        "equipment_worn": {"missing": list(worn), "ready": not worn},
+        "battle_loop": {"ready": BATTLE_PROVIDER_IMPLEMENTED,
+                        "reason": None if BATTLE_PROVIDER_IMPLEMENTED else BATTLE_PROVIDER_REASON},
+        "figures": mana_storm.board(policy, snapshot).as_dict(),
+        "int_line": mana_storm.INT_LINE,
+    }
+    report["ready"] = ready(report)
+    return report
+
+
+def ready(report: dict) -> bool:
+    rows = [*report.get("owned", {}).values(), *report.get("spell", {}).values(),
+            report.get("equipment_owned", {}), report.get("battle_loop", {})]
+    return bool(rows) and all(row.get("ready") for row in rows)
+
+
+def kept_supply(policy, snapshot, item) -> bool:
+    """A stack of the carry's kinds the count needs: without it the rest of the owned stock (pack
+    and Home) is short of the count (a Restore Mana plan not computable keeps every one)."""
+    if snapshot is None or not getattr(item, "aware", True) or not candidate(snapshot):
+        return False
+    from hengbot import angband_finale  # import cycle
+    kind = (item.tval, item.sval)
+    carry = _carry(policy, snapshot)
+    if kind not in carry:
+        return False
+    count = carry[kind]
+    return count is None or angband_finale.owned(policy, snapshot, kind) - item.count < count
+
+
+def reserve_due(policy, snapshot) -> bool:
+    """The Healing-family reserve holds (healing_reserve ``finale_reserve``): a candidate with Mana
+    Storm learned, the fourth book owned and the 95F recall depth reached (angband_finale
+    ``PREPARE_DEPTH``, the depth the other styles' ``preparing`` reads)."""
+    if not candidate(snapshot) or not realm_spells.learned(policy, mana_storm.SPELL_ID):
+        return False
+    from hengbot import angband_finale  # import cycle
+    return (_book_count(policy, snapshot, owned=True) >= BOOK_COPIES
+            and angband_finale.angband_depth(snapshot) >= angband_finale.PREPARE_DEPTH)

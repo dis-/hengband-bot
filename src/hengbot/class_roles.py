@@ -111,6 +111,12 @@ def fights_finale_with_devices(class_id: Any) -> bool:
     return class_id == PLAYER_CLASS_MAGIC_EATER
 
 
+def fights_finale_with_spells(class_id: Any) -> bool:
+    """The class fights the 99F/100F finale with its realm's attack spell (the Chaos Warrior's
+    Mana Storm, owner 2026-12-16 「最終戦を魔力の嵐で戦う」); finale_style reads it."""
+    return class_id == PLAYER_CLASS_CHAOS_WARRIOR
+
+
 def class_row(rows: Mapping[str, Any] | None, class_id: Any, default: Any = None) -> Any:
     """``rows[str(class_id)]``; a class played as the Warrior falls back to the Warrior's row."""
     if not rows:

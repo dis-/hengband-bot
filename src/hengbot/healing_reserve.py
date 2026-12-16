@@ -86,9 +86,16 @@ def finale_won(snapshot) -> bool:
     return quest is not None and quest.status in angband_finale.DONE_STATUSES
 
 
-def finale_reserve(snapshot) -> bool:
+def finale_reserve(snapshot, policy=None) -> bool:
     """The finale's carry is the gate: a Magic-Eater whose finale is not won, preparing (the 95F
-    recall depth) or on a 50F+ floor (deep_admission ``verdict(..., "stand").deep``)."""
+    recall depth) or on a 50F+ floor (deep_admission ``verdict(..., "stand").deep``); a Mana Storm
+    Chaos Warrior (finale_style ``SPELL``) only once its finale is near (spell_finale
+    ``reserve_due``: the spell learned, the fourth book owned, the 95F recall depth reached;
+    coordinator 2026-12-16: before that it fights in melee with no absorbed heal and drinks as
+    before)."""
+    if finale_style.spell(snapshot) and not finale_won(snapshot):
+        from hengbot import spell_finale  # import cycle
+        return policy is not None and spell_finale.reserve_due(policy, snapshot)
     if not finale_style.device(snapshot) or finale_won(snapshot):
         return False
     return angband_finale.preparing(snapshot) or (not snapshot.in_town and deep_admission.verdict(
@@ -100,7 +107,8 @@ def gate(policy, snapshot, kind) -> int:
     angband_finale ``carry_counts``), the next fixed quest's heal potions; the larger."""
     if kind not in RESERVE_KINDS:
         return 0
-    finale = angband_finale.carry_counts(snapshot).get(kind, 0) if finale_reserve(snapshot) else 0
+    finale = (angband_finale.carry_counts(snapshot).get(kind, 0)
+              if finale_reserve(snapshot, policy) else 0)
     return max(finale, _quest_gate(policy, snapshot, kind))
 
 

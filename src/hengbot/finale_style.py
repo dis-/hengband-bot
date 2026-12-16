@@ -11,33 +11,50 @@ modules read this and never the class (scripts/finale_style_lint.py).
   a hit below 800 (angband_finale, angband_finale_battle; owner 2026-11-20).
 * ``MELEE``: the classes the bot plays as the Warrior (class_roles ``plays_as_warrior``: the
   Warrior, the Rogue) -- adjacent to the target, *Healing* below 800 (the design's sections 3-7).
+* ``SPELL``: the Chaos Warrior (class_roles ``fights_finale_with_spells``; owner 2026-12-16
+  「n1-a 混沌の戦士(カオス)は最終戦を魔力の嵐で戦う方が条件を満たしやすいことが多い」) -- the DEVICE
+  plan with Mana Storm as the attack (mana_storm: the figures; spell_finale: the town side).  A
+  Chaos Warrior of the Demon realm is SPELL too and never ready (spell_finale's ``realm`` row).
 * None: no finale plan for the class.
 
 ``ACTIVE_STYLES`` are the styles whose finale is played: the 95F exploration's preparation, the
 cap's lift, the descent and the battle.  The melee battle loop (stage S4) is not written, so
 ``MELEE`` is not among them: a melee character stays under the 95F cap exactly as before, and
-only the town-side readiness and keeps of stage S2 read ``MELEE`` (melee_finale).
+only the town-side readiness and keeps of stage S2 read ``MELEE`` (melee_finale).  ``SPELL`` is
+not among them either until its attack provider, the cap's lift and the descent are written
+(chaos-finale-mana-storm-1216 stage (b)): its readiness is reported, its stock kept and its book
+bought and learned; the character explores under the 95F cap and fights in melee below it.
 """
 from __future__ import annotations
 
-from hengbot.class_roles import fights_finale_with_devices, plays_as_warrior
+from hengbot.class_roles import (fights_finale_with_devices, fights_finale_with_spells,
+                                 plays_as_warrior)
 
 DEVICE = "device"
 MELEE = "melee"
-STYLES = (DEVICE, MELEE)
+SPELL = "spell"
+STYLES = (DEVICE, MELEE, SPELL)
 # The styles whose finale is played (prepared, lifted, descended to and fought).  MELEE joins
-# only with its battle loop (stage S4: scripts/finale_style_lint.py checks the two together).
+# only with its battle loop (stage S4: scripts/finale_style_lint.py checks the two together);
+# SPELL with its attack provider (spell_finale ``BATTLE_PROVIDER_IMPLEMENTED``).
 ACTIVE_STYLES = frozenset({DEVICE})
 
 
 def finale_style(snapshot) -> str | None:
-    """``DEVICE``, ``MELEE`` or None for the character of ``snapshot``."""
+    """``DEVICE``, ``SPELL``, ``MELEE`` or None for the character of ``snapshot``."""
     class_id = getattr(getattr(snapshot, "player", None), "class_id", None)
     if fights_finale_with_devices(class_id):
         return DEVICE
+    if fights_finale_with_spells(class_id):
+        return SPELL
     if plays_as_warrior(class_id):
         return MELEE
     return None
+
+
+def spell(snapshot) -> bool:
+    """The Mana Storm plan (spell_finale: its readiness, its kept stock)."""
+    return finale_style(snapshot) == SPELL
 
 
 def device(snapshot) -> bool:
