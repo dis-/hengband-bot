@@ -435,13 +435,18 @@ def observe(policy, snapshot) -> None:
         held.restore_mana_used = 0
         held.restore_mana_seen = None
         if not preparing(snapshot):
-            from hengbot import melee_finale  # import cycle
+            from hengbot import melee_finale, spell_finale  # import cycle
             held.supplied = False
             held.report = {}
             if melee_finale.candidate(snapshot):
                 # The melee finale's readiness (supervisor 2026-12-05, stage S2): reported only;
                 # the phase is not started and the cap not lifted (finale_style ACTIVE_STYLES).
                 held.report = melee_finale.readiness(policy, snapshot)
+                _keep_home_counts(policy)
+            elif spell_finale.candidate(snapshot):
+                # The Mana Storm finale (chaos-finale-mana-storm-1216 stage a): reported only, as
+                # the melee one; its stock is kept (spell_finale kept_supply).
+                held.report = spell_finale.readiness(policy, snapshot)
                 _keep_home_counts(policy)
             finale_prep.observe(policy, snapshot, None)
             return

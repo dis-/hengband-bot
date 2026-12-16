@@ -505,6 +505,12 @@ def finale_unmet(policy) -> list:
     for side in ("equipment_owned", "equipment_worn"):
         for name in (report.get(side) or {}).get("missing") or ():
             rows.append(f"{side}:{name}")
+    for name, row in (report.get("spell") or {}).items():
+        # The Mana Storm finale (spell_finale): "spell:mana_storm" until it is learned, the
+        # casts per full MP and the failure with their figures.
+        if not row.get("ready"):
+            figures = (f" {row.get('measured')}/{row.get('required')}" if "measured" in row else "")
+            rows.append(f"spell:{name}{figures}")
     battle = report.get("battle_loop")
     if battle is not None and not battle.get("ready"):
         rows.append(f"battle_loop:{battle.get('reason')}")  # the melee finale (melee_finale)
