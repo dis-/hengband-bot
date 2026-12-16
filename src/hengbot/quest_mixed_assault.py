@@ -50,6 +50,20 @@ its tracked summoner races ``living`` 0 and none of it on the board):
    (``navigator.mixed_assault_goal``) stays its target off the board at any age, at the cell a board
    last showed it on (``remain_seen``), until that cell is in the player's light and line with nothing on
    it (quest_room_sweep ``_in_light_and_line``, the sweep hunt's reading of a kept cell gone).
+   The way is chosen through the monsters (``_through``): a hostile of either side beside the player
+   on its next cell is struck (the plan's blow, combat_answer); only when that blow is refused, or a
+   monster not beside stands there, is the way chosen round the monsters seen (``board.occupied``).
+
+The walk does not go round the monsters it sees.  n1-d life-012 (Quest 33, 2026-12-17 01:47 and 01:51,
+Zombie Magic-Eater Lv46, HP 889/890 at the first, ``loop-detected``): the walk's target was the same
+Gachapin (index 10, last at (20,57)) on every board; its way changed with the monsters each cell
+showed.  On (12,37) two of the Queens' fire ants (race 548, GOOD, not the side 2 strikes) stood on
+(13,37) and (14,37) in the corridor down, the way round them led back by (11,38), where they were out
+of view and the way led through (12,37) again.  On (26,38) a monster on the north way at (25,43) sent
+the walk south by (27,37), from where it was out of view and the north way by (26,38) was the
+shorter.  '9' and '1' in turn, until the pingpong guard's escalation stopped the bot on a floor it
+cannot leave.  A seen monster moves and another cell shows others; a way that went round them was
+undone by the next cell.
 
 The walk's own member is not dropped for its age.  n1-c life-237 (Quest 33, 2026-12-13 06:57, Zombie
 Magic-Eater Lv46, stall:floor-dwell:quest-strategy:mixed-assault-walk at turn 4855834): telepathy
@@ -192,6 +206,25 @@ def _targets(policy, snapshot, navigator, plan, side) -> list[tuple[bool, tuple[
     return rows
 
 
+def _through(policy, snapshot, navigator, plan, board, goals) -> str | None:
+    """The walk's step on the way that does not go round the monsters (module docstring, n1-d
+    life-012): its next cell when nothing seen stands on it; the blow when a hostile of either side
+    stands there beside the player (the plan's ``board.beside``, combat_answer); else None (the walk
+    round them)."""
+    from hengbot import quest_room_sweep  # it asks this module for its rung
+
+    way = quest_room_sweep._path(policy, navigator, plan, snapshot, goals, split=False)
+    if len(way) < 2:
+        return None
+    if way[1] not in board.occupied:
+        return quest_plan_base._path_step(policy, snapshot, way, WALK_REASON)
+    blocker = next((monster for monster in board.beside if monster.position == way[1]), None)
+    if blocker is None:
+        return None
+    answer = combat_answer.adjacent_attack(policy, snapshot, [blocker], quest_plan_base.MELEE_REASON)
+    return None if answer is None else answer.key
+
+
 def key(policy, snapshot, navigator, plan, board, *, quiet: bool = False) -> str | None:
     """The assault's step on this board (module docstring), else None."""
     side = _side(plan)
@@ -229,6 +262,9 @@ def key(policy, snapshot, navigator, plan, board, *, quiet: bool = False) -> str
                     for summons, cell, index in targets})
     for _summons, _distance, cell, index in cells[:WALK_TRIES]:
         goals = {Position(cell[0] + dy, cell[1] + dx) for dy, dx in _NEIGHBOURS}
+        if (through := _through(policy, snapshot, navigator, plan, board, goals)) is not None:
+            navigator.mixed_assault_goal = index   # walked to until shown again or looked at empty
+            return through
         path = quest_room_sweep._path(policy, navigator, plan, snapshot, goals, board.occupied, split=False)
         if (stepped := quest_plan_base._path_step(policy, snapshot, path, WALK_REASON)) is not None:
             navigator.mixed_assault_goal = index   # walked to until shown again or looked at empty
