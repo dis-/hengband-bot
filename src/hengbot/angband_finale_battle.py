@@ -229,6 +229,9 @@ class Battle:
     prev_hp: int | None = None
     attacked: bool = False
     summoned: bool = False
+    # The monster indices on the previous board (``_observe``): a hostile not among them after our
+    # own chaotic effect is its summon (``chaotic_summons``).  A class default.
+    prior_monsters: frozenset = frozenset()
     stand: Stand | None = None
     sweep_refusals: int = 0           # the sweep's refused uses in a row
     restoration_read: int | None = None  # the game turn the rod list was last browsed for Restoration
@@ -719,6 +722,23 @@ def _wait_key(policy, snapshot, held: Battle) -> str:
     return WAIT_KEY
 
 
+# cmd-spell.cpp:1123: a failed Chaos-book cast's wild_magic (spells-random.cpp:253), whose rolls
+# 34-38 summon groups, activate_hi_summon and Cyberdemons with no monster's summon message.
+CHAOTIC_EFFECT = ("カオス的な効果を発生した！", "You produce a chaotic effect!")
+
+
+def _monster_indices(snapshot):
+    return {monster.index for monster in (*snapshot.visible_monsters, *snapshot.detected_monsters)}
+
+
+def chaotic_summons(snapshot, held: Battle) -> bool:
+    """Our own chaotic effect on this board with a monster not on the previous board: its summons,
+    answered as a monster's summon (``summoned``: the teleport)."""
+    if not any(effect in message for message in snapshot.messages for effect in CHAOTIC_EFFECT):
+        return False
+    return bool(_monster_indices(snapshot) - held.prior_monsters)
+
+
 def _observe(policy, snapshot, held: Battle) -> None:
     from hengbot import me_powerful_activation, summon_response  # import cycle
     hp = snapshot.player.hp
@@ -736,7 +756,9 @@ def _observe(policy, snapshot, held: Battle) -> None:
         held.hit_below = False
     elif held.attacked:
         held.hit_below = True
-    held.summoned = any(summon_response.summons_of(message) for message in snapshot.messages)
+    held.summoned = (any(summon_response.summons_of(message) for message in snapshot.messages)
+                     or chaotic_summons(snapshot, held))
+    held.prior_monsters = frozenset(_monster_indices(snapshot))
     _note_dud_melt(snapshot, held)
     held.shunned_seen = tuple((monster.name, monster.position.y, monster.position.x)
                               for monster in shunned(policy, snapshot))
@@ -831,7 +853,20 @@ def recall_permitted(policy, snapshot) -> bool:
         # Coordinator 2026-12-12: no way to the target out of the strong non-targets' lines
         # (``_shut_out_key``).
         or shut_out(policy, snapshot)
+        # Coordinator 2026-12-17 (stage b part 5): the Mana Storm finale with no cast left.
+        or spell_out(policy, snapshot)
         or _melee_abort(policy, snapshot))
+
+
+def spell_out(policy, snapshot) -> bool:
+    """The SPELL style's MP short of one Mana Storm with no Restore Mana carried: no attack is
+    left on this floor (the DEVICE's empty Rockets restore the same way), so the expedition
+    recalls and resupplies (``recall_permitted``) and ``_storm_key`` teleports off the line."""
+    if finale_style.finale_style(snapshot) != finale_style.SPELL:
+        return False
+    from hengbot import spell_finale  # import cycle
+    return (spell_finale.mana_short(policy, snapshot)
+            and _carried(snapshot, angband_finale.RESTORE_MANA) is None)
 
 
 def _melee_abort(policy, snapshot) -> bool:
@@ -1844,7 +1879,13 @@ def _storm_key(policy, snapshot, held: Battle, target) -> str | None:
     if realm_spells.cast_blocked(policy, snapshot):
         return _heal(policy, snapshot)
     if spell_finale.mana_short(policy, snapshot):
-        return _quaff(policy, snapshot, angband_finale.RESTORE_MANA, RESTORE_MANA_REASON)
+        restored = _quaff(policy, snapshot, angband_finale.RESTORE_MANA, RESTORE_MANA_REASON)
+        if restored is not None:
+            return restored
+        # No Restore Mana left (``spell_out``): the leave is decided (Word of Recall in
+        # ``recall_permitted``); this board is in the target's line with no attack, so the
+        # battle's teleport leaves it while the recall counts down.
+        return _teleport(policy, snapshot)
     key = spell_finale.storm_key(policy, snapshot, target.position)
     if key is None:
         return None
@@ -2488,7 +2529,8 @@ def _recall_record(policy, snapshot) -> tuple:
              ("restore-mana-overspent", angband_finale.restore_mana_overspent(policy, snapshot)),
              ("teleports-out", teleports_out(policy, snapshot)),
              ("starving-out", starving_out(policy, snapshot)),
-             ("shut-out", shut_out(policy, snapshot)))
+             ("shut-out", shut_out(policy, snapshot)),
+             ("spell-out", spell_out(policy, snapshot)))
     from hengbot import melee_finale_battle  # import cycle
     return (tuple(name for name, holds in cases if holds)
             + melee_finale_battle.abort_cases(policy, snapshot))

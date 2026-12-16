@@ -3,10 +3,10 @@
 Owner 2026-12-16 (verbatim): 「n1-a 混沌の戦士(カオス)は最終戦を魔力の嵐で戦う方が条件を満たしやすい
 ことが多い。最終戦用の準備をしておいて」.  Supervisor 2026-12-16 (chaos-finale-mana-storm-1216, stage
 a): the Chaos Warrior's finale (finale_style ``SPELL``) is the DEVICE plan with Mana Storm as the
-attack.  Its battle provider, the 95F cap's lift and the descent are stage (b) and not written, so
-the style is not played (finale_style ``ACTIVE_STYLES``) and the readiness is never ready
-(``BATTLE_PROVIDER_IMPLEMENTED``): the character explores under the 95F cap and fights in melee
-below it, exactly as before.
+attack.  Its battle is written (angband_finale_battle ``_storm_key``, ``spell_out``); its
+preparation phase is not (``PREPARATION_IMPLEMENTED``), so the style is not played (finale_style
+``ACTIVE_STYLES``) and the readiness is never ready: the character explores under the 95F cap and
+fights in melee below it, exactly as before.
 
 * ``candidate``: the SPELL style with the Serpent of Chaos alive, at any level -- the preparation
   starts now (the book is bought and learned from Lv42 / Lv45: realm_spell_book, realm_spells).
@@ -25,7 +25,7 @@ below it, exactly as before.
     command is refused while blind), CON 18/200
     (equipment_optimizer ``FINALE_CON_MINIMUM``) and the INT line (mana_storm ``INT_LINE``) in
     place of the Rockets' 18/120;
-  - ``battle_loop``: not ready while the provider is not written.
+  - ``battle_loop``: not ready while the preparation phase is not written (``PREPARATION_REASON``).
 * ``kept_supply`` (item_fate ``supply_kept``): a stack of the carry's kinds is never sold or
   destroyed while the rest of the owned stock (pack and Home) is short of its count, from now on.
 * ``reserve_due`` (healing_reserve ``finale_reserve``): the ordinary heals stop drinking the
@@ -37,8 +37,12 @@ from __future__ import annotations
 
 from hengbot import ability_sources, finale_style, mana_storm, realm_spells
 
-BATTLE_PROVIDER_IMPLEMENTED = False
-BATTLE_PROVIDER_REASON = "spell battle provider not implemented"
+# The battle is written (angband_finale_battle ``_storm_key`` and ``spell_out``); the preparation
+# phase is not: finale_prep's check step searches the Rockets' rank and its ammunition and food
+# steps are the Magic-Eater's, so the style is not played and the ``battle_loop`` row names that.
+BATTLE_PROVIDER_IMPLEMENTED = True
+PREPARATION_IMPLEMENTED = False
+PREPARATION_REASON = "spell preparation phase not implemented"
 STORM_REASON = "angband-finale:mana-storm"   # angband_finale_battle ``_storm_key``
 BLIND_GATE = "resist_blind"   # ``board_missing``: in place of the DEVICE's blindness-or-light
 BOOK_ROW = "book_chaos_4"
@@ -62,6 +66,30 @@ def _carry(policy, snapshot) -> dict:
     carry = dict(angband_finale.CARRY)
     carry[angband_finale.RESTORE_MANA] = mana_storm.board(policy, snapshot).carry
     return carry
+
+
+def purchase_kinds() -> tuple:
+    """The Black Market wares the SPELL style buys ahead (coordinator 2026-12-16, stage b part 3):
+    Restore Mana and *Healing* (no town store sells them, store/articles-on-sale.cpp)."""
+    from hengbot import angband_finale  # import cycle
+    return (angband_finale.RESTORE_MANA, angband_finale.STAR_HEALING)
+
+
+def purchase_due(policy, snapshot) -> bool:
+    """The purchases start once Mana Storm is learned and the fourth book owned (Home included)."""
+    return (candidate(snapshot) and realm_spells.learned(policy, mana_storm.SPELL_ID)
+            and _book_count(policy, snapshot, owned=True) >= BOOK_COPIES)
+
+
+def shortage(policy, snapshot, kind) -> int:
+    """What the visited Black Market's optional purchase still owes the carry of a
+    ``purchase_kinds`` ware (pack and Home counted), else 0.  The optional purchase keeps the full
+    departure resupply's gold (policy_shop ``_black_market_optional_reserve_cap``)."""
+    if kind not in purchase_kinds() or not purchase_due(policy, snapshot):
+        return 0
+    from hengbot import angband_finale  # import cycle
+    target = _carry(policy, snapshot).get(kind) or 0
+    return max(0, target - angband_finale.owned(policy, snapshot, kind))
 
 
 def storm_cost(policy) -> int:
@@ -167,8 +195,8 @@ def readiness(policy, snapshot) -> dict:
         "spell": spell_rows(policy, snapshot),
         "equipment_owned": {"missing": list(worn), "ready": not worn, "judged": "worn"},
         "equipment_worn": {"missing": list(worn), "ready": not worn},
-        "battle_loop": {"ready": BATTLE_PROVIDER_IMPLEMENTED,
-                        "reason": None if BATTLE_PROVIDER_IMPLEMENTED else BATTLE_PROVIDER_REASON},
+        "battle_loop": {"ready": PREPARATION_IMPLEMENTED,
+                        "reason": None if PREPARATION_IMPLEMENTED else PREPARATION_REASON},
         "figures": mana_storm.board(policy, snapshot).as_dict(),
         "int_line": mana_storm.INT_LINE,
     }
