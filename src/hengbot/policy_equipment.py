@@ -6,6 +6,7 @@ from hengbot import angband_finale, anti_magic_watch, finale_prep, realm_spells
 from hengbot import approach_answer, depth_gap_gear, destination_band_floor, home_pass_charge, home_take_admission, item_need, launcher_upgrade, spare_gear
 from hengbot import equipment_rules, equipment_visit_journal, haste_sustain
 from hengbot import item_fate, town_pack_headroom
+from hengbot import suppression_take
 from hengbot.item_identity import display_signature
 from hengbot.equipment_class_profile import EQUIPMENT_CLASS_PROFILES
 from hengbot.item_reservation import reserved_item_command, reservation_verdict
@@ -1747,6 +1748,9 @@ class EquipmentMixin:
         search_excluded |= finale_prep.excluded_ids(self, catalog)
         # A piece the barrier message revealed as anti-magic (anti_magic_watch, 2026-11-29).
         search_excluded |= anti_magic_watch.excluded_ids(self, snapshot, catalog)
+        # A Home piece waiting for its inscription whose take failed this visit
+        # (suppression_take): the search chooses a set without it instead of waiting for it.
+        search_excluded |= suppression_take.search_excluded_ids(self, catalog)
         return search_excluded
 
     def _equipment_search_signature(
@@ -1812,6 +1816,10 @@ class EquipmentMixin:
         # The culprits the barrier message revealed (anti_magic_watch): the search leaves them out.
         if (culprits := anti_magic_watch.search_key(self)):
             signature += (("anti-magic-culprits", culprits),)
+        # The Home pieces whose inscription take failed (suppression_take): the search leaves
+        # them out.
+        if (failed := suppression_take.search_excluded_ids(self, candidates.catalog)):
+            signature += (("suppression-take-failed", tuple(sorted(failed))),)
         # The sustained Speed doses (haste_sustain ``sustained``): the 70-90F band's sets.
         signature += (("haste-sustained", haste_sustain.sustained(self, snapshot)),)
         # The character's own abilities (the board's permanent sources, the search's
@@ -2095,8 +2103,13 @@ class EquipmentMixin:
                 held_preparation = WarriorOptimizationPreparation(
                     current_loadout(search_catalog), None, None, refused)
             else:
+                # A Home piece whose inscription take failed (suppression_take) is no longer one
+                # the visit's target may wear: the target loses it and the visit searches again.
+                failed = suppression_take.search_excluded_ids(self, candidates.catalog)
                 held_result, redecide = equipment_target.mapped_visit_target(
-                    held_target, search_catalog, candidates.curse_pinned)
+                    held_target,
+                    tuple(owned for owned in search_catalog if owned.id not in failed),
+                    candidates.curse_pinned)
                 if held_result is not None:
                     held_preparation = WarriorOptimizationPreparation(
                         current_loadout(search_catalog), held_result,

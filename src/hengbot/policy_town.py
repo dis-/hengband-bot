@@ -6,6 +6,7 @@ from hengbot.quest_strategies import heal_potion_svals
 from hengbot.item_identity import same_memory
 from hengbot import equipment_rules, finale_bm_tour, finale_descent, finale_hold, finale_prep, finale_teleport_tour
 from hengbot import angband_finale, home_take_admission, overweight_departure
+from hengbot import suppression_take
 from hengbot import deep_climb, departure_leaf_classes, dive_floor, dive_haul, fled_floor_stairs, fundraising_route, return_start
 from hengbot import hunt_items, recall_wait_rest, recall_wait_unknown_path, restock_wait
 from hengbot import arena, bm_tour, recall_stockout_travel, zul_trip
@@ -6453,6 +6454,10 @@ class TownMixin:
 
             home_owned = owned
             home_signature = action_value
+            # A deferral made for another purpose no longer refuses this take
+            # (suppression_take.deferral_refuses): lift it for the take's one
+            # retry, or the Home latches drop the deferred pending take.
+            suppression_take.release_for_take(self, home_signature)
             # The completed ~9 catalogue owns the identity and shelf ordinal.
             # Arm the ordinary derived-address withdrawal only outside; its
             # entrance path owns visit bounds, posting, page arithmetic, the
