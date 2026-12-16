@@ -7668,6 +7668,13 @@ class HomeMixin:
             )
             if quantity <= 0:
                 continue
+            if not home_take_admission.admit(self, snapshot, candidate, quantity):
+                # The executor would refuse and release it, and this binder would bind it
+                # again on the next decision (n1-a life-545 2026-11-27 03:11).  A refused
+                # digger settles its wait here as the executor's refusal settles it.
+                if candidate.is_digging_tool:
+                    self._home_digger_withdraw_pending = False
+                continue
             queued.append((candidate, quantity))
             queued_classes.add(item_class)
             if needs_slot:

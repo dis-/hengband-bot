@@ -816,6 +816,7 @@ GOAL_TYPING: tuple[GoalTypingRow, ...] = (
         ("home:withdraw-identify-staff-reserve", O, STORE_OPERATION),
         ("home:withdraw-surplus-identify-staff", O, STORE_OPERATION),
         ("home:defer-capacity", T, EFFECT),
+        ("home:defer-take-refused", T, EFFECT),
         ("home:process-next-batch-item", T, EFFECT),
         ("home:route-claim-unfulfilled", T, EFFECT),
         ("home:withdraw-failed-deferred", T, EFFECT),

@@ -9,13 +9,17 @@ import tests  # noqa: F401 -- isolate runtime files for a bare-module run
 
 import ast
 import inspect
+import json
 import textwrap
 import unittest
+from pathlib import Path
 
 import tests.test_policy_home as home_tests
-from hengbot import policy_home
+from hengbot import home_take_admission, policy_home
+from hengbot.model import _parse_items, parse_snapshot
+from hengbot.policy import HengbotPolicy
 
-
+DEADLOCK = Path(__file__).with_name("fixtures") / "incident-20260919-1509-departure-unsatisfiable.jsonl"
 
 class HomeTakeAdmissionBranchesTest(unittest.TestCase):
     def test_each_selecting_branch_is_admitted_or_named_exempt(self):
@@ -78,6 +82,56 @@ class BatchTakeTest(unittest.TestCase):
                          "town:entrance-step-off:home:atomic-withdraw-round-trip")
         self.assertEqual(list(policy._home_pending_batch), [policy._item_signature(other)])
         self.assertTrue(policy._home_withdrawal_queued)
+
+
+class CatalogueShortageAdmissionTest(unittest.TestCase):
+    """A catalogue shortage the admission refuses is not bound again and again in one visit.
+
+    Recorded Home knowledge and board (fixtures/incident-20260919-1509-departure-unsatisfiable,
+    rows 17 and 19).  The executor's refusal of a queued take (``_atomic_home_withdraw_dispatch_key``:
+    ``home_take_admission.record`` then ``_release_queued_home_take``) is applied by those same
+    calls after each binding, as queue -> refuse -> release.
+    """
+
+    def policy_and_board(self):
+        rows = [json.loads(line) for line in DEADLOCK.read_bytes().splitlines()]
+        policy = HengbotPolicy()
+        self.assertTrue(policy.consume_home_knowledge(
+            tuple(_parse_items(rows[17]["knowledge"]["items"]))))
+        policy._identification_need = "full"
+        policy._fundraising_mode = "prepare"
+        return policy, parse_snapshot(rows[19])
+
+    def test_a_kind_sold_this_visit_is_queued_at_most_once(self):
+        policy, board = self.policy_and_board()
+        self.assertTrue(policy._queue_home_catalogue_shortages(board))
+        sold_signature = policy._home_pending_item
+        sold = next(item for item in policy._home_knowledge_items
+                    if policy._item_signature(item) == sold_signature)
+
+        policy, board = self.policy_and_board()
+        # The visit's weight relief sold that kind.
+        policy._overweight_surplus_ledger = {
+            "epoch": policy._town_visit_epoch,
+            "sold": [policy._sale_item_identity(sold)], "sold_counts": []}
+        self.assertEqual(home_take_admission.refusal(policy, board, sold),
+                         home_take_admission.SOLD_THIS_VISIT)
+        queued = 0
+        for _decision in range(4):
+            policy._queue_home_catalogue_shortages(board)
+            held = [(branch, signature) for branch, signature in (
+                ("home-pending-item", policy._home_pending_item),
+                *(("home-pending-batch", entry) for entry in policy._home_pending_batch))
+                if signature == sold_signature]
+            queued += len(held)
+            for branch, signature in held:
+                home_take_admission.record(policy, board, signature)
+                policy._release_queued_home_take(branch, signature)
+            policy._home_pending_item = None
+            policy._home_pending_batch.clear()
+            policy._home_procurement_probe = None
+        # Unfixed: bound on each of the 4 decisions (n1-a life-545 2026-11-27 03:11, 34 times).
+        self.assertLessEqual(queued, 1)
 
 
 if __name__ == "__main__":
