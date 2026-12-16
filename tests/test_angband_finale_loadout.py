@@ -6,7 +6,8 @@ Owner, verbatim: 「装備は加速耐性テレパシーー知力耐久力を優
 耐性を必須とする。それ以降は加点式。」 and 「ほぼ推奨案で良いが、閃光と時間の耐性は1% 轟音は5% 成功率は
 不足1%につき5%」.
 ``finale_rank``: the gates (resist curse, resist blindness or light, telepathy, speed +25, INT
-18/150, CON 18/200, every element but light, sound and time) and the number met, then the score
+18/120 since the coordinator's 2026-12-16 (the owner's 18/150 before), CON 18/200, every element
+but light, sound and time) and the number met, then the score
 (HP times the energy per game turn, the optional resistances' shares, the Rockets' shortfall);
 AC and melee only between loadouts it holds equal; the band descent's half-melee limit is not
 asked.
@@ -82,9 +83,9 @@ class FinaleLoadoutTest(unittest.TestCase):
             # CON 18/200 over HP and speed
             ((gear("con", 45, GATES), metrics(10, speed=135, hp=900, constitution=218)),
              (gear("weak", 45, GATES), metrics(10, speed=150, hp=1500, constitution=217)), "con"),
-            # INT 18/150 likewise
-            ((gear("int", 45, GATES), metrics(10, speed=135, intelligence=168)),
-             (gear("dull", 45, GATES), metrics(10, speed=150, intelligence=167)), "int"),
+            # INT 18/120 likewise (coordinator 2026-12-16; the owner's 18/150 before)
+            ((gear("int", 45, GATES), metrics(10, speed=135, intelligence=138)),
+             (gear("dull", 45, GATES), metrics(10, speed=150, intelligence=137)), "int"),
             # the score: HP times the energy (HP 1100 at +25, 35, over HP 1000 at +28, 37)
             ((gear("hp", 45, GATES), metrics(10, speed=135, hp=1100)),
              (gear("speed", 45, GATES), metrics(10, speed=138, hp=1000)), "hp"),
@@ -257,7 +258,9 @@ class FinaleRecordedCatalogTest(unittest.TestCase):
         self.assertEqual(failures, ())
         names = {slot: item.item.name for slot, item in best.slots}
         self.assertIn("ハーゲンのスピア", names["main_hand"] + names["sub_hand"])
-        self.assertIn("サルケットス", names["body"])
+        # On the owner's 18/150 line the body was ★革製スケイル・メイル『サルケットス』; with the
+        # coordinator's 18/120 (2026-12-16) the score takes ★カスパニオンの重鎖かたびら.
+        self.assertIn("カスパニオン", names["body"])
         # The gates' pass alone reaches it (about 1.9 million nodes; the whole order's pass over
         # the same catalog visits about 30 million).
         self.assertLess(found.nodes, 5_000_000)

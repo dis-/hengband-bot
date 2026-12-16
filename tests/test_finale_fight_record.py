@@ -55,8 +55,8 @@ class FinaleFightRecordTest(unittest.TestCase):
     def tearDown(self):
         self.scratch.cleanup()
 
-    def observe(self, snapshot, reason="angband-finale:hold"):
-        life_records.observe(self.policy, snapshot, ";", reason, None, 0.0, 10_000)
+    def observe(self, snapshot, reason="angband-finale:hold", key=";"):
+        life_records.observe(self.policy, snapshot, key, reason, None, 0.0, 10_000)
 
     def lines(self):
         path = Path(self.scratch.name) / finale_fight_record.FILE
@@ -88,6 +88,48 @@ class FinaleFightRecordTest(unittest.TestCase):
         self.assertEqual(line["summons"], 1)
         self.assertEqual(line["uses"]["teleport"], 1)
         self.assertEqual([step for _turn, step in line["target_hp"]], [10, 9, 5, 1])
+
+    def test_powered_rockets_fired_and_failed(self):
+        """Coordinator 2026-12-16 (finale-int-gate-1216): the powered Rockets cast (the key of
+        Powerful Activation of the absorbed wand 29) and the ones the next fresh board shows failed
+        (cmd-magiceat.cpp:503); another powered key (UA3, the staff list) counts nothing."""
+        from hengbot import me_powerful_activation
+        self.assertEqual(finale_fight_record.ROCKET_KEY,
+                         me_powerful_activation.racial_key("wand", 29))
+        powered = "ranged:magic-eater-powerful"
+        self.observe(board(turn=1000, oberon_hp=10989), reason=powered, key="UB3@5,6")
+        self.observe(board(turn=1010, oberon_hp=10439), reason=powered, key="UB3@5,6")
+        self.observe(board(turn=1020, oberon_hp=10439, messages=("呪文をうまく唱えられなかった！",)),
+                     reason=powered, key="UB3@5,6")
+        self.observe(board(turn=1030, oberon_hp=9889), key="UA3")
+        self.observe(board(turn=1040, quest_status=2))
+        [line] = self.lines()
+        self.assertEqual(line["rockets"], {"fired": 3, "failed": 1})
+
+    def test_the_figures_at_the_start(self):
+        """Coordinator 2026-12-16 (the owner's 「決戦及び準備時間がどう変化するかは記録すること」): the
+        displayed INT and CON as the gate reads them, the permanent speed and the Rockets'
+        success on the board the fight opens on; null where the board gives none."""
+        from dataclasses import replace
+        opening = board(turn=1000, oberon_hp=10989)
+        player = replace(opening.player, class_id=16, personality_id=1, speed=135,
+                         stat_top=(208, 138, 164, 198, 218, 104),
+                         stat_use=(208, 138, 164, 198, 218, 104),
+                         stat_index=(34, 27, 29, 33, 35, 23))
+        self.observe(replace(opening, player=player))
+        self.observe(board(turn=1010, quest_status=2))
+        [line] = self.lines()
+        self.assertEqual((line["int"], line["con"], line["speed"], line["rocket_success"]),
+                         (138, 218, 135, 85))
+        self.assertEqual(line["rockets"], {"fired": 0, "failed": 0})
+
+    def test_unread_figures_are_null(self):
+        self.observe(board(turn=1000, oberon_hp=10989))
+        self.observe(board(turn=1010, quest_status=2))
+        [line] = self.lines()
+        self.assertIsNone(line["int"])
+        self.assertIsNone(line["con"])
+        self.assertIsNone(line["rocket_success"])
 
     def test_stat_drains_and_restores_are_counted(self):
         """Coordinator 2026-12-05: the drains (a drained stat below the previous board) and the

@@ -575,7 +575,7 @@ class FinaleReading:
     """The character with one loadout worn, for ``finale_rank`` (the evaluator's figures)."""
 
     max_hp: int
-    # The displayed totals (modify_stat_value: 18/150 is 168).
+    # The displayed totals (modify_stat_value: 18/120 is 138).
     intelligence: int
     constitution: int
     # The character's own TR flags (race, class, mutations: the calibration's
@@ -1442,9 +1442,14 @@ FINALE_POWER_SUCCESS = 95
 TR_RES_SOUND = 58
 TR_RES_TIME = 143
 # Owner 2026-11-24 「加速+25 知力18/150 耐久18/200 閃光轟音時間以外の耐性を必須とする。それ以降は加点式。」:
-# the displayed totals (18/150 is 168, 18/200 is 218) and every counted element but light, sound
-# and time.
-FINALE_INT_MINIMUM = 168
+# the displayed totals (18/200 is 218) and every counted element but light, sound and time.
+# The INT line is the coordinator's of 2026-12-16 (in-game decisions are the coordinator's since
+# 2026-12-15; DECISIONS.md), replacing the owner's 18/150: 18/120 (138), the powered Rockets at
+# 85% for a Lv50 ちからじまん Magic-Eater (cmd-magiceat.cpp:482-496) against 94% at 18/150, about
+# 8 more casts in fights of 1700-3900 player turns, while n1-c life-239 and n1-e life-012 waited
+# 12 and 19 hours at 95F for 18/150.  Above the line ``finale_score`` alone orders the sets (5%
+# per percent of success short of 100: 0.25 at 85%, 0.70 at 94%).
+FINALE_INT_MINIMUM = 138
 FINALE_CON_MINIMUM = 218
 FINALE_OPTIONAL_RESISTANCES = frozenset({TR_RES_LITE, TR_RES_SOUND, TR_RES_TIME})
 FINALE_REQUIRED_RESISTANCES = FINALE_RESISTANCES - FINALE_OPTIONAL_RESISTANCES
@@ -1452,7 +1457,7 @@ FINALE_REQUIRED_RESISTANCES = FINALE_RESISTANCES - FINALE_OPTIONAL_RESISTANCES
 FINALE_RESIST_NAMES = {48: "acid", 49: "elec", 50: "fire", 51: "cold", 52: "pois", 53: "fear",
                        54: "lite", 55: "dark", 56: "blind", 57: "conf", 58: "sound", 59: "shard",
                        60: "neth", 61: "nexus", 62: "chaos", 63: "disen", 143: "time", 144: "water"}
-FINALE_INT_GATE = "finale_int_18/150"
+FINALE_INT_GATE = "finale_int_18/120"
 FINALE_CON_GATE = "finale_con_18/200"
 
 # The additive score among the sets meeting every gate (owner 2026-11-24, answering the proposal
@@ -1488,7 +1493,7 @@ def finale_score(max_hp: int, speed: int, elements: frozenset[int], success: int
 def finale_gate_failures(flags: frozenset[int], speed: int, intelligence: int | None,
                          constitution: int | None) -> tuple[str, ...]:
     """The finale's gates ``flags`` (worn and the character's own) and the figures miss: resist
-    curse, resist blindness or light, telepathy, the speed gate, INT 18/150, CON 18/200 and every
+    curse, resist blindness or light, telepathy, the speed gate, INT 18/120, CON 18/200 and every
     required element.  A stat the metrics do not read (None) is not judged."""
     failures = []
     if TR_RES_CURSE not in flags:
@@ -1537,6 +1542,7 @@ def finale_rank(entry: EvaluatedLoadout) -> tuple:
     Owner 2026-11-24 「加速+25 知力18/150 耐久18/200 閃光轟音時間以外の耐性を必須とする。それ以降は
     加点式。」: the gates (with resist curse, owner 2026-11-20 「呪力耐性も要求する」; resist blindness
     or light, 2026-11-20 Q6; telepathy) first, then the score of ``FINALE_SCORE_WEIGHTS``.  The
+    INT gate is 18/120 since 2026-12-16 (coordinator, ``FINALE_INT_MINIMUM``).  The
     character's own flags count (a Zombie's cold, poison and nether resistances: race-info-table.cpp).
     Nothing of AC or melee: those decide only between loadouts this rank holds equal (the
     ordinary comparison)."""
@@ -1550,6 +1556,20 @@ def finale_rank(entry: EvaluatedLoadout) -> tuple:
         constitution=reading.constitution if reading is not None else None,
         int_bonus=_stat_bonus(entry.loadout, TR_INT),
         con_bonus=_stat_bonus(entry.loadout, TR_CON))
+
+
+def finale_figures(entry: EvaluatedLoadout) -> dict | None:
+    """Record only (the heartbeat, coordinator 2026-12-16): the set's displayed INT, the powered
+    Rockets' success and ``finale_score``, the figures ``finale_rank`` already reads; None without
+    the evaluator's reading.  No decision reads it."""
+    metrics = entry.metrics
+    reading = getattr(metrics, "finale_reading", None)
+    if reading is None:
+        return None
+    success = getattr(metrics, "finale_power_success", None)
+    score = finale_score(reading.max_hp, loadout_speed(metrics),
+                         finale_elements(_finale_flags(entry)), success)
+    return {"int": reading.intelligence, "rockets": success, "score": round(score, 1)}
 
 
 def finale_missing(entry: EvaluatedLoadout) -> tuple[str, ...]:

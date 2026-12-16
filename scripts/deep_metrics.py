@@ -184,6 +184,7 @@ class Group:
         self.trips: list = []
         self.speed: dict = {}              # (slot, life) -> [first sp, last sp, floors]
         self.hunts: list = []              # (floors, hours)
+        self.waits: list = []              # finale wait hours (95F -> 99F)
 
     def per_floor(self, name: str, value) -> None:
         value = float(value or 0)
@@ -338,6 +339,9 @@ def metrics(group: Group) -> dict:
                                                len(group.hunts), len(group.hunts) < 5)
     else:
         out["hunt floors 80F->+25 (median)"] = out["hunt hours 80F->+25 (median)"] = None
+    waits = group.waits
+    out["finale wait hours 95F->99F (median)"] = ((statistics.median(waits), None, len(waits),
+                                                   len(waits) < 5) if waits else None)
     return out
 
 
@@ -423,15 +427,20 @@ def collect(options) -> tuple[dict, dict]:
             raise SystemExit(f"--split {options.split}: no line of that build and not a time")
     groups: dict = defaultdict(Group)
     hunts: dict = {}
+    waits: dict = {}
     for slot, life, line, span, trip, _following in reader.walk(files, events):
         build = reader.build_of(slot, line, events)
         name = group_name(options, slot, life, line, build, cut)
         _hunt(hunts, (slot, life), line, name, reader, build)
+        _finale_wait(waits, (slot, life), line, name, reader, build)
         if reader.selected(line, build):
             groups[name].add((slot, life), line, span, trip)
     for name, floors, hours in (row for row in hunts.values() if isinstance(row, tuple)):
         if name in groups:
             groups[name].hunts.append((floors, hours))
+    for name, hours in (row for row in waits.values() if isinstance(row, tuple)):
+        if name in groups:
+            groups[name].waits.append(hours)
     info = {"files": len(files), "slots_with_events": sorted(events), "split_time": cut}
     return dict(sorted(groups.items())), info
 
@@ -454,6 +463,24 @@ def _hunt(hunts: dict, key, line: dict, name: str, reader: Reader, build: str) -
     if (line.get("sp") or 0) >= SPEED_GATE:
         hunts[key] = (row["name"], row["floors"], round((line["w"] - row["w"]) / 3600, 1))
 
+
+
+def _finale_wait(waits: dict, key, line: dict, name: str, reader: Reader, build: str) -> None:
+    """From the life's first Angband 95F+ arrival to its first Angband 99F+ arrival (the finale's
+    preparation at 95F: coordinator 2026-12-16, finale-int-gate-1216); a life whose first 95F+
+    arrival is outside the window is no wait of this run.  Read with ``--min-depth 95
+    --max-depth 100`` (a group holds the waits of its selected lines only, as the hunts)."""
+    if line.get("dg") != 1 or line.get("d", 0) < 95:
+        return
+    row = waits.get(key)
+    if row is None:
+        if reader.in_window(line, build) and line.get("d", 0) < 99:
+            waits[key] = {"name": name, "w": line["w"]}
+        else:
+            waits[key] = False
+        return
+    if isinstance(row, dict) and line.get("d", 0) >= 99:
+        waits[key] = (row["name"], round((line["w"] - row["w"]) / 3600, 1))
 
 def group_name(options, slot, life, line, build, cut) -> str:
     if cut is not None:

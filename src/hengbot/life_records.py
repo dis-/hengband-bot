@@ -304,7 +304,7 @@ class LifeSummary:
                      "recalling": player.recalling, "reason": str(reason)[:REASON_CHARS]}
         self.ring.append(_ring_row(snapshot, key, reason, facts, now))
         self.deep.note(snapshot, reason, facts)
-        self.finale.note(policy, snapshot, reason, fresh)
+        self.finale.note(policy, snapshot, reason, fresh, key)
         self._guarded("arrivals", self.arrivals.note, snapshot, key, reason, facts, now, fresh)
         self._guarded("arrivals", self.arrivals.note_return, policy, snapshot, reason)
         self._guarded("floor_tally", self.floor_tally.tally_board, policy, snapshot, fresh, now,
@@ -462,6 +462,9 @@ def current(policy, snapshot, now: float) -> dict:
             "dives": int(getattr(policy, "_alternate_dives", 0) or 0) if leased else None}
     if angband_finale.preparing(snapshot) or melee_finale.candidate(snapshot):
         block["finale_unmet"] = finale_unmet(policy)
+        best = finale_owned_best(policy)
+        if best is not None:
+            block["finale_owned_best"] = best
     life = state(policy)
     if life is not None:
         # The late-game records (2026-12-10): the 50F+ arrivals and the true *Destruction*
@@ -506,6 +509,15 @@ def finale_unmet(policy) -> list:
     if battle is not None and not battle.get("ready"):
         rows.append(f"battle_loop:{battle.get('reason')}")  # the melee finale (melee_finale)
     return rows
+
+
+def finale_owned_best(policy) -> dict | None:
+    """Record only (coordinator 2026-12-16, finale-int-gate-1216): the owned finale set's INT,
+    Rockets' success and score as the last town board's readiness holds them (angband_finale
+    ``readiness``), so the hours at 95F can be read against the INT line afterwards."""
+    from hengbot import angband_finale
+    report = getattr(getattr(policy, angband_finale.MEMORY, None), "report", None) or {}
+    return (report.get("equipment_owned") or {}).get("best")
 
 
 def _atomic_write(path: Path, text: str) -> None:
