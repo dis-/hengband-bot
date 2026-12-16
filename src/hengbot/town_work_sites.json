@@ -22700,6 +22700,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "town_pack_budget.py:_step_slots": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "Selected child owns admission and observed effects; no independent success."
+  },
   "town_pack_budget.py:destruction_staff_reserve_use": {
     "classification": "data",
     "rows": [
@@ -22798,6 +22805,13 @@
       "sale",
       "stat-recovery",
       "store-approach"
+    ],
+    "delegation": "Selected child owns admission and observed effects; no independent success."
+  },
+  "town_pack_budget.py:remembered_piles": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
     ],
     "delegation": "Selected child owns admission and observed effects; no independent success."
   },

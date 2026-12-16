@@ -17275,7 +17275,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                 grid = grids.get(neighbor)
                 refused = None if refusals is None else refusals.get(neighbor)
                 if refused is None:
-                    refused = not floor_step_fits(snapshot, neighbor) or (
+                    refused = not floor_step_fits(self, snapshot, neighbor) or (
                         self._on_town_border(snapshot, neighbor)
                         and not (grid is not None and grid.has_entrance)
                     )

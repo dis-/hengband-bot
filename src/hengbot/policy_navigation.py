@@ -2263,7 +2263,7 @@ class NavigationMixin:
             self.last_reason = quest_find_exit.PULL_REFUSED_REASON
             return WAIT_KEY
         from hengbot.town_pack_budget import floor_step_fits
-        if not floor_step_fits(snapshot, step):
+        if not floor_step_fits(self, snapshot, step):
             self.last_reason = "warning:blocked-step"
             return WAIT_KEY
         if self._step_raises_unintended_confirm(

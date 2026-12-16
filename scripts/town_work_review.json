@@ -10845,6 +10845,28 @@
     "delegation": "Selected child owns admission and observed effects; no independent success.",
     "evidence": "Pure observed count of a floor pile's objects that join a carried stack (found_item_names against known pack names), read by pile_slots for the floor-step budget (pile_fits, floor_step_fits, sealed_pile_exits); no command or independent progress."
   },
+  "town_pack_budget.py:remembered_piles": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Town pack budget and terminal overflow recovery (#47 / #119).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "Existing Home inventory, sale, consumption and route effect observers.",
+    "delegation": "Selected child owns admission and observed effects; no independent success.",
+    "evidence": "Pure read of this town visit's remembered piles (observe_piles: position -> pack slots, n1-a life-550 2026-12-16) for the floor-step budget (pile_fits, refused_piles, native_travel_fits); no command or independent progress."
+  },
+  "town_pack_budget.py:_step_slots": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Town pack budget and terminal overflow recovery (#47 / #119).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "Existing Home inventory, sale, consumption and route effect observers.",
+    "delegation": "Selected child owns admission and observed effects; no independent success.",
+    "evidence": "Pure count of the pack slots a step onto a cell fills: the pile the board shows, else the one this visit remembers (remembered_piles); read by pile_fits and native_travel_fits; no command or independent progress."
+  },
   "me_staff_sequence.py:cast_blocked": {
     "classification": "data",
     "rows": [

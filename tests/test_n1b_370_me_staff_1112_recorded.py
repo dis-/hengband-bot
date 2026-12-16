@@ -111,8 +111,8 @@ class N1b370MeStaff1112RecordedTest(unittest.TestCase):
         policy, board = self.stop_board()
         for cell in POCKET_EXITS:
             self.assertEqual(board.grids[cell].object_count, 1)
-            self.assertFalse(pile_fits(board, cell))
-            self.assertTrue(floor_step_fits(board, cell))
+            self.assertFalse(pile_fits(policy, board, cell))
+            self.assertTrue(floor_step_fits(policy, board, cell))
         self.assertEqual(
             set(policy._walkable_neighbors(board, board.player.position)), POCKET_EXITS)
         # The inn route of the expedition (travel-morivant-unavailable).

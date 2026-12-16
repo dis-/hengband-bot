@@ -2249,6 +2249,10 @@ REGISTRY = (
       "Consecutive 1F mining runs that left their floor without the digger in hand; at "
       "RUN_LIMIT no mining set opens and the open one ends on the return (refuses); a run that "
       "wears its digger or a dive floor sets it back to 0 (n1-b life-435 2026-12-07)."),
+    # town_pack_budget
+    S("_town_pile_memory", "town_pack_budget", FLOOR,
+      "the town piles seen on this visit and their pack slots, until the cell is seen empty, so "
+      "the floor-step budget does not depend on view (n1-a life-550 2026-12-16)"),
     # town_pack_headroom
     S("_pack_headroom_visit", "town_pack_headroom", LIFE,
       "town_pack_headroom: pack headroom visit (no comment at its definition)"),
@@ -2595,6 +2599,9 @@ RESTART = {
     # bm_tour ``observe``: a new process's first town board opens this return's record (n1-a
     # life-546 2026-12-10 21:52, the deploy's restart in town left that visit without a tour).
     "_bm_tour": Restart(REBUILT, "bm_tour", "a new process's first town board opens the record"),
+    # town_pack_budget ``observe_piles``: a new process remembers the piles from its first board.
+    "_town_pile_memory": Restart(MAY_BE_LOST, "town_pack_budget",
+                                 "lost: piles out of view are seen again when the walk passes them"),
     # dive_haul ``filled_pack``: without the dive's start stacks a full pack reads filled (the
     # pack-full return as before the field); the next dive's start records them again.
     "_dive_start_stacks": Restart(MAY_BE_LOST, "dive_haul",
