@@ -56,7 +56,7 @@ FUTILE_LANDED = 8
 RECORD = "_melee_landed_unhurt"
 REACH = 1  # a melee blow strikes a monster next to the player (Chebyshev 1)
 
-_LANDED = re.compile(r"^(?P<name>.+?)を攻撃した。(?: <x(?P<count>\d+)>)?$")
+_LANDED = re.compile(r"^(?P<name>.+?)を攻撃した。$")
 
 
 def _weapons(snapshot) -> tuple:
@@ -99,8 +99,8 @@ def _resists_all(policy, monster) -> bool:
 def _landed(messages) -> dict:
     landed: dict = {}
     for message in messages:
-        if (match := _LANDED.match(message)) is not None:
-            landed[match["name"]] = landed.get(match["name"], 0) + int(match["count"] or 1)
+        if (match := _LANDED.match(game_messages.line_text(message))) is not None:
+            landed[match["name"]] = landed.get(match["name"], 0) + game_messages.repeats(message)
     return landed
 
 

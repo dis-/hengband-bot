@@ -104,7 +104,7 @@ from __future__ import annotations
 
 import sys
 
-from hengbot import door_detect_cover, fundraising_route, me_capability, rod_recharge
+from hengbot import door_detect_cover, fundraising_route, game_messages, me_capability, rod_recharge
 from hengbot.action_count import ENERGY_NEED_MEAN
 from hengbot.deep_admission import DEEP_FLOOR_DEPTH
 from hengbot.ladder_rest import FUTILE_REST_LIMIT
@@ -251,7 +251,7 @@ def observe(policy, snapshot) -> None:
     if snapshot.turn == turn:
         return
     memory["pending"] = None
-    if any(message in FAILED for message in snapshot.messages):
+    if game_messages.shows(snapshot.messages, FAILED):
         memory["failed"][position] = memory["failed"].get(position, 0) + 1
     else:
         memory.setdefault("landed", []).append(position)

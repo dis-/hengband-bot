@@ -57,7 +57,7 @@ from hengbot import return_start
 from hengbot import safety_watch
 import re
 
-from hengbot import cross_rules, me_absorbed_substitutes, me_capability, me_powers
+from hengbot import cross_rules, game_messages, me_absorbed_substitutes, me_capability, me_powers
 from hengbot import me_powerful_activation as powerful
 from hengbot.equipment_rules import (
     TR_CALL_ANIMAL, TR_CALL_DEMON, TR_CALL_DRAGON, TR_CALL_UNDEAD, TR_DRAIN_HP,
@@ -110,7 +110,7 @@ def _memory(policy) -> Memory:
 
 
 def _message_text(message: str) -> str:
-    return re.sub(r" <x[1-9]\d*>$", "", message)
+    return game_messages.line_text(message)
 
 
 def _announced_name(message: str) -> str | None:

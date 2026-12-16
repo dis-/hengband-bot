@@ -38,7 +38,7 @@ reaches deep_teleport's ``substitute`` (none is known) is refused with a search 
 
 from __future__ import annotations
 
-from hengbot import line_of_fire, threat_projection
+from hengbot import game_messages, line_of_fire, threat_projection
 from hengbot.item_reservation import decision_memo
 
 FEW_SCROLLS = 3  # the owner's 「残り少なければ」 (Teleportation scrolls carried)
@@ -206,7 +206,7 @@ def observe(policy, snapshot) -> None:
     landed = getattr(policy, LANDED, None)
     if landed is not None and landed[0] != snapshot.floor_key:
         setattr(policy, LANDED, None)
-    if any(message in destruction_use.FLASH for message in snapshot.messages):
+    if game_messages.shows(snapshot.messages, destruction_use.FLASH):
         setattr(policy, LANDED, (snapshot.floor_key, snapshot.turn))
 
 

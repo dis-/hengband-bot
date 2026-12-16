@@ -158,7 +158,7 @@ threat rungs, the Recall wait's big hit) are not asked and are unchanged.
 
 from __future__ import annotations
 
-from hengbot import destruction_use, full_pack_exchange, hunt_items, kill_drops, loot_frontier
+from hengbot import destruction_use, full_pack_exchange, game_messages, hunt_items, kill_drops, loot_frontier
 from hengbot.unwanted_kinds import UNWANTED_TVALS
 from hengbot.model import (
     Position, TVAL_AMULET, TVAL_POTION, TVAL_RING, TVAL_ROD, TVAL_SCROLL, TVAL_STAFF, TVAL_WAND,
@@ -231,7 +231,7 @@ def _memory(policy, snapshot) -> dict:
 def observe(policy, snapshot) -> None:
     """A flash ends the scene: the next use starts with a fresh bound."""
     memory = getattr(policy, MEMORY, None)
-    if memory is not None and any(message in destruction_use.FLASH for message in snapshot.messages):
+    if memory is not None and game_messages.shows(snapshot.messages, destruction_use.FLASH):
         memory["place"] = None
         memory["fetch"] = None
         memory["withheld"] = False

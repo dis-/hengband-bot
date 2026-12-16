@@ -44,8 +44,7 @@ and a lantern seen out there still ends the run.
 
 from __future__ import annotations
 
-import re
-
+from hengbot import game_messages
 from hengbot.equipment_optimizer import q34_item_tagged
 from hengbot.item_identity import without_trailing_block_loose
 from hengbot.policy_constants import LANTERN_FULL_FUEL, LANTERN_REFILL_FUEL, TORCH_REFILL_FUEL
@@ -58,7 +57,6 @@ LAMP_FUELED_MESSAGES = frozenset({"ランプに油を注いだ。", "You fuel yo
 EAT_LITE_MAX_FUEL = 500  # monster-eating.cpp process_eat_lite: 250 + randint1(250)
 _MEMORY = "_lamp_full_memory"
 _SEEN_OUT = "_lamp_seen_out_identity"
-_REPEAT_SUFFIX = re.compile(r" <x([1-9]\d*)>$")
 
 
 def spent_without_refill(item, carried, *, worn: bool) -> bool:
@@ -106,9 +104,8 @@ def _counted(messages, texts) -> int:
     """How many times the board's messages report one of ``texts``."""
     count = 0
     for message in messages:
-        repeat = _REPEAT_SUFFIX.search(message)
-        if _REPEAT_SUFFIX.sub("", message) in texts:
-            count += int(repeat.group(1)) if repeat else 1
+        if game_messages.line_text(message) in texts:
+            count += game_messages.repeats(message)
     return count
 
 

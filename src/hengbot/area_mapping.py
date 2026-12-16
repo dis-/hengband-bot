@@ -43,7 +43,7 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass, field
 
-from hengbot import consumable_policy, junk_destroy_now, me_powers
+from hengbot import consumable_policy, game_messages, junk_destroy_now, me_powers
 from hengbot.item_reservation import reserved_item_command
 from hengbot.model import (
     SV_ROD_MAPPING, SV_SCROLL_MAPPING, SV_STAFF_MAPPING, TVAL_ROD, TVAL_SCROLL, TVAL_STAFF,
@@ -129,7 +129,7 @@ def observe(policy, snapshot: Snapshot) -> None:
         return
     _, position, radius = memory.pending
     memory.pending, memory.pending_owner = None, ""
-    if any(message in FAILED for message in snapshot.messages):
+    if game_messages.shows(snapshot.messages, FAILED):
         memory.failed[position] += 1
     else:
         memory.discs.append((position, radius))

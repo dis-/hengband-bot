@@ -74,7 +74,7 @@ threat escape's means).
 """
 from __future__ import annotations
 
-from hengbot import fled_floor_stairs
+from hengbot import fled_floor_stairs, game_messages
 from hengbot.model import (
     SV_ROD_DETECTION, SV_SCROLL_DETECT_TRAP, SV_STAFF_DETECT_TRAP, TVAL_ROD, TVAL_SCROLL,
     TVAL_STAFF,
@@ -321,7 +321,7 @@ def observe(policy, snapshot) -> None:
     if snapshot.turn == turn:
         return
     memory["pending"] = None
-    if any(message in FAILED for message in snapshot.messages):
+    if game_messages.shows(snapshot.messages, FAILED):
         memory["failed"][position] = memory["failed"].get(position, 0) + 1
     else:
         memory["done"].add(position)

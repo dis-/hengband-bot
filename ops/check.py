@@ -65,6 +65,7 @@ LINT_TIERS: dict[str, tuple[str, str]] = {
     'line_of_fire_lint': (BLOCK, 'caller guard: named line-of-fire readings (review 11-17 N4)'),
     'magic_command_lint': (BLOCK, 'n1-e life-004 posted 81 absorbed magic commands (12-08)'),
     'melee_site_lint': (BLOCK, 'the Anti-melee cave death (10-23)'),
+    'message_line_lint': (BLOCK, 'n1-a life-550 missed 22 of 75 *Destruction* flashes marked <x2>: one repeat-mark reader (12-16)'),
     'observed_loss_lint': (BLOCK, 'n1-b life-426 death on a misread observed loss (12-02)'),
     'pack_slot_lint': (BLOCK, 'rule 3 ratchet on the recurring town stops (11-30)'),
     'quest_plan_record_lint': (BLOCK, 'owner 11-23 a restart keeps the quest plan state'),

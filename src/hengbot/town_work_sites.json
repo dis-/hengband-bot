@@ -4830,6 +4830,20 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "game_messages.py:line_text": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "game_messages.py:repeats": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "glass_reach.py:stops": {
     "classification": "data",
     "rows": [

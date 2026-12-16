@@ -1,7 +1,7 @@
 from __future__ import annotations
 from hengbot.class_roles import plays_as_warrior
 from hengbot.home_full_relief import relief_of
-from hengbot import ability_sources, deep_climb, equipment_target, home_cap
+from hengbot import ability_sources, deep_climb, equipment_target, game_messages, home_cap
 from hengbot import angband_finale, anti_magic_watch, finale_prep, realm_spells
 from hengbot import approach_answer, depth_gap_gear, destination_band_floor, home_pass_charge, home_take_admission, item_need, launcher_upgrade, spare_gear
 from hengbot import equipment_rules, equipment_visit_journal, haste_sustain
@@ -2616,7 +2616,7 @@ class EquipmentMixin:
         if (
             action is None
             or action.kind != "takeoff"
-            or not any(message in CURSED_TAKEOFF_REFUSALS
+            or not any(game_messages.line_text(message) in CURSED_TAKEOFF_REFUSALS
                        for message in snapshot.messages)
         ):
             return False

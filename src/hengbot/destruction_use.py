@@ -82,6 +82,7 @@ from hengbot import (
     pingpong_guard, summoner_wait,
 )
 from hengbot import cross_rules, destroyed_ground
+from hengbot.game_messages import shows
 from hengbot import me_absorbed_substitutes as substitutes
 from hengbot.item_reservation import reserved_item_command
 from hengbot import destruction_means
@@ -1254,7 +1255,7 @@ def observe(policy, snapshot) -> None:
     floor, turn, position = memory.pending
     if snapshot.floor_key != floor:
         memory.pending = None
-    elif any(message in FLASH for message in snapshot.messages):
+    elif shows(snapshot.messages, FLASH):
         memory.pending = None
         memory.failed_casts = None
         sure, worst = ((POWERED_RADIUS, POWERED_WORST_RADIUS) if getattr(memory, "powerful", False)
@@ -1276,7 +1277,7 @@ def observe(policy, snapshot) -> None:
         memory.pending = None
         memory.fallback = floor
         failed = getattr(memory, "failed_casts", None)
-        if any(message in CAST_FAILED for message in snapshot.messages):
+        if shows(snapshot.messages, CAST_FAILED):
             count = failed[1] if failed is not None and failed[0] == floor else 0
             memory.failed_casts = (floor, count + 1)
         else:

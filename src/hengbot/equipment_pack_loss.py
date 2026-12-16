@@ -33,6 +33,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from hengbot import game_messages
 from hengbot.equipment_optimizer import equipment_identity, equipment_move_identity
 
 # The recorded losses kept for the decision log.
@@ -54,7 +55,7 @@ def loss_lines(messages) -> list[tuple[str, str, str]]:
     """(cause, name, pack letter) of each involuntary pack loss message."""
     found = []
     for message in messages or ():
-        text = str(message).strip()
+        text = game_messages.line_text(str(message).strip())
         for cause, pattern in _LOSS_PATTERNS:
             match = pattern.fullmatch(text)
             if match is not None:
