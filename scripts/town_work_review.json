@@ -25021,6 +25021,17 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
   },
+  "policy_town.py:TownMixin._town_map_goal_route_memo": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: _town_map_goal_route's BFS (_town_map_goal_route_search) memoized for the decision board; _town_map_goal_route asks it once with the ping-pong guard's left cells kept off and once without (town-pingpong-exit-1217).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
   "town_pack_budget.py:explicit_pickup_cells_now": {
     "classification": "data",
     "rows": [

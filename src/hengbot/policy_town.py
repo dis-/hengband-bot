@@ -22,7 +22,7 @@ from hengbot import guardian_bounce_fallback, guardian_rumor, home_identificatio
 from hengbot import recall_wait_reach, status_cure, unseen_strike, walkout_dig
 from hengbot import combat_answer, disenchant_avoid
 from hengbot import random_quest_reserve, search_ban
-from hengbot import town_visit_plan
+from hengbot import pingpong_guard, town_visit_plan
 from hengbot.town_visit_plan import (
     CONTINUE_OBSERVED_SHOP_REASON, CYCLE_BREAK_REASON, PROGRESS_APPROACH_REASON, PROGRESS_DEFECT_PREFIX, STAY,
     progress_defect_reason,
@@ -9770,13 +9770,40 @@ class TownMixin:
         blocked: set[Position] | None = None,
         allow_entrance_fallback: bool = True,
     ) -> TownMapRoute | None:
-        """Return the selected target, first step and remaining BFS edges."""
+        """Return the selected target, first step and remaining BFS edges.
+
+        The ping-pong guard's answer binds every town walk here (pingpong_guard
+        ``town_route``): a goal it gave up on this visit has no route, and its
+        left cells are kept off while a way avoids them.
+        """
         if target is None:
             return None
         start = snapshot.player.position
         if start == target:
             return None
         blocked = blocked or set()
+        left, given_up = pingpong_guard.town_route(self, snapshot, target)
+        if given_up:
+            return None
+        route = None
+        if left - {start, target} - blocked:
+            # A way round the left cells that crosses no store door and no refused
+            # pile; else the walk as before (the guard reads the round again).
+            route = self._town_map_goal_route_memo(
+                snapshot, target, blocked | (left - {start, target}), False,
+                admit_piles=False)
+        if route is None:
+            route = self._town_map_goal_route_memo(
+                snapshot, target, blocked, allow_entrance_fallback)
+        pingpong_guard.note_route(self, snapshot, route)
+        return route
+
+    def _town_map_goal_route_memo(
+        self, snapshot: Snapshot, target: Position, blocked: set[Position],
+        allow_entrance_fallback: bool, *, admit_piles: bool = True,
+    ) -> TownMapRoute | None:
+        """``_town_map_goal_route``'s search, memoized for the decision board."""
+        start = snapshot.player.position
         entrance_cells = self._town_entrance_cells(snapshot)
         entrance_cells.discard(start)
         entrance_cells.discard(target)
@@ -9789,14 +9816,15 @@ class TownMixin:
                 _town_route_memo[self] = entry
             routes = entry[1]
             question = (id(snapshot), target, frozenset(blocked), allow_entrance_fallback,
-                        frozenset(entrance_cells), explicit_pickup_cells_now())
+                        frozenset(entrance_cells), explicit_pickup_cells_now(), admit_piles)
             hit = routes.get(question)
             if (hit is not None and hit[0] is snapshot and hit[1] is self._floor_t
                     and hit[2] is self._door_t and hit[3] == len(self._door_t)
                     and hit[4] is self._rubble_t):
                 return hit[5]
         route = self._town_map_goal_route_search(
-            snapshot, start, target, blocked, entrance_cells, allow_entrance_fallback)
+            snapshot, start, target, blocked, entrance_cells, allow_entrance_fallback,
+            admit_piles=admit_piles)
         if routes is not None:
             routes[question] = (snapshot, self._floor_t, self._door_t, len(self._door_t),
                                 self._rubble_t, route)
@@ -9805,9 +9833,10 @@ class TownMixin:
     def _town_map_goal_route_search(
         self, snapshot: Snapshot, start: Position, target: Position,
         blocked: set[Position], entrance_cells: set[Position],
-        allow_entrance_fallback: bool,
+        allow_entrance_fallback: bool, *, admit_piles: bool = True,
     ) -> TownMapRoute | None:
-        """The BFS of ``_town_map_goal_route``."""
+        """The BFS of ``_town_map_goal_route``; ``admit_piles`` False: no crossing of the
+        refused piles either."""
         route_attempts = (blocked | entrance_cells, blocked)
         if not allow_entrance_fallback:
             route_attempts = route_attempts[:1]
@@ -9836,7 +9865,7 @@ class TownMixin:
         # rather than leave the walk without a path (town_pack_budget
         # ``admit_route_piles``).
         refused = refused_piles(self, snapshot) - explicit_pickup_cells_now()
-        if not refused:
+        if not refused or not admit_piles:
             return None
         with explicit_pickup_cells(explicit_pickup_cells_now() | refused):
             route = self._town_map_goal_route_search(
