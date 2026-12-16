@@ -273,7 +273,12 @@ def has_report(snapshot) -> bool:
 
 
 def restore_mana_goal(policy, snapshot) -> int | None:
-    """restore_mana_target's computed target, "the plan" (None until a rocket is absorbed)."""
+    """restore_mana_target's computed target, "the plan" (None until a rocket is absorbed); the
+    SPELL style's is the Mana Storm plan (mana_storm ``board``), so the overspend recall
+    (``restore_mana_overspent``) reads the same share of it."""
+    if finale_style.spell(snapshot):
+        from hengbot import mana_storm  # import cycle
+        return mana_storm.board(policy, snapshot).target
     figures = restore_mana_target.plan(policy, snapshot)
     return None if figures is None else figures["target"]
 

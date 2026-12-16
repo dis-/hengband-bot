@@ -38,6 +38,7 @@ from hengbot import finale_style, mana_storm, realm_spells
 
 BATTLE_PROVIDER_IMPLEMENTED = False
 BATTLE_PROVIDER_REASON = "spell battle provider not implemented"
+STORM_REASON = "angband-finale:mana-storm"   # angband_finale_battle ``_storm_key``
 BOOK_ROW = "book_chaos_4"
 BOOK_COPIES = 1
 SERPENT_QUEST = 9          # lib/edit/quests 009_SerpentOfChaos
@@ -59,6 +60,34 @@ def _carry(policy, snapshot) -> dict:
     carry = dict(angband_finale.CARRY)
     carry[angband_finale.RESTORE_MANA] = mana_storm.board(policy, snapshot).carry
     return carry
+
+
+def storm_cost(policy) -> int:
+    """Mana Storm's mana: the last spell list's (it falls with the proficiency), else the formula
+    at no proficiency."""
+    return realm_spells.cost(policy, mana_storm.SPELL_ID) or mana_storm.cost()
+
+
+def mana_short(policy, snapshot) -> bool:
+    """The MP below one Mana Storm (the battle never casts with less: a Restore Mana first)."""
+    return int(getattr(snapshot.player, "mp", 0) or 0) < storm_cost(policy)
+
+
+def storm_key(policy, snapshot, cell) -> str | None:
+    """``m`` + the fourth book + Mana Storm's letter + ``@y,x`` at ``cell``; None when the spell is
+    not learned, the book is not carried, a worn anti-magic or the cast command refuses, or the MP
+    is short of the cost, or the floor refuses the magic commands (magic_absorption)."""
+    from hengbot import magic_absorption  # import cycle
+    if (magic_absorption.refused_here(snapshot)
+            or not realm_spells.learned(policy, mana_storm.SPELL_ID)
+            or realm_spells.cast_blocked(policy, snapshot)
+            or realm_spells.anti_magic_worn(snapshot) or mana_short(policy, snapshot)):
+        return None
+    spell = realm_spells.realm_spell(realm_spells.REALM_CHAOS, mana_storm.SPELL_ID)
+    if realm_spells.spell_book_letter(snapshot, spell) is None:
+        return None
+    return realm_spells.cast_key(snapshot, mana_storm.SPELL_ID, f"@{cell.y},{cell.x}",
+                                 realm_id=realm_spells.REALM_CHAOS)
 
 
 def _row(measured: int, required: int | None) -> dict:
