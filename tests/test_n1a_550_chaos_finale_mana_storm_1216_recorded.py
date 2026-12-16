@@ -130,6 +130,17 @@ class ChaosFinaleManaStorm550Test(unittest.TestCase):
         self.assertTrue(any(row.startswith("owned:star_healing ") for row in unmet))
         self.assertEqual(report["int_line"], mana_storm.INT_LINE)
 
+    def test_c_heartbeat_block_has_the_spell_rows(self):
+        """Coordinator 2026-12-16 (n1-a's heartbeat 22:49, build f5e86546a, had no finale_unmet):
+        the heartbeat's block (life_records ``current``) on the recorded town board carries the
+        report's spell rows (angband_finale ``has_report``)."""
+        policy, board = self.observed()
+        block = life_records.current(policy, board, 0.0)
+        unmet = block.get("finale_unmet") or []
+        self.assertIn("spell:mana_storm", unmet)
+        self.assertIn("owned:book_chaos_4 0/1", unmet)
+        self.assertTrue(angband_finale.has_report(board))
+
     # (d) ------------------------------------------------------------------------------------
     def test_d_teleport_scrolls_kept(self):
         policy, board = self.town()

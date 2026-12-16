@@ -50,11 +50,10 @@ def _restore_mana(snapshot) -> int:
 
 def finale_wait(policy, snapshot) -> bool:
     """The heartbeat's reading of the finale's supply wait on a town board."""
-    from hengbot import angband_finale, life_records, melee_finale, spell_finale
+    from hengbot import angband_finale, life_records
     if int(snapshot.recall_depth or 0) + 1 != FINALE_WAIT_GATE:
         return False
-    if not (angband_finale.preparing(snapshot) or melee_finale.candidate(snapshot)
-            or spell_finale.candidate(snapshot)):
+    if not angband_finale.has_report(snapshot):
         return False
     return bool(life_records.finale_unmet(policy))
 
