@@ -85,7 +85,7 @@ import re
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
-from hengbot import return_start
+from hengbot import game_messages, return_start
 from hengbot import (destruction_use, line_of_fire, me_ranged_first, once_quest_recall, ranged_progress,
                      return_yield)
 from hengbot.model import Position
@@ -145,7 +145,6 @@ _BLIND_SOUNDS = frozenset({
     "多くの力強いものが間近に蘇った音が聞こえる。", "You hear many powerful things animate nearby.",
 })
 _CAST_RE_EN = re.compile(r"^(.+?) (?:magically (?:summons|animates) |vomits minion Peroros!)")
-_REPEAT_RE = re.compile(r" <x([1-9]\d*)>$")
 
 
 class Summon(NamedTuple):
@@ -168,11 +167,10 @@ def _parse_cast(text: str) -> Summon | None:
 
 def summons_of(message: str) -> tuple[Summon, ...]:
     """The casts one message line reports (the game's ``<xN>`` repeats a line)."""
-    repeat = _REPEAT_RE.search(message)
-    summon = _parse_cast(message if repeat is None else message[:repeat.start()])
+    summon = _parse_cast(game_messages.line_text(message))
     if summon is None:
         return ()
-    return (summon,) * (1 if repeat is None else int(repeat.group(1)))
+    return (summon,) * game_messages.repeats(message)
 
 
 def _plain_name(name: str) -> str:
@@ -265,7 +263,7 @@ def _run_ended(memory: Memory, snapshot) -> bool:
     decision, cell = memory.last_unseen
     return (memory.decisions - decision > UNSEEN_CAST_WINDOW_DECISIONS
             or snapshot.player.position.distance_to(cell) >= LEFT_SPOT_DISTANCE
-            or any(message in destruction_use.FLASH for message in snapshot.messages))
+            or game_messages.shows(snapshot.messages, destruction_use.FLASH))
 
 
 def _in_fire(policy, snapshot, summon: Summon) -> bool:

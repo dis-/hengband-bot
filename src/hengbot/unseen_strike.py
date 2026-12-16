@@ -34,9 +34,8 @@ after a cure is fought through on this evidence (status_cure; n1-b life-299).
 """
 
 import random
-import re
 
-from hengbot import blind_strike, speed_dose
+from hengbot import blind_strike, game_messages, speed_dose
 from hengbot.model import Position
 from hengbot.policy_constants import ALTER_KEY, DIRECTION_KEYS
 
@@ -90,21 +89,21 @@ def hit_by_spell(policy, snapshot) -> bool:
 
 def message_text(message: str) -> str:
     """The message without the game's repeat counter."""
-    return re.sub(r" <x[1-9]\d*>$", "", message)
+    return game_messages.line_text(message)
 
 
 def hit_in_melee(policy, snapshot) -> bool:
     """This board's damage came from a melee blow of an unseen attacker."""
     if not _took_attack_damage(policy):
         return False
-    messages = [message_text(m) for m in snapshot.messages]
+    lines = [message_text(m) for m in snapshot.messages]
     # Blind, every attacker is hidden, so a later blow's bare text counts too
     # (n1-b life-299: blind boards whose only blow text is 「噛まれた。」).
     blind = snapshot.player.blind
     return any(
         (policy._is_unseen_attack_message(m) and not policy._is_unseen_spell_message(m))
         or (blind and m in JA_BLOW_ACTS)
-        for m in messages
+        for m in lines
     )
 
 

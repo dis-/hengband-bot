@@ -36,7 +36,7 @@ import re
 from dataclasses import dataclass
 
 from hengbot import return_start
-from hengbot import me_powers, threat_tiers
+from hengbot import game_messages, me_powers, threat_tiers
 
 
 MEMORY = "_sent_away_t1"
@@ -47,7 +47,6 @@ THREAT_REASON = "me-power:unbeatable-in-range:teleport-away"
 SPELL_THREAT_REASON = "realm-spell:unbeatable-in-range:teleport-away"
 THREAT_REASONS = frozenset({THREAT_REASON, SPELL_THREAT_REASON})
 VANISHED = ("が消え去った！", " disappears!")   # effect/effect-monster.cpp:546
-_REPEAT_RE = re.compile(r" <x[1-9]\d*>$")
 _ARTICLE_RE = re.compile(r"^the ", re.IGNORECASE)
 
 
@@ -68,7 +67,7 @@ def _t1(policy, snapshot, monster) -> bool:
 def vanished(message: str, name: str) -> bool:
     """``message`` is the game's line for ``name`` sent away (effect-monster.cpp:546, printed as
     ``str_upcase_first(m_name) + note``), the ``<xN>`` repeat counter aside."""
-    text = _REPEAT_RE.sub("", message)
+    text = game_messages.line_text(message)
     if text == name + VANISHED[0]:
         return True
     if not text.endswith(VANISHED[1]):

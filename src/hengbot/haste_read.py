@@ -20,6 +20,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from hengbot import game_messages
+
 MEMORY = "_haste_read_memory"
 HASTE_ON = frozenset({"素早く動けるようになった！", "You feel yourself moving much faster!"})
 HASTE_OFF = frozenset({"動きの素早さがなくなったようだ。", "You feel yourself slow down."})
@@ -55,7 +57,7 @@ def observe(policy, snapshot) -> None:
     if board == memory.board:
         return
     memory.board = board
-    for line in snapshot.messages:  # the game prints each only on a change, so no <xN>
+    for line in map(game_messages.line_text, snapshot.messages):
         if line in HASTE_ON or line in HASTE_OFF:
             memory.fast = line in HASTE_ON
         elif line in SLOW_ON or line in SLOW_OFF:

@@ -71,7 +71,7 @@ before the Speed dose, as for blindness (owner 2026-11-04 「低い時は体力�
 
 from math import ceil
 
-from hengbot import ability_sources
+from hengbot import ability_sources, game_messages
 from hengbot import blind_strike, combat_answer, healing_reserve, me_absorbed_substitutes, me_capability, me_power_success, speed_dose, unseen_strike
 from hengbot.game_messages import KILL_LINE_DESTROYED, KILL_LINE_KILLED, KILL_LINE_SLAIN
 from hengbot.item_reservation import reserved_item_command
@@ -230,7 +230,7 @@ def _observe_confusion(policy, snapshot) -> None:
         return
     setattr(policy, _CONFUSION_PENDING, None)
     if (pending[0] == snapshot.floor_key and player.confused
-            and any(message in CONFUSION_ENDED for message in snapshot.messages)):
+            and game_messages.shows(snapshot.messages, CONFUSION_ENDED)):
         setattr(policy, _CONFUSION_LATCH, snapshot.floor_key)
         if outpacing_confusers(policy, snapshot):
             count = getattr(policy, _CONFUSION_RELAPSES, None)
@@ -364,14 +364,15 @@ def observe(policy, snapshot) -> None:
         return
     setattr(policy, _PENDING, None)
     if (pending[0] == snapshot.floor_key and player.blind
-            and any(message in SIGHT_RESTORED for message in snapshot.messages)):
+            and game_messages.shows(snapshot.messages, SIGHT_RESTORED)):
         setattr(policy, _LATCH, snapshot.floor_key)
         setattr(policy, _LATCH_BLOW, _blinding_blow(snapshot.messages))
 
 
 def _blinding_blow(messages) -> str | None:
     """The blow text printed right before the blindness set in, else None."""
-    for previous, message in zip(messages, messages[1:]):
+    lines = [game_messages.line_text(message) for message in messages]
+    for previous, message in zip(lines, lines[1:]):
         if message == BLINDED:
             return next((act for act in unseen_strike.JA_BLOW_ACTS
                          if previous.endswith(act)), None)

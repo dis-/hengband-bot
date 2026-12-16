@@ -35,9 +35,7 @@ that lit nothing is not repeated, and a room seen lit and dark again (DARKNESS) 
 
 from __future__ import annotations
 
-import re
-
-from hengbot import quest_exposure, summon_response, unseen_strike
+from hengbot import game_messages, quest_exposure, summon_response, unseen_strike
 from hengbot.item_reservation import reserved_item_command
 from hengbot.me_powers import F_LIT_STANDARD
 from hengbot.model import Position, TVAL_POTION
@@ -52,7 +50,6 @@ ROOM_LIGHT_POTION = "enlightenment"
 _NOT_A_CAST = ("何かが足下", "何かが聞こえ")
 _UNSEEN_CAST_START = "何かが"
 _UNSEEN_HASTE = "何かの動きが速くなった"
-_REPEAT_RE = re.compile(r" <x[1-9]\d*>$")
 
 
 def carried_potion(policy, snapshot, name: str):
@@ -87,7 +84,7 @@ def floor_potion_key(policy, snapshot, navigator, plan, *, quiet: bool) -> str |
 
 
 def _casts_unseen(policy, message: str) -> bool:
-    text = _REPEAT_RE.sub("", message)
+    text = game_messages.line_text(message)
     if text.startswith(_NOT_A_CAST):
         return False
     return (text.startswith(_UNSEEN_CAST_START) or text.startswith(_UNSEEN_HASTE)

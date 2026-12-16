@@ -53,6 +53,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from hengbot import game_messages
 from hengbot.model import GridState, Position, Snapshot
 from hengbot.policy_constants import DIRECTION_DELTAS, TUNNEL_KEY, speed_energy
 
@@ -267,9 +268,7 @@ def digging_on(policy, snapshot: Snapshot, key) -> bool:
 
 
 def _tunnel_ended(messages) -> bool:
-    return any(
-        message.split(" <x", 1)[0] in TUNNEL_ENDED_MESSAGES for message in messages
-    )
+    return game_messages.shows(messages, TUNNEL_ENDED_MESSAGES)
 
 
 def forget_dug_walls(policy, snapshot: Snapshot) -> None:

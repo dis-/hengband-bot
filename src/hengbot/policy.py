@@ -1,6 +1,6 @@
 from __future__ import annotations
 from hengbot.home_full_relief import relief_of
-from hengbot import ability_sources, action_count, class_roles, home_take_admission, item_need
+from hengbot import ability_sources, action_count, class_roles, game_messages, home_take_admission, item_need
 from hengbot import equipment_target, food_supply, quest_entry_supply, quest_value
 from hengbot import angband_finale, haste_sustain, healing_reserve, me_deep_launcher, upkeep_substitute
 from hengbot import anti_magic_watch, casting_stat_drain, magic_absorption, melee_finale_battle, strategy_profile, surplus_artifact_sale
@@ -726,19 +726,19 @@ UNSEEN_HIT_CALM_DEPTH = 80
 # (display-messages.cpp:289-291, format "T:%d - %s"; registered at
 # option-types-table.cpp:368 and restored from the save at
 # option-loader.cpp:58, so "assume it is off" is not an available invariant),
-# and a repeated message appends ` <x<count>>` (display-messages.cpp:107-110).
+# and a repeated message appends the repeat mark (game_messages ``line_text`` strips it).
 # Matching therefore happens on the NORMALIZED body — decorations stripped,
 # then an exact match for the single-page message and a prefix match for the
 # version banner.
 _HOME_PAGE_MESSAGE_DECORATION = re.compile(
-    r"^(?:T:\d+ - )?(?P<body>.*?)(?: <x\d+>)?$",
+    r"^(?:T:\d+ - )?(?P<body>.*)$",
     re.DOTALL,
 )
 
 
 def home_page_message_body(message: str) -> str:
     """Strip the two registered game message decorations before matching."""
-    match = _HOME_PAGE_MESSAGE_DECORATION.match(message)
+    match = _HOME_PAGE_MESSAGE_DECORATION.match(game_messages.line_text(message))
     return match.group("body") if match else message
 
 
@@ -5712,7 +5712,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                 if survivor is None or survivor.count <= expected:
                     confirmed = True
             wait_count = int(pending.get("wait_count", 0))
-            if not confirmed and any(message in STORE_FULL_SALE_MESSAGES
+            if not confirmed and any(game_messages.line_text(message) in STORE_FULL_SALE_MESSAGES
                                      for message in snapshot.messages):
                 # The store had no room (store/sell-order.cpp): no sale is coming.  Left
                 # waiting, the re-entered page found the posted sale still owning it and
@@ -7462,7 +7462,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             return unseen_strike.key(self, snapshot, hostiles)
         player = snapshot.player
         here = player.position
-        messages = [re.sub(r" <x[1-9]\d*>$", "", m) for m in snapshot.messages]
+        messages = [game_messages.line_text(m) for m in snapshot.messages]
         unseen = [m for m in messages if self._is_unseen_attack_message(m)]
         named_shooters = [
             monster for monster in hostiles
@@ -16672,7 +16672,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         attacking monster is hidden. Spell wording comes from mspell-bolt.cpp,
         mspell-ball.cpp, mspell-breath.cpp and mspell-curse.cpp.
         """
-        message = re.sub(r" <x[1-9]\d*>$", "", message)
+        message = game_messages.line_text(message)
         # mspell-util.cpp formats the hidden actor through monster_name().
         # The spell tables use many different verbs and spell names; keep the
         # actor anchor, then accept the spell/breath/shot families they emit.

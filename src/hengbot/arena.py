@@ -46,7 +46,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import re
 
-from hengbot import ability_sources
+from hengbot import ability_sources, game_messages
 from hengbot import (
     arena_fight_chain, armor_smith, arena_odds, attack_expectation, blind_strike, combat_answer,
     me_absorbed_substitutes, me_capability, me_device_attacks, me_powers, me_ranged_first,
@@ -233,7 +233,7 @@ def _poster_agrees(policy, snapshot, race_id: int) -> bool:
     for message in reversed(snapshot.messages):
         if any(text in message for text in _VICTOR_POSTERS):
             return False
-        found = _POSTER.search(message)
+        found = _POSTER.search(game_messages.line_text(message))
         if found is not None:
             return (found.group(1) or found.group(2)).strip() in names
     return False

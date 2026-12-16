@@ -27,7 +27,7 @@ Owner 2026-11-26 (verbatim): 「盗賊は魔法を使える。無視する戦略
 
 from __future__ import annotations
 
-from hengbot import realm_spells
+from hengbot import game_messages, realm_spells
 from hengbot.model import STORE_BLACK, STORE_BOOK, STORE_MAGIC
 from hengbot.policy_constants import (
     CHARACTER_DUMP_MACRO, HOME_CHARACTER_DUMP_MACRO, SKILL_KNOWLEDGE_MACRO,
@@ -278,7 +278,7 @@ _LEARNED_PREFIX_EN = "You have learned the spell of "
 def _learned_names(messages) -> set:
     names = set()
     for message in messages or ():
-        text = str(message)
+        text = game_messages.line_text(message)
         for part in text.split("。"):
             part = part.strip()
             if part and (part + "。").endswith(_LEARNED_SUFFIX_JA):

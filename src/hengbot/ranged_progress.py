@@ -29,7 +29,7 @@ from __future__ import annotations
 
 import re
 
-from hengbot import attack_expectation
+from hengbot import attack_expectation, game_messages
 
 # exec_shoot / ThrowCommand's hit lines (module docstring).
 HIT_LINES = ("に命中した。", "が敵を捕捉した。", "finds a mark.")
@@ -44,8 +44,8 @@ PER_10_GAME_TURNS = 10     # attack_expectation's time unit
 
 def shot_landed(snapshot) -> bool:
     """The board reports that the previous shot or throw hit a monster (module docstring)."""
-    return any(message.endswith(HIT_LINES) or _HIT_EN.match(message)
-               for message in getattr(snapshot, "messages", ()))
+    return any(line.endswith(HIT_LINES) or _HIT_EN.match(line)
+               for line in map(game_messages.line_text, getattr(snapshot, "messages", ())))
 
 
 def regeneration_per_10_game_turns(max_hp: int, flags) -> float:

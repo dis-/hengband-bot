@@ -19,6 +19,8 @@ another way (sold, dropped, destroyed) is no drink: no message, no credit, and n
 
 from __future__ import annotations
 
+from hengbot import game_messages
+
 MEMORY = "_heal_potions_carried"  # {sval: count} of the healing potions on the previous board
 HEAL_MESSAGES = ("気分が良くなった。", "You feel a little better.", "You feel better.",
                  "You feel much better.", "You feel very good.")
@@ -39,7 +41,7 @@ def observe(policy, snapshot) -> int:
     before = getattr(policy, MEMORY, None)
     setattr(policy, MEMORY, carried)
     if (before is None or snapshot.store is not None
-            or not any(message.endswith(HEAL_MESSAGES) for message in snapshot.messages)):
+            or not any(game_messages.line_text(message).endswith(HEAL_MESSAGES) for message in snapshot.messages)):
         return 0
     return sum(amount * max(0, before.get(sval, 0) - carried[sval])
                for sval, amount in HEAL_AMOUNTS.items())

@@ -38,6 +38,7 @@ or not.  Without a blow on this board (unseen_strike.hit_in_melee or
 blow_on_board) the cell is struck as before.
 """
 
+from hengbot import game_messages
 from hengbot.policy_constants import ALTER_KEY, WAIT_KEY
 
 _MEMORY = "_blind_strike_memory"
@@ -69,7 +70,7 @@ def observe(policy, snapshot) -> None:
 def _forget_empty_cell(policy, snapshot) -> None:
     """The strike this board answers met empty air: its cell (the first one
     remembered, as ``strike_key`` chose it) holds no attacker any more."""
-    if not any(message.split(" <x")[0] in _EMPTY_AIR for message in snapshot.messages):
+    if not game_messages.shows(snapshot.messages, _EMPTY_AIR):
         return
     cells = remembered_cells(policy, snapshot)
     if cells:

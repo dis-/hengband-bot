@@ -82,7 +82,7 @@ import json
 import re
 from pathlib import Path
 
-from hengbot import deep_metrics_copy
+from hengbot import deep_metrics_copy, game_messages
 from hengbot.deep_admission import DEEP_FLOOR_DEPTH
 
 FILE = "arrivals.jsonl"
@@ -125,7 +125,7 @@ def pickups(messages) -> int:
 
 def transition(prev: dict, snapshot) -> str:
     """How the floor of ``prev`` (the last board's facts) was left for ``snapshot``'s."""
-    if any(message in TRAPDOOR_MESSAGES for message in snapshot.messages):
+    if game_messages.shows(snapshot.messages, TRAPDOOR_MESSAGES):
         return "trapdoor"
     if TELEPORT_LEVEL_WORD in (prev.get("r") or ""):
         return "teleport_level"

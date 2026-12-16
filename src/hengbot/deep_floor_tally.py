@@ -40,6 +40,7 @@ from __future__ import annotations
 
 from collections import Counter
 
+from hengbot import game_messages
 from hengbot.model import TVAL_AMULET, TVAL_RING, Position, game_distance
 
 VERSION = 1
@@ -137,7 +138,7 @@ class FloorTally:
         flash = None
         if fresh and self.cast is not None:
             from hengbot.destruction_use import FLASH
-            if any(message in FLASH for message in snapshot.messages):
+            if game_messages.shows(snapshot.messages, FLASH):
                 flash, self.cast = self.cast, None
         self._tally_jewels_board(fresh and picked > 0, here, flash, snapshot)
         self._tally_droppers_board(policy, snapshot, fresh, flash)

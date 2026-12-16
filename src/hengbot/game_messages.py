@@ -24,6 +24,25 @@ spectral tyrannosaurus.
 
 ``killed`` is the one parser of these lines: every reader of "which monster did this line say
 died" asks it (scripts/kill_line_lint.py fails on a kill phrase spelled outside this module).
+
+The repeat mark: a line the game prints right after the same line is not added again; the
+history's last line gets 「 <xN>」 (view/display-messages.cpp message_add and message_str).  A
+board's ``messages`` are the lines new since the previous board (bot-json-output.cpp
+make_recent_messages_json): a new line once, and, when no line was added but the last line's
+counter went up, that last line again with its new 「 <xN>」.  So 「燃えるような閃光が発生した！ <x2>」
+on a board is a flash printed after the board that showed the first: a reader asking "did this
+board show the line" reads it as fresh, and a line is shown again only when it was printed again.
+The counter is the run's total, not the new ones: a reader that counts occurrences and saw the
+same line last on the previous board counts N minus the N shown there.  When the repeated line is
+followed by a different line before the next board, only the new lines are sent and the repeat is
+not shown at all (make_recent_messages_json counts added lines only).  A reader that is asked
+twice about one board (the same turn and the same messages) tells it by that pair, as the counting
+readers do.
+
+``line_text`` strips the mark, ``repeats`` reads it and ``shows`` asks "does this board show line
+X"; every exact reading of a board's line (``in`` a set of lines, ``==``, ``endswith``, a
+``fullmatch``) goes through them (scripts/message_line_lint.py fails on one that does not, and on
+a repeat mark spelled outside this module).
 """
 
 from __future__ import annotations
@@ -59,6 +78,24 @@ DEATH_NOTES_EN = (
 _REPEAT = re.compile(r" <x([1-9]\d*)>$")
 
 
+def line_text(message) -> str:
+    """The line without the game's repeat mark (「 <xN>」, the module docstring)."""
+    message = str(message)
+    repeat = _REPEAT.search(message)
+    return message if repeat is None else message[:repeat.start()]
+
+
+def repeats(message) -> int:
+    """How many times the line was printed in a row (N of 「 <xN>」, 1 without the mark)."""
+    repeat = _REPEAT.search(str(message))
+    return 1 if repeat is None else int(repeat.group(1))
+
+
+def shows(messages, lines) -> bool:
+    """One of ``messages`` (a board's) is one of ``lines``, its repeat mark aside."""
+    return any(line_text(message) in lines for message in messages or ())
+
+
 def _without_article(name: str) -> str:
     return name.removeprefix("the ").removeprefix("The ")
 
@@ -69,11 +106,8 @@ def killed(message: str) -> tuple[str, int] | None:
     ``times`` is the game's 「 <xN>」 counter of a line repeated on one board.  An unseen victim
     comes back as the game names it (何か / it): the caller decides what that names.
     """
-    times = 1
-    repeat = _REPEAT.search(message)
-    if repeat is not None:
-        times = int(repeat.group(1))
-        message = message[:repeat.start()]
+    times = repeats(message)
+    message = line_text(message)
     for prefix in (ECHIZEN_PREFIX, ECHIZEN_PREFIX_EN):
         message = message.removeprefix(prefix)
     # The longer endings first: 「は爆発して死んだ。」 does not end in 「は死んだ。」, but keep it exact.

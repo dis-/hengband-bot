@@ -12,6 +12,7 @@ import time
 import uuid
 from collections import deque
 
+from hengbot import game_messages
 from hengbot.control_client import KeyPostOutcome, KeyPostStatus, raw_keys_to_macro_notation
 from hengbot.model import STORE_FULL_SALE_MESSAGES, TVAL_STAFF
 
@@ -820,8 +821,7 @@ def _expected_prompt_absence_is_complete(
     # Only the source chooser's TCP history can prove that latter transition;
     # an unchanged historical failure must never settle a new operation.
     def repeat_count(message: object, ending: str) -> int:
-        match = re.fullmatch(re.escape(ending) + r"(?: <x([2-9]|[1-9][0-9]{1,3})>)?", str(message))
-        return int(match[1] or 1) if match else 0
+        return game_messages.repeats(message) if game_messages.line_text(message) == ending else 0
 
     messages = _operation_messages(screen, board)
     before_history = (before_state or {}).get("messages", ())

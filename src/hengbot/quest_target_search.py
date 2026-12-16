@@ -148,6 +148,7 @@ from hengbot import (
     area_mapping, door_detect_cover, hunt_target, left_cells, locked_doors, me_capability, me_powers,
     retreat_enclosure, search_ban, search_coverage, walk_vetoes,
 )
+from hengbot import game_messages
 from hengbot.item_reservation import reserved_item_command
 from hengbot.magic_eater_devices import PLAYER_CLASS_MAGIC_EATER
 from hengbot.model import (
@@ -919,7 +920,7 @@ def observe(policy, snapshot: Snapshot) -> None:
         return
     turn, position, radius = memory.pending
     shown, memory.pending, memory.pending_shows = memory.pending_shows, None, MONSTERS
-    if any(message in area_mapping.FAILED for message in snapshot.messages):
+    if game_messages.shows(snapshot.messages, area_mapping.FAILED):
         memory.failed[position] = memory.failed.get(position, 0) + 1
         return
     if shown in (DOORS, BOTH):

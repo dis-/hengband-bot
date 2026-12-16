@@ -70,7 +70,7 @@ from hengbot.finale_fight_record import FinaleFights
 from hengbot.speed_item_record import SpeedItems
 from hengbot.staff_loss_record import StaffLosses
 from hengbot.town_visit_record import TownTime
-from hengbot.game_messages import KILL_LINES, KILL_LINES_EN
+from hengbot.game_messages import KILL_LINES, KILL_LINES_EN, shows
 
 PATH = "_life_summary_path"   # policy attribute: life-summary.json (cli: beside the decision log)
 STATE = "_life_summary"       # policy attribute: the LifeSummary
@@ -339,14 +339,14 @@ class LifeSummary:
         if outstanding is not None:
             floor, turn = outstanding[0], outstanding[1]
             if (outstanding is not self.failed_seen
-                    and any(message in destruction_use.CAST_FAILED for message in snapshot.messages)):
+                    and shows(snapshot.messages, destruction_use.CAST_FAILED)):
                 self.destruction["cast_failed"] = self.destruction.get("cast_failed", 0) + 1
                 self.failed_seen = outstanding  # one failure per use
             if snapshot.floor_key != floor:
                 self.destruction["unsettled"] += 1
                 self.outstanding = None
                 self._guarded("arrivals", self.arrivals.settle_circle, snapshot, False)
-            elif any(message in destruction_use.FLASH for message in snapshot.messages):
+            elif shows(snapshot.messages, destruction_use.FLASH):
                 self.destruction["landed"] += 1
                 self.outstanding = None
                 self._guarded("arrivals", self.arrivals.settle_circle, snapshot, True)
@@ -421,7 +421,7 @@ def observe(policy, snapshot, key: str, reason: str, facts: dict | None, now: fl
     life.finale.write(getattr(policy, PATH))
     life.arrivals.write(getattr(policy, PATH))
     life.speed_items.write(getattr(policy, PATH))
-    if life.ended is None and any(message in WIN_MESSAGES for message in snapshot.messages):
+    if life.ended is None and shows(snapshot.messages, WIN_MESSAGES):
         write_end(policy, snapshot, "winner", now)
     if now >= life.next_flush:
         life.next_flush = now + max(1.0, float(interval))

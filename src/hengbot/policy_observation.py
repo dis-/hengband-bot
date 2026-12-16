@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from hengbot import ability_sources, haste_sustain, loot_memory, overextend_ceiling, reasons, ring_band
+from hengbot import ability_sources, game_messages, haste_sustain, loot_memory, overextend_ceiling, reasons, ring_band
 from hengbot import drop_seek, equipment_target, hunted_fetch
 from hengbot import approach_answer, deep_stairs, mining_loadout, return_start, unwieldable_digger
 from hengbot import guardian_bounce_fallback, guardian_rumor, heal_offset, quest_attempt_ledger, quest_entry_supply, quest_plan_record, warning_cell_record
@@ -131,7 +131,7 @@ class ObservationMixin:
         if snapshot.store is not None and snapshot.store.store_type == STORE_HOME:
             self._record_observed_home_addresses(snapshot)
         elif (snapshot.store is not None and snapshot.store.store_type not in self._store_sale_refused
-                and any(message in STORE_FULL_SALE_MESSAGES for message in snapshot.messages)):
+                and game_messages.shows(snapshot.messages, STORE_FULL_SALE_MESSAGES)):
             # The open store's own refusal (store/sell-order.cpp 「店にはもう置く場所が
             # ありません」) is learnt from the page, whatever the transport reported and
             # whichever seller asked: n1-c life-217 2026-11-19 17:16 sent 'd2y' to the full
@@ -1212,7 +1212,7 @@ class ObservationMixin:
             for message in snapshot.messages
         )
         self._took_trap_or_terrain_damage = self._took_damage and any(
-            message in {
+            game_messages.line_text(message) in {
                 "トラップが作動してしまいました！",
                 "トラップを作動させてしまった！",
                 "You set off a trap!",
