@@ -214,6 +214,9 @@ class Group:
         if span is not None:
             self.span_floors += 1
             self.seconds += span
+            self.sums["pk spanned"] += line.get("pk") or 0
+        if "gt" in line:
+            self.per_floor("gt", line["gt"])
         for name in ("dec", "k", "pk"):
             self.per_floor(name, line.get(name))
         self.per_floor("idle", not line.get("k") and not line.get("pk"))
@@ -232,6 +235,7 @@ class Group:
         if new:
             self.per_floor("powered", line.get("dp", 0))
             self.per_floor("ordinary", casts - line.get("dp", 0))
+            self.sums["pl"] += line.get("pl", 0)
             self.per_floor("ws", line.get("ws", 0))
             for name in ("sv", "sn"):
                 self.sums[name] += line.get(name, 0)
@@ -299,8 +303,24 @@ def metrics(group: Group) -> dict:
     for label, name in (("decisions per floor", "dec"), ("kills per floor", "k"),
                         ("pickups per floor", "pk"), ("share no kill no pickup", "idle"),
                         ("casts per floor (all)", "casts"), ("casts per floor ordinary", "ordinary"),
-                        ("casts per floor powered", "powered"), ("on-floor seconds per floor", "ws")):
+                        ("casts per floor powered", "powered"), ("on-floor seconds per floor", "ws"),
+                        ("game turns per floor", "gt")):
         out[label] = _mean(group, name)
+    # early-recall-1218: the powered uses followed within 80 decisions by a LEAVE verdict
+    # (deep_floor_tally ``pl``), of the powered uses (``dp``) of the lines that carry the tallies.
+    out["powered uses followed by a leave %"] = (
+        _share(group.sums["pl"], group.sums["powered"]) if group.counts["powered"] else None)
+    out["pickups per hour"] = ((group.sums["pk spanned"] / hours,
+                                math.sqrt(group.sums["pk spanned"]) / hours, round(hours, 1),
+                                hours < MIN_HOURS) if hours > 0 else None)
+    # The town round trips (recall-ended floors: from the floor's last decision to the next 50F+
+    # arrival) of the spans' time; Poisson-free, no error is claimed.
+    out["time in town %"] = ((sum(group.trips) / group.seconds, None, round(hours, 1),
+                              hours < MIN_HOURS) if group.seconds > 0 else None)
+    out["deaths per 100 floors"] = ((100 * group.tables["end"]["death"] / group.floors,
+                                     100 * math.sqrt(group.tables["end"]["death"]) / group.floors,
+                                     group.floors, group.floors < MIN_FLOORS)
+                                    if group.floors else None)
     seen = group.sums["lo.s"] if group.counts["lo"] else 0
     if group.counts["lo"] and seen:
         picked = min(group.sums["lo.pk"], seen)
@@ -352,6 +372,8 @@ def metrics(group: Group) -> dict:
     out["stuck-ended floors %"] = _share(
         sum(count for trigger, count in group.tables["return trigger"].items()
             if trigger.startswith("stuck")), group.floors)
+    out["stuck-deep-recall-ended floors %"] = _share(
+        group.tables["return trigger"]["stuck:deep-recall"], group.floors)
     trips = group.trips
     out["town round trip seconds (median)"] = ((statistics.median(trips), None, len(trips),
                                                len(trips) < 5) if trips else None)

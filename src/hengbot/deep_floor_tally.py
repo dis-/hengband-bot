@@ -18,6 +18,9 @@ The keys (a key is left out while it is zero):
   a suspended runner, is not counted -- life_records' rule);
 - ``dp``: the *Destruction* uses made with Powerful Activation (destruction_use ``Memory.powerful``
   when the use is made); the ordinary ones are the line's ``esc`` ``destruction`` less ``dp``;
+- ``pl``: the powered uses followed within ``LEAVE_WATCH_DECISIONS`` decisions on the floor by the
+  verdict ``LEAVE`` (deep_t1_verdict ``MEMORY``, the board's own verdict; coordinator 2026-12-18:
+  owner 2026-12-08 「強敵を破壊で消したら探索を続行してよい」, the share of the powered uses that did not);
 - ``sv`` / ``sn``: the one-cell steps onto a cell the player stood on before on this floor visit /
   onto a new cell (a longer move -- teleport, a run -- marks its cell, not counted as a step).  The
   cells are this process's only: after a restart, a cell stood on before it counts as new;
@@ -47,6 +50,11 @@ VERSION = 1
 JEWELS = (TVAL_RING, TVAL_AMULET)
 WALL_GAP_CAP_SECONDS = 300   # life_records.WALL_GAP_CAP_SECONDS (import cycle)
 ALIVE, KILLED, ERASED = 0, 1, 2
+# The decisions after a powered use a LEAVE verdict is counted against it (``pl``): coordinator
+# 2026-12-18, the 80 decisions of the 2026-12-08 count (n1-d life-004: 61 of 175 uses).
+LEAVE_WATCH_DECISIONS = 80
+LEAVE_KIND = "leave"   # deep_t1_verdict.LEAVE (no decision module is imported here)
+VERDICT_MEMORY = "_deep_t1_verdict"   # deep_t1_verdict.MEMORY: (turn, kind, reason, acting)
 
 
 def _tally_jewels(snapshot) -> Counter:
@@ -81,6 +89,8 @@ class FloorTally:
         self.monsters: dict = {}  # "index:race" -> [y, x, ALIVE | KILLED | ERASED]
         self.cast = None          # [y, x, radius] of the use awaiting its flash
         self.wall = None
+        self.watch = 0            # decisions left of the powered use's LEAVE watch (``pl``)
+        self.wall = None
         # This process only.
         self.cells: set = set()
         self.position = None
@@ -89,7 +99,7 @@ class FloorTally:
     def as_record(self) -> dict:
         return {"version": VERSION, "line": self.line, "counts": self.counts,
                 "jewels": self.jewels, "monsters": self.monsters, "cast": self.cast,
-                "wall": self.wall}
+                "wall": self.wall, "watch": self.watch}
 
     @classmethod
     def from_record(cls, stored) -> "FloorTally":
@@ -102,6 +112,7 @@ class FloorTally:
         tally.monsters = dict(stored.get("monsters") or {})
         tally.cast = stored.get("cast")
         tally.wall = stored.get("wall")
+        tally.watch = int(stored.get("watch") or 0)
         return tally
 
     def _tally_follow(self, arrivals) -> dict | None:
@@ -142,6 +153,8 @@ class FloorTally:
                 flash, self.cast = self.cast, None
         self._tally_jewels_board(fresh and picked > 0, here, flash, snapshot)
         self._tally_droppers_board(policy, snapshot, fresh, flash)
+        if fresh:
+            self._tally_leave_watch(policy, snapshot)
         cell = (here.y, here.x)
         if self.position is not None and cell != self.position:
             if max(abs(cell[0] - self.position[0]), abs(cell[1] - self.position[1])) == 1:
@@ -149,6 +162,16 @@ class FloorTally:
         self.cells.add(cell)
         self.position = cell
         self._tally_emit(line)
+
+    def _tally_leave_watch(self, policy, snapshot) -> None:
+        """One decision of the powered use's watch: a LEAVE verdict on this board counts it once."""
+        if self.watch <= 0:
+            return
+        self.watch -= 1
+        verdict = getattr(policy, VERDICT_MEMORY, None)
+        if verdict is not None and verdict[0] == snapshot.turn and verdict[1] == LEAVE_KIND:
+            _tally_bump(self.counts, "pl")
+            self.watch = 0
 
     def _tally_erased(self, flash, name: str) -> bool:
         return (flash is not None
@@ -226,6 +249,7 @@ class FloorTally:
         powerful = bool(getattr(getattr(policy, destruction_use.MEMORY, None), "powerful", False))
         if powerful:
             _tally_bump(self.counts, "dp")
+            self.watch = LEAVE_WATCH_DECISIONS
         centre = pending[2]
         y, x = (centre.y, centre.x) if hasattr(centre, "y") else (centre[0], centre[1])
         radius = (destruction_use.POWERED_WORST_RADIUS if powerful
