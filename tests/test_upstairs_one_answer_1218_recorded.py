@@ -27,6 +27,7 @@ from tests import test_n1c_156_blind_maze_recorded as maze
 from tests import test_n1c_deaths_1101_recorded as d57
 
 
+# TEST_FAKERY_LINT_ALLOW: recorded-mutated: no recorded life reaches the last rung; afraid and the up shaft are constructed (module docstring)
 def drive(*, fled):
     """{turn: (key, reason)} of the afraid boards with the up shaft underfoot."""
     policy, answers = maze.new_policy(), {}
