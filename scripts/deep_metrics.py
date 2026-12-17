@@ -57,6 +57,14 @@ MIN_FLOORS = 50
 MIN_COUNT = 20
 MIN_HOURS = 3.0
 TOP = 6
+# A crowded stair arrival (deep-drained-con-arrival-1217): reached by stairs with at least
+# CROWD_SEEN hostiles in view and CROWD_IN_FIRE of them with a line of fire on the first decision
+# (arrival_record ``h`` ``v`` / ``lof``).  Measured 2026-12-17 on the deep-keep arrival lines of nine
+# lives (3,098 80F+ stair arrivals): 91 such arrivals; the lowest HP below CROWD_LOW_HP on 0 of 28
+# left by the up stair underfoot, 4 of 21 teleported from first, 8 of 22 *Destruction* first.
+CROWD_SEEN = 20
+CROWD_IN_FIRE = 5
+CROWD_LOW_HP = 0.8
 _FILE = re.compile(r"^(?:(?P<slot>.+?)-)?(?P<life>life-\d+)-arrivals\.jsonl$")
 
 
@@ -170,6 +178,13 @@ def parse_time(text: str | None) -> float | None:
     return None
 
 
+def crowded_stair_arrival(line: dict) -> bool:
+    """An arrival by stairs into a crowd with lines of fire (``CROWD_SEEN`` / ``CROWD_IN_FIRE``)."""
+    hostiles = line.get("h") or {}
+    return (line.get("how") in ("stairs_up", "stairs_down")
+            and hostiles.get("v", 0) >= CROWD_SEEN and (hostiles.get("lof") or 0) >= CROWD_IN_FIRE)
+
+
 # -- one group's sums ---------------------------------------------------------------------------
 class Group:
     def __init__(self) -> None:
@@ -236,6 +251,10 @@ class Group:
         hunted = line.get("hf") or {}
         if hunted.get("ab"):
             self.tables["abandon reason"][hunted.get("why") or "(walking/left)"] += hunted["ab"]
+        if crowded_stair_arrival(line):
+            self.sums["crowd"] += 1
+            self.sums["crowd.low"] += (line.get("mh", 1.0) < CROWD_LOW_HP)
+            self.sums["crowd.recall"] += line.get("end") in ("recall", "death")
         self.tables["end"][line.get("end") or "?"] += 1
         if line.get("end") == "recall":
             self.tables["recall leave reason"][line.get("lr") or "?"] += 1
@@ -325,6 +344,9 @@ def metrics(group: Group) -> dict:
     steps = group.sums["sv"] + group.sums["sn"]
     out["steps on walked cells %"] = _share(group.sums["sv"], steps) if group.counts["jw"] else None
     out["recall-ended floors %"] = _share(group.tables["end"]["recall"], group.floors)
+    out["crowded stair arrivals below 80% HP %"] = _share(group.sums["crowd.low"], group.sums["crowd"])
+    out["crowded stair arrivals ended by recall or death %"] = _share(
+        group.sums["crowd.recall"], group.sums["crowd"])
     # The floors left by the stuck escapes' Recall (``stuck:deep-recall`` and the other ``stuck:``
     # triggers), of all floors (stuck-recall-open-floor-1217: n1-a 27% at 50F+).
     out["stuck-ended floors %"] = _share(

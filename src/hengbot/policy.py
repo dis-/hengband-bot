@@ -6939,6 +6939,8 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             self._rest_count = 0
         # A loss on the next board breaks this rest (ongoing_damage).
         ongoing_damage.note_decision(self, snapshot, key)
+        # A stair leave keeps whether its board was quiet (fled_floor_stairs ``quiet_way_back``).
+        fled_floor_stairs.note_leave(self, snapshot, key)
         self._last_snapshot_was_store = snapshot.store is not None
         self._last_snapshot_store_type = (
             snapshot.store.store_type if snapshot.store is not None else None
@@ -16338,15 +16340,34 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
 
 
     def _escape_by_stairs(self, snapshot: Snapshot) -> str | None:
-        # Only ever escape UPWARD. Diving to flee just leads somewhere more
-        # dangerous. This is called only after a threat triggered fleeing, so
-        # use a landing staircase immediately instead of waiting until near death.
+        """The stair underfoot as the escape from a threat, else None.
+
+        An up stair: diving to flee onto a new floor just leads somewhere more dangerous.  This
+        is called only after a threat triggered fleeing, so a landing staircase is used at once.
+        A down stair only when it is the stair back to the saved floor the bot left quietly by
+        stairs (fled_floor_stairs ``quiet_way_back``, coordinator 2026-12-17, n1-b life-459): the
+        game loads that floor as it was left, with no failure rate and no random landing, so it
+        goes before *Destruction* and the teleport as the up stair does.  The depth gates of a
+        new descent (``_down_stairs_underfoot_key``: the Angband cap, the guardian floor, the
+        depth's required abilities) are not asked: the floor is the one the bot stood on a turn
+        ago (n1-b life-459: 89F's required abilities refused the last-resort descent).  A quest
+        floor (``_quest_floor_exit_locked``, a fixed quest) and a stair that asks a question are
+        still refused.  The way back notes the flight, so the up stair it lands on is not taken
+        back into the pack: neither escape takes a stair back to a floor an escape left
+        (``_is_return_upstairs``; else the two stairs would carry the bot between the pack and
+        the quiet floor)."""
         if self._quest_floor_exit_locked(snapshot):
             return None
         here = snapshot.grid_at(snapshot.player.position)
-        if here is not None and self._is_upstairs_target(here):
+        if here is not None and self._is_return_upstairs(snapshot, here):
             self._defer_descent(snapshot)
             return UP_STAIRS_KEY
+        if (here is not None and here.has_down_stairs and not here.has_quest_enter
+                and fled_floor_stairs.quiet_way_back(self, snapshot)
+                and self._active_fixed_quest_id(snapshot) is None
+                and not self._step_raises_unintended_confirm(snapshot, here.position)):
+            fled_floor_stairs.note_flight(self, snapshot)
+            return DOWN_STAIRS_KEY
         return None
 
     def _down_stairs_underfoot_key(self, snapshot: Snapshot, reason: str) -> str | None:
