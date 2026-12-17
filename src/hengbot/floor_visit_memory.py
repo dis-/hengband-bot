@@ -63,6 +63,7 @@ VISIT_MEMORIES = (
     ("_blind_attacker_floor", None, "status_cure"),
     ("_quest_sweep_engage_commit", None, "quest_sweep_target"),
     ("_quest_hold_threats", None, "quest_sweep_target"),
+    ("_quest_hold_served", None, "quest_sweep_target"),
     ("_quest_sweep_repeat", None, "quest_sweep_repeat"),
     ("_quest_supply_leave", None, "quest_supply_leave"),
     ("_speed_dose_memory", None, "speed_dose"),

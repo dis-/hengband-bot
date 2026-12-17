@@ -11,7 +11,7 @@ from hengbot.quest_opening_readiness import q34_readiness_rejection_key, release
 
 from hengbot.item_reservation import reserved_item_command, decision_memo
 from hengbot.magic_eater import absorb_key, planned_throw_key
-from hengbot import quest_opening_light
+from hengbot import quest_hold_owner, quest_opening_light
 from hengbot import breeder_area_attack, breeder_quest, guardian_viable_memo, locked_doors, me_q1_torch, me_ranged_first, once_quest_recall, quest25_battle, quest_absorbed_attack, quest_early_sweep, quest_find_exit, quest_firing_cells, quest_force_rows, quest_light_areas, quest_one_turn_kill, quest_opening_away, quest_value, quest_ranged_force, quest_room_sweep, quest_summon_answer, quest_summoner_light, quest_sweep_repeat, quest_sweep_target, quest_target_search, random_quest_reserve, speed_dose, threat_tiers, town_travel, tunnel_feasibility
 from hengbot.me_absorbed_substitutes import CAST_SUFFIX as ABSORBED_CAST_SUFFIX, carry_cast_key
 from hengbot.me_capability import Carry, replaced_by_absorbed, replacing_charges
@@ -1941,75 +1941,13 @@ class QuestMixin(OpeningRouteMixin):
         initial_hold_complete: bool,
         kept: bool = True,
     ) -> bool:
-        """Share the sweep/retake decision, including newly revealed enemies.
-
-        A distant stationary enemy cannot be drawn to the hold, and
-        a fleeing melee enemy must be followed before the post-wave light
-        point is reached. Neither observation should reverse a sweep step.
-        Active mobile or ranged threats still require the reviewed hold.
-
-        A sleeping enemy is not drawn to the hold either: seen only from the
-        first sweep step (n1-a life-498 Q22, the orc shaman at [11,38] seen
-        from [9,57] but not from the hold [9,58]), counting it as a re-sighted
-        enemy undid every sweep step.  Owner 2026-11-09 「眠る敵では戻らない」:
-        a sleeping enemy is no reason to retake the hold; the sweep goes on,
-        closes on it and kills it by the sweep's rules.  Awake enemies are
-        still a reason to retake the hold, and so is a strong sleeper (owner
-        2026-11-07: a strong monster is kept away from even asleep; the
-        strength judgment is the engagement retreat's own, independent of
-        the distance, so closing in does not flip it).
-
-        The verdict holds over the boards (quest_sweep_target ``hold_kept``): the enemies a
-        board keeps the player at the hold for keep him there until they are gone, though
-        a step later they are out of view (n1-a life-538 Q32, 2026-11-26: retake-hold and
-        sweep-engage-mobile alternated on whether a グリッドバグ was in view).  A plan with no hold
-        (``kept`` False, QUEST_34) reads the board alone.  Once the post-wave light phase has begun
-        the caller does not ask: the sweep owns movement and a board's enemy is no retake (n1-e
-        life-015 Q31, 2026-12-17: a TELE_TO フオルン in view only from every other cell).
-
-        The never-moving races the plan walks to (``engage_never_move_races``, QUEST_32's
-        閾に棲む者 and スタンウォール) are no reason to hold either: they never come to the
-        hold, and the plan closes on them (QUEST_32 formation 「閾に棲む者が見えたら最優先で
-        …隣まで歩いて殴る」, owner 2026-11-19 「召喚魔法を受ける回数を最小化する」).  Taken out
-        of the never-moving races (_quest_never_move_races), they fell out of the distant
-        stationary enemy's exemption above, and a 閾に棲む者 in view (it summons) sent the
-        player back to the hold, where it was out of view again.
-        """
-        if not (profile.engagement_plan.get("placement_sweep") and initial_hold_complete):
-            return False
-        never_move_races = self._quest_never_move_races(profile)
-        engaged = set(profile.engagement_plan.get("engage_never_move_races", ()))
-        hostiles = [
-            monster for monster in hostiles
-            if (not monster.asleep or self._material_melee_fight(snapshot, monster))
-            and monster.race_id not in engaged
-        ]
-        board_allows = bool(
-            all(
-                (
-                    monster.fearful
-                    or (
-                        monster.race_id in never_move_races
-                        and snapshot.player.position.distance_to(monster.position) > 1
-                    )
-                )
-                and monster.max_ranged_damage <= 0
-                and not monster.can_summon
-                and not monster.can_multiply
-                for monster in hostiles
-            )
-            and self.threat_prediction(snapshot, hostiles, turns=3)[
-                "operational_total"
-            ] == 0
-        )
-        if not kept:
-            return board_allows
-        held = quest_sweep_target.hold_kept(
-            self, snapshot,
-            denying=() if board_allows else hostiles,
-            allowed=hostiles if board_allows else (),
-        )
-        return board_allows and not held
+        """The verdict between the opening hold and the post-wave light (quest_hold_owner
+        ``may_leave``, its table of owners by plan and phase).  ``kept``: the plan has a hold."""
+        hold = (Position(*profile.engagement_plan["hold_position"])
+                if kept and profile.engagement_plan.get("hold_position") is not None else None)
+        return quest_hold_owner.may_leave(
+            self, snapshot, profile, hostiles, hold=hold if kept else None,
+            initial_hold_complete=initial_hold_complete, post_wave_phase_started=False)
 
     def _quest_final_target_position(
         self, profile: StrategyProfile, never_move_races: set[int]
@@ -4165,20 +4103,11 @@ class QuestMixin(OpeningRouteMixin):
                         reserved_item_command(self, snapshot, "throw", torch, suffix=self._direction_key(snapshot.player.position, target.position))
                     )
 
-        # The hold's kept verdict (quest_sweep_target.hold_kept) keeps the player at the hold; a plan
-        # with no hold (QUEST_34) has none to keep him at, and its sweep answers what the board shows.
-        # n1-b life-425 (Q34, 2026-12-01 22:14): the killer bee, seen awake on the sweep, kept the
-        # verdict for UNSEEN_GAME_TURNS with no hold to go to, and the final source's wait repeated on
-        # [5,14] until loop-detected, three times.
-        # Once the post-wave light phase has begun the sweep is the one owner of movement: no board's
-        # enemy retakes the hold (the verdict's own docstring).  n1-e life-015 (Q31, 2026-12-17
-        # 12:19, post_wave_light_steps 0 so the phase begins with the opening hold): a フオルン
-        # (NEVER_MOVE, TELE_TO) in view across the trees made the board deny leaving, the retake
-        # stepped toward [18,1], the next cell hid it and the sweep stepped back, one board each.
-        may_leave_hold = post_wave_phase_started or self._quest_strategy_may_leave_hold(
-            snapshot, profile, hostiles,
+        # The one owner of movement, the hold or the sweep, by plan and phase (quest_hold_owner).
+        may_leave_hold = quest_hold_owner.may_leave(
+            self, snapshot, profile, hostiles, hold=hold,
             initial_hold_complete=initial_hold_complete,
-            kept=hold is not None,
+            post_wave_phase_started=post_wave_phase_started,
         )
 
         if final_target_phase:
@@ -4193,7 +4122,7 @@ class QuestMixin(OpeningRouteMixin):
         # that route without a usable firing line; retreating all the way to the
         # original hold then makes the enemy disappear and creates a two-cell
         # sweep/retake cycle.  Close on that one observed mobile target locally.
-        if post_wave_phase_started or may_leave_hold:
+        if may_leave_hold:
             mobile_targets = [
                 monster for monster in combat_hostiles
                 if monster.race_id not in never_move_races

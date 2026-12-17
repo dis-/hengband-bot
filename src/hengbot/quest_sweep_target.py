@@ -38,6 +38,8 @@ from hengbot.model import Position
 
 COMMIT_ATTRIBUTE = "_quest_sweep_engage_commit"
 HOLD_ATTRIBUTE = "_quest_hold_threats"
+# The hostiles the hold waited out on this floor (quest_hold_owner): (floor_key, frozenset of (index, race)).
+SERVED_ATTRIBUTE = "_quest_hold_served"
 
 
 def engage_step(policy, snapshot, profile, mobile_targets) -> Position | None:
@@ -106,13 +108,15 @@ def _confirmed_empty(policy, snapshot, position: Position) -> bool:
     )
 
 
-def hold_kept(policy, snapshot, denying, allowed) -> bool:
+def hold_kept(policy, snapshot, denying, allowed, *, at_hold: bool = False) -> bool:
     """Whether the hold's verdict holds over this board (module docstring).
 
     ``denying``: the hostiles this board keeps the player at the hold for; ``allowed``: the
     hostiles this board lets him leave with.  The kept ones are tracked by the retreat veto's
     lifetime (retreat_veto_life ``claim``; its ``observe`` ends them each board); one an
-    allowing board shows is released.  Returns True while any kept one is still there."""
+    allowing board shows is released.  Returns True while any kept one is still there.
+    ``at_hold``: the player stands on the hold; a kept one the lifetime ends there was waited out
+    and did not come (``served``, quest_hold_owner)."""
     held = getattr(policy, HOLD_ATTRIBUTE, None)  # restored checkpoints predate it
     keys = set(held[1]) if held is not None and held[0] == snapshot.floor_key else set()
     keys -= {(monster.index, monster.race_id) for monster in allowed}
@@ -120,6 +124,15 @@ def hold_kept(policy, snapshot, denying, allowed) -> bool:
         retreat_veto_life.claim(policy, snapshot, (), tuple(denying))
         keys |= {(monster.index, monster.race_id) for monster in denying}
     life = getattr(policy, retreat_veto_life.MEMORY, None)
-    keys &= set(life.threats) if life is not None else set()
+    ended = keys - (set(life.threats) if life is not None else set())
+    if ended and at_hold:
+        setattr(policy, SERVED_ATTRIBUTE, (snapshot.floor_key, served(policy, snapshot) | frozenset(ended)))
+    keys -= ended
     setattr(policy, HOLD_ATTRIBUTE, (snapshot.floor_key, frozenset(keys)) if keys else None)
     return bool(keys)
+
+
+def served(policy, snapshot) -> frozenset:
+    """The (index, race) of the hostiles the hold waited out on this floor (``hold_kept``)."""
+    kept = getattr(policy, SERVED_ATTRIBUTE, None)
+    return kept[1] if kept is not None and kept[0] == snapshot.floor_key else frozenset()
