@@ -27067,6 +27067,17 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
   },
+  "departure_leaf_classes.py:departs_after_refused_adoption": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "pure helper: departs_after_refused_adoption returns the leaves the town end departs without once the 1F mining set it adopted was refused by its own admission (departs_when_spent plus the TOP_UP leaves below their line, not a hungry character's food; n1-e life-016 and n1-a life-550 2026-12-17); read by gather_town_end, not an independently selected game action",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
   "policy.py:HengbotPolicy.departure_block_state": {
     "classification": "data",
     "rows": [

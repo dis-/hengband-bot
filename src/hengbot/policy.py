@@ -9782,8 +9782,13 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         """A departure the town end committed (``_visit_departure_committed``) leaves with one
         trip's food (``_food_adequate``): its walk-in and its recall read this, not the target.
         n1-a life-545 2026-11-28: the town end waived the margin Ration and the repetition
-        departure then waited on ``_food_ready`` with the recall scroll in the pack."""
-        return bool(self._visit_departure_committed) and self._food_adequate(snapshot)
+        departure then waited on ``_food_ready`` with the recall scroll in the pack.  The food the
+        town end waived for this visit (departure_leaf_classes ``waived_for_visit``: a refused
+        adoption of the 1F mining, n1-a life-550 2026-12-17) reads as one trip's food."""
+        from hengbot import departure_leaf_classes
+        return bool(self._visit_departure_committed) and (
+            self._food_adequate(snapshot)
+            or "food_ready" in departure_leaf_classes.waived_for_visit(self))
 
 
 

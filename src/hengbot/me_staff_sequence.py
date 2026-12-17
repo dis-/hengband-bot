@@ -585,6 +585,17 @@ def _spendable_gold(policy, snapshot) -> int:
     return snapshot.player.gold - policy._outpost_return_fare(snapshot)
 
 
+def staffs_funded(policy, snapshot, target: int) -> bool:
+    """Whether the purse buys the staffs priced ``target`` and keeps the unmet survival supplies
+    (``supply_cost``, the one reserve: policy_shop ``_required_departure_supply_reserve``; zero
+    once the supplies are held) and the fare home (``_spendable_gold``).
+
+    The one answer the walk to the shop (``_phase_key``) and the page's purchase
+    (``_page_purchase``) read; the page read the staffs' price alone, so a page opened for another
+    errand bought them out of the food and the Word of Recall the departure still lacked."""
+    return _spendable_gold(policy, snapshot) >= target + supply_cost(policy, snapshot)
+
+
 def _pack_takes(policy, snapshot, item) -> bool:
     """The buy phase's pack rule (``_phase_key``): the pack takes ``item`` now, else the town's
     inventory pass makes it a slot first (town_pack_headroom, owner 2026-10-31
@@ -606,7 +617,7 @@ def _page_purchase(policy, snapshot):
             or not read_powers(policy, snapshot) or _phase(policy, snapshot) != "buy"):
         return None
     target = buy_target(policy, snapshot)
-    if target is None or _spendable_gold(policy, snapshot) < target:
+    if target is None or not staffs_funded(policy, snapshot, target):
         return None
     for sval in remaining_svals(policy):
         offer = offers(policy, snapshot).get(sval)
@@ -1344,8 +1355,8 @@ def _phase_key(policy, snapshot, phase: str, stage) -> str | None:
             # shelves when the spare gold pays the trip, else one ordinary
             # mining run passes the restock time (mines_floor_out).
             return _next_search_leg(policy, snapshot, supplies, unlocked)
-        # The fare home is kept as the store composer keeps it (_spendable_gold).
-        if _spendable_gold(policy, snapshot) < target + supplies:
+        # The fare home and the supplies are kept as the page's purchase keeps them.
+        if not staffs_funded(policy, snapshot, target):
             if away:
                 return _give_up_town(policy, snapshot, supplies, unlocked)
             return _fundraise(policy, snapshot, target + supplies, "staffs")
