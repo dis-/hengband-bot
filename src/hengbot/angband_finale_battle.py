@@ -943,11 +943,9 @@ def _leave_step(policy, snapshot, target) -> Position | None:
     within ``TELEPORT_WITHIN`` of the target; None when the player's cell is out of every line
     or no such walk exists."""
     from collections import deque
-    from hengbot import line_of_fire
 
     def exposed(cell) -> bool:
-        return ((target is not None and line_of_fire.cell_exposed(policy, snapshot, target, cell))
-                or _exposed(policy, snapshot, cell))
+        return _leave_exposed(policy, snapshot, target, cell)
     here = snapshot.player.position
     if not exposed(here):
         return None
@@ -967,6 +965,14 @@ def _leave_step(policy, snapshot, target) -> Position | None:
                 parent[neighbour] = position
                 queue.append(neighbour)
     return None
+
+
+def _leave_exposed(policy, snapshot, target, cell: Position) -> bool:
+    """``cell`` is in the target's line of fire or a strong non-target's (``_exposed``) while the
+    leave's recall counts down: unlike the fight's walks, the target's own line is shunned too."""
+    from hengbot import line_of_fire
+    return ((target is not None and line_of_fire.cell_exposed(policy, snapshot, target, cell))
+            or _exposed(policy, snapshot, cell))
 
 
 def recall_permitted(policy, snapshot) -> bool:
