@@ -190,12 +190,14 @@ def key(policy, snapshot):
     if underfoot is not None:
         return underfoot
     here = snapshot.grid_at(snapshot.player.position)
-    if here is not None and policy._is_upstairs_target(here):
+    # Not the stair back to a floor an escape left (policy_town ``_is_return_upstairs``; n1-c
+    # life-242: the climb and the quiet way back carried the bot between two floors).
+    if here is not None and policy._is_return_upstairs(snapshot, here):
         if snapshot.player.hp_ratio < DESCEND_MIN_HP_RATIO:
             return None
         policy.last_reason = f"{family}:ascend"
         return UP_STAIRS_KEY
-    step = policy._nearest_goal_step(snapshot, policy._is_upstairs_target)
+    step = policy._nearest_goal_step(snapshot, policy._return_upstairs_goal(snapshot))
     if step is not None:
         move = policy._step_toward(snapshot, step)
         if move is not None:

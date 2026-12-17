@@ -203,14 +203,21 @@ def key(policy, snapshot, *, strategic_hostiles, here):
 
 def climb_key(policy, snapshot, here):
     """The climb toward the band of the unsafe-recall fallback's Castle, or toward the Angband
-    cap (angband_cap, owner 2026-11-19 「95Fまで登り階段で戻ること」), or None."""
+    cap (angband_cap, owner 2026-11-19 「95Fまで登り階段で戻ること」), or None.
+
+    The climb takes, and walks to, the up stairs the return takes (policy_town
+    ``_is_return_upstairs``): not the one back to a floor an escape left (fled_floor_stairs).
+    n1-c life-242 (2026-12-18 01:27, Angband 71F/70F over the ceiling 69): the climb took 71F's
+    up stair onto 70F's down stair beside a sleeping Greater Balrog, the emergency took that
+    quiet way back down, and the climb took the same up stair again, 39 times.  With that stair
+    refused the floor is explored as any other until another up stair is known."""
     if (not dive_floor.climbing(policy, snapshot)
             or policy._floor_navigation_exit_locked(snapshot)
             or policy._breeder_walkout_active(snapshot)):
         return None
     capped = angband_cap.climbing(snapshot, policy)
     family = "angband-cap-95" if capped else "castle-climb"
-    if here is not None and policy._is_upstairs_target(here):
+    if here is not None and policy._is_return_upstairs(snapshot, here):
         if snapshot.player.hp_ratio < DESCEND_MIN_HP_RATIO:
             return None
         policy.last_reason = "angband-cap-95:ascend" if capped else "castle-climb:ascend"
@@ -221,7 +228,7 @@ def climb_key(policy, snapshot, here):
             expected_effect="floor-change",
         )
         return UP_STAIRS_KEY
-    step = policy._nearest_goal_step(snapshot, policy._is_upstairs_target)
+    step = policy._nearest_goal_step(snapshot, policy._return_upstairs_goal(snapshot))
     if step is None:
         return None
     policy.last_reason = ("angband-cap-95:seek-upstairs" if capped
