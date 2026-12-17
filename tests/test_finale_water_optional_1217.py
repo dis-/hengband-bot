@@ -27,6 +27,7 @@ TR_TELEPATHY, TR_RES_CURSE, TR_RES_BLIND, TR_RES_WATER = 79, 148, 56, 144
 # read from the constants under test: every gate but the stats and the speed, without water.
 NO_WATER = frozenset({TR_RES_CURSE, TR_TELEPATHY, TR_RES_BLIND}) | frozenset(range(48, 64)) | {143}
 SPEED = 135  # +25, the finale's speed gate
+# INT 18/150 (168): the line without sustain INT since the coordinator's 2026-12-17.
 
 
 def gear(item_id, flags=()):
@@ -39,7 +40,7 @@ def gear(item_id, flags=()):
 def metrics():
     return LoadoutMetrics(expected_dps=10, survival_turns=10, combat_margin=10,
                           player_speed=SPEED, finale_power_success=88,
-                          finale_reading=FinaleReading(1150, 148, 218))
+                          finale_reading=FinaleReading(1150, 168, 218))
 
 
 class FinaleWaterOptionalTest(unittest.TestCase):
@@ -54,7 +55,7 @@ class FinaleWaterOptionalTest(unittest.TestCase):
         """A set meeting every other gate without water resistance misses nothing: the gate list,
         the set's report (``finale_missing``) and the finale's readiness."""
         self.assertNotIn(TR_RES_WATER, FINALE_REQUIRED_RESISTANCES)
-        self.assertEqual(finale_gate_failures(NO_WATER, SPEED, 148, 218), ())
+        self.assertEqual(finale_gate_failures(NO_WATER, SPEED, 168, 218), ())
         dry = self.entry(gear("dry", NO_WATER))
         self.assertEqual(finale_missing(dry), ())
         self.assertTrue(finale_conditions_met(dry))
