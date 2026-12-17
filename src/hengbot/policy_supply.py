@@ -1,7 +1,7 @@
 from __future__ import annotations
 from hengbot import angband_finale, food_supply, home_take_admission, meal, pack_weight_answer
 from hengbot import combat_answer, destruction_use, goal_route, lamp_fuel, left_cells, me_capability, me_staff_sequence, random_quest_reserve, unseen_strike, wilderness_exit
-from hengbot import heroism_potion, optional_stock, quest_force_rows, quest_supply_gate, torch_release, town_pack_headroom
+from hengbot import heroism_potion, home_supply_scan, optional_stock, quest_force_rows, quest_supply_gate, torch_release, town_pack_headroom
 from hengbot import blind_teleport_staff, casting_stat_drain, deep_detection_rod, deep_teleport, destruction_means, me_deep_launcher, realm_spell_book, realm_spells, teleport_away_carry
 from hengbot.threat_projection import _with_adjusted_speed
 from hengbot.monster_memory import UNSEEN_GAME_TURNS
@@ -605,13 +605,15 @@ class SupplyMixin:
                 snapshot, kind, stores, supplier_pages)
             home_has_supply = bool(
                 self._home_knowledge_current
-                and any(
-                    (
+                and (
+                    any(
                         is_mana_food_ware(self, snapshot, item) and item.pval > 0
-                        if kind == "food" and mana_food
-                        else self._store_item_is_supply(item, kind)
+                        for item in self._home_knowledge_items
                     )
-                    for item in self._home_knowledge_items
+                    if kind == "food" and mana_food
+                    # One scan per Home record (home_supply_scan, decision-speed-1217).
+                    else home_supply_scan.holds_supply(
+                        self._home_knowledge_items, kind, self._store_item_is_supply)
                 )
             )
             status_stores = tuple(dict.fromkeys(
