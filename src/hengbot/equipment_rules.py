@@ -212,8 +212,11 @@ def required_abilities_for_depth(depth: int) -> frozenset:
 # nether row, equipment_optimizer.DEPTH_BANDS; 8: the caster's mana costs of 2026-11-27,
 # caster_mana: the glove and armour-weight penalties and the arms fill; 9: the 81-90F band of
 # owner 2026-11-28, equipment_optimizer.DEPTH_BANDS; 10: the hit chance read at the encounters'
-# armour instead of AC 100, the supervisor 2026-12-11, equipment_encounters.armour_mix).
-RULES_REVISION = 10
+# armour instead of AC 100, the supervisor 2026-12-11, equipment_encounters.armour_mix; 11: the
+# finale's water resistance scored instead of required, the coordinator 2026-12-17,
+# equipment_optimizer.FINALE_OPTIONAL_RESISTANCES: a search memo restored from before chose the
+# finale's set with water as a gate).
+RULES_REVISION = 11
 
 
 def _rules_table() -> dict:

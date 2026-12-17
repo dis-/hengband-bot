@@ -1441,8 +1441,14 @@ FINALE_POWER_SUCCESS = 95
 
 TR_RES_SOUND = 58
 TR_RES_TIME = 143
+TR_RES_WATER = 144
 # Owner 2026-11-24 「加速+25 知力18/150 耐久18/200 閃光轟音時間以外の耐性を必須とする。それ以降は加点式。」:
-# the displayed totals (18/200 is 218) and every counted element but light, sound and time.
+# the displayed totals (18/200 is 218) and every counted element but light, sound, time and water.
+# Water is the coordinator's of 2026-12-17 (DECISIONS.md), after the owner's 「最終戦に水耐性を要求した
+# 覚えはないんだけど必須になってる？」: of the two targets only Oberon casts BA_WATE (50 + 1d(level*3),
+# mspell-damage-calculator.cpp:212), and without the resistance its extras are stun (resist sound),
+# confusion (resist confusion, still required) and a 1-in-5 inventory breakage
+# (effect-player-resist-hurt.cpp:204); it scores like light and time.
 # The INT line is the coordinator's of 2026-12-16 (in-game decisions are the coordinator's since
 # 2026-12-15; DECISIONS.md), replacing the owner's 18/150: 18/120 (138), the powered Rockets at
 # 85% for a Lv50 ちからじまん Magic-Eater (cmd-magiceat.cpp:482-496) against 94% at 18/150, about
@@ -1451,7 +1457,7 @@ TR_RES_TIME = 143
 # per percent of success short of 100: 0.25 at 85%, 0.70 at 94%).
 FINALE_INT_MINIMUM = 138
 FINALE_CON_MINIMUM = 218
-FINALE_OPTIONAL_RESISTANCES = frozenset({TR_RES_LITE, TR_RES_SOUND, TR_RES_TIME})
+FINALE_OPTIONAL_RESISTANCES = frozenset({TR_RES_LITE, TR_RES_SOUND, TR_RES_TIME, TR_RES_WATER})
 FINALE_REQUIRED_RESISTANCES = FINALE_RESISTANCES - FINALE_OPTIONAL_RESISTANCES
 # The gates' report names (finale_prep ``set_missing``), the resistances by their ability names.
 FINALE_RESIST_NAMES = {48: "acid", 49: "elec", 50: "fire", 51: "cold", 52: "pois", 53: "fear",
@@ -1462,12 +1468,14 @@ FINALE_CON_GATE = "finale_con_18/200"
 
 # The additive score among the sets meeting every gate (owner 2026-11-24, answering the proposal
 # 「HP×行動の回数＋閃光轟音時間を1つ5%、ロケットの成功率は100%までの不足1%につき1%減らす」:
-# 「ほぼ推奨案で良いが、閃光と時間の耐性は1% 轟音は5% 成功率は不足1%につき5%」).  ``finale_score``
+# 「ほぼ推奨案で良いが、閃光と時間の耐性は1% 轟音は5% 成功率は不足1%につき5%」; water 1% like light and
+# time, the coordinator's of 2026-12-17).  ``finale_score``
 # reads this table only: HP times the energy per game turn (speed_energy, core/speed-table.cpp
 # extract_energy), each optional resistance adding its share, each percent of the Rockets'
 # success short of 100 taking its share off (never below 0).
 FINALE_SCORE_WEIGHTS = {
-    "optional_resistance": {TR_RES_LITE: 0.01, TR_RES_TIME: 0.01, TR_RES_SOUND: 0.05},
+    "optional_resistance": {TR_RES_LITE: 0.01, TR_RES_TIME: 0.01, TR_RES_WATER: 0.01,
+                            TR_RES_SOUND: 0.05},
     "power_success_full": 100,
     "power_shortfall_per_percent": 0.05,
 }
@@ -1542,8 +1550,8 @@ def finale_rank(entry: EvaluatedLoadout) -> tuple:
     Owner 2026-11-24 「加速+25 知力18/150 耐久18/200 閃光轟音時間以外の耐性を必須とする。それ以降は
     加点式。」: the gates (with resist curse, owner 2026-11-20 「呪力耐性も要求する」; resist blindness
     or light, 2026-11-20 Q6; telepathy) first, then the score of ``FINALE_SCORE_WEIGHTS``.  The
-    INT gate is 18/120 since 2026-12-16 (coordinator, ``FINALE_INT_MINIMUM``).  The
-    character's own flags count (a Zombie's cold, poison and nether resistances: race-info-table.cpp).
+    INT gate is 18/120 since 2026-12-16 (coordinator, ``FINALE_INT_MINIMUM``); water is scored, not
+    required, since 2026-12-17 (coordinator, ``FINALE_OPTIONAL_RESISTANCES``).  The character's own flags count (a Zombie's cold, poison and nether resistances: race-info-table.cpp).
     Nothing of AC or melee: those decide only between loadouts this rank holds equal (the
     ordinary comparison)."""
     metrics = entry.metrics
