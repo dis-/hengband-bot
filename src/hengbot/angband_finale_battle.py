@@ -36,8 +36,10 @@ And (2026-11-20, verbatim) 「ターゲットとターゲット以外が同時�
 
 The per-board order (``key``), the first that answers wins:
  1. the recall: on success (the floor's quest no longer TAKEN), with twice the Restore Mana
-    target used (angband_finale ``restore_mana_overspent``), with no Teleportation left
-    (``teleports_out``: no scroll, no absorbed Staff of Teleportation charge; owner 2026-11-21),
+    target used (angband_finale ``restore_mana_overspent``), with the teleports down to the
+    reserve kept for the recall's countdown (``teleports_out``: scrolls plus absorbed Staff of
+    Teleportation charges at ``LEAVE_TELEPORT_RESERVE`` or fewer; owner 2026-11-21, the reserve
+    coordinator 2026-12-17),
     or hungry with nothing to eat (``starving_out``, owner 2026-11-21 「空腹で死ぬ前に帰還する
     ように修正」), or with no way to the target's last-seen cell out of a strong non-target's
     lines of fire after the wait out of them (``shut_out``, coordinator 2026-12-12), and nowhere
@@ -46,6 +48,8 @@ The per-board order (``key``), the first that answers wins:
     (finale_recharge_food, owner 2026-11-26; ``starving_out`` waits for it), and a MANA race below
     full eats a food wand's charge ahead (``_bank_food_key``: a monster's UN_POWER blow drains a
     pack stack, never the stomach);
+    while a leave's recall counts down (``leaving``), the board is ``_leave_key``'s after the
+    *Healing*, the teleport and the eat below: no walk to the target, no stand, no attack;
  2. *Healing* below 400 HP after a hit;
  3. the Teleportation scroll (none left: the absorbed Staff of Teleportation): on a summon, below 800 HP after a hit (kept
     until the HP is back at 800, a *Healing* between included: ``Battle.hit_below``), the target within
@@ -83,10 +87,11 @@ the whole floor once without showing it (``finale_swept``); a regenerated level 
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
 from hengbot import angband_finale, destruction_use, finale_style, me_capability, me_device_attacks
-from hengbot.model import Position, game_distance
+from hengbot.model import Position, RESTORE_POTION_SVAL_BY_STAT, TVAL_POTION, game_distance
 
 REASON = "angband-finale"
 RECALL_REASON = f"{REASON}:recall"
@@ -199,6 +204,24 @@ STALEMATE_BOARDS = 10
 # not take that way of itself (KILL_WALL: straight at the player, monster-sweep-grid.cpp), so the
 # wait is short.
 OUTFLANK_WAIT_GAME_TURNS = 200
+# Word of Recall's countdown: randint0(21) + 15 = 15..35 (object-use/read/scroll-read-executor.cpp
+# :154), one off every TURNS_PER_TICK = 10 game turns (world/world-turn-processor.cpp:100
+# execute_recall, world/world-movement-processor.cpp:68): at most 350 game turns from the read.
+RECALL_LONGEST_GAME_TURNS = 350
+# The teleports kept for that countdown (``teleports_out``; coordinator 2026-12-17,
+# finale-leave-reserve-1217): the recorded rate of the fight's teleports over the longest
+# countdown, rounded up.  n1-e life-013's 100F (every decision kept, 2026-12-17): 253 teleports
+# (40 scrolls, 213 absorbed staff casts that moved the player) in 13649 game turns, 6.49 per 350;
+# its 99F 11 in 946 (4.07 per 350).  The records of the won fights (finale-fights.jsonl ``uses``)
+# count the scrolls only, so how many staff charges they won with is not known.
+RECORDED_FIGHT_TELEPORTS = 253
+RECORDED_FIGHT_GAME_TURNS = 13649
+LEAVE_TELEPORT_RESERVE = math.ceil(
+    RECALL_LONGEST_GAME_TURNS * RECORDED_FIGHT_TELEPORTS / RECORDED_FIGHT_GAME_TURNS)  # 7
+# How far the leave's step out of the lines looks (``_leave_step``, which bounds its search): the
+# Serpent of Chaos (speed +45, 43 energy a game turn, speed-table.cpp) moves at least as often as
+# n1-e life-013 hasted (+26 +10, 40), so a cell farther off is reached only after its lines moved.
+LEAVE_STEP_REACH = 10
 DIRECTIONS = ((-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1))
 
 SWEEP, BATTLE, RECOVER = "sweep", "battle", "recover"
@@ -814,18 +837,28 @@ def _teleport(policy, snapshot) -> str | None:
     return cast(policy, snapshot, TELEPORTATION, TELEPORT_REASON)  # TELEPORT_STAFF_REASON
 
 
-def teleports_out(policy, snapshot) -> bool:
-    """No Teleportation scroll carried and no charge of the absorbed Staff of Teleportation on
-    its list (owner 2026-11-21 「テレポートの巻物が尽きたら帰還して補給」, with the staff allowed
-    first: 「尽きた時は取り込んだテレポートの杖を使用することを許可する」).  A staff list a Restore
-    Mana made stale counts its charges as there until it is read again (me_powers_refresh)."""
+def teleports_left(policy, snapshot) -> int | None:
+    """The teleports in hand: the Teleportation scrolls carried plus the absorbed Staff of
+    Teleportation's charges on its list.  None while a Restore Mana made the staff list stale
+    (its charges are there until me_powers_refresh reads it again)."""
     from hengbot.me_absorbed_substitutes import TELEPORTATION
-    if _carried(snapshot, angband_finale.TELEPORT) is not None:
-        return False
     if "staff" in me_device_attacks.stale_kinds(policy):
-        return False
-    return (not me_capability.has(policy, snapshot, *TELEPORTATION)
-            or me_capability.charges(policy, snapshot, *TELEPORTATION) <= 0)
+        return None
+    scrolls = sum(item.count for item in snapshot.inventory
+                  if (item.tval, item.sval) == angband_finale.TELEPORT and item.aware)
+    charges = (max(0, me_capability.charges(policy, snapshot, *TELEPORTATION))
+               if me_capability.has(policy, snapshot, *TELEPORTATION) else 0)
+    return scrolls + charges
+
+
+def teleports_out(policy, snapshot) -> bool:
+    """The leave for want of teleports (owner 2026-11-21 「テレポートの巻物が尽きたら帰還して補給」,
+    with the staff allowed first: 「尽きた時は取り込んだテレポートの杖を使用することを許可する」):
+    ``teleports_left`` is down to ``LEAVE_TELEPORT_RESERVE``, kept for Word of Recall's countdown
+    (coordinator 2026-12-17: the leave starts with a reserve, not at zero).  A staff list a
+    Restore Mana made stale counts as plenty until it is read again."""
+    left = teleports_left(policy, snapshot)
+    return left is not None and left <= LEAVE_TELEPORT_RESERVE
 
 
 def _recall(policy, snapshot) -> str | None:
@@ -837,6 +870,109 @@ def _recall(policy, snapshot) -> str | None:
     if not policy._returning_to_town or policy._last_return_trigger != RECALL_TRIGGER:
         return_start.start(policy, RECALL_TRIGGER)
     return once_quest_recall.read_key(policy, snapshot, RECALL_REASON, deliberate=True)
+
+
+def leaving(policy, snapshot) -> bool:
+    """The one answer to 「この階を離れる途中か」: Word of Recall counts down on a floor the battle
+    holds whose quest is still TAKEN (a recall of ``recall_permitted`` other than the success;
+    after a win nothing is left to fight).  ``key`` hands such a board to ``_leave_key``."""
+    return (applies(policy, snapshot) and snapshot.player.recalling
+            and not angband_finale.quest_done(snapshot))
+
+
+def _leave_key(policy, snapshot, held: Battle, target, *, cornered: bool) -> str:
+    """The battle while the leave's Word of Recall counts down (coordinator 2026-12-17,
+    finale-leave-reserve-1217): no walk to the target or its last-seen cell, no stand and no
+    attack -- the recall ends the fight, and every board beside or in a line of the target only
+    spends HP.  The teleport's own rules (a summon, below 800 after a hit, the target within
+    ``TELEPORT_WITHIN``, a crowded line) answer above this in ``key`` with the teleports
+    ``LEAVE_TELEPORT_RESERVE`` kept.
+
+    ``cornered``: one of those rules held and no teleport could be used.  Then *Destruction*
+    on the known hostiles within its sure radius, the target among them (spells-floor.cpp
+    destroy_area: every monster in the circle is deleted, uniques too, but a QUESTOR -- the
+    Serpent, Oberon -- is healed to full and teleported away, which costs nothing on a leave),
+    else the absorbed Staff of Teleportation (``_teleport`` reads a scroll first and stops at an
+    unreadable one), else the heal.  Otherwise: the step out of the target's line of fire and
+    the strong non-targets' (``_leave_step``), the heal to the full HP (``_full_heal``), the
+    ordinary *Destruction* on the others where the battle's rule allows it (``_clear_key``),
+    and the hold.
+
+    n1-e life-013 (Angband 100F, 2026-12-17, turn 5216504): the recall was read with no teleport
+    left, the battle then walked to the Serpent's last-seen cell, fired Rockets and drank
+    *Healing* beside it until it died at 5216592, 88 game turns after the read."""
+    from hengbot.me_absorbed_substitutes import TELEPORTATION, cast
+    from hengbot.policy_constants import WAIT_KEY
+    player = snapshot.player
+    held.stand = None
+    if cornered:
+        near = _within(snapshot, _known_hostiles(snapshot), destruction_use.GUARANTEED_RADIUS)
+        if near:
+            used = _destroy(policy, snapshot, near, CLEAR_SUFFIX)
+            if used is not None:
+                if target is not None and any(monster.index == target.index for monster in near):
+                    held.last_seen = None  # healed and teleported away by the circle
+                return used
+        absorbed = cast(policy, snapshot, TELEPORTATION, TELEPORT_STAFF_REASON)
+        if absorbed is not None:
+            return absorbed
+        if player.hp < player.max_hp:
+            healed = _heal(policy, snapshot)
+            if healed is not None:
+                return healed
+    step = _leave_step(policy, snapshot, target)
+    if step is not None:
+        key = policy._step_toward(snapshot, step)
+        policy.last_reason = OUT_OF_LINE_REASON
+        return key
+    deficit = player.max_hp - player.hp
+    if deficit > 0:
+        healed = _full_heal(policy, snapshot, deficit)
+        if healed is not None:
+            return healed
+    cleared = _clear_key(policy, snapshot, held)
+    if cleared is not None:
+        return cleared
+    policy.last_reason = HOLD_REASON
+    return WAIT_KEY
+
+
+def _leave_step(policy, snapshot, target) -> Position | None:
+    """The first step of the shortest walk from a cell the target or a strong non-target
+    (``shunned``) has a line of fire to (line_of_fire ``cell_exposed``) to one none has, never
+    within ``TELEPORT_WITHIN`` of the target; None when the player's cell is out of every line
+    or no such walk exists."""
+    from collections import deque
+
+    def exposed(cell) -> bool:
+        return _leave_exposed(policy, snapshot, target, cell)
+    here = snapshot.player.position
+    if not exposed(here):
+        return None
+    avoid = _near_target(target.position) if target is not None else frozenset()
+    veto = _battle_veto(policy, snapshot)
+    parent = {here: None}
+    queue = deque([here])
+    while queue:
+        position = queue.popleft()
+        if position != here and not exposed(position):
+            while parent[position] != here:
+                position = parent[position]
+            return position
+        for neighbour in policy._walkable_neighbors(snapshot, position, allow_damaging=False):
+            if (neighbour not in parent and neighbour not in veto and neighbour not in avoid
+                    and game_distance(here, neighbour) <= LEAVE_STEP_REACH):
+                parent[neighbour] = position
+                queue.append(neighbour)
+    return None
+
+
+def _leave_exposed(policy, snapshot, target, cell: Position) -> bool:
+    """``cell`` is in the target's line of fire or a strong non-target's (``_exposed``) while the
+    leave's recall counts down: unlike the fight's walks, the target's own line is shunned too."""
+    from hengbot import line_of_fire
+    return ((target is not None and line_of_fire.cell_exposed(policy, snapshot, target, cell))
+            or _exposed(policy, snapshot, cell))
 
 
 def recall_permitted(policy, snapshot) -> bool:
@@ -1010,7 +1146,7 @@ def _rod_list_fresh(policy, snapshot) -> bool:
 def _restore_stats(policy, snapshot, held: Battle) -> str | None:
     """Owner 2026-11-21 「テレポート後の回復タイミングで能力値が減っていれば食べる。ただし取り込んだ全復活が
     残っている場合はそちらを優先する」: the absorbed Restoration with a charge, else a carried Mushroom
-    of Restoring.
+    of Restoring, else a carried Restore potion of a drained stat (``_restore_potion``).
 
     The charge is read from a rod list of this game turn: a remembered list is stale once time
     passes (n1-b life-411's 99F board, turn 7814111, held the rod list of 7813454), charging rows
@@ -1034,10 +1170,36 @@ def _restore_stats(policy, snapshot, held: Battle) -> str | None:
     if key is not None:
         return key
     mushroom = _carried(snapshot, angband_finale.RESTORING)
-    if mushroom is None:
-        return None
-    policy.last_reason = RESTORE_STATS_REASON
-    return reserved_item_command(policy, snapshot, "eat", mushroom)
+    if mushroom is not None:
+        policy.last_reason = RESTORE_STATS_REASON
+        return reserved_item_command(policy, snapshot, "eat", mushroom)
+    return _restore_potion(policy, snapshot)
+
+
+# The drained stats a carried Restore potion answers first: INT sets the Rocket's fail chance
+# (cmd-magiceat.cpp: 3 points of fail per step of adj_mag_stat), CON the max HP.
+RESTORE_POTION_FIRST = ("int", "con")
+
+
+def _restore_potion(policy, snapshot) -> str | None:
+    """The carried Restore potion of a drained stat, INT and CON first, when neither the absorbed
+    Restoration nor a Mushroom of Restoring answers (as melee_finale_battle ``_restore_key``).
+
+    n1-e life-013 (Angband 100F, 2026-12-17 11:04, death): INT drained 19 times over the fight
+    (stat_use 146 at the start, 66 on 5216423, 18 at the death), 64 of its 226 Rockets failed
+    against the 85% the fight began with; no Restoration rod and no mushroom, and the pack's
+    Potion of Restore Intelligence was never drunk, since this recovery looked only at the rod
+    and the mushroom."""
+    drained = snapshot.player.drained_stats
+    order = [stat for stat in RESTORE_POTION_FIRST if stat in drained]
+    order += [stat for stat in drained if stat not in RESTORE_POTION_FIRST]
+    for stat in order:
+        sval = RESTORE_POTION_SVAL_BY_STAT.get(stat)
+        drink = None if sval is None else _quaff(
+            policy, snapshot, (TVAL_POTION, sval), RESTORE_STATS_REASON)
+        if drink is not None:
+            return drink
+    return None
 
 
 def rocket_list_fresh(policy) -> bool:
@@ -2385,15 +2547,19 @@ def key(policy, snapshot) -> str | None:
         healed = _quaff(policy, snapshot, angband_finale.STAR_HEALING, STAR_HEAL_REASON)
         if healed is not None:
             return healed
-    if (held.summoned or (player.hp < TELEPORT_BELOW and (held.attacked or held.hit_below))
-            or (distance is not None and distance <= TELEPORT_WITHIN)
-            or crowded(policy, snapshot, target)):
+    escape_due = (held.summoned
+                  or (player.hp < TELEPORT_BELOW and (held.attacked or held.hit_below))
+                  or (distance is not None and distance <= TELEPORT_WITHIN)
+                  or crowded(policy, snapshot, target))
+    if escape_due:
         away = _teleport_away(policy, snapshot, held, target)
         if away is not None:
             return away
     eaten = _eat_key(policy, snapshot)
     if eaten is not None:
         return eaten
+    if leaving(policy, snapshot):
+        return _leave_key(policy, snapshot, held, target, cornered=escape_due)
     # Owner 2026-11-26 「空腹かつ3本とも空の場合のみ充填して食料とする」: hungry with every food wand
     # drained, a Scroll of Recharging on one of them, then the recharged wand eaten.
     from hengbot import finale_recharge_food

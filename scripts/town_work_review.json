@@ -23413,6 +23413,61 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "angband_finale_battle.py:_restore_potion": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon only: called from angband_finale_battle._restore_stats in the recovery, which answers only on Angband 99F/100F with the readiness latched (applies).",
+    "evidence": "Coordinator 2026-12-17 (finale-leave-reserve-1217): after the absorbed Restoration and a Mushroom of Restoring, the quaff of a carried Restore potion of a drained stat (INT and CON first) through _quaff / reserved_item_command, setting last_reason.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "angband_finale_battle.py:_leave_key": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon only: angband_finale_battle.key hands a board to it only while leaving holds (applies: Angband 99F/100F with the readiness latched, Word of Recall counting down, the quest not done).",
+    "evidence": "Coordinator 2026-12-17 (finale-leave-reserve-1217): while the leave's recall counts down, *Destruction* / the absorbed teleport / the heal when cornered, else the step out of the lines, the full heal, the ordinary *Destruction* and the hold; no walk to or attack on the target.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "angband_finale_battle.py:_leave_step": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon only: called from angband_finale_battle._leave_key, which answers only while leaving holds on Angband 99F/100F.",
+    "evidence": "A pure walk search (BFS over policy._walkable_neighbors) for the first step out of the target's and the strong non-targets' lines of fire; it emits no key and makes no offer.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "angband_finale_battle.py:crowded": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon only: read by angband_finale_battle.key's teleport rules on Angband 99F/100F with the readiness latched (applies).",
+    "evidence": "A pure read: whether a line projects from the player to the target and to another known monster (crowding with first=True); it emits no key and makes no offer.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "angband_finale_battle.py:crowding": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon only: read by angband_finale_battle's teleport rules on Angband 99F/100F with the readiness latched (applies).",
+    "evidence": "A pure read: the other known monsters a line projects to while one projects to the target (line_of_fire.player_reaches); it emits no key and makes no offer.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
   "angband_finale_battle.py:_rocket": {
     "classification": "dungeon-only",
     "rows": [

@@ -243,6 +243,11 @@ READERS = {
         "the 99F/100F battle's walks and melts keep out of a strong non-target's line of fire "
         "(owner 2026-11-24 「射線を通さないように近づくないし待つのがただしい」; the target's own "
         "line stays the tactic's: 「サーペントには射線を通さなければならない」)",
+    ("angband_finale_battle", "_leave_exposed", "cell_exposed"):
+        "the 99F/100F battle while the leave's Word of Recall counts down: the step out of the "
+        "target's line of fire as well as the strong non-targets' (coordinator 2026-12-17, "
+        "finale-leave-reserve-1217; n1-e life-013 fired and was hit beside the Serpent after "
+        "the recall was read)",
     ("melee_finale_battle", "_exposed_to", "cell_exposed"):
         "the melee finale's covered cells: no line of fire from the target (or where it was) to the "
         "player's cell nor to a PROJECTION grid beside it (owner 2026-12-05 「寄り直す間はうまく壁を"
@@ -355,6 +360,7 @@ SIDES = {
     ("angband_finale_battle", "_wait_cell_fits"): "action",
     ("angband_finale_battle", "_fight_key"): "action",
     ("angband_finale_battle", "_exposed"): "danger",
+    ("angband_finale_battle", "_leave_exposed"): "danger",
     ("melee_finale_battle", "_exposed_to"): "danger",
     ("me_ranged_first", "_clear_projection"): "action",
     ("policy_combat", "_offset_fire_aim"): "action",
