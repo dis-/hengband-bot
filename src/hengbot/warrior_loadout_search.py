@@ -13,7 +13,7 @@ from hengbot.equipment_optimizer import (
     FILL_REQUIRED_ARMOR_SLOTS,
     FINALE_CON_MINIMUM,
     FINALE_IMMUNITY_ELEMENT,
-    FINALE_INT_MINIMUM,
+    FINALE_INT_MINIMUM_SUSTAINED,
     FINALE_RESISTANCES,
     FIXED_SLOTS,
     SLOT_BODY,
@@ -22,6 +22,7 @@ from hengbot.equipment_optimizer import (
     TR_RES_BLIND,
     TR_RES_CURSE,
     TR_RES_LITE,
+    TR_SUST_INT,
     TR_TELEPATHY,
     finale_key,
     lights_nothing,
@@ -1412,7 +1413,7 @@ def finale_exhaustive_search(
     legal.sort(key=lambda item: (item.id not in current_item_ids, item.id))
     relevant = (FINALE_RESISTANCES | frozenset(FINALE_IMMUNITY_ELEMENT)
                 | {TR_RES_CURSE, TR_RES_BLIND, TR_RES_LITE, TR_TELEPATHY, TR_DEC_MANA,
-                   TR_EASY_SPELL} | required_flags)
+                   TR_EASY_SPELL, TR_SUST_INT} | required_flags)
     order = iter(range(1 << 30))
     groups: list[list[_Choice]] = [
         _finale_ring_choices(legal, pinned, relevant, order),
@@ -1449,7 +1450,9 @@ def finale_exhaustive_search(
 
     nodes = 0
     least = (SPEED_GATE_MINIMUM - figures.base_speed,
-             _least_bonus(figures.intelligence, FINALE_INT_MINIMUM),
+             # The lower line (sustain INT, ``finale_int_minimum``): a bound never cuts a set
+             # whose sustain meets the gate; each leaf is judged on its own flags.
+             _least_bonus(figures.intelligence, FINALE_INT_MINIMUM_SUSTAINED),
              _least_bonus(figures.constitution, FINALE_CON_MINIMUM))
     frontiers = (_stat_frontiers(groups, least) if None not in least else None)
     stat_memo: dict[tuple, bool] = {}

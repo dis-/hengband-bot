@@ -17,15 +17,18 @@ from types import SimpleNamespace
 
 from hengbot import angband_finale, life_records
 from hengbot.equipment_optimizer import (
-    FINALE_INT_GATE, FINALE_INT_MINIMUM, FINALE_REQUIRED_RESISTANCES, SLOT_MAIN_RING,
+    FINALE_INT_GATE_SUSTAINED, FINALE_INT_MINIMUM_SUSTAINED, FINALE_REQUIRED_RESISTANCES,
+    SLOT_MAIN_RING,
     EvaluatedLoadout, FinaleReading, Loadout, LoadoutMetrics, OwnedEquipment,
     finale_conditions_met, finale_elements, finale_missing, finale_score, optimize_loadout,
 )
 from hengbot.model import InventoryItem
 
-TR_TELEPATHY, TR_RES_CURSE, TR_RES_BLIND = 79, 148, 56
-# Every gate but the stats and the speed (the metrics carry those).
-GATES = frozenset({TR_RES_CURSE, TR_TELEPATHY, TR_RES_BLIND}) | FINALE_REQUIRED_RESISTANCES
+TR_TELEPATHY, TR_RES_CURSE, TR_RES_BLIND, TR_SUST_INT = 79, 148, 56, 33
+# Every gate but the stats and the speed (the metrics carry those), and sustain INT: the 18/120
+# line holds with it only since the coordinator's 2026-12-17 (test_finale_int_drain_1217).
+GATES = (frozenset({TR_RES_CURSE, TR_TELEPATHY, TR_RES_BLIND, TR_SUST_INT})
+         | FINALE_REQUIRED_RESISTANCES)
 
 
 def gear(item_id, flags=()):
@@ -60,8 +63,8 @@ class FinaleIntGateTest(unittest.TestCase):
         return result.best
 
     def test_the_line(self):
-        self.assertEqual(FINALE_INT_MINIMUM, 138)
-        self.assertEqual(FINALE_INT_GATE, "finale_int_18/120")
+        self.assertEqual(FINALE_INT_MINIMUM_SUSTAINED, 138)
+        self.assertEqual(FINALE_INT_GATE_SUSTAINED, "finale_int_18/120")
 
     def test_a_set_between_18_120_and_18_149_makes_the_finale_ready(self):
         """The only set meeting every other gate has INT 18/130 (Rockets 88%); a sharper one
@@ -89,7 +92,7 @@ class FinaleIntGateTest(unittest.TestCase):
     def test_just_below_18_120_is_refused(self):
         """INT 18/119 (137) misses the gate by name, and the finale is not ready."""
         low = self.entry(gear("low", GATES), metrics(intelligence=137, success=85))
-        self.assertEqual(finale_missing(low), (FINALE_INT_GATE,))
+        self.assertEqual(finale_missing(low), (FINALE_INT_GATE_SUSTAINED,))
         self.assertFalse(finale_conditions_met(low))
         at = self.entry(gear("at", GATES), metrics(intelligence=138, success=85))
         self.assertEqual(finale_missing(at), ())

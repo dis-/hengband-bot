@@ -4616,7 +4616,7 @@ class ShopMixin(InStoreMixin):
             needed = trap_detection_scrolls.scroll_purchase_units(self, snapshot, item)
         elif casting_stat_drain.reserve_purchase(
                 snapshot, snapshot.store.store_type if snapshot.store is not None else None, item):
-            needed = casting_stat_drain.RESERVE - casting_stat_drain.carried_count(snapshot)
+            needed = casting_stat_drain.reserve_shortage(snapshot, item)
         elif angband_finale.black_market_wanted(self, snapshot, item):
             needed = (angband_finale.shortage(self, snapshot, (item.tval, item.sval))
                       if (item.tval, item.sval) in angband_finale.black_market_kinds(snapshot)

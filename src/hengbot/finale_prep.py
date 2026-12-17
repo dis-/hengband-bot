@@ -454,9 +454,10 @@ def set_missing(policy, snapshot, loadout, metrics) -> list:
         policy, snapshot, frozenset(abilities), speed_met=meets_speed_gate(loadout_speed(metrics)),
         means_held=absorbed or destruction_use.holds_means(policy, snapshot))
     # The finale rank's gates the set misses (owner 2026-11-24 「加速+25 知力18/150 耐久18/200
-    # 閃光轟音時間以外の耐性を必須とする」; the INT line is 18/120 since the coordinator's
-    # 2026-12-16, and water is scored, not required, since the coordinator's 2026-12-17): INT, CON
-    # and every required element (equipment_optimizer ``FINALE_REQUIRED_RESISTANCES``), by name.
+    # 閃光轟音時間以外の耐性を必須とする」; the INT line is equipment_optimizer ``finale_int_minimum``,
+    # 18/120 with sustain INT else 18/150, and water is scored, not required, both the
+    # coordinator's of 2026-12-17): INT, CON and every required element (equipment_optimizer
+    # ``FINALE_REQUIRED_RESISTANCES``), by name.
     gates = finale_missing(EvaluatedLoadout(loadout, metrics))
     return sorted(set(missing) | {gate for gate in gates if gate not in abilities})
 

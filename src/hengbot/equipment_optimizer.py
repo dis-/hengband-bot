@@ -1455,7 +1455,15 @@ TR_RES_WATER = 144
 # 8 more casts in fights of 1700-3900 player turns, while n1-c life-239 and n1-e life-012 waited
 # 12 and 19 hours at 95F for 18/150.  Above the line ``finale_score`` alone orders the sets (5%
 # per percent of success short of 100: 0.25 at 85%, 0.70 at 94%).
-FINALE_INT_MINIMUM = 138
+# Since 2026-12-17 (coordinator, finale-int-drain-1217) 18/120 holds only with sustain INT worn
+# or the character's own (``FINALE_INT_MINIMUM_SUSTAINED``); without it the line is 18/150 again
+# (``FINALE_INT_MINIMUM``): n1-e life-013 (Angband 100F, 2026-12-17, death) began at 18/128 with
+# no sustain, 19 INT drains (each -5 of the stat, status/base-status.cpp dec_stat) took the
+# Rockets from 85% toward 64%, 64 of 226 failed; n1-d life-012 won the same day at a higher INT
+# with 0 failures in 137.  ``finale_int_minimum`` is the one reading of the line.
+FINALE_INT_MINIMUM = 168
+FINALE_INT_MINIMUM_SUSTAINED = 138
+TR_SUST_INT = 33  # object-enchant/tr-types.h
 FINALE_CON_MINIMUM = 218
 FINALE_OPTIONAL_RESISTANCES = frozenset({TR_RES_LITE, TR_RES_SOUND, TR_RES_TIME, TR_RES_WATER})
 FINALE_REQUIRED_RESISTANCES = FINALE_RESISTANCES - FINALE_OPTIONAL_RESISTANCES
@@ -1463,7 +1471,8 @@ FINALE_REQUIRED_RESISTANCES = FINALE_RESISTANCES - FINALE_OPTIONAL_RESISTANCES
 FINALE_RESIST_NAMES = {48: "acid", 49: "elec", 50: "fire", 51: "cold", 52: "pois", 53: "fear",
                        54: "lite", 55: "dark", 56: "blind", 57: "conf", 58: "sound", 59: "shard",
                        60: "neth", 61: "nexus", 62: "chaos", 63: "disen", 143: "time", 144: "water"}
-FINALE_INT_GATE = "finale_int_18/120"
+FINALE_INT_GATE = "finale_int_18/150"
+FINALE_INT_GATE_SUSTAINED = "finale_int_18/120"
 FINALE_CON_GATE = "finale_con_18/200"
 
 # The additive score among the sets meeting every gate (owner 2026-11-24, answering the proposal
@@ -1498,11 +1507,20 @@ def finale_score(max_hp: int, speed: int, elements: frozenset[int], success: int
     return max_hp * speed_energy(speed) * resist_share * success_share
 
 
+def finale_int_minimum(flags: frozenset[int]) -> tuple[int, str]:
+    """The finale's INT line for a set whose flags (worn and the character's own) are ``flags``,
+    and its gate's name: 18/120 with sustain INT, else 18/150 (coordinator 2026-12-17)."""
+    if TR_SUST_INT in flags:
+        return FINALE_INT_MINIMUM_SUSTAINED, FINALE_INT_GATE_SUSTAINED
+    return FINALE_INT_MINIMUM, FINALE_INT_GATE
+
+
 def finale_gate_failures(flags: frozenset[int], speed: int, intelligence: int | None,
                          constitution: int | None) -> tuple[str, ...]:
     """The finale's gates ``flags`` (worn and the character's own) and the figures miss: resist
-    curse, resist blindness or light, telepathy, the speed gate, INT 18/120, CON 18/200 and every
-    required element.  A stat the metrics do not read (None) is not judged."""
+    curse, resist blindness or light, telepathy, the speed gate, the INT line
+    (``finale_int_minimum``), CON 18/200 and every required element.  A stat the metrics do not
+    read (None) is not judged."""
     failures = []
     if TR_RES_CURSE not in flags:
         failures.append("resist_curse")
@@ -1512,8 +1530,9 @@ def finale_gate_failures(flags: frozenset[int], speed: int, intelligence: int | 
         failures.append("telepathy")
     if not meets_speed_gate(speed):
         failures.append(SPEED_GATE_LABEL)
-    if intelligence is not None and intelligence < FINALE_INT_MINIMUM:
-        failures.append(FINALE_INT_GATE)
+    minimum, gate = finale_int_minimum(flags)
+    if intelligence is not None and intelligence < minimum:
+        failures.append(gate)
     if constitution is not None and constitution < FINALE_CON_MINIMUM:
         failures.append(FINALE_CON_GATE)
     elements = finale_elements(flags)
@@ -1550,7 +1569,8 @@ def finale_rank(entry: EvaluatedLoadout) -> tuple:
     Owner 2026-11-24 「加速+25 知力18/150 耐久18/200 閃光轟音時間以外の耐性を必須とする。それ以降は
     加点式。」: the gates (with resist curse, owner 2026-11-20 「呪力耐性も要求する」; resist blindness
     or light, 2026-11-20 Q6; telepathy) first, then the score of ``FINALE_SCORE_WEIGHTS``.  The
-    INT gate is 18/120 since 2026-12-16 (coordinator, ``FINALE_INT_MINIMUM``); water is scored, not
+    INT gate is ``finale_int_minimum`` (coordinator 2026-12-17: 18/120 with sustain INT, else
+    18/150); water is scored, not
     required, since 2026-12-17 (coordinator, ``FINALE_OPTIONAL_RESISTANCES``).  The character's own flags count (a Zombie's cold, poison and nether resistances: race-info-table.cpp).
     Nothing of AC or melee: those decide only between loadouts this rank holds equal (the
     ordinary comparison)."""
