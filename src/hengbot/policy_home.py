@@ -87,6 +87,22 @@ class _ReliefStep(Enum):
 
 _SWEEP_SELL_BATCH = _ReliefStep.SELL_BATCH
 
+# The Home take executor's selecting branches (``_atomic_home_withdraw_dispatch_key``).  A queued
+# take asks ``home_take_admission.refusal`` and the ammunition target before it is composed; every
+# other branch is named here with why it does not (tests/test_home_take_admission_branches.py
+# checks that each branch the executor sets is in one of the two).
+ADMITTED_HOME_TAKE_BRANCHES = frozenset({"home-pending-item", "home-pending-batch"})
+ADMISSION_EXEMPT_HOME_TAKE_BRANCHES = {
+    # One mana device for a starving mana eater; refusing it would starve the character.
+    "survival": "emergency food device",
+    # The equipment transaction's own target: its session owns the take and its pack budget,
+    # and has no queue a refusal could release.
+    "equipment-transaction": "transaction session owns the take",
+    # Filed through ``_file_home_errand``'s pack budget; its relief purposes take a stack out
+    # to sell or discard it on purpose, which ROUND_TRIP / SOLD_THIS_VISIT would refuse.
+    "home-errand": "errand filing owns the budget; relief takes out to sell",
+}
+
 
 @dataclass
 class _ReliefWares:
@@ -5224,8 +5240,16 @@ class HomeMixin:
             return self._town_entrance_step_off_key(
                 snapshot, "home:atomic-withdraw-no-longer-needed"
             )
+        # A queued take, single or batch, carries the item for the departure; both ask the
+        # ammunition target and the take admission on this board (n1-a life-550 2026-12-17
+        # 01:12:16: a batch take of 2 bolts passed neither, right after the weight relief sold
+        # 58 of them, town:blocked:overweight-surplus-rebuy-loop).  The other branches are
+        # named in ADMISSION_EXEMPT_HOME_TAKE_BRANCHES with the reason.
+        queued_take = selecting_branch in ADMITTED_HOME_TAKE_BRANCHES
+        if selecting_branch == "home-pending-batch":
+            take_quantity = self._home_pending_quantities.get(signature) or item.count
         worn_launcher = self._equipped_launcher(snapshot)
-        if (selecting_branch == "home-pending-item" and worn_launcher is not None
+        if (queued_take and worn_launcher is not None
                 and item.is_ammo and item.tval == worn_launcher.ammo_tval):
             # A queued take of the worn launcher's rounds is the ammunition target's answer on
             # this board (``_home_ammo_shortage``), not on the board it was queued on.  n1-b
@@ -5233,20 +5257,17 @@ class HomeMixin:
             # 119.2 lb of a 110.0 lb limit, and the weight relief sold 32 of the bolts at once.
             shortage = self._home_ammo_shortage(snapshot, item)
             if shortage <= 0:
-                self._home_pending_item = None
-                self._home_pending_slot = None
-                self._home_pending_quantity = None
-                self._home_pending_quantities.pop(signature, None)
+                self._release_queued_home_take(selecting_branch, signature)
                 self._home_procurement_probe = None
-                self._home_withdrawal_queued = False
                 return self._town_entrance_step_off_key(
                     snapshot, "home:atomic-withdraw-no-longer-needed"
                 )
             take_quantity = min(take_quantity, shortage)
-            self._home_pending_quantity = take_quantity
+            if selecting_branch == "home-pending-item":
+                self._home_pending_quantity = take_quantity
             self._home_pending_quantities[signature] = take_quantity
         if (
-            selecting_branch == "home-pending-item"
+            queued_take
             and (refused := home_take_admission.refusal(
                 self, snapshot, item, take_quantity)) is not None
         ):
@@ -5259,11 +5280,7 @@ class HomeMixin:
             # pack is lighter (home_take_admission; n1-a life-545 2026-11-27
             # 03:11, the same take re-queued 34 times).
             home_take_admission.record(self, snapshot, signature)
-            self._home_pending_item = None
-            self._home_pending_slot = None
-            self._home_pending_quantity = None
-            self._home_pending_quantities.pop(signature, None)
-            self._home_withdrawal_queued = False
+            self._release_queued_home_take(selecting_branch, signature)
             if item.is_digging_tool:
                 # The refused take is the digger's: settled for this visit as the pack budget's
                 # refusal settles it (``_keep_home_takes_within_pack_budget``), so the
@@ -5875,6 +5892,24 @@ class HomeMixin:
             self._home_procurement_batch_active = False
         self._release_errand_take_refused_by_pack_budget(snapshot, stocked_items)
         return bool(self._bound_home_take_signatures().intersection(stocked))
+
+    def _release_queued_home_take(self, selecting_branch: str, signature) -> None:
+        """Drop the queued Home take of ``signature`` the executor will not compose.
+
+        The single queued take releases the queue as before; a batch entry leaves the batch,
+        and the rest of the batch stays queued for the next decision.
+        """
+        self._home_pending_quantities.pop(signature, None)
+        if selecting_branch == "home-pending-batch":
+            if signature in self._home_pending_batch:
+                self._home_pending_batch.remove(signature)
+            self._home_withdrawal_queued = bool(
+                self._home_pending_item is not None or self._home_pending_batch)
+            return
+        self._home_pending_item = None
+        self._home_pending_slot = None
+        self._home_pending_quantity = None
+        self._home_withdrawal_queued = False
 
     def _release_errand_take_refused_by_pack_budget(self, snapshot, stocked_items) -> bool:
         """Withdraw a filed, unposted errand take the town pack budget refuses.
@@ -7370,6 +7405,8 @@ class HomeMixin:
         if top_up is None:
             return False
         candidate, quantity = top_up
+        if not home_take_admission.admit(self, snapshot, candidate, quantity):
+            return False
         if not home_take_fits(snapshot, candidate, quantity, policy=self):
             # The outside composer admits a take only through the town pack
             # budget (store_item_key), so a take it refuses is not bound: bound,
@@ -7454,7 +7491,7 @@ class HomeMixin:
             quantity = self._home_procurement_units(
                 snapshot, candidate, self._home_take_missing(snapshot, candidate)
             )
-            if quantity <= 0:
+            if quantity <= 0 or not home_take_admission.admit(self, snapshot, candidate, quantity):
                 continue
             self._home_pending_quantities.setdefault(signature, quantity)
             if (
@@ -7630,6 +7667,13 @@ class HomeMixin:
                 self._home_take_missing(snapshot, candidate),
             )
             if quantity <= 0:
+                continue
+            if not home_take_admission.admit(self, snapshot, candidate, quantity):
+                # The executor would refuse and release it, and this binder would bind it
+                # again on the next decision (n1-a life-545 2026-11-27 03:11).  A refused
+                # digger settles its wait here as the executor's refusal settles it.
+                if candidate.is_digging_tool:
+                    self._home_digger_withdraw_pending = False
                 continue
             queued.append((candidate, quantity))
             queued_classes.add(item_class)

@@ -6075,7 +6075,11 @@ class ShopMixin(InStoreMixin):
                     return LEAVE_STORE_KEY
 
                 free_slots = PACK_CAPACITY - len(snapshot.inventory)
-                if free_slots <= HOME_BATCH_RESERVED_SLOTS:
+                # A take the admission refuses (home_take_admission) is deferred for the
+                # visit like a take the pack cannot hold: queued, the executor would refuse
+                # and release it and this pass would queue it again (n1-a life-545).
+                refused = home_take_admission.refusal(self, snapshot, candidate)
+                if free_slots <= HOME_BATCH_RESERVED_SLOTS or refused is not None:
                     # This candidate cannot be withdrawn until carried gear is
                     # identified/sold/deposited.  Keeping candidate_waiting set
                     # makes Home outrank those space-making errands and creates
@@ -6089,7 +6093,8 @@ class ShopMixin(InStoreMixin):
                         self._identification_candidate = None
                     self._identification_need = None
                     self._home_candidate_waiting = False
-                    self.last_reason = "home:defer-capacity"
+                    self.last_reason = ("home:defer-capacity" if refused is None
+                                        else "home:defer-take-refused")
                     return LEAVE_STORE_KEY
 
                 signature = self._item_signature(candidate)

@@ -7,6 +7,9 @@ scratchpad ``stops-1215/``:
   (Zombie Magic-Eater Lv42), town:blocked:survival:recall_departure_ready at 04:22:35.
 * ``rebuy`` -- ``20261215-052537-town-blocked-overweight-surplus-rebuy-loop``: n1-a life-547
   (Amberite Chaos Warrior Lv33), town:blocked:overweight-surplus-rebuy-loop at 05:25:32.
+* ``town-stops-1217-batch-take`` -- ``C:/hengband-backups/captures-n1a-550-1216/
+  20261217-011223-town-blocked-overweight-surplus-rebuy-loop``: n1-a life-550,
+  town:blocked:overweight-surplus-rebuy-loop at 01:12:18 (tests/test_n1a_550_batch_take_1217_recorded.py).
 
 Kept: every response line of ``state.jsonl.gz`` (``responses.json.xz``), every decision's
 sequence, turn, key and reason (``decisions.json.xz``), and ``extra.json.xz``: the stdout's last
@@ -35,7 +38,8 @@ def main():
 
 
 def extract(stop: str, capture: Path):
-    target = FIXTURES / f"town-stops-1215-{stop}"
+    # A later stop names its own directory (``town-stops-1217-batch-take``).
+    target = FIXTURES / (stop if stop.startswith("town-stops-") else f"town-stops-1215-{stop}")
     responses = [json.loads(line) for line in _lines(capture / "state.jsonl.gz")]
     decisions = [{"sequence": row["decision_sequence"], "turn": row["turn"], "key": row["key"],
                   "reason": row["reason"]}
