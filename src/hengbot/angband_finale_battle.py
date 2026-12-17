@@ -91,7 +91,7 @@ import math
 from dataclasses import dataclass, field
 
 from hengbot import angband_finale, destruction_use, finale_style, me_capability, me_device_attacks
-from hengbot.model import Position, game_distance
+from hengbot.model import Position, RESTORE_POTION_SVAL_BY_STAT, TVAL_POTION, game_distance
 
 REASON = "angband-finale"
 RECALL_REASON = f"{REASON}:recall"
@@ -1140,7 +1140,7 @@ def _rod_list_fresh(policy, snapshot) -> bool:
 def _restore_stats(policy, snapshot, held: Battle) -> str | None:
     """Owner 2026-11-21 「テレポート後の回復タイミングで能力値が減っていれば食べる。ただし取り込んだ全復活が
     残っている場合はそちらを優先する」: the absorbed Restoration with a charge, else a carried Mushroom
-    of Restoring.
+    of Restoring, else a carried Restore potion of a drained stat (``_restore_potion``).
 
     The charge is read from a rod list of this game turn: a remembered list is stale once time
     passes (n1-b life-411's 99F board, turn 7814111, held the rod list of 7813454), charging rows
@@ -1164,10 +1164,36 @@ def _restore_stats(policy, snapshot, held: Battle) -> str | None:
     if key is not None:
         return key
     mushroom = _carried(snapshot, angband_finale.RESTORING)
-    if mushroom is None:
-        return None
-    policy.last_reason = RESTORE_STATS_REASON
-    return reserved_item_command(policy, snapshot, "eat", mushroom)
+    if mushroom is not None:
+        policy.last_reason = RESTORE_STATS_REASON
+        return reserved_item_command(policy, snapshot, "eat", mushroom)
+    return _restore_potion(policy, snapshot)
+
+
+# The drained stats a carried Restore potion answers first: INT sets the Rocket's fail chance
+# (cmd-magiceat.cpp: 3 points of fail per step of adj_mag_stat), CON the max HP.
+RESTORE_POTION_FIRST = ("int", "con")
+
+
+def _restore_potion(policy, snapshot) -> str | None:
+    """The carried Restore potion of a drained stat, INT and CON first, when neither the absorbed
+    Restoration nor a Mushroom of Restoring answers (as melee_finale_battle ``_restore_key``).
+
+    n1-e life-013 (Angband 100F, 2026-12-17 11:04, death): INT drained 19 times over the fight
+    (stat_use 146 at the start, 66 on 5216423, 18 at the death), 64 of its 226 Rockets failed
+    against the 85% the fight began with; no Restoration rod and no mushroom, and the pack's
+    Potion of Restore Intelligence was never drunk, since this recovery looked only at the rod
+    and the mushroom."""
+    drained = snapshot.player.drained_stats
+    order = [stat for stat in RESTORE_POTION_FIRST if stat in drained]
+    order += [stat for stat in drained if stat not in RESTORE_POTION_FIRST]
+    for stat in order:
+        sval = RESTORE_POTION_SVAL_BY_STAT.get(stat)
+        drink = None if sval is None else _quaff(
+            policy, snapshot, (TVAL_POTION, sval), RESTORE_STATS_REASON)
+        if drink is not None:
+            return drink
+    return None
 
 
 def rocket_list_fresh(policy) -> bool:
