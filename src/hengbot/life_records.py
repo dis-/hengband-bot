@@ -18,7 +18,9 @@ Three files beside the decision log (the life's ``jsonlog/``):
   that read them; the town visits; the *Destruction* uses and how they ended; the process starts
   and exits; the Angband 50F+ exposure and its dangerous boards by speed and level
   (``deep_exposure``, its own module).  Its ``current`` block is the heartbeat's enrichment: HP, speeds, gold, the unmet rows
-  of the next floor's depth gate, the alternate dungeon and its lease, and the finale's unmet rows.
+  of the next floor's depth gate, the alternate dungeon and its lease, the finale's unmet rows,
+  and the decisions' wall time of the last 30 minutes, town and dungeon apart (``decision_ms``,
+  decision_time_window).
   Rewritten atomically every ``interval`` seconds of decisions (cli passes the game save's period,
   ``DUMP_INTERVAL_SECONDS``) and at exit; a new process reloads it (``restore``).
 - ``last-decisions.jsonl`` (``RING_FILE``): the last ``RING_ROWS`` decisions in a compact row,
@@ -64,6 +66,7 @@ from collections import deque
 from pathlib import Path
 
 from hengbot.arrival_record import Arrivals, pickups
+from hengbot.decision_time_window import DecisionTimeWindow
 from hengbot.deep_exposure import DeepExposure
 from hengbot.deep_floor_tally import FloorTally
 from hengbot.finale_fight_record import FinaleFights
@@ -210,6 +213,7 @@ class LifeSummary:
         self.seen_pending: tuple | None = None
         self.failed_seen: tuple | None = None
         self.next_flush = 0.0
+        self.decision_times = DecisionTimeWindow()
 
     # -- the persisted part -------------------------------------------------------------------
     def as_record(self) -> dict:
@@ -407,15 +411,17 @@ def state(policy) -> LifeSummary | None:
 
 
 def observe(policy, snapshot, key: str, reason: str, facts: dict | None, now: float,
-            interval: float) -> bool:
+            interval: float, timing: dict | None = None) -> bool:
     """One written decision.  True when the records are due to be written (every ``interval``
-    seconds); the caller then computes ``current`` and calls ``flush``."""
+    seconds); the caller then computes ``current`` and calls ``flush``.  ``timing`` is the
+    decision log row's (decision_time_window)."""
     if getattr(policy, PATH, None) is None:
         return False
     life = state(policy)
     if life is None:
         life = LifeSummary()
         setattr(policy, STATE, life)
+    life.decision_times.note(now, snapshot.in_town, timing)
     life.note(policy, snapshot, key, reason, facts, now)
     life.note_use(policy, snapshot)
     life.finale.write(getattr(policy, PATH))
@@ -474,6 +480,8 @@ def current(policy, snapshot, now: float) -> dict:
         block["arrivals_50plus"] = arrivals["count"]
         block["last_arrival"] = arrivals["open"] or arrivals["last"]
         block["destruction_cast_failed"] = life.destruction.get("cast_failed", 0)
+        # The decisions' wall time over the heartbeat's period (decision_time_window, 2026-12-17).
+        block["decision_ms"] = life.decision_times.report(now)
     return block
 
 
