@@ -2767,6 +2767,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "departure_leaf_classes.py:departs_after_refused_adoption": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "departure_leaf_classes.py:departs_when_spent": {
     "classification": "data",
     "rows": [
