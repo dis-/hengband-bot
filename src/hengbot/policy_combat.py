@@ -35,6 +35,7 @@ from hengbot.policy_types import ChokeEngagementPlan
 from hengbot.policy_constants import (
     SCROLL_LOCK_ESCAPE_PROBABILITY,
     DOWN_STAIRS_LAST_RESORT_REASON,
+    UP_STAIRS_BACK_LAST_RESORT_REASON,
     COMBAT_OUTCOME_WINDOW,
     COMBAT_REASON_PREFIXES,
     CHOKE_ENGAGEMENT_MIN_DAMAGE_RATIO,
@@ -520,8 +521,8 @@ class CombatMixin:
             down_route=(self._nearest_goal_route(
                 snapshot, lambda grid: self._is_descent_target(snapshot, grid))
                 if descend else None),
-            on_stairs=not locked and here is not None and self._is_upstairs_target(here),
-            route=(self._nearest_goal_route(snapshot, self._is_upstairs_target)
+            on_stairs=not locked and here is not None and self._is_upstairs_target(snapshot, here),
+            route=(self._nearest_goal_route(snapshot, self._upstairs_goal(snapshot))
                    if not locked else None),
             teleport_level=self._teleport_level_item(snapshot)
             if (can_read and not quest_no_teleport.forbids(self, snapshot)
@@ -638,7 +639,7 @@ class CombatMixin:
         # enough to reach before the group can continue multiplying.
         if not self._quest_floor_exit_locked(snapshot):
             here = snapshot.grid_at(snapshot.player.position)
-            if here is not None and self._is_upstairs_target(here):
+            if here is not None and self._is_upstairs_target(snapshot, here):
                 self._defer_descent(snapshot)
                 self.last_reason = "breeder-item-damage:stairs"
                 return UP_STAIRS_KEY
@@ -648,7 +649,7 @@ class CombatMixin:
                 and snapshot.player.position.distance_to(upstairs)
                 <= ITEM_DESTROYING_BREEDER_STAIR_DISTANCE
             ):
-                step = self._nearest_goal_step(snapshot, self._is_upstairs_target)
+                step = self._nearest_goal_step(snapshot, self._upstairs_goal(snapshot))
                 if step is not None:
                     self._declare_reach(upstairs, family="escape")
                     self.last_reason = "breeder-item-damage:seek-stairs"
@@ -2381,7 +2382,7 @@ class CombatMixin:
             here = snapshot.grid_at(player.position)
             if (
                 here is not None
-                and self._is_upstairs_target(here)
+                and self._is_upstairs_target(snapshot, here)
                 and not self._quest_floor_exit_locked(snapshot)
             ):
                 self.last_reason = "emergency:stairs"
@@ -2426,7 +2427,7 @@ class CombatMixin:
             if (strike := unseen_strike.key(
                     self, snapshot, hostiles, unseen_strike.RECALL_REASON)) is not None:
                 return strike  # a melee blow (owner 2026-11-01, unseen_strike)
-            step = self._nearest_goal_step(snapshot, self._is_upstairs_target)
+            step = self._nearest_goal_step(snapshot, self._upstairs_goal(snapshot))
             if step is not None and (
                 self._is_oscillating() and step in set(self._recent)
             ):
@@ -3053,13 +3054,13 @@ class CombatMixin:
                 self._claim_target_capture = []
                 try:
                     route_step = None if fight_on else self._nearest_goal_step(
-                        snapshot, self._is_upstairs_target
+                        snapshot, self._upstairs_goal(snapshot)
                     )
                 finally:
                     route_step_target = self._take_claim_target()
                 if route_step is None and not fight_on:
                     blocker = self._blocking_escape_melee_key(
-                        snapshot, hostiles, self._is_upstairs_target,
+                        snapshot, hostiles, self._upstairs_goal(snapshot),
                         "emergency:clear-escape-path",
                     )
                     if blocker is not None:
@@ -3108,6 +3109,17 @@ class CombatMixin:
                 # A loss that goes on and would kill: the heal before the idle turn (ongoing_damage).
                 if (heal := ongoing_damage.heal_key(self, snapshot)) is not None:
                     return heal
+                # Every rung above refuses the up stair back to a floor an escape left
+                # (``_is_upstairs_target``, fled_floor_stairs): the pack it fled is there.  With
+                # the teleport, Recall, Teleport Other, the heal, the walks, the strikes and the
+                # down stair all spent, it is still better than the idle turn in this fight
+                # (named permission ``back_to_fled_floor``, upstairs-one-answer-1218).
+                here = snapshot.grid_at(player.position)
+                if (here is not None and not self._quest_floor_exit_locked(snapshot)
+                        and self._is_upstairs_target(snapshot, here, back_to_fled_floor=True)):
+                    self._defer_descent(snapshot)
+                    self.last_reason = UP_STAIRS_BACK_LAST_RESORT_REASON
+                    return UP_STAIRS_KEY
                 self.last_reason = "emergency:wait"
                 return WAIT_KEY
 
@@ -4831,7 +4843,7 @@ class CombatMixin:
         mining_walks_to_stairs = (
             self._fundraising_mode == "mine"
             and (
-                (here is not None and self._is_upstairs_target(here))
+                (here is not None and self._is_upstairs_target(snapshot, here))
                 or self._breeder_breakthrough_step(snapshot) is not None
             )
         )
@@ -4903,7 +4915,7 @@ class CombatMixin:
         if self._quest_floor_exit_locked(snapshot):
             return None
         here = snapshot.grid_at(snapshot.player.position)
-        if here is not None and self._is_upstairs_target(here):
+        if here is not None and self._is_upstairs_target(snapshot, here):
             if self._active_quest_id(snapshot) is None:
                 self._breeder_fled_floor = snapshot.floor_key
                 return_start.start(self)

@@ -79,10 +79,10 @@ def step(policy, snapshot):
         return None
     if policy._quest_floor_exit_locked(snapshot):
         return None
-    route = policy._nearest_goal_route(snapshot, policy._is_upstairs_target)
+    route = policy._nearest_goal_route(snapshot, policy._upstairs_goal(snapshot))
     if route is None:
         return None
-    path = goal_route.committed_path(policy, policy._is_upstairs_target)
+    path = goal_route.committed_path(policy, policy._upstairs_goal(snapshot))
     if not path or path[0] != route.first_step or path[-1] != route.target:
         return None
     interceptors = [monster for monster in policy._physical_hostiles(snapshot)

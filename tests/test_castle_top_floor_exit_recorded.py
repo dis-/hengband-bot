@@ -148,7 +148,7 @@ class CastleTopFloorExitRecordedTest(unittest.TestCase):
         )
         self.assertTrue(self.policy._up_stairs_exit_to_wilderness())
         self.assertFalse(
-            self.policy._is_upstairs_target(board.grid_at(board.player.position))
+            self.policy._is_upstairs_target(board, board.grid_at(board.player.position))
         )
 
     def test_the_gate_reads_the_dungeon_depth_and_the_entrance_tile(self):

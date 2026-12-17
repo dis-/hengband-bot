@@ -1534,7 +1534,7 @@ class CombatTest(unittest.TestCase):
             policy._blocking_escape_melee_key(
                 snapshot,
                 policy._physical_hostiles(snapshot),
-                policy._is_upstairs_target,
+                policy._upstairs_goal(snapshot),
             ),
             "4",
         )
@@ -4041,7 +4041,7 @@ class CombatTest(unittest.TestCase):
 
         self.assertEqual(
             policy._blocking_escape_melee_key(
-                snapshot, [mouse], policy._is_upstairs_target
+                snapshot, [mouse], policy._upstairs_goal(snapshot)
             ),
             "4",
         )
@@ -4121,7 +4121,7 @@ class CombatTest(unittest.TestCase):
 
         self.assertIsNone(
             policy._blocking_escape_melee_key(
-                snapshot, [blocker], policy._is_upstairs_target
+                snapshot, [blocker], policy._upstairs_goal(snapshot)
             )
         )
 

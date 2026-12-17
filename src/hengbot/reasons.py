@@ -115,6 +115,7 @@ _RULE_ALL = "owner 2026-11-09 A 「全部の逃げを数える」"
 _rows(RELOCATING, ("once_quest_recall", "policy"), _RULE_ALL, "emergency:recall-quest-fail")
 _rows(RELOCATING, ("policy_combat", "policy_supply"), _RULE_ALL, "emergency:stairs-quest-fail")
 _rows(RELOCATING, "policy", _RULE_ALL, "emergency:stairs-down")
+_rows(RELOCATING, "policy", _RULE_ALL, "emergency:stairs-back")
 # the flee rung (policy._decide_dungeon) and the threat reposition's cornered read
 _rows(RELOCATING, "policy", _RULE_ALL, "flee:scroll", "flee:stairs", "flee:stairs-quest-fail",
       "threat:scroll")

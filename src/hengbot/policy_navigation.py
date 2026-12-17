@@ -827,13 +827,13 @@ class NavigationMixin:
                     self.last_reason = "livelock:recall-escape"
                     return self._read_dungeon_recall_scroll_key(snapshot, recall)
             here = snapshot.grid_at(player.position)
-            if here is not None and self._is_upstairs_target(here):
+            if here is not None and self._is_upstairs_target(snapshot, here):
                 self._defer_descent(snapshot)
                 self.last_reason = "livelock:ascend"
                 return UP_STAIRS_KEY
             self._claim_target_capture = []
             try:
-                step = self._nearest_goal_step(snapshot, self._is_upstairs_target)
+                step = self._nearest_goal_step(snapshot, self._upstairs_goal(snapshot))
             finally:
                 step_target = self._take_claim_target()
             if step is not None:
@@ -1003,7 +1003,7 @@ class NavigationMixin:
         # can — the decisive escape when there is no recall or teleport left.
         self._claim_target_capture = []
         try:
-            to_stairs = self._nearest_goal_step(snapshot, self._is_upstairs_target)
+            to_stairs = self._nearest_goal_step(snapshot, self._upstairs_goal(snapshot))
         finally:
             to_stairs_target = self._take_claim_target()
         if to_stairs is not None:
@@ -1013,7 +1013,7 @@ class NavigationMixin:
         # A known exit behind a survivable single-file blocker chain remains
         # available when neither a retreat nor a route step exists.
         blocker = self._blocking_escape_melee_key(
-            snapshot, hostiles, self._is_upstairs_target
+            snapshot, hostiles, self._upstairs_goal(snapshot)
         )
         if blocker is not None:
             # The bump's reason ("combat:disengage-clear-path", or the re-arm's) is the blow exit's.

@@ -6787,10 +6787,10 @@ class QuestMixin(OpeningRouteMixin):
             return None
         here = snapshot.grid_at(snapshot.player.position)
         if snapshot.dungeon_level > info.level:
-            if here is not None and self._is_upstairs_target(here):
+            if here is not None and self._is_upstairs_target(snapshot, here):
                 self.last_reason = "quest:regen:ascend"
                 return UP_STAIRS_KEY
-            step = self._nearest_goal_step(snapshot, self._is_upstairs_target)
+            step = self._nearest_goal_step(snapshot, self._upstairs_goal(snapshot))
             if step is not None:
                 self.last_reason = "quest:regen:ascend"
                 return self._step_toward(snapshot, step)

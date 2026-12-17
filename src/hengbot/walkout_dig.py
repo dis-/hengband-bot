@@ -91,7 +91,7 @@ def _plan(policy, snapshot: Snapshot) -> tuple[Position, str] | None:
         return None
     upstairs = {
         grid.position for grid in snapshot.grids.values()
-        if policy._is_upstairs_target(grid)
+        if policy._is_upstairs_target(snapshot, grid)
     }
     if upstairs:
         first = policy._dig_route_first_step(snapshot, upstairs, diggable)

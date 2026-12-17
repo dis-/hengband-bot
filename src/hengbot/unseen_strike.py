@@ -35,7 +35,7 @@ after a cure is fought through on this evidence (status_cure; n1-b life-299).
 
 import random
 
-from hengbot import blind_strike, game_messages, speed_dose
+from hengbot import blind_strike, fled_floor_stairs, game_messages, speed_dose
 from hengbot.model import Position
 from hengbot.policy_constants import ALTER_KEY, DIRECTION_KEYS
 
@@ -189,8 +189,9 @@ def up_stair_step(policy, snapshot, cell) -> bool:
     stair, or, where the board shows none, the up-stair the player remembers."""
     grid = snapshot.grid_at(cell)
     if grid is not None and grid.known:
-        return policy._is_upstairs_target(grid)
-    return cell in policy._remembered_upstairs
+        return policy._is_upstairs_target(snapshot, grid)
+    return (cell in policy._remembered_upstairs
+            and not fled_floor_stairs.leads_back(policy, snapshot, cell))
 
 
 def up_stair_beside(policy, snapshot) -> bool:

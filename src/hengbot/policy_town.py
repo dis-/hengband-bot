@@ -9283,17 +9283,6 @@ class TownMixin:
             )
         return collecting
 
-    def _is_return_upstairs(self, snapshot: Snapshot, grid) -> bool:
-        """An up stair the return to town takes: not the one back to a fled floor."""
-        return self._is_upstairs_target(grid) and not fled_floor_stairs.leads_back(
-            self, snapshot, grid.position)
-
-    def _return_upstairs_goal(self, snapshot: Snapshot):
-        """``_is_return_upstairs`` on this board as a walk's goal predicate.  One lambda here, so
-        every walk to an up stair off the floor shares one goal kind (goal_route ``goal_kind``)
-        as they shared ``_is_upstairs_target``'s."""
-        return lambda grid: self._is_return_upstairs(snapshot, grid)
-
     @claims(ClaimOwner.DEPARTURE)
     def _return_to_town_key(
         self,
@@ -9348,7 +9337,7 @@ class TownMixin:
         # Never up the stair back to the floor an escape by stairs just left (fled_floor_stairs;
         # n1-a life-535: the emergency's '>' from the summoner's 40F, then this '<' loaded the
         # same 40F, 19 times): with Recall read it waits below, else Recall or another up stair.
-        if here is not None and self._is_return_upstairs(snapshot, here):
+        if here is not None and self._is_upstairs_target(snapshot, here):
             self.last_reason = "return:ascend"
             self._offer_execution(
                 UP_STAIRS_KEY, producer="departure",
@@ -9489,7 +9478,7 @@ class TownMixin:
                 snapshot,
                 "return:upstairs-step",
                 lambda: self._nearest_goal_step(
-                    snapshot, lambda grid: self._is_return_upstairs(snapshot, grid)),
+                    snapshot, lambda grid: self._is_upstairs_target(snapshot, grid)),
             )
         finally:
             upstairs_step_target = self._take_claim_target()

@@ -392,7 +392,7 @@ def key(policy, snapshot):
         # (deep_climb.stop_key).  The climb's 49F, its fall of two floors onto 51F, is no leave.
         return None
     grid = snapshot.grid_at(here)
-    if grid is not None and policy._is_upstairs_target(grid) \
+    if grid is not None and policy._is_upstairs_target(snapshot, grid) \
             and snapshot.player.hp_ratio >= DESCEND_MIN_HP_RATIO:
         # The connected stairs land this leave on the down stair of the saved floor above whose
         # ``special`` is this very floor (fled_floor_stairs): that stair is not a descent target

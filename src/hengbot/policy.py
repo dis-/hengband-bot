@@ -8442,7 +8442,18 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             self._floor_key, self._dungeon_knowledge, self._wilderness_map
         )
 
-    def _is_upstairs_target(self, grid: GridState) -> bool:
+    def _is_upstairs_target(self, snapshot: Snapshot, grid: GridState, *,
+                            back_to_fled_floor: bool = False) -> bool:
+        """The up stair at ``grid`` is one to take off this floor: the one answer to "which up
+        stair may be taken" (MAINTAINABILITY.md 3).
+
+        Not the stair back to a floor an escape by stairs left (fled_floor_stairs ``leads_back``,
+        owner 2026-10-31 「逃げた階に戻らないための決定」): the connected stairs load that saved
+        floor with its monsters where they were, and the escape that left it (the quiet way back
+        included) would carry the bot between the two floors (n1-a life-535 2026-11-24, n1-c
+        life-242 2026-12-18: 39 round trips between 71F and 70F).  ``back_to_fled_floor`` is the
+        named permission of a caller with nothing else left (the emergency ladder's last answer
+        before the wait, policy_combat ``_emergency_item``)."""
         return grid.has_up_stairs and not self._up_stairs_exit_to_wilderness(grid) and (
             (
                 grid.in_view
@@ -8451,7 +8462,15 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             or
             (UP_STAIRS_KEY, grid.position) in self._unverified_stairs
             or not self._nav_ledger.is_expired("ascend", grid.position)
-        )
+        ) and (back_to_fled_floor
+               or not fled_floor_stairs.leads_back(self, snapshot, grid.position))
+
+    def _upstairs_goal(self, snapshot: Snapshot, *, back_to_fled_floor: bool = False):
+        """``_is_upstairs_target`` on this board as a walk's goal predicate.  The lambda is made
+        here only, so every walk to an up stair shares one goal kind across boards (goal_route
+        ``goal_kind`` names a predicate by its code, not by the object)."""
+        return lambda grid: self._is_upstairs_target(
+            snapshot, grid, back_to_fled_floor=back_to_fled_floor)
 
     def _remembered_stair_goals(self, snapshot: Snapshot, allow_descent: bool) -> set[Position]:
         """The remembered stairs a stuck walk may take: upstairs on the terms of
@@ -13652,7 +13671,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         start = snapshot.player.position
         return sorted(
             (grid.position for grid in snapshot.grids.values()
-             if self._is_upstairs_target(grid) and grid.position != start),
+             if self._is_upstairs_target(snapshot, grid) and grid.position != start),
             key=lambda p: (start.distance_to(p), p.y, p.x),
         )
 
@@ -16356,12 +16375,12 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         floor (``_quest_floor_exit_locked``, a fixed quest) and a stair that asks a question are
         still refused.  The way back notes the flight, so the up stair it lands on is not taken
         back into the pack: neither escape takes a stair back to a floor an escape left
-        (``_is_return_upstairs``; else the two stairs would carry the bot between the pack and
+        (``_is_upstairs_target``; else the two stairs would carry the bot between the pack and
         the quiet floor)."""
         if self._quest_floor_exit_locked(snapshot):
             return None
         here = snapshot.grid_at(snapshot.player.position)
-        if here is not None and self._is_return_upstairs(snapshot, here):
+        if here is not None and self._is_upstairs_target(snapshot, here):
             self._defer_descent(snapshot)
             return UP_STAIRS_KEY
         if (here is not None and here.has_down_stairs and not here.has_quest_enter
@@ -16611,10 +16630,10 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         self._quest_regen_phase = "ascend"
         self._quest_regen_kills_before = quest.cur_num
         here = snapshot.grid_at(snapshot.player.position)
-        if here is not None and self._is_upstairs_target(here):
+        if here is not None and self._is_upstairs_target(snapshot, here):
             self.last_reason = "quest:regen:ascend"
             return UP_STAIRS_KEY
-        step = self._nearest_goal_step(snapshot, self._is_upstairs_target)
+        step = self._nearest_goal_step(snapshot, self._upstairs_goal(snapshot))
         if step is not None:
             self.last_reason = "quest:regen:ascend"
             return self._step_toward(snapshot, step)
@@ -17002,7 +17021,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                     and self._summoner_ranged_attack_available(snapshot, monster)
                     for monster in summoners)):
             current = snapshot.grid_at(player.position)
-            if (current is not None and self._is_upstairs_target(current)
+            if (current is not None and self._is_upstairs_target(snapshot, current)
                     and not self._quest_floor_exit_locked(snapshot)):
                 return True
             if self._summoner_retreat_step(snapshot, corridor_threats, hostiles) is not None:

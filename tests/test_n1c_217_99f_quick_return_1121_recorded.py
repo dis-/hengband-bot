@@ -83,7 +83,7 @@ class N1c21799fQuickReturnRecordedTest(unittest.TestCase):
     def test_a_latched_return_takes_no_stairs_off_the_finale_floor(self):
         board = self.boards[1994]
         here = board.grid_at(board.player.position)
-        self.assertTrue(self.policy._is_upstairs_target(here))  # the arrival's up stairs
+        self.assertTrue(self.policy._is_upstairs_target(board, here))  # the arrival's up stairs
         # DECLARED: the recorded latch (unviable floor, return started).
         self.policy._unviable_quest_floor = board.floor_key
         return_start.start(self.policy, "quest-unviable")

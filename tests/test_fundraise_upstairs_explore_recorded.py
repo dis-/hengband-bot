@@ -61,7 +61,7 @@ class FundraiseUpstairsExploreReplayTests(unittest.TestCase):
             [(19, 81)],
         )
         self.assertIsNone(
-            policy._nearest_goal_step(no_escape, policy._is_upstairs_target)
+            policy._nearest_goal_step(no_escape, policy._upstairs_goal(no_escape))
         )
 
         key = policy._leave_fundraising_floor(no_escape)

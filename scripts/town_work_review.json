@@ -1,4 +1,26 @@
 {
+  "policy.py:HengbotPolicy._is_upstairs_target": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "pure helper: whether a grid's up stair is one to take off this floor (not the stair back to a floor an escape left, fled_floor_stairs.leads_back reads the policy's floor record); no command.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "policy.py:HengbotPolicy._upstairs_goal": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "pure helper: _is_upstairs_target on this board as a walk's goal predicate; no command.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
   "arena_fight_chain.py:_step": {
     "classification": "data",
     "rows": [
