@@ -46,7 +46,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import re
 
-from hengbot import ability_sources, game_messages
+from hengbot import ability_sources, finale_prep, game_messages
 from hengbot import (
     arena_fight_chain, armor_smith, arena_odds, attack_expectation, blind_strike, combat_answer,
     me_absorbed_substitutes, me_capability, me_device_attacks, me_powers, me_ranged_first,
@@ -187,6 +187,13 @@ def _signature(policy, snapshot, race_id: int) -> tuple:
 def judge(policy, snapshot, record, town: int) -> dict:
     """The owner's two conditions.  ``go`` is the decision; the rest is its record."""
     verdict = {"go": False, "town": town, "gold": snapshot.player.gold}
+    if finale_prep.lifted(policy):
+        # Coordinator 2026-12-17: a lifted expedition departs first (finale_prep ``lifted``, the
+        # phase's recall step).  The arena's floor is no town (module docstring), so its exit is
+        # a town arrival that starts the finale's phase over from its check step (finale_prep
+        # ``observe``).  n1-d life-012 (2026-12-17 10:44-10:53): seven fights from the recall
+        # step, each followed by check -> ammo -> supplies -> loadout -> swap -> recall again.
+        return {**verdict, "why": "finale-expedition"}
     known = standing(policy)
     if over_for_good(policy) or (known is not None and known.defeated):
         policy._arena_defeated = True

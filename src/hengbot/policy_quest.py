@@ -6420,7 +6420,14 @@ class QuestMixin(OpeningRouteMixin):
         # Owner 2026-11-26 「守護者は追わないが、薬は今まで通り使う」: no conquest while the
         # finale is prepared (finale_prep ``forbids_hunting``); the latch goes with it (n1-c
         # life-222 took the Castle over Angband at 01:13:26 and chased its guardian).
-        if finale_prep.forbids_hunting(self, snapshot):
+        # Nor on the expedition (finale_prep ``lifted``, the 95F cap lifted from the phase's recall
+        # step on): its destination is Angband's 99F/100F, whose guardians are the battle's.
+        # ``forbids_hunting`` stays False there for its other askers (the descent onto 99F/100F
+        # and the target's final floor are Angband's own); this target is the one that changes the
+        # recall's dungeon.  n1-d life-012 (2026-12-17 10:53:49-10:58:34): lifted, every finale
+        # supply carried, it read Word of Recall to the Mountain (14, 50F) and the Castle (12, 65F)
+        # by turns (conquest-budget trips {"14": 3, "12": 2}) instead of Angband.
+        if finale_prep.forbids_hunting(self, snapshot) or finale_prep.lifted(self):
             self._conquest_committed = None
             return None
         # Supervisor 2026-11-26 (narrowing the owner's 2026-11-19 「行き先を変えるのはダンジョンの
