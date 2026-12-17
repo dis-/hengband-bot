@@ -14,7 +14,7 @@ in unchanged, by name.
 """
 from __future__ import annotations
 
-from hengbot import damaging_ground, door_detect_cover, engagement_avoid_seal, explored_floor, goal_route, immobile_ranged_kill, me_powers, quest_target_search, retreat_enclosure, sealed_loot, sealed_pocket, search_ban
+from hengbot import damaging_ground, door_detect_cover, engagement_avoid_seal, explored_floor, fled_floor_stairs, goal_route, immobile_ranged_kill, me_powers, quest_target_search, retreat_enclosure, sealed_loot, sealed_pocket, search_ban
 from hengbot.item_reservation import reserved_item_command
 from hengbot.policy_constants import NEIGHBOR_OFFSETS, SEARCH_KEY, STUCK_ESCAPE_LIMIT, UP_STAIRS_KEY
 from hengbot.town_terminal import town_end_key
@@ -25,9 +25,12 @@ def leaves_floor_by(policy, snapshot, grid, *, allow_descent: bool, exit_locked:
     below, deep_stairs, and sealed_pocket's "a stair is a way out"): an up stair the ascent takes,
     or, with ``allow_descent`` (not ``_descent_is_blocked``), a down stair the descent takes
     (``_is_descent_target``: not the stair back to a floor an escape left, fled_floor_stairs);
-    none while an active quest locks the floor's exits (``exit_locked``)."""
+    none while an active quest locks the floor's exits (``exit_locked``).  The up stair is the
+    town return's (policy ``_is_return_upstairs``): not the stair back to a floor an escape left
+    either (coordinator 2026-12-17: after the quiet way back down from n1-b life-459's 87F pack,
+    the stuck ascent would take the arrival's up stair into the same pack)."""
     return not exit_locked and (
-        policy._is_upstairs_target(grid)
+        policy._is_return_upstairs(snapshot, grid)
         or (allow_descent and policy._is_descent_target(snapshot, grid)))
 
 
@@ -41,7 +44,9 @@ def remembered_exit_stairs(policy, snapshot) -> set:
     a way off the floor" disagreed and the bot paced a pocket)."""
     if policy._floor_navigation_exit_locked(snapshot):
         return set()
-    return policy._remembered_stair_goals(snapshot, not policy._descent_is_blocked(snapshot))
+    return {position for position in policy._remembered_stair_goals(
+                snapshot, not policy._descent_is_blocked(snapshot))
+            if not fled_floor_stairs.leads_back(policy, snapshot, position)}
 
 
 def key(policy, snapshot, *, strategic_hostiles, physical_hostiles, here):
@@ -360,7 +365,7 @@ def key(policy, snapshot, *, strategic_hostiles, physical_hostiles, here):
     # The stair underfoot comes first: the route never ends on this cell, so
     # with a second stair known it walked on between the two until the stuck
     # bound read a Recall (n1-c life-139, Angband 5F [14,51] and [24,80]).
-    if not floor_exit_locked and here is not None and policy._is_upstairs_target(here):
+    if not floor_exit_locked and here is not None and policy._is_return_upstairs(snapshot, here):
         policy._defer_descent(snapshot)
         policy.last_reason = "stuck:ascend"
         return UP_STAIRS_KEY

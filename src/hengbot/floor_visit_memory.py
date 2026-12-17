@@ -115,6 +115,7 @@ KEPT = {
     "_enclosure_teleport_read": "retreat_enclosure.forget_floor_visit at the floor change",
     "_breeder_floor_record": "a write cache of the breeder record file, no judgement reads it",
     "_fled_floor_pending": "fled_floor_stairs reads it at the floor change itself",
+    "_fled_floor_leave": "fled_floor_stairs reads it at the floor change itself",
     "_q2_phase_last_move": "the floor change forgets it",
     "_pending_loot_pickup": "the floor change forgets it",
     "_status_threat_latch": "the floor change forgets it",

@@ -510,6 +510,12 @@ REGISTRY = (
       "fled_floor_stairs: fled floor pending (no comment at its definition)"),
     S("_fled_floor_stairs", "fled_floor_stairs", LIFE,
       "fled_floor_stairs: fled floor stairs (no comment at its definition)"),
+    S("_fled_floor_leave", "fled_floor_stairs", FLOOR,
+      "(floor key, quiet) of the board that sent a stair key; the next floor change reads it "
+      "(fled_floor_stairs note_leave)"),
+    S("_fled_floor_quiet", "fled_floor_stairs", LIFE,
+      "{floor key: arrival cell} of the stairs back to a floor left quietly by stairs; a town "
+      "board clears it (fled_floor_stairs quiet_way_back)"),
     # guardian_bounce_fallback
     S("_guardian_switch_waits", "guardian_bounce_fallback", LIFE,
       "(town visit epoch, bounced dungeon, switches made): the guardian switch's bounded waits "
@@ -2595,6 +2601,14 @@ _ONCE = "the record's own once-per-process mark: a new process reads its record 
 _CACHE = "the record's own write cache: a new process writes its first record"
 
 RESTART = {
+    # fled_floor_stairs quiet way back (deep-drained-con-arrival-1217): a new process has no
+    # leave and no quiet stair; a crowded arrival right after the restart escapes as before
+    # (*Destruction* or the teleport), and the next stair leave records them again.
+    "_fled_floor_leave": Restart(MAY_BE_LOST, "fled_floor_stairs",
+                                 "lost: the next stair key sent records the leave again"),
+    "_fled_floor_quiet": Restart(MAY_BE_LOST, "fled_floor_stairs",
+                                 "lost: the escape ladder's other rungs answer until the next "
+                                 "quiet stair leave"),
     # surplus_artifact_sale (coordinator 2026-12-12): a new process has no release; the next
     # named stop of the visit releases the lowest-valued ware again (the same ware, or one sold).
     "_surplus_artifact_release": Restart(MAY_BE_LOST, "surplus_artifact_sale",
