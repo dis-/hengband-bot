@@ -215,6 +215,13 @@ class LifeSummary:
         self.next_flush = 0.0
         self.decision_times = DecisionTimeWindow()
 
+    def __setstate__(self, state: dict) -> None:
+        """A summary pickled before the window existed (a recorded policy) gets an empty one;
+        a running bot builds its summary in ``restore`` and never unpickles it."""
+        self.__dict__.update(state)
+        if "decision_times" not in state:
+            self.decision_times = DecisionTimeWindow()
+
     # -- the persisted part -------------------------------------------------------------------
     def as_record(self) -> dict:
         return {"version": VERSION, "bands": self.bands, "first_entry": self.first_entry,
