@@ -38,7 +38,15 @@ not another dungeon.
 - The end (``settle``, town boards): once Angband's saved depth is at or above the lowered cap the
   cap is lifted again, so the following dives land there and go down floor by floor with the
   ordinary descent -- the band is worked by its stairs instead of by one-floor recall dives.  Also
-  lifted when the character is no longer held or the finale lifts the cap.
+  lifted when the character is no longer held or the finale keeps Angband's depth.
+- The finale (supervisor 2026-12-17, n1-d life-012): while its conditions are met, its preparation
+  phase runs or its expedition is under way (angband_finale ``keeps_depth``) the cap is not
+  lowered (``trip`` only restarts the streak), and a cap lowered before is lifted (``settle``), so
+  no Scroll of Reset Recall sets the finale's 95F back.  n1-d's expedition dives (to the side
+  dungeons the conquest target sent it to, then Angband 95F) were counted as empty dives, the cap
+  fell to 85 and the scroll set 95F to 85F.  An expedition failing between 95F and 99F ends by the
+  supplies: back in town below the finale's counts the phase is not entered again and the 95F
+  exploration goes on (finale_prep ``observe``); its dives are no evidence here (over_extension).
 
 Not changed: the floor's two-escape return (a *Destruction* still is no escape there), the 95F
 cap and the speed ceiling, the conquest target (angband_hold ``depth_gated`` reads the speed
@@ -95,6 +103,11 @@ def trip(policy, snapshot) -> bool:
     if getattr(policy, "_target_empty_dives", 0) < HELD_DIVE_LIMIT:
         return False
     policy._target_empty_dives = 0
+    from hengbot import angband_finale  # import cycle
+    if angband_finale.keeps_depth(policy):
+        # The finale's 95F is no band to climb out of (2026-12-17): the cap stays.
+        print("overextend-ceiling:finale-keeps-depth", file=sys.stderr)
+        return False
     saved = _saved(snapshot)
     bound = max(angband_hold.HOLD_DEPTH, fallback_depth_floor.floor(policy, snapshot))
     lowered = max(bound, saved - CLIMB_FLOORS)
@@ -109,13 +122,15 @@ def trip(policy, snapshot) -> bool:
 
 def settle(policy, snapshot) -> bool:
     """On a town board: lift the lowered cap once Angband's saved depth is at or above it, or the
-    character is no longer held, or the finale lifts the cap.  True when lifted."""
+    character is no longer held, or the finale keeps Angband's depth (angband_finale
+    ``keeps_depth``: the conditions met, the phase or the expedition; the lift spares the Scroll of
+    Reset Recall, reset_recall ``wanted``).  True when lifted."""
     lowered = ceiling(policy)
     if lowered is None or not snapshot.in_town:
         return False
     from hengbot import angband_finale, angband_hold  # import cycle
     if (_saved(snapshot) > lowered and angband_hold.held(policy, snapshot)
-            and not angband_finale.lifted(policy)):
+            and not angband_finale.keeps_depth(policy)):
         return False
     setattr(policy, CEILING, 0)
     print(f"overextend-ceiling:lifted saved={_saved(snapshot)} ceiling={lowered}", file=sys.stderr)

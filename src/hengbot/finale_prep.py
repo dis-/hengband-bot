@@ -325,6 +325,12 @@ def lifted(policy) -> bool:
     return bool(held is not None and held.lifted)
 
 
+def running(policy) -> bool:
+    """The phase is entered and not stopped: one of ``STEPS`` runs, or the expedition (``DONE``)."""
+    held = getattr(policy, STATE, None)
+    return bool(held is not None and (held.lifted or held.step in (*STEPS, DONE)))
+
+
 def forbids_hunting(policy, snapshot) -> bool:
     """No dungeon guardian or strong unique is sought out while the finale is prepared.
 
