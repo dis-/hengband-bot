@@ -2344,7 +2344,6 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                 "departure-unsatisfiable",
                 "no-safe-recall-destination",
                 "guardian-bounce-no-alternate",
-                "equipment-work-home-route-exhausted",
                 "overweight-home-unreachable",
                 "restock-wait-exhausted",
             ),

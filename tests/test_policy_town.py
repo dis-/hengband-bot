@@ -14189,7 +14189,6 @@ class NoSafeRecallDestinationTest(unittest.TestCase):
         for terminal in (
             "departure-unsatisfiable",
             "no-safe-recall-destination",
-            "equipment-work-home-route-exhausted",
         ):
             with self.subTest(terminal=terminal):
                 policy, snapshot = self._fixture()
@@ -14474,16 +14473,17 @@ class NoSafeRecallDestinationTest(unittest.TestCase):
         """Reviewer probe: 9cf2eb5 waited/probed forever in this exact shape."""
         policy, reasons = self._exhausted_equipment_home_route_probe()
 
-        self.assertEqual(
+        # Coordinator 2026-12-18 (town_end_dive): the exhausted optional equipment work no longer
+        # stops; with no dungeon to dive to here the visit ends at its neighbour, the depth gate's
+        # named terminal.
+        self.assertIsNotNone(
             policy._town_blocked_reason,
-            "equipment-work-home-route-exhausted",
             "9cf2eb5 exhausted 40 decisions without a named terminal: "
             f"Counter({dict(reasons)}); historical Counter({{'wait': 25, 'probe': 15}})",
         )
-        self.assertEqual(
-            policy.last_reason,
-            "town:blocked:equipment-work-home-route-exhausted",
-        )
+        self.assertTrue(policy._town_blocked_reason.startswith("depth-gate:"),
+                        policy._town_blocked_reason)
+        self.assertEqual(policy.last_reason, f"town:blocked:{policy._town_blocked_reason}")
         self.assertLessEqual(sum(reasons.values()), 40)
 
     def test_turn_2947508_scan_checkpoint_does_not_install_latch_under_ceiling(self):

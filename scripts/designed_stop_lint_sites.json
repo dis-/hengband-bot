@@ -714,11 +714,6 @@
       "note": "no owner can satisfy the remaining departure conjunct",
       "debt": "a departure condition with no way to buy or find it stops instead of departing without it"
     },
-    "policy_town:TownMixin._town_special_key: town:blocked:equipment-work-home-route-exhausted": {
-      "kind": "mechanism",
-      "halts": "town-fuse",
-      "note": "no route"
-    },
     "policy_town:TownMixin._town_special_key: town:blocked:guardian-bounce-no-alternate": {
       "kind": "requirement",
       "halts": "final",

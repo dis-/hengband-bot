@@ -75,6 +75,7 @@ def settle(policy, snapshot) -> bool:
     """On a town board: end a held switch that lands under the floor.  True when ended."""
     from hengbot import alternate_lease, dive_floor  # both read this module
     from hengbot.finale_bm_tour import DIVE_REASON as FINALE_FUNDS_DIVE_REASON  # import cycle
+    from hengbot.town_end_dive import REASON as TOWN_END_DIVE_REASON
 
     alternate = policy._alternate_dungeon
     # Owner 2026-11-15: a dive to the floor lands above it and goes down to its target.
@@ -88,7 +89,9 @@ def settle(policy, snapshot) -> bool:
             or dive_floor.refused_dive_held(policy, snapshot)
             # Owner 2026-11-25: the 96F+ finale's dive for its gold is no fallback
             # (finale_bm_tour ``settle_dive`` ends it).
-            or getattr(policy, "_alternate_dungeon_reason", None) == FINALE_FUNDS_DIVE_REASON):
+            or getattr(policy, "_alternate_dungeon_reason", None) == FINALE_FUNDS_DIVE_REASON
+            # Coordinator 2026-12-18: nor the town end's dive (town_end_dive ``settle`` ends it).
+            or getattr(policy, "_alternate_dungeon_reason", None) == TOWN_END_DIVE_REASON):
         return False
     alternate_lease.end(policy, snapshot)
     return True
