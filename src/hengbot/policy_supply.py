@@ -1463,10 +1463,11 @@ class SupplyMixin:
             # optional_stock): no Home take past it (n1-a life-546 10:01, the take before each
             # Black Market buy with 11 of 10 carried).
             return resistance
-        if (casting_stat_drain.is_restore(item) and casting_stat_drain.applies(snapshot)
+        if (casting_stat_drain.is_reserved(snapshot, item)
                 and any(item is stock for stock in self._home_knowledge_items)):
             # Supervisor 2026-12-05: the Home Restore Intelligence up to the Magic-Eater's carried
-            # reserve (casting_stat_drain.RESERVE).
+            # reserve; the finale's Restore Intelligence and Constitution since the coordinator's
+            # 2026-12-17 (casting_stat_drain ``reserve``).
             return casting_stat_drain.home_missing(self, snapshot, item)
         if (teleport_away_carry.is_device(item)
                 and any(item is stock for stock in self._home_knowledge_items)):

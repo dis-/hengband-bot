@@ -28670,6 +28670,39 @@
     "delegation": "selected child; no independent success",
     "evidence": "Pure predicate: a regular shop's Restore Intelligence tops the Magic-Eater's carried reserve (casting_stat_drain.RESERVE) up; read by policy_shop._restore_potion_purchase and _purchase_quantity; no key or offer."
   },
+  "casting_stat_drain.py:reserve": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success",
+    "evidence": "Pure count: the Restore potions of one kind a Magic-Eater carries (RESERVE of Restore Intelligence; while the finale is prepared FINALE_RESERVE, three Intelligence and two Constitution, coordinator 2026-12-17); no key or offer."
+  },
+  "casting_stat_drain.py:_reserved_kind": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success",
+    "evidence": "Pure count: an aware Restore potion's reserve (casting_stat_drain.reserve), else 0; no key or offer."
+  },
+  "casting_stat_drain.py:reserve_shortage": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success",
+    "evidence": "Pure count: the Restore potions of the item's kind the pack still wants up to casting_stat_drain.reserve; read by the purchase quantity, the Home take and reserve_purchase; no key or offer."
+  },
   "casting_stat_drain.py:retained_count": {
     "classification": "data",
     "rows": [

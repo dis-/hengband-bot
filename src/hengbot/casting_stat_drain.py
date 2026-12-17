@@ -47,7 +47,7 @@ from __future__ import annotations
 from typing import Any
 
 from hengbot.class_roles import casts_absorbed_powers
-from hengbot.model import STORE_BLACK, SV_POTION_RESTORE_INT, TVAL_POTION
+from hengbot.model import STORE_BLACK, SV_POTION_RESTORE_CON, SV_POTION_RESTORE_INT, TVAL_POTION
 from hengbot.policy_constants import RELIABLE_MIN_SUCCESS_PERCENT, STORE_MAINTENANCE_INTERVAL_TURNS
 
 # The Magic-Eater's spell stat (ClassMagicDefinitions.jsonc MAGIC_EATER "magic_status": "INT").
@@ -64,6 +64,13 @@ RETENTION_BRANCH = "casting-stat-restore-reserve"
 # potion restores the stat to its maximum (status/base-status.cpp do_res_stat), so the second
 # potion answers a second drain before the next town visit.
 RESERVE = 2
+# The finale's carry (coordinator 2026-12-17, finale-int-drain-1217) while the character prepares
+# (angband_finale ``preparing``): three Restore Intelligence and two Restore Constitution, wanted,
+# never required -- the same retention, Home take and regular shop's top-up as ``RESERVE``, no
+# departure leaf and no tour.  n1-e life-013 (Angband 100F, 2026-12-17, death) had INT drained 19
+# times and CON 14 times (max HP 1128 -> 915) on the Serpent's floor with one Restore Intelligence
+# carried and no Restore Constitution; the Alchemist sells both (store/articles-on-sale.cpp).
+FINALE_RESERVE = {SV_POTION_RESTORE_INT: 3, SV_POTION_RESTORE_CON: 2}
 # The state of the last town board (``observe``): {"turn": game turn} when the character stood in
 # the town ``unreliable`` with no Restore Intelligence carried, else None.
 LEFT_UNRESTORED = "_casting_stat_left_unrestored"
@@ -165,23 +172,52 @@ def return_due(policy: Any, snapshot: Any) -> bool:
     return left is None or snapshot.turn >= left["turn"] + STORE_MAINTENANCE_INTERVAL_TURNS
 
 
-def retained_count(snapshot: Any, item: Any) -> int:
-    """The Restore Intelligence the retention keeps on a Magic-Eater's pack (``RESERVE``)."""
-    if not applies(snapshot) or not is_restore(item):
+def reserve(snapshot: Any, sval: int) -> int:
+    """The Restore potions of ``sval`` a Magic-Eater carries: ``FINALE_RESERVE`` while the finale
+    is prepared (angband_finale ``preparing``), else ``RESERVE`` of Restore Intelligence."""
+    if not applies(snapshot):
         return 0
-    return min(item.count, RESERVE)
+    from hengbot import angband_finale  # import cycle
+    if angband_finale.preparing(snapshot):
+        return FINALE_RESERVE.get(sval, 0)
+    return RESERVE if sval == SV_POTION_RESTORE_INT else 0
+
+
+def _reserved_kind(snapshot: Any, item: Any) -> int:
+    """``item``'s reserve (``reserve``) when it is an aware Restore potion, else 0."""
+    if (getattr(item, "tval", None) != TVAL_POTION or not getattr(item, "aware", True)
+            or getattr(item, "count", 0) <= 0):
+        return 0
+    return reserve(snapshot, item.sval)
+
+
+def _carried_kind(snapshot: Any, sval: int) -> int:
+    return sum(stack.count for stack in snapshot.inventory
+               if stack.tval == TVAL_POTION and stack.sval == sval and getattr(stack, "aware", True))
+
+
+def retained_count(snapshot: Any, item: Any) -> int:
+    """The Restore potions the retention keeps on a Magic-Eater's pack (``reserve``)."""
+    return min(getattr(item, "count", 0), _reserved_kind(snapshot, item))
+
+
+def reserve_shortage(snapshot: Any, item: Any) -> int:
+    """The Restore potions of ``item``'s kind the pack still wants up to its ``reserve``."""
+    wanted = _reserved_kind(snapshot, item)
+    return max(0, wanted - _carried_kind(snapshot, item.sval)) if wanted else 0
 
 
 def home_missing(policy: Any, snapshot: Any, item: Any) -> int:
-    """The Home Restore Intelligence to take out: up to ``RESERVE`` carried."""
-    if not applies(snapshot) or not is_restore(item):
-        return 0
-    return min(item.count, max(0, RESERVE - carried_count(snapshot)))
+    """The Home Restore potions to take out: up to the ``reserve`` carried."""
+    return min(getattr(item, "count", 0), reserve_shortage(snapshot, item))
+
+
+def is_reserved(snapshot: Any, item: Any) -> bool:
+    """A Restore potion the Magic-Eater's reserve counts (``reserve``)."""
+    return _reserved_kind(snapshot, item) > 0
 
 
 def reserve_purchase(snapshot: Any, store_type: int, item: Any) -> bool:
-    """A regular shop's Restore Intelligence tops the reserve up (the Black Market's, at several
-    times the price, is bought only for a drained INT: policy_shop ``_restore_potion_purchase``)."""
-    return (applies(snapshot) and store_type != STORE_BLACK
-            and getattr(item, "tval", None) == TVAL_POTION and item.sval == SV_POTION_RESTORE_INT
-            and carried_count(snapshot) < RESERVE)
+    """A regular shop's Restore potion tops the reserve up (the Black Market's, at several times
+    the price, is bought only for a drained stat: policy_shop ``_restore_potion_purchase``)."""
+    return store_type != STORE_BLACK and reserve_shortage(snapshot, item) > 0
