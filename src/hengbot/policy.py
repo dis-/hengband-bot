@@ -1,7 +1,7 @@
 from __future__ import annotations
 from hengbot.home_full_relief import relief_of
 from hengbot import ability_sources, action_count, class_roles, game_messages, home_take_admission, item_need
-from hengbot import equipment_target, food_supply, quest_entry_supply, quest_value
+from hengbot import equipment_target, food_supply, home_route_projection, quest_entry_supply, quest_value
 from hengbot import angband_finale, haste_sustain, healing_reserve, me_deep_launcher, upkeep_substitute
 from hengbot import anti_magic_watch, casting_stat_drain, magic_absorption, melee_finale_battle, strategy_profile, surplus_artifact_sale
 from hengbot import approach_answer, fundraising_route, restock_wait, return_start
@@ -10272,45 +10272,50 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                 if key.startswith("identity:")
             ),
             "home_procurement": dict(getattr(self, "_home_procurement_approach_state", {})),
-            "home_route_projection": {
-                "home_owner_goal_pending": (
-                    self._home_owner_goal_pending(snapshot)
-                    if snapshot is not None else None
-                ),
-                "equipment_work_need_present": (
-                    any(
-                        need.category in {
-                            "equipment-work", "equipment-transaction"
-                        }
-                        for need in self._enumerate_live_store_claims(snapshot)
-                    )
-                    if snapshot is not None else None
-                ),
-                "equipment_work_home_route_available": (
-                    self._equipment_work_home_route_available()
-                ),
-                "outstanding_equipment_work": self._outstanding_equipment_work(),
-                "town_plan_exhausted": (
-                    self._town_errand_plan is not None
-                    and self._town_errand_plan.index
-                    >= len(self._town_errand_plan.stops)
-                ),
-                "home_approach_fails": self._town_visit_ledger.approach_fails[
-                    STORE_HOME
-                ],
-                "home_visit_limit": self._town_store_visit_limit(STORE_HOME),
-                "home_unsatisfied_passes": (
-                    self._town_visit_ledger.unsatisfied_passes[STORE_HOME]
-                ),
-                "home_blocked": (
-                    self._town_store_blocked_under_applicable_bound(STORE_HOME)
-                ),
-                "projection": dict(getattr(
-                    self,
-                    "_town_plan_projection_telemetry",
-                    {"evaluated": False, "plan_rebuilt": False, "rebuilt_stops": []},
-                )),
-            },
+            "home_route_projection": (
+                # Town only (home_route_projection): the dungeon row says it is not computed.
+                home_route_projection.dungeon_row()
+                if snapshot is not None and not snapshot.in_town
+                else {
+                    "home_owner_goal_pending": (
+                        self._home_owner_goal_pending(snapshot)
+                        if snapshot is not None else None
+                    ),
+                    "equipment_work_need_present": (
+                        any(
+                            need.category in {
+                                "equipment-work", "equipment-transaction"
+                            }
+                            for need in self._enumerate_live_store_claims(snapshot)
+                        )
+                        if snapshot is not None else None
+                    ),
+                    "equipment_work_home_route_available": (
+                        self._equipment_work_home_route_available()
+                    ),
+                    "outstanding_equipment_work": self._outstanding_equipment_work(),
+                    "town_plan_exhausted": (
+                        self._town_errand_plan is not None
+                        and self._town_errand_plan.index
+                        >= len(self._town_errand_plan.stops)
+                    ),
+                    "home_approach_fails": self._town_visit_ledger.approach_fails[
+                        STORE_HOME
+                    ],
+                    "home_visit_limit": self._town_store_visit_limit(STORE_HOME),
+                    "home_unsatisfied_passes": (
+                        self._town_visit_ledger.unsatisfied_passes[STORE_HOME]
+                    ),
+                    "home_blocked": (
+                        self._town_store_blocked_under_applicable_bound(STORE_HOME)
+                    ),
+                    "projection": dict(getattr(
+                        self,
+                        "_town_plan_projection_telemetry",
+                        {"evaluated": False, "plan_rebuilt": False, "rebuilt_stops": []},
+                    )),
+                }
+            ),
         }
         state.update(self._equipment_optimization_telemetry)
         if snapshot is not None and (
