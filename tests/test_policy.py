@@ -1080,9 +1080,9 @@ class StuckEscapeTest(unittest.TestCase):
         pol = HengbotPolicy(dungeon_knowledge={4: maze})
         pol._nav_ledger.expire("ascend", stair.position)
 
-        self.assertTrue(pol._is_upstairs_target(stair))
+        self.assertTrue(pol._is_upstairs_target(None, stair))
         pol._stair_rejection_strikes[("<", stair.position)] = 2
-        self.assertFalse(pol._is_upstairs_target(stair))
+        self.assertFalse(pol._is_upstairs_target(None, stair))
 
     def test_active_random_quest_does_not_recall_on_stuck_streak(self):
         snap = Snapshot(

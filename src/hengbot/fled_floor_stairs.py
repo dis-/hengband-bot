@@ -51,15 +51,14 @@ stuck ascent left 89F with nothing in view (prediction 0) by an up shaft, landed
 down shaft back with 57 hostiles in view and 23 in fire (next action p95 1848, HP 498), read
 Teleportation twice and died; the shaft underfoot led back to that 89F.
 A floor reached by a quiet way back has its up stair recorded as one back to a fled floor
-(``_escape_by_stairs`` notes the flight), and neither the stuck ascent (ladder_idle
-``leaves_floor_by``, deep_stairs), the escape by stairs, nor the climbs by choice (ladder_descent
-``climb_key``, deep_climb ``key``) take it (policy_town ``_is_return_upstairs``, its walk
-predicate ``_return_upstairs_goal``), so the bot does not go up again into the same pack.
-n1-c life-242 (Magic-Eater Lv40, 2026-12-18 01:27, Angband 71F/70F over the ceiling 69): the
-climb read ``_is_upstairs_target`` and took 71F's up stair onto 70F's down stair beside a
-sleeping Greater Balrog; the emergency took that quiet way back, and the climb took the same up
-stair again: 39 round trips in 40 seconds.  The other owners that take an up stair still read
-``_is_upstairs_target`` (the emergency escapes among them; upstairs-one-answer-1218).
+(``_escape_by_stairs`` notes the flight).  "Which up stair may be taken" has one answer, policy
+``_is_upstairs_target`` (its walk predicate ``_upstairs_goal``), and it refuses the stair back to
+a fled floor, so no owner goes up again into the same pack.  n1-c life-242 (Magic-Eater Lv40,
+2026-12-18 01:27, Angband 71F/70F over the ceiling 69): the climb read a grid-only answer and
+took 71F's up stair onto 70F's down stair beside a sleeping Greater Balrog; the emergency took
+that quiet way back, and the climb took the same up stair again: 39 round trips in 40 seconds.
+The one permission (``back_to_fled_floor``) is the emergency ladder's last answer before its
+wait (policy_combat ``_emergency_item``, ``emergency:stairs-back``), when nothing else is left.
 """
 
 from __future__ import annotations

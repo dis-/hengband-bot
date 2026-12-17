@@ -86,7 +86,7 @@ class FinaleTargetSearchRecordedTest(unittest.TestCase):
         self.assertTrue(quest_target_search.searching(self.policy, board))
         # The recorded 12:29:04 regeneration does not start on an unsearched floor.
         here = board.grid_at(board.player.position)
-        self.assertTrue(self.policy._is_upstairs_target(here))
+        self.assertTrue(self.policy._is_upstairs_target(board, here))
         self.assertIsNone(self.policy._start_kill_quest_regeneration(board))
         # DECLARED: the lap covered the floor once and the target was not shown.
         quest_target_search._memory(self.policy, board).sweeps.count = (

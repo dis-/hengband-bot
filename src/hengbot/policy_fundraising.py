@@ -83,10 +83,10 @@ FUNDRAISING_WAIT_SIGHT_REASON = "fundraise:wait-sight"
 SCAVENGE_RETURN_GRACE_TURNS = 2_000
 
 
-def _exit_stairs_predicate(policy, stairs: Position):
+def _exit_stairs_predicate(policy, snapshot, stairs: Position):
     """The latched return's staircase only (one goal kind for goal_route)."""
     def predicate(grid: GridState) -> bool:
-        return grid.position == stairs and policy._is_upstairs_target(grid)
+        return grid.position == stairs and policy._is_upstairs_target(snapshot, grid)
     return predicate
 
 
@@ -814,7 +814,7 @@ class FundraisingMixin:
         player = snapshot.player
         here = snapshot.grid_at(player.position)
         prefix = MINING_ABORT_REASON_PREFIX
-        if here is not None and self._is_upstairs_target(here):
+        if here is not None and self._is_upstairs_target(snapshot, here):
             self.last_reason = f"{prefix}:ascend"
             self._offer_execution(
                 UP_STAIRS_KEY, producer="fundraising",
@@ -835,7 +835,7 @@ class FundraisingMixin:
                 expected_effect="floor-change",
             )
             return wait
-        step = self._nearest_goal_step(snapshot, self._is_upstairs_target)
+        step = self._nearest_goal_step(snapshot, self._upstairs_goal(snapshot))
         if step is not None and all(
             self._monster_cast_distance(step, monster.position)
             >= self._monster_cast_distance(player.position, monster.position)
@@ -962,7 +962,7 @@ class FundraisingMixin:
                 )
                 return key
         here = snapshot.grid_at(player.position)
-        if here is not None and self._is_upstairs_target(here):
+        if here is not None and self._is_upstairs_target(snapshot, here):
             self.last_reason = "fundraise:ascend"
             self._offer_execution(
                 UP_STAIRS_KEY, producer="fundraising",
@@ -1004,7 +1004,7 @@ class FundraisingMixin:
                 )
         self._claim_target_capture = []
         try:
-            step = self._nearest_goal_step(snapshot, self._is_upstairs_target)
+            step = self._nearest_goal_step(snapshot, self._upstairs_goal(snapshot))
         finally:
             step_target = self._take_claim_target()
         if step is not None:
@@ -1020,7 +1020,7 @@ class FundraisingMixin:
         # The bump leaves by the blow exit: the re-arm first while the mining loadout's digger is
         # in a weapon hand (combat_answer.armed_blow_key), else the bump named as this return's step.
         blocker = self._blocking_escape_melee_key(
-            snapshot, self._physical_hostiles(snapshot), self._is_upstairs_target,
+            snapshot, self._physical_hostiles(snapshot), self._upstairs_goal(snapshot),
             "fundraise:clear-escape-path",
             blow=lambda target: self._fundraising_return_route_key(
                 combat_answer.direct_blow(self, snapshot, target),
@@ -1196,7 +1196,7 @@ class FundraisingMixin:
         floor_key, stairs, door = latch
         grid = snapshot.grid_at(stairs)
         if floor_key != snapshot.floor_key or (
-            grid is not None and not self._is_upstairs_target(grid)
+            grid is not None and not self._is_upstairs_target(snapshot, grid)
         ):
             self._fundraising_exit_latch = None
             return None
@@ -1211,7 +1211,7 @@ class FundraisingMixin:
         self._claim_target_capture = []
         try:
             step = self._nearest_goal_step(
-                snapshot, _exit_stairs_predicate(self, stairs))
+                snapshot, _exit_stairs_predicate(self, snapshot, stairs))
         finally:
             self._take_claim_target()
         if step is None:
@@ -1252,7 +1252,7 @@ class FundraisingMixin:
         walk_veto = self._walk_veto(snapshot)
         goals = {
             position for position, grid in snapshot.grids.items()
-            if grid.has_up_stairs and self._is_upstairs_target(grid)
+            if grid.has_up_stairs and self._is_upstairs_target(snapshot, grid)
             and (only_goal is None or position == only_goal)
         }
         start = snapshot.player.position

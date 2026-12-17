@@ -573,7 +573,7 @@ def _stuck_goals(policy, snapshot) -> tuple[set, set]:
     reason = policy.last_reason  # the destination gate names its refusal; nothing is refused here
     stairs, downs, frontiers = set(), set(), set()
     for grid in snapshot.grids.values():
-        if not locked and policy._is_upstairs_target(grid):
+        if not locked and policy._is_upstairs_target(snapshot, grid):
             stairs.add(grid.position)
         elif (not locked and descent and grid.is_descent
               and ladder_descent.direct_descent_admitted(policy, snapshot, grid)[0]):

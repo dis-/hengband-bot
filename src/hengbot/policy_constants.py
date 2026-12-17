@@ -129,6 +129,9 @@ UP_STAIRS_KEY = "<"
 DOWN_STAIRS_KEY = ">"
 # The down staircase underfoot taken in place of a WAIT (owner 2026-11-07).
 DOWN_STAIRS_LAST_RESORT_REASON = "emergency:stairs-down"
+# The up staircase underfoot back to a floor an escape left (fled_floor_stairs), taken in place of a
+# WAIT when nothing else is left (upstairs-one-answer-1218: every other rung refuses it).
+UP_STAIRS_BACK_LAST_RESORT_REASON = "emergency:stairs-back"
 SELL_KEY = "d"
 BUY_KEY = "p"
 BUY_CONFIRM_SUFFIX = "\r"

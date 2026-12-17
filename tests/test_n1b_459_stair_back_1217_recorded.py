@@ -125,7 +125,7 @@ class StairBackTest(unittest.TestCase):
         here = back.grid_at(back.player.position)
         self.assertTrue(here.has_up_stairs)
         self.assertTrue(fled_floor_stairs.leads_back(policy, back, back.player.position))
-        self.assertFalse(policy._is_return_upstairs(back, here))
+        self.assertFalse(policy._is_upstairs_target(back, here))
         self.assertNotEqual(policy.last_reason, "stuck:ascend")
 
 

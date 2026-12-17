@@ -141,7 +141,7 @@ class FundraiseUpstairsDoorRecordedTest(harness.ProductionHarness):
         policy = self.policy(raw)
         board = policy._with_grid_memory(parse_snapshot(raw, {}))
         policy._build_grid_index(board)
-        self.assertIsNone(policy._nearest_goal_step(board, policy._is_upstairs_target))
+        self.assertIsNone(policy._nearest_goal_step(board, policy._upstairs_goal(board)))
         self.assertEqual(policy._plan_explore_path(board), [])
         policy._blocked_doors.clear()
         policy._build_grid_index(board)

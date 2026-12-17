@@ -126,7 +126,7 @@ def key(policy, snapshot) -> str | None:
         return ladder_idle.leaves_floor_by(
             policy, snapshot, grid, allow_descent=allow_descent, exit_locked=False)
 
-    if here is not None and policy._is_return_upstairs(snapshot, here):
+    if here is not None and policy._is_upstairs_target(snapshot, here):
         _count(policy)
         # The down stair this lands on leads back to this explored level (connected stairs, a
         # saved floor): the dive takes another one.

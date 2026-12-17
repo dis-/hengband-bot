@@ -769,7 +769,7 @@ def _unprofitable_group(policy, snapshot, readings, hp) -> list:
 def _upstairs_underfoot(policy, snapshot) -> bool:
     """``_escape_by_stairs`` would take the stair (without its descent deferral)."""
     here = snapshot.grid_at(snapshot.player.position)
-    return (here is not None and policy._is_upstairs_target(here)
+    return (here is not None and policy._is_upstairs_target(snapshot, here)
             and not policy._quest_floor_exit_locked(snapshot))
 
 

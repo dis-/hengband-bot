@@ -495,7 +495,7 @@ def _stairs_known(ctx, needed):
     policy, snapshot = ctx.policy, ctx.snapshot
     if needed == "down":
         return bool(policy._usable_downstairs(snapshot))
-    return any(policy._is_upstairs_target(g) for g in snapshot.grids.values())
+    return any(policy._is_upstairs_target(snapshot, g) for g in snapshot.grids.values())
 
 
 def _stairs_needed_and_unknown(ctx, power):

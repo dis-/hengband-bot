@@ -1870,13 +1870,13 @@ class SupplyMixin:
             if self._quest_exit_would_fail(snapshot)
             else "survival:ascend"
         )
-        if here is not None and self._is_upstairs_target(here):
+        if here is not None and self._is_upstairs_target(snapshot, here):
             self._defer_descent(snapshot)
             self.last_reason = exit_reason
             return UP_STAIRS_KEY
         self._claim_target_capture = []
         try:
-            step = self._nearest_goal_step(snapshot, self._is_upstairs_target)
+            step = self._nearest_goal_step(snapshot, self._upstairs_goal(snapshot))
         finally:
             step_target = self._take_claim_target()
         if step is not None:

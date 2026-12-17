@@ -143,7 +143,7 @@ class MiningWalkOutDigTest(executor_pins.ProductionHarness):
         board = self.board(policy, raw)
         self.decide(policy, raw)
         self.assertIn(EYE_CELL, policy._engagement_avoid_cells)
-        self.assertIsNone(policy._nearest_goal_step(board, policy._is_upstairs_target))
+        self.assertIsNone(policy._nearest_goal_step(board, policy._upstairs_goal(board)))
         self.assertIsNone(policy._explore_step(board))
 
     def test_the_walker_goes_to_the_dig_not_the_wander(self):

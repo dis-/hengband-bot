@@ -7,8 +7,8 @@ landed on 70F's down stair at (38,56), 17 cells from a sleeping Greater Balrog w
 Maulotaur, and the emergency ladder's stair escape took that stair back to the 71F it had left
 quietly (fled_floor_stairs ``quiet_way_back``, ``emergency:stairs``), noting the flight.  Back on
 71F the up stair was recorded as one back to a fled floor (``leads_back``), but the climb read
-``_is_upstairs_target``, which does not ask, and took it again: 39 round trips until the loop
-detector stopped the bot.  The climb now reads policy_town ``_is_return_upstairs``.
+the grid-only answer, which did not ask, and took it again: 39 round trips until the loop
+detector stopped the bot.  The climb now reads the answer that refuses it (policy ``_is_upstairs_target``).
 
 The fixture (tests/extract_n1c_242_climb_leads_back_1218_fixture.py): the capture's player-turn
 boards, the live decisions, the absorption record and the over-extension ceiling the decisions
@@ -128,7 +128,7 @@ class ClimbLeadsBackTest(unittest.TestCase):
         board, key, reason = rows[-1]
         self.assertEqual((board.dungeon_level, board.player.position), (71, STAIR_71F))
         self.assertTrue(fled_floor_stairs.leads_back(policy, board, STAIR_71F))
-        self.assertFalse(policy._is_return_upstairs(board, board.grid_at(STAIR_71F)))
+        self.assertFalse(policy._is_upstairs_target(board, board.grid_at(STAIR_71F)))
         self.assertEqual(reason, "explore")
         self.assertNotIn(key, ("<", ">", ""))
         self.assertIsNone(ladder_descent.climb_key(policy, board, board.grid_at(STAIR_71F)))

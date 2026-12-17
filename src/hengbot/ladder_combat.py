@@ -199,7 +199,7 @@ def key(
             )
             and (
                 blocker := policy._town_producer_entry("_blocking_escape_melee_key", lambda: policy._blocking_escape_melee_key(
-                    snapshot, physical_hostiles, policy._is_upstairs_target
+                    snapshot, physical_hostiles, policy._upstairs_goal(snapshot)
                 ))
             )
             is not None
@@ -300,7 +300,7 @@ def key(
         )
     ):
         current = snapshot.grid_at(player.position)
-        if current is not None and policy._is_upstairs_target(current) and not policy._quest_floor_exit_locked(snapshot):
+        if current is not None and policy._is_upstairs_target(snapshot, current) and not policy._quest_floor_exit_locked(snapshot):
             policy._defer_descent(snapshot)
             policy.last_reason = (
                 "summoner:stairs-quest-fail"

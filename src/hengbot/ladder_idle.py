@@ -26,11 +26,11 @@ def leaves_floor_by(policy, snapshot, grid, *, allow_descent: bool, exit_locked:
     or, with ``allow_descent`` (not ``_descent_is_blocked``), a down stair the descent takes
     (``_is_descent_target``: not the stair back to a floor an escape left, fled_floor_stairs);
     none while an active quest locks the floor's exits (``exit_locked``).  The up stair is the
-    town return's (policy ``_is_return_upstairs``): not the stair back to a floor an escape left
+    one up-stair answer (policy ``_is_upstairs_target``): not the stair back to a floor an escape left
     either (coordinator 2026-12-17: after the quiet way back down from n1-b life-459's 87F pack,
     the stuck ascent would take the arrival's up stair into the same pack)."""
     return not exit_locked and (
-        policy._is_return_upstairs(snapshot, grid)
+        policy._is_upstairs_target(snapshot, grid)
         or (allow_descent and policy._is_descent_target(snapshot, grid)))
 
 
@@ -365,7 +365,7 @@ def key(policy, snapshot, *, strategic_hostiles, physical_hostiles, here):
     # The stair underfoot comes first: the route never ends on this cell, so
     # with a second stair known it walked on between the two until the stuck
     # bound read a Recall (n1-c life-139, Angband 5F [14,51] and [24,80]).
-    if not floor_exit_locked and here is not None and policy._is_return_upstairs(snapshot, here):
+    if not floor_exit_locked and here is not None and policy._is_upstairs_target(snapshot, here):
         policy._defer_descent(snapshot)
         policy.last_reason = "stuck:ascend"
         return UP_STAIRS_KEY

@@ -196,7 +196,7 @@ class QuestLeaveConfirmRecordedTest(unittest.TestCase):
         board = boards[ASCEND]
         self.assertEqual(board.player.position.y, UPSTAIRS[0])
         self.assertEqual(board.player.position.x, UPSTAIRS[1])
-        self.assertTrue(self.policy._is_upstairs_target(board.grid_at(board.player.position)))
+        self.assertTrue(self.policy._is_upstairs_target(board, board.grid_at(board.player.position)))
         self.assertIsNone(self.policy._breeder_breakthrough_escape_key(board))
         self.assertFalse(
             self.policy.quest_leave_confirmation_owned(board, UP_STAIRS_KEY)

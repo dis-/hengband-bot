@@ -115,7 +115,7 @@ class ClimbFixTest(executor_pins.ProductionHarness):
                 self.assertFalse(deep_climb.on_floor(policy, board))
                 self.assertTrue(deep_climb.climb_floor(policy, board))
                 # No up staircase known on the board.
-                self.assertFalse(any(policy._is_upstairs_target(grid)
+                self.assertFalse(any(policy._is_upstairs_target(board, grid)
                                      for grid in board.grids.values()))
                 # Recorded: ('6', 'seek-loot').
                 self.assertNotIn(reason, {"seek-loot", "explore"})
