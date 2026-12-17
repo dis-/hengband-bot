@@ -9288,6 +9288,12 @@ class TownMixin:
         return self._is_upstairs_target(grid) and not fled_floor_stairs.leads_back(
             self, snapshot, grid.position)
 
+    def _return_upstairs_goal(self, snapshot: Snapshot):
+        """``_is_return_upstairs`` on this board as a walk's goal predicate.  One lambda here, so
+        every walk to an up stair off the floor shares one goal kind (goal_route ``goal_kind``)
+        as they shared ``_is_upstairs_target``'s."""
+        return lambda grid: self._is_return_upstairs(snapshot, grid)
+
     @claims(ClaimOwner.DEPARTURE)
     def _return_to_town_key(
         self,
