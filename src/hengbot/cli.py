@@ -2614,16 +2614,17 @@ def _write_decision(
     except OSError as exc:
         print(f"failed to write decision log: {exc}", file=sys.stderr)
     if policy is not None:
-        _record_life(policy, snapshot, key, reason, facts)
+        _record_life(policy, snapshot, key, reason, facts, timing)
 
 
-def _record_life(policy, snapshot, key: str, reason: str, facts: dict | None) -> None:
+def _record_life(policy, snapshot, key: str, reason: str, facts: dict | None,
+                 timing: dict | None = None) -> None:
     """The life's records (life_records, record only): count this decision and, every game save
     period, write them with the heartbeat's ``current`` read as an observer."""
     try:
         now = time.time()
         if life_records.observe(policy, snapshot, key, reason, facts, now,
-                                DUMP_INTERVAL_SECONDS):
+                                DUMP_INTERVAL_SECONDS, timing):
             with _PolicyObserverScope(policy):
                 current = life_records.current(policy, snapshot, now)
             life_records.flush(policy, current)
