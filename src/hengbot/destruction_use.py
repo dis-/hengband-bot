@@ -804,14 +804,42 @@ def walk_step(policy, snapshot, subject):
     guardian 皇帝『レイザーク』 (T2 alone, kept) stood within the worst radius 17
     (``_spared_in_circle``).  threat_tiers ``approach_owns`` then gave the board to the sensed
     leave's walk, one step out of reach, and the approach walked back: (10,73)-(9,74) until the
-    loop detector.  The walk now goes to a cell where the use is not refused for its place."""
+    loop detector.  The walk now goes to a cell where the use is not refused for its place.
+
+    The use cell is the one of the use that would be made there (``approach_cell``): the powered
+    circle's 18 where the absorbed *Destruction* can be cast through Powerful Activation
+    (coordinator 2026-12-18, owner 「21マス先のスカイドレイクはまさに強力発動破壊で排除して探索を続ける例
+    ではないか？」).  The route keeps off the zone (t1_spell_range ``zone``), so a ring cell inside
+    a lethal caster's spell range is not stepped on: the walk ends outside it and the use answers
+    when the monster comes within the powered radius (the module's ``usable``)."""
     if subject is None:
         return None
     spared = spared_positions(policy, snapshot)
-    if use_cell(snapshot, subject, spared):
+    powered = powered_available(policy, snapshot)
+    if approach_cell(snapshot, subject, spared, powered=powered):
         return None
     return policy._nearest_goal_step(
-        snapshot, lambda grid: use_cell(snapshot, subject, spared, centre=grid.position))
+        snapshot, lambda grid: approach_cell(snapshot, subject, spared, centre=grid.position,
+                                             powered=powered))
+
+
+def approach_cell(snapshot, subject, spared, *, centre=None, powered=False) -> bool:
+    """``centre`` is a cell the approach to a use on ``subject`` walks to (``walk_step``,
+    threat_tiers ``_walkable``): a use cell of the sure radius 13 (``use_cell``), or, with
+    ``powered`` (``powered_available``: the absorbed power ready through Powerful Activation,
+    the one gate of ``_powered_key``), one of the powered circle (sure 18, nothing spared within
+    22, ``_powered_scene``'s reading).  Until 2026-12-18 the walk asked the radius 13 alone, so a
+    T1 the powered use reaches from 18 was walked to 13 or, with the route kept off its spell
+    range, not at all (n1-b life-460, Angband 90F, 2026-12-18: the leave read
+    ``leave-no-safe-approach`` and Recall)."""
+    return (use_cell(snapshot, subject, spared, centre=centre)
+            or (powered and use_cell(snapshot, subject, spared, centre=centre, powered=True)))
+
+
+def powered_available(policy, snapshot) -> bool:
+    """The absorbed *Destruction* can be cast through Powerful Activation now (``_powered_ready``,
+    no state changed): the reading ``approach_cell``'s callers pass as ``powered``."""
+    return _powered_ready(policy, snapshot)
 
 
 def use_cell(snapshot, subject, spared, *, centre=None, powered=False) -> bool:
