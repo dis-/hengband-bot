@@ -1,6 +1,7 @@
 from __future__ import annotations
 from hengbot import combat_answer, return_start, search_ban, unwieldable_digger
 from hengbot import damaging_ground, locked_doors, me_capability, mining_loadout, status_cure, tunnel_feasibility, walkout_dig
+from hengbot import item_reservation
 from hengbot.item_reservation import reserved_item_command
 
 from collections import deque
@@ -93,6 +94,8 @@ def _exit_stairs_predicate(policy, stairs: Position):
 class FundraisingPurpose:
     identity: int
     mode: str
+    # The run left without carried food (``food_waived``); the name is kept for the pickled
+    # purposes of the town-arrival checkpoints.
     first_run_food_waiver: bool
 
 
@@ -141,13 +144,27 @@ class FundraisingVerdict:
     needs_procurement: bool
 
 
+def food_waived(facts: FundraisingFacts) -> bool:
+    """Whether a 1F run may leave town without carried food: the food is nowhere to be had this
+    visit (``procurement_exhausted``: Home holds none and the food store's shelf has none the
+    purse pays) and the character is not hungry, or it is the character's first run.
+
+    The run's own survival return (``fundraising_run_verdict``: hungry with nothing edible) brings
+    it back before the hunger matters, and the gold it digs buys the food on the return.
+    MAINTAINABILITY.md rule 2: food the purse cannot buy is no reason to stand in town.  n1-e
+    life-016 2026-12-17 12:26 (Zombie Magic-Eater Lv8, food normal, 20 gold, the Magic shop's
+    cheapest device 341): the waiver was the first run's alone, the mining set refused
+    ``fundraising-no-food`` and the town end stopped on town:blocked:survival:food_ready three
+    times."""
+    return facts.procurement_exhausted and (facts.first_run or not facts.hungry)
+
+
 def fundraising_run_verdict(
     facts: FundraisingFacts, purpose: FundraisingPurpose | None
 ) -> FundraisingVerdict:
     """One food and survival decision for town admission and income floors."""
-    waiver = ((purpose.first_run_food_waiver and facts.first_run)
-              if purpose is not None else
-              facts.first_run and facts.procurement_exhausted)
+    waiver = ((purpose.first_run_food_waiver and (facts.first_run or not facts.hungry))
+              if purpose is not None else food_waived(facts))
     food_admitted = facts.carried_edible or waiver
     survival_return = facts.hungry and not facts.carried_edible
     gold_return = (facts.objective_achieved
@@ -235,10 +252,7 @@ class FundraisingMixin:
             else FundraisingPurpose(
                 identity=self._decision_sequence,
                 mode=self._fundraising_mode,
-                first_run_food_waiver=(
-                    not facts.carried_edible and facts.first_run
-                    and facts.procurement_exhausted
-                ),
+                first_run_food_waiver=not facts.carried_edible and food_waived(facts),
             )
         )
         self._fundraising_runs_started = (self._fundraising_runs_started or 0) + 1
@@ -302,18 +316,23 @@ class FundraisingMixin:
         home_known = (not self._home_available_for_probe(snapshot)
                       or self._home_knowledge_current)
         home_edible = self._home_food_candidate(snapshot) is not None
-        store = snapshot.store
-        shop_affordable = (getattr(
-            self, "_fundraising_affordable_food_seen", False
-        ) or bool(store is not None
-            and store.store_type == food_store
-            and any(item.price <= snapshot.player.gold and (
-                item.tval in {TVAL_STAFF, TVAL_WAND}
-                if snapshot.player.food_type == FOOD_TYPE_MANA
-                else item.tval == TVAL_FOOD and item.sval >= FOOD_MIN_SVAL
-            ) for item in store.items)))
+        # The food store's shelf of this visit (the open page, or the page seen this visit before
+        # its restock) answers whether the purse buys food now; the life's latch of an affordable
+        # shelf seen once answers only while no page of this visit is known.  n1-e life-016
+        # 2026-12-17: the latch and the store attempt the town end's adoption clears
+        # (town_end_mining ``adopt_open_set``) kept the food "procurable" with 20 gold against a
+        # 341-gold shelf.
+        page = (self._current_town_supplier_page(snapshot, food_store)
+                if snapshot.in_town else None)
+        if page is not None:
+            shop_affordable = any(
+                self._fundraising_food_ware(snapshot, item)
+                and item_reservation.purchase_funded(self, snapshot, item, 1)
+                for item in page.items)
+        else:
+            shop_affordable = getattr(self, "_fundraising_affordable_food_seen", False)
         exhausted = (home_known and not home_edible and not shop_affordable
-                     and food_store in self._town_store_attempted)
+                     and (page is not None or food_store in self._town_store_attempted))
         runs_started = getattr(self, "_fundraising_runs_started", None)
         first_departure_proven = (
             runs_started == 0
@@ -336,6 +355,14 @@ class FundraisingMixin:
                             and getattr(self, "_supply_stockout_gold_target", None) is None),
             mode=self._fundraising_mode,
         )
+
+    def _fundraising_food_ware(self, snapshot: Snapshot, item) -> bool:
+        """A shelf row the run's food procurement buys as food: a ration-class food, or for a mana
+        eater a device the food count credits (magic_eater_devices ``is_mana_food_ware``)."""
+        if snapshot.player.food_type == FOOD_TYPE_MANA:
+            from hengbot.magic_eater_devices import is_mana_food_ware  # import cycle
+            return is_mana_food_ware(self, snapshot, item)
+        return item.tval == TVAL_FOOD and item.sval >= FOOD_MIN_SVAL
 
     def _fundraising_kit_secured(self, snapshot: Snapshot) -> bool:
         """Whether the minimum mining kit is physically in the pack/equipment."""

@@ -126,11 +126,27 @@ def drained_staple_food(policy, snapshot: Snapshot, item) -> bool:
     the Magic shop's 岩石溶解の魔法棒 (12): the shop selector asked
     ``item_use_route.surplus`` of the ware and ``food`` read ``is_wand_staff``,
     which a ``StoreItem`` lacks.
+
+    A zombie Magic-Eater carrying no staple at all reads as a drained one: its
+    food is the charged devices ``_find_edible`` eats (``mana_food_devices``,
+    the same devices ``edible_beside_staple`` names), kept up to the whole
+    departure food.  Owner 2026-10-31 answer 2 「食料を先にする」: until the
+    staple is held the food rule stands, absorption waiting or not.  n1-e
+    life-016 2026-12-17 12:26: a thief stole the 謎の魔法棒 (22回分) in town; the
+    food purchases (悪臭雲の魔法棒 928, アイテム感知の杖 341, 軽傷の治癒の杖 807)
+    were each absorbed on the Yeek Cave 1F a few boards later (``absorb_candidate``
+    asked only this rule, which then needed a staple), and the town end stopped
+    with 20 gold on town:blocked:survival:food_ready.
     """
     if isinstance(item, StoreItem):
         return False
     staple = staple_food(snapshot)
-    if staple is None or staple_charges(snapshot) >= MANA_FOOD_CHARGE_TARGET:
+    if staple is None:
+        player = snapshot.player
+        from hengbot.class_roles import casts_absorbed_powers
+        if not casts_absorbed_powers(player.class_id) or player.food_type != FOOD_TYPE_MANA:
+            return False
+    elif staple_charges(snapshot) >= MANA_FOOD_CHARGE_TARGET:
         return False
     if not edible_beside_staple(policy, item):
         return False

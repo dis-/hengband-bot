@@ -243,9 +243,11 @@ def class_of(leaf: str) -> str | None:
 VISIT_WAIVER = "_town_end_provision_waiver"
 
 
-def waive_for_visit(policy: Any, leaves: tuple[str, ...]) -> None:
-    """Waive the PROVISIONS among ``leaves`` for this town visit (the next visit asks again)."""
-    waived = sorted({*waived_for_visit(policy), *(leaf for leaf in leaves if leaf in PROVISIONS)})
+def waive_for_visit(policy: Any, leaves: tuple[str, ...], *,
+                    kinds: frozenset[str] = PROVISIONS) -> None:
+    """Waive the ``kinds`` leaves among ``leaves`` (the PROVISIONS, or the TOP_UP leaves of
+    ``departs_after_refused_adoption``) for this town visit (the next visit asks again)."""
+    waived = sorted({*waived_for_visit(policy), *(leaf for leaf in leaves if leaf in kinds)})
     setattr(policy, VISIT_WAIVER, {"epoch": getattr(policy, "_town_visit_epoch", None),
                                    "leaves": waived})
 
@@ -307,6 +309,29 @@ def departs_when_spent(policy: Any, board: Any, leaves: tuple[str, ...]) -> tupl
     line.  The rest of the non-MECHANISM leaves are mandatory."""
     waivable = set(town_end_waivable(policy, board, leaves))
     return tuple(leaf for leaf in leaves if leaf in waivable or leaf in PROVISIONS)
+
+
+TOP_UP_LEAVES: frozenset[str] = frozenset(TOP_UP)
+
+
+def departs_after_refused_adoption(policy: Any, board: Any,
+                                   leaves: tuple[str, ...]) -> tuple[str, ...]:
+    """The ``leaves`` the town end departs without once the 1F mining set it adopted could not
+    leave town (its own admission refused it, town_end_mining ``adoption_spent``): every leaf of
+    ``departs_when_spent`` and the TOP_UP leaves below their line, but the food while the
+    character is hungry (the hunger's own relief answers first).
+
+    Owner 2026-11-30 「足りなければ出発（止まらない）」 and MAINTAINABILITY.md rule 2: with the mining
+    refused, the stop was the only answer left for a mandatory TOP_UP leaf.  The dive's own return
+    lines (the ledger's return shortages, the food's hunger return) bring the character home again,
+    and the next visit asks the shops afresh.  n1-a life-550 2026-12-17 12:34:56 (Lv44, 24,247
+    gold): food 5 of 9, Recall 8 of 11; every shop page observed and left, the 1F set refused for
+    the digger and the detection, town:blocked:survival:food_ready; after a restart the same
+    character shopped and departed within two minutes."""
+    spent = set(departs_when_spent(policy, board, leaves))
+    hungry = bool(getattr(board.player, "hungry", False))
+    return tuple(leaf for leaf in leaves
+                 if leaf in spent or (leaf in TOP_UP and not (leaf == "food_ready" and hungry)))
 
 
 def safer_fallback(leaves: tuple[str, ...]) -> bool:

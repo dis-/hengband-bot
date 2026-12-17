@@ -2395,6 +2395,9 @@ TOP_UP_ADEQUATE_CAUSE = "top-up-adequate"
 # The town end's departure without non-mandatory leaves once the 1F mining is spent or cannot
 # start (verdict ``waive``, owner 2026-11-30 「採掘をもう1回許す」).
 MINING_SPENT_CAUSE = "town-end-mining-spent"
+# The town end's departure without TOP_UP leaves below their line once the 1F mining set it adopted
+# could not leave town (verdict ``waive``, departure_leaf_classes ``departs_after_refused_adoption``).
+ADOPTION_REFUSED_CAUSE = "town-end-adoption-refused"
 # The verdicts the forced visit departure answers (it departs or starts the mining cycle).
 FORCED_KINDS = frozenset({"depart", "mine"})
 # The verdicts whose failed leaves' rescues answer first.
@@ -2438,6 +2441,10 @@ class TownEndMaterial:
     # The open mining set can still leave town (``set_can_leave``) and this visit has not adopted
     # it on the same pack, gear and purse (town_end_mining ``adoption_spent``).
     mining_set_adoptable: bool = False
+    # This visit closed an adopted set whose own admission still refused it on the same pack, gear
+    # and purse: the leaves the town end then departs without
+    # (departure_leaf_classes ``departs_after_refused_adoption``), else ().
+    adoption_departs: tuple[str, ...] = ()
 
 
 class TownEnd(NamedTuple):
@@ -2506,6 +2513,9 @@ def gather_town_end(policy: Any, board: Any, *, waive_top_ups: bool = False) -> 
     leaves = tuple(dict.fromkeys((*survival_unmet, *unmet)))
     can_leave = set_can_leave(policy, board, minimum)
     mining_set_open = town_end_mining.mining_set_open(policy)
+    # The set this visit closed could leave town but its own admission refused it after the
+    # adoption (``verdict_town_end`` ``close``): the refused adoption.
+    adoption_refused = can_leave and town_end_mining.closed_unfinishable(policy)
     return TownEndMaterial(
         unmet=unmet,
         survival_unmet=survival_unmet,
@@ -2527,7 +2537,9 @@ def gather_town_end(policy: Any, board: Any, *, waive_top_ups: bool = False) -> 
             and not town_end_mining.closed_in_town(policy)
             and not town_end_mining.closed_unfinishable(policy)),
         mining_set_adoptable=(mining_set_open and can_leave
-                              and not town_end_mining.adoption_spent(policy, board)))
+                              and not town_end_mining.adoption_spent(policy, board)),
+        adoption_departs=(departure_leaf_classes.departs_after_refused_adoption(
+            policy, board, leaves) if adoption_refused else ()))
 
 
 def set_can_leave(policy: Any, board: Any, minimum: dict) -> bool:
@@ -2553,7 +2565,9 @@ def verdict_town_end(material: TownEndMaterial) -> TownEnd:
     * ``rescue``: the failed leaves' rescues (departure_rescues) answer first.
     * ``waive``: the rescues are spent and the mining is spent or cannot start, and every leaf
       departs without it (``departs_when_spent``): depart and retry on the next visit (owner
-      2026-11-30 「採掘をもう1回許す」).
+      2026-11-30 「採掘をもう1回許す」).  After a refused adoption (``adoption_departs``) the
+      mandatory TOP_UP leaves below their line depart as well (owner 2026-11-30 「足りなければ出発
+      （止まらない）」): the mining that answered them cannot leave town.
     * ``adopt``: what would be a stop while a mining set is open that can still leave town
       (``mining_set_adoptable``).  The town end takes the set as its own 1F cycle
       (town_end_mining ``adopt_open_set``, coordinator 2026-12-15): the leaves are retried on its return.
@@ -2584,7 +2598,8 @@ def verdict_town_end(material: TownEndMaterial) -> TownEnd:
         return TownEnd("rescue", defects or unmet)
     if mine:
         return TownEnd("mine", unmet)
-    if mandatory:
+    if mandatory and not (material.adoption_departs and not material.mining_set_open
+                          and all(name in material.adoption_departs for name in unmet)):
         return TownEnd(open_set if material.mining_set_open else "stop", mandatory)
     return TownEnd("waive", unmet)
 
@@ -2682,6 +2697,9 @@ def waived_departure_key(policy: Any, board: Any, leaves: tuple[str, ...], *,
     """
     if cause == MINING_SPENT_CAUSE:
         departure_leaf_classes.waive_for_visit(policy, leaves)
+    elif cause == ADOPTION_REFUSED_CAUSE:
+        departure_leaf_classes.waive_for_visit(policy, leaves,
+                                               kinds=departure_leaf_classes.TOP_UP_LEAVES)
     if identification_wait.holds(leaves):
         identification_wait.release(policy, board, leaves, force=True)
     key = policy.force_visit_departure(board, cause, waive_top_ups=True)
@@ -2955,9 +2973,11 @@ def town_end_key(policy: Any, board: Any) -> str:
             # Also a set a rescue of this board opened (departure_rescues ``_cross_town``).
             return adopted_set_key(policy, board, end.conditions)
         if end.kind == "close":
-            # Coordinator 2026-12-03 (c): the open set is closed and the end read again, as closed.
+            # Coordinator 2026-12-03 (c): the open set is closed and the end read again, as closed
+            # (a refused adoption's leaves now read ``adoption_departs``).
             town_end_mining.close_unfinishable(policy, board)
-            material = replace(material, mining_set_open=False, mining_startable=False)
+            material = replace(gather_town_end(policy, board), mining_set_open=False,
+                               mining_startable=False)
             end = verdict_town_end(replace(material, rescues_spent=True))
         if end.kind == "mine":
             # MAINTAINABILITY.md rule 2 (coordinator 2026-11-28): a requirement whose rescues
@@ -2970,7 +2990,10 @@ def town_end_key(policy: Any, board: Any) -> str:
             # without and retried on the next visit.  n1-a life-546 2026-11-30 01:01: no Identify
             # staff, every staff refused by the pack's reserve, no digger, stopped
             # town:blocked:survival:identify_staff_ready.
-            key = waived_departure_key(policy, board, end.conditions, cause=MINING_SPENT_CAUSE)
+            cause = (ADOPTION_REFUSED_CAUSE
+                     if set(end.conditions) - set(material.departs_when_spent)
+                     else MINING_SPENT_CAUSE)
+            key = waived_departure_key(policy, board, end.conditions, cause=cause)
             if key is not None:
                 return key
     if end.kind not in FORCED_KINDS and "depth_abilities" in end.conditions:
