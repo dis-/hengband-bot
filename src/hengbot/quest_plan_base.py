@@ -451,6 +451,23 @@ def _rest(policy, snapshot, plan, board) -> str | None:
     return REST_MACRO
 
 
+def quiet_rest_key(policy, snapshot, profile, plan, board) -> str | None:
+    """Below the withdrawal line (``_below_line``) with no Healing to lift the HP and nothing that acts
+    on the player within three of his turns: the rest, not another teleport.
+
+    n1-c life-241 (Quest 33, 2026-12-17 14:48:22-14:48:40): the Healing gone, every board below 40% with
+    a hostile in view went to ``_below_line``, which teleports whatever the landing; seven of its
+    teleports were cast on landings where ``threat_prediction`` read 0 (one distant ant, or nothing
+    awake), and the absorbed staff and the six scrolls were spent in 18 seconds.  The HP below the line
+    stays below it until something raises it, so the rung never cleared; the rest does."""
+    if (snapshot.player.hp_ratio > float(profile.abort_conditions["hp_ratio"])
+            or _healing_potion(policy, snapshot) is not None or board.hit_by_unseen):
+        return None
+    if policy.threat_prediction(snapshot, list(board.acting), turns=3)["operational_total"] > 0:
+        return None
+    return _rest(policy, snapshot, plan, board)
+
+
 def _quaff_recovery(policy, snapshot) -> str | None:
     potion = _healing_potion(policy, snapshot)
     if potion is None:

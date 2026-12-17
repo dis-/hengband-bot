@@ -122,6 +122,7 @@ from hengbot import (
     quest_plan_base,
     quest_room_light,
     quest_summon_answer,
+    quest_supply_leave,
     quest_sweep_end,
     quest_wait_placement,
     resist_potion,
@@ -953,10 +954,16 @@ def _noting_contact(decide):
 def key(policy, snapshot) -> str | None:
     """The board with an enemy about, or to recover on; None leaves it shared."""
     plan = _plan(policy, snapshot)
-    if (plan is None or quest_plan_base.steps_aside_for_food(policy, snapshot)
-            or once_quest_recall._deliberate_leave(policy, snapshot)):
+    if plan is None or quest_plan_base.steps_aside_for_food(policy, snapshot):
         return None
     quest_id = snapshot.floor_key[2]
+    if quest_supply_leave.counting_down(policy, snapshot):
+        # The floor given up for its spent supplies: no walk, sweep or assault while Recall counts down.
+        return quest_supply_leave.countdown_key(
+            policy, snapshot, policy.approved_quest_strategy(quest_id), _navigator(policy, snapshot, quest_id),
+            [monster for monster in snapshot.visible_monsters if monster.hostile and not monster.asleep])
+    if once_quest_recall._deliberate_leave(policy, snapshot):
+        return None
     profile = policy.approved_quest_strategy(quest_id)
     navigator = _navigator(policy, snapshot, quest_id)
     quest_alignment_split.observe(policy, snapshot, navigator, plan)
@@ -971,7 +978,9 @@ def key(policy, snapshot) -> str | None:
     if not board.enemy:
         navigator.sweep_enemy_turns = 0
         return (
-            quest_room_light.floor_potion_key(policy, snapshot, navigator, plan, quiet=True)
+            # The Healing and the teleports spent: Recall read while a reserve is left (quest_supply_leave).
+            quest_supply_leave.leave_key(policy, snapshot)
+            or quest_room_light.floor_potion_key(policy, snapshot, navigator, plan, quiet=True)
             or _unseen_light(policy, snapshot, navigator, plan, board)
             # QUEST_33 (owner 2026-11-19): the sides have begun summoning at each other.
             or quest_alignment_split.abort_key(policy, snapshot, plan)
@@ -1002,9 +1011,13 @@ def key(policy, snapshot) -> str | None:
         # Owner 2026-11-07 「作戦が先・即死だけ例外」: only the 1-turn 即死 pre-empts the plan.
         or threat_tiers.instant_death_key(policy, snapshot, lambda: quest_plan_base._below_line(
             policy, snapshot, profile, navigator, line=False))
+        # The Healing and the teleports spent: Recall read while a reserve is left (quest_supply_leave).
+        or quest_supply_leave.leave_key(policy, snapshot)
         or quest_plan_base._cure(policy, snapshot)
         or _leave_by_exit(policy, snapshot, navigator, plan, board)
         or quest_plan_base._give_up(policy, snapshot, profile)
+        # Below the line with no potion to lift it and nothing acting on the player: rest, not teleport.
+        or quest_plan_base.quiet_rest_key(policy, snapshot, profile, plan, board)
         or quest_plan_base._below_line(policy, snapshot, profile, navigator)
         # The shared survival stage: the cure (asked above already), the Healing, the haste.
         or quest_plan_base.survival_stage(policy, snapshot, profile, board)

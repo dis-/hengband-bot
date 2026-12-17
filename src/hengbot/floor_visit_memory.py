@@ -64,6 +64,7 @@ VISIT_MEMORIES = (
     ("_quest_sweep_engage_commit", None, "quest_sweep_target"),
     ("_quest_hold_threats", None, "quest_sweep_target"),
     ("_quest_sweep_repeat", None, "quest_sweep_repeat"),
+    ("_quest_supply_leave", None, "quest_supply_leave"),
     ("_speed_dose_memory", None, "speed_dose"),
     ("_tunnel_attempt_memory", None, "tunnel_feasibility"),
     ("_mining_scroll_used_floor", None, "policy_fundraising"),

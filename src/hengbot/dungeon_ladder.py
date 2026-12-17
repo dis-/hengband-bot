@@ -570,6 +570,8 @@ FLOOR_PLANS = (
     )),
     FloorPlan("quest_room_sweep.key", "quest_room_sweep", (
         Branch("no enemy", (
+            # n1-c life-241 (Q33, 2026-12-17): the Healing and the teleports spent, Recall read at once.
+            ("quest_supply_leave.leave_key", SURVIVAL),
             # The plan's potion when due; the light may show the summons their caster.
             ("quest_room_light.floor_potion_key", FIRST), ("_unseen_light", FIRST),
             # QUEST_33: the GOOD and EVIL summoners have begun summoning at each other; the
@@ -593,8 +595,12 @@ FLOOR_PLANS = (
             # 倒す見込みがあるなら戦闘。無理なら離脱。」: the summon received is answered first.
             ("quest_summon_answer.key", FIRST),
             (INSTANT_DEATH, SURVIVAL),
+            # n1-c life-241 (Q33, 2026-12-17): the Healing and the teleports spent, Recall read at once.
+            ("quest_supply_leave.leave_key", SURVIVAL),
             ("quest_plan_base._cure", SURVIVAL), ("_leave_by_exit", SURVIVAL),
-            ("quest_plan_base._give_up", SURVIVAL), ("quest_plan_base._below_line", SURVIVAL),
+            # Below the line with no Healing and nothing acting: the rest, not another teleport.
+            ("quest_plan_base._give_up", SURVIVAL), ("quest_plan_base.quiet_rest_key", SURVIVAL),
+            ("quest_plan_base._below_line", SURVIVAL),
             (SURVIVAL_STAGE, SURVIVAL),
             # QUEST_33, owner 2026-11-23 「加速して向かい、強引に邪悪側を排除する。」: the sides mixed and
             # summoning at each other, the EVIL side killed by force under the survival rungs, ahead of

@@ -292,6 +292,12 @@ _rows(EXCLUDED, "quest_sweep_end",
       "2026-11-17 「固定クエストの失敗処理（諦めて帰還）はそんなに手厚くしなくていい」): the plan gives the floor up, "
       "reads Recall or takes the quest's exit stair; a plan's leave, no enemy prompted it",
       "quest-strategy:sweep-give-up-recall", "quest-strategy:sweep-give-up:stairs-quest-fail")
+_rows(EXCLUDED, "quest_supply_leave",
+      "a room sweep's floor whose Healing is gone and whose teleports are down to the Recall countdown's "
+      "reserve (n1-c life-241, 2026-12-17): the plan gives the floor up and reads Recall; a plan's leave",
+      "quest-strategy:supplies-spent-recall", "quest-strategy:supplies-spent:stairs-quest-fail")
+_rows(NOT_ESCAPE, "quest_supply_leave", "the rest on a quiet board while that leave's Recall counts down",
+      "quest-strategy:supplies-spent-rest")
 _rows(EXCLUDED, "quest25_battle", _RULE_PLAN, "quest25:teleport")
 _rows(EXCLUDED, "breeder_quest", _RULE_PLAN + " (Q2's breeder breakthrough)", "breeder-breakthrough:teleport")
 _RULE_FINALE = ("the 99F/100F battle's own leaves (owner 2026-11-20, verbatim: 「召喚または攻撃を受けてHPが800を"
@@ -897,6 +903,8 @@ _stationary(EXEMPT, "quest_sweep_end.WAKE_HOLD_TURNS per sleeper, then the floor
             "quest-strategy:sweep-wake-hold")
 _stationary(EXEMPT, "stationary_bounds.RECALL_MAX_GAME_TURNS (emitted only while the recall counts down)",
             "quest-strategy:sweep-give-up-wait")
+_stationary(EXEMPT, "stationary_bounds.RECALL_MAX_GAME_TURNS (emitted only while the recall counts down)",
+            "quest-strategy:supplies-spent-rest")
 # Resting on a quest search's cast stop until the detection spacing comes
 # (quest_target_search._redetect_wait): bounded by HUNT_REDETECT_GAME_TURNS from the latest cast,
 # then the rows cast and the stop is covered.
