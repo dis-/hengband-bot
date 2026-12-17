@@ -19295,6 +19295,17 @@
     "delegation": "row-specific selected operation; shared child rows remain shadow",
     "evidence": "The KILL_ALL patrol: detection, hunt, round (owner 2026-11-13). No independent progress."
   },
+  "quest_sweep_repeat.py:rest_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon quest floors only: called by policy_quest's placement sweep on a fixed quest floor once quest_sweep_repeat.spent ends the repeat round.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow",
+    "evidence": "The rest (ladder_rest.key) before the KILL_ALL patrol takes the floor (n1-e life-015 Q31, 2026-12-17). No independent progress."
+  },
   "kill_all_patrol.py:_detect_key": {
     "classification": "producer",
     "rows": [

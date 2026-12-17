@@ -2130,6 +2130,9 @@ REGISTRY = (
       "quest_sweep_target.COMMIT_ATTRIBUTE"),
     S("_quest_hold_threats", "quest_sweep_target", FLOOR,
       "quest_sweep_target.HOLD_ATTRIBUTE: the enemies the fixed-quest hold's verdict is kept for"),
+    # quest_sweep_repeat
+    S("_quest_sweep_repeat", "quest_sweep_repeat", FLOOR,
+      "quest_sweep_repeat.ATTRIBUTE: the placement sweep's repeat boards with nothing new, and its end on the floor"),
     # quest_target_search
     S("_quest_target_search", "quest_target_search", LIFE,
       "quest_target_search: quest target search (no comment at its definition)"),

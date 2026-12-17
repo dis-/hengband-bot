@@ -12,7 +12,7 @@ from hengbot.quest_opening_readiness import q34_readiness_rejection_key, release
 from hengbot.item_reservation import reserved_item_command, decision_memo
 from hengbot.magic_eater import absorb_key, planned_throw_key
 from hengbot import quest_opening_light
-from hengbot import breeder_area_attack, breeder_quest, guardian_viable_memo, locked_doors, me_q1_torch, me_ranged_first, once_quest_recall, quest25_battle, quest_absorbed_attack, quest_early_sweep, quest_find_exit, quest_firing_cells, quest_force_rows, quest_light_areas, quest_one_turn_kill, quest_opening_away, quest_value, quest_ranged_force, quest_room_sweep, quest_summon_answer, quest_summoner_light, quest_sweep_target, quest_target_search, random_quest_reserve, speed_dose, threat_tiers, town_travel, tunnel_feasibility
+from hengbot import breeder_area_attack, breeder_quest, guardian_viable_memo, locked_doors, me_q1_torch, me_ranged_first, once_quest_recall, quest25_battle, quest_absorbed_attack, quest_early_sweep, quest_find_exit, quest_firing_cells, quest_force_rows, quest_light_areas, quest_one_turn_kill, quest_opening_away, quest_value, quest_ranged_force, quest_room_sweep, quest_summon_answer, quest_summoner_light, quest_sweep_repeat, quest_sweep_target, quest_target_search, random_quest_reserve, speed_dose, threat_tiers, town_travel, tunnel_feasibility
 from hengbot.me_absorbed_substitutes import CAST_SUFFIX as ABSORBED_CAST_SUFFIX, carry_cast_key
 from hengbot.me_capability import Carry, replaced_by_absorbed, replacing_charges
 from hengbot.magic_eater_devices import PLAYER_CLASS_MAGIC_EATER
@@ -1962,9 +1962,10 @@ class QuestMixin(OpeningRouteMixin):
         The verdict holds over the boards (quest_sweep_target ``hold_kept``): the enemies a
         board keeps the player at the hold for keep him there until they are gone, though
         a step later they are out of view (n1-a life-538 Q32, 2026-11-26: retake-hold and
-        sweep-engage-mobile alternated on whether a グリッドバグ was in view).  Not once the
-        post-wave light phase has begun (``kept`` False): the sweep then owns movement whatever
-        the verdict (the caller's post_wave_phase_started), and a board's enemy is no retake.
+        sweep-engage-mobile alternated on whether a グリッドバグ was in view).  A plan with no hold
+        (``kept`` False, QUEST_34) reads the board alone.  Once the post-wave light phase has begun
+        the caller does not ask: the sweep owns movement and a board's enemy is no retake (n1-e
+        life-015 Q31, 2026-12-17: a TELE_TO フオルン in view only from every other cell).
 
         The never-moving races the plan walks to (``engage_never_move_races``, QUEST_32's
         閾に棲む者 and スタンウォール) are no reason to hold either: they never come to the
@@ -4169,10 +4170,15 @@ class QuestMixin(OpeningRouteMixin):
         # n1-b life-425 (Q34, 2026-12-01 22:14): the killer bee, seen awake on the sweep, kept the
         # verdict for UNSEEN_GAME_TURNS with no hold to go to, and the final source's wait repeated on
         # [5,14] until loop-detected, three times.
-        may_leave_hold = self._quest_strategy_may_leave_hold(
+        # Once the post-wave light phase has begun the sweep is the one owner of movement: no board's
+        # enemy retakes the hold (the verdict's own docstring).  n1-e life-015 (Q31, 2026-12-17
+        # 12:19, post_wave_light_steps 0 so the phase begins with the opening hold): a フオルン
+        # (NEVER_MOVE, TELE_TO) in view across the trees made the board deny leaving, the retake
+        # stepped toward [18,1], the next cell hid it and the sweep stepped back, one board each.
+        may_leave_hold = post_wave_phase_started or self._quest_strategy_may_leave_hold(
             snapshot, profile, hostiles,
             initial_hold_complete=initial_hold_complete,
-            kept=not post_wave_phase_started and hold is not None,
+            kept=hold is not None,
         )
 
         if final_target_phase:
@@ -4411,6 +4417,13 @@ class QuestMixin(OpeningRouteMixin):
                     and self._quest_cell_confirmed_empty(snapshot, position)
                 ):
                     surveyed.add(position)
+            # A repeat round that finds nothing new is over within its bound (quest_sweep_repeat):
+            # rest when hurt, then the KILL_ALL patrol's detection, hunt and give-up own the floor.
+            if quest_sweep_repeat.spent(
+                self, snapshot, hostiles,
+                repeating=self._quest_strategy_sweep_rounds.get(profile.quest_id, 0) > 0,
+            ):
+                return quest_sweep_repeat.rest_key(self, snapshot)
             # Stationary enemies can now remain visible during the sweep.
             # Apply the same melee exclusion to static routes and to the
             # ordinary exploration fallback after the survey rounds finish.
