@@ -175,8 +175,13 @@ def _trap_grid(snapshot, position: Position) -> bool:
 
 def trap_route(policy, snapshot, reach: set, inside: set) -> list[Position] | None:
     """The steps from the player into ``inside`` crossing the fewest known traps (then the
-    fewest steps), through the walk's reach and trap grids only; None when no such route."""
+    fewest steps), through the walk's reach and trap grids only, none of them a cell of the
+    walks' one veto (policy ``_walk_veto``: a refused warning grid among it); None when no such
+    route.  A vetoed step was ``_trap_key``'s answer on every board once its trap was gone:
+    n1-e life-014 (Yeek cave 11F, 2026-12-17 11:19) beamed the trap off (48,50), one of the eight
+    warned grids round it, and then stood on '5' (warning:blocked-step) until the loop guard."""
     start = snapshot.player.position
+    veto = policy._walk_veto(snapshot)
     best, came = {start: (0, 0)}, {}
     queue = [(0, 0, start.y, start.x)]
     while queue:
@@ -196,6 +201,8 @@ def trap_route(policy, snapshot, reach: set, inside: set) -> list[Position] | No
         onward |= {cell for cell in _neighbours(here)
                    if _trap_grid(snapshot, cell) or (on_trap and (cell in reach or cell in inside))}
         for cell in onward:
+            if cell in veto:
+                continue
             if _trap_grid(snapshot, cell):
                 cost = (traps + 1, steps + 1)
             elif cell in reach or cell in inside:
@@ -350,8 +357,10 @@ def _mapped(policy, snapshot) -> set:
 
 
 def _first_step(policy, snapshot, goal: Position) -> Position | None:
-    """The first step of the walk to ``goal`` (``_reach``'s walk), else None."""
+    """The first step of the walk to ``goal`` (``_reach``'s walk) off the walks' one veto
+    (policy ``_walk_veto``), else None."""
     start = snapshot.player.position
+    veto = policy._walk_veto(snapshot)
     came, queue = {start: None}, deque([start])
     while queue:
         here = queue.popleft()
@@ -360,7 +369,7 @@ def _first_step(policy, snapshot, goal: Position) -> Position | None:
                 here = came[here]
             return here
         for neighbour in policy._walkable_neighbors(snapshot, here):
-            if neighbour not in came:
+            if neighbour not in came and neighbour not in veto:
                 came[neighbour] = here
                 queue.append(neighbour)
     return None

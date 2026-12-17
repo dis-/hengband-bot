@@ -10416,6 +10416,17 @@
     "observer": "ordinary batch sale observation",
     "delegation": "no independent success"
   },
+  "refused_step.py:fall_through": {
+    "classification": "dungeon-only",
+    "rows": [
+      "positioning"
+    ],
+    "context": "No town key: returns the key it was given in town and on a store page (snapshot.in_town / store page checked first).",
+    "evidence": "dungeon-only: n1-e life-014 (2026-12-17) a dungeon decision the warning gate answered with WAIT (warning:blocked-step) is handed to _town_idle_key (trap warning's last way, melt, wander, teleport, recall); keeps the WAIT when the idle layer itself only waits. Town keeps the WAIT (owner 2026-08-03). The idle layer's children keep their own _town_producer_entry rows.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "summoner_wait.py:_leave_shot_hold_point_key": {
     "classification": "action",
     "rows": [

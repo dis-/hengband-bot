@@ -2367,27 +2367,15 @@ class NavigationMixin:
             # fallback: warning.cpp:501's old_damage suppression lets a
             # repeated attempt enter silently.
             #
-            # Reachability of this WAIT, honestly: every dungeon step
-            # producer excludes a refused grid while choosing.  The
-            # avoid-aware BFS pickers (loot/goal/mining/dig/device, the
-            # loot wiggle, the chest step-off) read the avoid set the
-            # latch also fills; the probe, the descent route, the choke
-            # and summoner retreat routes, the breeder breakthrough, the
-            # flee fallback, the low-HP no-kit step, the positional
-            # oscillation breaker and _breakout_step ask
-            # _warning_step_refused (this gate's own condition).  So the
-            # decision falls through to another candidate or the next
-            # producer instead of reaching this WAIT.  A dungeon repeat
-            # requires a quest-floor navigator static route, which
-            # terminates at the CLI loop-detector visible stop, the
-            # navigator's pre-existing terminal for its own
-            # quest:blocked states.  The reachable-in-principle
-            # unbounded route is a TOWN composed caller re-selecting a
-            # latched special tile (e.g. a fixed-quest entrance) every
-            # decision; the user has ruled that case out of scope
+            # Dungeon step producers leave a refused grid out while
+            # choosing (the avoid set the latch fills, or
+            # _warning_step_refused).  One that misses it reaches this
+            # WAIT on every board (n1-e life-014, 2026-12-17): the
+            # decision then falls through to the idle layer
+            # (refused_step, at choose_key), not this WAIT.  The town
+            # keeps the WAIT: the user ruled the town case out
             # (2026-08-03: 町で警告ブロックが発生することはほぼなく、
-            # 固定クエスト入口が封鎖されることは考えなくて良い), so it
-            # is recorded here rather than defended against.
+            # 固定クエスト入口が封鎖されることは考えなくて良い).
             self.last_reason = "warning:blocked-step"
             return WAIT_KEY
         searched = trap_warning.search_key(self, snapshot, step, last_way=trap_last_way)

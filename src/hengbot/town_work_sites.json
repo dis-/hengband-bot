@@ -20751,6 +20751,13 @@
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "refused_step.py:fall_through": {
+    "classification": "dungeon-only",
+    "rows": [
+      "positioning"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "relocation_means.py:absorbed_teleportation": {
     "classification": "data",
     "rows": [
