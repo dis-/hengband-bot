@@ -28245,6 +28245,39 @@
     "delegation": "row-specific selected operation; shared child rows remain shadow",
     "evidence": "The room sweep's leave of its floor (quest_give_up.leave_key) and the wait while that Recall counts down; no independent progress."
   },
+  "quest_supply_leave.py:leave_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon quest floors only: quest_room_sweep._plan requires the TAKEN fixed quest on this floor with a room_sweep plan.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow",
+    "evidence": "The room sweep's floor given up once its Healing and teleports are spent (quest_give_up.leave_key, n1-c life-241 Q33 2026-12-17); no independent progress."
+  },
+  "quest_supply_leave.py:countdown_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon quest floors only: called by quest_room_sweep.key while the Recall of quest_supply_leave counts down on its quest floor.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow",
+    "evidence": "The escape, the rest or the wait while that Recall counts down; no independent progress."
+  },
+  "quest_plan_base.py:quiet_rest_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon quest floors only: quest_room_sweep._plan requires the TAKEN fixed quest on this floor with a room_sweep plan.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow",
+    "evidence": "The rest below the withdrawal line with no Healing and nothing acting on the player (n1-c life-241 Q33 2026-12-17); no independent progress."
+  },
   "equipment_capacity.py:abort_rewear_key": {
     "classification": "producer",
     "rows": [

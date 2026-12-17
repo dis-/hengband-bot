@@ -2998,12 +2998,18 @@ class CombatMixin:
                     # survive it. (Teleport relocates on-floor; recall leaves
                     # the floor entirely, so it is the escape of last resort.)
                     # Beside a follower the answer left is the fight (owner 2026-11-09).
-                    recall_read = None if followers else once_quest_recall.read_key(
-                        self, snapshot,
-                        "emergency:recall-quest-fail"
-                        if self._quest_exit_would_fail(snapshot)
-                        else "emergency:recall",
-                    )
+                    # A room sweep's floor with its Healing and teleports spent is given up by its
+                    # own leave (quest_supply_leave), which the ONCE floor's hold does not keep back
+                    # (n1-c life-241, Q33 2026-12-17: one Recall carried, 30 boards of this rung).
+                    from hengbot import quest_supply_leave  # import cycle
+                    recall_read = None if followers else (
+                        quest_supply_leave.leave_key(self, snapshot)
+                        or once_quest_recall.read_key(
+                            self, snapshot,
+                            "emergency:recall-quest-fail"
+                            if self._quest_exit_would_fail(snapshot)
+                            else "emergency:recall",
+                        ))
                     if recall_read is not None:
                         return recall_read
                     # No self-teleport offered (none carried, or held back: recall_wait_teleport,
