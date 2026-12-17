@@ -677,6 +677,9 @@ REGISTRY = (
       "How many dives of that streak were guardian-kit-insufficient bounces."),
     S("_target_empty_dives", "over_extension", LIFE,
       "consecutive over-extended dives of the target"),
+    S("_dive_expedition", "over_extension", VISIT,
+      "Whether a board of the dive in progress had the finale's cap lifted (2026-12-17): the "
+      "expedition's dive is no streak evidence.  Lost with ``_dive_dungeon`` on a restart."),
     # overextend_ceiling
     S("_overextend_ceiling", "overextend_ceiling", LIFE,
       "A held character's lowered Angband cap after HELD_DIVE_LIMIT over-extended dives (0 = none; supervisor 2026-11-29)."),

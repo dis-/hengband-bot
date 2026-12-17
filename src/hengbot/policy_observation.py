@@ -514,6 +514,7 @@ class ObservationMixin:
                 )
                 dive_haul.start(self, snapshot)
                 escape_count.start_dive(self)
+                over_extension.start_dive(self)
                 # Set by _should_start_town_return when THIS dive's return
                 # starts on a guardian floor the kit cannot pass.
                 self._dive_guardian_return = False
@@ -530,6 +531,9 @@ class ObservationMixin:
                 self._dive_next_floor_allowed = True
             # Owner 2026-11-15: what entered the pack, judged at the dive's end by what is kept.
             dive_haul.board(self, snapshot)
+            # Supervisor 2026-12-17: the finale's expedition is marked while it runs; the town
+            # arrival that ends it has already dropped the lifted cap (over_extension).
+            over_extension.note_board(self)
             # The escape the previous decision took.  A Magic-Eater menu label (the absorbed
             # power's ``:absorbed-power`` escapes, reasons.EMERGENCY / RELOCATING) is dropped at
             # this decision's start (me_powers.drop_standing_label, 2026-11-24) before this
@@ -631,7 +635,8 @@ class ObservationMixin:
                     self._no_depth_progress_dives = 0
                 elif can_descend_further:
                     self._no_depth_progress_dives += 1
-                over_extension.judge_dive(self, guardian_bounce=guardian_bounce)
+                over_extension.judge_dive(self, snapshot, guardian_bounce=guardian_bounce,
+                                          dungeon_id=judged_dungeon)
             elif self._dive_dungeon == pursued_target and normal_dive:
                 # A dive of an alternate or conquest target while Angband's
                 # recall is unlocked: the judgement above reads the Angband
@@ -640,8 +645,10 @@ class ObservationMixin:
                 # held at 0).  The depth-progress judgement keeps judging
                 # exactly the dives it judged before; the streak counts the
                 # alternate's and the conquest target's emergencies too
-                # (owner 2026-11-01, D57 and answer 5).
-                over_extension.judge_dive(self, guardian_bounce=guardian_bounce)
+                # (owner 2026-11-01, D57 and answer 5) -- except for a character held at Angband
+                # 50F+, whose streak is Angband's (over_extension, 2026-12-17).
+                over_extension.judge_dive(self, snapshot, guardian_bounce=guardian_bounce,
+                                          dungeon_id=judged_dungeon)
             alternate_lease.dive_ended(self, judged_dungeon, normal_dive)
             self._dive_dungeon = None
             self._dive_start_recall_depth = None

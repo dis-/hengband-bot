@@ -495,6 +495,21 @@ def supplied(policy) -> bool:
     return bool(held is not None and held.supplied)
 
 
+def keeps_depth(policy) -> bool:
+    """Angband's 95F recall depth is the finale's (finale-overextend-ceiling-1217): the
+    preparation phase runs or the expedition is under way (finale_prep ``running``), or the last
+    town board's readiness met the finale's conditions (the supplies owned and the owned
+    equipment's row ready).  The over-extension cap (overextend_ceiling) is not lowered under it."""
+    from hengbot import finale_prep  # import cycle
+    if finale_prep.running(policy):
+        return True
+    held = getattr(policy, MEMORY, None)
+    if held is None or not held.supplied:
+        return False
+    equipment = (held.report or {}).get("equipment_owned") or {}
+    return bool(equipment.get("ready"))
+
+
 def carrying(policy) -> bool:
     """The finale's carry, ranking and weight allowance hold (finale_prep ``carrying``)."""
     from hengbot import finale_prep  # import cycle

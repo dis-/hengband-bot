@@ -1760,6 +1760,8 @@ def _over_extension_state(policy) -> dict:
         # and a held character's lowered Angband cap (overextend_ceiling).
         "dive_overextend_total": getattr(policy, "_dive_escapes_total", 0),
         "angband_overextend_ceiling": getattr(policy, "_overextend_ceiling", 0) or None,
+        # The dive in progress is the finale's expedition: no streak evidence (over_extension).
+        "dive_expedition": bool(getattr(policy, "_dive_expedition", False)),
         "last_return_trigger": getattr(policy, "_last_return_trigger", None),
     }
 

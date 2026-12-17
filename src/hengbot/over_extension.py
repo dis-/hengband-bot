@@ -31,20 +31,57 @@ Owner 2026-11-01 (#47, answer 5 「緊急の逃げも数える」): a conquest t
 dives after Angband is unlocked count their emergency escapes too, so every
 judged dive does.  The esp-threat return (``esp-threat:leave-recall``) is no
 emergency escape (EMERGENCY_ESCAPE_REASONS) and stays uncounted (answer 6).
+
+Supervisor 2026-12-17 (finale-overextend-ceiling-1217, n1-d life-012): two kinds of dive are no
+evidence for the streak.
+
+- The finale's expedition (finale_prep ``lifted`` on a board of the dive, ``EXPEDITION``): it goes
+  down for the battle and collects nothing on purpose, so it neither advances nor clears the
+  streak.  The mark is taken while the dive runs (``note_board``): the town arrival that ends the
+  dive has already dropped ``lifted`` (finale_prep ``observe`` runs in policy ``choose_key`` before
+  ``_observe`` judges the dive).
+- For a character held at Angband 50F+ (angband_hold ``held``) the streak lowers Angband's cap
+  (overextend_ceiling), so another dungeon's emergencies say nothing about Angband's depth and do
+  not advance it.  Its haul still clears and its guardian bounce still advances (the guardian
+  valve's evidence, as before).
 """
 
 from __future__ import annotations
 
 from hengbot import escape_count
+from hengbot.model import DUNGEON_ANGBAND
 from hengbot.policy_constants import OVEREXTEND_EMERGENCY_MIN, OVEREXTEND_LOOT_MAX
 
+# The dive in progress went down on the finale's expedition (a VISIT field beside ``_dive_dungeon``:
+# a process restarted mid-dive judges no dive, policy_observation).
+EXPEDITION = "_dive_expedition"
 
-def judge_dive(policy, *, guardian_bounce: bool) -> None:
-    """Advance, clear or hold ``_target_empty_dives`` for the dive that just ended."""
+
+def start_dive(policy) -> None:
+    """A fresh dive begins: no expedition seen yet."""
+    setattr(policy, EXPEDITION, False)
+
+
+def note_board(policy) -> None:
+    """A board of the dive in progress: mark it the expedition's while the finale's cap is lifted."""
+    from hengbot import finale_prep  # import cycle
+    if finale_prep.lifted(policy):
+        setattr(policy, EXPEDITION, True)
+
+
+def judge_dive(policy, snapshot=None, *, guardian_bounce: bool, dungeon_id: int | None = None) -> None:
+    """Advance, clear or hold ``_target_empty_dives`` for the dive of ``dungeon_id`` that just
+    ended (``snapshot``: the town board that ended it)."""
+    if getattr(policy, EXPEDITION, False):
+        return
+    elsewhere = False
+    if snapshot is not None and dungeon_id is not None and dungeon_id != DUNGEON_ANGBAND:
+        from hengbot import angband_hold  # import cycle (angband_hold -> alternate_lease)
+        elsewhere = angband_hold.held(policy, snapshot)
     if getattr(policy, "_dive_kept_loot", 0) > OVEREXTEND_LOOT_MAX:
         policy._target_empty_dives = 0
         policy._guardian_bounce_dives = 0
-    elif escape_count.dive_total(policy) >= OVEREXTEND_EMERGENCY_MIN:
+    elif not elsewhere and escape_count.dive_total(policy) >= OVEREXTEND_EMERGENCY_MIN:
         policy._target_empty_dives += 1
     elif guardian_bounce:
         # Uncounted, a guardian we cannot yet beat flip-flops town<->guardian
