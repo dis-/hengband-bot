@@ -2688,6 +2688,9 @@ RESTART = {
     # (``_dive_dungeon`` is lost with it); a restored checkpoint reads True (counted as before).
     "_dive_next_floor_allowed": Restart(MAY_BE_LOST, "policy_observation",
                                         "lost: no dive is judged before the next one starts"),
+    # over_extension (2026-12-17): the expedition mark goes with ``_dive_dungeon``.
+    "_dive_expedition": Restart(MAY_BE_LOST, "over_extension",
+                                "lost: no dive is judged before the next one starts"),
     "_alternate_lease_gated": Restart(PERSISTED, "alternate_dungeon_record",
                                       "GATED_FIELD; same or later game turn"),
     # conquest_budget: the life's budget (a life has its own decision log directory).
