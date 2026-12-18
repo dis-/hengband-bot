@@ -23,7 +23,7 @@ from __future__ import annotations
 from typing import Any
 
 from hengbot import departure_leaf_classes
-from hengbot.policy_constants import WAIT_KEY
+from hengbot.policy_constants import FUNDRAISING_START_GOLD, WAIT_KEY
 
 REASON = "town_end_dive"
 TOWN_REASON = "town:town-end-dive"
@@ -125,9 +125,37 @@ def purse_short(policy: Any, snapshot: Any, leaf: str) -> bool:
     ``purchase_funded``): gold the 1F mining could earn.  Rows refused only by the pack or the
     weight, or no row at all (a stock-out), are not."""
     from hengbot.departure_readiness import readiness_table
-    from hengbot.item_reservation import purchase_funded
     ledger = policy._supply_ledger(snapshot, policy._planned_depth())
-    short = [kind for kind in readiness_table(policy, snapshot).leaf_kinds(leaf)
+    return _purse_refuses(policy, snapshot, ledger,
+                          readiness_table(policy, snapshot).leaf_kinds(leaf))
+
+
+def gold_short(policy: Any, snapshot: Any) -> bool:
+    """Gold is what the departure lacks: the purse is under the fundraising's own start
+    (FUNDRAISING_START_GOLD), or it refuses a seen shelf row of any short supply of the ledger."""
+    if snapshot.player.gold < FUNDRAISING_START_GOLD:
+        return True
+    ledger = policy._supply_ledger(snapshot, policy._planned_depth())
+    return _purse_refuses(policy, snapshot, ledger, tuple(ledger))
+
+
+def before_fundraise(policy: Any, snapshot: Any, refused_id: int) -> str | None:
+    """The dive before the depth gate's no-safe-destination 1F fundraising, or None.
+
+    Coordinator 2026-12-18 (n1-a life-550 13:11:45-49): with 163,497 gold the fundraising opened
+    after the dive came back pack-full, had nothing to buy, ended on
+    fundraise:fallback-exhausted-plan and the visit stopped town:blocked:depth-gate.  The 1F
+    fundraising starts only when gold is what is short (``gold_short``); otherwise the deepest
+    dungeon the character may enter (``key``) answers; with none the caller goes on as before."""
+    if snapshot.player.recalling or held(policy) or gold_short(policy, snapshot):
+        return None
+    return key(policy, snapshot, refused_id)
+
+
+def _purse_refuses(policy: Any, snapshot: Any, ledger: Any, kinds: Any) -> bool:
+    """A seen shelf row of a short kind among ``kinds`` that the purse refuses."""
+    from hengbot.item_reservation import purchase_funded
+    short = [kind for kind in kinds
              if kind in ledger and ledger[kind].count < ledger[kind].required_departure]
     pages = dict(getattr(policy, "_town_supplier_stock", {}))
     if snapshot.store is not None:
