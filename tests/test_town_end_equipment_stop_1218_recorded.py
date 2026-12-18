@@ -91,6 +91,7 @@ class TownEndEquipmentStop1218Test(unittest.TestCase):
             self.assertFalse(angband_hold.settle(policy, board))
             self.assertFalse(fallback_depth_floor.settle(policy, board))
             self.assertFalse(town_end_dive.settle(policy, board, returned=False))
+        # TEST_FAKERY_LINT_ALLOW: recorded-mutated: the capture holds no board of the dive; the stop board moved into dungeon 19 stands for its dungeon boards (only in_town is read)
         dungeon = replace(board, town_flag=False, floor_key=(DEEPEST_ENTERABLE, 55, 0))
         self.assertFalse(town_end_dive.settle(policy, dungeon, returned=False))
         self.assertEqual(policy._target_dungeon_id, DEEPEST_ENTERABLE)

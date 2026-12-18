@@ -26,6 +26,9 @@ from hengbot.policy_constants import WAIT_KEY
 
 REASON = "town_end_dive"
 TOWN_REASON = "town:town-end-dive"
+# The yielded board is one per pick: the next board reads the recall to the held dungeon (its
+# target is safe), so the wait is bounded for the position loop guard (reasons.BOUNDED_WAITS).
+WAITS_PER_PICK = 1
 
 
 def key(policy: Any, snapshot: Any, refused_id: int) -> str | None:

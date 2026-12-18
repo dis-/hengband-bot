@@ -1213,6 +1213,10 @@ BOUNDED_WAITS: list[BoundedWait] = [
     # and purse in a visit.
     BoundedWait("town:end-mining-adopt", "town_end_mining.ADOPTIONS_PER_STATE",
                 "one board per visit and state of the pack, gear and purse (adoption_spent)"),
+    # The town end's dive yields the board it picks the deepest enterable dungeon on (town_end_dive
+    # ``key``, coordinator 2026-12-18): the next board reads the recall to it.
+    BoundedWait("town:town-end-dive", "town_end_dive.WAITS_PER_PICK",
+                "one board per pick: the held target is safe, the next board reads the recall"),
 ]
 
 
