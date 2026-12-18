@@ -113,7 +113,8 @@ class TownEndSurvivalDepthAbilities1218Test(unittest.TestCase):
     (<town-end-safer>), it adopted the open 1F set (mode prepare, 100,000+ gold), closed it, and
     stopped on town:blocked:survival:depth_abilities.  Pins: (d) those leaves with nothing to buy
     take the deepest enterable dungeon (town_end_dive ``town_end_key``); (e) a purchase gap among
-    them, another leaf, or the dive already held leave the town end's verdict as it was."""
+    them, a leaf the town end may not depart without, or the dive already held leave the town
+    end's verdict as it was."""
 
     def setUp(self):
         holder = TemporaryDirectory()
@@ -142,7 +143,8 @@ class TownEndSurvivalDepthAbilities1218Test(unittest.TestCase):
 
     def test_other_leaves_keep_the_verdict(self):
         self.assertIsNone(self.answer(gaps=("depth_abilities",)))
-        self.assertIsNone(self.answer(unmet=(*ABILITY_LEAVES, "food_ready")))
+        # A MUST_HAVE leaf beside the abilities is never one the town end departs without.
+        self.assertIsNone(self.answer(unmet=(*ABILITY_LEAVES, "destruction_carried")))
         self.assertIsNone(self.answer(unmet=("equipment_departure_ready",)))
         self.assertEqual(self.policy._target_dungeon_id, ANGBAND)
 
