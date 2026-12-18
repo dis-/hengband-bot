@@ -613,13 +613,14 @@ def _around_way(policy, snapshot, goals, *, avoid=frozenset()) -> tuple | None:
     permanent rock, the Serpent 3 cells west beyond its wall; every stand of its rays lay outside,
     no walk reached one, and the battle answered None."""
     import heapq
-    from hengbot import retreat_enclosure  # import cycle
     here = snapshot.player.position
     goals = set(goals)
     if not goals or here in goals:
         return None
     guarded = bool(shunned(policy, snapshot))
     veto = _battle_veto(policy, snapshot) | frozenset(avoid)
+    held = battle(policy, snapshot)
+    walkable = set(policy._walkable_neighbors(snapshot, here, allow_damaging=False))
     best = {here: 0}
     parent = {}
     heap = [(0, here.y, here.x)]
@@ -638,15 +639,9 @@ def _around_way(policy, snapshot, goals, *, avoid=frozenset()) -> tuple | None:
             if (cell in veto or not 0 < cell.y < snapshot.height - 1
                     or not 0 < cell.x < snapshot.width - 1):
                 continue  # the outer wall is permanent
-            grid = snapshot.grids.get(cell)
-            if grid is not None and grid.known and getattr(grid, "permanent", False):
-                continue
-            if grid is not None and _open(grid):
-                step = 1
-            elif (grid is None or not grid.known
-                  or retreat_enclosure.meltable(policy, snapshot, grid)):
-                step = AROUND_MELT_COST
-            else:
+            step, _refusal = _around_entry(policy, snapshot, held, cell,
+                                           walkable if position == here else None)
+            if step is None:
                 continue
             if guarded and _exposed(policy, snapshot, cell):
                 continue
@@ -657,23 +652,55 @@ def _around_way(policy, snapshot, goals, *, avoid=frozenset()) -> tuple | None:
     return None
 
 
+def _around_entry(policy, snapshot, held: Battle, cell: Position, walkable) -> tuple:
+    """The one answer to "the way around may enter ``cell``": (cost, None), else (None, the
+    refusal).  The planner (``_around_way``) and the mover of its first move (``_around_move``)
+    both read it, so no way is planned through a cell the mover refuses.  ``walkable``: the cells
+    the walk enters from where the player stands, for a cell next to the player (the first
+    move), else None.
+
+    A step costs 1, a wall Stone to Mud melts (or a grid the board does not know)
+    ``AROUND_MELT_COST``.  Refused: a permanent wall; on the first move an open cell no walk
+    enters (a monster, a refused step: a beam aimed at it flies on to the first wall beyond,
+    which may be the one the 先手 rule keeps); a cell an earlier melt left unchanged
+    (``Battle.dud_melts``, never aimed at again by ``_battle_melt``); a wall no melt opens.
+    n1-d life-013 (Angband 99F, 2026-12-19 04:32, loop-detected; stand_given_up
+    'around-melt-dud' on every board at (21,61)): the way around to the stand (14,60) went
+    through the dud (20,61); from (22,60) its first move was the step to (21,61), from (21,61)
+    the melt of the dud, refused -- the stand was given up there and drawn again at (22,60)."""
+    from hengbot import retreat_enclosure  # import cycle
+    grid = snapshot.grids.get(cell)
+    if grid is not None and grid.known and getattr(grid, "permanent", False):
+        return None, "around-permanent"
+    if walkable is not None and cell in walkable:
+        return 1, None
+    if grid is not None and _open(grid):
+        if walkable is not None:
+            return None, "around-open-unwalkable"
+        return 1, None
+    if grid is None or not grid.known or retreat_enclosure.meltable(policy, snapshot, grid):
+        if cell in _duds(held):
+            return None, "around-melt-dud"
+        return AROUND_MELT_COST, None
+    return None, "around-not-meltable"
+
+
 def _around_move(policy, snapshot, first: Position, target, *,
                  reason: str = STAND_WALK_REASON) -> str | None:
     """The first move of a way around (``_around_way``): the step onto ``first`` (named
-    ``reason``), else the melt of it -- never one that would open the target's line where it
-    stands (``_opens_line``, 先手) or a strong non-target's line on the player
-    (``_melt_exposes``)."""
+    ``reason``), else the melt of it -- never a move ``_around_entry`` refuses, nor one that
+    would open the target's line where it stands (``_opens_line``, 先手) or a strong
+    non-target's line on the player (``_melt_exposes``)."""
     here = snapshot.player.position
-    if first in set(policy._walkable_neighbors(snapshot, here, allow_damaging=False)):
+    held = battle(policy, snapshot)
+    walkable = set(policy._walkable_neighbors(snapshot, here, allow_damaging=False))
+    _cost, refusal = _around_entry(policy, snapshot, held, first, walkable)
+    if refusal is not None:
+        held.around_refused = refusal
+        return None
+    if first in walkable:
         policy.last_reason = reason
         return policy._step_toward(snapshot, first)
-    held = battle(policy, snapshot)
-    grid = snapshot.grids.get(first)
-    if grid is not None and _open(grid):
-        # An open cell no walk enters (a monster, a refused step) is no wall: a beam aimed at it
-        # flies on to the first wall beyond, which may be the one the 先手 rule keeps.
-        held.around_refused = "around-open-unwalkable"
-        return None
     if _opens_line(policy, snapshot, here, first, target.position):
         held.around_refused = "around-melt-opens-line"
         return None
@@ -682,8 +709,7 @@ def _around_move(policy, snapshot, first: Position, target, *,
         return None
     melted = _battle_melt(policy, snapshot, first)
     if melted is None:
-        held.around_refused = ("around-melt-dud" if first in _duds(held)
-                               else "around-melt-unavailable")
+        held.around_refused = "around-melt-unavailable"
     return melted
 
 
@@ -1378,14 +1404,18 @@ def _open(grid) -> bool:
     return grid is not None and grid.known and grid.passable and not grid.wall
 
 
-def _walls_between(snapshot, stand: Stand) -> list | None:
+def _walls_between(snapshot, stand: Stand, duds=frozenset()) -> list | None:
     """The cells between the stand and the aim that stop the Rocket (a wall, an unknown grid),
-    nearest the stand first; None when one of them cannot be melted (a permanent wall)."""
+    nearest the stand first; None when one of them cannot be melted (a permanent wall, or one of
+    ``duds``: a cell an earlier melt left unchanged, ``Battle.dud_melts``, which ``_battle_melt``
+    never aims at again -- the same answer as the way around's ``_around_entry``)."""
     walls = []
     for k in range(stand.distance - 1, 0, -1):
         cell = (stand.aim[0] + stand.step[0] * k, stand.aim[1] + stand.step[1] * k)
         grid = _grid(snapshot, cell)
         if grid is not None and grid.known and getattr(grid, "permanent", False):
+            return None
+        if Position(*cell) in duds:
             return None
         if not _open(grid):
             walls.append(cell)
@@ -1422,7 +1452,7 @@ def _candidates(policy, snapshot, aim, *, unshown: bool = False) -> list:
             if not _stand_cell(policy, snapshot, cell, unshown=unshown):
                 continue
             stand = Stand(cell, aim, step, distance)
-            walls = _walls_between(snapshot, stand)
+            walls = _walls_between(snapshot, stand, _duds(battle(policy, snapshot)))
             if walls is None or len(walls) > charges:
                 continue
             # Owner 2026-11-21 (verbatim, an allowed simplification) 「必要なら問題の単純化のため、対象と
@@ -1656,9 +1686,9 @@ def _stand_key(policy, snapshot, held: Battle, target) -> str | None:
         # the last wall is melted while the target is off the ray, ``_stand_key`` below), and a
         # melt that changed nothing gives the stand up (``_battle_melt``).
         stand = held.stand = Stand(stand.cell, aim, ray[0], ray[1], stand.held)
-    walls = _walls_between(snapshot, stand)
+    walls = _walls_between(snapshot, stand, _duds(held))
     if walls is None:
-        _give_up(snapshot, held, stand.cell, "permanent-wall")
+        _give_up(snapshot, held, stand.cell, "wall-not-meltable")
         held.stand = None
         return None
     if walls:
