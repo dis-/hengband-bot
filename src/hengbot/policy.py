@@ -23,7 +23,7 @@ from hengbot.dungeon_ladder import PASS
 from hengbot import anaguma, combat_answer, damaging_ground, deep_teleport, heroism_potion, engagement_avoid_seal, lamp_fuel, left_cells, line_of_fire, mining_loadout, mining_oil_sale, oneshot_breath, paralyzer_contact, pingpong_guard, random_quest_hold, retreat_enclosure, retreat_veto_life, return_yield, sent_away_t1, sleeper_reach_memory, slot_lending, town_pack_headroom, walkout_dig
 from hengbot.stair_destination import down_destination, surface_dungeon
 from hengbot.summoner_wait import hold_key, summoner_wait_decision, unfit_hold_point
-from hengbot import refused_step, resist_alternatives, summoner_wait
+from hengbot import recall_stairs, refused_step, resist_alternatives, summoner_wait
 from hengbot import map_memory_record
 from hengbot import area_mapping, arena, deep_detection_rod, door_detect_cover, guardian_landing, armor_smith, ability_gear, bm_destruction_fund, consumable_policy, destruction_use, disenchant_avoid, dungeon_shop, status_cure, equipment_pack_loss, goal_route, once_quest_recall, quest25_battle, quest25_battle_record, quest_plan_record, quest_sweep_record, quest_find_exit, quest_force_rows, quest_no_teleport, finale_prep, quest_optional_carry, quest_one_turn_kill, quest_ranged_force, quest_room_sweep, quest_summoner_light, quest_target_search, recall_stockout_travel, resist_potion, sealed_loot, sealed_pocket, haste_read, hunt_target, immobile_ranged_kill, immobile_threat_memory, junk_destroy_now, magic_eater, meal, mapped_area, me_capability, me_powerful_activation, me_powers, me_ranged_first, me_staff_sequence, melee_effect, spare_gear, speed_dose, torch_release, summon_response, survival_preemption, teleport_follower, threat_tier_memory, threat_tiers, worsens_kill, town_last_stand, town_travel, trap_warning, tunnel_feasibility, unseen_strike, wilderness_exit, zul_trip, wand_tower_recharge
 from hengbot import amberite_curse, curse_cure, equipment_visit_journal, home_cap, home_cash_sale, floor_identify, me_capped_pickup, me_inn_refill
@@ -75,7 +75,7 @@ from hengbot.town_maps import TownMap
 from hengbot.baseitem_knowledge import item_base_cost
 from hengbot.ammo_carry import ammo_carry_plan
 from hengbot.wilderness_map import WildernessMap
-from hengbot.dungeon_knowledge import DungeonInfo
+from hengbot.dungeon_knowledge import WILDERNESS_DUNGEON_ID, DungeonInfo
 from hengbot.equipment_optimizer import (
     AMMUNITION_TVALS,
     FIXED_SLOTS,
@@ -3026,6 +3026,10 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             key = choose_ladder()
             # A dungeon step the warning gate refused falls through to the idle layer (refused_step).
             key = refused_step.fall_through(self, snapshot, key)
+            # No staircase while Recall counts down on a dungeon floor (recall_stairs: the game's
+            # dungeon-0 floor bug, n1-e life-019 2026-12-18): the producers that post '<' or '>'
+            # without the stair answers get the recall's wait here.
+            key = recall_stairs.guard(self, snapshot, key)
             # Owner 2026-11-15 「呪われていれば休む前に解く」, maintainability review Q4 「1か所で
             # まとめ構えも含める」: the one place a dungeon rest or wait (a stance's hold included)
             # removes a worn curse first (curse_cure).
@@ -8452,7 +8456,11 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         included) would carry the bot between the two floors (n1-a life-535 2026-11-24, n1-c
         life-242 2026-12-18: 39 round trips between 71F and 70F).  ``back_to_fled_floor`` is the
         named permission of a caller with nothing else left (the emergency ladder's last answer
-        before the wait, policy_combat ``_emergency_item``)."""
+        before the wait, policy_combat ``_emergency_item``).
+
+        Never while Word of Recall counts down on a dungeon floor (recall_stairs ``refuses``: the
+        game's dungeon-0 floor bug, n1-e life-019 2026-12-18), unless the stair is the only escape
+        from death this turn."""
         return grid.has_up_stairs and not self._up_stairs_exit_to_wilderness(grid) and (
             (
                 grid.in_view
@@ -8462,7 +8470,8 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             (UP_STAIRS_KEY, grid.position) in self._unverified_stairs
             or not self._nav_ledger.is_expired("ascend", grid.position)
         ) and (back_to_fled_floor
-               or not fled_floor_stairs.leads_back(self, snapshot, grid.position))
+               or not fled_floor_stairs.leads_back(self, snapshot, grid.position)
+               ) and not recall_stairs.refuses(self, snapshot)
 
     def _upstairs_goal(self, snapshot: Snapshot, *, back_to_fled_floor: bool = False):
         """``_is_upstairs_target`` on this board as a walk's goal predicate.  The lambda is made
@@ -8474,8 +8483,11 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
     def _remembered_stair_goals(self, snapshot: Snapshot, allow_descent: bool) -> set[Position]:
         """The remembered stairs a stuck walk may take: upstairs on the terms of
         ``_is_upstairs_target`` for a stair out of view, and, when descent is allowed,
-        the downstairs the descent owner may still route to (``_usable_downstairs``)."""
+        the downstairs the descent owner may still route to (``_usable_downstairs``).
+        None while Recall counts down on a dungeon floor (recall_stairs ``refuses``)."""
         goals = set()
+        if recall_stairs.refuses(self, snapshot):
+            return goals
         if not self._up_stairs_exit_to_wilderness():
             goals.update(
                 position for position in self._remembered_upstairs
@@ -14875,6 +14887,12 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
 
     @staticmethod
     def _recall_selection_key(snapshot: Snapshot, dungeon_id: int) -> str | None:
+        """The Recall menu letter of ``dungeon_id``: its place in the entered list the menu shows
+        (choose_dungeon), else None.  Never dungeon 0 (Wilderness, dungeon_knowledge
+        ``WILDERNESS_DUNGEON_ID``), even when the game lists it; the other letters keep their
+        places."""
+        if dungeon_id == WILDERNESS_DUNGEON_ID:
+            return None
         if snapshot.entered_dungeon_ids:
             try:
                 index = snapshot.entered_dungeon_ids.index(dungeon_id)
@@ -16380,8 +16398,9 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         still refused.  The way back notes the flight, so the up stair it lands on is not taken
         back into the pack: neither escape takes a stair back to a floor an escape left
         (``_is_upstairs_target``; else the two stairs would carry the bot between the pack and
-        the quiet floor)."""
-        if self._quest_floor_exit_locked(snapshot):
+        the quiet floor).  Neither while Recall counts down on a dungeon floor (recall_stairs
+        ``refuses``)."""
+        if self._quest_floor_exit_locked(snapshot) or recall_stairs.refuses(self, snapshot):
             return None
         here = snapshot.grid_at(snapshot.player.position)
         if here is not None and self._is_upstairs_target(snapshot, here):
@@ -16406,10 +16425,12 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         blind, hit or facing a hostile; never on a quest floor, onto a quest
         entrance, onto a guardian floor the kit cannot pass, into a held random-quest floor or a
         depth whose required abilities the character lacks.
+        Nor while Recall counts down on a dungeon floor (recall_stairs ``refuses``).
         """
         player = snapshot.player
         if (snapshot.in_town or snapshot.store is not None or snapshot.inside_arena
                 or snapshot.dungeon_level < 1
+                or recall_stairs.refuses(self, snapshot)
                 or not (player.blind or getattr(self, "_took_damage", False)
                         or self._physical_hostiles(snapshot))
                 or self._quest_floor_exit_locked(snapshot)
@@ -16456,6 +16477,10 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
 
     def _is_descent_target(self, snapshot: Snapshot, grid: GridState) -> bool:
         if not grid.is_descent:
+            return False
+        # No stair while Recall counts down on a dungeon floor (recall_stairs: the game's
+        # dungeon-0 floor bug, n1-e life-019 2026-12-18).
+        if recall_stairs.refuses(self, snapshot):
             return False
         # Owner 2026-11-05: no way into Angband from the surface before Q2.
         if snapshot.dungeon_level == 0 and random_quest_hold.entry_refused(

@@ -20,9 +20,14 @@ from typing import Any
 from hengbot.monrace_knowledge import _strip_jsonc
 
 
+# Dungeon id 0 is the surface (Wilderness).  The game lists it in the Recall menu only after its
+# own bug wrote a max level to its record (a stair taken on the turn the Recall fires lands on
+# 「荒野 N階」, recall_stairs); recalling there keeps the save that no longer loads (n1-e
+# life-019 2026-12-18 14:06 picked it as the alternate, "rha").  Never a voluntary destination.
+WILDERNESS_DUNGEON_ID = 0
 # Owner decision 2026-10-26 (#47): Forest exploration is inefficient.
 # This governs voluntary destinations, not static facts or fixed quests.
-EXCLUDED_EXPLORATION_DUNGEONS = frozenset({7})
+EXCLUDED_EXPLORATION_DUNGEONS = frozenset({7, WILDERNESS_DUNGEON_ID})
 
 
 def exploration_destination_allowed(dungeon_id: int) -> bool:
