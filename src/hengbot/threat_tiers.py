@@ -996,8 +996,10 @@ def _known_subject(policy, snapshot, key, leaving):
 
 def _walkable(policy, snapshot, subject) -> bool:
     """The approach has a place for the use on ``subject``: this cell is one (destruction_use
-    ``use_cell``) or a known way leads to one (``walk_step``)."""
-    return (destruction_use.use_cell(snapshot, subject, destruction_use.spared_positions(policy, snapshot))
+    ``approach_cell``: the powered circle's too where the powered use is available) or a known
+    way leads to one (``walk_step``)."""
+    return (destruction_use.approach_cell(snapshot, subject, destruction_use.spared_positions(policy, snapshot),
+                                          powered=destruction_use.powered_available(policy, snapshot))
             or destruction_use.walk_step(policy, snapshot, subject) is not None)
 
 

@@ -173,12 +173,17 @@ def threatens_now(policy, snapshot, monster) -> bool:
     was last shown, unless the board proves it farther: beyond the telepathy's reach or outside a
     detection cast since (``nearest_reading``, coordinator 2026-12-08).  One that stays put
     (``stays_put``: a NEVER_MOVE race shown as itself, no spell of its own that moves it) adds no
-    moves: its reach is the spell range, or the cell beside it."""
+    moves: its reach is the spell range, or the cell beside it.
+
+    A caster whose casts of one player turn reach the HP threatens where it can bring that sum to
+    the player before the player's next action (``_lethal_reach``), not anywhere on the floor:
+    until 2026-12-18 it threatened at any distance, so a lethal caster the telepathy proved 21 or
+    more off read ``LEAVE`` and Recall (n1-b life-460 and n1-e life-017, Angband 80-90F: 15 of the
+    24 ``stuck:deep-recall`` reads of 2026-12-18 were such leaves at 96-100% HP)."""
     actions = policy._monster_actions(adjusted_speed(monster), snapshot.player.speed, 1)
-    casts = t1_spell_range.cast_sum(policy, snapshot, monster)
-    if casts >= snapshot.player.hp:
-        return True
     nearest = _nearest_distance(policy, snapshot, monster)
+    if _lethal_reach(policy, snapshot, monster, nearest, actions):
+        return True
     if stays_put(policy, monster):
         actions = 0  # it closes no distance (``stays_put``, coordinator 2026-12-08)
     if _has_spells(policy, monster) and nearest <= t1_spell_range.SPELL_RANGE + actions:
@@ -186,10 +191,39 @@ def threatens_now(policy, snapshot, monster) -> bool:
     return nearest <= actions + 1
 
 
+def _lethal_reach(policy, snapshot, monster, nearest: int, actions: int) -> bool:
+    """``monster``'s casts of one player turn reach the HP (t1_spell_range ``cast_sum``: its
+    ``actions`` each a cast at its p95, the zone's reading) and it can cast enough of them before
+    the player's next action from ``nearest``, the least distance it can be now.
+
+    The margin (coordinator 2026-12-18, from the game): a monster casts at the player only within
+    the spell range (``SPELL_RANGE`` 18, mspell-attack.cpp:320, the game distance), so the lethal
+    sum needs ``needed`` = ceil(HP / p95) of its actions cast from within 18; the others
+    (``actions - needed``) may be moves.  Before those casts the player takes this board's step,
+    and every step, the player's or the monster's, closes at most ``STEP_CLOSES`` (2) of the game
+    distance.  So it can reach the HP before the next board only from within
+    SPELL_RANGE + STEP_CLOSES x (actions - needed + 1); one that stays put (``stays_put``) moves
+    none of its actions.  Farther out it is read again on the next board: within the telepathy's
+    20 it is shown (``_telepathy_bound``), within that margin it threatens (``LEAVE``, or the
+    use the moment it is within the powered or sure radius: ``destroy-in-reach`` is asked
+    first), and with a line the 即死 sum answers above the verdict (owner 2026-11-14 and
+    2026-11-16: *Destruction* before the teleport).  n1-c life-226's wyrm (two breaths 544,
+    1088 against HP 843: needed 2 of 2, shown 19 off on the death board) is within 18 + 2 = 20."""
+    casts = t1_spell_range.cast_sum(policy, snapshot, monster)
+    hp = snapshot.player.hp
+    if casts < hp:
+        return False
+    per_cast = t1_spell_range.cast_p95(policy, snapshot, monster)
+    needed = -(-hp // per_cast) if per_cast > 0 else actions
+    moves = 0 if stays_put(policy, monster) else max(0, actions - needed)
+    return nearest <= t1_spell_range.SPELL_RANGE + STEP_CLOSES * (moves + 1)
+
+
 def _redetect(policy, snapshot, threatening) -> bool:
     """Before a leave (``LEAVE`` "leave-no-safe-approach") whose threatening T1s (``threatens_now``)
-    are all remembered, not shown, and threaten only through the approach assumed since their last
-    shown cell (no casts of one player turn reaching the HP): a monster detection is usable now
+    are all remembered, not shown, and threaten only through the distance assumed since their last
+    shown cell (a lethal caster too since 2026-12-18: its threat is read from that distance,
+    ``_lethal_reach``, so a detection that shows it farther turns the leave): a monster detection is usable now
     (the absorbed Rod of Detection, me_powers ``detection_ready``, or a carried one ready,
     deep_detection_rod ``zap_ready``; never a wait for a recharge) and none landed since any of
     them was last shown.  The fresh board decides (``nearest_reading``'s ``DETECTION`` bound);
@@ -203,13 +237,11 @@ def _redetect(policy, snapshot, threatening) -> bool:
     from hengbot import deep_detection_rod, me_powers, monster_memory  # import cycle
 
     remembered = monster_memory.entries(policy, snapshot, t1_spell_range.DEEP_T1)
-    hp = snapshot.player.hp
     turns = []
     for monster in threatening:
         reading = nearest_reading(policy, snapshot, monster)[1]
         entry = remembered.get((monster.index, monster.race_id))
-        if (reading in (SHOWN, UNKNOWN, NEVER_MOVE) or entry is None
-                or t1_spell_range.cast_sum(policy, snapshot, monster) >= hp):
+        if reading in (SHOWN, UNKNOWN, NEVER_MOVE) or entry is None:
             return False
         turns.append(entry[1])
     if not (me_powers.detection_ready(policy, snapshot) or deep_detection_rod.zap_ready(snapshot)):
@@ -299,10 +331,38 @@ def cell_disproved(policy, snapshot, monster) -> bool:
     it has left that cell, so no walk goes to a use cell of it (deep_teleport ``_walk_step``).
     The use asks only a shown monster (destruction_use ``_threat_in_reach``), so a walk to that cell
     ended where the use refused it and the floor's own ladder walked back (n1-c life-239, 90F,
-    2026-12-16).  Its threat is read as before (``threatens_now`` reads the same bound)."""
+    2026-12-16).  Its threat is read as before (``threatens_now`` reads the same bound).
+
+    Once disproved, the cell stays disproved until the monster is shown again (``DISPROVED``: the
+    last shown turn of the memory entry it was disproved for).  The proof holds only while the
+    player stands within the bound of the cell; with the powered circle's 18 the walk ends 18 off
+    (destruction_use ``approach_cell``), where the telepathy's 21 disproves an empty cell, and a
+    step of the explore back past 21 would make the cell a goal again (the walk and the explore
+    alternating, as n1-c life-239 did between 13 and 14, coordinator 2026-12-18)."""
     least, bound = nearest_reading(policy, snapshot, monster)
-    return (bound in (TELEPATHY, DETECTION)
-            and least > game_distance(monster.position, snapshot.player.position))
+    if bound in (SHOWN, UNKNOWN):
+        return False
+    from hengbot import monster_memory  # import cycle
+    key = (monster.index, monster.race_id)
+    entry = monster_memory.entries(policy, snapshot, t1_spell_range.DEEP_T1).get(key)
+    if entry is None:
+        return False
+    marks = _disproved(policy, snapshot)
+    if bound in (TELEPATHY, DETECTION) and least > game_distance(monster.position, snapshot.player.position):
+        if marks.get(key) != entry[1]:
+            setattr(policy, DISPROVED, (snapshot.floor_key, {**marks, key: entry[1]}))
+        return True
+    return marks.get(key) == entry[1]
+
+
+# (floor_key, {(index, race): the DEEP_T1 entry's last shown turn}) of the remembered T1s whose
+# last shown cell the floor visit proved empty (``cell_disproved``).
+DISPROVED = "_deep_t1_disproved"
+
+
+def _disproved(policy, snapshot) -> dict:
+    memory = getattr(policy, DISPROVED, None)  # restored checkpoints may predate it
+    return memory[1] if memory is not None and memory[0] == snapshot.floor_key else {}
 
 
 def stays_put(policy, monster) -> bool:
@@ -456,6 +516,20 @@ def _committed(policy, snapshot, found: Verdict) -> Verdict:
         setattr(policy, COMMIT, (snapshot.floor_key, found.kind, facts, hp,
                                  approach_commit(policy, snapshot)))
     return found
+
+
+def forget_destroyed(policy, keys) -> None:
+    """The player's own *Destruction* deleted ``keys`` ((index, race), monster_memory
+    ``DESTRUCTION_FORGETS``): a committed plan made for one of them is dropped, and the next board
+    judges the T1s left afresh (owner 2026-11-10 「積極的に*破壊*で消しにいく」 and 2026-12-08
+    「強敵を破壊で消したら探索を続行してよいルールにしたはずだが守られているか？」).  Until 2026-12-18 a
+    ``LEAVE`` committed before the use held after it while the T1s left were a subset of its facts
+    (``_leave_holds``), so the use was followed by the leave's stairs walk and Recall."""
+    memory = getattr(policy, COMMIT, None)
+    if memory is None or not memory[2]:
+        return
+    if set(keys) & set(memory[2]):
+        setattr(policy, COMMIT, None)
 
 
 def _memory(policy, snapshot):

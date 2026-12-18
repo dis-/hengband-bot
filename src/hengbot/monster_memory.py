@@ -122,6 +122,7 @@ DESTRUCTION_FORGETS = (
     Forgotten("_sent_away_t1", "sent_away_t1", "keys"),
     Forgotten("_deep_teleport_landing", "deep_teleport", "keys"),
     Forgotten("_blind_strike_monsters", "blind_strike", "keys"),
+    Forgotten("_deep_t1_commit", "deep_t1_verdict", "keys"),
 )
 _KIND_BY_ATTRIBUTE = {kind.attribute: kind for kind in (*KINDS, BREEDER_SEEN)}
 

@@ -45,6 +45,7 @@ VISIT_MEMORIES = (
     ("_deep_leave_tour", None, "deep_teleport"),
     ("_unrevealed_frontiers", None, "unrevealed_frontier"),
     ("_deep_t1_commit", None, "deep_t1_verdict"),
+    ("_deep_t1_disproved", None, "deep_t1_verdict"),
     ("_unseen_pressure", None, "threat_projection"),
     ("_recall_wait_unseen_landed", None, "recall_wait_teleport"),
     ("_deep_turnback_steps", None, "deep_turnback"),

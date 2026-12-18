@@ -403,7 +403,9 @@ def is_self_teleport_scroll(item) -> bool:
 
 
 def _walk_step(policy, snapshot, targets):
-    """The step toward the nearest grid within the sure radius of the walk's subject
+    """The step toward the nearest use cell of the walk's subject (destruction_use
+    ``approach_cell``: within the sure radius, or the powered circle's 18 where the powered use is
+    available, 2026-12-18)
     (destruction_use ``reach_subject``: the most dangerous of ``targets`` from contact), else
     None: under the approach's gates (threat_tiers._approach_targets but its in-view refusal),
     and none when that monster is in reach already (only the use answers there, and its gates

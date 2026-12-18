@@ -405,9 +405,11 @@ REGISTRY = (
       "This board's cells within the spell range of a T1 whose casts reach the HP, in the shared avoid set (n1-c life-226, coordinator 2026-11-30)."),
     # deep_t1_verdict
     S("_deep_t1_commit", "deep_t1_verdict", FLOOR,
-      "(floor_key, kind, acting T1 keys, HP) of the floor visit's committed DESTROY or LEAVE verdict (coordinator 2026-12-01, n1-c life-224)."),
+      "(floor_key, kind, acting T1 keys, HP) of the floor visit's committed DESTROY or LEAVE verdict (coordinator 2026-12-01, n1-c life-224); dropped when the player's own *Destruction* deletes one of its T1s (2026-12-18).", destruction=True),
     S("_deep_t1_verdict", "deep_t1_verdict", DECISION,
       "(turn, kind, reason, acting T1s) of this board's verdict on a known 50F+ T1, for the decision row (coordinator 2026-12-01; the T1s 2026-12-08)."),
+    S("_deep_t1_disproved", "deep_t1_verdict", FLOOR,
+      "(floor_key, {(index, race): last shown turn}) of the remembered T1s whose last shown cell the floor visit proved empty by the telepathy or a detection (coordinator 2026-12-18: the walk to the powered circle ends 18 off and does not come back)."),
     # deep_fall_guard
     S("_deep_fall_guard", "deep_fall_guard", FLOOR,
       "The floor's trap detections (owner 2026-11-22): the pending use (turn, place), the failed uses per place, the places detected from."),
@@ -2856,6 +2858,8 @@ RESTART = {
                                "lost: a new process commits the floor's next DESTROY or LEAVE afresh"),
     "_deep_t1_verdict": Restart(REBUILT, "deep_t1_verdict",
                                 "asked again on every decision"),
+    "_deep_t1_disproved": Restart(MAY_BE_LOST, "deep_t1_verdict",
+                                  "lost: a new process proves the cells again from the board"),
     # policy_home._carry_town_visit_purchases_across_restart.
     "_town_visit_purchases": Restart(PERSISTED, "policy_home",
                                      "same town floor, same or later game turn"),
