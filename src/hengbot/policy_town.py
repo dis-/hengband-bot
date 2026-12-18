@@ -22,7 +22,7 @@ from hengbot import guardian_bounce_fallback, guardian_rumor, home_identificatio
 from hengbot import recall_wait_reach, status_cure, unseen_strike, walkout_dig
 from hengbot import combat_answer, disenchant_avoid
 from hengbot import random_quest_reserve, search_ban
-from hengbot import pingpong_guard, town_visit_plan
+from hengbot import pingpong_guard, town_end_dive, town_visit_plan
 from hengbot.town_visit_plan import (
     CONTINUE_OBSERVED_SHOP_REASON, CYCLE_BREAK_REASON, PROGRESS_APPROACH_REASON, PROGRESS_DEFECT_PREFIX, STAY,
     progress_defect_reason,
@@ -143,7 +143,7 @@ OBSERVE_AND_LEAVE_REASON = "shop:observe-and-leave"
 VISIT_CLOSABLE_REASONS = frozenset({
     "departure-unsatisfiable", "no-actionable-claim-owner",
     "overweight-retained-only",
-    "retired-equipment-transaction-failed", "equipment-work-home-route-exhausted",
+    "retired-equipment-transaction-failed",
     "equipment-departure-incomplete", "home-known-empty-withdrawal",
     "procurement-home-unavailable", "procurement-home-unroutable",
 })
@@ -8118,11 +8118,13 @@ class TownMixin:
                             cause="equipment-home-route-takes-priority",
                         )
                         return None
+                    # Only optional equipment work left that Home can no longer serve: depart to
+                    # the deepest dungeon the character may enter (town_end_dive, coordinator
+                    # 2026-12-18); with none, the guardian stop below.
                     if self._outstanding_equipment_work():
-                        self._town_blocked_reason = (
-                            "equipment-work-home-route-exhausted"
-                        )
-                        return self._town_blocked_key(snapshot)
+                        dive = town_end_dive.key(self, snapshot, recall_dungeon_id)
+                        if dive is not None:
+                            return dive
                     self._town_blocked_reason = "guardian-bounce-no-alternate"
                     return self._town_blocked_key(snapshot)
                 if recall is not None:
@@ -8360,14 +8362,18 @@ class TownMixin:
             if self._town_claims_active(snapshot):
                 return None
             # Outstanding equipment work suppresses this departure terminal
-            # only while its bounded Home route remains available. Once Home
-            # is blocked or its ceiling is consumed, expose the exhausted work
-            # as its own named terminal instead of falling through to a cycle.
+            # only while its bounded Home route remains available.  Once Home
+            # is blocked or its ceiling is consumed, the work is optional and
+            # the departure goes to the deepest dungeon the character may enter
+            # (town_end_dive, coordinator 2026-12-18: the missing ability is found
+            # by exploring; a stop or a 1F trip finds nothing; n1-a life-550
+            # 2026-12-18 06:47, 07:40).
             if self._equipment_work_home_route_available():
                 return None
             if self._outstanding_equipment_work():
-                self._town_blocked_reason = "equipment-work-home-route-exhausted"
-                return self._town_blocked_key(snapshot)
+                dive = town_end_dive.key(self, snapshot, unsafe_target_id)
+                if dive is not None:
+                    return dive
             if not self._destination_depth_allowed(snapshot, destination_depth):
                 gate_reason = self.last_reason
                 # No safe landing anywhere: fundraise at the Yeek cave instead

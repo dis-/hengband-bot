@@ -14,7 +14,7 @@ from hengbot.town_hold import (
 )
 from hengbot.policy_constants import DESTRUCTION_GATE_LABEL, destruction_dive_permitted, required_depth_gates, speed_gate, EMERGENCY_ESCAPE_REASONS, EMERGENCY_RETURN_COUNT, RELOCATING_ESCAPE_REASONS, EMPTY_DIVE_LIMIT, ExplorationPathOutcome, HOME_PLAN_OWNED_PROCESSING_REASONS, NO_DEPTH_PROGRESS_DIVE_LIMIT, STORE_RETRY_TURNS, STUCK_FAMILY_REASONS, STUCK_NEUTRAL_REASONS, TOWN_CYCLE_IGNORED_REASONS, TOWN_NO_PROGRESS_LIMIT, TOWN_WANDER_LIMIT, TOWN_WANDER_REASONS
 from hengbot import kill_drops, ongoing_damage, threat_projection
-from hengbot import bm_destruction_fund, bm_tour, finale_bm_tour, home_cap, home_cash_sale, home_ledger, deep_teleport, detected_loot, launcher_upgrade, me_powerful_activation, random_quest_hold, recall_wait_reach, sealed_loot, sellable_artifacts, torch_release
+from hengbot import bm_destruction_fund, bm_tour, finale_bm_tour, home_cap, home_cash_sale, home_ledger, deep_teleport, detected_loot, launcher_upgrade, me_powerful_activation, random_quest_hold, recall_wait_reach, sealed_loot, sellable_artifacts, torch_release, town_end_dive
 from hengbot.model import DUNGEON_ANGBAND, DUNGEON_YEEK_CAVE, STORE_FULL_SALE_MESSAGES, STORE_HOME, SV_SCROLL_TELEPORT, TVAL_SCROLL, Snapshot
 from hengbot.policy_constants import QUEST_STATUS_FINISHED, QUEST_STATUS_REWARDED
 from hengbot.quest_strategies import StrategyProfile, class_throwing_items, lower_carries
@@ -679,6 +679,9 @@ class ObservationMixin:
         # Owner 2026-11-25: the deepest other dungeon a 96F+ dive for the finale's gold took is
         # dropped once that dive is over; the finale's preparation reads its rows again.
         finale_bm_tour.settle_dive(self, snapshot)
+        # Coordinator 2026-12-18: the town end's dive (only optional equipment work left, Home
+        # unable to serve it) is held until the first town board after it (town_end_dive).
+        town_end_dive.settle(self, snapshot, returned=prev_dungeon != 0)
         # Supervisor 2026-11-29: a held character's streak lowers Angband's cap (no dungeon is
         # picked for it, owner 2026-11-19), at its own limit (overextend_ceiling).
         overextend_ceiling.settle(self, snapshot)

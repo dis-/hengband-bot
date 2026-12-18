@@ -136,6 +136,11 @@ def settle(policy, snapshot) -> bool:
         # Owner 2026-11-25: the 96F+ finale's dive for its gold is no fallback (finale_bm_tour
         # ``settle_dive`` ends it).
         return False
+    from hengbot import town_end_dive  # import cycle
+    if town_end_dive.held(policy):
+        # Coordinator 2026-12-18: the town end's dive is no fallback either (town_end_dive
+        # ``settle`` ends it after the dive).
+        return False
     # Owner 2026-11-19 「この場合だけ城40F付近を許す」: the refused landing's Castle band stays
     # until Angband's landing qualifies again.
     # Not for the 96F+ refusal (``deep_refused``): no fallback at all there.

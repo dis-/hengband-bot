@@ -173,7 +173,6 @@
     "quest_navigator.py:QuestFloorNavigator.decide: unregistered wait 'quest:blocked:execute'": 1,
     "quest_navigator.py:QuestFloorNavigator.enter_from_town: unregistered wait 'quest:blocked:enter'": 1,
     "quest_opening_readiness.py:q34_readiness_rejection_key: unregistered rest 'town:recover'": 1,
-    "quest_opening_readiness.py:q34_readiness_rejection_key: unregistered wait 'livelock:exhausted'": 1,
     "quest_opening_readiness.py:q34_readiness_rejection_key: unregistered wait 'opening-q34:wait'": 1,
     "quest_plan_base.py:_rest: unregistered rest 'rest'": 1,
     "quest_room_sweep.py:_advance: unregistered wait 'quest:blocked:sweep-split'": 1,
