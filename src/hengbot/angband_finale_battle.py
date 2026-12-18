@@ -1364,21 +1364,34 @@ def _walls_between(snapshot, stand: Stand) -> list | None:
     return walls
 
 
+def _stand_cell(policy, snapshot, cell: tuple, *, unshown: bool) -> bool:
+    """The one test "a stand may be on ``cell``": an open cell the board shows; with ``unshown``
+    also a cell the board does not show inside the outer wall, or a wall Stone to Mud melts (the
+    way around, ``_around_way``, opens it on arrival).  ``_candidates`` draws stands by it and
+    ``_stand_key`` keeps a held stand by it (``unshown``: a stand drawn so stays one until
+    reached)."""
+    from hengbot import retreat_enclosure  # import cycle
+    grid = _grid(snapshot, cell)
+    if _open(grid):
+        return True
+    if not unshown:
+        return False
+    if grid is None or not grid.known:
+        return 0 < cell[0] < snapshot.height - 1 and 0 < cell[1] < snapshot.width - 1
+    return retreat_enclosure.meltable(policy, snapshot, grid)
+
+
 def _candidates(policy, snapshot, aim, *, unshown: bool = False) -> list:
     """The stands on the target's eight rays (an open cell the board shows).  ``unshown``: a cell
     the board does not show (or a wall Stone to Mud melts) may be one too -- the way around
     (``_around_way``) opens it on arrival -- for a board that shows no stand at all."""
-    from hengbot import retreat_enclosure, sealed_pocket  # import cycle
+    from hengbot import sealed_pocket  # import cycle
     charges = sealed_pocket.melt_charges(policy, snapshot)
     found = []
     for step in DIRECTIONS:
         for distance in range(ROCKET_RANGE, STAND_MIN_DISTANCE - 1, -1):
             cell = (aim[0] + step[0] * distance, aim[1] + step[1] * distance)
-            grid = _grid(snapshot, cell)
-            if not _open(grid) and not (unshown and (
-                    (grid is None or not grid.known) and 0 < cell[0] < snapshot.height - 1
-                    and 0 < cell[1] < snapshot.width - 1
-                    or grid is not None and retreat_enclosure.meltable(policy, snapshot, grid))):
+            if not _stand_cell(policy, snapshot, cell, unshown=unshown):
                 continue
             stand = Stand(cell, aim, step, distance)
             walls = _walls_between(snapshot, stand)
@@ -1575,7 +1588,13 @@ def _stand_key(policy, snapshot, held: Battle, target) -> str | None:
             stand = held.stand = Stand(stand.cell, aim, ray[0], ray[1], stand.held)
         else:
             stand = held.stand = None
-    if stand is None or not _open(_grid(snapshot, stand.cell)):
+    # A held stand is kept while its cell may still be a stand (``_stand_cell``, the test that drew
+    # it: a stand the way around reaches is an unshown cell or a meltable wall until the player
+    # opens it).  n1-d life-013 (Angband 99F, 2026-12-18 11:23:36, loop-detected): the stand
+    # (18,47) drawn on an unshown cell for Oberon at (18,29) was redrawn on every board because it
+    # was not open; Oberon paced (18,29)<->(18,30), the redraw gave (18,47) and (18,48) in turn,
+    # and the way around to each began with the other's step ('9'/'6' at (12,27)/(11,28)).
+    if stand is None or not _stand_cell(policy, snapshot, stand.cell, unshown=True):
         held.no_stand = None
         stand = held.stand = _choose_stand(policy, snapshot, aim)
     if stand is None:
