@@ -347,6 +347,10 @@ _RULE_DEEP_FALL = ("a floor whose trap door would newly reach 50F, without a tra
                    "方をしっかり作ること」, deep_fall_guard)")
 _rows(EXCLUDED, "deep_fall_guard", _RULE_DEEP_FALL, "deep-fall-guard:ascend", "deep-fall-guard:recall")
 _rows(WALK, "deep_fall_guard", _RULE_DEEP_FALL, "deep-fall-guard:wait-recall")
+_rows(WALK, "recall_stairs",
+      "a stair refused while Recall counts down on a dungeon floor waits for the Recall (the game's "
+      "dungeon-0 floor bug, recall-stair-guard-1218): no escape is taken",
+      "recall-stairs:wait-recall")
 _RULE_ANGBAND_CAP = ("an Angband floor deeper than the cap takes the up stairs in the down stairs' "
                      "place: no enemy prompted it (owner 2026-11-19 「n1-bは次回潜行時に95Fまで登り"
                      "階段で戻ること」, angband_cap.climbing)")
@@ -809,6 +813,9 @@ _stationary(HOLD, _RULE_RETURN_HOLD + ", relabelled by the ESP-threat leave",
             "esp-threat:leave-dig-to-upstairs", "esp-threat:leave-dig-to-frontier")
 _RULE_WAIT_RECALL = "waiting in place for Word of Recall to fire: the countdown (15-35 turns) ends the hold"
 _stationary(HOLD, _RULE_WAIT_RECALL, "fundraise:wait-recall")
+# recall_stairs ``guard``: a stair key refused while Recall counts down on a dungeon floor waits for
+# the Recall instead (the game's dungeon-0 floor bug, recall-stair-guard-1218).
+_stationary(HOLD, _RULE_WAIT_RECALL, "recall-stairs:wait-recall")
 # The mining run aborted on a ruled-out unique waits for its Recall under the abort's name
 # (_mining_abort_exit_key, policy_constants.MINING_ABORT_REASON_PREFIX + ":wait-recall"), emitted
 # only while player.recalling (n1-a life-530 2026-11-18 06:40 stopped as loop-detected after 33
@@ -1097,6 +1104,8 @@ _waits(RECALL_WAIT, ("no_ac_recall", "policy", "policy_town", "policy_supply", "
        "combat:disengage-wait-recall", "combat:avoid-unprofitable-unique-wait-recall",
        "breeder-breakthrough:wait-recall", "summoner:wait-recall", "quest25:recall-wait",
        "unseen-recall:blind-stay")
+_waits(RECALL_WAIT, "recall_stairs", "a stair refused while Recall counts down (recall_stairs ``guard``)",
+       "recall-stairs:wait-recall")
 # Holding a cell for the enemy to come (a choke, a cover, a planned post).  The coordinator's
 # 2026-12-04 choke-hold exception (the dose taken by the opening strike, not while holding) is replaced
 # by the owner's 2026-12-10 「どの理由でも」.

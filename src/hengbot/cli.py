@@ -21,6 +21,7 @@ from hengbot import angband_finale
 from hengbot import angband_finale_battle
 from hengbot import __version__ as HENGBOT_VERSION
 from hengbot import deep_climb, dive_floor, means_spent_loop, spare_gear, torch_release
+from hengbot import wilderness_floor_event
 from hengbot import town_blocked_carry
 
 _CONTROL_OWNER_HANDLES: dict[int, object] = {}
@@ -2630,6 +2631,12 @@ def _record_life(policy, snapshot, key: str, reason: str, facts: dict | None,
             life_records.flush(policy, current)
     except Exception as exc:  # noqa: BLE001 -- a record never stops the decision writer
         print(f"failed to write life records: {type(exc).__name__}: {exc}", file=sys.stderr)
+    try:
+        # The game's dungeon-0 floor bug: one event for the watcher (wilderness_floor_event).
+        wilderness_floor_event.observe(policy, snapshot)
+    except Exception as exc:  # noqa: BLE001 -- a record never stops the decision writer
+        print(f"failed to write the wilderness floor event: {type(exc).__name__}: {exc}",
+              file=sys.stderr)
 
 
 def _record_life_end(policy, snapshot, outcome: str) -> None:

@@ -10449,6 +10449,39 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "recall_stairs.py:guard": {
+    "classification": "dungeon-only",
+    "rows": [
+      "departure"
+    ],
+    "context": "No town key: returns the key it was given unless the board is a dungeon floor (dungeon id and level above 0, not a fixed quest's) with Word of Recall counting down (recall_stairs.applies).",
+    "evidence": "dungeon-only: recall-stair-guard-1218 (the game's dungeon-0 floor bug, n1-e life-019 2026-12-18): a '<' or '>' key a producer posted while Recall counts down, the lethal exception aside, becomes the recall's own wait (recall_wait_rest.key) under recall-stairs:wait-recall, offered as departure recall.observe-arrival.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "policy.py:HengbotPolicy._upstairs_by_distance": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "pure helper: the known up stairs _is_upstairs_target answers, nearest first; no command.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "town_terminal.py:set_can_leave": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "pure helper: whether a 1F mining run can leave this town (the transfer leaves, the opening Q34 hold, unwieldable_digger.refuses); no command.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
   "summoner_wait.py:_leave_shot_hold_point_key": {
     "classification": "action",
     "rows": [

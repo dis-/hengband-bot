@@ -5,6 +5,7 @@ from heapq import heappop, heappush
 from itertools import count
 from hengbot import deep_detection_rod, deep_fall_guard, deep_turnback, destruction_means, loot_memory, finale_descent, means_spent_loop, mining_loadout, return_start, ring_band
 from hengbot import departure_leaf_classes, destroyed_ground, dive_haul, unrevealed_frontier
+from hengbot import recall_stairs
 from hengbot import area_mapping, cross_rules, dive_floor, door_detect_cover, walk_vetoes, dungeon_shop, combat_answer, dark_recall, deep_teleport, fled_floor_stairs, immobile_threat_memory, left_cells, locked_doors, loot_frontier, mapped_area, me_powers, quest_find_exit, sealed_pocket, trap_warning, tunnel_feasibility, unseen_strike
 from hengbot.town_hold import (
     ENTRANCE_OWNERS as CLAIM_ENTRANCE_OWNERS,
@@ -1411,7 +1412,10 @@ class NavigationMixin:
         shows, minus every stair the navigation ledger expired.  Empty means
         descent refuses (``expired-or-ineligible-downstairs`` or
         ``no-known-downstairs``) and exploration must find another stair.
+        Empty while Recall counts down on a dungeon floor (recall_stairs ``refuses``).
         """
+        if recall_stairs.refuses(self, snapshot):
+            return set()
         expired = self._nav_ledger.expired_targets("descend")
         visible_descent_positions = {
             g.position
