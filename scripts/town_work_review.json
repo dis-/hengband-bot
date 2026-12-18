@@ -30291,5 +30291,16 @@
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
+  },
+  "town_end_dive.py:town_end_key": {
+    "classification": "producer",
+    "rows": [
+      "departure"
+    ],
+    "context": "Town only: town_terminal.town_end_key, before the 1F mining set the town end would adopt or start and the survival stop, when the only unmet leaves are the target's abilities (depth_abilities, equipment_departure_ready) and none of them is a purchase gap.",
+    "evidence": "Coordinator 2026-12-18 (n1-a life-550 09:44:17 town:blocked:survival:depth_abilities after town:end-mining-adopt with 100,000 gold; owner 2026-11-02 / 11-30 depart, do not stop; 2026-11-25 no 1F mining at return depth 50F+). Delegates to town_end_dive.key.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
   }
 }
