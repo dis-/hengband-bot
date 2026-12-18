@@ -30313,5 +30313,16 @@
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
+  },
+  "town_end_dive.py:before_fundraise": {
+    "classification": "producer",
+    "rows": [
+      "departure"
+    ],
+    "context": "Town only: policy_town._town_special_key, the depth gate after an ability refusal of the recall target with no safe landing, before the no-safe-destination 1F fundraising and the depth-gate stop, unless gold is short (town_end_dive.gold_short).",
+    "evidence": "Coordinator 2026-12-18 (n1-a life-550 13:11:45 fundraising:no-safe-destination with 163,497 gold, then fundraise:fallback-exhausted-plan and town:blocked:depth-gate:destination-90:missing-resist_shard at 13:11:49). Delegates to town_end_dive.key.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
   }
 }
