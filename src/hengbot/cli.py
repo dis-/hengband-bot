@@ -105,6 +105,7 @@ from hengbot.policy_constants import (
     WALK_IN_DEPARTURE_REASONS,
 )
 from hengbot.policy_identification import IDENTIFY_ITEM_PROMPT
+from hengbot.item_reservation import reservation_decision_scope
 from hengbot.policy_supply import supply_ledger_observer_memo
 from hengbot.policy_equipment import observer_defers_optimizer_search
 from hengbot.exploration_ledger import EXPLORATION_LEDGER_PATH
@@ -2184,8 +2185,12 @@ def _capture_decision_facts(snapshot, policy) -> dict:
     posted_board, snapshot = snapshot, _decided_board(policy, snapshot)
     # The capture reads the supply ledger of this board hundreds of times in
     # town; those reads share results (keyed on the ledger inputs the capture
-    # itself can write) and the memo is dropped with the scope.
-    with _PolicyObserverScope(policy), supply_ledger_observer_memo():
+    # itself can write) and the memo is dropped with the scope.  The capture is
+    # one decision of its own for the decision-local answers (decision_memo, the
+    # reservation view): each is built once for this board, as in choose_key,
+    # instead of on every read (reservation_decision_scope).
+    with (_PolicyObserverScope(policy), supply_ledger_observer_memo(),
+          reservation_decision_scope(policy)):
         try:
             facts = _capture_decision_facts_unchecked(snapshot, policy)
         except RecursionError as exc:
