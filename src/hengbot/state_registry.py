@@ -405,7 +405,7 @@ REGISTRY = (
       "This board's cells within the spell range of a T1 whose casts reach the HP, in the shared avoid set (n1-c life-226, coordinator 2026-11-30)."),
     # deep_t1_verdict
     S("_deep_t1_commit", "deep_t1_verdict", FLOOR,
-      "(floor_key, kind, acting T1 keys, HP) of the floor visit's committed DESTROY or LEAVE verdict (coordinator 2026-12-01, n1-c life-224)."),
+      "(floor_key, kind, acting T1 keys, HP) of the floor visit's committed DESTROY or LEAVE verdict (coordinator 2026-12-01, n1-c life-224); dropped when the player's own *Destruction* deletes one of its T1s (2026-12-18).", destruction=True),
     S("_deep_t1_verdict", "deep_t1_verdict", DECISION,
       "(turn, kind, reason, acting T1s) of this board's verdict on a known 50F+ T1, for the decision row (coordinator 2026-12-01; the T1s 2026-12-08)."),
     S("_deep_t1_disproved", "deep_t1_verdict", FLOOR,
