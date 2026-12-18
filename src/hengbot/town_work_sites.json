@@ -22755,6 +22755,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "town_end_dive.py:before_fundraise": {
+    "classification": "producer",
+    "rows": [
+      "departure"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "town_end_dive.py:key": {
     "classification": "producer",
     "rows": [

@@ -8376,6 +8376,11 @@ class TownMixin:
                     return dive
             if not self._destination_depth_allowed(snapshot, destination_depth):
                 gate_reason = self.last_reason
+                # Gold not short: the deepest enterable dungeon goes before the 1F
+                # fundraising (coordinator 2026-12-18, n1-a life-550 13:11:45).
+                dive = town_end_dive.before_fundraise(self, snapshot, unsafe_target_id)
+                if dive is not None:
+                    return dive
                 # No safe landing anywhere: fundraise at the Yeek cave instead
                 # of stopping (user decision 2026-10-02, no-safe-destination-2
                 # item 4); the gate itself is not relaxed.
