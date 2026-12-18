@@ -76,7 +76,7 @@ def _decide(policy, monraces, raw):
     return snapshot
 
 
-# TEST_FAKERY_LINT_ALLOW: recorded-mutated: the live navigator state was not recorded; a navigator on a stop with no wait, the Queens counted dead, and an engagement claim on the stair's door make the stops give no step, as the record's did
+# DECLARED CONSTRUCTION: the live navigator state was not recorded; a navigator on a stop with no wait, the Queens counted dead, and an engagement claim on the stair's door make the stops give no step, as the record's did
 class WalkNoneOnEntryStair(unittest.TestCase):
     """The recorded boards on [13,39] with the constructed navigator (module docstring)."""
 
