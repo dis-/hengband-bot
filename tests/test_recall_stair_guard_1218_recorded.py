@@ -183,7 +183,8 @@ class CorruptFloorEventTest(unittest.TestCase):
         raw = copy.deepcopy(next(raw for raw in climb.CASE["boards"]
                                  if raw["turn"] == climb.FIRST_71F_TURN))
         ordinary = parse_snapshot(copy.deepcopy(raw), climb.MONRACE)
-        raw["floor"]["dungeon_id"], raw["floor"]["level"] = WILDERNESS_DUNGEON_ID, 38
+        raw["floor"]["dungeon_id"] = WILDERNESS_DUNGEON_ID
+        raw["floor"]["level"] = 38
         corrupt = parse_snapshot(raw, climb.MONRACE)
         self.assertEqual(corrupt.floor_key, (0, 38, 0))
         with tempfile.TemporaryDirectory() as directory:
