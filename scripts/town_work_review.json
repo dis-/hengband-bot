@@ -30286,7 +30286,7 @@
     "rows": [
       "departure"
     ],
-    "context": "Town only: policy_town._town_special_key's refused recall target (the ability refusal with only optional equipment work left and Home unable to serve it, the depth gate before the no-safe 1F fundraising, and the guardian refusal with that work left).",
+    "context": "Town only: policy_town._town_special_key's refused recall target (the ability refusal and the guardian refusal, with only optional equipment work left and Home unable to serve it).",
     "evidence": "Coordinator 2026-12-18 (n1-a life-550 06:47:49 / 07:40:18 town:blocked:equipment-work-home-route-exhausted; owner 2026-11-02 / 11-30 depart, do not stop; 2026-11-25 no 1F mining at return depth 50F+): holds the deepest dungeon the character may enter below the refused landing (_pick_alternate_dungeon, depth_floor=False, the finale funds dive's reading) as the target under town_end_dive.REASON and offers WAIT under town:town-end-dive (recall.observe-fallback, safe-destination-selected); the next boards read the recall to it. None when nothing fits (the caller's neighbour decides). town_end_dive.settle drops the hold on the first town board after the dive.",
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
