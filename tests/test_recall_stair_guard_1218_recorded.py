@@ -149,7 +149,16 @@ class WildernessNeverADestinationTest(unittest.TestCase):
             plain, entered_dungeon_ids=(WILDERNESS_DUNGEON_ID, *plain.entered_dungeon_ids),
             dungeon_recall_depths={**plain.dungeon_recall_depths, WILDERNESS_DUNGEON_ID: 88})
 
-    def test_the_town_end_dive_does_not_pick_dungeon_0(self):
+    def test_a_held_dungeon_0_is_not_the_recall_destination(self):
+        """n1-e life-019 14:06 held dungeon 0 as its target and recalled with 'rha'.  DECLARED
+        CONSTRUCTED: the target set to dungeon 0.  The town's recall destination drops it for a
+        safe alternate, and the town end's dive below the refused Angband never picks it."""
+        self.policy._target_dungeon_id = WILDERNESS_DUNGEON_ID
+        with redirect_stdout(io.StringIO()):
+            _destination, dungeon_id = self.policy._town_recall_destination(
+                self.board, safety_gate=False)
+        self.assertNotEqual(dungeon_id, WILDERNESS_DUNGEON_ID)
+        self.policy._target_dungeon_id = stockout.ANGBAND
         with redirect_stdout(io.StringIO()):
             answer = town_end_dive.town_end_key(self.policy, self.board, stockout.LIVE_LEAVES,
                                                 ("recall_departure_ready",))
