@@ -184,6 +184,9 @@ class QuestFloorNavigator:
     # none (quest_room_sweep ``_note_contact``: the walk hands the floor to kill_all_patrol).  Same rule.
     sweep_round_contact = False
     sweep_found_nothing = False
+    # The stops gave no step on a board (quest_room_sweep ``walk_key``): the plan's walk is over for
+    # this visit and its own end (the patrol, then the give-up) answers.  Same rule.
+    sweep_walk_ended = False
     # The sides of QUEST_33 seen mixed and summoning at each other (quest_mixed_assault, owner
     # 2026-11-23 「加速して向かい、強引に邪悪側を排除する。」): latched until the side to kill is dead.
     # Same rule.
@@ -277,6 +280,7 @@ class QuestFloorNavigator:
         self.remain_shown = {}
         self.sweep_round_contact = False
         self.sweep_found_nothing = False
+        self.sweep_walk_ended = False
         self.mixed_assault = False
         self.mixed_assault_goal = None
         self.summon_chase = None
