@@ -63,7 +63,6 @@ class TownEndDiveBeforeFundraise1218Test(unittest.TestCase):
 
     def test_a_short_purse_keeps_the_fundraising(self):
         row = copy.deepcopy(STOP)
-        # TEST_FAKERY_LINT_ALLOW: recorded-mutated: the purse under the fundraising's own start is the condition under test
         row["player"]["gold"] = FUNDRAISING_START_GOLD - 1
         policy, board = self.fresh(row)
         self.assertTrue(town_end_dive.gold_short(policy, board))
