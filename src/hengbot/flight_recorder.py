@@ -254,6 +254,9 @@ def policy_state(policy, snapshot=None) -> dict[str, Any]:
         "_home_knowledge_current",
         "_home_knowledge_valid_before",
         "_home_page_size",
+        # The Magic-Eater device lists the policy holds (kind -> (game turn, rows)), so a stop
+        # capture replays the battle with the charges the live policy read (2026-12-18).
+        "_me_device_lists",
         # The class-16 staff sequence: its stage, remaining staffs and the
         # completed stages' turns (owner 2026-10-31).
         "_me_staff_sequence",

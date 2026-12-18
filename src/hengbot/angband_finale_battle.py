@@ -285,6 +285,14 @@ class Battle:
     # (name, y, x) and why the last stand search found none.  Class defaults.
     shunned_seen: tuple = ()
     no_stand: str | None = None
+    # For the decision record only (``report``): (game turn, stand cell, reason) of the last stand
+    # ``_stand_key`` gave up, the reason a short fixed string per refusing check (``_give_up``);
+    # the refusal of the way around's first move (``_around_move``) on this board; and the Stone
+    # to Mud charges the battle read on its last board (sealed_pocket ``melt_charges``).  Class
+    # defaults: restored checkpoints predate them.
+    stand_given_up: tuple | None = None
+    around_refused: str | None = None
+    melt_charges_seen: int | None = None
     # The 周辺感知 of ``_resurvey_key`` on this floor: (y, x, the board's known cells then) each,
     # once per area (``RESURVEY_SPACING``).  A class default: restored checkpoints predate it.
     surveys: tuple = ()
@@ -398,8 +406,17 @@ def report(policy) -> dict | None:
             "escape": getattr(held, "escape", None),
             "recall_why": list(getattr(held, "recall_why", ())),
             "shut": getattr(held, "shut_boards", 0),
+            "stand_given_up": (list(held.stand_given_up)
+                               if getattr(held, "stand_given_up", None) is not None else None),
+            "melt_charges": getattr(held, "melt_charges_seen", None),
         }
     return entry
+
+
+def _give_up(snapshot, held: Battle, cell: tuple, reason: str | None) -> None:
+    """Note for the decision record (``report``) why ``_stand_key`` gives up the stand on
+    ``cell`` on this board.  Record only: no decision reads it."""
+    held.stand_given_up = (snapshot.turn, list(cell), reason or "unknown")
 
 
 def _known_hostiles(snapshot) -> list:
@@ -650,15 +667,24 @@ def _around_move(policy, snapshot, first: Position, target, *,
     if first in set(policy._walkable_neighbors(snapshot, here, allow_damaging=False)):
         policy.last_reason = reason
         return policy._step_toward(snapshot, first)
+    held = battle(policy, snapshot)
     grid = snapshot.grids.get(first)
     if grid is not None and _open(grid):
         # An open cell no walk enters (a monster, a refused step) is no wall: a beam aimed at it
         # flies on to the first wall beyond, which may be the one the 先手 rule keeps.
+        held.around_refused = "around-open-unwalkable"
         return None
-    if (_opens_line(policy, snapshot, here, first, target.position)
-            or _melt_exposes(policy, snapshot, first)):
+    if _opens_line(policy, snapshot, here, first, target.position):
+        held.around_refused = "around-melt-opens-line"
         return None
-    return _battle_melt(policy, snapshot, first)
+    if _melt_exposes(policy, snapshot, first):
+        held.around_refused = "around-melt-exposes"
+        return None
+    melted = _battle_melt(policy, snapshot, first)
+    if melted is None:
+        held.around_refused = ("around-melt-dud" if first in _duds(held)
+                               else "around-melt-unavailable")
+    return melted
 
 
 def _survey_key(policy, snapshot) -> str | None:
@@ -782,6 +808,8 @@ def _observe(policy, snapshot, held: Battle) -> None:
     held.summoned = (any(summon_response.summons_of(message) for message in snapshot.messages)
                      or chaotic_summons(snapshot, held))
     held.prior_monsters = frozenset(_monster_indices(snapshot))
+    from hengbot import sealed_pocket  # import cycle
+    held.melt_charges_seen = sealed_pocket.melt_charges(policy, snapshot)
     _note_dud_melt(snapshot, held)
     held.shunned_seen = tuple((monster.name, monster.position.y, monster.position.x)
                               for monster in shunned(policy, snapshot))
@@ -1587,6 +1615,7 @@ def _stand_key(policy, snapshot, held: Battle, target) -> str | None:
         if ray is not None and ray[1] >= STAND_SAFE_DISTANCE:
             stand = held.stand = Stand(stand.cell, aim, ray[0], ray[1], stand.held)
         else:
+            _give_up(snapshot, held, stand.cell, "off-ray")
             stand = held.stand = None
     # A held stand is kept while its cell may still be a stand (``_stand_cell``, the test that drew
     # it: a stand the way around reaches is an unshown cell or a meltable wall until the player
@@ -1595,6 +1624,8 @@ def _stand_key(policy, snapshot, held: Battle, target) -> str | None:
     # was not open; Oberon paced (18,29)<->(18,30), the redraw gave (18,47) and (18,48) in turn,
     # and the way around to each began with the other's step ('9'/'6' at (12,27)/(11,28)).
     if stand is None or not _stand_cell(policy, snapshot, stand.cell, unshown=True):
+        if stand is not None:
+            _give_up(snapshot, held, stand.cell, "not-a-stand-cell")
         held.no_stand = None
         stand = held.stand = _choose_stand(policy, snapshot, aim)
     if stand is None:
@@ -1605,8 +1636,11 @@ def _stand_key(policy, snapshot, held: Battle, target) -> str | None:
         if step is None:
             # No walk reaches the stand: the way around it (permanent rock never crossed).
             way = _around_way(policy, snapshot, {goal})
+            held.around_refused = None
             moved = _around_move(policy, snapshot, way[1], target) if way is not None else None
             if moved is None:
+                _give_up(snapshot, held, stand.cell,
+                         held.around_refused if way is not None else "no-way-around")
                 held.stand = None
             return moved
         key = policy._step_toward(snapshot, step)
@@ -1624,6 +1658,7 @@ def _stand_key(policy, snapshot, held: Battle, target) -> str | None:
         stand = held.stand = Stand(stand.cell, aim, ray[0], ray[1], stand.held)
     walls = _walls_between(snapshot, stand)
     if walls is None:
+        _give_up(snapshot, held, stand.cell, "permanent-wall")
         held.stand = None
         return None
     if walls:
@@ -1639,11 +1674,13 @@ def _stand_key(policy, snapshot, held: Battle, target) -> str | None:
                 policy.last_reason = HOLD_REASON
                 return WAIT_KEY
             held.refused.add((stand.cell, aim))
+            _give_up(snapshot, held, stand.cell, "last-wall-opens-line")
             held.stand = None
             return _stand_key(policy, snapshot, held, target)
         if _melt_exposes(policy, snapshot, Position(*walls[0])):
             # Owner 2026-11-24 「射線を通さないように」: this melt opens a strong non-target's line.
             held.refused.add((stand.cell, aim))
+            _give_up(snapshot, held, stand.cell, "wall-melt-exposes")
             held.stand = None
             return _stand_key(policy, snapshot, held, target)
         stand.held = 0
@@ -1658,10 +1695,12 @@ def _stand_key(policy, snapshot, held: Battle, target) -> str | None:
             # close-in stepped '7' to (9,24) and the stand walk '3' back, 39 times broken by the
             # livelock's teleport (all 39 of the floor's Teleportation scrolls).
             held.refused.add((stand.cell, aim))
+            _give_up(snapshot, held, stand.cell, "wall-melt-refused")
             held.stand = None
             return _stand_key(policy, snapshot, held, target)
         return melted
     if stand.held >= OPEN_STAND_WAIT:
+        _give_up(snapshot, held, stand.cell, "open-wait-limit")
         held.stand = None
         return None
     stand.held += 1
