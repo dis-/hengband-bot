@@ -230,16 +230,29 @@ def decision_memo(policy, name, snapshot, key, compute):
     return value
 
 
+@contextmanager
+def reservation_decision_scope(policy):
+    """One decision's local views (reservations, ``decision_memo``), dropped on exit.
+
+    ``choose_key`` runs in one (``reservation_decision``); so does the decision row's facts
+    capture (cli ``_capture_decision_facts``), which reads the same snapshot-derived answers
+    hundreds of times a town board and, outside a scope, rebuilt every one of them each time
+    (n1-e life-020 2026-12-18: facts 535 ms a town decision against choose_key 227 ms).
+    """
+    token = _decision.set({
+        "policy": policy, "view": None, "shadow": [], "skips": {}, "memo": {},
+    })
+    try:
+        yield
+    finally:
+        _decision.reset(token)
+
+
 def reservation_decision(function):
     @wraps(function)
     def run(policy, snapshot):
-        token = _decision.set({
-            "policy": policy, "view": None, "shadow": [], "skips": {}, "memo": {},
-        })
-        try:
+        with reservation_decision_scope(policy):
             return function(policy, snapshot)
-        finally:
-            _decision.reset(token)
     return run
 
 
