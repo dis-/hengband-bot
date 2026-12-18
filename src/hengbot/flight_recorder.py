@@ -280,6 +280,11 @@ def policy_state(policy, snapshot=None) -> dict[str, Any]:
         "_opening_q1_failure",
         # The Q1 carries lowered to what the gold buys (owner 2026-10-31).
         "_quest_carry_lowered",
+        # The cells the walks keep off that a floor plan's own route search reads (left_cells, the
+        # warning's refusals): with the navigators below, why a plan's walk found no path
+        # (n1-b life-460, Quest 33, 2026-12-18).
+        "_left_cells",
+        "_warning_refused_cells",
     )
     # Include every simple mode/latch/counter as cheap insurance against a field
     # omitted from a hand-maintained diagnostic list.
@@ -319,6 +324,24 @@ def policy_state(policy, snapshot=None) -> dict[str, Any]:
             name: jsonable(getattr(policy, name, None)) for name in required_names
         },
         "modes_and_latches": simple,
+        "quest_navigators": quest_navigator_summary(policy),
+    }
+
+
+def quest_navigator_summary(policy) -> dict[str, Any]:
+    """Every quest floor navigator's own state, by quest: the dataclass fields that
+    ``modes_and_latches`` lists are four; the room sweep's stage, round, wait turns, chosen and spent
+    waits, the split's kills and the walk's end are instance attributes (QuestFloorNavigator class
+    defaults rebound per floor).  The battlefield (the quest's fixed map, in the quest knowledge) is
+    left out.  n1-b life-460 (Quest 33, 2026-12-18): the capture could not say why the room sweep
+    gave no step, as none of these was recorded."""
+    navigators = getattr(policy, "_quest_navigators", None) or {}
+    return {
+        str(quest_id): {
+            name: jsonable(value) for name, value in sorted(vars(navigator).items())
+            if name != "battlefield" and not callable(value) and not name.startswith("__")
+        }
+        for quest_id, navigator in sorted(navigators.items())
     }
 
 
