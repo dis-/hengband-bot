@@ -22,6 +22,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from hengbot import departure_leaf_classes
 from hengbot.policy_constants import WAIT_KEY
 
 REASON = "town_end_dive"
@@ -87,11 +88,28 @@ ABILITY_LEAVES = frozenset({"depth_abilities", "equipment_departure_ready"})
 
 def town_end_key(policy: Any, snapshot: Any, unmet: tuple[str, ...],
                  purchase_gaps: tuple[str, ...]) -> str | None:
-    """The town end's leaves are only the target's abilities (nothing to buy): the deepest dungeon
-    the character may enter instead of the 1F mining it would adopt or start and the survival
-    stop (coordinator 2026-12-18), else None."""
-    if (not unmet or "depth_abilities" not in unmet or not set(unmet) <= ABILITY_LEAVES
-            or set(purchase_gaps) & set(unmet) or snapshot.player.recalling):
+    """The town end's leaves are the target's abilities and, beside them, only leaves it may depart
+    without: the deepest dungeon the character may enter instead of the 1F mining it would adopt or
+    start and the survival stop (coordinator 2026-12-18), else None.
+
+    A leaf beside the abilities must be waivable (departure_leaf_classes ``town_end_waivable``: a
+    TOP_UP at or above its line, or OPTIONAL), so a real survival shortage (no Recall scroll, no
+    food, no light) keeps the verdict.  A purchase gap among them is no reason to mine unless the
+    purse is what refuses it (``purse_short``): a stock-out at every reachable shop with the gold
+    far above the price is not fixed by a 1F run.  n1-a life-550 2026-12-18 11:10:57: Word of
+    Recall 8 of 11 (adequate), every town out of stock, 130,474 gold, the 1F set adopted and
+    town:blocked:survival:depth_abilities.
+    """
+    if not unmet or "depth_abilities" not in unmet or snapshot.player.recalling:
+        return None
+    gaps = set(purchase_gaps) & set(unmet)
+    if gaps & ABILITY_LEAVES:
+        return None
+    beside = tuple(leaf for leaf in unmet if leaf not in ABILITY_LEAVES)
+    if beside:
+        if set(departure_leaf_classes.town_end_waivable(policy, snapshot, beside)) != set(beside):
+            return None
+    if any(purse_short(policy, snapshot, leaf) for leaf in gaps):
         return None
     if held(policy):
         # Held already and the leaf still unmet: picking again would yield board after board.
@@ -100,3 +118,26 @@ def town_end_key(policy: Any, snapshot: Any, unmet: tuple[str, ...],
     if target is None:
         return None
     return key(policy, snapshot, target)
+
+
+def purse_short(policy: Any, snapshot: Any, leaf: str) -> bool:
+    """A seen shelf row of a short supply of ``leaf`` is refused by the purse (item_reservation
+    ``purchase_funded``): gold the 1F mining could earn.  Rows refused only by the pack or the
+    weight, or no row at all (a stock-out), are not."""
+    from hengbot.departure_readiness import readiness_table
+    from hengbot.item_reservation import purchase_funded
+    ledger = policy._supply_ledger(snapshot, policy._planned_depth())
+    short = [kind for kind in readiness_table(policy, snapshot).leaf_kinds(leaf)
+             if kind in ledger and ledger[kind].count < ledger[kind].required_departure]
+    pages = dict(getattr(policy, "_town_supplier_stock", {}))
+    if snapshot.store is not None:
+        pages[snapshot.store.store_type] = snapshot.store
+    for kind in short:
+        for store_type in ledger[kind].stores:
+            page = pages.get(store_type)
+            if page is None:
+                continue
+            if any(policy._supply_ware(snapshot, kind, store_type, item)
+                   and not purchase_funded(policy, snapshot, item, 1) for item in page.items):
+                return True
+    return False
