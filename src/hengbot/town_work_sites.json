@@ -4793,6 +4793,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "flight_recorder.py:quest_navigator_summary": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "floor_identify.py:_source_key": {
     "classification": "producer",
     "rows": [
@@ -19491,7 +19498,21 @@
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "quest_room_sweep.py:_walk_end_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "quest_room_sweep.py:key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "quest_room_sweep.py:no_walk_key": {
     "classification": "producer",
     "rows": [
       "survival"
