@@ -104,5 +104,53 @@ class TownEndEquipmentStop1218Test(unittest.TestCase):
         self.assertIsNone(self.policy._alternate_dungeon)
 
 
+SURVIVAL = json.loads(lzma.decompress((FIXTURE / "survival.json.xz").read_bytes()).decode("utf-8"))
+ABILITY_LEAVES = ("depth_abilities", "equipment_departure_ready")
+
+
+class TownEndSurvivalDepthAbilities1218Test(unittest.TestCase):
+    """09:44:13 the town end's leaves were depth_abilities and equipment_departure_ready
+    (<town-end-safer>), it adopted the open 1F set (mode prepare, 100,000+ gold), closed it, and
+    stopped on town:blocked:survival:depth_abilities.  Pins: (d) those leaves with nothing to buy
+    take the deepest enterable dungeon (town_end_dive ``town_end_key``); (e) a purchase gap among
+    them, another leaf, or the dive already held leave the town end's verdict as it was."""
+
+    def setUp(self):
+        holder = TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        self.policy = _policy(Path(holder.name), dict(MONRACE))
+        with redirect_stdout(io.StringIO()):
+            self.policy.prime(parse_snapshot(copy.deepcopy(SURVIVAL), MONRACE))
+        self.board = parse_snapshot(copy.deepcopy(SURVIVAL), MONRACE)
+        self.policy._target_dungeon_id = ANGBAND
+
+    def answer(self, unmet=ABILITY_LEAVES, gaps=()):
+        with redirect_stdout(io.StringIO()):
+            return town_end_dive.town_end_key(self.policy, self.board, unmet, gaps)
+
+    def test_record(self):
+        self.assertTrue(self.board.in_town)
+        self.assertGreaterEqual(self.board.player.gold, 100_000)
+        self.assertEqual(self.board.dungeon_recall_depths[ANGBAND], 90)
+        self.assertIn("resist_shard",
+                      self.policy._missing_required_abilities(self.board, 90, owned=True))
+
+    def test_the_ability_leaves_take_the_deepest_enterable_dungeon(self):
+        self.assertEqual(self.answer(), WAIT_KEY)
+        self.assertEqual(self.policy._target_dungeon_id, DEEPEST_ENTERABLE)
+        self.assertTrue(town_end_dive.held(self.policy))
+
+    def test_other_leaves_keep_the_verdict(self):
+        self.assertIsNone(self.answer(gaps=("depth_abilities",)))
+        self.assertIsNone(self.answer(unmet=(*ABILITY_LEAVES, "food_ready")))
+        self.assertIsNone(self.answer(unmet=("equipment_departure_ready",)))
+        self.assertEqual(self.policy._target_dungeon_id, ANGBAND)
+
+    def test_a_held_dive_is_not_picked_again(self):
+        self.assertEqual(self.answer(), WAIT_KEY)
+        self.assertIsNone(self.answer())
+        self.assertEqual(self.policy._target_dungeon_id, DEEPEST_ENTERABLE)
+
+
 if __name__ == "__main__":
     unittest.main()

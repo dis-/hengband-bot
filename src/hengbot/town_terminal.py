@@ -40,7 +40,7 @@ from hengbot.policy_constants import (
 from hengbot.departure_readiness import readiness_table
 from hengbot.item_identity import sale_identity_of_signature
 from hengbot.departure_rescues import rescue_key
-from hengbot import sale_progress, store_settlement, unwieldable_digger
+from hengbot import sale_progress, store_settlement, town_end_dive, unwieldable_digger
 from hengbot.home_visit import HomeVisitKind
 from hengbot.town_pack_budget import permits
 from hengbot.quest_entry_requirements import allows_overweight_travel
@@ -2905,6 +2905,16 @@ def town_end_key(policy: Any, board: Any) -> str:
     if identification_wait.release(
             policy, board, (*material.survival_unmet, *material.unmet)):
         material = gather_town_end(policy, board)
+    # Coordinator 2026-12-18 (n1-a life-550 09:44:17): only the target's abilities unmet and nothing
+    # to buy -- the deepest dungeon the character may enter, before the 1F mining set the end would
+    # adopt or start and the survival stop (town_end_dive).
+    dive = town_end_dive.town_end_key(policy, board, (*material.survival_unmet, *material.unmet),
+                                      material.purchase_gaps)
+    if dive is not None:
+        if material.mining_set_open:
+            # The open 1F set would take the departure first: the dive answers its leaves.
+            town_end_mining.close_unfinishable(policy, board)
+        return dive
     end = verdict_town_end(material)
     if end.kind == "adopt":
         return adopted_set_key(policy, board, end.conditions)

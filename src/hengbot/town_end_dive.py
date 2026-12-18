@@ -77,3 +77,26 @@ def settle(policy: Any, snapshot: Any, *, returned: bool) -> bool:
     alternate_lease.forget(policy)
     setattr(policy, dive_floor.STATE, None)
     return True
+
+
+# The departure leaves a dive elsewhere answers: the target's abilities at its landing and the
+# equipment departure that waits for them.  Neither is bought (n1-a life-550 2026-12-18 09:44:17,
+# town:blocked:survival:depth_abilities after a 1F mining set adopted with 100,000 gold).
+ABILITY_LEAVES = frozenset({"depth_abilities", "equipment_departure_ready"})
+
+
+def town_end_key(policy: Any, snapshot: Any, unmet: tuple[str, ...],
+                 purchase_gaps: tuple[str, ...]) -> str | None:
+    """The town end's leaves are only the target's abilities (nothing to buy): the deepest dungeon
+    the character may enter instead of the 1F mining it would adopt or start and the survival
+    stop (coordinator 2026-12-18), else None."""
+    if (not unmet or "depth_abilities" not in unmet or not set(unmet) <= ABILITY_LEAVES
+            or set(purchase_gaps) & set(unmet) or snapshot.player.recalling):
+        return None
+    if held(policy):
+        # Held already and the leaf still unmet: picking again would yield board after board.
+        return None
+    target = getattr(policy, "_target_dungeon_id", None)
+    if target is None:
+        return None
+    return key(policy, snapshot, target)
