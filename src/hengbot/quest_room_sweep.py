@@ -623,14 +623,7 @@ def _advance(policy, snapshot, navigator, plan, blocked=()) -> str | None:
     # spent the quest is given up (quest_sweep_end).  Asked here: a None from this plan would fall to the
     # fixed quest's hold.
     if _walk_over(policy, snapshot, navigator, plan):
-        from hengbot import kill_all_patrol   # it reads the navigator, which imports this module
-
-        patrolled = kill_all_patrol.key(policy, snapshot)
-        if patrolled is not None and policy.last_reason != kill_all_patrol.STOP_REASON:
-            return patrolled
-        # The patrol's rounds found nothing (or no patrol applies): the quest is given up
-        # (quest_sweep_end, owner 2026-11-17 「固定クエストの失敗処理（諦めて帰還）はそんなに手厚くしなくていい」).
-        return quest_sweep_end.give_up_key(policy, snapshot)
+        return _walk_end_key(policy, snapshot)
     # QUEST_33 (owner 2026-11-23 「加速して向かい、強引に邪悪側を排除する。」): the sides mixed, the assault
     # on the side to kill where it is known (quest_mixed_assault).
     mixed = quest_mixed_assault.active(policy, snapshot, navigator, plan)
@@ -744,8 +737,33 @@ def _advance(policy, snapshot, navigator, plan, blocked=()) -> str | None:
     return None
 
 
+def _walk_end_key(policy, snapshot) -> str | None:
+    """The plan's walk is over: the KILL_ALL patrol (its detection, hunt and rounds), and with its
+    rounds spent (or no patrol applying) the quest given up (quest_sweep_end, owner 2026-11-17
+    「固定クエストの失敗処理（諦めて帰還）はそんなに手厚くしなくていい」)."""
+    from hengbot import kill_all_patrol  # it reads the navigator, which imports this module
+
+    patrolled = kill_all_patrol.key(policy, snapshot)
+    if patrolled is not None and policy.last_reason != kill_all_patrol.STOP_REASON:
+        return patrolled
+    return quest_sweep_end.give_up_key(policy, snapshot)
+
+
 def walk_key(policy, snapshot) -> str | None:
-    """A quiet board on such a floor, through the navigator: walk on."""
+    """A quiet board on such a floor, through the navigator: walk on.
+
+    A None (``_advance`` gave no step) leaves the board to the general plan's other answers (its fire,
+    its blow); when none takes it, the general plan reaches its hold and asks ``no_walk_key``: the plan's
+    walk is over for this visit (``sweep_walk_ended``) and its own end answers from then on
+    (``_walk_end_key``), as the floor is this plan's (quest_hold_owner).  That hold once answered with
+    the general plan's retake of QUEST_33's ``hold_position`` and its wait there, which nothing on the
+    floor ends.  n1-b life-460 (Golem Magic-Eater Lv46, HP 926/926,
+    Quest 33, 2026-12-18 10:19:43): after the summons' fight and nine boards of sweep-walk the stops
+    gave none, ``quest-strategy:retake-hold`` walked 46 steps back to the entry stair [13,39] and
+    ``quest-strategy:hold`` waited there 2,000 boards with nothing in view, until the navigator's hold
+    budget named it ``quest:blocked:hold`` (10:26:01) and the watcher stopped the bot.  The end is
+    latched, not read again each board, so a cell the walk cannot leave and a cell the patrol steps to
+    do not alternate: the patrol's rounds are bounded (kill_all_patrol ``ROUNDS``), then the leave."""
     plan = _plan(policy, snapshot)
     if plan is None:
         return None
@@ -757,10 +775,26 @@ def walk_key(policy, snapshot) -> str | None:
     quest_detect_remaining.observe(policy, snapshot, navigator, plan)
     quest_mixed_assault.observe(policy, snapshot, navigator, plan)
     _note_gone(policy, snapshot, navigator, plan)
+    if navigator.sweep_walk_ended:
+        return _walk_end_key(policy, snapshot)
     mark = _walk_mark(navigator)
     walked = _advance(policy, snapshot, navigator, plan)
     _note_contact(policy, snapshot, navigator, walked, enemy=lambda: False, mark=mark)
     return walked
+
+
+def no_walk_key(policy, snapshot) -> str | None:
+    """The general plan reached its hold on this floor: the stops gave no step (``walk_key`` None) and
+    no other answer of the general plan took the board.  The plan's walk is over for the visit
+    (``sweep_walk_ended``, latched) and its own end answers (``_walk_end_key``), not the hold."""
+    navigator = _navigator(policy, snapshot, snapshot.floor_key[2])
+    navigator.sweep_walk_ended = True
+    return _walk_end_key(policy, snapshot)
+
+
+def owns_floor(policy, snapshot) -> bool:
+    """This floor's plan is a room sweep: its walk and its end own movement (quest_hold_owner)."""
+    return _plan(policy, snapshot) is not None
 
 
 # -- the attacker no one sees ----------------------------------------------------------

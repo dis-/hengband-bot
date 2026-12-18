@@ -22,9 +22,19 @@ By kind of plan and phase:
                                (Q32 always: it has no light phase; Q22       that may still come
                                up to 2 steps; Q31 none)                      denies it (``_verdict``)
                                after the post-wave light (Q22, Q31)          the sweep
- room sweep (Q25 Q33)          (quest_room_sweep: its stops wait, the stop's
-                               ``meet_turns``; no hold to retake)
+ room sweep (Q25 Q33)          every phase                                   the room sweep: its stops
+                                                                             wait (``meet_turns``); a
+                                                                             walk with no step ends in
+                                                                             its own patrol and give-up
+                                                                             (quest_room_sweep
+                                                                             ``no_walk_key``), never the
+                                                                             plan's ``hold_position``
  ============================  ===========================================  ==========================
+
+QUEST_33 has a ``hold_position`` ([13,39], the entry stair, where the sweep's first stop waits); the
+general plan's retake and wait there were reached whenever the room sweep answered None, and nothing
+on the floor ended that wait (``hold_owns_after_walk``; n1-b life-460, Quest 33, 2026-12-18 10:19:43:
+46 boards of retake-hold, then 2,000 of hold with nothing in view, until ``quest:blocked:hold``).
 
 The verdict between the opening hold and the light (``_verdict``) keeps the player at the hold for an
 awake hostile that may come (not fleeing, not a distant never-mover, not a race the plan walks to) or
@@ -47,6 +57,14 @@ is left is placed to be walked to (Q31's TELE_TO フオルン, prediction 103, n
 from __future__ import annotations
 
 from hengbot import quest_sweep_target
+
+
+def hold_owns_after_walk(policy, snapshot) -> bool:
+    """The general plan's hold and sweep may answer once the floor plans' walks gave none: not on a
+    room sweep's floor (the table's last row), where that walk's own end answers."""
+    from hengbot import quest_room_sweep  # it reads policy_quest's helpers through the policy
+
+    return not quest_room_sweep.owns_floor(policy, snapshot)
 
 
 def may_leave(policy, snapshot, profile, hostiles, *, hold, initial_hold_complete: bool,

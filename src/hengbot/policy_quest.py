@@ -4550,6 +4550,10 @@ class QuestMixin(OpeningRouteMixin):
             self.last_reason = "quest-strategy:recover-torch"
             return self._step_toward(snapshot, pickup_step)
 
+        # A room sweep's floor is its own (quest_hold_owner ``hold_owns_after_walk``): reaching the
+        # hold here means its stops gave no step; their end answers, not the retake and the wait.
+        if hold is not None and not quest_hold_owner.hold_owns_after_walk(self, snapshot):
+            return quest_room_sweep.no_walk_key(self, snapshot)
         if not may_leave_hold and hold is not None and snapshot.player.position != hold:
             step = self._quest_strategy_route_step(snapshot, profile, hold)
             if step is not None:
