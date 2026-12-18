@@ -23413,6 +23413,17 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "angband_finale_battle.py:_escape_destruction_key": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon only: angband_finale_battle.key answers only on Angband 99F/100F with the readiness latched (applies), or on Angband 95F-98F for the small-floor option (_small_floor refuses the town).",
+    "evidence": "The ordinary *Destruction* on the others (_clear_key) in the finale teleport's place off the instant-death board (deep_teleport.instant_death_in_fire) with the target beyond distance 2 (owner 2026-11-14 「当てはまらない時は破壊または近寄って破壊を試みる」, confirmed for 99F/100F 2026-12-19).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "angband_finale_battle.py:_destroy": {
     "classification": "dungeon-only",
     "rows": [
@@ -23914,18 +23925,7 @@
       "survival"
     ],
     "context": "Dungeon only: called from angband_finale_battle's recovery and fight, which answer only on Angband 99F/100F with the readiness latched (applies).",
-    "evidence": "Owner 2026-11-20 Q3: the absorbed Healing (me_absorbed_substitutes.item_cast_key), else a carried Potion of Healing.",
-    "admission": "_town_producer_entry / town_work.validate_emit",
-    "observer": "shadow-v1 (effect observers pending later slices)",
-    "delegation": "row-specific selected operation; shared child rows remain shadow"
-  },
-  "angband_finale_battle.py:_full_heal": {
-    "classification": "dungeon-only",
-    "rows": [
-      "survival"
-    ],
-    "context": "Dungeon only: called from angband_finale_battle's recovery and fight, which answer only on Angband 99F/100F with the readiness latched (applies).",
-    "evidence": "Owner 2026-11-26 「満タンにしてから行動するべき」: the recovery's heal to the full HP, the absorbed Healing (me_absorbed_substitutes.item_cast_key) for any deficit, a Potion of Healing for 300 or more (_heal).",
+    "evidence": "Owner 2026-11-20 Q3: the absorbed Healing (me_absorbed_substitutes.item_cast_key), else a carried Potion of Healing; also the recovery's and the leave's heal to the full HP for any deficit (owner 2026-11-26 「満タンにしてから行動するべき」).",
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"

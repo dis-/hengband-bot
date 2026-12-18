@@ -190,6 +190,13 @@ _rows(EXCLUDED, "destruction_use",
       "leaving them (destruction_use: emergency:destruction[:<sight trigger>][:absorbed-power|"
       ":realm-spell])",
       EMERGENCY_DESTRUCTION_PATTERN)
+# The 99F/100F battle's ordinary *Destruction* in its own teleport's place off the 即死 board
+# (angband_finale_battle ``_escape_destruction_key``, owner 2026-11-14 and 2026-12-19): the same kind
+# as every use; its own row so the finale ledger can count it by the reason.
+_rows(EXCLUDED, "angband_finale_battle",
+      "owner 2026-11-04 「破壊の回数だけでは帰還しない」, as every *Destruction* (coordinator 2026-12-19 "
+      "finale-crowd-destruction-1219: the *Destruction* in the finale teleport's place off the 即死 board)",
+      "emergency:destruction:angband-finale-instead-of-teleport*")
 _rows(EXCLUDED, ("me_powers", "sent_away_t1"),
       "the absorbed Teleport Other moves the enemy, not the player (owner 2026-11-09 E handles it)",
       "me-power:*:teleport-away")

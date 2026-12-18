@@ -55,15 +55,20 @@ The per-board order (``key``), the first that answers wins:
     until the HP is back at 800, a *Healing* between included: ``Battle.hit_below``), the target within
     distance 2, or the target and another monster both in the line of fire (``crowded``); the
     next boards recover (``RECOVER``);
+    but a summon, the HP below 800 after a hit or ``crowded`` off the 即死 board (deep_teleport
+    ``instant_death_in_fire``) with the target not within distance 2 is answered by the ordinary
+    *Destruction* on the others where ``_clear_key`` allows it (``_escape_destruction_key``,
+    owner 2026-11-14 「当てはまらない時は破壊または近寄って破壊を試みる」), and the next boards
+    recover as after the teleport;
  4. the arrival sweep (``SWEEP``): *Destruction* over the whole floor, the target allowed: cast on
     a known floor cell no circle covers yet, at least ``SWEEP_SPACING`` from every earlier circle
     while one is left (then on the gaps), walking to the nearest such cell; the map after each use
     (周辺感知) shows the floor further;
  5. the recovery after a teleport: once no awake hostile is in view, Restore Mana while the
-    rocket can take a potion's refill, then the heal to the full HP (``_full_heal``: the absorbed
-    Healing for any deficit, a Potion of Healing for a deficit of its 300 or more; owner
-    2026-11-26 「満タンにしてから行動するべき」), never a rest (owner 2026-11-21
-    「99F 100Fでの休憩は許可していない」); then on to the last-seen cell;
+    rocket can take a potion's refill, then the heal to the full HP (``_heal``: the absorbed
+    Healing, else a Potion of Healing, for any deficit; owner 2026-11-26
+    「満タンにしてから行動するべき」), never a rest (owner 2026-11-21 「99F 100Fでの休憩は
+    許可していない」); then on to the last-seen cell;
  6. the battle: the ordinary *Destruction* on the other monsters while the target is shown
     nowhere (owner 2026-11-23 「テレパシーに映らなければ破壊を使って良い」「普通の *破壊* だけにする」); haste and the Resistance potion; the powered Rocket when
     a line projects and HP - cost >= 800 (the SPELL style: Mana Storm with the MP for it,
@@ -118,6 +123,8 @@ SWEEP_SUFFIX = f":{REASON}-sweep"
 STALEMATE_SUFFIX = f":{REASON}-stalemate"
 STALEMATE_WALK_REASON = f"{REASON}:stalemate-walk"
 CLEAR_SUFFIX = f":{REASON}-clear"
+# The ordinary *Destruction* on the others in the teleport's place (``_escape_destruction_key``).
+ESCAPE_SUFFIX = f":{REASON}-instead-of-teleport"
 SWEEP_WALK_REASON = f"{REASON}:sweep-walk"
 MAP_REASON = f"{REASON}:map"
 HASTE_REASON = f"{REASON}:haste"
@@ -156,9 +163,6 @@ SWEEP_SPACING = 20
 # The sweep ends after this many refused uses in a row (a damaged target in the circle, a
 # failed cast's fallback).
 SWEEP_REFUSALS = 3
-# A Potion of Healing's 300 (quaff-effects.cpp hp_player(300)): a smaller deficit is healed by the
-# absorbed Healing only (owner 2026-11-26 「満タンにしてから」, ``_full_heal``), never rested off.
-HEAL_DEFICIT = 300
 ROCKET = ("wand", 29)
 # Powerful Activation's *Destruction* radius 18 + randint0(5): no rung of the battle casts it at
 # the other monsters any more (``_clear_key``, owner 2026-11-23 「普通の *破壊* だけにする」).
@@ -948,7 +952,7 @@ def _leave_key(policy, snapshot, held: Battle, target, *, cornered: bool) -> str
     Serpent, Oberon -- is healed to full and teleported away, which costs nothing on a leave),
     else the absorbed Staff of Teleportation (``_teleport`` reads a scroll first and stops at an
     unreadable one), else the heal.  Otherwise: the step out of the target's line of fire and
-    the strong non-targets' (``_leave_step``), the heal to the full HP (``_full_heal``), the
+    the strong non-targets' (``_leave_step``), the heal to the full HP (``_heal``), the
     ordinary *Destruction* on the others where the battle's rule allows it (``_clear_key``),
     and the hold.
 
@@ -979,9 +983,8 @@ def _leave_key(policy, snapshot, held: Battle, target, *, cornered: bool) -> str
         key = policy._step_toward(snapshot, step)
         policy.last_reason = OUT_OF_LINE_REASON
         return key
-    deficit = player.max_hp - player.hp
-    if deficit > 0:
-        healed = _full_heal(policy, snapshot, deficit)
+    if player.hp < player.max_hp:
+        healed = _heal(policy, snapshot)
         if healed is not None:
             return healed
     cleared = _clear_key(policy, snapshot, held)
@@ -1177,18 +1180,6 @@ def _heal(policy, snapshot) -> str | None:
     return _quaff(policy, snapshot, angband_finale.HEALING, HEAL_REASON)
 
 
-def _full_heal(policy, snapshot, deficit: int) -> str | None:
-    """The recovery's heal (``_recover_key``): the absorbed Healing for any ``deficit``, a carried
-    Potion of Healing only for ``HEAL_DEFICIT`` or more (``_heal``'s order)."""
-    from hengbot.me_absorbed_substitutes import item_cast_key
-    if deficit >= HEAL_DEFICIT:
-        return _heal(policy, snapshot)
-    key = item_cast_key(policy, snapshot, angband_finale.HEALING)
-    if key is not None:
-        policy.last_reason = ABSORBED_HEAL_REASON
-    return key
-
-
 def _rod_list_fresh(policy, snapshot) -> bool:
     """The rod list was displayed on this game turn and no Restore Mana came after it
     (``rocket_list_fresh``'s mark): its rows are the rods' charges now."""
@@ -1368,7 +1359,7 @@ def _sweep_key(policy, snapshot, held: Battle) -> str | None:
     return key
 
 
-def _clear_key(policy, snapshot, held: Battle) -> str | None:
+def _clear_key(policy, snapshot, held: Battle, *, suffix: str = CLEAR_SUFFIX) -> str | None:
     """「対象が破壊範囲内にいないとき、対象以外のあらゆるモンスターを破壊で排除する。」 under the owner's
     2026-11-23 answers (verbatim): 「テレパシーに映らなければ破壊を使って良い」 and 「普通の *破壊* だけ
     にする — 標的がテレパシーに映らない時は普通の *破壊* だけを撃ち、強力発動は使わない。即死の時の逃げは
@@ -1382,7 +1373,9 @@ def _clear_key(policy, snapshot, held: Battle) -> str | None:
     to full and teleported away, spells-floor.cpp:284-287).  Never Powerful Activation's
     18 + randint0(5) <= 22 here: n1-b life-416 (Angband 99F, 2026-11-23) cast it 66 times with Oberon
     unshown, three of them with Oberon shown 21-22 cells from the cast within the next 15 boards.
-    The 即死 escapes (threat_tiers, deep_teleport) are not this rung and are unchanged."""
+    The 即死 escapes (threat_tiers, deep_teleport) are not this rung and are unchanged.
+    ``suffix``: the reason's, ``ESCAPE_SUFFIX`` where it answers in the teleport's place
+    (``_escape_destruction_key``)."""
     rest = others(snapshot)
     target = target_monster(snapshot)
     if not rest or (target is not None
@@ -1390,7 +1383,7 @@ def _clear_key(policy, snapshot, held: Battle) -> str | None:
         return None
     near = _within(snapshot, rest, destruction_use.GUARANTEED_RADIUS)
     if near:
-        return _destroy(policy, snapshot, near, CLEAR_SUFFIX)
+        return _destroy(policy, snapshot, near, suffix)
     return None
 
 
@@ -1750,8 +1743,8 @@ def _recover_key(policy, snapshot, held: Battle) -> str | None:
 
     Owner 2026-11-21 (verbatim, LOCKED) 「99F 100Fでの休憩は許可していない。薬や取り込んだ体力回復の杖
     などで回復する指示である。」 and 2026-11-26 「満タンにしてから行動するべき」: any deficit takes the
-    absorbed Healing, one of a Potion of Healing's 300 or more the potion too (``_full_heal``);
-    with none left to take it goes on at once.
+    absorbed Healing, else a Potion of Healing (``_heal``, Q3's order); with neither left it goes on
+    at once (no rest: the LOCKED line above).
     The rests it replaced were cut short by every telepathy-sensed monster's move (n1-b life-411
     Angband 99F 2026-11-21 13:59: 29 rests, 1041 -> 1111 HP, then loop-detected)."""
     if not _safe(policy, snapshot):
@@ -1760,15 +1753,18 @@ def _recover_key(policy, snapshot, held: Battle) -> str | None:
     if restored is not None:
         return restored
     player = snapshot.player
-    deficit = player.max_hp - player.hp
-    if deficit > 0:
+    if player.hp < player.max_hp:
         # Owner 2026-11-26 (verbatim) 「テレポート離脱後、HP800以上の時は回復せずに次の行動に移っている
         # のが気になる。取り込んだ体力回復などを使用して満タンにしてから行動するべき。攻撃機会の損失に
-        # 繋がっている。」: the absorbed Healing for any deficit, up to the full HP; a Potion of Healing
-        # only for a deficit of its 300 or more, as before.  n1-c life-222 (Angband 100F, 2026-11-26
-        # 03:09:27, turn 10183975): landed at 1011/1103 HP, the battle went on at once; 67 of the
-        # floor's recoveries went on between 800 and 50 short of full.
-        healed = _full_heal(policy, snapshot, deficit)
+        # 繋がっている。」: the absorbed Healing, else a Potion of Healing, for any deficit, up to the
+        # full HP.  n1-c life-222 (Angband 100F, 2026-11-26 03:09:27, turn 10183975): landed at
+        # 1011/1103 HP, the battle went on at once; 67 of the floor's recoveries went on between
+        # 800 and 50 short of full.
+        # A potion heals 300 (quaff-effects.cpp hp_player(300)): a smaller deficit wastes part of
+        # it, but the full HP comes first (the line above) when the absorbed Healing is charging.
+        # n1-b life-460 (Angband 99F, 2026-12-19 05:05:05-08, turns 5774263-5774285): the Rod of
+        # Healing (max 1) charging, 823-835 of 1020 HP, the battle walked on and died 05:05:23.
+        healed = _heal(policy, snapshot)
         if healed is not None:
             return healed
     if player.drained_stats:
@@ -2640,6 +2636,9 @@ def key(policy, snapshot) -> str | None:
                   or (distance is not None and distance <= TELEPORT_WITHIN)
                   or crowded(policy, snapshot, target))
     if escape_due:
+        blast = _escape_destruction_key(policy, snapshot, held, target, distance)
+        if blast is not None:
+            return blast
         away = _teleport_away(policy, snapshot, held, target)
         if away is not None:
             return away
@@ -2715,6 +2714,49 @@ def key(policy, snapshot) -> str | None:
     return _wait_key(policy, snapshot, held)
 
 
+def _escape_destruction_key(policy, snapshot, held: Battle, target, distance) -> str | None:
+    """The ordinary *Destruction* on the others in the teleport's place, else None (the teleport).
+
+    Owner 2026-11-14 (verbatim) 「50F以降のテレポートの条件を厳しくする。深い階層のテレポートには即死
+    抽選があるためである。射線の通っている敵の合計予測被害95%が現在HPを上回るとき=即死のときのみ。
+    当てはまらない時は破壊または近寄って破壊を試みる。」 with 2026-11-20 「対象が破壊範囲内にいないとき、
+    対象以外のあらゆるモンスターを破壊で排除する。」, confirmed for the finale floors by the owner on
+    2026-12-19 (coordinator, finale-crowd-destruction-1219): of the teleport's own triggers in
+    ``key`` (a summon, below 800 after a hit, ``crowded``), the ones off the 即死 board are answered
+    by the blast.  Three keep the teleport: the 即死 board (deep_teleport ``instant_death_in_fire``,
+    the 50F+ rule's one verdict), the target within ``TELEPORT_WITHIN`` (it would be in the
+    circle), and every board ``_clear_key`` refuses (the target shown within telepathy's reach,
+    no other monster within the sure radius, no usable *Destruction*: owner 2026-11-23 「普通の
+    *破壊* だけにする」, so never the powered one here).  The battle then starts again from the
+    recovery, as after the teleport (``_restart``), on the same cell: no detection is asked for
+    the landing (the map after the blast is me_powers' AFTER_DESTRUCTION).
+
+    n1-b life-460 (Angband 99F, 2026-12-19 05:03:22-05:05:18): every teleport landed among 32-159
+    visible hostiles and the character died on the fifth landing."""
+    from hengbot import deep_teleport
+    if distance is not None and distance <= TELEPORT_WITHIN:
+        return None
+    if deep_teleport.instant_death_in_fire(policy, snapshot):
+        return None
+    used = _clear_key(policy, snapshot, held, suffix=ESCAPE_SUFFIX)
+    if used is None:
+        return None
+    held.escape = _escape_record(policy, snapshot, held, target, distance)
+    _restart(held)
+    return used
+
+
+def _restart(held: Battle) -> None:
+    """After an escape (the teleport, or the blast in its place): the battle starts again from the
+    recovery (``RECOVER``: 「満タンにしてから行動するべき」, owner 2026-11-26)."""
+    held.phase, held.stand = RECOVER, None
+    held.hit_below = False
+    held.refused.clear()
+    held.trail_goal = None  # the walk from here starts a new trail (``_left_cells``)
+    held.shut_boards = 0
+    _end_stalemate(held)
+
+
 def _teleport_away(policy, snapshot, held: Battle, target, *, rule: str | None = None) -> str | None:
     """「テレポートで離脱して繰り返す」 (owner 2026-11-20): the teleport (``_teleport``), and the
     battle starts again from the recovery (``RECOVER``: 「満タンにしてから行動するべき」, owner
@@ -2729,13 +2771,8 @@ def _teleport_away(policy, snapshot, held: Battle, target, *, rule: str | None =
     held.escape = _escape_record(policy, snapshot, held, target, distance)
     if rule is not None:
         held.escape["rules"].append(rule)
-    held.phase, held.stand = RECOVER, None
-    held.hit_below = False
-    held.refused.clear()
-    held.detect_due = True
-    held.trail_goal = None  # the walk from the landing starts a new trail (``_left_cells``)
-    held.shut_boards = 0
-    _end_stalemate(held)
+    _restart(held)
+    held.detect_due = True  # the full detection where it lands
     return away
 
 
