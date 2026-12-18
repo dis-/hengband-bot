@@ -98,7 +98,6 @@ class TownEndDiveStockout1218Test(unittest.TestCase):
         self.assertEqual(self.policy._target_dungeon_id, ANGBAND)
 
     def test_a_purse_refusal_keeps_the_mining(self):
-        # TEST_FAKERY_LINT_ALLOW: collaborator-wall: the board's shelves hold no recall row to price; the purse's refusal is the condition under test
         with mock.patch.object(town_end_dive, "purse_short", return_value=True):
             self.assertIsNone(self.answer(LIVE_LEAVES, ("recall_departure_ready",)))
         self.assertEqual(self.policy._target_dungeon_id, ANGBAND)
