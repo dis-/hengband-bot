@@ -49,6 +49,11 @@ ALLOWED: dict[tuple[str, str], tuple[int, str]] = {
     ("equipment_rules", "<module>"): (1, "owner 2026-11-18: the 50F+ launcher score left out "
                                          "(UNSCORED_LAUNCHER_DEPTH), not the admission"),
     ("explored_floor", "dead_end"): (1, "the deep floors' explored-floor study (its threshold)"),
+    ("level_gate", "holds"): (1, "supervisor 2026-12-20: the level row of Angband 45-49F holds a "
+                                 "character whose 50F row is unmet (the depth gates' answer at 50F, "
+                                 "_missing_required_abilities), not the admission"),
+    ("level_gate", "gaps"): (1, "supervisor 2026-12-20: the level row's floors end below the 50F "
+                                "row's first floor (the 50F+ floors are that row's), not the admission"),
     ("me_powers", "_deep_floor"): (1, "PLAN-50F section 4 / owner 2026-11-22 「50F以降は使わない」: "
                                       "the absorbed powers' deep rows"),
     ("me_powers", "all_monster_detection_due"): (1, "supervisor 2026-11-29: the 50F+ all-monster "
