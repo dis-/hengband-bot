@@ -28,8 +28,12 @@ class SupplyStockoutRecordedTest(unittest.TestCase):
         assert hashlib.sha256(FIXTURE.read_bytes()).hexdigest() == SHA256
         cls.pin = json.loads(gzip.decompress(FIXTURE.read_bytes()))
 
-    def scene(self):
+    def scene(self, *, recorded_depths=False):
         board = parse_snapshot(self.pin['board'])
+        if not recorded_depths:
+            # TEST_FAKERY_LINT_ALLOW: recorded-mutated: Angband's recorded 50F recall depth lowered to the Orc Cave's 23F, so these tests keep pinning the stock-out's 1F set (fundraising_route ``dives``: a 50F+ character with gold departs instead, 2026-12-19; test_recorded_50f_departs_without_the_top_up reads the recorded depths)
+            board = replace(board, dungeon_recall_depths={
+                dungeon: min(depth, 23) for dungeon, depth in board.dungeon_recall_depths.items()})
         policy = HengbotPolicy()
         policy.prime(board)
         # Constructed policy context: the recorded decision has no checkpoint.
@@ -162,6 +166,16 @@ class SupplyStockoutRecordedTest(unittest.TestCase):
         policy._fundraising_mode = 'mine'
         self.assertFalse(policy._dungeon_entry_allowed(
             board, via_recall=True, destination_depth=23))
+
+    def test_recorded_50f_departs_without_the_top_up(self):
+        """The recorded depths (Angband 50F, 22,783 gold): the one rule opens no 1F set and the
+        rung departs without the waivable Cure Critical top-up (2026-12-19 n1a-town-exit-2-1219;
+        after n1a-town-exit-1219 alone it named town:blocked:departure-unsatisfiable)."""
+        policy, board = self.scene(recorded_depths=True)
+        self.assertEqual(policy._departure_block_state(board)['failed'], ['cure_critical_ready'])
+        self.assertNotEqual(policy._town_special_key(board), '5')
+        self.assertEqual(policy.last_reason, 'town:repetition-depart:recall')
+        self.assertIsNone(policy._fundraising_mode)
 
     def test_unaffordable_stock_starts_bounded_funding_timepass(self):
         policy, board = self.scene()
