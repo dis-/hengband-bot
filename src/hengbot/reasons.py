@@ -937,7 +937,7 @@ _stationary(EXEMPT, "HUNT_REDETECT_GAME_TURNS from the latest cast",
 # trap-detected area (deep_detection_rod, owner 2026-11-26 「50F以降は全感知のロッドを持つ」):
 # bounded by the rod's real recharge (rod_recharge), then the rod is zapped or the cell given up.
 _stationary(EXEMPT, "stationary_bounds.DETECTION_ROD_RECHARGE_MAX_GAME_TURNS (deep_detection_rod gives the cell up first)",
-            "deep-detection-rod:wait-recharge")
+            "deep-detection-rod:wait-recharge", "deep-detection-rod:wait-digger")
 _stationary(EXEMPT, "the plan's dig_attempt_limit", "quest-strategy:exit-dig")
 # Bounded per warned cell by SEARCH_LIMIT (trap_warning): a corridor of traps walked one search at
 # a time is no confined loop.
@@ -1140,8 +1140,8 @@ _waits(REFUSED_STEP, ("policy", "policy_navigation"), "a step refused by the ste
        "nav:step-self", "quest-strategy:pull-cell-refused")
 _waits(UPKEEP_WAIT, ("deep_detection_rod", "quest_target_search", "policy_identification"),
        "waiting for a recharge, a re-detection, the HP to open a chest, an occupant to move off a chest",
-       "deep-detection-rod:wait-recharge", "quest-search:wait-redetect", "chest:wait-health",
-       "chest:await-occupant")
+       "deep-detection-rod:wait-recharge", "deep-detection-rod:wait-digger", "quest-search:wait-redetect",
+       "chest:wait-health", "chest:await-occupant")
 _waits(IDLE_FALLBACK, ("policy", "policy_fundraising", "policy_quest", "kill_all_patrol"),
        "nothing else answered: one turn in place",
        "wait", "policy:none-wait", "fundraise:upstairs-not-found", "fundraise:digging-tool-lost",

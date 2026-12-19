@@ -53,6 +53,8 @@ ALLOWED: dict[tuple[str, str], tuple[int, str]] = {
                                       "the absorbed powers' deep rows"),
     ("me_powers", "all_monster_detection_due"): (1, "supervisor 2026-11-29: the 50F+ all-monster "
                                                     "detection (deep_detection_rod's depth), not the admission"),
+    ("wall_digger_sound", "_deep"): (1, "coordinator 2026-12-19 (n1-b life-461 88F): the wall-digging "
+                                        "sound is kept on the 50F+ floors of the deep detection's depth, not the admission"),
     ("t1_spell_range", "_range_rule_applies"): (1, "coordinator 2026-11-30 (n1-c life-226): the 50F+ T1 memory "
                                          "and spell-range zone, at the deep detection's depth "
                                          "(me_powers all_monster_detection_due), not the admission"),

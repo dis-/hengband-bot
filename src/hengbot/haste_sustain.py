@@ -31,7 +31,7 @@ from __future__ import annotations
 
 import math
 
-from hengbot import haste_read, me_capability, reasons, speed_dose
+from hengbot import haste_read, me_capability, reasons, speed_dose, wall_digger_sound
 from hengbot.model import SV_POTION_SPEED, SV_STAFF_SPEED
 
 # The p90 length of a dive at Angband 70-80F, recall down to recall up: 191 game minutes of the 133
@@ -176,10 +176,16 @@ def after_ladder(policy, snapshot, key):
     Asked with an awake hostile in view or sensed, or when the decided action is an attack
     (coordinator 2026-12-04, n1-c life-229, Angband 88F: the absorbed Powerful Activation at a
     sleeping ストーム・ジャイアント went unhasted, and the next board was the fight with
-    『フェミン』's slowing breath at speed -7)."""
+    『フェミン』's slowing breath at speed -7), or within the pressure window of a wall-digging
+    sound (wall_digger_sound ``pressing``, coordinator 2026-12-19, n1-b life-461 88F: 『破壊スル者』,
+    on no board, dug toward the unhasted explorer; owner 2026-11-24 「探索中の加速は今のまま（戦闘時
+    だけ）」: a wall-digger closing in unseen is a combat warning, not exploration)."""
     reason = policy.last_reason or ""
-    if (key is None or not _relies_on_doses(policy, snapshot) or not takes_place_of(reason, key)
-            or not (_awake_hostile(snapshot) or _fight_starts(reason))):
+    if key is None or not _relies_on_doses(policy, snapshot) or not takes_place_of(reason, key):
+        return key
+    sensed = _awake_hostile(snapshot) or _fight_starts(reason)
+    digger = not sensed and wall_digger_sound.pressing(policy, snapshot)
+    if not (sensed or digger):
         return key
     last = getattr(policy, MEMORY, None)
     if haste_read.hasted(policy, snapshot):
@@ -187,7 +193,7 @@ def after_ladder(policy, snapshot, key):
                   and snapshot.turn - last[1] < RENEW_GAME_TURNS)
         if last is None or recent or not speed_dose.cast_available(policy, snapshot):
             return key
-    dose = speed_dose.key(policy, snapshot, REASON)
+    dose = speed_dose.key(policy, snapshot, wall_digger_sound.HASTE_REASON if digger else REASON)
     if dose is None:
         return key
     setattr(policy, MEMORY, (snapshot.floor_key, snapshot.turn))

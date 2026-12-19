@@ -65,6 +65,9 @@ where the producer already counts its holds in decisions.  The values and why:
   keeps cutting its rests short (``INTERRUPTED_REST_LIMIT``, n1-e life-003 2026-12-06: telepathy-
   sensed monsters of unknown level disturbing every rest).  The bound, that longest wait plus one
   rest of slack, is reached only when that mechanism breaks.
+* ``deep-detection-rod:wait-digger`` (the same wait asked by a wall-digging sound, wall_digger_sound,
+  coordinator 2026-12-19): the same bound; a sound after a give-up re-opens the wait with the cell's
+  first rest kept (deep_detection_rod ``_give_up``).
 """
 
 from __future__ import annotations
@@ -161,6 +164,10 @@ BOUNDS = (
     Bound("quest-strategy:summoned-rest-recharge", SUMMONED_RECHARGE_REST_MAX_DECISIONS, DECISIONS,
           "SUMMONED_RECHARGE_REST_MAX_DECISIONS", companions=("periodic:magic-eater-powers",)),
     Bound("deep-detection-rod:wait-recharge", DETECTION_ROD_RECHARGE_MAX_GAME_TURNS, GAME_TURNS,
+          "DETECTION_ROD_RECHARGE_MAX_GAME_TURNS"),
+    # The same wait for a wall-digging sound (wall_digger_sound, coordinator 2026-12-19): the cell keeps
+    # its first rest across a give-up, so the deadline and this bound are the same.
+    Bound("deep-detection-rod:wait-digger", DETECTION_ROD_RECHARGE_MAX_GAME_TURNS, GAME_TURNS,
           "DETECTION_ROD_RECHARGE_MAX_GAME_TURNS"),
 )
 BY_REASON = {row.reason: row for row in BOUNDS}

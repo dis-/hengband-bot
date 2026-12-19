@@ -321,6 +321,12 @@ def unseen_pressure_sum(policy, snapshot) -> int:
     return max(summed, _board_unseen_loss(policy, snapshot))
 
 
+def pressure_game_turns(policy, snapshot) -> int:
+    """The pressure window in game turns at the player's speed (``_pressure_game_turns``): also
+    how long a wall-digging sound stands as a sensed awake hostile (wall_digger_sound ``pressing``)."""
+    return _pressure_game_turns(policy, snapshot)
+
+
 def _pressure_game_turns(policy, snapshot) -> int:
     """``PRESSURE_PLAYER_TURNS`` of the player's actions in game turns at its speed (the game gives
     speed_to_energy a game turn and an action costs ENERGY_NEED() on average,

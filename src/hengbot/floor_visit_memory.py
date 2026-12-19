@@ -47,6 +47,7 @@ VISIT_MEMORIES = (
     ("_deep_t1_commit", None, "deep_t1_verdict"),
     ("_deep_t1_disproved", None, "deep_t1_verdict"),
     ("_unseen_pressure", None, "threat_projection"),
+    ("_wall_digger_sound", None, "wall_digger_sound"),
     ("_recall_wait_unseen_landed", None, "recall_wait_teleport"),
     ("_deep_turnback_steps", None, "deep_turnback"),
     ("_anaguma_retry", None, "anaguma"),

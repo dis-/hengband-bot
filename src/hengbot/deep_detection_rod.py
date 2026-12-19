@@ -98,13 +98,24 @@ trigger, a carried one zapped here; with neither ready the player rests up to th
 (``wait_deadline``) before the first step, as for the traps.  No shop sells an all-monster
 detection (the Scroll of Detect Invisible shows the invisible ones only, scroll-read-executor.cpp:281),
 so nothing is added to the town's supplies.
+
+A wall-digging sound (wall_digger_sound, coordinator 2026-12-19, n1-b life-461 88F: 『破壊スル者』,
+EMPTY_MIND and not EVIL, dug unseen to the explorer and killed it from full HP in one player turn):
+a sound heard after the floor's latest landed all-monster detection, with no awake hostile shown,
+asks for the same detection and the same wait at any distance walked (me_powers
+``digger_detection_due``; the zap is ``wall_digger_sound.ZAP_REASON``, the wait
+``wall_digger_sound.WAIT_REASON``).  A sound after a give-up re-opens the wait (``_reopened_by_sound``:
+on 88F the wait given up at 4845952, its rests cut short by a door basher, was reset by nothing
+after it -- the absorbed rod cast at 4846653 by the layer above does not reset it -- when the five
+sounds came); the cell keeps its first rest, so the wait ends by the same deadline.
 """
 
 from __future__ import annotations
 
 import sys
 
-from hengbot import door_detect_cover, fundraising_route, game_messages, me_capability, rod_recharge
+from hengbot import (door_detect_cover, fundraising_route, game_messages, me_capability, rod_recharge,
+                    wall_digger_sound)
 from hengbot.action_count import ENERGY_NEED_MEAN
 from hengbot.deep_admission import DEEP_FLOOR_DEPTH
 from hengbot.ladder_rest import FUTILE_REST_LIMIT
@@ -281,9 +292,33 @@ def landed_casts(policy, snapshot) -> tuple:
     return tuple((position, radius, turn) for position, turn in memory.get("landed_at", ()))
 
 
+def landed_turns(policy, snapshot) -> tuple:
+    """The game turns of the carried rod's zaps that landed on this floor visit (``landed_casts``)."""
+    return tuple(turn for _position, _radius, turn in landed_casts(policy, snapshot))
+
+
 def _monsters_undetected(policy, snapshot) -> bool:
     from hengbot import me_powers  # import cycle
     return me_powers.all_monster_detection_due(policy, snapshot, landed_places(policy, snapshot))
+
+
+def _digger_undetected(policy, snapshot) -> bool:
+    """A wall-digging sound no detection answered yet (me_powers ``digger_detection_due``)."""
+    from hengbot import me_powers  # import cycle
+    return me_powers.digger_detection_due(policy, snapshot, landed_turns(policy, snapshot))
+
+
+def _reopened_by_sound(policy, snapshot, memory) -> bool:
+    """The floor's given-up wait is open again: a wall-digging sound came after the give-up
+    (coordinator 2026-12-19, n1-b life-461 88F: the wait given up at 4845952 on rests cut short by a
+    door basher was still given up when the five sounds of 4847026-4847346 came).  The re-opened wait keeps the
+    cell's first rest (``_give_up``), so it ends by the same deadline."""
+    if not memory["given_up"] or not wall_digger_sound.heard_since(
+            policy, snapshot, memory.get("given_up_turn")):
+        return False
+    memory["given_up"] = False
+    memory["rest"] = None
+    return True
 
 
 def _deep_floor(snapshot) -> bool:
@@ -370,8 +405,11 @@ def _rests_interrupted(policy, snapshot, memory) -> int:
 
 
 def _give_up(memory, snapshot, deadline, cause="deadline") -> None:
+    """Give the wait up on this floor: the step goes on undetected.  The running wait's record
+    (first rest, cell) is kept, so a wait re-opened on the same cell by a later wall-digging sound
+    (``key``) ends at the same deadline: one cell never rests past one real recharge."""
     memory["given_up"] = True
-    memory["wait"] = None
+    memory["given_up_turn"] = snapshot.turn
     memory["rest"] = None
     position = snapshot.player.position
     why = (f"{INTERRUPTED_REST_LIMIT} rests in a row ended by the game before half their turns"
@@ -380,7 +418,7 @@ def _give_up(memory, snapshot, deadline, cause="deadline") -> None:
           "stepping on undetected", file=sys.stderr)
 
 
-def _zap_key(policy, snapshot, rod, memory) -> str | None:
+def _zap_key(policy, snapshot, rod, memory, reason: str = ZAP_REASON) -> str | None:
     """The zap of the carried rod ``rod`` when one of its rods is ready, else None."""
     from hengbot.item_reservation import reserved_item_command
 
@@ -391,7 +429,7 @@ def _zap_key(policy, snapshot, rod, memory) -> str | None:
         return None
     memory["pending"] = (snapshot.turn, snapshot.player.position)
     memory["wait"], memory["given_up"] = None, False
-    policy.last_reason = ZAP_REASON
+    policy.last_reason = reason
     return zap
 
 
@@ -451,7 +489,8 @@ def step_key(policy, snapshot, step) -> str | None:
 def key(policy, snapshot) -> str | None:
     """On 50F+, before a step out of the trap-detected area: zap the carried rod, else leave an
     absorbed trap detection with a use to me_powers, else wait for the rod held (carried or
-    absorbed) to recharge, at most its real recharge (``wait_deadline``)."""
+    absorbed) to recharge, at most its real recharge (``wait_deadline``).  A wall-digging sound no
+    detection answered asks the same (``_digger_undetected``, the module docstring)."""
     from hengbot import me_device_attacks, me_powers
 
     if not _deep_floor(snapshot):
@@ -466,18 +505,21 @@ def key(policy, snapshot) -> str | None:
     if not me_powers.utility_device_permitted(policy, snapshot):
         return None
     traps = undetected_step(policy, snapshot)
-    monsters = _monsters_undetected(policy, snapshot)
+    digger = _digger_undetected(policy, snapshot)
+    monsters = digger or _monsters_undetected(policy, snapshot)
     if not traps and not monsters:
         return None
     memory = _memory(policy, snapshot)
     here = player.position
     if memory["failed"].get(here, 0) >= FAILURES_PER_PLACE:
         return None
-    zap = _zap_key(policy, snapshot, rod, memory)
+    zap = _zap_key(policy, snapshot, rod, memory,
+                   wall_digger_sound.ZAP_REASON if digger else ZAP_REASON)
     if zap is not None:
         return zap
     if monsters and eaten and me_capability.charges(policy, snapshot, "rod", SV_ROD_DETECTION) > 0:
-        # me_powers' "deep-monsters-undetected" casts it (safe-now layer), as the trap trigger.
+        # me_powers' "deep-monsters-undetected" (or, for a sound, "deep-digger-heard") casts it
+        # (safe-now layer), as the trap trigger.
         memory["wait"], memory["given_up"] = None, False
         return None
     if not monsters and _trap_detection_ready(policy, snapshot):
@@ -490,6 +532,8 @@ def key(policy, snapshot) -> str | None:
         # The rested rate has the absorbed rod ready: the game shows its list again before the
         # next decision (me_powers_refresh.resume_read_key, no game time).
         me_device_attacks.mark_stale(policy, {"rod"})
+    if digger:
+        _reopened_by_sound(policy, snapshot, memory)
     if player.recalling or policy._physical_hostiles(snapshot) or memory["given_up"]:
         return None
     deadline = wait_deadline(policy, snapshot, memory, rod, recharge)
@@ -504,5 +548,5 @@ def key(policy, snapshot) -> str | None:
     policy._nav_exhausted = False
     policy._nav_stall_count = 0
     policy._recent.clear()  # the rest's standing still must not read as an oscillation
-    policy.last_reason = WAIT_REASON
+    policy.last_reason = wall_digger_sound.WAIT_REASON if digger else WAIT_REASON
     return f"R{WAIT_PLAYER_TURNS}\r"
