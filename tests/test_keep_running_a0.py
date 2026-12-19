@@ -315,12 +315,13 @@ class DepartureTest(unittest.TestCase):
                 self.assertEqual(policy._decide(board), "rha")
                 # 98ee353d1b, owner 2026-10-31 (a condition lost after the commit is
                 # satisfied again, not waited out): the commitment hands back and
-                # town:recover rests; the cause stays so it is not forced twice.
+                # town:recover rests; the released cause is forgotten, so the town end may
+                # commit it again once the minimum holds (2026-12-19 n1a-town-exit-3-1219).
                 refused = replace(board, player=replace(board.player, hp=1))
                 self.assertEqual(policy._decide(refused), REST_MACRO)
                 self.assertEqual(policy.last_reason, "town:recover")
                 self.assertIsNone(policy._visit_departure_committed)
-                self.assertIn("departure-unsatisfiable", policy._visit_departure_recorded)
+                self.assertNotIn("departure-unsatisfiable", policy._visit_departure_recorded)
                 self.assertIsNone(policy._town_blocked_reason)
                 self.assertEqual(len(self.records(root)), 1)
 

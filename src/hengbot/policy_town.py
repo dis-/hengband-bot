@@ -6793,8 +6793,14 @@ class TownMixin:
         commit (HP lost in a town fight, a flask broken) must be satisfied
         again by the ordinary owners instead of waiting under the repetition
         latch.  The same minimum force_visit_departure committed on is
-        re-evaluated; the cause stays recorded, so the visit cannot force the
-        same departure twice and still ends visibly if nothing can satisfy it.
+        re-evaluated.  The released cause is forgotten (``_visit_departure_recorded``): once the
+        owners have satisfied the minimum again, the town end commits the same departure again,
+        and with it still unmet it ends visibly as before (the mine, fallback or hard-stop
+        branches).  A re-commit needs the minimum to hold and a release needs it to fail, so each
+        round follows a change of the board.  n1-d life-014 2026-12-19 19:15:56-58: committed
+        (top-up-adequate), released when the optimizer opened a Home deposit session
+        (equipment_transfer_clear), identified, rested and deposited, then the recorded cause refused
+        the departure and the supply stock-out rung stopped under departure-unsatisfiable.
         """
         if not (snapshot.in_town and self._visit_departure_committed
                 and not snapshot.player.recalling):
@@ -6802,6 +6808,7 @@ class TownMixin:
         _minimum, _destination, depth = self._visit_departure_minimum(snapshot)
         if not self._departure_refusals(snapshot, depth):
             return False
+        self._visit_departure_recorded.discard(self._visit_departure_committed)
         self._visit_departure_committed = None
         if self._town_blocked_reason == "repetition":
             self._town_blocked_reason = None
