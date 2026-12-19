@@ -30391,6 +30391,17 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
   },
+  "fundraising_route.py:dives": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Read by fundraising_route.open_set (every opening of a 1F mining set), town_terminal.gather_town_end (dives_for_gold, mining_startable) and the errands' gold steps (finale_bm_tour, me_staff_sequence, q2_tower_recharge, zul_trip, policy_town poverty).",
+    "evidence": "The one rule (coordinator 2026-12-19, owner 2026-11-25 「帰還の深さ50F以上は決戦以外の資金集めも潜る（1F採掘しない）」): recall depth 50F+ and an errand's gold or gold not short (town_end_dive.gold_short) -> no 1F set. n1-a life-550 2026-12-18 15:23:25 town:blocked:repetition after the Identify staff stock-out opened one with 211,493 gold. A bool; no command or independent credit.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
   "angband_finale.py:destruction_scroll_short": {
     "classification": "data",
     "rows": [
