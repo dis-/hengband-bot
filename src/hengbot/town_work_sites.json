@@ -20884,6 +20884,20 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "remembered_t1_wait.py:_teleport_key": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "remembered_t1_wait.py:after_ladder": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "reset_recall.py:carried": {
     "classification": "data",
     "rows": [
@@ -22271,7 +22285,28 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "t1_spell_range.py:deep_entries": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "t1_spell_range.py:known_t1s": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "t1_spell_range.py:remembered": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "t1_spell_range.py:remembered_zone": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
