@@ -13,6 +13,11 @@ Phase Door scrolls, the Staff of Teleportation, the absorbed Teleportation, the 
 deep_teleport governs -- is offered only
 
 * on the 即死 board (threat_tiers.instant_death of the engagement, design 3.1), or
+* when a T1 remembered on this floor visit and not on the board, asleep or awake, reaches the HP
+  at the player's cell (t1_spell_range ``remembered_danger``, at every depth; supervisor
+  2026-12-20, n1-b life-463 49F: the Detect Evil showed 『ウートガルザ・ロキ』 asleep 8 cells off
+  for one board, its breath 445 against HP 390-471, and every board of the countdown withheld
+  the 12 scrolls until the unseen breath killed it): the remembered monsters counted into 即死, or
 * when the engagement's monsters with a line of fire are T1 by
   themselves on this board: ``threat_tiers.assess`` of them, the raw reading, never the decided
   side the tier memory holds (the memory's group T1 is what read the scrolls at full HP), as
@@ -68,6 +73,10 @@ NOTE = "_recall_wait_teleport_withheld"   # the turn the finders held the telepo
 # decision record as SUM_BRANCH (``report``).
 SUM_BRANCH = "recall-wait-teleport:unseen-sum"
 SUM_NOTE = "_recall_wait_unseen_sum"
+# The turn ``withheld`` offered the teleport only for a remembered T1 (supervisor 2026-12-20,
+# t1_spell_range ``remembered_danger``), counted in the decision record as REMEMBERED_BRANCH.
+REMEMBERED_BRANCH = "recall-wait-teleport:remembered-t1"
+REMEMBERED_NOTE = "_recall_wait_remembered_t1"
 _BUSY = "_recall_wait_teleport_busy"      # the predicate is being computed (re-entry)
 
 
@@ -92,13 +101,17 @@ def withheld(policy, snapshot) -> bool:
         return False
 
     def compute():
-        from hengbot import threat_tiers  # import cycle
+        from hengbot import t1_spell_range, threat_tiers  # import cycle
 
         capture = policy.__dict__.pop("_claim_target_capture", None)
         setattr(policy, _BUSY, True)
         try:
             hostiles = threat_tiers.engagement(policy, snapshot)
             if threat_tiers.instant_death(policy, snapshot, hostiles).holds:
+                return False
+            # Supervisor 2026-12-20: a remembered T1 that reaches the HP here is 即死 too.
+            if t1_spell_range.remembered_danger(policy, snapshot) >= snapshot.player.hp:
+                setattr(policy, REMEMBERED_NOTE, snapshot.turn)  # the decision record (``report``)
                 return False
             # With nobody in view the unseen attacker's evidenced loss is the 即死 reading: the
             # tiers' correction counts it only beside a visible hostile (threat_projection
@@ -222,6 +235,7 @@ def observe(policy, snapshot) -> None:
 
     setattr(policy, NOTE, None)
     setattr(policy, SUM_NOTE, None)
+    setattr(policy, REMEMBERED_NOTE, None)
     landed =getattr(policy, LANDED, None)
     if landed is not None and landed[0] != snapshot.floor_key:
         setattr(policy, LANDED, None)
@@ -231,9 +245,13 @@ def observe(policy, snapshot) -> None:
 
 def report(policy) -> dict | None:
     """The decision record's field, when the finders held the teleport back, else when the big
-    hit held only on the summed hits (SUM_BRANCH)."""
+    hit held only on the summed hits (SUM_BRANCH), else when a remembered T1 alone offered the
+    teleport (REMEMBERED_BRANCH)."""
     turn = getattr(policy, NOTE, None)
     if turn is not None:
         return {"branch": BRANCH, "turn": turn}
     turn = getattr(policy, SUM_NOTE, None)
-    return None if turn is None else {"branch": SUM_BRANCH, "turn": turn}
+    if turn is not None:
+        return {"branch": SUM_BRANCH, "turn": turn}
+    turn = getattr(policy, REMEMBERED_NOTE, None)
+    return None if turn is None else {"branch": REMEMBERED_BRANCH, "turn": turn}

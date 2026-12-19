@@ -126,6 +126,11 @@ _rows(RELOCATING, "policy", _RULE_ALL, "flee:scroll", "flee:stairs", "flee:stair
 _rows(RELOCATING, ("threat_tiers", "threat_escape"), _RULE_ALL,
       "sensed-t1:teleport", "sensed-t1:teleport:absorbed-power", "sensed-t1:teleport-staff",
       "sensed-t1:phase", "sensed-t1:stairs", "sensed-t1:recall")
+# The self-teleport in place of a rest or a Recall wait in place inside a remembered T1's lethal
+# range below 50F with no known step out (remembered_t1_wait, supervisor 2026-12-20, n1-b
+# life-463).  As the sensed leave: counted only when a remembered T1 left has a line of fire.
+_rows(RELOCATING, "remembered_t1_wait", _RULE_ALL,
+      "remembered-t1:teleport", "remembered-t1:teleport:absorbed-power")
 # the exposed summoner's up stairs (policy) and _immobile_summoner_exit_key's up stairs
 # (policy_combat): one string.  Owner 2026-11-09 (the registry report's Q6, 「ダンジョンの分だけ
 # 数える」): both are escapes in the dungeon and count.  One stair taken counts once: the counter
@@ -422,6 +427,10 @@ _rows(NOT_ESCAPE, "recall_wait_teleport", "the decision record's branch name, no
 _rows(NOT_ESCAPE, "recall_wait_teleport", "the decision record's branch name, not a decision's reason: the big "
       "unseen hit held only on the standing unseen hits summed (coordinator 2026-12-19); the teleport it "
       "answers is counted under its own reason", "recall-wait-teleport:unseen-sum")
+_rows(NOT_ESCAPE, "recall_wait_teleport", "the decision record's branch name, not a decision's reason: the "
+      "self-teleport offered while Recall counts down because a T1 remembered on the floor visit, not on the "
+      "board, reaches the HP at the player's cell (supervisor 2026-12-20); a teleport it allows is counted "
+      "under its own reason", "recall-wait-teleport:remembered-t1")
 _rows(EXCLUDED, "policy_combat", "a reposition to fight the guardian from cover, not a leave",
       "guardian:teleport-to-cover")
 _rows(EXCLUDED, "policy_supply", "the starving leave of a locked quest floor: no enemy prompted it",

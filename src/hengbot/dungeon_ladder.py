@@ -423,6 +423,9 @@ AFTER_DECIDE = (
     # in place of a key that is not a survival rung's, on the escalation board only.
     "pingpong_guard.after_ladder",
     "_break_positional_oscillation", "_break_livelock", "_bound_escape_wait",
+    # Supervisor 2026-12-20: below 50F no rest or Recall wait in place in a remembered T1's lethal
+    # spell range: the step out first (remembered_t1_wait).
+    "remembered_t1_wait.after_ladder",
     # The stationary waits taken out of the loop guard stop by name past their bound (owner
     # 2026-11-23 (b)-1); never in town, where the wait leaves the key as it is.
     "stationary_bounds.bound",

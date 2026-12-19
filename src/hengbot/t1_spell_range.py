@@ -60,6 +60,34 @@ first shown is not shown, so the first noticed noise may wake it: a T1 last show
 as asleep only while, on every board since, the player stood outside that region and no such
 line came (a line naming it, a shriek, a stirring).  A sleeper does not move, so its last shown
 cell holds.
+
+The memory below 50F (supervisor 2026-12-20, n1-b life-463: Golem Magic-Eater Lv36, max HP 541,
+no telepathy, Angband 49F, died 2026-12-20 05:29:51 on bot-2efc0b0a6).  Detect Evil (3148334)
+showed the unique 『ウートガルザ・ロキ』 (race 683: 40d100 FORCE_MAXHP = 4000, speed +10, 1_IN_3
+HEAL / TELE_TO / S_KIN / BR_COLD; MonraceDefinitions.jsonc) asleep 8 cells off (the game's
+distance) with its giants.
+Its cold breath is min(4000 / 3, 1600) = 1333 (mspell-damage-calculator.cpp:95-100), 445 through
+the cold resistance.  The detection lasts one board, and below 50F nothing remembered it: the bot
+rested on that cell at HP 390 (3148341), read Recall, and the countdown's teleport was withheld on
+every board (recall_wait_teleport ``withheld`` reads the board only) until the unseen Loke's
+breath and its giants' blows killed it from HP 385.  The answer, refining the owner's 2026-11-15
+「即死か射線の通る T1 だけ」 by counting the remembered monsters into 「即死」 and keeping the
+owner's 2026-12-07 「眠っている敵も即死の計算に入れ続ける」:
+
+- the memory (``DEEP_T1``) is written wherever the tiers act (``_remember_t1``), at every depth;
+  the 50F+ rule set (``known_t1s`` and everything that reads it: the zone, the walks, the verdict,
+  the approach) keeps reading it only on 50F+ (``deep_entries``), so far-off sleepers do not
+  become 「今の脅威」 below 50F (owner 2026-12-18 「帰還があまりにも早くないか？」);
+- the one reader of 「a T1 known on this floor visit, not on the board, and its danger at a
+  cell」 is ``remembered_danger``: every remembered one, asleep or awake, read as ``danger_at``
+  reads a cell (within SPELL_RANGE, each action a cast at its p95; the worst one; one
+  *Destruction* removes is not counted; no line of sight asked, as above);
+- it has two readers: the recall wait's teleport is not withheld when the danger at the player's
+  cell reaches the HP (recall_wait_teleport ``withheld``, at every depth), and below 50F a rest
+  or a wait in place is not sent on such a cell: the player steps out of those cells
+  (``remembered_zone``) first (remembered_t1_wait ``after_ladder``).  On the rest's board
+  (3148341) no known line led from Loke's cell to the player's, but Loke (vision 30) was 8 cells
+  off: a rest there lets it wake and come.
 """
 from __future__ import annotations
 
@@ -124,8 +152,10 @@ def combined(policy, snapshot, found) -> int:
 
 
 def _remember_t1(policy, snapshot):
+    """The shown hostiles T1 alone from contact, remembered wherever the tiers act (supervisor
+    2026-12-20: at every depth, the module's docstring)."""
     from hengbot import threat_tiers  # import cycle
-    if not _range_rule_applies(policy, snapshot):
+    if not threat_tiers.acts_here(policy, snapshot):
         return []
     return [monster for monster in monster_memory.shown_by_index(snapshot).values()
             if monster.hostile and threat_tiers.alone_t1(policy, snapshot, monster, contact=True)]
@@ -195,16 +225,81 @@ def can_act(policy, snapshot, monster) -> bool:
 
 def known_t1s(policy, snapshot) -> list:
     """Every 50F+ T1 known on this floor visit (the module's docstring): the shown ones, and the
-    remembered ones not shown at their last shown cell, each with its state (``can_act``)."""
+    remembered ones not shown at their last shown cell (``remembered``), each with its state
+    (``can_act``)."""
     from hengbot import threat_tiers  # import cycle
     if not _range_rule_applies(policy, snapshot):
         return []
     shown = monster_memory.shown_by_index(snapshot)
     known = [monster for monster in shown.values()
              if monster.hostile and threat_tiers.alone_t1(policy, snapshot, monster, contact=True)]
-    known += [monster for (index, _race), (monster, _turn)
-              in monster_memory.entries(policy, snapshot, DEEP_T1).items() if index not in shown]
-    return known
+    return known + remembered(policy, snapshot)
+
+
+def deep_rules_apply(policy, snapshot) -> bool:
+    """The 50F+ rule set reads the memory on this board (``_range_rule_applies``): the readers that
+    act only where it does not (remembered_t1_wait) ask this."""
+    return _range_rule_applies(policy, snapshot)
+
+
+def deep_entries(policy, snapshot) -> dict:
+    """The memory (``DEEP_T1``) as the 50F+ rule set reads it: the floor's entries on 50F+, none
+    below (the module's docstring: below 50F only ``remembered_danger`` reads it)."""
+    return monster_memory.entries(policy, snapshot, DEEP_T1) if _range_rule_applies(policy, snapshot) else {}
+
+
+def remembered(policy, snapshot) -> list:
+    """The T1s remembered on this floor visit and not on the board, at their last shown cell, asleep
+    or awake: the one answer to 「a T1 known here but not shown now」 (``known_t1s`` on 50F+ and
+    ``remembered_danger`` at every depth read it)."""
+    shown = monster_memory.shown_by_index(snapshot)
+    return [monster for (index, _race), (monster, _turn)
+            in monster_memory.entries(policy, snapshot, DEEP_T1).items() if index not in shown]
+
+
+def _remembered_threats(policy, snapshot) -> list:
+    """(monster, cast sum) of every remembered T1 (``remembered``) whose casts hurt at all."""
+    found = []
+    for monster in remembered(policy, snapshot):
+        total = cast_sum(policy, snapshot, monster)
+        if total > 0:
+            found.append((monster, total))
+    return found
+
+
+def remembered_danger(policy, snapshot, cell=None, *, found=None, removable=None) -> int:
+    """The danger at ``cell`` (the player's by default) of the remembered T1s (``remembered``),
+    asleep ones included (owner 2026-12-07: a sleeper stays in the 即死 sum), read as ``danger_at``
+    reads a cell: no line of sight is asked (an awake monster moves, and a sleeper within its
+    sensing wakes and comes; the module's docstring).  0 with none.  ``found``, ``removable``: the
+    threats and the *Destruction* means already read on this board (``_remembered_threats``,
+    ``danger_at``)."""
+    if cell is None:
+        cell = snapshot.player.position
+    if found is None:
+        found = _remembered_threats(policy, snapshot)
+    return danger_at(policy, snapshot, cell, found, removable) if found else 0
+
+
+def remembered_zone(policy, snapshot) -> frozenset:
+    """The known cells where ``remembered_danger`` reaches the HP: the cells a rest or a wait in
+    place is not sent on below 50F (remembered_t1_wait)."""
+    from hengbot import destruction_use  # import cycle
+    found = _remembered_threats(policy, snapshot)
+    removable = destruction_use.means_in_hand(policy, snapshot)
+    hp = snapshot.player.hp
+    near = set()
+    for monster, total in found:
+        if total < hp:
+            continue
+        origin = monster.position
+        for y in range(origin.y - SPELL_RANGE, origin.y + SPELL_RANGE + 1):
+            for x in range(origin.x - SPELL_RANGE, origin.x + SPELL_RANGE + 1):
+                cell = Position(y, x)
+                if cell in snapshot.grids and game_distance(origin, cell) <= SPELL_RANGE:
+                    near.add(cell)
+    return frozenset(cell for cell in near
+                     if remembered_danger(policy, snapshot, cell, found=found, removable=removable) >= hp)
 
 
 def acting_t1s(policy, snapshot) -> list:

@@ -980,7 +980,7 @@ def _known_subject(policy, snapshot, key, leaving):
     """The committed subject ``key`` as known now: among ``leaving`` (this board's), else the
     approach's remembered targets, else the floor's deep T1 memory at its last cell; None when
     the floor no longer knows it (destroyed, forgotten)."""
-    from hengbot import monster_memory  # import cycle
+    from hengbot import t1_spell_range  # import cycle
 
     for monster in leaving:
         if (monster.index, monster.race_id) == key:
@@ -990,7 +990,9 @@ def _known_subject(policy, snapshot, key, leaving):
         for monster in memory[2]:
             if (monster.index, monster.race_id) == key:
                 return monster
-    entry = monster_memory.entries(policy, snapshot, monster_memory.DEEP_T1).get(key)
+    # The 50F+ rule set's view of the memory (t1_spell_range ``deep_entries``): below 50F it is
+    # read only for the recall wait and the rest (supervisor 2026-12-20).
+    entry = t1_spell_range.deep_entries(policy, snapshot).get(key)
     return None if entry is None else entry[0]
 
 
