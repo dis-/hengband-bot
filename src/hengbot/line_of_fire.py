@@ -140,7 +140,9 @@ READERS = {
     ("quest_plan_base", "fires_at_player", "danger"):
         "a hostile known by telepathy or detection only that hurts the player from where it stands: an "
         "enemy of the quest plans' boards (n1-c life-220, Quest 33 2026-11-22: two 船幽霊 out of view "
-        "held for to death; owner 2026-11-17 Q5 「危険の判定は危険用に揃える」)",
+        "held for to death; owner 2026-11-17 Q5 「危険の判定は危険用に揃える」); a wall of the fixed quest's "
+        "own map between them closes it (the quest file's map knows the grids the board does not: n1-e "
+        "life-021, Quest 33 2026-12-20, Father Dagons in their GRANITE pen shot through it for an hour)",
     ("hunted_fetch", "refusal", "danger"):
         "an awake T1 in fire stops the walk to a hunted item (supervisor 2026-12-15: never toward an "
         "awake unbeatable monster in line of sight)",
