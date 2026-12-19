@@ -6790,6 +6790,10 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         key = self._break_positional_oscillation(snapshot, key)
         key = self._break_livelock(snapshot, key)
         key = self._bound_escape_wait(snapshot, key)
+        # Supervisor 2026-12-20 (n1-b life-463 49F): below 50F no rest or Recall wait in place
+        # inside the spell range of a remembered T1 that reaches the HP (remembered_t1_wait).
+        from hengbot import remembered_t1_wait  # import cycle (t1_spell_range)
+        key = remembered_t1_wait.after_ladder(self, snapshot, key)
         # The stationary waits taken out of the loop guard stop by name past their bound
         # (owner 2026-11-23 (b)-1, stationary_bounds).
         from hengbot import stationary_bounds  # import cycle (angband_finale_battle)

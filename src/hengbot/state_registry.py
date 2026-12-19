@@ -668,7 +668,7 @@ REGISTRY = (
     S("_drop_seek_seen", "monster_memory", LIFE,
       "The hostiles shown on the floor visit at their last shown cell: the good droppers (drop_hunt.race_qualifies) are the goals of the walk to a detected one, all are the company of its fight (monster_memory.DROP_SEEK; drop_seek, supervisor 2026-12-16)", destruction=True),
     S("_deep_t1_seen", "monster_memory", LIFE,
-      "The 50F+ monsters T1 alone from contact at their last shown cell (monster_memory.DEEP_T1; t1_spell_range, n1-c life-226 2026-11-30)", destruction=True),
+      "The monsters T1 alone from contact at their last shown cell, wherever the tiers act (monster_memory.DEEP_T1; t1_spell_range, n1-c life-226 2026-11-30; every depth since supervisor 2026-12-20, read below 50F only by the recall wait and the rest)", destruction=True),
     S("_paralyser_left", "monster_memory", LIFE,
       "monster_memory: paralyser left (no comment at its definition)"),
     S("_sleeper_loot_block", "monster_memory", LIFE,
@@ -2164,6 +2164,8 @@ REGISTRY = (
       "the turn the finders held the teleport back on"),
     S("_recall_wait_unseen_sum", "recall_wait_teleport", LIFE,
       "the turn the big unseen hit held only on the summed standing hits (coordinator 2026-12-19): the decision record's branch"),
+    S("_recall_wait_remembered_t1", "recall_wait_teleport", LIFE,
+      "the turn the teleport was offered only for a remembered T1 reaching the HP (supervisor 2026-12-20): the decision record's branch"),
     # retreat_enclosure
     S("_enclosure_teleport_read", "retreat_enclosure", FLOOR,
       "(floor, turn) of this floor's latest Teleportation here"),
@@ -2847,6 +2849,8 @@ RESTART = {
     # The decision record's note of one decision (2026-12-19): rewritten on the next decision.
     "_recall_wait_unseen_sum": Restart(MAY_BE_LOST, "recall_wait_teleport",
                                        "a decision record note: the next decision writes its own"),
+    "_recall_wait_remembered_t1": Restart(MAY_BE_LOST, "recall_wait_teleport",
+                                          "a decision record note: the next decision writes its own"),
     # door_detect_cover: a new process searches the walls again until its next door detection.
     "_door_detect_cover": Restart(MAY_BE_LOST, "door_detect_cover",
                                   "no record carries it: the next door detection notes it again"),

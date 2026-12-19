@@ -73,8 +73,10 @@ DISENCHANT = Kind("_disenchant_avoid_seen", window_while_shown=False)
 # 2026-11-25 13:21, loop-detected), the approach's verdict on its use cells flipped with
 # 大鷲王『ソロンドール』 entering and leaving the telepathy's range.
 KEPT_GUARDIAN = Kind("_kept_guardian_seen")
-# The 50F+ monsters T1 alone from contact, at their last shown cell (t1_spell_range: the deep
-# all-detect shows them for one board, n1-c life-226, coordinator 2026-11-30).
+# The monsters T1 alone from contact, at their last shown cell (t1_spell_range: the deep
+# all-detect shows them for one board, n1-c life-226, coordinator 2026-11-30).  Written wherever the
+# tiers act; below 50F read only by the recall wait and the rest (supervisor 2026-12-20, n1-b
+# life-463).
 DEEP_T1 = Kind("_deep_t1_seen")
 # The hostiles shown on the floor visit at their last shown cell: the good droppers (drop_hunt
 # ``race_qualifies``) are the goals of the walk to a detected one, every one is company of the
