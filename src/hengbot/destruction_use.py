@@ -105,6 +105,7 @@ WORST_RADIUS = 17
 POWERED_RADIUS = 18
 POWERED_WORST_RADIUS = 22
 POWERED_SUFFIX = ":powered"
+SURE_SUCCESS = 100  # owner 2026-12-19 「成功率100%の破壊」: the displayed failure 0 (``_sure_key``)
 FLASH = ("燃えるような閃光が発生した！", "There is a searing blast of light!")
 # The game's answer to a use that failed (the turn spent, the charge kept): the staff, the rod
 # and the absorbed power (deep_fall_guard ``FAILED``, the one list).  Not the empty staff.
@@ -239,6 +240,24 @@ def _scroll_item(policy, snapshot):
 def _scroll_key(policy, snapshot) -> str | None:
     item = _scroll_item(policy, snapshot)
     return None if item is None else policy._read_key(snapshot, item)
+
+
+def _sure_key(policy, snapshot) -> tuple[str | None, bool]:
+    """A *Destruction* that cannot fail this turn and whether it is the absorbed power: owner
+    2026-12-19 (verbatim) 「ほとんど正しい解釈だが、取り込んだ破壊が成功率100%の場合だけ違う」.
+    The absorbed power at success 100 (``absorbed_success``: the displayed failure 0, the stun's
+    penalty included) first -- its charges come back, the scroll does not; else a readable carried
+    scroll unstunned (the game's read refuses at random under a stun: read-execution.cpp:94
+    ``check_stun``; blind, no light or confused: ``_scroll_item``).  A staff, the Chaos Warrior's
+    spell and an absorbed power below 100 are never sure."""
+    if (destruction_means.Means(policy, snapshot).absorbed_charges > 0
+            and absorbed_success(policy, snapshot, POWER) == SURE_SUCCESS):
+        cast = _absorbed_key(policy, snapshot)
+        if cast is not None:
+            return cast, True
+    if snapshot.player.stunned:
+        return None, False
+    return _scroll_key(policy, snapshot), False
 
 
 def owns_charged_staff(policy, snapshot) -> bool:
@@ -989,7 +1008,7 @@ def _powered_key(policy, snapshot) -> str | None:
 
 
 def key(policy, snapshot, *, in_range=_threat_in_range, suffix="", leaving=None,
-        powerful=False, scroll=False) -> str | None:
+        powerful=False, scroll=False, sure=False) -> str | None:
     """The use before the rung's read, setting ``last_reason``; else None.
 
     ``leaving``: the hostiles a rung leaves on a board that is not 即死 (``_threat_in_reach``,
@@ -1002,7 +1021,10 @@ def key(policy, snapshot, *, in_range=_threat_in_range, suffix="", leaving=None,
 
     ``scroll``: after the absorbed power and the reliable staff, a readable carried *Destruction*
     scroll (the melee finale's sources are the scroll and the staff charges, supervisor
-    2026-12-05; every other rung keeps the owner's 2026-11-04 「巻物は手段にしない」)."""
+    2026-12-05; every other rung keeps the owner's 2026-11-04 「巻物は手段にしない」).
+
+    ``sure``: only a means that cannot fail this turn (``_sure_key``), never the powered circle:
+    the 99F/100F battle's blast in the teleport's place on the 即死 board (owner 2026-12-19)."""
     # Owner 2026-11-23 「見える敵がいなければ拾いを先に」: in the wait of deep_teleport's Recall with
     # no hostile in view, the reachable items before the use (deep_recall_loot).
     if (wait_loot := deep_recall_loot.key(policy, snapshot)) is not None:
@@ -1015,10 +1037,15 @@ def key(policy, snapshot, *, in_range=_threat_in_range, suffix="", leaving=None,
     if not _scene_holds(policy, snapshot, in_range):
         # A subject beyond the sure radius within the powered one, nothing spared in its worst
         # radius: the powered circle (``_powered_scene``, owner 2026-11-22 and 2026-12-12).
-        if powerful or not _powered_scene(policy, snapshot, leaving, asked):
+        if powerful or sure or not _powered_scene(policy, snapshot, leaving, asked):
             return None
         powerful = True
-    if powerful:
+    if sure:
+        used, cast = _sure_key(policy, snapshot)
+        if used is None:
+            return None
+        policy.last_reason = REASON + suffix + (substitutes.CAST_SUFFIX if cast else "")
+    elif powerful:
         # ``powerful``: the 99F/100F battle's wider circle (owner 2026-11-20 「必要なら強力発動で
         # 範囲を広げる」), the absorbed power only.
         used = _powered_key(policy, snapshot)

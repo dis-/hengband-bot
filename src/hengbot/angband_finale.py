@@ -57,7 +57,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from hengbot import ability_sources, finale_style
+from hengbot import ability_sources, destruction_means, finale_style
 from hengbot import restore_mana_target
 from hengbot.model import (
     DUNGEON_ANGBAND, STORE_BLACK, SV_POTION_HEALING, SV_POTION_RESISTANCE,
@@ -93,6 +93,14 @@ CARRY = {HEALING: 30, STAR_HEALING: 15, RESISTANCE: 20, TELEPORT: 40}
 RECHARGING = (TVAL_SCROLL, 22)
 RECHARGING_CARRY = 10
 RECHARGING_BASE_COST = 200  # BaseitemDefinitions.jsonc id 206 "cost"
+# Owner 2026-12-19 (verbatim) 「破壊の巻物を決戦に持ち込み」: the Scrolls of *Destruction* (destruction_means
+# ``SCROLL``; BaseitemDefinitions.jsonc id 221 "level" 40, "cost" 750, in no store's table
+# store/articles-on-sale.cpp: found from 40F on and on the Black Market's random shelf) are kept,
+# taken out of the Home and bought there up to ``DESTRUCTION_SCROLL_CARRY`` -- not a readiness
+# row (``supply_rows`` does not read them): the battle's sure *Destruction* in the teleport's place
+# reads one (angband_finale_battle ``_escape_destruction_key``).
+DESTRUCTION_SCROLL = destruction_means.SCROLL
+DESTRUCTION_SCROLL_CARRY = 5  # coordinator 2026-12-19: every scroll up to five
 SUPPLY_NAMES = {HEALING: "healing", STAR_HEALING: "star_healing", RESISTANCE: "resistance",
                 TELEPORT: "teleport", RESTORE_MANA: "restore_mana", RECHARGING: "recharging"}
 # The supplies no town store sells (store/articles-on-sale.cpp lists none of the four potions;
@@ -588,6 +596,10 @@ def carry_target(policy, snapshot, item) -> int | None:
     if not preparing(snapshot) or not getattr(item, "aware", True):
         return None
     kind = _kind(item)
+    if kind == DESTRUCTION_SCROLL and not _melee(snapshot):
+        # Owner 2026-12-19 「破壊の巻物を決戦に持ち込み」: kept from the find on (the melee table
+        # counts its own).
+        return DESTRUCTION_SCROLL_CARRY
     if kind == RECHARGING:
         # Owner 2026-11-26 「10巻持っていき」: kept from the purchase on, not only from the phase's
         # supplies step -- the consumable table discards the kind (「捨てる」), and no Home holds it
@@ -707,8 +719,31 @@ def black_market_wanted(policy, snapshot, item) -> bool:
     if reset_recall.is_reset_recall(item):
         return reset_recall.wanted(policy, snapshot) and reset_recall.carried(snapshot) is None
     kind = _kind(item)
+    if kind == DESTRUCTION_SCROLL and not _melee(snapshot):
+        return getattr(item, "aware", True) and destruction_scroll_short(policy, snapshot) > 0
     return (kind in black_market_kinds(snapshot) and getattr(item, "aware", True)
             and shortage(policy, snapshot, kind) > 0)
+
+
+def home_kept(snapshot) -> dict:
+    """{kind: count} the supplies step takes out of the Home with no readiness behind it (none at
+    Home is no shortage): every Mushroom of Restoring (owner 2026-11-21 「あるだけ持っていく」) and
+    the Scrolls of *Destruction* up to ``DESTRUCTION_SCROLL_CARRY`` (owner 2026-12-19).  The
+    melee table counts its own (stage S3): none."""
+    if _melee(snapshot):
+        return {}
+    return {RESTORING: RESTORING_CARRY, DESTRUCTION_SCROLL: DESTRUCTION_SCROLL_CARRY}
+
+
+def destruction_scroll_short(policy, snapshot) -> int:
+    """The Scrolls of *Destruction* the Black Market's optional purchase buys while the character
+    prepares (owner 2026-12-19 「破壊の巻物を決戦に持ち込み」): ``DESTRUCTION_SCROLL_CARRY`` less those
+    owned (pack and Home), none while a readiness supply only the Black Market sells is short
+    (finale_bm_tour ``supplies_first``: the gold is the shortfall's), none for the melee table."""
+    from hengbot import finale_bm_tour  # import cycle
+    if not preparing(snapshot) or _melee(snapshot) or finale_bm_tour.supplies_first(policy, snapshot):
+        return 0
+    return max(0, DESTRUCTION_SCROLL_CARRY - owned(policy, snapshot, DESTRUCTION_SCROLL))
 
 
 def black_market_kinds(snapshot) -> frozenset:
@@ -729,7 +764,9 @@ def black_market_units(policy, snapshot, item) -> int:
     purchase buys (melee_finale ``black_market_units``: the shortage), else 0 (the Magic-Eater's
     quantities are unchanged)."""
     if preparing(snapshot) and not _melee(snapshot):
-        return 0
+        # Owner 2026-12-19: the Scrolls of *Destruction* up to their carry.
+        return (destruction_scroll_short(policy, snapshot)
+                if _kind(item) == DESTRUCTION_SCROLL and getattr(item, "aware", True) else 0)
     if finale_style.spell(snapshot):
         # The Mana Storm finale's Restore Mana and *Healing* (spell_finale ``shortage``).
         store = getattr(snapshot, "store", None)
