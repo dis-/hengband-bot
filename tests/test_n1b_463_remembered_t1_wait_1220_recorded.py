@@ -78,6 +78,7 @@ class RememberedT1Wait463Test(unittest.TestCase):
         return me_powers.FloorMemory(floor=floor_key, turn=first_turn, uses=uses)
 
     def replay(self, until, change=None):
+        # TEST_FAKERY_LINT_ALLOW: recorded-mutated: the executor's completion of the previous decision (_completed_operation_owner) added to each board
         """The recorded boards up to game turn ``until``, one fresh policy, the live key posted
         after each decision (``change(raw)`` applied to every board first).  (key, reason,
         snapshot, policy) of the last."""
