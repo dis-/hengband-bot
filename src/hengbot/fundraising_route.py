@@ -95,11 +95,28 @@ def recall_depth(snapshot: Any) -> int:
         return 0
 
 
+# The causes whose set passes the game time a Word of Recall restock needs (the Temple and the
+# Alchemist restock with time, store_regular_sale_table): the recall and supply stock-outs and the
+# town end's own cycle.  While the dive cannot leave (``dive_can_leave``) they keep the set: a
+# recall dive is impossible without the scroll (coordinator 2026-12-19; owner 2026-11-30
+# 「採掘をもう1回許す・足りなければ出発（止まらない）」).
+TIME_PASS_CAUSES = frozenset({RECALL_STOCKOUT, SUPPLY_STOCKOUT, TOWN_END_CYCLE})
+
+
+def dive_can_leave(policy: Any, snapshot: Any) -> bool:
+    """The ordinary departure's dive can leave town by recall: the carried Word of Recall reaches
+    the dive's own line (policy ``_recall_adequate``: the dungeon's recall-shortage return line
+    plus the read out, the line the town end's TOP_UP waiver departs at).  Below it the dive reads
+    one scroll and comes straight home (n1-a life-550 2026-12-18 15:23: 3 scrolls, line 4)."""
+    return bool(policy._recall_adequate(snapshot))
+
+
 def dives(policy: Any, snapshot: Any, cause: str) -> bool:
     """``cause`` is answered by the ordinary departure's dive, never the 1F mining set (the one
     rule, module docstring): the recall depth is ``DIVE_RECALL_DEPTH`` or deeper, and the cause is
-    an errand's gold or gold is not short.  A restarted process's open set (``RESUME``) and a call
-    with no board (nothing to read the purse on) keep the set."""
+    an errand's gold, or gold is not short and the dive can leave (``dive_can_leave``; a
+    ``TIME_PASS_CAUSES`` set is kept while it cannot).  A restarted process's open set
+    (``RESUME``) and a call with no board (nothing to read the purse on) keep the set."""
     if cause not in CAUSES:
         raise ValueError(f"unknown fundraising cause: {cause}")
     if snapshot is None or cause == RESUME or recall_depth(snapshot) < DIVE_RECALL_DEPTH:
@@ -107,7 +124,9 @@ def dives(policy: Any, snapshot: Any, cause: str) -> bool:
     if cause in DIVE_CAUSES:
         return True
     from hengbot import town_end_dive  # town_end_dive reads the town's ledger
-    return not town_end_dive.gold_short(policy, snapshot)
+    if town_end_dive.gold_short(policy, snapshot):
+        return False
+    return cause not in TIME_PASS_CAUSES or dive_can_leave(policy, snapshot)
 
 
 def open_set(policy: Any, snapshot: Any, cause: str) -> bool:

@@ -85,19 +85,26 @@ class N1a550TownExit1219Test(unittest.TestCase):
         self.assertIsNone(policy._fundraising_mode)
 
     def test_every_departure_cause_dives_with_this_purse(self):
+        # 3 Word of Recall scrolls under the dive's line 4 (``dive_can_leave``, 2026-12-19 n1-d
+        # life-014): the time-pass causes keep their set, every other departure cause dives.
         policy, board = self.fresh(STOP)
+        self.assertFalse(fundraising_route.dive_can_leave(policy, board))
         for cause in sorted(fundraising_route.DEPARTURE_CAUSES - {fundraising_route.RESUME}):
-            self.assertTrue(fundraising_route.dives(policy, board, cause), cause)
+            self.assertEqual(fundraising_route.dives(policy, board, cause),
+                             cause not in fundraising_route.TIME_PASS_CAUSES, cause)
         self.assertFalse(fundraising_route.dives(policy, board, fundraising_route.RESUME))
         self.assertFalse(fundraising_route.dives(policy, None, fundraising_route.TOWN_END_CYCLE))
 
-    def test_the_town_end_starts_no_cycle(self):
+    def test_the_town_end_buys_recall_before_any_cycle(self):
+        # The recall dive cannot leave (3 of 4), so the town end's cycle may start, but only after
+        # the recall's rescue (the Temple or the Alchemist) is spent.
         policy, board = self.fresh(STOP)
         with redirect_stdout(io.StringIO()):
             material = town_terminal.gather_town_end(policy, board)
             end = town_terminal.verdict_town_end(material)
-        self.assertFalse(material.mining_startable)
-        self.assertNotIn(end.kind, {"mine", "adopt", "close"})
+        self.assertTrue(material.mining_startable)
+        self.assertEqual(end.kind, "rescue")
+        self.assertIn("recall_departure_ready", end.conditions)
 
     def test_the_destination_is_the_deepest_the_gates_allow(self):
         policy, board = self.fresh(STOP)

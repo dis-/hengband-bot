@@ -8479,6 +8479,8 @@ class TownMixin:
         owner left. Every failed ordinary departure leaf must name a supply
         requirement with no actionable supplier; other failures keep their
         existing remedies. The mining driver retains its own departure gate.
+        Where the one rule dives instead (fundraising_route ``dives``), the
+        departure leaves without its waivable top-ups rather than stopping.
         """
         if self._fundraising_mode is not None or snapshot.player.recalling:
             return None
@@ -8495,6 +8497,19 @@ class TownMixin:
         # remedy, so use the one-run funding retry below.
         # No mining set opens for the stay either (unwieldable_digger): the mandatory supply has
         # no route left, the same named stop as the spent cycles.
+        if (getattr(self, "_supply_stockout_cycles", 0) < 3
+                and fundraising_route.dives(self, snapshot, fundraising_route.SUPPLY_STOCKOUT)):
+            # The one rule (fundraising_route ``dives``: 50F+, gold not short, the dive can leave
+            # by recall): no 1F set; the departure leaves without the top-ups its line already
+            # holds (town_terminal ``waived_departure_key``, the town end's TOP_UP waiver).  n1-d
+            # life-014 2026-12-19 17:06:19: Word of Recall 9 of 11 (line 4), the Temple's one
+            # scroll bought, 11,721 gold, recall depth 50F; the refused set was a stop.
+            from hengbot.departure_leaf_classes import town_end_waivable
+            from hengbot.town_terminal import waived_departure_key
+            if set(town_end_waivable(self, snapshot, failed)) == set(failed):
+                departure = waived_departure_key(self, snapshot, failed)
+                if departure is not None:
+                    return departure
         if (getattr(self, "_supply_stockout_cycles", 0) >= 3
                 or not fundraising_route.open_set(self, snapshot, fundraising_route.SUPPLY_STOCKOUT)):
             self._town_blocked_reason = "departure-unsatisfiable"
