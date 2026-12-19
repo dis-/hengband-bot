@@ -98,7 +98,7 @@ class N1d014ReleaseRecommit1219Test(unittest.TestCase):
         # (``transaction_next`` deposit pack:f9e86d3677d9344e:0, then pack:da5767f8d4a378ac:0;
         # none from row 19).  The committed minimum fails on it (equipment_transfer_clear) and
         # the commitment is released: row 15 me-powerful:identify ran, which a commitment pre-empts.
-        # TEST_FAKERY_LINT_ALLOW: constructed: a stand-in for the live deposit session (the capture carries no town-arrival checkpoint to rebuild the optimizer's catalogue); the minimum reads only its presence
+        # DECLARED CONSTRUCTED: a stand-in for the live deposit session (the capture carries no town-arrival checkpoint to rebuild the optimizer's catalogue); the minimum reads only its presence
         policy._equipment_transaction_session = object()
         self.assertIn("equipment_transfer_clear",
                       policy._departure_refusals(_board("hurt"), policy._visit_departure_minimum(_board("hurt"))[2]))
