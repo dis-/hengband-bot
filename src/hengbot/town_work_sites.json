@@ -7593,6 +7593,20 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "max_hp_gate.py:exempt": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "max_hp_gate.py:met": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "me_absorbed_substitutes.py:_build_powers": {
     "classification": "data",
     "rows": [
