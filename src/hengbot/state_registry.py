@@ -415,7 +415,7 @@ REGISTRY = (
       "The floor's trap detections (owner 2026-11-22): the pending use (turn, place), the failed uses per place, the places detected from."),
     # deep_detection_rod
     S("_deep_detection_rod", "deep_detection_rod", FLOOR,
-      "The floor's Rod of Detection zaps on 50F+ (owner 2026-11-26 「50F以降は全感知のロッドを持つ」): the pending zap (turn, place), the failed zaps per place, the running wait (first rest, cell, last rest) and whether the wait was given up until a detection is ready again."),
+      "The floor's Rod of Detection zaps on 50F+ (owner 2026-11-26 「50F以降は全感知のロッドを持つ」): the pending zap (turn, place), the failed zaps per place, the running wait (first rest, cell, last rest), whether the wait was given up until a detection is ready again, and the give-up's turn (a later wall-digging sound re-opens it, 2026-12-19)."),
     # departure_leaf_classes
     S("_town_end_provision_waiver", "departure_leaf_classes", LIFE,
       "The PROVISIONS leaves this town visit departs without once the town end's 1F mining is spent or cannot start (owner 2026-11-30): the visit epoch and the leaves."),
@@ -2250,6 +2250,9 @@ REGISTRY = (
     # threat_projection
     S("_unseen_pressure", "threat_projection", FLOOR,
       "the attributable unseen hits of the floor visit (game turn, cell, loss) that stand as a threat for PRESSURE_PLAYER_TURNS player turns (supervisor 2026-12-03, n1-c life-228 94F)"),
+    # wall_digger_sound
+    S("_wall_digger_sound", "wall_digger_sound", FLOOR,
+      "(floor key, game turn) of the floor visit's latest board with the game's wall-digging sound on 50F+: the full detection and the haste upkeep read it (coordinator 2026-12-19, n1-b life-461 88F)."),
     # threat_tiers
     S("_sensed_approach_memory", "threat_tiers", FLOOR,
       "n1-b life-377 (Angband 80F, 2026-11-12 11:24, loop-detected): the ヴェノム・ワーム detected by telepathy 18 cells off was approached by the walk toward...", destruction=True),
@@ -2835,6 +2838,9 @@ RESTART = {
     # threat_projection: the unseen pressure is rebuilt from the next unseen hit.
     "_unseen_pressure": Restart(MAY_BE_LOST, "threat_projection",
                                 "lost: the hits before the restart no longer count; the next unseen hit starts it again"),
+    # wall_digger_sound: a new process waits for the next sound.
+    "_wall_digger_sound": Restart(MAY_BE_LOST, "wall_digger_sound",
+                                  "lost: the next sound asks for the detection and the haste again"),
     # recall_wait_teleport: with the pressure lost too, the next unseen hit is answered as fresh.
     "_recall_wait_unseen_landed": Restart(MAY_BE_LOST, "recall_wait_teleport",
                                           "lost with _unseen_pressure: the next unseen hit is answered as fresh"),

@@ -237,6 +237,9 @@ class Group:
             self.per_floor("ordinary", casts - line.get("dp", 0))
             self.sums["pl"] += line.get("pl", 0)
             self.per_floor("ws", line.get("ws", 0))
+            # digging-sound-1219: the wall-digging sound boards and the decisions they made.
+            self.per_floor("wd.h", (line.get("wd") or {}).get("h", 0))
+            self.sums["wd.a"] += (line.get("wd") or {}).get("a", 0)
             for name in ("sv", "sn"):
                 self.sums[name] += line.get(name, 0)
             for field, parts in (("jw", "spe"), ("gd", "nke"), ("hf", ("kn", "fe", "ab"))):
@@ -310,6 +313,12 @@ def metrics(group: Group) -> dict:
     # (deep_floor_tally ``pl``), of the powered uses (``dp``) of the lines that carry the tallies.
     out["powered uses followed by a leave %"] = (
         _share(group.sums["pl"], group.sums["powered"]) if group.counts["powered"] else None)
+    # digging-sound-1219 (deep_floor_tally ``wd``): the boards with a wall-digging sound per floor, and
+    # the decisions those sounds made per sound board (lines from the 2026-12-19 build only: n/a before).
+    out["wall-digging sound boards per floor"] = _mean(group, "wd.h") if group.sums["wd.h"] else None
+    out["decisions per wall-digging sound board"] = (
+        (group.sums["wd.a"] / group.sums["wd.h"], None, group.sums["wd.h"], group.sums["wd.h"] < MIN_COUNT)
+        if group.sums["wd.h"] else None)
     out["pickups per hour"] = ((group.sums["pk spanned"] / hours,
                                 math.sqrt(group.sums["pk spanned"]) / hours, round(hours, 1),
                                 hours < MIN_HOURS) if hours > 0 else None)

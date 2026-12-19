@@ -128,7 +128,7 @@ from dataclasses import dataclass, field, replace
 from functools import cached_property
 from typing import Callable
 
-from hengbot import safety_watch
+from hengbot import safety_watch, wall_digger_sound
 from hengbot.class_roles import casts_realm_spells
 from hengbot.magic_eater_devices import PLAYER_CLASS_MAGIC_EATER, power_command_refused
 from hengbot.me_device_attacks import observe_lists
@@ -263,7 +263,8 @@ POWERS = (
           preferred=(("rod", SV_ROD_DETECTION),)),
     Power("rod", SV_ROD_DETECTION, devices()[(TVAL_ROD, SV_ROD_DETECTION)].names,
           "detect-all", DETECT_RAD, 10, ("hunt-target-unseen", "quest-remaining-unseen",
-                                         "deep-undetected-step", "deep-monsters-undetected",
+                                         "deep-undetected-step", wall_digger_sound.DETECT_TRIGGER,
+                                         "deep-monsters-undetected",
                                          DEEP_T1_REDETECT),
           powerful="when-safe"),
     # Owner 2026-11-22 「害の無い敵の横でも唱える」 (as the mapping's 「脅威でなければ感知する」).
@@ -959,6 +960,28 @@ def all_monster_detection_due(policy, snapshot, landed=()) -> bool:
     return not any(game_distance(place, here) < DEEP_REDETECT_WALK for place in places)
 
 
+def latest_all_monster_detection(policy, snapshot, landed_turns=()) -> int | None:
+    """The game turn of the floor visit's latest landed all-monster detection
+    (``ALL_MONSTER_DETECTIONS`` of this floor memory, and ``landed_turns``: deep_detection_rod's
+    carried rod), None without one."""
+    memory = getattr(policy, MEMORY, None)
+    uses = memory.uses if memory is not None and memory.floor == snapshot.floor_key else ()
+    turns = [use.turn for use in uses if _used_row(use.used).effect in ALL_MONSTER_DETECTIONS]
+    turns.extend(landed_turns)
+    return max(turns, default=None)
+
+
+def digger_detection_due(policy, snapshot, landed_turns=()) -> bool:
+    """Not while Recall counts down: a wall-digging sound (wall_digger_sound keeps the 50F+ ones only)
+    heard after the floor's latest all-monster detection with no awake hostile shown (wall_digger_sound ``unanswered``,
+    coordinator 2026-12-19, n1-b life-461 88F: 『破壊スル者』, EMPTY_MIND and not EVIL, dug unseen
+    while the bot explored within DEEP_REDETECT_WALK of a detection 710 game turns old)."""
+    if snapshot.player.recalling:
+        return False
+    return wall_digger_sound.unanswered(
+        policy, snapshot, latest_all_monster_detection(policy, snapshot, landed_turns))
+
+
 UNDETECTED_BEFORE_UTILITY = "undetected-before-utility"
 # The floor triggers that answer a hostile the board already shows (the light at a detected
 # light-sensitive neighbour): no stand-still utility cast to look around before.
@@ -1030,6 +1053,15 @@ def _deep_monsters_undetected(ctx, power):
                                      deep_detection_rod.landed_places(ctx.policy, ctx.snapshot))
 
 
+def _deep_digger_heard(ctx, power):
+    """``digger_detection_due`` on this board: the rod row's cast (deep_detection_rod waits for the
+    rod's recharge when it has no use)."""
+    from hengbot import deep_detection_rod  # import cycle
+
+    return digger_detection_due(ctx.policy, ctx.snapshot,
+                                deep_detection_rod.landed_turns(ctx.policy, ctx.snapshot))
+
+
 def _deep_undetected_step(ctx, power):
     """Owner 2026-11-26 「50F以降は全感知のロッドを持つ」 (deep_detection_rod): on 50F+, a walkable
     neighbour not trap-detected yet (the board's ``unsafe_rows``): the arrival and every step out
@@ -1085,6 +1117,8 @@ TRIGGERS = {trigger.name: trigger for trigger in (
     Trigger("quest-remaining-unseen", frozenset({QUEST_REMAINING}), _quest_remaining_unseen),
     Trigger("deep-explore-redetect", frozenset({FLOOR}), _deep_explore_redetect),
     Trigger("deep-undetected-step", frozenset({FLOOR}), _deep_undetected_step, takes_fallback=False),
+    Trigger(wall_digger_sound.DETECT_TRIGGER, frozenset({FLOOR}), _deep_digger_heard,
+            takes_fallback=False),
     Trigger("deep-monsters-undetected", frozenset({FLOOR}), _deep_monsters_undetected,
             takes_fallback=False),
     Trigger(DEEP_T1_REDETECT, frozenset({DEEP_T1_REDETECT}), lambda ctx, power: True,

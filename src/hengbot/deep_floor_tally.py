@@ -35,6 +35,9 @@ The keys (a key is left out while it is zero):
   visit -- ``n`` known (seen or sensed), ``k`` killed (gone from the board while a kill line names its
   race, game_messages ``killed``), ``e`` erased (gone on the flash board within the worst radius
   of the cast); alive at the leave = n - k - e.
+- ``wd``: the wall-digging sounds (wall_digger_sound, coordinator 2026-12-19) -- ``h`` the fresh boards that
+  showed one, ``a`` the decisions a sound made (its detection cast, the rod's zap or wait, the haste
+  dose: a reason with one of wall_digger_sound ``REASONS``).
 
 Cost: one pass over the board's found items and hostiles per decision (the lines' own readers do
 the same), a set of the visited cells (at most the floor's 198x66 cells).
@@ -155,6 +158,7 @@ class FloorTally:
         self._tally_droppers_board(policy, snapshot, fresh, flash)
         if fresh:
             self._tally_leave_watch(policy, snapshot)
+        self._tally_digger(policy, snapshot, fresh)
         cell = (here.y, here.x)
         if self.position is not None and cell != self.position:
             if max(abs(cell[0] - self.position[0]), abs(cell[1] - self.position[1])) == 1:
@@ -162,6 +166,16 @@ class FloorTally:
         self.cells.add(cell)
         self.position = cell
         self._tally_emit(line)
+
+    def _tally_digger(self, policy, snapshot, fresh: bool) -> None:
+        """``wd``: the boards with a wall-digging sound (``h``) and the decisions a sound made (``a``:
+        the detection cast, the rod's zap or wait, the haste dose under wall_digger_sound's names)."""
+        from hengbot import wall_digger_sound
+        if fresh and wall_digger_sound.shows_sound(snapshot):
+            _tally_bump(self.counts, "wd", "h")
+        reason = policy.last_reason or ""
+        if any(name in reason for name in wall_digger_sound.REASONS):
+            _tally_bump(self.counts, "wd", "a")
 
     def _tally_leave_watch(self, policy, snapshot) -> None:
         """One decision of the powered use's watch: a LEAVE verdict on this board counts it once."""
