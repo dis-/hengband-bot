@@ -66,9 +66,26 @@ def _merging_home_take(policy, snapshot):
                for item in policy._home_knowledge_items)
 
 
+def _mana_food_take_fits(policy, snapshot):
+    """The hungry mana eater's Home food take fits the pack now.
+
+    The pass was started for that take (``organizing_for_mana_food_take``); once the
+    shelving made the room, the rest of the pass (a junk scroll to destroy) does not
+    hold the food: the survival owner keeps the board, so the destruction the wait
+    expects never comes and the town stops at town:blocked:survival-mana-no-charges.
+    """
+    if not (snapshot.player.food_type == FOOD_TYPE_MANA and snapshot.player.hungry
+            and policy._find_edible(snapshot) is None):
+        return False
+    from hengbot.town_pack_budget import home_take_fits
+    device = policy._home_mana_food_candidate()
+    return device is not None and home_take_fits(snapshot, device, 1, policy=policy)
+
+
 def acquisition_waits(policy, snapshot):
     """An unstarted purchase yields to observed, actionable slot recovery."""
-    return bool(organizing(policy, snapshot) and eligible(policy, snapshot) and (
+    return bool(organizing(policy, snapshot) and eligible(policy, snapshot)
+                and not _mana_food_take_fits(policy, snapshot) and (
         policy._town_space_deposit_actionable(snapshot)
         or find_sale(policy, snapshot) is not None
         or policy._find_worthless_junk(snapshot) is not None))
@@ -241,6 +258,24 @@ def make_room_for_home_take(policy, snapshot):
     if (not organizing(policy, snapshot) and eligible(policy, snapshot)
             and any(preservable(policy, snapshot, item) for item in snapshot.inventory)):
         begin(policy, snapshot)
+
+
+def organizing_for_mana_food_take(policy, snapshot):
+    """On an open Home page, start the shelving the mana eater's Home food take needs.
+
+    Owner rule (2026-10-31): 「自宅にいるなら先に不要物を仕舞う」.  The take itself is
+    composed outside (policy_home ``_atomic_home_withdraw_dispatch_key``), so the
+    Home page's survival recovery used to leave before any shelving began; with the
+    entry settlement (policy_shop ``_note_home_entry``) the second entry at the same
+    pack then settled the Home and the town stopped at
+    town:blocked:survival-mana-no-charges (tests.test_town_followups_recorded).
+    Returns whether the pass is running, so the page stays for it.
+    """
+    from hengbot.town_pack_budget import home_take_fits
+    device = policy._home_mana_food_candidate()
+    if device is not None and not home_take_fits(snapshot, device, 1, policy=policy):
+        make_room_for_home_take(policy, snapshot)
+    return organizing(policy, snapshot)
 
 
 def purchase_needing_room(policy, snapshot):

@@ -149,7 +149,9 @@ class TownFollowupsRecordedTest(harness.ProductionHarness):
         self.assertNotEqual((key, policy.last_reason), ("5", "town:blocked:repetition"))
         self.assertEqual(policy.last_reason, "town:recover")
         self.assertIsNone(policy._visit_departure_committed)
-        self.assertIn(cause, policy._visit_departure_recorded)
+        # The released cause is forgotten, so the town end may commit it again once HP is full
+        # (2026-12-19 n1a-town-exit-3-1219, n1-d life-014).
+        self.assertNotIn(cause, policy._visit_departure_recorded)
         self.post(policy, rows["board"], key)
 
     # Rule 3 ---------------------------------------------------------------

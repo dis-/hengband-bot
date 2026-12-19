@@ -83,6 +83,11 @@ class MinimumTest(unittest.TestCase):
                 self.assertEqual(policy._identify_staff_ready(board), not required)
 
     def test_minimum_is_pure_and_each_hard_leaf_blocks(self):
+        """Each hard leaf below its line refuses the minimum.  Since e870d5e3c9 (2026-11-28,
+        DECISIONS.md 2026-11-28 「町の終わりが決めた出発は出発の最低限（TOP_UP の線・重さの免除）」,
+        departure_leaf_classes ``adequate_top_ups``) a TOP_UP leaf is read to its adequacy line:
+        HP below REST_TARGET_HP_RATIO, an IMPAIRING_STATUSES status; mana, a worn curse and a full
+        pack with no legal disposal are adequate for this class and pack, and hold."""
         policy, board, depth = ready_board()
         before = pickle.dumps(policy.__dict__)
         self.assertTrue(policy._departure_minimum(board, depth)["holds"])
@@ -95,17 +100,24 @@ class MinimumTest(unittest.TestCase):
             "cure_critical_ready": replace(board, inventory=[i for i in board.inventory if not (i.is_potion and i.sval == SV_POTION_CURE_CRITICAL)]),
             "teleport_ready": replace(board, inventory=[i for i in board.inventory if not i.is_teleport_scroll]),
             "identify_staff_ready": replace(board, inventory=[i for i in board.inventory if not (i.tval == TVAL_STAFF and i.sval == SV_STAFF_IDENTIFY)]),
-            "remove_curse_ready": replace(board, equipment=[replace(i, is_cursed=True) if i.slot == "main_hand" else i for i in board.equipment]),
-            "temporary_status_clear": replace(board, player=replace(board.player, poisoned=True)),
-            "hp_full": replace(board, player=replace(board.player, hp=board.player.hp - 1)),
-            "mp_full": replace(board, player=replace(board.player, max_mp=board.player.mp + 1)),
+            "temporary_status_clear": replace(board, player=replace(board.player, blind=True)),
+            "hp_full": replace(board, player=replace(board.player, hp=int(board.player.max_hp * 0.9) - 1)),
             "depth_abilities": replace(board, player=replace(board.player, abilities=frozenset())),
             "equipment_observed": replace(board, equipment_observed=False),
             "teleport_items_safe": replace(board, equipment=[replace(i, known_flags=i.known_flags | {TR_NO_TELE}) if i.slot == "main_hand" else i for i in board.equipment]),
             "combat_weapon_ready": replace(board, equipment=[replace(i, tval=20) if i.slot == "main_hand" else i for i in board.equipment]),
             "inventory_weight_ready": replace(board, inventory=[replace(board.inventory[0], weight=100000)]),
+        }
+        # The adequate TOP_UP leaves (e870d5e3c9): no realm spell to keep mana for, a curse worn
+        # into town, a full pack of kit with no legal disposal (``_slots_adequate``).
+        held = {
+            "remove_curse_ready": replace(board, equipment=[replace(i, is_cursed=True) if i.slot == "main_hand" else i for i in board.equipment]),
+            "mp_full": replace(board, player=replace(board.player, max_mp=board.player.mp + 1)),
             "free_pack_slots_ready": replace(board, inventory=[replace(board.inventory[0], weight=0)] * PACK_CAPACITY),
         }
+        for leaf, changed in held.items():
+            with self.subTest(held=leaf):
+                self.assertNotIn(leaf, policy._departure_minimum(changed, depth)["failed"])
         for leaf, changed in cases.items():
             with self.subTest(leaf=leaf):
                 result = policy._departure_minimum(changed, 40 if leaf == "depth_abilities" else depth)
@@ -247,7 +259,20 @@ class DepartureTest(unittest.TestCase):
                 policy._town_blocked_reason = cause
                 self.assertEqual(policy._town_blocked_key(board), "rha")
                 self.assertEqual(len(self.records(root)), 1)
-        for cause in ("overweight-home-unreachable", "survival-mana-no-charges"):
+        # e4aaafbcc6 (2026-12-14, DECISIONS.md 2026-12-14 overweight_departure ``settled_halt``): a
+        # Home route terminal named while the load was over is released once the board's load is
+        # within the limit, and the town end judges the departure (home-route-spent).
+        with TemporaryDirectory() as root, patch.dict(os.environ, HENGBOT_RUNTIME_DIR=root), \
+                redirect_stdout(io.StringIO()):
+            policy, board, _ = ready_board()
+            policy._town_blocked_reason = "overweight-home-unreachable"
+            self.assertFalse(policy._inventory_overweight(board))
+            policy._town_blocked_key(board)
+            self.assertNotEqual(policy._town_blocked_reason, "overweight-home-unreachable")
+            self.assertNotEqual(policy.last_reason, "town:blocked:overweight-home-unreachable")
+            self.assertIn("home-route-spent", policy._visit_departure_recorded)
+            self.assertEqual([row["cause"] for row in self.records(root)], ["home-route-spent"])
+        for cause in ("survival-mana-no-charges",):
             with self.subTest(cause=cause), TemporaryDirectory() as root, patch.dict(os.environ, HENGBOT_RUNTIME_DIR=root):
                 policy, board, _ = ready_board()
                 policy._town_blocked_reason = cause
@@ -315,12 +340,13 @@ class DepartureTest(unittest.TestCase):
                 self.assertEqual(policy._decide(board), "rha")
                 # 98ee353d1b, owner 2026-10-31 (a condition lost after the commit is
                 # satisfied again, not waited out): the commitment hands back and
-                # town:recover rests; the cause stays so it is not forced twice.
+                # town:recover rests; the released cause is forgotten, so the town end may
+                # commit it again once the minimum holds (2026-12-19 n1a-town-exit-3-1219).
                 refused = replace(board, player=replace(board.player, hp=1))
                 self.assertEqual(policy._decide(refused), REST_MACRO)
                 self.assertEqual(policy.last_reason, "town:recover")
                 self.assertIsNone(policy._visit_departure_committed)
-                self.assertIn("departure-unsatisfiable", policy._visit_departure_recorded)
+                self.assertNotIn("departure-unsatisfiable", policy._visit_departure_recorded)
                 self.assertIsNone(policy._town_blocked_reason)
                 self.assertEqual(len(self.records(root)), 1)
 
@@ -441,9 +467,11 @@ class DepartureTest(unittest.TestCase):
             self.assertEqual(policy._town_blocked_reason, "repetition")
 
     def test_restore_defaults_and_visit_transition_release_commitment(self):
+        """e3483343b5 (2026-11-13, town rebuild 3-2a, owner 2026-11-12 「1〜3まで一気に進める」)
+        moved the committed departure and its record into town_visit.TownHolds: the former
+        names forward to it and cannot be absent, so the defaults are the holds' own (an old
+        checkpoint's attributes move in on restore, ``adopt_legacy_holds``)."""
         policy, board, _ = ready_board()
-        del policy._visit_departure_committed
-        del policy._visit_departure_recorded
         normalize_policy_state(policy)
         self.assertIsNone(policy._visit_departure_committed)
         self.assertEqual(policy._visit_departure_recorded, set())
