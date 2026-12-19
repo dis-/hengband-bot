@@ -30391,6 +30391,28 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
   },
+  "fundraising_route.py:dive_can_leave": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Read only by fundraising_route.dives (the one rule's precondition for the time-pass causes RECALL_STOCKOUT, SUPPLY_STOCKOUT, TOWN_END_CYCLE).",
+    "evidence": "Coordinator 2026-12-19 n1a-town-exit-2-1219: the dive can leave by recall when the carried Word of Recall reaches the dive's line (policy _recall_adequate); n1-d life-014 2026-12-19 17:06:19 town:blocked:departure-unsatisfiable with 9 of 11 scrolls. A bool; no command or independent credit.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "policy.py:HengbotPolicy._recall_adequate": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "The dive's recall line (the recall-shortage return line plus the read out), read by the departure boundary's committed minimum, the town end's TOP_UP waiver, restock_wait and fundraising_route.dive_can_leave.",
+    "evidence": "Unchanged predicate, newly reached from fundraising_route.dive_can_leave (2026-12-19 n1a-town-exit-2-1219). A bool; no command or independent credit.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
   "fundraising_route.py:dives": {
     "classification": "data",
     "rows": [
