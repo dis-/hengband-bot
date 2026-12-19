@@ -5,7 +5,8 @@ Owner 2026-11-25, the answer to 「決戦以外の資金集めでも、深いキ
 whose recall depth is 50F or deeper opens no Yeek cave 1F mining set for an errand's gold (the
 Magic-Eater's staffs, the Q2 Tower recharge, the Zul trip, the plain poverty of a town board):
 the errand yields its board, the ordinary departure dives.  A shallower character mines as
-before.  What the departure itself lacks (``DEPARTURE_CAUSES``) keeps the set: no dive can leave.
+before.  What the departure itself lacks (``DEPARTURE_CAUSES``) keeps the set only while gold is
+short (2026-12-19, the one rule; tests/test_n1a_550_town_exit_1219_recorded.py): the 1000 gold here.
 
 Recorded:
 - deep: n1-c life-222 (Magic-Eater Lv49, recall depths Angband 95 / Castle 64), the board of

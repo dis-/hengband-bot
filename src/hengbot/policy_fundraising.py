@@ -222,7 +222,9 @@ class FundraisingMixin:
         The preparation owners fetch or buy the kit; the mining departure
         keeps its own gates (``_mining_departure_ready``).  Its one caller is
         the town end's retry cycle (town_end_mining), a departure that cannot
-        leave: it mines whatever the recall depth (fundraising_route).
+        leave.  The town end starts it only when its ``mining_startable`` holds, which reads the
+        one rule (fundraising_route ``dives`` for ``TOWN_END_CYCLE``: a 50F+ character with gold
+        does not mine); here, with no board, the gate keeps the set.
         """
         from hengbot import fundraising_route
         fundraising_route.open_set(self, None, fundraising_route.TOWN_END_CYCLE)
