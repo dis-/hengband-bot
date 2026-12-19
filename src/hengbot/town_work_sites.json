@@ -22874,13 +22874,6 @@
     ],
     "delegation": "selected child; no independent success"
   },
-  "town_end_dive.py:_pick": {
-    "classification": "data",
-    "rows": [
-      "data/no-independent-credit"
-    ],
-    "delegation": "selected child; no independent success"
-  },
   "overweight_departure.py:ladder": {
     "classification": "producer",
     "rows": [

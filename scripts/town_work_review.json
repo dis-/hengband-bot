@@ -30391,17 +30391,6 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
   },
-  "town_end_dive.py:_pick": {
-    "classification": "data",
-    "rows": [
-      "data/no-independent-credit"
-    ],
-    "context": "Read by town_end_dive.key and town_end_dive.stop_key: the refused landing and the deepest enterable dungeon below it (_pick_alternate_dungeon, depth_floor=False).",
-    "evidence": "Coordinator 2026-12-19 n1a-depth-abilities-2-1219: the pick key always made, split out so stop_key asks whether a destination exists before the weight gives way. A tuple; no command or independent credit.",
-    "admission": "_town_producer_entry / town_work.validate_emit",
-    "observer": "shadow-v1 (effect observers pending later slices)",
-    "delegation": "selected child; no independent success"
-  },
   "overweight_departure.py:ladder": {
     "classification": "producer",
     "rows": [
