@@ -2532,8 +2532,11 @@ def gather_town_end(policy: Any, board: Any, *, waive_top_ups: bool = False) -> 
         # (town_end_mining ``close_unfinishable``): the end reads it once, never again.
         mining_set_open=(mining_set_open
                          and not town_end_mining.closed_unfinishable(policy)),
+        # The town end's own cycle is a 1F set like every other: a character that dives for its
+        # gold never starts it unless gold is short (fundraising_route ``dives``, the one rule).
         mining_startable=(
             can_leave
+            and not fundraising_route.dives(policy, board, fundraising_route.TOWN_END_CYCLE)
             and not town_end_mining.closed_in_town(policy)
             and not town_end_mining.closed_unfinishable(policy)),
         mining_set_adoptable=(mining_set_open and can_leave

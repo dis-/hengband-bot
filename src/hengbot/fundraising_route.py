@@ -24,8 +24,21 @@ The causes are of two kinds:
 - ``DEPARTURE_CAUSES``: what the ordinary departure itself lacks (no Word of Recall to buy, a
   required supply no shop sells or the gold cannot pay, no safe recall landing, the
   rumor that names the destination, the town end's unmet conditions, an identification the
-  equipment gate waits on).  No dive can leave town there -- the departure is refused before it
-  reads a recall -- so they keep the mining set (an open question to the owner, 2026-11-25).
+  equipment gate waits on).  They keep the mining set only while gold is what is short
+  (``town_end_dive.gold_short``: under the fundraising's own start, or the purse refuses a seen
+  shelf row of a short supply).
+
+The one rule (coordinator 2026-12-19, owner 2026-11-25 「帰還の深さ50F以上は決戦以外の資金集めも
+潜る（1F採掘しない）」 and 2026-11-30 「採掘が使えなければ出発（止まらない）」): a character whose
+recall depth is 50F or deeper never goes to the 1F mining unless gold is short.  A stock-out
+(the Identify staff, Word of Recall, a supply), a refused landing or the town end's own cycle is
+no gold a 1F run earns; the time a 1F run passes for a restock passes on a dive as well.  Every
+exit that would open a set for such a cause asks ``dives`` here (``open_set``, and the town end's
+``mining_startable``, town_terminal ``gather_town_end``), and the town's departure goes to the
+destination chooser instead.  n1-a life-550 2026-12-18: three town stops in one day (11:10,
+13:11, 15:23) after a 1F set opened through three different exits (the town end's adoption, the
+no-safe-destination fundraising, the Identify staff stock-out) with 130,000-211,000 gold and a
+recall depth of 90F.
 """
 from __future__ import annotations
 
@@ -83,10 +96,18 @@ def recall_depth(snapshot: Any) -> int:
 
 
 def dives(policy: Any, snapshot: Any, cause: str) -> bool:
-    """The gold of ``cause`` comes from the ordinary departure's dive, never the 1F mining set."""
+    """``cause`` is answered by the ordinary departure's dive, never the 1F mining set (the one
+    rule, module docstring): the recall depth is ``DIVE_RECALL_DEPTH`` or deeper, and the cause is
+    an errand's gold or gold is not short.  A restarted process's open set (``RESUME``) and a call
+    with no board (nothing to read the purse on) keep the set."""
     if cause not in CAUSES:
         raise ValueError(f"unknown fundraising cause: {cause}")
-    return cause in DIVE_CAUSES and recall_depth(snapshot) >= DIVE_RECALL_DEPTH
+    if snapshot is None or cause == RESUME or recall_depth(snapshot) < DIVE_RECALL_DEPTH:
+        return False
+    if cause in DIVE_CAUSES:
+        return True
+    from hengbot import town_end_dive  # town_end_dive reads the town's ledger
+    return not town_end_dive.gold_short(policy, snapshot)
 
 
 def open_set(policy: Any, snapshot: Any, cause: str) -> bool:
