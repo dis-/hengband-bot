@@ -42,6 +42,12 @@ speed +17) fled Angband 80F by Teleport Level onto 81F (playrecord-SOAK.txt 「8
 レベル・テレポートで脱出した」); Angband's saved depth became 81, every Angband recall was refused by
 the 81F speed gate, and from 2026-11-26 13:20 to 11-27 12:37 all 221 recalls went to the Mountain
 50F or the Castle 64-65F.
+
+The max HP row (supervisor 2026-12-20, max_hp_gate: a permanent max HP of 800 from 80F) holds a
+character short of it by the same ceiling, 79F (``board_ceiling``, the shallower of the two): the
+same cap, climb, recall reset and landing one floor past it (its row taken out with the speed
+rows, ``landing_gaps`` / ``climb_gaps``).  The Ring of Speed hunt (``ring_hunt_floor``) is only
+under the +25 row's 90F, so a character the max HP row holds hunts no ring.
 """
 
 from __future__ import annotations
@@ -60,7 +66,8 @@ ANGBAND_DEPTH_CAP: int | None = 95
 # ceiling (policy_constants SPEED_GATE_DEPTH - 1 = 90 since owner 2026-11-28) is at or below it
 # (tests/test_n1b_419_speed_ceiling_1127_recorded.py holds the order).
 RING_OF_SPEED_DEPTH = 80
-# The speed ceiling read on the last board (``observe``; None: every speed row met).
+# The ceiling read on the last board (``observe``, ``board_ceiling``: the speed rows and the max HP
+# row; None: every such row met).  The name predates the max HP row (state_registry keeps it).
 CEILING = "_angband_speed_ceiling"
 
 
@@ -76,9 +83,21 @@ def speed_ceiling(policy, snapshot) -> int | None:
     return min(unmet) - 1 if unmet else None
 
 
+def board_ceiling(policy, snapshot) -> int | None:
+    """The deepest Angband floor the board's depth rows admit: the speed ceiling
+    (``speed_ceiling``) and the permanent max HP row's (max_hp_gate ``ceiling``, 79F while the
+    800 of 80F is unmet, supervisor 2026-12-20), the shallower of them; None when both are met.
+    The cap, the climb, the recall reset and the conquest's ``depth_gated`` read this one
+    ceiling; the speed gear's reader (depth_gap_gear) reads ``speed_ceiling`` alone."""
+    from hengbot import max_hp_gate  # import cycle (policy_constants -> angband_finale)
+    ceilings = [value for value in (speed_ceiling(policy, snapshot), max_hp_gate.ceiling(snapshot))
+                if value is not None]
+    return min(ceilings) if ceilings else None
+
+
 def observe(policy, snapshot) -> None:
-    """Every board: hold the speed ceiling of the board."""
-    setattr(policy, CEILING, speed_ceiling(policy, snapshot))
+    """Every board: hold the board's ceiling (``board_ceiling``)."""
+    setattr(policy, CEILING, board_ceiling(policy, snapshot))
 
 
 def cap(dungeon_id: int, policy=None) -> int | None:
@@ -136,8 +155,9 @@ def ring_hunt_floor(policy, snapshot) -> bool:
 
 
 def _without_speed(gaps) -> frozenset:
-    from hengbot.policy_constants import SPEED_GATE_LABELS  # import cycle
-    return frozenset(gaps) - SPEED_GATE_LABELS
+    """``gaps`` without the rows the ceiling answers (the speed rows and the max HP row)."""
+    from hengbot.policy_constants import MAX_HP_GATE_LABEL, SPEED_GATE_LABELS  # import cycle
+    return frozenset(gaps) - SPEED_GATE_LABELS - {MAX_HP_GATE_LABEL}
 
 
 def landing_gaps(policy, snapshot, dungeon_id: int, depth: int, gaps) -> frozenset:

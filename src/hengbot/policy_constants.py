@@ -1091,7 +1091,8 @@ SPEED_GATE_MINIMUM = 135  # +25 over the 110 base
 # 改善を進める。…いずれも、ゲーム内選択に関して私の以前の指示を破ることを許可する。」): 70F-80F
 # ask a permanent speed of +10.  Of the seven deaths at 76-80F before it, five had +9 or less
 # (CL 36-47).  It replaces the 2026-11-22 answer 「50〜80FにCLとHPの下限を足さない」 only by
-# this speed floor (no CL or HP floor).  91F+ keeps its own +25, which includes it.
+# this speed floor (no CL or HP floor; from 80F the max HP row MAX_HP_GATE_DEPTH, 2026-12-20).  91F+
+# keeps its own +25, which includes it.
 # Supervisor 2026-11-27 (owner 「70Fより上で加速+10を得るのはそれなりに困難である。」): the row is
 # also met by Speed doses sustained for the dive, the upkeep keeping the haste up on those floors
 # (haste_sustain ``row_met``, the one reader with policy_observation and angband_cap).
@@ -1113,6 +1114,26 @@ SPEED_GATE_LABELS = frozenset(label for _depth, label, _speed in SPEED_GATES)
 # reaches one by several swaps, warrior_loadout_search.SpeedGate).
 SPEED_GATE_MINIMA = tuple(speed for _depth, _label, speed in SPEED_GATES)
 
+# The max HP row (supervisor 2026-12-20, under the owner's decision of that day 「80階以降の門に、
+# レベルか最大HPの下限を足す」, the kind and the value left to the supervisor's measurement):
+# descending or recalling to Angband 80F or deeper asks a permanent max HP (permanent_max_hp: the
+# timed Heroism/Berserk/tsuyoshi additions left out) of 800.  Measured
+# (C:\hengband-backups\pdca\gate80-measure-1220\, lives 2026-11-26..12-20, 54 lives that reached
+# Angband 80F): deaths per 100 h on 80-98F were 27 below a max HP of 750 against 1.1 at 850 or more,
+# and the level's difference vanished once split by the max HP; 800 blocks 10 of the 18 deaths at
+# 80-98F (7 where more HP plausibly changes the outcome) and delays 9 of 28 winners by 24 h in all
+# (about 0.9 h a win), where a level floor cost 2-4x the delay for the same deaths.  One value for
+# every depth from 80F (no step at 90F: the two deaths at 91-98F had 990 and 998).  No level floor.
+# A held character works Angband 70-79F (max_hp_gate ``ceiling``, the floor above the row, held as
+# angband_cap's ceiling), where the measured characters gained about +22 max HP an hour and the
+# most experience (20.4万/h; 80-89F 16.7万/h) with no death in the window.  From 80F it replaces
+# the 2026-11-22 answer 「50〜80FにCLとHPの下限を足さない」 (MID_SPEED_GATE_DEPTH's note).
+MAX_HP_GATE_DEPTH = 80
+
+MAX_HP_GATE_LABEL = "max_hp800"
+
+MAX_HP_GATE_MINIMUM = 800
+
 
 def speed_gate(depth: int) -> tuple[str, int] | None:
     """The speed row of ``depth``: (its label, the permanent speed it asks), or None."""
@@ -1130,13 +1151,16 @@ def required_speed(depth: int) -> int:
 
 def required_depth_gates(depth: int) -> frozenset:
     """Every mandatory gate for a depth: the resistance/telepathy table plus the
-    *Destruction* (50F+) and the speed (+10 at 70-90F, +25 at 91F+) requirements."""
+    *Destruction* (50F+), the speed (+10 at 70-90F, +25 at 91F+) and the permanent max HP
+    (800 from 80F, max_hp_gate) requirements."""
     gates = set(_required_abilities_for_depth(depth))
     if depth >= DEEP_FLOOR_DEPTH:
         gates.add(DESTRUCTION_GATE_LABEL)
     row = speed_gate(depth)
     if row is not None:
         gates.add(row[0])
+    if depth >= MAX_HP_GATE_DEPTH:
+        gates.add(MAX_HP_GATE_LABEL)
     return frozenset(gates)
 
 

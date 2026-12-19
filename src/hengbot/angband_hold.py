@@ -92,7 +92,9 @@ def depth_gated(policy, snapshot) -> bool:
     # The +25 row's ceiling (the Ring of Speed hunt, angband_cap.ring_hunt_floor) gates every
     # landing under it; a shallower row's ceiling (+10 at 70F) gates the landing at the ceiling.
     from hengbot.policy_constants import SPEED_GATE_DEPTH  # import cycle
-    ceiling = angband_cap.speed_ceiling(policy, snapshot)
+    # The max HP row's ceiling (79F while the 800 of 80F is unmet, supervisor 2026-12-20) gates the
+    # landing at it as the +10 row's does (angband_cap ``board_ceiling``).
+    ceiling = angband_cap.board_ceiling(policy, snapshot)
     if ceiling is not None and angband_cap.ceiling_caps(DUNGEON_ANGBAND, ceiling, policy):
         if ceiling == SPEED_GATE_DEPTH - 1:
             return not policy._missing_required_abilities(

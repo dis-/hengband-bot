@@ -106,7 +106,8 @@ REGISTRY = (
       "life_records: the life's rolling summary per depth band, the last decisions and the "
       "heartbeat's current block, record only (2026-12-01, the Magic-Eater win-rate measurement); "
       "the open 50F+ arrival line (arrival_record), the speed items held (speed_item_record) and "
-      "the town visits' time (town_visit_record) in it (2026-12-10, the late-game measurement)"),
+      "the town visits' time (town_visit_record) in it (2026-12-10, the late-game measurement); "
+      "the open depth-gate hold (gate_hold_record, 2026-12-20)"),
     S("_anti_magic_watch_record", "anti_magic_watch", LIFE,
       "anti_magic_watch: the watch last written to its restart record (write cache)"),
     # conquest_budget

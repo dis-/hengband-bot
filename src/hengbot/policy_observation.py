@@ -12,8 +12,8 @@ from hengbot.town_hold import (
     EXPLORE_GOAL_OWNERS as CLAIM_EXPLORE_GOAL_OWNERS,
     LOOT_OWNERS as CLAIM_LOOT_OWNERS,
 )
-from hengbot.policy_constants import DESTRUCTION_GATE_LABEL, destruction_dive_permitted, required_depth_gates, speed_gate, EMERGENCY_ESCAPE_REASONS, EMERGENCY_RETURN_COUNT, RELOCATING_ESCAPE_REASONS, EMPTY_DIVE_LIMIT, ExplorationPathOutcome, HOME_PLAN_OWNED_PROCESSING_REASONS, NO_DEPTH_PROGRESS_DIVE_LIMIT, STORE_RETRY_TURNS, STUCK_FAMILY_REASONS, STUCK_NEUTRAL_REASONS, TOWN_CYCLE_IGNORED_REASONS, TOWN_NO_PROGRESS_LIMIT, TOWN_WANDER_LIMIT, TOWN_WANDER_REASONS
-from hengbot import kill_drops, ongoing_damage, threat_projection
+from hengbot.policy_constants import DESTRUCTION_GATE_LABEL, MAX_HP_GATE_LABEL, destruction_dive_permitted, required_depth_gates, speed_gate, EMERGENCY_ESCAPE_REASONS, EMERGENCY_RETURN_COUNT, RELOCATING_ESCAPE_REASONS, EMPTY_DIVE_LIMIT, ExplorationPathOutcome, HOME_PLAN_OWNED_PROCESSING_REASONS, NO_DEPTH_PROGRESS_DIVE_LIMIT, STORE_RETRY_TURNS, STUCK_FAMILY_REASONS, STUCK_NEUTRAL_REASONS, TOWN_CYCLE_IGNORED_REASONS, TOWN_NO_PROGRESS_LIMIT, TOWN_WANDER_LIMIT, TOWN_WANDER_REASONS
+from hengbot import kill_drops, max_hp_gate, ongoing_damage, threat_projection
 from hengbot import bm_destruction_fund, bm_tour, finale_bm_tour, home_cap, home_cash_sale, home_ledger, deep_teleport, detected_loot, launcher_upgrade, me_powerful_activation, random_quest_hold, recall_wait_reach, sealed_loot, sellable_artifacts, torch_release, town_end_dive
 from hengbot.model import DUNGEON_ANGBAND, DUNGEON_YEEK_CAVE, STORE_FULL_SALE_MESSAGES, STORE_HOME, SV_SCROLL_TELEPORT, TVAL_SCROLL, Snapshot
 from hengbot.policy_constants import QUEST_STATUS_FINISHED, QUEST_STATUS_REWARDED
@@ -1661,6 +1661,10 @@ class ObservationMixin:
             # The 70-90F +10 is also met by the doses sustained for the dive (haste_sustain,
             # supervisor 2026-11-27).
             missing.discard(speed_row[0])
+        if MAX_HP_GATE_LABEL in missing and max_hp_gate.met(snapshot):
+            # The permanent max HP row (800 from 80F, supervisor 2026-12-20): the max HP without
+            # the timed additions, or the maximum level with nothing to restore (max_hp_gate).
+            missing.discard(MAX_HP_GATE_LABEL)
         return frozenset(missing)
 
     def _descent_ability_refused(self, snapshot: Snapshot, destination: int) -> bool:

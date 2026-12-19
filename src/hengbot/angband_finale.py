@@ -327,11 +327,17 @@ def _board_abilities(snapshot) -> frozenset:
 
 
 def _missing(policy, snapshot, abilities, *, speed_met: bool, means_held: bool) -> list:
-    from hengbot.policy_constants import (DESTRUCTION_GATE_LABEL, SPEED_GATE_LABEL,
-                                          required_depth_gates)
+    from hengbot import max_hp_gate  # import cycle
+    from hengbot.policy_constants import (DESTRUCTION_GATE_LABEL, MAX_HP_GATE_LABEL,
+                                          SPEED_GATE_LABEL, required_depth_gates)
     missing = set(required_depth_gates(FINALE_DEPTHS[0])) - set(abilities)
     missing.discard(SPEED_GATE_LABEL)
     missing.discard(DESTRUCTION_GATE_LABEL)
+    # The max HP row (800 from 80F, supervisor 2026-12-20) is the character's, not the set's: the
+    # one answer of the depth gates (max_hp_gate ``met``).
+    missing.discard(MAX_HP_GATE_LABEL)
+    if not max_hp_gate.met(snapshot):
+        missing.add(MAX_HP_GATE_LABEL)
     if not speed_met:
         missing.add(SPEED_GATE_LABEL)
     if not means_held:
