@@ -51,6 +51,9 @@ FEW_SCROLLS = 3  # the owner's 「残り少なければ」 (Teleportation scroll
 # 220 and 209 of the HP 990 (22 and 21 percent) during the Recall's countdown, under the third's
 # 330, and the 45 absorbed *Destruction*s and 40 Teleportation scrolls stayed unused until its time
 # stop killed the character at HP 589; a small heal (Cure Light Wounds) was cast twice instead.
+# Coordinator 2026-12-19: the fifth is of the standing hits summed (threat_projection
+# ``unseen_pressure_sum``), not of one hit.  n1-c life-243 (Angband 49F, max HP 449): an unseen
+# archer's 65 and 33 after the Recall was read, each under 89.8, killed it with 13 scrolls.
 BIG_HIT_SHARE = 5
 BIG_HIT_SUFFIX = ":recall-wait-unseen"
 # (floor key, game turn) of the last *Destruction* seen to land (destruction_use ``FLASH``) on the
@@ -61,6 +64,10 @@ BIG_HIT_TELEPORT_REASON = "emergency:teleport"
 BRANCH = "recall-wait-teleport:withheld"
 HOLD_REASON = "recall-wait-teleport:hold"
 NOTE = "_recall_wait_teleport_withheld"   # the turn the finders held the teleport back on
+# The turn ``big_unseen_hit`` held only on the summed hits (coordinator 2026-12-19), counted in the
+# decision record as SUM_BRANCH (``report``).
+SUM_BRANCH = "recall-wait-teleport:unseen-sum"
+SUM_NOTE = "_recall_wait_unseen_sum"
 _BUSY = "_recall_wait_teleport_busy"      # the predicate is being computed (re-entry)
 
 
@@ -125,16 +132,27 @@ def pressure_applies(policy, snapshot) -> bool:
 
 
 def big_unseen_hit(policy, snapshot) -> bool:
-    """An unseen attacker's observed hit (threat_projection ``unseen_loss``: this board's or one
-    of the last player turns', ``unseen_pressure``) takes a BIG_HIT_SHARE-th of the maximum HP or
-    more, or reaches the HP (the 即死 reading of ``withheld``), on a board ``pressure_applies``
-    to.  The self-teleport is offered on it at every depth (deep_teleport ``allows``: the hit that
+    """An unseen attacker's observed hits standing on this board (this board's and the last
+    player turns', threat_projection ``unseen_pressure_sum``) take a BIG_HIT_SHARE-th of the
+    maximum HP or more together, or one of them (``unseen_loss``) reaches the HP (the 即死 reading
+    of ``withheld``), on a board ``pressure_applies`` to.  The self-teleport is offered on it at every depth (deep_teleport ``allows``: the hit that
     reached the player stands for the line of fire of the 2026-11-14 rule)."""
     if not pressure_applies(policy, snapshot):
         return False
     loss = threat_projection.unseen_loss(policy, snapshot)
+    # Coordinator 2026-12-19 (n1-c life-243, Angband 49F, 65 then 33 of max HP 449 while Recall
+    # counted down): the fifth is read on the standing hits summed (threat_projection
+    # ``unseen_pressure_sum``), the same BIG_HIT_SHARE; the HP reading stays one hit's.
+    summed = threat_projection.unseen_pressure_sum(policy, snapshot)
     player = snapshot.player
-    return loss > 0 and (loss * BIG_HIT_SHARE >= player.max_hp or loss >= player.hp)
+    if loss <= 0:
+        return False
+    if loss * BIG_HIT_SHARE >= player.max_hp or loss >= player.hp:
+        return True
+    if summed * BIG_HIT_SHARE >= player.max_hp:
+        setattr(policy, SUM_NOTE, snapshot.turn)  # the decision record (``report``)
+        return True
+    return False
 
 
 def _answer(policy, snapshot) -> str:
@@ -203,7 +221,8 @@ def observe(policy, snapshot) -> None:
     from hengbot import destruction_use  # import cycle
 
     setattr(policy, NOTE, None)
-    landed = getattr(policy, LANDED, None)
+    setattr(policy, SUM_NOTE, None)
+    landed =getattr(policy, LANDED, None)
     if landed is not None and landed[0] != snapshot.floor_key:
         setattr(policy, LANDED, None)
     if game_messages.shows(snapshot.messages, destruction_use.FLASH):
@@ -211,6 +230,10 @@ def observe(policy, snapshot) -> None:
 
 
 def report(policy) -> dict | None:
-    """The decision record's field, when the finders held the teleport back."""
+    """The decision record's field, when the finders held the teleport back, else when the big
+    hit held only on the summed hits (SUM_BRANCH)."""
     turn = getattr(policy, NOTE, None)
-    return None if turn is None else {"branch": BRANCH, "turn": turn}
+    if turn is not None:
+        return {"branch": BRANCH, "turn": turn}
+    turn = getattr(policy, SUM_NOTE, None)
+    return None if turn is None else {"branch": SUM_BRANCH, "turn": turn}

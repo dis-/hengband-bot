@@ -164,7 +164,9 @@ class UnseenFireTest(Replay, unittest.TestCase):
         policy, snapshot, _key = self.decide(INSTANT_DEATH, quiet)
         self.assertEqual(threat_projection.unseen_pressure(policy, snapshot), 225)
         self.assertTrue(deep_teleport.allows(policy, snapshot))
-        with mock.patch.object(threat_projection, "unseen_pressure", lambda *_args: 0):
+        # The standing hits taken away at their source (pressure_hits), which the largest
+        # (unseen_pressure) and the sum of the recall wait (unseen_pressure_sum, 2026-12-19) read.
+        with mock.patch.object(threat_projection, "pressure_hits", lambda *_args: ()):
             policy, snapshot, _key = self.decide(INSTANT_DEATH, quiet)
             self.assertEqual(deep_teleport.fire_p95(policy, snapshot), 0)
             self.assertFalse(deep_teleport.allows(policy, snapshot))

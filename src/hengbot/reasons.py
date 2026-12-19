@@ -407,6 +407,9 @@ _rows(NOT_ESCAPE, "recall_wait_teleport", "the decision record's branch name, no
       "Recall counts down off the instant-death board with no T1 in the line of fire (or with three "
       "Teleportation scrolls or fewer), no self-teleport is offered and the ladder acts as without one "
       "(owner 2026-11-15)", "recall-wait-teleport:withheld")
+_rows(NOT_ESCAPE, "recall_wait_teleport", "the decision record's branch name, not a decision's reason: the big "
+      "unseen hit held only on the standing unseen hits summed (coordinator 2026-12-19); the teleport it "
+      "answers is counted under its own reason", "recall-wait-teleport:unseen-sum")
 _rows(EXCLUDED, "policy_combat", "a reposition to fight the guardian from cover, not a leave",
       "guardian:teleport-to-cover")
 _rows(EXCLUDED, "policy_supply", "the starving leave of a locked quest floor: no enemy prompted it",

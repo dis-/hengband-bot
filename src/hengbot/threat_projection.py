@@ -307,6 +307,20 @@ def unseen_pressure(policy, snapshot) -> int:
     return max((loss for _turn, loss in pressure_hits(policy, snapshot)), default=0)
 
 
+def unseen_pressure_sum(policy, snapshot) -> int:
+    """The standing unseen hits summed (``pressure_hits``, the floor visit's ``PRESSURE_MEMORY``:
+    on this floor, within ``PRESSURE_PLAYER_TURNS`` player turns, within spell range), at least
+    this board's own hit; else 0.
+
+    Coordinator 2026-12-19 (n1-c life-243, Angband 49F): an unseen archer shot 65 (HP 196 -> 131)
+    and 33 (-> 98) on the two boards after the Recall was read; each hit stayed under the fifth of
+    the maximum HP 449 (89.8) that recall_wait_teleport ``big_unseen_hit`` read one hit at a time,
+    the two together (98) did not, and the next volley killed the character with 13
+    Teleportation scrolls carried."""
+    summed = sum(loss for _turn, loss in pressure_hits(policy, snapshot))
+    return max(summed, _board_unseen_loss(policy, snapshot))
+
+
 def _pressure_game_turns(policy, snapshot) -> int:
     """``PRESSURE_PLAYER_TURNS`` of the player's actions in game turns at its speed (the game gives
     speed_to_energy a game turn and an action costs ENERGY_NEED() on average,
