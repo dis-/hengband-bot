@@ -17,6 +17,9 @@ The pick is held as the target under ``REASON`` until the next town board after 
 (``settle``): the depth floor (fallback_depth_floor ``settle``) and the Angband hold (angband_hold
 ``settle``) do not end it on the town boards before the recall is read, or the town would pick it
 again on every board.
+
+The town end asks it twice: before its rescues (``town_end_key``) and, when the spent verdict
+would stop on the target's abilities alone, before that stop (``spent_key``).
 """
 from __future__ import annotations
 
@@ -111,6 +114,31 @@ def town_end_key(policy: Any, snapshot: Any, unmet: tuple[str, ...],
             return None
     if any(purse_short(policy, snapshot, leaf) for leaf in gaps):
         return None
+    return _target_dive_key(policy, snapshot)
+
+
+def spent_key(policy: Any, snapshot: Any, conditions: tuple[str, ...]) -> str | None:
+    """The town end's stop once its rescues are spent names only the target's abilities
+    (``conditions`` are the verdict's mandatory leaves, every other leaf departs without its
+    rescue): the deepest dungeon the character may enter instead of the stop, else None (no
+    legal destination: the stop stays).
+
+    n1-a life-550 2026-12-19 18:55:00 (bot-4d5ffe6e4, Lv46, 19,344 gold): back from the Dark cave
+    71F the hold was settled and the target was Angband 90F again (shard resistance missing,
+    owner 2026-11-28).  ``town_end_key`` was asked before the rescues, beside the unspent
+    Identify staff and the weight (survival leaves, not waivable then), and declined; the weight's
+    relief then gave way and the Identify staff departs when spent, so the spent verdict named
+    depth_abilities alone and the town stopped on town:blocked:survival:depth_abilities, where
+    every earlier visit since 16:52 had gone to the Dark cave."""
+    if not conditions or not set(conditions) <= ABILITY_LEAVES or "depth_abilities" not in conditions:
+        return None
+    if snapshot.player.recalling:
+        return None
+    return _target_dive_key(policy, snapshot)
+
+
+def _target_dive_key(policy: Any, snapshot: Any) -> str | None:
+    """``key`` for the refused target, or None while the dive is held or no target is set."""
     if held(policy):
         # Held already and the leaf still unmet: picking again would yield board after board.
         return None
