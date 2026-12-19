@@ -197,6 +197,11 @@ _rows(EXCLUDED, "angband_finale_battle",
       "owner 2026-11-04 「破壊の回数だけでは帰還しない」, as every *Destruction* (coordinator 2026-12-19 "
       "finale-crowd-destruction-1219: the *Destruction* in the finale teleport's place off the 即死 board)",
       "emergency:destruction:angband-finale-instead-of-teleport*")
+_rows(EXCLUDED, "angband_finale_battle",
+      "owner 2026-11-04 「破壊の回数だけでは帰還しない」, as every *Destruction* (owner 2026-12-19 "
+      "「標的が破壊の円の外にいて即死のときテレポートよりも成功率100%の破壊を優先する」: the sure "
+      "*Destruction* in the finale teleport's place on the 即死 board)",
+      "emergency:destruction:angband-finale-sure-instead-of-teleport*")
 _rows(EXCLUDED, ("me_powers", "sent_away_t1"),
       "the absorbed Teleport Other moves the enemy, not the player (owner 2026-11-09 E handles it)",
       "me-power:*:teleport-away")

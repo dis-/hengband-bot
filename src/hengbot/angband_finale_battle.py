@@ -125,6 +125,8 @@ STALEMATE_WALK_REASON = f"{REASON}:stalemate-walk"
 CLEAR_SUFFIX = f":{REASON}-clear"
 # The ordinary *Destruction* on the others in the teleport's place (``_escape_destruction_key``).
 ESCAPE_SUFFIX = f":{REASON}-instead-of-teleport"
+# The same blast on the 即死 board by a *Destruction* that cannot fail (owner 2026-12-19).
+SURE_SUFFIX = f":{REASON}-sure-instead-of-teleport"
 SWEEP_WALK_REASON = f"{REASON}:sweep-walk"
 MAP_REASON = f"{REASON}:map"
 HASTE_REASON = f"{REASON}:haste"
@@ -1290,8 +1292,10 @@ def _within(snapshot, monsters, radius) -> list:
     return [monster for monster in monsters if game_distance(here, monster.position) <= radius]
 
 
-def _destroy(policy, snapshot, subjects, suffix, *, powerful=False) -> str | None:
-    """destruction_use's use on ``subjects`` (its gates: a clear head, a floor it touches)."""
+def _destroy(policy, snapshot, subjects, suffix, *, powerful=False, sure=False) -> str | None:
+    """destruction_use's use on ``subjects`` (its gates: a clear head, a floor it touches);
+    ``sure``: destruction_use ``key``'s means that cannot fail this turn, the device's battle's
+    scroll included (owner 2026-12-19 「破壊の巻物を決戦に持ち込み」)."""
     subject_list = list(subjects)
 
     def in_range(_policy, _snapshot, _target):
@@ -1299,7 +1303,8 @@ def _destroy(policy, snapshot, subjects, suffix, *, powerful=False) -> str | Non
     # The melee finale's table carries *Destruction* scrolls (melee_finale_table SUPPLIES): read
     # one where no staff or absorbed power answers.  The device's battle reads none, as before.
     return destruction_use.key(policy, snapshot, in_range=in_range, suffix=suffix,
-                               powerful=powerful, scroll=not finale_style.device(snapshot))
+                               powerful=powerful, scroll=not finale_style.device(snapshot),
+                               sure=sure)
 
 
 def uncovered(policy, snapshot) -> set:
@@ -1359,7 +1364,8 @@ def _sweep_key(policy, snapshot, held: Battle) -> str | None:
     return key
 
 
-def _clear_key(policy, snapshot, held: Battle, *, suffix: str = CLEAR_SUFFIX) -> str | None:
+def _clear_key(policy, snapshot, held: Battle, *, suffix: str = CLEAR_SUFFIX,
+               sure: bool = False) -> str | None:
     """「対象が破壊範囲内にいないとき、対象以外のあらゆるモンスターを破壊で排除する。」 under the owner's
     2026-11-23 answers (verbatim): 「テレパシーに映らなければ破壊を使って良い」 and 「普通の *破壊* だけ
     にする — 標的がテレパシーに映らない時は普通の *破壊* だけを撃ち、強力発動は使わない。即死の時の逃げは
@@ -1375,7 +1381,8 @@ def _clear_key(policy, snapshot, held: Battle, *, suffix: str = CLEAR_SUFFIX) ->
     unshown, three of them with Oberon shown 21-22 cells from the cast within the next 15 boards.
     The 即死 escapes (threat_tiers, deep_teleport) are not this rung and are unchanged.
     ``suffix``: the reason's, ``ESCAPE_SUFFIX`` where it answers in the teleport's place
-    (``_escape_destruction_key``)."""
+    (``_escape_destruction_key``); ``sure``: only a *Destruction* that cannot fail this turn
+    (``_destroy``)."""
     rest = others(snapshot)
     target = target_monster(snapshot)
     if not rest or (target is not None
@@ -1383,7 +1390,7 @@ def _clear_key(policy, snapshot, held: Battle, *, suffix: str = CLEAR_SUFFIX) ->
         return None
     near = _within(snapshot, rest, destruction_use.GUARANTEED_RADIUS)
     if near:
-        return _destroy(policy, snapshot, near, suffix)
+        return _destroy(policy, snapshot, near, suffix, sure=sure)
     return None
 
 
@@ -2731,14 +2738,20 @@ def _escape_destruction_key(policy, snapshot, held: Battle, target, distance) ->
     recovery, as after the teleport (``_restart``), on the same cell: no detection is asked for
     the landing (the map after the blast is me_powers' AFTER_DESTRUCTION).
 
+    On the 即死 board, owner 2026-12-19 (verbatim) 「破壊の巻物を決戦に持ち込み、「標的が破壊の円の外に
+    いて即死のときテレポートよりも成功率100%の破壊を優先する」決まりを追加」 and (verbatim) 「ほとんど
+    正しい解釈だが、取り込んだ破壊が成功率100%の場合だけ違う」: the same blast goes before the teleport
+    only by a *Destruction* that cannot fail this turn (``sure``: destruction_use ``key``'s absorbed
+    power at success 100, else a readable *Destruction* scroll, unstunned), ``SURE_SUFFIX``.
+
     n1-b life-460 (Angband 99F, 2026-12-19 05:03:22-05:05:18): every teleport landed among 32-159
     visible hostiles and the character died on the fifth landing."""
     from hengbot import deep_teleport
     if distance is not None and distance <= TELEPORT_WITHIN:
         return None
-    if deep_teleport.instant_death_in_fire(policy, snapshot):
-        return None
-    used = _clear_key(policy, snapshot, held, suffix=ESCAPE_SUFFIX)
+    sure = deep_teleport.instant_death_in_fire(policy, snapshot)
+    used = _clear_key(policy, snapshot, held, suffix=SURE_SUFFIX if sure else ESCAPE_SUFFIX,
+                      sure=sure)
     if used is None:
         return None
     held.escape = _escape_record(policy, snapshot, held, target, distance)

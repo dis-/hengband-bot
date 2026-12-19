@@ -636,7 +636,7 @@ def observe(policy, snapshot, rows: dict | None) -> None:
             _stop(policy, held, "supplies:withdrawal-failed")
             return
         if (angband_finale.ready(rows["carried"]) and not routed(policy)
-                and not _restoring_at_home(policy)
+                and _kept_stack(policy, snapshot) is None
                 and policy._equipment_transaction_session is None
                 and policy._equipment_catalog.home_scan_complete):
             _go(policy, held, FOOD if food_wanted(snapshot) and not food_done(snapshot) else LOADOUT)
@@ -694,13 +694,21 @@ def _short_stack(policy, snapshot):
         if found:
             return kind, found[0][1], missing, False
         return kind, None, missing, False
-    # Owner 2026-11-21 「全復活のキノコをあるだけ持っていく」: every one at Home, no count; none at
-    # Home is no shortage.  The Magic-Eater's (the melee table counts its own: stage S3).
-    found = _restoring_at_home(policy) if finale_style.finale_style(snapshot) != finale_style.MELEE else []
-    if found:
-        index, item = found[0]
-        return (angband_finale.RESTORING, item, item.count,
-                index < policy._home_knowledge_valid_before)
+    return _kept_stack(policy, snapshot)
+
+
+def _kept_stack(policy, snapshot):
+    """(kind, Home stack, count, addressable) of the first kind taken with no readiness behind it
+    (angband_finale ``home_kept``: every Mushroom of Restoring, owner 2026-11-21; the Scrolls of
+    *Destruction* up to five, owner 2026-12-19) the pack holds short of its count with a stack in
+    the current Home catalogue, else None: none at Home is no shortage."""
+    from hengbot import angband_finale
+    for kind, carry in angband_finale.home_kept(snapshot).items():
+        missing = carry - angband_finale.carried(snapshot, kind)
+        found = _home_stacks(policy, kind) if missing > 0 and policy._home_knowledge_current else []
+        if found:
+            index, item = found[0]
+            return kind, item, min(missing, item.count), index < policy._home_knowledge_valid_before
     return None
 
 

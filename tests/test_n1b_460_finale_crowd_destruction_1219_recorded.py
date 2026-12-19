@@ -28,7 +28,8 @@ import unittest
 from unittest import mock
 
 from hengbot import angband_finale_battle as battle
-from hengbot import me_staff_sequence
+from hengbot import destruction_use, me_staff_sequence
+from hengbot.model import SV_SCROLL_STAR_DESTRUCTION, SV_SCROLL_TELEPORT, TVAL_SCROLL
 from hengbot.monrace_knowledge import load_monrace_knowledge
 from tests.support import finale_416
 from tests.support.recorded import EDIT
@@ -43,6 +44,14 @@ TARGET_NEAR = 5774227      # Oberon shown 6 cells away: still the teleport
 STAR_HEALED = 5774289      # live: angband-finale:star-healing (qe), HP 364
 WALKED = (5774263, 5774285)  # live: detect, clear, melt, approach at 823-835/1020 HP
 ESCAPE = "emergency:destruction" + battle.ESCAPE_SUFFIX
+SURE = "emergency:destruction" + battle.SURE_SUFFIX
+# The 即死 boards' replays start at the landing before them (an earlier blast's unflashed
+# open-loop use would leave the ask to destruction_use ``_falls_back``).
+LETHAL_FROM = {5774198: 5774198, 5774224: 5774224, 5774258: 5774258}
+TARGET_INSIDE = 5774258  # 即死, Oberon shown 14 cells away (inside the worst radius 17)
+# The 即死 board after the staff list (5774210): the absorbed *Destruction* row shown (31 of 55,
+# success 99).  On 5774198 the replay has no row yet (the capture kept the last list only).
+LISTED_LETHAL = 5774224
 DESTRUCTION = "*破壊*"
 ROD_HEALING = "体力回復"
 
@@ -58,6 +67,21 @@ def live_lists(saved: dict, *, destruction: bool = True) -> dict:
         kept = tuple(dict(row) for row in rows if destruction or row["name"] != DESTRUCTION)
         lists[kind] = (turn, kept)
     return lists
+
+
+def with_scrolls(raw, *, count: int = 5, **status) -> list:
+    """DECLARED CONSTRUCTED: the boards with ``count`` Scrolls of *Destruction* in the next pack
+    letter (a copy of the Teleportation stack's row, its sval and name changed) and the player's
+    ``status`` flags set (blind, confused, stunned)."""
+    rows = copy.deepcopy(raw)
+    for row in rows:
+        pack = row["inventory"]
+        teleport = next(item for item in pack
+                        if (item["tval"], item["sval"]) == (TVAL_SCROLL, SV_SCROLL_TELEPORT))
+        pack.append(dict(teleport, sval=SV_SCROLL_STAR_DESTRUCTION, name="*破壊*の巻物",
+                         count=count, slot=chr(ord(max(item["slot"] for item in pack)) + 1)))
+        row["player"]["status"].update(status)
+    return rows
 
 
 def replay(raw, saved, *, destruction: bool = True) -> list:
@@ -149,6 +173,64 @@ class N1b460FinaleCrowdDestruction1219RecordedTest(unittest.TestCase):
             without = replay([moved], self.saved)
         self.assertEqual(with_rung[-1][2:4], without[-1][2:4])
         self.assertFalse((with_rung[-1][3] or "").startswith(ESCAPE), with_rung[-1])
+
+
+
+class N1b460FinaleSureDestruction1219RecordedTest(unittest.TestCase):
+    """Owner 2026-12-19 (verbatim) 「破壊の巻物を決戦に持ち込み、「標的が破壊の円の外にいて即死のときテレ
+    ポートよりも成功率100%の破壊を優先する」決まりを追加」 and (verbatim) 「ほとんど正しい解釈だが、取り込ん
+    だ破壊が成功率100%の場合だけ違う」: on the 即死 boards with Oberon not shown, a *Destruction* that
+    cannot fail goes before the teleport.  Live, life-460 carried no Scroll of *Destruction* and
+    its absorbed one showed success 99 (``test_the_record``): the teleport, as live
+    (``N1b460FinaleCrowdDestruction1219RecordedTest.test_the_lethal_boards_still_teleport``)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.saved = header()
+        cls.raw = finale_416.boards(FIXTURE)
+
+    def lethal(self, turn, *, scrolls=False, success=None, **status):
+        """The 即死 board's answer; ``success``: DECLARED, the existing failure owner's answer for
+        the absorbed *Destruction* (destruction_use ``absorbed_success``; the game's rate for
+        life-460's INT and level is 99, me_power_success ``fail_percent``)."""
+        raw = [row for row in self.raw if LETHAL_FROM[turn] <= row["turn"] <= turn]
+        if scrolls:
+            raw = with_scrolls(raw, **status)
+        if success is None:
+            return at(replay(raw, self.saved), turn)
+        real = destruction_use.absorbed_success
+
+        def shown(policy, snapshot, ident):
+            return success if tuple(ident) == destruction_use.POWER else real(policy, snapshot, ident)
+        with mock.patch.object(destruction_use, "absorbed_success", side_effect=shown):
+            return at(replay(raw, self.saved), turn)
+
+    def test_a_scroll_reads_before_the_teleport(self):
+        for turn in (5774198, 5774224):
+            row = self.lethal(turn, scrolls=True)
+            self.assertEqual(row[3], SURE, row)
+            self.assertTrue(row[2].startswith("r"), row)
+            self.assertEqual(row[4], battle.RECOVER, row)
+
+    def test_the_absorbed_power_at_100_goes_first(self):
+        for scrolls in (False, True):
+            row = self.lethal(LISTED_LETHAL, scrolls=scrolls, success=100)
+            self.assertEqual((row[2], row[3]), ("mA3", SURE + ":absorbed-power"), row)
+
+    def test_the_absorbed_power_below_100_with_a_scroll_reads_the_scroll(self):
+        row = self.lethal(LISTED_LETHAL, scrolls=True)
+        self.assertEqual(row[3], SURE, row)
+        self.assertTrue(row[2].startswith("r"), row)
+
+    def test_a_scroll_not_readable_is_not_read(self):
+        for status in ({"blind": True}, {"confused": True}, {"stunned": True}):
+            row = self.lethal(LISTED_LETHAL, scrolls=True, **status)
+            self.assertFalse((row[3] or "").startswith(SURE), (status, row))
+
+    def test_the_target_inside_the_circle_keeps_the_teleport(self):
+        row = self.lethal(TARGET_INSIDE, scrolls=True, success=100)
+        self.assertEqual(row[3], battle.TELEPORT_REASON, row)
+        self.assertEqual(row[6], (14, 2), row)
 
 
 if __name__ == "__main__":

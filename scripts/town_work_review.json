@@ -30390,5 +30390,60 @@
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
+  },
+  "angband_finale.py:destruction_scroll_short": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Read by angband_finale.black_market_wanted and black_market_units (policy_shop's Black Market optional purchase and its quantity in town).",
+    "evidence": "The Scrolls of *Destruction* still short of five while the character prepares (owner 2026-12-19 「破壊の巻物を決戦に持ち込み」), none while finale_bm_tour.supplies_first holds; no command or independent credit.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "destruction_use.py:_sure_key": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Dungeon survival only, never selected on its own: the *Destruction* that cannot fail this turn (the absorbed power at success 100, else a readable scroll unstunned; owner 2026-12-19); read only by destruction_use.key with sure=True.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "deep_teleport.py:instant_death_in_fire": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Dungeon survival only: the 50F+ instant-death verdict (owner 2026-11-14, the in-line-of-fire p95 at or over HP) read by angband_finale_battle._escape_destruction_key; no command.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "deep_teleport.py:fire_p95": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Dungeon survival only: the in-line-of-fire next-action p95 with the unseen correction, instant_death_in_fire's sum; no command.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "deep_teleport.py:fire_reading": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Dungeon survival only: the hostiles in line of fire and their p95 that fire_p95 sums; no command.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
   }
 }

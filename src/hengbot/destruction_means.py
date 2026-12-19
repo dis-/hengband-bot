@@ -226,9 +226,11 @@ class Means:
     @cached_property
     def carried_scroll(self):
         """The first carried aware *Destruction* scroll, else None.  No means of the gate (owner
-        2026-11-04: a scroll is no means); only the melee finale's in-fight use reads it
-        (destruction_use ``key``/``means_in_hand`` with ``scroll``, supervisor 2026-12-05: the
-        sources are the scroll and the staff charges)."""
+        2026-11-04: a scroll is no means); only the 99F/100F battle reads it: the melee finale's
+        in-fight use (destruction_use ``key``/``means_in_hand`` with ``scroll``, supervisor
+        2026-12-05: the sources are the scroll and the staff charges) and every finale's sure
+        *Destruction* on the 即死 board (destruction_use ``_sure_key``, owner 2026-12-19
+        「破壊の巻物を決戦に持ち込み」)."""
         return next((item for item in self.snapshot.inventory if is_scroll(item)), None)
 
     @cached_property

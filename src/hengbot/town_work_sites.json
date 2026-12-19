@@ -440,6 +440,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "angband_finale.py:destruction_scroll_short": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "angband_finale.py:feasibility_due": {
     "classification": "data",
     "rows": [
@@ -2690,6 +2697,20 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "deep_teleport.py:fire_p95": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "deep_teleport.py:fire_reading": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "deep_teleport.py:fire_reading.compute": {
     "classification": "data",
     "rows": [
@@ -2704,7 +2725,21 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "deep_teleport.py:instant_death_in_fire": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "deep_teleport.py:landed_threats": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "deep_teleport.py:lethal": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -3278,6 +3313,13 @@
     "delegation": "selected child; no independent success"
   },
   "destruction_use.py:_spell_key": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "destruction_use.py:_sure_key": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
