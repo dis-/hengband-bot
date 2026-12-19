@@ -132,6 +132,12 @@ def hold_kept(policy, snapshot, denying, allowed, *, at_hold: bool = False) -> b
     return bool(keys)
 
 
+def kept(policy, snapshot) -> frozenset:
+    """The (index, race) of the hostiles the hold's verdict is kept for on this floor (``hold_kept``)."""
+    held = getattr(policy, HOLD_ATTRIBUTE, None)
+    return held[1] if held is not None and held[0] == snapshot.floor_key else frozenset()
+
+
 def served(policy, snapshot) -> frozenset:
     """The (index, race) of the hostiles the hold waited out on this floor (``hold_kept``)."""
     kept = getattr(policy, SERVED_ATTRIBUTE, None)
