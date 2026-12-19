@@ -331,7 +331,7 @@ class LifeSummary:
         self._guarded("arrivals", self._note_hunted, policy, snapshot)
         self._guarded("arrivals", self._note_loot, policy, snapshot, reason, fresh)
         self._guarded("speed_items", self.speed_items.note, snapshot, now)
-        self._guarded("gate_holds", self.gate_holds.note, snapshot, now)
+        self._guarded("gate_holds", self.gate_holds.note, policy, snapshot, now)
         self._guarded("staff_losses", self.staff_losses.note, snapshot, key, reason, now)
         self._guarded("town_time", self.town_time.note, policy, snapshot, reason, now,
                       WALL_GAP_CAP_SECONDS)

@@ -1134,6 +1134,23 @@ MAX_HP_GATE_LABEL = "max_hp800"
 
 MAX_HP_GATE_MINIMUM = 800
 
+# The level row of Angband 45-49F (supervisor 2026-12-20, second measurement
+# C:\hengband-backups\pdca\deaths-49f-1220\gate45\hazard45b.txt, window 2026-12-01..12-20): a
+# character below Lv37 whose 50F row (the *Destruction* means, telepathy) is unmet may not stand on
+# Angband 45-49F.  Lv<=36 on Angband 45-49F: 44 deaths per 100 h (13.6 h, 6 deaths); in the other
+# dungeons' 30-49F 11.7 (42.6 h, 5 deaths); Angband 30-39F 0 (32 h); Lv37-39 on Angband 45-49F
+# 25.7 h, 0 deaths.  The 50F row holds those characters at 48-49F and they shuttle town<->49F
+# (n1-b life-463: 27 round trips in 24 minutes); 4 of the 6 deaths were teleport landings or
+# break-aways no single fix prevents.  Cost: 10 of 25 winners about 6 h in all (0.4-0.75 h a
+# winner, 1-2% of the time to win).  A character that meets the 50F row is not held (it goes on to
+# 50F+).  Held, Angband's cap is 44F (level_gate ``ceiling``, angband_cap ``board_ceiling``); the
+# destination choice then weighs Angband 44F against the other dungeons as for any gate.
+LEVEL_GATE_DEPTH = 45
+
+LEVEL_GATE_LABEL = "level37"
+
+LEVEL_GATE_MINIMUM = 37
+
 
 def speed_gate(depth: int) -> tuple[str, int] | None:
     """The speed row of ``depth``: (its label, the permanent speed it asks), or None."""

@@ -50,6 +50,10 @@ The line (short keys: ~15,000 arrivals per life stay under ``SIZE_BUDGET_BYTES``
   ``_total_destruction_uses``, the count the 50F+ uses table is compared with; null when it could
   not be read), and ``of`` 1 when it began on an earlier floor (kept while the latch or the
   Recall stayed up).  A Recall read without the latch has ``rd`` and no ``rt``.
+- the floors (2026-12-20, ``recorded_floor``): every 50F+ floor, and Angband's from ``ANGBAND_FROM``
+  (40F; the level row of Angband 45-49F, level_gate); a line opened by a Recall from town has
+  ``pd`` the reason of the town decision that read it and ``pt`` the trigger of the last town
+  return before it (the previous departure's), so the round trips and their causes can be counted.
 - ``b`` (owner 2026-12-15 「80F以降の判断の更新は効果を測定できるようにして」): the build that
   opened the line (deep_metrics_copy ``BUILD``, the events.jsonl ``build``).  The floor's own
   counters of the same date (``ws``, ``dp``, ``sv`` / ``sn``, ``jw``, ``gd``) are deep_floor_tally's.
@@ -84,8 +88,12 @@ from pathlib import Path
 
 from hengbot import deep_metrics_copy, game_messages
 from hengbot.deep_admission import DEEP_FLOOR_DEPTH
+from hengbot.model import DUNGEON_ANGBAND
 
 FILE = "arrivals.jsonl"
+# Angband's floors recorded below DEEP_FLOOR_DEPTH (supervisor 2026-12-20, the level row of
+# Angband 45-49F, level_gate): 40-44F against 45-49F, round trips per hour and the hazard.
+ANGBAND_FROM = 40
 VERSION = 1
 FIRST_DECISIONS = 3
 REASON_CHARS = 60
@@ -117,6 +125,14 @@ def deep_floor(snapshot) -> bool:
     """A dungeon floor at ``DEEP_FLOOR_DEPTH`` or deeper (every dungeon)."""
     return (not snapshot.in_town and snapshot.floor_key[0] != 0
             and snapshot.dungeon_level >= DEEP_FLOOR_DEPTH)
+
+
+def recorded_floor(snapshot) -> bool:
+    """A floor this record opens a line for: ``deep_floor``, or an Angband floor of
+    ``ANGBAND_FROM`` or deeper (2026-12-20)."""
+    return deep_floor(snapshot) or (
+        not snapshot.in_town and snapshot.floor_key[0] == DUNGEON_ANGBAND
+        and snapshot.dungeon_level >= ANGBAND_FROM)
 
 
 def pickups(messages) -> int:
@@ -253,7 +269,7 @@ class Arrivals:
             how = "unknown" if prev is None or self.restarted else transition(prev, snapshot)
             if self.open is not None:
                 self._close("gap" if self.restarted else how, (prev or {}).get("r"))
-            if deep_floor(snapshot):
+            if recorded_floor(snapshot):
                 self._open(snapshot, how, facts, now)
         self.restarted = False
         line = self.open
@@ -278,6 +294,14 @@ class Arrivals:
                      "mh": 1.0, "k": 0, "pk": 0, "esc": {},
                      "lo": {"s": 0, "e": 0, "p": 0, "c": 0}}
         self.open["b"] = deep_metrics_copy.BUILD
+        if how == "recall":
+            # The previous departure (2026-12-20): the trigger of the last town return (``pt``)
+            # and the reason of the decision that read the Recall down (``pd``).
+            read = self.watch.get("rd")
+            if isinstance(read, dict) and read.get("r"):
+                self.open["pd"] = read["r"]
+            if self.watch.get("tr"):
+                self.open["pt"] = self.watch["tr"]
         self.loot = _new_loot()
 
     def _go_on(self, line: dict, snapshot, key: str, reason: str, fresh: bool) -> None:
@@ -351,6 +375,8 @@ class Arrivals:
         elif not watch["l"]:
             trigger = getattr(policy, "_last_return_trigger", None)
             watch["rt"] = {"tr": str(trigger or "")[:REASON_CHARS], **_moment(policy, snapshot)}
+            # Kept past the latch's fall: the next arrival's ``pt`` (2026-12-20).
+            watch["tr"] = watch["rt"]["tr"]
         if not recalling:
             watch.pop("rd", None)
         elif not watch["c"]:

@@ -47,7 +47,10 @@ The max HP row (supervisor 2026-12-20, max_hp_gate: a permanent max HP of 800 fr
 character short of it by the same ceiling, 79F (``board_ceiling``, the shallower of the two): the
 same cap, climb, recall reset and landing one floor past it (its row taken out with the speed
 rows, ``landing_gaps`` / ``climb_gaps``).  The Ring of Speed hunt (``ring_hunt_floor``) is only
-under the +25 row's 90F, so a character the max HP row holds hunts no ring.
+under the +25 row's 90F, so a character the max HP row holds hunts no ring.  The level row of
+Angband 45-49F (supervisor 2026-12-20, level_gate: Lv37 while the 50F row is unmet) is a third
+ceiling, 44F; its label is Angband's alone, so it joins the gaps here (``landing_gaps`` /
+``climb_gaps``: 46-49F), not the dungeon-blind ``_missing_required_abilities``.
 """
 
 from __future__ import annotations
@@ -86,11 +89,14 @@ def speed_ceiling(policy, snapshot) -> int | None:
 def board_ceiling(policy, snapshot) -> int | None:
     """The deepest Angband floor the board's depth rows admit: the speed ceiling
     (``speed_ceiling``) and the permanent max HP row's (max_hp_gate ``ceiling``, 79F while the
-    800 of 80F is unmet, supervisor 2026-12-20), the shallower of them; None when both are met.
+    800 of 80F is unmet, supervisor 2026-12-20) and the level row's (level_gate ``ceiling``, 44F
+    below Lv37 while the 50F row is unmet, supervisor 2026-12-20), the shallowest of them; None
+    when every such row is met.
     The cap, the climb, the recall reset and the conquest's ``depth_gated`` read this one
     ceiling; the speed gear's reader (depth_gap_gear) reads ``speed_ceiling`` alone."""
-    from hengbot import max_hp_gate  # import cycle (policy_constants -> angband_finale)
-    ceilings = [value for value in (speed_ceiling(policy, snapshot), max_hp_gate.ceiling(snapshot))
+    from hengbot import level_gate, max_hp_gate  # import cycle (policy_constants -> angband_finale)
+    ceilings = [value for value in (speed_ceiling(policy, snapshot), max_hp_gate.ceiling(snapshot),
+                                    level_gate.ceiling(policy, snapshot))
                 if value is not None]
     return min(ceilings) if ceilings else None
 
@@ -166,10 +172,13 @@ def landing_gaps(policy, snapshot, dungeon_id: int, depth: int, gaps) -> frozens
     at once (``climbing``).  The risk is bounded to that one floor: a landing deeper still keeps
     its gaps (the recall stays refused), and the floor's danger and escape rules come before the
     climb as on every floor."""
+    from hengbot import level_gate  # import cycle
+    # The level row is Angband's alone: its label joins the gaps of an Angband landing on 46-49F.
+    gaps = frozenset(gaps) | level_gate.gaps(policy, snapshot, dungeon_id, depth)
     ceiling = _speed_capped(dungeon_id, policy)
     if (ceiling is None or depth != ceiling + 1
             or not getattr(snapshot, "in_town", False)):
-        return frozenset(gaps)
+        return gaps
     return _without_speed(gaps)
 
 
@@ -183,9 +192,13 @@ def climb_gaps(policy, snapshot, gaps) -> frozenset:
     floor_key = getattr(snapshot, "floor_key", None)
     if getattr(snapshot, "in_town", True) or not floor_key or floor_key[2]:
         return frozenset(gaps)
+    from hengbot import level_gate  # import cycle
+    # The level row's label on an Angband floor of 46-49F (level_gate ``gaps``): the ordinary
+    # resist-gap return leaves it; 45F, one past its 44F ceiling, is climbed from.
+    gaps = frozenset(gaps) | level_gate.gaps(policy, snapshot, floor_key[0], floor_key[1])
     ceiling = _speed_capped(floor_key[0], policy)
     if ceiling is None or floor_key[1] != ceiling + 1:
-        return frozenset(gaps)
+        return gaps
     return _without_speed(gaps)
 
 

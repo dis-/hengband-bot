@@ -56,7 +56,10 @@ def decide(policy, board):
     return key, policy.last_reason
 
 
-class MaxHpGate1220Test(unittest.TestCase):
+class Gate411Base(unittest.TestCase):
+    """The 411 town visit replayed and the constructed floor boards (no tests of its own; the
+    level row's tests, tests/test_level_gate_1220.py, share it)."""
+
     @classmethod
     def setUpClass(cls):
         cls.scratch = TemporaryDirectory()
@@ -80,7 +83,7 @@ class MaxHpGate1220Test(unittest.TestCase):
         policy._set_equipment_transaction_session(None)
         return policy
 
-    def floor_board(self, policy, depth, *, level, max_hp, drained=(), saved=None):
+    def floor_board(self, policy, depth, *, level, max_hp, drained=(), saved=None, drop=()):
         """DECLARED CONSTRUCTED (the module docstring)."""
         raw = copy.deepcopy(self.raw)
         raw["floor"] = {**raw["floor"], "level": depth}
@@ -106,7 +109,8 @@ class MaxHpGate1220Test(unittest.TestCase):
         # added on top (permanent_max_hp).
         bonus = permanent_max_hp.timed_bonus(board.player)
         player = replace(board.player, level=level, max_hp=max_hp + bonus, hp=max_hp + bonus,
-                         drained_stats=tuple(drained))
+                         drained_stats=tuple(drained),
+                         abilities=frozenset(board.player.abilities) - frozenset(drop))
         # The whole floor trap-detected (the deep fall guard's area), so the Magic-Eater's
         # step detection settles and the floor's own decisions are read.
         rows = board.unsafe_rows or ()
@@ -132,6 +136,8 @@ class MaxHpGate1220Test(unittest.TestCase):
         here = board.player.position
         return board.grid_at(Position(here.y, here.x - 3))
 
+
+class MaxHpGate1220Test(Gate411Base):
     # -- the stairs at 79F -----------------------------------------------------------------
     def test_hp_799_at_79f_does_not_descend_and_explores(self):
         policy = self.fresh()
@@ -241,13 +247,13 @@ class GateHoldRecordTest(unittest.TestCase):
 
     def test_a_hold_is_one_line_from_start_to_met(self):
         holds = gate_hold_record.GateHolds()
-        holds.note(self.board(level=40, max_hp=700, depth=60, saved=60), 1.0)   # not there yet
+        holds.note(None, self.board(level=40, max_hp=700, depth=60, saved=60), 1.0)   # not there yet
         self.assertEqual(holds.open, {})
-        holds.note(self.board(level=41, max_hp=760, turn=200), 10.0)
-        holds.note(self.board(level=41, max_hp=770, depth=78, turn=300), 20.0)
-        holds.note(self.board(level=42, max_hp=760, in_town=True, turn=400), 30.0)
+        holds.note(None, self.board(level=41, max_hp=760, turn=200), 10.0)
+        holds.note(None, self.board(level=41, max_hp=770, depth=78, turn=300), 20.0)
+        holds.note(None, self.board(level=42, max_hp=760, in_town=True, turn=400), 30.0)
         stored = gate_hold_record.GateHolds.from_record(json.loads(json.dumps(holds.as_record())))
-        stored.note(self.board(level=43, max_hp=801, turn=500), 40.0)
+        stored.note(None, self.board(level=43, max_hp=801, turn=500), 40.0)
         self.assertEqual(stored.open, {})
         (line,) = stored.closed
         self.assertEqual((line["g"], line["t"], line["lv"], line["mhp"], line["d"]),
@@ -258,8 +264,8 @@ class GateHoldRecordTest(unittest.TestCase):
 
     def test_the_exception_is_noted_once(self):
         holds = gate_hold_record.GateHolds()
-        holds.note(self.board(level=50, max_hp=780), 1.0)
-        holds.note(self.board(level=50, max_hp=780, turn=200), 2.0)
+        holds.note(None, self.board(level=50, max_hp=780), 1.0)
+        holds.note(None, self.board(level=50, max_hp=780, turn=200), 2.0)
         self.assertEqual([line["ev"] for line in holds.closed], ["exempt"])
         self.assertEqual(holds.open, {})
 

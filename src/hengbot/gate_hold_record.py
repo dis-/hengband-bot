@@ -4,7 +4,9 @@ Nothing here is read on the decision path, and no key depends on it (life_record
 each written decision; tests/test_max_hp_gate_1220.py checks no decision module imports it).
 
 Why (supervisor 2026-12-20, MAINTAINABILITY.md 10): the max HP row of Angband 80F (max_hp_gate,
-800) holds a character on 70-79F until it has grown; the effect is to be compared after about 10
+800, ``g`` ``"hp800"``) holds a character on 70-79F until it has grown, and the level row of Angband
+45-49F (level_gate, Lv37 while the 50F row is unmet, ``g`` ``"lv37"``) one at Angband 44F or the
+other dungeons; the effect is to be compared after about 10
 wins / 15 first 80F arrivals: how long the holds last, what the character gained during them and
 where it waited.  The first 80F arrival's level and max HP are already in the arrivals record
 (arrival_record ``lv`` / ``mhp``).
@@ -34,7 +36,7 @@ VERSION = 1
 WAIT_FLOORS = 40
 
 
-def _hp800(snapshot):
+def _hp800(_policy, snapshot):
     """(holding, exempt-and-would-hold) of the max HP row (max_hp_gate)."""
     from hengbot import max_hp_gate  # read only
     if not max_hp_gate.exempt(snapshot):
@@ -42,8 +44,14 @@ def _hp800(snapshot):
     return False, max_hp_gate.reached_ceiling(snapshot)
 
 
+def _lv37(policy, snapshot):
+    """(holding, never exempt) of the level row of Angband 45-49F (level_gate)."""
+    from hengbot import level_gate  # read only
+    return level_gate.holds(policy, snapshot) and level_gate.reached_ceiling(snapshot), False
+
+
 # The gate name -> its reader: (the character is held now, the exception lets it pass now).
-GATES = {"hp800": _hp800}
+GATES = {"hp800": _hp800, "lv37": _lv37}
 
 
 def _facts(snapshot) -> dict:
@@ -81,10 +89,10 @@ class GateHolds:
         holds.lines = int(stored.get("lines", 0))
         return holds
 
-    def note(self, snapshot, now: float) -> None:
+    def note(self, policy, snapshot, now: float) -> None:
         from hengbot import deep_metrics_copy
         for gate, read in GATES.items():
-            holding, exempt = read(snapshot)
+            holding, exempt = read(policy, snapshot)
             if exempt and gate not in self.exempted:
                 self.exempted.append(gate)
                 self._line({"ev": "exempt", "g": gate, "t": snapshot.turn, "w": int(now),
@@ -107,15 +115,18 @@ class GateHolds:
             facts = _facts(snapshot)
             hold.update({"et": snapshot.turn, "ew": int(now), "elv": facts["lv"],
                          "emhp": facts["mhp"], "why": "exempt" if exempt else (
-                             "gone" if self._still_unmet(gate, snapshot) else "met")})
+                             "gone" if self._still_unmet(gate, policy, snapshot) else "met")})
             del self.open[gate]
             self._line(hold)
 
     @staticmethod
-    def _still_unmet(gate: str, snapshot) -> bool:
+    def _still_unmet(gate: str, policy, snapshot) -> bool:
         if gate == "hp800":
             from hengbot import max_hp_gate  # read only
             return not max_hp_gate.met(snapshot)
+        if gate == "lv37":
+            from hengbot import level_gate  # read only
+            return level_gate.holds(policy, snapshot)
         return False
 
     def _line(self, line: dict) -> None:
