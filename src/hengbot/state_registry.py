@@ -2162,6 +2162,8 @@ REGISTRY = (
       "the predicate is being computed (re-entry)"),
     S("_recall_wait_teleport_withheld", "recall_wait_teleport", LIFE,
       "the turn the finders held the teleport back on"),
+    S("_recall_wait_unseen_sum", "recall_wait_teleport", LIFE,
+      "the turn the big unseen hit held only on the summed standing hits (coordinator 2026-12-19): the decision record's branch"),
     # retreat_enclosure
     S("_enclosure_teleport_read", "retreat_enclosure", FLOOR,
       "(floor, turn) of this floor's latest Teleportation here"),
@@ -2836,6 +2838,9 @@ RESTART = {
     # recall_wait_teleport: with the pressure lost too, the next unseen hit is answered as fresh.
     "_recall_wait_unseen_landed": Restart(MAY_BE_LOST, "recall_wait_teleport",
                                           "lost with _unseen_pressure: the next unseen hit is answered as fresh"),
+    # The decision record's note of one decision (2026-12-19): rewritten on the next decision.
+    "_recall_wait_unseen_sum": Restart(MAY_BE_LOST, "recall_wait_teleport",
+                                       "a decision record note: the next decision writes its own"),
     # door_detect_cover: a new process searches the walls again until its next door detection.
     "_door_detect_cover": Restart(MAY_BE_LOST, "door_detect_cover",
                                   "no record carries it: the next door detection notes it again"),
