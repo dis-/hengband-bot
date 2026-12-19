@@ -30391,13 +30391,35 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
   },
-  "town_end_dive.py:spent_key": {
+  "town_end_dive.py:_pick": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Read by town_end_dive.key and town_end_dive.stop_key: the refused landing and the deepest enterable dungeon below it (_pick_alternate_dungeon, depth_floor=False).",
+    "evidence": "Coordinator 2026-12-19 n1a-depth-abilities-2-1219: the pick key always made, split out so stop_key asks whether a destination exists before the weight gives way. A tuple; no command or independent credit.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "overweight_departure.py:ladder": {
+    "classification": "producer",
+    "rows": [
+      "shop-sell"
+    ],
+    "context": "The relief ladder's steps 1-2 (relief_spent_key with owners_spent, then give_way, forced with nothing to shed), read by overweight_departure.blocked_relief and town_end_dive.stop_key.",
+    "evidence": "Coordinator 2026-12-19 n1a-depth-abilities-2-1219 (n1-a life-550 22:10:42: a stop named depth_abilities beside inventory_weight_ready never reached blocked_relief). Split out of blocked_relief, its order unchanged.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "town_end_dive.py:stop_key": {
     "classification": "producer",
     "rows": [
       "departure"
     ],
-    "context": "Town only: town_terminal.town_end_key, after the rescues are spent and admitted_landing_key declined, before the stop, when the spent verdict's mandatory leaves are only the target's abilities (depth_abilities, equipment_departure_ready).",
-    "evidence": "Coordinator 2026-12-19 n1a-depth-abilities-1219 (n1-a life-550 18:55:00 town:blocked:survival:depth_abilities, Angband 90F refused for shard resistance, the Dark cave 71F legal; owner 2026-11-02 / 11-30 depart, do not stop). Delegates to town_end_dive.key through _target_dive_key.",
+    "context": "Town only: town_terminal.town_end_key, after admitted_landing_key declined, before the town end names any stop (survival:/unmet:<leaf>), when depth_abilities is among the stop's leaves and the rest are ability leaves, departs_when_spent leaves or the weight its relief ladder settles (overweight_departure.ladder).",
+    "evidence": "Coordinator 2026-12-19 n1a-depth-abilities-1219 (n1-a life-550 18:55:00 town:blocked:survival:depth_abilities, Angband 90F refused for shard resistance, the Dark cave 71F legal; owner 2026-11-02 / 11-30 depart, do not stop). Recurrence 22:10:42 (bot-c7136d9ee): depth_abilities with inventory_weight_ready after an adopted and closed 1F set. Delegates to overweight_departure.ladder and town_end_dive.key.",
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
@@ -30407,8 +30429,8 @@
     "rows": [
       "departure"
     ],
-    "context": "Read by town_end_dive.town_end_key and town_end_dive.spent_key: town_end_dive.key for the refused target unless the dive is held or no target is set.",
-    "evidence": "Coordinator 2026-12-19 n1a-depth-abilities-1219: the shared tail of town_end_key (unchanged answer) and spent_key. Delegates to town_end_dive.key.",
+    "context": "Read by town_end_dive.town_end_key: town_end_dive.key for the refused target unless the dive is held or no target is set.",
+    "evidence": "Coordinator 2026-12-19 n1a-depth-abilities-1219: the tail of town_end_key (unchanged answer). Delegates to town_end_dive.key.",
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
