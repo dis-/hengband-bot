@@ -336,15 +336,17 @@ def blocked_relief(policy: Any, board: Any):
         return UNANSWERED
     if not policy._inventory_overweight(board):
         return settled_halt(policy, board, cause)
-    key = ladder(policy, board, cause, home_spent=reason == HOME_ROUTE_TERMINAL)
-    if key is UNANSWERED:
-        if record_retained_only(policy, board):
-            name_halt(policy, RETAINED_ONLY)
-        return UNANSWERED
+    key = relief_spent_key(policy, board, cause, home_spent=reason == HOME_ROUTE_TERMINAL,
+                           owners_spent=True)
     if key is not None:
         if reason != HOME_ROUTE_TERMINAL:
             policy._town_blocked_reason = None
         return key
+    if (policy._inventory_overweight(board)
+            and not give_way(policy, board, cause, force=not sheddable(policy, board))):
+        if record_retained_only(policy, board):
+            name_halt(policy, RETAINED_ONLY)
+        return UNANSWERED
     # The weight is settled (relieved or waived; the waiver ended Home's terminal): the town
     # end's weight leaf is no halt any more, and the visit departs.  The departure minimum's
     # other causes, if any, are its own halt.
@@ -359,7 +361,11 @@ def ladder(policy: Any, board: Any, cause: str, *, home_spent: bool = False):
     """The relief ladder's steps 1 and 2 (``blocked_relief``) once every other owner gave no key:
     the weight's key (``relief_spent_key`` with ``owners_spent``), None when the weight is settled
     (within the limit, or given way: tolerated, or forced with nothing left to shed), or
-    ``UNANSWERED`` when the load stays over the limit (a sale that composes nothing now)."""
+    ``UNANSWERED`` when the load stays over the limit (a sale that composes nothing now).
+
+    For a town-end stop named on another leaf (town_end_dive ``stop_key``): ``blocked_relief`` asks
+    the same two steps in place for a stop named on the weight, where scripts/weight_halt_lint.py
+    reads the halt as the ladder's last step."""
     key = relief_spent_key(policy, board, cause, home_spent=home_spent, owners_spent=True)
     if key is not None:
         return key

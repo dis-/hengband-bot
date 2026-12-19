@@ -30396,8 +30396,8 @@
     "rows": [
       "shop-sell"
     ],
-    "context": "The relief ladder's steps 1-2 (relief_spent_key with owners_spent, then give_way, forced with nothing to shed), read by overweight_departure.blocked_relief and town_end_dive.stop_key.",
-    "evidence": "Coordinator 2026-12-19 n1a-depth-abilities-2-1219 (n1-a life-550 22:10:42: a stop named depth_abilities beside inventory_weight_ready never reached blocked_relief). Split out of blocked_relief, its order unchanged.",
+    "context": "The relief ladder's steps 1-2 (relief_spent_key with owners_spent, then give_way, forced with nothing to shed), as blocked_relief asks them in place, read by town_end_dive.stop_key.",
+    "evidence": "Coordinator 2026-12-19 n1a-depth-abilities-2-1219 (n1-a life-550 22:10:42: a stop named depth_abilities beside inventory_weight_ready never reached blocked_relief). The same order as blocked_relief (left in place for weight_halt_lint).",
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
