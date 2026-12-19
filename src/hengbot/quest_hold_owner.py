@@ -52,11 +52,31 @@ to [19,2] again.  The post-wave light phase that ends the same pair in Q31 (n1-e
 on QUEST_32 (it has no ``post_wave_light_steps``).  The phase that differs: after the post-wave light
 the sweep owns movement whatever the board shows, as the light is read once the wave has come and what
 is left is placed to be walked to (Q31's TELE_TO フオルン, prediction 103, never comes).
+
+A kept hostile (``hold_kept``) ends when a board's list (the verdict's hostiles, those in view) shows it
+and allows leaving, or when it is gone (the retreat veto's lifetime: not shown for UNSEEN_GAME_TURNS,
+and a detection's showing renews it).  One the board shows by telepathy or a detection only is on no
+list, so neither ends it while it stays sensed.  Such a one is released when, by the game's own moves,
+it does not come to the hold (quest_wait_placement ``will_come``, the one entry of "does it come?";
+owner 2026-11-19 「地形と敵の位置、敵のアルゴリズムを確認して有効な場所で待つ」): waiting for it on the hold
+never ends.  What it can do to the hold from where it is, is the 3-turn prediction's, and seen again it
+is judged by the board's list as before.  ``served`` ends a kept one that dropped out of view; this
+ends one that stays sensed and does not come.  n1-b life-461 (Golem Magic-Eater Lv38,
+HP 708/708, Quest 32, 2026-12-19 13:42-13:48:58, build bot-04309ce5d): a summoned ファイア・ハウンド
+(race 307: FRIENDS, ANIMAL, BR_FIRE, index 32), kept by the verdict on an earlier board, went (17,3) <->
+(17,4) behind the granite [18,3..5] for all 140 recorded boards, out of view but sensed by telepathy on
+every one: no board's list named it to release it, and its lifetime never ended, so the kept verdict
+held (``_quest_hold_threats`` (32, 307)) and the hold waited until ``quest:blocked:hold`` stopped the
+bot.  The game: a pack
+animal within 10 by the flow hides while the open cells round the player are fewer than
+8 x (HP + SP) / (max HP + max SP) (monster-sweep-grid.cpp:477-480, HidingMoveGridDecider :188-227,
+before the ranged decider :488); the hold [19,4] has two ([19,3], [19,5]) against 8 at full HP, so
+it hid there as long as the player stood on it.
 """
 
 from __future__ import annotations
 
-from hengbot import quest_sweep_target
+from hengbot import quest_sweep_target, quest_wait_placement
 
 
 def hold_owns_after_walk(policy, snapshot) -> bool:
@@ -74,12 +94,40 @@ def may_leave(policy, snapshot, profile, hostiles, *, hold, initial_hold_complet
         return False
     if post_wave_phase_started:
         return True
-    return _verdict(policy, snapshot, profile, hostiles, kept=hold is not None,
-                    at_hold=hold is not None and snapshot.player.position == hold)
+    return _verdict(policy, snapshot, profile, hostiles, hold=hold)
 
 
-def _verdict(policy, snapshot, profile, hostiles, *, kept: bool, at_hold: bool) -> bool:
+def _comes_to_hold(policy, snapshot, profile, monster, hold) -> bool:
+    """Whether ``monster`` comes to a player on ``hold`` by the game's moves (module docstring:
+    quest_wait_placement ``will_come``), on the floor's navigator as policy_quest makes it.  With no
+    quest map (``battlefield``) the board cannot say: it may come."""
+    from hengbot.quest_navigator import QuestFloorNavigator
+
+    info = policy._quest_knowledge.get(profile.quest_id)
+    battlefield = info.battlefield if info is not None else None
+    if battlefield is None:
+        return True
+    navigator = policy._quest_navigators.setdefault(
+        profile.quest_id, QuestFloorNavigator(profile.quest_id, battlefield))
+    return bool(quest_wait_placement.will_come(
+        policy, snapshot, navigator, monster.race_id, (monster.position.y, monster.position.x),
+        ((hold.y, hold.x),), monster, first=True))
+
+
+def _sensed_not_coming(policy, snapshot, profile, hostiles, hold) -> list:
+    """The kept hostiles the board shows by telepathy or a detection only (on no list of the verdict)
+    that do not come to the hold (module docstring)."""
+    listed = {(monster.index, monster.race_id) for monster in hostiles}
+    named = quest_sweep_target.kept(policy, snapshot) - listed
+    return [monster for monster in snapshot.detected_monsters
+            if monster.hostile and (monster.index, monster.race_id) in named
+            and not _comes_to_hold(policy, snapshot, profile, monster, hold)]
+
+
+def _verdict(policy, snapshot, profile, hostiles, *, hold) -> bool:
     """Between the opening hold and the light: no hostile that may come, and nothing predicted."""
+    kept = hold is not None
+    at_hold = kept and snapshot.player.position == hold
     never_move_races = policy._quest_never_move_races(profile)
     engaged = set(profile.engagement_plan.get("engage_never_move_races", ()))
     awake = [
@@ -111,7 +159,8 @@ def _verdict(policy, snapshot, profile, hostiles, *, kept: bool, at_hold: bool) 
     held = quest_sweep_target.hold_kept(
         policy, snapshot,
         denying=() if board_allows else awake,
-        allowed=awake if board_allows else (),
+        allowed=(*(awake if board_allows else ()),
+                 *_sensed_not_coming(policy, snapshot, profile, hostiles, hold)),
         at_hold=at_hold,
     )
     return board_allows and not held
