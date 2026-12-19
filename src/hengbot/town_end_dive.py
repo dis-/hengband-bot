@@ -18,8 +18,8 @@ The pick is held as the target under ``REASON`` until the next town board after 
 ``settle``) do not end it on the town boards before the recall is read, or the town would pick it
 again on every board.
 
-The town end asks it twice: before its rescues (``town_end_key``) and, when the spent verdict
-would stop on the target's abilities alone, before that stop (``spent_key``).
+The town end asks it twice: before its rescues (``town_end_key``) and before it names any stop
+with the target's abilities among the stop's leaves (``stop_key``).
 """
 from __future__ import annotations
 
@@ -41,11 +41,8 @@ def key(policy: Any, snapshot: Any, refused_id: int) -> str | None:
     if getattr(policy, "_alternate_dungeon_reason", None) == REASON:
         # Picked on an earlier board of this visit: the pick skips the alternate it leaves.
         policy._alternate_dungeon = None
-    refused_depth = policy._dungeon_entry_depth(snapshot, refused_id, via_recall=True)
-    alternate = policy._pick_alternate_dungeon(
-        snapshot, max_entry_depth=max(1, refused_depth - 1), prefer_deepest=True,
-        refused_dungeon=refused_id, depth_floor=False)
-    if alternate is None or alternate == refused_id:
+    refused_depth, alternate = _pick(policy, snapshot, refused_id)
+    if alternate is None:
         if getattr(policy, "_alternate_dungeon_reason", None) == REASON:
             policy._alternate_dungeon_reason = None
         return None
@@ -63,6 +60,16 @@ def key(policy: Any, snapshot: Any, refused_id: int) -> str | None:
         next_step="recall.observe-fallback", expected_effect="safe-destination-selected",
     )
     return WAIT_KEY
+
+
+def _pick(policy: Any, snapshot: Any, refused_id: int) -> tuple[int, int | None]:
+    """(``refused_id``'s recall landing, the deepest enterable dungeon below it or None): the
+    finale's funds dive reading (``_pick_alternate_dungeon`` without the fallback depth floor)."""
+    refused_depth = policy._dungeon_entry_depth(snapshot, refused_id, via_recall=True)
+    alternate = policy._pick_alternate_dungeon(
+        snapshot, max_entry_depth=max(1, refused_depth - 1), prefer_deepest=True,
+        refused_dungeon=refused_id, depth_floor=False)
+    return refused_depth, (None if alternate == refused_id else alternate)
 
 
 def held(policy: Any) -> bool:
@@ -117,24 +124,45 @@ def town_end_key(policy: Any, snapshot: Any, unmet: tuple[str, ...],
     return _target_dive_key(policy, snapshot)
 
 
-def spent_key(policy: Any, snapshot: Any, conditions: tuple[str, ...]) -> str | None:
-    """The town end's stop once its rescues are spent names only the target's abilities
-    (``conditions`` are the verdict's mandatory leaves, every other leaf departs without its
-    rescue): the deepest dungeon the character may enter instead of the stop, else None (no
-    legal destination: the stop stays).
+def stop_key(policy: Any, snapshot: Any, material: Any, end: Any) -> str | None:
+    """The one question before the town end names any stop (town_terminal ``town_end_key``, the
+    only writer of ``survival:<leaf>`` and ``unmet:<leaf>``): when the target's abilities are among
+    the stop's ``end.conditions`` and every other condition is one the town end departs without,
+    the deepest dungeon the character may enter answers instead of the stop.  None when no
+    destination is legal, the dive is held already, or a condition is one no departure leaves
+    without: the stop stays.
 
-    n1-a life-550 2026-12-19 18:55:00 (bot-4d5ffe6e4, Lv46, 19,344 gold): back from the Dark cave
-    71F the hold was settled and the target was Angband 90F again (shard resistance missing,
-    owner 2026-11-28).  ``town_end_key`` was asked before the rescues, beside the unspent
-    Identify staff and the weight (survival leaves, not waivable then), and declined; the weight's
-    relief then gave way and the Identify staff departs when spent, so the spent verdict named
-    depth_abilities alone and the town stopped on town:blocked:survival:depth_abilities, where
-    every earlier visit since 16:52 had gone to the Dark cave."""
-    if not conditions or not set(conditions) <= ABILITY_LEAVES or "depth_abilities" not in conditions:
+    "Departs without": the target's ability leaves (the dive answers them), the leaves the spent
+    mining departs without (``departs_when_spent``: waivable TOP_UP and OPTIONAL, the PROVISIONS),
+    and the weight once its relief ladder has settled it (overweight_departure ``ladder``: the
+    surplus sale's key, or the give-way, forced when nothing is left to shed, owner 2026-11-27).
+    The weight is relieved only when a destination exists, so a stop with no legal destination
+    keeps its load.
+
+    n1-a life-550 2026-12-19 18:55:00 (bot-4d5ffe6e4): the spent verdict named depth_abilities
+    alone (Identify staff departs when spent, the weight given way earlier).  22:10:42
+    (bot-c7136d9ee, 1,800 gold, 2115 of 1550 lb, pack and Home full): the identify-staff
+    stock-out opened a 1F set (gold short), the end adopted it and closed it on the next board,
+    and the spent verdict named depth_abilities and inventory_weight_ready: the weight's relief
+    never ran (``blocked_relief`` runs for a stop named on the weight) and the stop was
+    town:blocked:survival:depth_abilities with the Dark cave 71F legal."""
+    from hengbot import overweight_departure  # import cycle
+    conditions = set(getattr(end, "conditions", ()) or ())
+    if "depth_abilities" not in conditions or snapshot.player.recalling:
         return None
-    if snapshot.player.recalling:
+    rest = conditions - ABILITY_LEAVES - set(material.departs_when_spent)
+    if rest - {overweight_departure.WEIGHT_LEAF}:
         return None
-    return _target_dive_key(policy, snapshot)
+    target = getattr(policy, "_target_dungeon_id", None)
+    if held(policy) or target is None or _pick(policy, snapshot, target)[1] is None:
+        return None
+    if overweight_departure.WEIGHT_LEAF in rest and policy._inventory_overweight(snapshot):
+        relief = overweight_departure.ladder(policy, snapshot, overweight_departure.LEAF_CAUSE)
+        if relief is overweight_departure.UNANSWERED:
+            return None
+        if relief is not None:
+            return relief
+    return key(policy, snapshot, target)
 
 
 def _target_dive_key(policy: Any, snapshot: Any) -> str | None:

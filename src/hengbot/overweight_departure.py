@@ -357,6 +357,24 @@ def blocked_relief(policy: Any, board: Any):
     return UNANSWERED
 
 
+def ladder(policy: Any, board: Any, cause: str, *, home_spent: bool = False):
+    """The relief ladder's steps 1 and 2 (``blocked_relief``) once every other owner gave no key:
+    the weight's key (``relief_spent_key`` with ``owners_spent``), None when the weight is settled
+    (within the limit, or given way: tolerated, or forced with nothing left to shed), or
+    ``UNANSWERED`` when the load stays over the limit (a sale that composes nothing now).
+
+    For a town-end stop named on another leaf (town_end_dive ``stop_key``): ``blocked_relief`` asks
+    the same two steps in place for a stop named on the weight, where scripts/weight_halt_lint.py
+    reads the halt as the ladder's last step."""
+    key = relief_spent_key(policy, board, cause, home_spent=home_spent, owners_spent=True)
+    if key is not None:
+        return key
+    if (policy._inventory_overweight(board)
+            and not give_way(policy, board, cause, force=not sheddable(policy, board))):
+        return UNANSWERED
+    return None
+
+
 def settled_halt(policy: Any, board: Any, cause: str):
     """The answer to a weight halt on a board whose load is within the limit or this visit's
     waiver (``_inventory_overweight`` False): the weight is settled, so Home's route terminal and
