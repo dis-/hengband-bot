@@ -1364,8 +1364,7 @@ def _sweep_key(policy, snapshot, held: Battle) -> str | None:
     return key
 
 
-def _clear_key(policy, snapshot, held: Battle, *, suffix: str = CLEAR_SUFFIX,
-               sure: bool = False) -> str | None:
+def _clear_key(policy, snapshot, held: Battle, *, suffix: str = CLEAR_SUFFIX) -> str | None:
     """「対象が破壊範囲内にいないとき、対象以外のあらゆるモンスターを破壊で排除する。」 under the owner's
     2026-11-23 answers (verbatim): 「テレパシーに映らなければ破壊を使って良い」 and 「普通の *破壊* だけ
     にする — 標的がテレパシーに映らない時は普通の *破壊* だけを撃ち、強力発動は使わない。即死の時の逃げは
@@ -1379,16 +1378,20 @@ def _clear_key(policy, snapshot, held: Battle, *, suffix: str = CLEAR_SUFFIX,
     to full and teleported away, spells-floor.cpp:284-287).  Never Powerful Activation's
     18 + randint0(5) <= 22 here: n1-b life-416 (Angband 99F, 2026-11-23) cast it 66 times with Oberon
     unshown, three of them with Oberon shown 21-22 cells from the cast within the next 15 boards.
-    The 即死 escapes (threat_tiers, deep_teleport) are not this rung and are unchanged.
-    ``suffix``: the reason's, ``ESCAPE_SUFFIX`` where it answers in the teleport's place
-    (``_escape_destruction_key``); ``sure``: only a *Destruction* that cannot fail this turn
-    (``_destroy``)."""
-    rest = others(snapshot)
+    The 即死 escapes (threat_tiers, deep_teleport) are not this rung and are unchanged; the blast
+    in the teleport's place has its own target test (``_escape_destruction_key``) and shares the
+    rest (``_blast_others``)."""
     target = target_monster(snapshot)
-    if not rest or (target is not None
-                    and game_distance(snapshot.player.position, target.position) <= TELEPATHY_RANGE):
+    if target is not None and game_distance(snapshot.player.position, target.position) <= TELEPATHY_RANGE:
         return None
-    near = _within(snapshot, rest, destruction_use.GUARANTEED_RADIUS)
+    return _blast_others(policy, snapshot, suffix)
+
+
+def _blast_others(policy, snapshot, suffix: str, *, sure: bool = False) -> str | None:
+    """The ordinary *Destruction* centred on the player when another monster than the target is
+    within the sure radius (``_destroy``: destruction_use's means and gates), else None; the
+    target's own test is the caller's.  ``sure``: only a *Destruction* that cannot fail this turn."""
+    near = _within(snapshot, others(snapshot), destruction_use.GUARANTEED_RADIUS)
     if near:
         return _destroy(policy, snapshot, near, suffix, sure=sure)
     return None
@@ -2730,11 +2733,14 @@ def _escape_destruction_key(policy, snapshot, held: Battle, target, distance) ->
     対象以外のあらゆるモンスターを破壊で排除する。」, confirmed for the finale floors by the owner on
     2026-12-19 (coordinator, finale-crowd-destruction-1219): of the teleport's own triggers in
     ``key`` (a summon, below 800 after a hit, ``crowded``), the ones off the 即死 board are answered
-    by the blast.  Three keep the teleport: the 即死 board (deep_teleport ``instant_death_in_fire``,
-    the 50F+ rule's one verdict), the target within ``TELEPORT_WITHIN`` (it would be in the
-    circle), and every board ``_clear_key`` refuses (the target shown within telepathy's reach,
-    no other monster within the sure radius, no usable *Destruction*: owner 2026-11-23 「普通の
-    *破壊* だけにする」, so never the powered one here).  The battle then starts again from the
+    by the blast.  The teleport stays when the target is shown inside the circle (within
+    destruction_use ``WORST_RADIUS``, 13 + randint0(5) <= 17 for the staff, the absorbed power
+    and the scroll alike, scroll-read-executor.cpp:342 and cmd-usestaff.cpp:282; it covers
+    ``TELEPORT_WITHIN``): 「対象が破壊範囲内にいないとき」 is the target outside the circle, so a
+    target shown farther, or not shown, lets the blast fire (``_clear_key``'s telepathy rule,
+    owner 2026-11-23, is the battle's own blast's).  Otherwise the blast needs another monster
+    within the sure radius and a usable *Destruction* (``_blast_others``; the ordinary one only,
+    owner 2026-11-23 「普通の *破壊* だけにする」).  The battle then starts again from the
     recovery, as after the teleport (``_restart``), on the same cell: no detection is asked for
     the landing (the map after the blast is me_powers' AFTER_DESTRUCTION).
 
@@ -2747,11 +2753,11 @@ def _escape_destruction_key(policy, snapshot, held: Battle, target, distance) ->
     n1-b life-460 (Angband 99F, 2026-12-19 05:03:22-05:05:18): every teleport landed among 32-159
     visible hostiles and the character died on the fifth landing."""
     from hengbot import deep_teleport
-    if distance is not None and distance <= TELEPORT_WITHIN:
+    if target is not None and game_distance(
+            snapshot.player.position, target.position) <= destruction_use.WORST_RADIUS:
         return None
     sure = deep_teleport.instant_death_in_fire(policy, snapshot)
-    used = _clear_key(policy, snapshot, held, suffix=SURE_SUFFIX if sure else ESCAPE_SUFFIX,
-                      sure=sure)
+    used = _blast_others(policy, snapshot, SURE_SUFFIX if sure else ESCAPE_SUFFIX, sure=sure)
     if used is None:
         return None
     held.escape = _escape_record(policy, snapshot, held, target, distance)

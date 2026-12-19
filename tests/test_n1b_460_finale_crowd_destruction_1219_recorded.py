@@ -52,6 +52,10 @@ TARGET_INSIDE = 5774258  # 即死, Oberon shown 14 cells away (inside the worst 
 # The 即死 board after the staff list (5774210): the absorbed *Destruction* row shown (31 of 55,
 # success 99).  On 5774198 the replay has no row yet (the capture kept the last list only).
 LISTED_LETHAL = 5774224
+OBERON = 860
+# Oberon moved 19 cells from the player (game distance): beyond the worst radius 17, inside
+# telepathy's 20 (the battle's own blast, ``_clear_key``, still refuses there).
+FAR = {TARGET_NEAR: (12, 26), TARGET_INSIDE: (23, 31)}
 DESTRUCTION = "*破壊*"
 ROD_HEALING = "体力回復"
 
@@ -81,6 +85,16 @@ def with_scrolls(raw, *, count: int = 5, **status) -> list:
         pack.append(dict(teleport, sval=SV_SCROLL_STAR_DESTRUCTION, name="*破壊*の巻物",
                          count=count, slot=chr(ord(max(item["slot"] for item in pack)) + 1)))
         row["player"]["status"].update(status)
+    return rows
+
+
+def with_target_at(raw, cell) -> list:
+    """DECLARED CONSTRUCTED: the boards with Oberon's shown position moved to ``cell``."""
+    rows = copy.deepcopy(raw)
+    for row in rows:
+        for monster in (*row.get("visible_monsters", ()), *row.get("detected_monsters", ())):
+            if monster.get("race_id") == OBERON:
+                monster["y"], monster["x"] = cell
     return rows
 
 
@@ -231,6 +245,36 @@ class N1b460FinaleSureDestruction1219RecordedTest(unittest.TestCase):
         row = self.lethal(TARGET_INSIDE, scrolls=True, success=100)
         self.assertEqual(row[3], battle.TELEPORT_REASON, row)
         self.assertEqual(row[6], (14, 2), row)
+
+
+
+class N1b460FinaleTargetOutsideCircle1219RecordedTest(unittest.TestCase):
+    """Owner 2026-11-20 「対象が破壊範囲内にいないとき」 and 2026-12-19 「標的が破壊の円の外にいて」: the
+    escape's blast asks the target outside the circle (destruction_use ``WORST_RADIUS`` 17), not
+    the target unseen.  Shown at 6, 14 and 17 (5774227, 5774258, 5774293) the teleport stays as
+    live (the first class's tests); shown at 19 the blast fires."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.saved = header()
+        cls.raw = finale_416.boards(FIXTURE)
+
+    def moved(self, turn, *, scrolls=False):
+        raw = with_target_at([row for row in self.raw if row["turn"] == turn], FAR[turn])
+        if scrolls:
+            raw = with_scrolls(raw)
+        rows = replay(raw, self.saved)
+        self.assertEqual(at(rows, turn)[6], FAR[turn])
+        return at(rows, turn)
+
+    def test_off_the_lethal_board_any_usable_means_blasts(self):
+        row = self.moved(TARGET_NEAR)
+        self.assertEqual((row[2], row[3]), ("mA3", ESCAPE + ":absorbed-power"), row)
+
+    def test_on_the_lethal_board_only_a_sure_means_blasts(self):
+        self.assertEqual(self.moved(TARGET_INSIDE)[3], battle.TELEPORT_REASON)
+        row = self.moved(TARGET_INSIDE, scrolls=True)
+        self.assertEqual(row[3], SURE, row)
 
 
 if __name__ == "__main__":
