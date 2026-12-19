@@ -3027,6 +3027,12 @@ def town_end_key(policy: Any, board: Any) -> str:
     landing = admitted_landing_key(policy, board, material, end)
     if landing is not None:
         return landing
+    if end.kind == "stop":
+        # The stop names only the target's abilities: the deepest dungeon the character may
+        # enter answers, and the stop stays only with none (town_end_dive ``spent_key``).
+        dive = town_end_dive.spent_key(policy, board, end.conditions)
+        if dive is not None:
+            return dive
     load_retained = (end.kind not in FORCED_KINDS
                      and supply_load_retained(policy, board, end) is not None)
     if load_retained:
