@@ -287,9 +287,15 @@ def key(policy, snapshot, *, strategic_hostiles, physical_hostiles, here):
     if target_loop is not None:
         return target_loop
 
+    # The hidden way down: none on the dungeon's last floor, where the game makes no down stairs
+    # (explored_floor ``no_way_down``).  There the floor ends by the stairs or Recall below, not
+    # by searching every wall for a stair that is not there: n1-a life-550 (Orc cave 23F, the
+    # town end's dive, 2026-12-20 10:06-10:49) searched 1,544 times until the floor-dwell watcher
+    # stopped it, each oscillation's breakout clearing the stuck streak that would have read Recall.
     if (
         snapshot.dungeon_level > 0
         and not forgetting_maze
+        and not explored_floor.no_way_down(policy, snapshot.floor_key[0], snapshot.dungeon_level)
         and not policy._known_downstairs_reachable(snapshot)
     ):
         if (power := me_powers.power_key(policy, snapshot, me_powers.SECRET_SEARCH)):
