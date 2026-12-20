@@ -37,6 +37,7 @@ from hengbot.baseitem_knowledge import item_base_cost
 from hengbot.item_reservation import decision_memo
 from hengbot import consumable_policy, item_use_route
 from hengbot.policy_constants import (
+    EMISSION_OCCURRENCE_SWEEP_ROWS, EMISSION_OCCURRENCE_TURN_SURPLUS_LIMIT,
     ExplorationPathOutcome, FOOD_TYPE_MANA, HEAVY_CURSE_TAG, PLAYER_CLASS_BERSERKER, SPEED_ENERGY_90,
     WAIT_KEY,
 )
@@ -185,7 +186,22 @@ class PolicyHelpersMixin:
                 return WAIT_KEY
         self._emission_occurrences[state] = (sequence, turn, key)
         self._emission_previous_state = state
+        if len(self._emission_occurrences) % EMISSION_OCCURRENCE_SWEEP_ROWS == 0:
+            self._sweep_emission_occurrences(sequence, turn)
         return key
+
+    def _sweep_emission_occurrences(self, sequence: int, turn: int) -> None:
+        """Drop the rows that can no longer refuse (EMISSION_OCCURRENCE_TURN_SURPLUS_LIMIT).
+
+        A row refuses only while ``turn_span < decision_span``; the game turns spent since it
+        minus the decisions made since it can fall again only by turn-free decisions, one per
+        decision, so a row past the limit would need that many of them before it could refuse.
+        """
+        self._emission_occurrences = {
+            state: row for state, row in self._emission_occurrences.items()
+            if (turn - row[1]) - (sequence - row[0]) < EMISSION_OCCURRENCE_TURN_SURPLUS_LIMIT
+        }
+
     def consume_look(self, data: dict[str, object]) -> None:
         """Record the floor identities returned by the existing look channel."""
         from hengbot.model import _parse_items

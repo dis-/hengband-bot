@@ -700,6 +700,23 @@ RESIST_FLAG_BY_ABILITY = {
     OPPOSITION_ABILITY: OPPOSITION_FLAG,
 }
 THREAT_PREDICTION_MEMO_LIMIT = 8
+# The no-progress cycle record (policy_helpers._refuse_no_progress_cycle) keeps one row per
+# observed state (floor, cell, store, pack and worn projections, about 7.5 KB each).  Nothing
+# dropped them: n1-c life-244's town-arrival checkpoints (2026-12-20) held 5430 rows after 8478
+# decisions (40.6 MB), 1467 after 1881 and 1951 after 2581, about 0.7 new rows a decision, which
+# is the 5 MB per 1,000 decisions (90-150 MB an hour) the viewing bots' RSS grew.  A row can refuse
+# again only while the game turns since it stay below the decisions since it, and that surplus
+# falls by at most one a decision (a turn-free one), so a row is dropped once its surplus reaches
+# this many game turns: refusing through it would first take 10,000 turn-free decisions in a row,
+# over half an hour of store and menu decisions without a game turn, which the town stall reports
+# and the stall watch stop long before.  The life gained about 5 turns of surplus a decision
+# (09:41-10:18: 60,691 turns, 9,925 decisions), so a row lives about 2,000 decisions (1,400 rows,
+# 10 MB).
+EMISSION_OCCURRENCE_TURN_SURPLUS_LIMIT = 10_000
+# The record is swept each time its row count reaches a multiple of this (every new row adds one,
+# so each multiple is met): about once every 1,500 decisions at 0.7 new rows a decision, each
+# sweep reading at most a few thousand rows.
+EMISSION_OCCURRENCE_SWEEP_ROWS = 1024
 HUNT_HP_RATIO = 0.60
 HUNT_MAX_HOSTILES = 2
 HUNT_RANGE = 8
