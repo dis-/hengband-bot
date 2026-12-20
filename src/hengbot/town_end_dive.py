@@ -47,6 +47,9 @@ def key(policy: Any, snapshot: Any, refused_id: int) -> str | None:
             policy._alternate_dungeon_reason = None
         return None
     from hengbot import dive_floor  # dive_floor reads policy_town's neighbours
+    if climb_landing_picked(policy, snapshot, alternate):
+        from hengbot import guardian_landing  # import cycle
+        guardian_landing.plan(policy, alternate)
     policy._alternate_dungeon = alternate
     policy._alternate_dungeon_reason = REASON
     setattr(policy, dive_floor.STATE, None)
@@ -66,22 +69,36 @@ def _pick(policy: Any, snapshot: Any, refused_id: int) -> tuple[int, int | None]
     """(``refused_id``'s recall landing, the deepest enterable dungeon below it or None): the
     finale's funds dive reading (``_pick_alternate_dungeon`` without the fallback depth floor).
 
-    A landing that cannot progress (``dead_end_landing``: a conquered dungeon's last floor) is
-    taken only when no other is legal (supervisor 2026-12-20, n1a-550-unlock-1220: n1-a life-550
-    Lv48 was sent to the conquered Orc cave 23F)."""
+    The one ranking of the dive's landings (supervisor 2026-12-20, n1a-550-unlock-1220): an
+    ordinary landing that can progress, else a pinned guardian floor's climb landing
+    (guardian_landing ``climb_landing``, the unlock of last resort: it never competes by depth with
+    an ordinary landing), else a conquered dungeon's last floor (``dead_end_landing``: n1-a
+    life-550 Lv48 was sent to the conquered Orc cave 23F)."""
     refused_depth = policy._dungeon_entry_depth(snapshot, refused_id, via_recall=True)
-    excluded: frozenset = frozenset()
-    first = None
-    while True:
-        alternate = policy._pick_alternate_dungeon(
-            snapshot, max_entry_depth=max(1, refused_depth - 1), prefer_deepest=True,
-            refused_dungeon=refused_id, depth_floor=False, excluded=excluded)
-        if alternate is None or alternate == refused_id or alternate in excluded:
-            return refused_depth, first
-        if not dead_end_landing(policy, snapshot, alternate):
-            return refused_depth, alternate
-        first = alternate if first is None else first
-        excluded = excluded | {alternate}
+    dead_end = None
+    for guardian_climb in (False, True):
+        excluded: frozenset = frozenset()
+        while True:
+            alternate = policy._pick_alternate_dungeon(
+                snapshot, max_entry_depth=max(1, refused_depth - 1), prefer_deepest=True,
+                refused_dungeon=refused_id, depth_floor=False, excluded=excluded,
+                guardian_climb=guardian_climb)
+            if alternate is None or alternate == refused_id or alternate in excluded:
+                break
+            if not dead_end_landing(policy, snapshot, alternate):
+                return refused_depth, alternate
+            dead_end = alternate if dead_end is None else dead_end
+            excluded = excluded | {alternate}
+    return refused_depth, dead_end
+
+
+def climb_landing_picked(policy: Any, snapshot: Any, dungeon_id: int) -> bool:
+    """``dungeon_id``'s recall landing is a pinned guardian floor admitted only to climb at once
+    (guardian_landing ``climb_landing``): the pick is the last resort's."""
+    from hengbot import guardian_landing  # import cycle
+    landing = policy._dungeon_entry_depth(snapshot, dungeon_id, via_recall=True)
+    return (policy._recall_landing_guardian_blocked(snapshot, dungeon_id, landing)
+            and guardian_landing.climb_landing(policy, snapshot, dungeon_id, landing))
 
 
 def dead_end_landing(policy: Any, snapshot: Any, dungeon_id: int) -> bool:

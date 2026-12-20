@@ -25,8 +25,9 @@ import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest import mock
 
-from hengbot import realm_spells, reset_recall, town_end_dive
+from hengbot import guardian_landing, realm_spells, reset_recall, town_end_dive
 from hengbot.model import TVAL_SCROLL, parse_snapshot
 from hengbot.monrace_knowledge import load_monrace_knowledge
 from tests.support.recorded import EDIT, _policy
@@ -77,8 +78,10 @@ class N1a550GuardianUnlockTest(unittest.TestCase):
         self.assertEqual(realm_spells.destruction_spell_success(policy, snapshot), 97)
         for dungeon_id, depth in ((DARK_CAVE, 72), (CASTLE, 65), (MOUNTAIN, 50)):
             self.assertTrue(policy._recall_landing_guardian_blocked(snapshot, dungeon_id, depth))
-        # The live pick (``<town-end-dive> refused=1@90 dungeon=3``).
-        self.assertEqual(town_end_dive._pick(policy, snapshot, ANGBAND), (90, ORC_CAVE))
+        # The live pick (``<town-end-dive> refused=1@90 dungeon=3``), with the guardian floors'
+        # climb landing (guardian_landing ``climb_landing``, A(2), its own test) left out.
+        with mock.patch.object(guardian_landing, "climb_landing", return_value=False):
+            self.assertEqual(town_end_dive._pick(policy, snapshot, ANGBAND), (90, ORC_CAVE))
 
     def test_the_dark_cave_is_set_one_floor_above_its_guardian(self):
         policy = self.policy()
@@ -105,6 +108,7 @@ class N1a550GuardianUnlockTest(unittest.TestCase):
         self.assertTrue(town_end_dive.dead_end_landing(policy, snapshot, ORC_CAVE))
         self.assertFalse(town_end_dive.dead_end_landing(policy, snapshot, DARK_CAVE))
         # Once the Dark cave is set to 71F, the dive goes there, not to the Orc cave.
+        self.enterContext(mock.patch.object(guardian_landing, "climb_landing", return_value=False))
         reset = board()
         object.__setattr__(reset, "dungeon_recall_depths",
                            {**snapshot.dungeon_recall_depths, DARK_CAVE: 71})

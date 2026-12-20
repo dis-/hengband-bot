@@ -18266,6 +18266,17 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
   },
+  "guardian_landing.py:hp_covers_guardian.compute": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the memoized body of hp_covers_guardian (the guardian's next-action p95 on the duel board against the max HP).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
   "threat_tiers.py:_approach_targets": {
     "classification": "data",
     "rows": [
@@ -24410,6 +24421,17 @@
     ],
     "delegation": "selected child; no independent success",
     "evidence": "Reads only: the Angband rules (angband_cap.deep_recall_refused and cap, overextend_ceiling.ceiling, the saved recall depth) and pinned_guardian; returns (dungeon, depth) or None, no key, no command."
+  },
+  "reset_recall.py:pinned_above": {
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "context": "Town only: the depth a Scroll of Reset Recall sets: Angband's (as wanted) or a dungeon pinned on its refused guardian floor, set one floor above it (supervisor 2026-12-20, n1a-550-unlock-1220).",
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success",
+    "evidence": "Reads only: the dungeon's saved recall depth and DungeonDefinitions max_depth, policy _recall_landing_guardian_blocked, _fallback_destination_allowed and _fallback_landing_allowed; returns the floor above or None, no key, no command."
   },
   "reset_recall.py:pinned_guardian": {
     "admission": "_town_producer_entry / town_work.validate_emit",
