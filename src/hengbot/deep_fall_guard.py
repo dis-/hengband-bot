@@ -268,29 +268,59 @@ def landing_refused(policy, snapshot, dungeon_id: int, depth: int, *,
 
 
 def teleport_level_refused(policy, snapshot) -> bool:
-    """A Teleport Level read here could go down onto an unsanctioned floor, or onto a guardian
-    floor no Word of Recall may land on (``guardian_floor_below``)."""
+    """A Teleport Level read here could go down onto an unsanctioned floor, onto a floor the depth
+    gates refuse (``gated_floor_below``), or onto a guardian floor no Word of Recall may land on
+    (``guardian_floor_below``).  The one answer every reader of the means asks: the immobile
+    summoner's exits, the item-destroying breeder's leave, the threat escape's means and the
+    escape scroll's finder (policy ``_find_teleport_scroll``)."""
     return ((_exposed(policy, snapshot) and not _last_floor(policy, snapshot)
              and fall_unsanctioned(policy, snapshot.floor_key[0], snapshot.dungeon_level))
-            or guardian_floor_below(policy, snapshot))
+            or guardian_floor_below(policy, snapshot) or gated_floor_below(policy, snapshot))
+
+
+def sink_depths(policy, snapshot) -> tuple[int, ...]:
+    """The floors a Teleport Level read here can go down to, none where it always goes up (a quest
+    floor or the dungeon's last floor, spell-kind/spells-world.cpp:133) or off a dungeon floor.
+    The game moves one floor down (floor/floor-leaver.cpp:324-346; two from a shaft underfoot,
+    :310-333); the floor two below is counted too, the dungeon's last floor bounding it: n1-e
+    life-022 (2026-12-21 02:16:51 and 02:20:55) went 79F -> 81F and 63F -> 65F standing on plain
+    floor (terrain 1), a step the source read here does not explain."""
+    floor_key = getattr(snapshot, "floor_key", None)
+    if (getattr(snapshot, "in_town", False) or not floor_key or floor_key[1] <= 0
+            or floor_key[2] != 0 or getattr(snapshot, "inside_arena", False)
+            or policy._on_random_quest_floor(snapshot) or _last_floor(policy, snapshot)):
+        return ()
+    from hengbot import explored_floor  # import cycle
+    below = snapshot.dungeon_level + 1
+    if explored_floor.no_way_down(policy, floor_key[0], below):
+        return (below,)
+    return (below, below + 1)
+
+
+def gated_floor_below(policy, snapshot) -> bool:
+    """A floor a Teleport Level can go down to (``sink_depths``) is one no stair down is taken to:
+    50F+ without the *Destruction* means or an exposed fall (policy ``_deep_stair_refused``, owner
+    2026-11-14 / 2026-12-11), or past the dungeon's depth cap (angband_cap ``capped_at``: the
+    speed, max HP 800 of 80F and level rows, owner 2026-12-20).  n1-e life-022 read it at Angband
+    79F under the 800 gate and at the Castle 63F without the means (2026-12-21)."""
+    from hengbot import angband_cap  # import cycle
+
+    dungeon = snapshot.floor_key[0] if getattr(snapshot, "floor_key", None) else 0
+    return any(policy._deep_stair_refused(snapshot, depth)
+               or angband_cap.capped_at(dungeon, depth, policy)
+               for depth in sink_depths(policy, snapshot))
 
 
 def guardian_floor_below(policy, snapshot) -> bool:
-    """The floor a Teleport Level goes down to from here (one floor, spell-kind/spells-world.cpp
-    teleport_level; always up on a quest floor or the dungeon's last floor) is a guardian floor no
+    """A floor a Teleport Level can go down to from here (``sink_depths``) is a guardian floor no
     Word of Recall lands on (policy ``_recall_landing_guardian_blocked``: a guardian the kit
     cannot pass, or a T1 guardian, owner 2026-11-10).  The arrival saves the dungeon's recall
     depth there (max_dlv), so every later pick refuses the dungeon: n1-a life-550's own
     summoner:teleport-level put the Castle's recall depth on its 65F (2026-12-18) and the Dark
     cave's on its 72F (2026-12-20 09:52), and the town end's dive then sent the Lv48 character to
     the Orc cave 23F, the deepest landing left."""
-    floor_key = getattr(snapshot, "floor_key", None)
-    if (getattr(snapshot, "in_town", False) or not floor_key or floor_key[1] <= 0
-            or floor_key[2] != 0 or getattr(snapshot, "inside_arena", False)
-            or policy._on_random_quest_floor(snapshot) or _last_floor(policy, snapshot)):
-        return False
-    return policy._recall_landing_guardian_blocked(
-        snapshot, floor_key[0], snapshot.dungeon_level + 1)
+    return any(policy._recall_landing_guardian_blocked(snapshot, snapshot.floor_key[0], depth)
+               for depth in sink_depths(policy, snapshot))
 
 
 def _trap_cells(snapshot) -> set:

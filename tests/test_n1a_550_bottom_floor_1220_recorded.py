@@ -150,11 +150,14 @@ class N1a550BottomFloorTest(unittest.TestCase):
         # Before: False (the *Destruction* means held, so the fall guard admitted the read).
         self.assertTrue(deep_fall_guard.teleport_level_refused(policy, snapshot))
         self.assertTrue(deep_fall_guard.guardian_floor_below(policy, snapshot))
-        # Its last floor (always up there) and a floor two above it are not.
+        # Its last floor (always up there) is not; two floors above it is (the floor two below
+        # counts: deep_fall_guard sink_depths, n1-e life-022 79F -> 81F, 2026-12-21), three not.
         self.assertFalse(deep_fall_guard.guardian_floor_below(
             policy, _moved(snapshot, DARK_CAVE, 72)))
-        self.assertFalse(deep_fall_guard.guardian_floor_below(
+        self.assertTrue(deep_fall_guard.guardian_floor_below(
             policy, _moved(snapshot, DARK_CAVE, 70)))
+        self.assertFalse(deep_fall_guard.guardian_floor_below(
+            policy, _moved(snapshot, DARK_CAVE, 69)))
 
 
 def _moved(snapshot, dungeon, level):
