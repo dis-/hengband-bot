@@ -1,7 +1,7 @@
 from __future__ import annotations
 from hengbot import combat_answer, return_start, search_ban, unwieldable_digger
 from hengbot import damaging_ground, locked_doors, me_capability, mining_loadout, status_cure, tunnel_feasibility, walkout_dig
-from hengbot import item_reservation
+from hengbot import item_reservation, secret_wall_search
 from hengbot.item_reservation import reserved_item_command
 
 from collections import deque
@@ -2564,59 +2564,5 @@ class FundraisingMixin:
         return self._navigation_livelock_key(snapshot)
 
     def _secret_wall_search_step(self, snapshot: Snapshot) -> Position | None:
-        if search_ban.banned(snapshot):
-            # 99F/100F: no walk to a wall to search it (search_ban, owner 2026-11-23 「サーチ禁止」).
-            capture = self.__dict__.get("_claim_target_capture")
-            if capture is not None:
-                capture.append(None)
-            return None
-        # Every walker's one veto (policy _walk_veto, owner 2026-11-09 「退却・逃げ・狩り以外を揃える」).
-        walk_veto = self._walk_veto(snapshot)
-        candidates = {
-            Position(y, x)
-            for y, x in self._remembered_floor_t
-            if self._undersearched_walls(Position(y, x))
-            # Its search would be replaced by the step off (damaging_ground).
-            and not damaging_ground.hurts_at(self, snapshot, Position(y, x))
-        }
-        start = snapshot.player.position
-        seen = {start}
-        queue: deque[tuple[Position, Position | None, int]] = deque(
-            [(start, None, 0)]
-        )
-        best: tuple[tuple[int, int, int, int], Position] | None = None
-        while queue:
-            pos, first_step, distance = queue.popleft()
-            if pos != start and pos in candidates and first_step is not None:
-                # Secret exits are most likely at corridor ends. Prefer fewer
-                # walkable neighbors before path distance so large room
-                # perimeters do not consume the no-progress budget first.
-                score = (
-                    len(self._walkable_neighbors(snapshot, pos)),
-                    distance,
-                    pos.y,
-                    pos.x,
-                )
-                if best is None or score < best[0]:
-                    best = (score, first_step)
-            for neighbor in self._walkable_neighbors(snapshot, pos):
-                if (neighbor in seen or neighbor in walk_veto
-                        # Owner 2026-10-19: nothing in the direction retreated from.
-                        or self._in_unseen_attack_area(snapshot, neighbor)):
-                    continue
-                seen.add(neighbor)
-                queue.append(
-                    (
-                        neighbor,
-                        neighbor if first_step is None else first_step,
-                        distance + 1,
-                    )
-                )
-        # For the town hold (rev 9.3 R2): the chosen wall cell is in the score
-        # (``pos.y, pos.x``); an armed claim site receives it.
-        capture = self.__dict__.get("_claim_target_capture")
-        if capture is not None:
-            capture.append(
-                Position(best[0][2], best[0][3]) if best is not None else None
-            )
-        return best[1] if best is not None else None
+        """The first step toward the next wall to search (secret_wall_search ``step``)."""
+        return secret_wall_search.step(self, snapshot)

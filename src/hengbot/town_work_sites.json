@@ -21567,6 +21567,41 @@
     ],
     "delegation": "no emission; observational data for the quest search's lap"
   },
+  "secret_wall_search.py:_nearest": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "secret_wall_search.py:_nearest.neighbors": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "secret_wall_search.py:_scan": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "secret_wall_search.py:step": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "secret_wall_search.py:undersearched_cells": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "sellable_artifacts.py:_carried_target": {
     "classification": "data",
     "rows": [
