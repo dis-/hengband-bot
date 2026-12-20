@@ -82,21 +82,47 @@ def state(policy) -> WandRechargeStay:
 
 def observe(policy, snapshot) -> None:
     """Every decision: a dungeon floor ends the stay; a town board away from the town the trip
-    started from marks the trip away, whichever owner's key took it there (``_errand_key`` ends
-    the trip once it is back, so the stay's one trip is never started again).
+    started from marks the trip away, whichever owner's key took it there (armor_smith
+    ``mark_away``; ``_errand_key`` ends the trip once it is back, so the stay's one trip is never
+    started again).
 
     Supervisor 2026-12-20 (n1a-550-town-alternation-1220): n1-a life-550 (Lv49, 20:13-20:14) took
-    the inn to Morivant for its wands; there the Black Market's look and the fixed quest's
-    prepare-return (its plain way back to the Outpost) answered before the trip's own key, which
-    alone marked it away, so back home the trip read as not yet left and took the inn again:
+    the inn to Morivant for its wands; there the Zul trip's look at the Black Market and the fixed
+    quest's prepare-return (its plain way back to the Outpost) answered before the trip's own key,
+    which alone marked it away, so back home the trip read as not yet left and took the inn again:
     500 gold a leg, six rounds, until town:blocked:stage-deadline:buy."""
     if snapshot.floor_key[1] > 0:
         policy._wand_recharge_stay = None
         return
-    record = getattr(policy, "_wand_recharge_stay", None)
-    if (record is not None and record.origin is not None and snapshot.in_town
-            and policy._effective_town_id(snapshot) != record.origin):
-        record.away = True
+    armor_smith.mark_away(getattr(policy, "_wand_recharge_stay", None), policy, snapshot)
+
+
+def holds_town(policy, snapshot) -> bool:
+    """The stay's trip holds the town it travelled to (armor_smith ``away_from_origin``): the
+    owners whose plain way back answers "not in the base town" wait for it (policy_town
+    ``_cross_town_trip_holds_town``)."""
+    return armor_smith.away_from_origin(getattr(policy, "_wand_recharge_stay", None),
+                                        policy, snapshot)
+
+
+# The trip that came back without the recharge (supervisor 2026-12-20, town-errand-trips-1220):
+# (the short items' names and charges, the gold) of that trip.  A new trip starts only when one of
+# them changed: other items, or more gold.
+ABANDONED = "_wand_recharge_abandoned"
+
+
+def _abandon_key(policy, snapshot) -> tuple:
+    return (tuple(sorted((item.name, item.charges) for item in short(snapshot, policy))),
+            snapshot.player.gold)
+
+
+def _abandoned_unchanged(policy, snapshot) -> bool:
+    """The last trip came back without the recharge and neither the items nor more gold changed."""
+    held = getattr(policy, ABANDONED, None)
+    if held is None:
+        return False
+    items, gold = _abandon_key(policy, snapshot)
+    return items == held[0] and gold <= held[1]
 
 
 def short(snapshot, policy=None) -> list:
@@ -205,10 +231,12 @@ def _errand_key(policy, snapshot, record) -> str | None:
             return _leg_key(policy, snapshot, record, record.origin, RETURN_REASON)
         if town == record.origin and (record.away or record.recharged):
             record.origin = None  # back where the trip started
+            # Back without the recharge: not started again until something changed.
+            setattr(policy, ABANDONED, None if record.recharged else _abandon_key(policy, snapshot))
             return None
         # The walk to the inn takes many boards; each asks the leg again.
         return _leg_key(policy, snapshot, record, MORIVANT_TOWN_ID, TRAVEL_REASON)
-    if record.travelled or not applies(policy, snapshot):
+    if record.travelled or not applies(policy, snapshot) or _abandoned_unchanged(policy, snapshot):
         return None
     if town == MORIVANT_TOWN_ID:
         if not spare(policy, snapshot, 0):

@@ -110,9 +110,33 @@ def state(policy) -> ArmorSmithStay:
 
 
 def observe(policy, snapshot) -> None:
-    """Every decision: a dungeon floor ends the stay."""
+    """Every decision: a dungeon floor ends the stay; a town board away from the trip's origin
+    marks it away (``mark_away``)."""
     if snapshot.floor_key[1] > 0:
         policy._armor_smith_stay = None
+        return
+    mark_away(getattr(policy, "_armor_smith_stay", None), policy, snapshot)
+
+
+def away_from_origin(record, policy, snapshot) -> bool:
+    """A town errand's trip (``record``: this module's stay, or wand_tower_recharge's) is under
+    way and stands in a town other than the one it started from: the one answer the cross-town
+    trips' hold reads (policy_town ``_cross_town_trip_holds_town``)."""
+    return bool(record is not None and record.origin is not None and not record.closed
+                and snapshot.in_town and policy._effective_town_id(snapshot) != record.origin)
+
+
+def mark_away(record, policy, snapshot) -> None:
+    """Every decision: the trip is marked away on a town board away from its origin, whichever
+    owner's key took it there, so its own errand ends it once it is back (n1-a life-550
+    2026-12-20 20:13, the wands' trip)."""
+    if away_from_origin(record, policy, snapshot):
+        record.away = True
+
+
+def holds_town(policy, snapshot) -> bool:
+    """The armour smith's trip holds the town it travelled to (``away_from_origin``)."""
+    return away_from_origin(getattr(policy, "_armor_smith_stay", None), policy, snapshot)
 
 
 def shown_modifier(item) -> int | None:
