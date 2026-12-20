@@ -40,7 +40,7 @@ from hengbot.policy_constants import (
 from hengbot.departure_readiness import readiness_table
 from hengbot.item_identity import sale_identity_of_signature
 from hengbot.departure_rescues import rescue_key
-from hengbot import sale_progress, store_settlement, town_end_dive, unwieldable_digger
+from hengbot import restock_wait, sale_progress, store_settlement, town_end_dive, unwieldable_digger
 from hengbot.home_visit import HomeVisitKind
 from hengbot.town_pack_budget import permits
 from hengbot.quest_entry_requirements import allows_overweight_travel
@@ -3006,6 +3006,13 @@ def town_end_key(policy: Any, board: Any) -> str:
             cause = (ADOPTION_REFUSED_CAUSE
                      if set(end.conditions) - set(material.departs_when_spent)
                      else MINING_SPENT_CAUSE)
+            if cause == ADOPTION_REFUSED_CAUSE and "recall_departure_ready" in end.conditions:
+                # Below the recall line the departure would land under the dungeon's own
+                # recall-shortage return and come straight back: the restock wait first
+                # (restock_wait ``town_end_key``, coordinator 2026-12-20).
+                restock = restock_wait.town_end_key(policy, board)
+                if restock is not None:
+                    return restock
             key = waived_departure_key(policy, board, end.conditions, cause=cause)
             if key is not None:
                 return key

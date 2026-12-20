@@ -20,6 +20,12 @@ departure_leaf_classes ``boundary_holds``, as the minimum the departure was comm
 (``adequate_top_ups``); and the repetition rung reads Recall with the ordinary read point's device
 (``_town_recall_device``: the charged rod before a scroll), so the scrolls go with the dive for the
 way home.
+
+Since n1a-550-90f-churn-1220 the town end first takes the recall restock wait while it is
+admissible (restock_wait ``town_end_key``; tests/test_n1a_550_restock_first_1220_recorded.py).
+DECLARED CONSTRUCTED: here the buy stage's room is spent before the stop board (town_visit
+``stage_decisions``, restock_wait ``wait_bound_left``), so the departure by the rod remains the
+answer this test pins.
 """
 import tests  # noqa: F401 -- isolate runtime files for a bare-module run
 
@@ -29,7 +35,9 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from hengbot import departure_leaf_classes, town_terminal
+from hengbot import departure_leaf_classes, restock_wait, town_terminal
+from hengbot.town_visit import town_visit
+from hengbot.town_visit_plan import STAGE_DEADLINES
 from hengbot.policy_constants import PACK_CAPACITY
 from replay_town_arrival import cli_driver
 from support.town_arrival_fixture import load
@@ -55,6 +63,9 @@ class N1a550TownEndRecordedTest(unittest.TestCase):
         def kept(supply):
             def board():
                 cls.boards.append(supply())
+                if len(cls.boards) == STOP_ROW + 1:
+                    town_visit(policy).stage_decisions[restock_wait.WAIT_STAGE] = (
+                        STAGE_DEADLINES[restock_wait.WAIT_STAGE] - restock_wait.RESTOCK_CYCLE)
                 return cls.boards[-1]
             return board
 

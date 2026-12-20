@@ -16,14 +16,25 @@ dive reads.  The 2026-11-30 owner rule (「町の終わりで必須でない用�
 採掘をもう1回許す・足りなければ出発」) and the 2026-11-17 one (a stock-out is bought in another town,
 not waited out) both send such a visit on, not into a wait.
 
-The wait is admissible only when both hold:
+The wait is admissible only when all hold:
 
 * the recall is below the dive's own line (policy ``_recall_adequate``): above it the town end
   departs with what is carried once its rescues give no key (departure_leaf_classes TOP_UP);
 * the purchase can become possible by waiting: no shelf row of the scroll was seen this visit
   (a stock-out, whose turnover the wait observes), or a seen row is one this visit's composer
   buys (policy ``_shelf_row_composable``: the purse above the fare, the pack, the weight).  A
-  turnover changes none of those, so a seen row the composer refuses stays refused.
+  turnover changes none of those, so a seen row the composer refuses stays refused;
+* the wait's stage (buy: town_arbiter registers ``town:wait-restock`` under shop-buy) has room
+  for one more cycle before its deadline (town_visit_plan ``stage_room``, ``RESTOCK_CYCLE``): a
+  wait the deadline would turn into town:blocked:stage-deadline:buy is no wait.
+
+The town end asks it once more before it departs below the line after a refused 1F adoption
+(``town_end_key``, coordinator 2026-12-20): such a departure lands under the dungeon's own
+recall-shortage line (ladder_objectives' return, ``_recall_shortage_retreat_threshold``), which
+reads a scroll at once and brings the character straight back.  n1-a life-550 2026-12-20
+15:07-15:19: Word of Recall 9 -> 3 in 30-second trips to Angband 90F while the Temple and the
+Alchemist had none.  Only when the wait is not admissible does that departure stay (MAINTAINABILITY.md
+rule 2: no stop).
 
 Otherwise the town end answers (``town_terminal.town_end_key``): the leaf's rescues, then the
 waiver at the adequacy line, the 1F mining cycle below it (which waits on Home's cash wares,
@@ -34,8 +45,14 @@ from __future__ import annotations
 from typing import Any
 
 from hengbot.model import STORE_ALCHEMIST, STORE_TEMPLE
+from hengbot.town_visit_plan import stage_of, stage_room
 
 RECALL_STORES = (STORE_TEMPLE, STORE_ALCHEMIST)
+# The stage the wait's operations count in (town_arbiter: ``town:wait-restock`` is shop-buy's).
+WAIT_STAGE = stage_of("shop-buy")
+# The counted operations of one restock cycle: the rest (RESTOCK_WAIT_MACRO) and the re-observed
+# shelf page after it; the walks between are not counted (town_visit_plan ``is_walking``).
+RESTOCK_CYCLE = 2
 
 
 def _seen_recall_rows(policy: Any, board: Any) -> list:
@@ -52,10 +69,27 @@ def recall_purchase_after_wait(policy: Any, board: Any) -> bool:
     return not rows or any(policy._shelf_row_composable(board, item) for item in rows)
 
 
+def wait_bound_left(policy: Any) -> bool:
+    """Whether the wait's stage has room for one more restock cycle before its deadline."""
+    room = stage_room(policy, WAIT_STAGE)
+    return room is None or room > RESTOCK_CYCLE
+
+
 def recall_wait_admissible(policy: Any, board: Any) -> bool:
     """Whether the recall restock wait may pass time on ``board``."""
     return (not policy._recall_adequate(board)
-            and recall_purchase_after_wait(policy, board))
+            and recall_purchase_after_wait(policy, board)
+            and wait_bound_left(policy))
+
+
+def town_end_key(policy: Any, board: Any) -> str | None:
+    """The recall restock wait in place of the town end's departure below the recall line (the
+    module docstring), or None when it is not admissible."""
+    if not recall_wait_admissible(policy, board):
+        return None
+    print(f"<restock-before-departure> recall={policy._dungeon_recall_units(board)} "
+          f"line={policy._recall_adequate_line()} gold={board.player.gold}", flush=True)
+    return policy._recall_restock_key(board)
 
 
 def recall_wait_installed(policy: Any) -> bool:

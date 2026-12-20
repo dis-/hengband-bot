@@ -416,6 +416,16 @@ def stage_deadline_stop(policy: Any, snapshot: Any, key: Any = None) -> str | No
     return STAGE_DEADLINE_STOP_PREFIX + stage
 
 
+def stage_room(policy: Any, stage: str) -> int | None:
+    """The operations ``stage`` may still make in this visit before its deadline names the stop
+    (``stage_deadline_stop``), None for a stage with no deadline."""
+    from hengbot.town_visit import town_visit
+    deadline = STAGE_DEADLINES.get(stage)
+    if deadline is None:
+        return None
+    return deadline - town_visit(policy).stage_decisions.get(stage, 0)
+
+
 def note_transition(policy: Any, name: str) -> None:
     """Declare that this decision's owner transition ``name`` replaces it."""
     from hengbot.town_visit import town_visit
