@@ -2,7 +2,7 @@ from __future__ import annotations
 from hengbot.class_roles import plays_as_warrior
 from hengbot import home_full_relief
 from hengbot.home_full_relief import relief_of
-from hengbot.town_pack_budget import identify_staff_take_room, incoming_slots, purchase_fits, room_assumed, survival_food_fits
+from hengbot.town_pack_budget import home_take_fits, identify_staff_take_room, incoming_slots, purchase_fits, room_assumed, survival_food_fits
 from hengbot.item_identity import display_signature, sale_identity, sale_identity_of_signature
 from hengbot.item_identity import same_memory
 from hengbot import angband_finale, food_supply
@@ -1055,11 +1055,7 @@ class ShopMixin(InStoreMixin):
         errand = self._home_errand
         if errand.active and errand.request is not None:
             return errand.request.purpose == "experience-potion"
-        if (
-            not snapshot.in_town
-            or len(snapshot.inventory) >= PACK_CAPACITY
-            or not self._home_available(snapshot)
-        ):
+        if not snapshot.in_town or not self._home_available(snapshot):
             return False
         stored = self._home_experience_potion(snapshot)
         count = None if stored is None else max(1, stored.count)
@@ -1069,7 +1065,10 @@ class ShopMixin(InStoreMixin):
         ):
             stored = self._home_restore_life_levels(snapshot)
             count = 1
-        if stored is None or count is None:
+        # The pack's room for the take: the composer's own question (town_pack_budget
+        # ``home_take_fits``; the Restore Life Levels drunk at once may use the reserve).
+        if (stored is None or count is None
+                or not home_take_fits(snapshot, stored, count, policy=self)):
             return False
         return self._file_home_errand(
             snapshot,

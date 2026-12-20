@@ -627,8 +627,12 @@ class PolicyHelpersMixin:
         guardian_bounced_dungeon: int | None = None,
         refused_dungeon: int | None = None,
         depth_floor: bool = True,
+        excluded: frozenset = frozenset(),
     ) -> int | None:
         """Choose a safe dungeon already available to Recall.
+
+        ``excluded``: dungeons the caller has already turned down (town_end_dive's landings that
+        cannot progress).
 
         ``depth_floor``: every landing is at least the fallback depth floor
         (owner 2026-11-13 「フォールバックは最新到達-20Fまでにする。」,
@@ -699,7 +703,7 @@ class PolicyHelpersMixin:
         best: DungeonInfo | None = None
         for did in snapshot.entered_dungeon_ids:
             info = self._dungeon_knowledge.get(did)
-            if info is None or did == refused_dungeon:
+            if info is None or did == refused_dungeon or did in excluded:
                 continue
             if not self._fallback_destination_allowed(snapshot, did) and not (
                 refused_dungeon is not None
