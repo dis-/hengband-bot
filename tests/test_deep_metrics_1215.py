@@ -150,6 +150,26 @@ class FloorTallyTest(_Slot):
         self.assertEqual(line["gd"], {"n": 2, "k": 1, "e": 1})   # the orc is no good dropper
         self.assertEqual((line["dp"], line["esc"]), (1, {"destruction": 1}))
 
+    def test_failed_casts_and_uses_on_survivors(self):
+        """n1e-022-destruction-burn-1221: ``df`` the failed cast, ``dr`` a use whose ``leaving``
+        names a member of the floor's last landed use's set (the circle missed it)."""
+        def cast(turn, leaving):
+            board_ = board(turn=turn, at=(6, 6))
+            self.memory.pending = (board_.floor_key, board_.turn, Position(6, 6))
+            self.memory.powerful = False
+            self.memory.note = (turn, {"leaving": leaving})
+            observe(self.policy, board_, reason="emergency:destruction:absorbed-power", now=turn)
+
+        cast(10, [[7, 779, "カオス・ハウンド", False, 17]])
+        observe(self.policy, board(turn=11, at=(6, 6), messages=(destruction_use.FLASH[0],)), now=11)
+        cast(20, [[7, 779, "カオス・ハウンド", False, 15]])
+        observe(self.policy, board(turn=21, at=(6, 6), messages=("呪文をうまく唱えられなかった！",)),
+                now=21)
+        cast(30, [[8, 779, "カオス・ハウンド", False, 15]])
+        observe(self.policy, board(depth=86, turn=40), now=40)
+        (line,) = read(self.jsonlog / arrival_record.FILE)
+        self.assertEqual((line["dr"], line["df"]), (1, 1))
+
     def test_zeros_are_left_out_and_a_new_floor_starts_anew(self):
         self.play()
         observe(self.policy, board(depth=86, turn=60, at=(1, 1)), now=1020.0)
