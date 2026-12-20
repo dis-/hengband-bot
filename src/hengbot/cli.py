@@ -5143,6 +5143,7 @@ def _run_follow(
                             json.dumps(row, ensure_ascii=False) + "\n"
                             for row in response_records]
                         recorder.town_arrival.note_inputs(response_lines)
+                        recorder.deep_floor.note_inputs(response_lines)
                         _dispatch_response_lines(
                             response_lines,
                             policy, send, decoded_lines=response_records,
@@ -5289,6 +5290,9 @@ def _run_follow(
                     arrival_ms = recorder.town_arrival.take_write_ms()
                     if arrival_ms is not None:
                         decision_timing["town_arrival_ms"] = arrival_ms
+                    deep_floor_ms = recorder.deep_floor.take_write_ms()
+                    if deep_floor_ms is not None:
+                        decision_timing["deep_floor_ms"] = deep_floor_ms
                     chosen_key = slow_decisions.choose_key(policy, snapshot)
                     recorder.decided(policy, chosen_key)
                     _record_atomic_home_page(

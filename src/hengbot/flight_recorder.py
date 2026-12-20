@@ -497,6 +497,10 @@ class FlightRecorder:
         self.snapshot_path = self.snapshot_dir / "snapshots-current.jsonl.gz"
         from hengbot.town_arrival_checkpoint import DIRECTORY, TownArrivalRecorder
         self.town_arrival = TownArrivalRecorder(root / DIRECTORY)
+        # The same recorder over the Angband 80F+ floors left by a stuck exit (deep_floor_checkpoint).
+        from hengbot import deep_floor_checkpoint
+        self.deep_floor = deep_floor_checkpoint.DeepFloorRecorder(
+            root / deep_floor_checkpoint.DIRECTORY)
         self.decisions = 0
         self.last_floor = None
         self._snapshot_bytes_since_prune = 0
@@ -513,6 +517,7 @@ class FlightRecorder:
             return
         # Every recorded batch is delivered to the policy next.
         self.town_arrival.note_inputs(lines)
+        self.deep_floor.note_inputs(lines)
         try:
             self.snapshot_dir.mkdir(parents=True, exist_ok=True)
             rotated = False
@@ -552,10 +557,12 @@ class FlightRecorder:
     ) -> None:
         """The board ``line`` is about to be decided (town-arrival checkpoint)."""
         self.town_arrival.before_decision(policy, snapshot, line, store_screen_verified)
+        self.deep_floor.before_decision(policy, snapshot, line, store_screen_verified)
 
     def decided(self, policy, key) -> None:
         """``choose_key`` returned ``key`` on that board."""
         self.town_arrival.decided(policy, key)
+        self.deep_floor.decided(policy, key)
 
     def after_decision(self, policy, snapshot) -> None:
         self.decisions += 1
