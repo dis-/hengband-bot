@@ -7161,10 +7161,15 @@ class TownMixin:
                         )
                     return walk
             if not snapshot.player.recalling:
+                # In town the read is the ordinary read point's (``_town_recall_device``: a charged
+                # Rod of Recall, the caster's spell, then a scroll), so a forced departure below
+                # the recall line keeps its scrolls for the way home: a zapped rod spends none.
+                device = self._town_recall_device(snapshot) if snapshot.in_town else None
+                spent = 0 if device is not None and device.is_recall_rod else 1
                 if snapshot.in_town and (
                     (not self._food_ready(snapshot)
                      and not self._food_waived_for_departure(snapshot))
-                    or self._dungeon_recall_units(snapshot) < 2
+                    or self._dungeon_recall_units(snapshot) - spent < 1
                 ):
                     # A repetition remedy may defer optional readiness, but
                     # it cannot recall into a dungeon without carried food
@@ -7212,7 +7217,7 @@ class TownMixin:
                 # refused with no turn passing, and asking again repeats the
                 # refused key (n1-b life-321: twelve 「明かりがないので見えない。」).
                 recall = (
-                    self._find_recall_scroll(snapshot)
+                    (device if snapshot.in_town else self._find_recall_scroll(snapshot))
                     if self._can_read_now(snapshot) else None
                 )
                 if recall is not None:
@@ -7305,13 +7310,14 @@ class TownMixin:
                             return WAIT_KEY
                         self.last_reason = "town:repetition-depart:recall"
                         self._emergency_recall_sanctioned = True
-                        key = self._read_key(snapshot, recall, selection)
+                        key = self._town_recall_device_key(snapshot, recall, selection)
                     finally:
                         self._terminal_blocked_recall = previous
                     self._offer_execution(
                         key, producer="departure",
                         work_id=f"town:repetition-recall:{recall_dungeon_id}",
-                        next_step="recall.scroll.send",
+                        next_step=("recall.rod.send" if recall.is_recall_rod
+                                   else "recall.scroll.send"),
                         arguments=(recall.slot, recall_dungeon_id),
                         expected_effect="recall-activated",
                         continuation="recall.observe-arrival",

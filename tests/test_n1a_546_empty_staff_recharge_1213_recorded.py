@@ -24,7 +24,8 @@ test's ``RestVisit``): an inn trip lands on the other towns' first boards record
 (tests/fixtures/n1a-546-every-visit-1212, Morivant is town 2) for 500 gold, the Tower's
 recharge-all fills the carried staff (morivant_tower ``charges_after_recharge``) at 750 gold a
 charge; shop pages are the recorded ones, the Home's ``~9`` list is the policy's Home catalogue.
-(pin c) the read board's gold lowered so the trip is not spare (wand_tower_recharge ``spare``).
+(pin c) the read board's gold lowered so the trip is not spare (wand_tower_recharge ``spare``);
+the departure then zaps the carried Rod of Recall (``DEPARTURE``, n1a-550-town-end-1220).
 
 Pins: (a) on the recorded read board the forced departure takes the inn to Morivant
 (``town:wand-recharge:travel``) instead of the recall; (b) the simulated visit recharges the staff
@@ -61,6 +62,10 @@ FIXTURE = FIXTURES / "n1a-546-empty-staff-recharge-1213"
 OTHER_TOWNS = FIXTURES / "n1a-546-every-visit-1212"
 READ_ROW = 34
 READ = ("rlj", "town:repetition-depart:recall")
+# The same departure since n1a-550-town-end-1220: the repetition rung reads Recall with the
+# ordinary read point's device (policy ``_town_recall_device``), the carried Rod of Recall (m)
+# before the scroll (l) the record read.
+DEPARTURE = ("zmj", "town:repetition-depart:recall")
 MOUNTAIN = 14
 LIMIT = 300
 
@@ -172,7 +177,7 @@ class EmptyStaffRecharge546RecordedTest(unittest.TestCase):
         self.assertEqual(policy._town_blocked_reason, "repetition")
         self.assertTrue(policy._visit_departure_committed)
         self.assertEqual(reason, wand_tower_recharge.TRAVEL_REASON)
-        self.assertNotEqual((key, reason), READ)
+        self.assertNotIn((key, reason), (READ, DEPARTURE))
         record = wand_tower_recharge.state(policy)
         self.assertEqual((record.origin, record.travelled), (policy._effective_town_id(board), True))
 
@@ -211,7 +216,7 @@ class EmptyStaffRecharge546RecordedTest(unittest.TestCase):
         board = parse_snapshot(raw, policy._monrace_knowledge)
         self.assertFalse(wand_tower_recharge.staff_trip_spare(policy, board, 0))
         self.assertFalse(destruction_means.Means(policy, board).recharge_planned)
-        self.assertEqual(self.decide(policy, board), READ)
+        self.assertEqual(self.decide(policy, board), DEPARTURE)
         self.assertFalse(wand_tower_recharge.state(policy).travelled)
 
 

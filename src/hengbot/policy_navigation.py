@@ -579,9 +579,14 @@ class NavigationMixin:
         # n1-b life-427 2026-12-03 22:34:13 (turn 10755913): 9 scrolls, the stock target 10 at
         # 90F, the Temple and the Alchemist sold out; the town end committed the departure
         # (top-up-adequate) and this boundary refused its recall read under
-        # town:blocked:repetition, a wait that halted the bot.
+        # town:blocked:repetition, a wait that halted the bot.  Below that line too when this visit
+        # departs without the leaf (departure_leaf_classes ``boundary_holds``: the refused 1F
+        # adoption's waiver, read as met by the minimum the departure was committed on; n1-a
+        # life-550 2026-12-20 15:20:03, 2 scrolls and the rod against the line 4).
         stocked = recall.count >= max(1, recall.required_return) or (
-            minimum and self._recall_adequate(snapshot, destination_depth))
+            minimum and (self._recall_adequate(snapshot, destination_depth)
+                         or not departure_leaf_classes.boundary_holds(
+                             self, "recall_departure_ready")))
         return stocked and self._dungeon_recall_units(snapshot) >= 1
 
     def _dungeon_entry_depth(
