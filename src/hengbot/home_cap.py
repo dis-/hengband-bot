@@ -406,11 +406,31 @@ def end(policy: Any) -> None:
 
 
 def observe(policy: Any, snapshot: Any) -> None:
-    """Remember the Home's stack count whenever a page or a current census shows it."""
-    if snapshot.in_town:
-        count = stock_count(policy, snapshot)
-        if count is not None:
-            _state(policy)["count"] = count
+    """Remember the Home's stack count whenever a page or a current census shows it.
+
+    Only a sighting on this board counts: the open Home page, or the current census (which the
+    observed takes keep up to date, policy_home ``_remove_taken_from_home_catalogue``).  The last
+    page seen (``stock_count``'s fallback) is older than both: a relief's take is posted inside one
+    key and its page is never seen, so re-reading that page put back a count from before the
+    takes (n1-d life-015 2026-12-20 19:58, 202 read again as 199 after the sweep's sale).
+    """
+    if not snapshot.in_town:
+        return
+    store = snapshot.store
+    if store is not None and store.store_type == STORE_HOME and isinstance(store.stock_num, int):
+        _state(policy)["count"] = store.stock_num
+    elif policy._home_knowledge_current:
+        _state(policy)["count"] = len(policy._home_knowledge_items)
+
+
+def last_seen_count(policy: Any) -> int | None:
+    """The Home's stack count at its last sighting (``observe``), None before any.
+
+    The town arbiter's progress vector reads it (policy_town ``_town_arbiter_progress_vector``):
+    a census read after a round trip that sold a Home ware sees a smaller Home than the read
+    before it, which is progress; a take put back returns the count, which is not.
+    """
+    return _state(policy)["count"]
 
 
 def census_wanted(policy: Any, snapshot: Any) -> bool:
