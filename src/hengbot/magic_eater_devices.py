@@ -92,9 +92,17 @@ def staple_food(snapshot: Snapshot) -> InventoryItem | None:
 
 
 def staple_charges(snapshot: Snapshot) -> int:
-    """The staple's charges: a wand stack's pval is the stack's total."""
-    staple = staple_food(snapshot)
-    return max(0, staple.charges) if staple is not None else 0
+    """The carried staple food's charges: every Wand of Wonder stack's (a stack's pval is its
+    total), not the most charged stack's.
+
+    The finale's food step splits the staple into inscribed stacks (finale_prep ``_food_key``,
+    owner 2026-11-21 「謎の魔法棒を銘を分けて3本持って食料とする」); each is the same food.  n1-d
+    life-015 2026-12-20 23:37:44 (bot-aff89baa7): two split wands of 19 charges read as 19 against
+    the departure's 21 (15 and the Zul trip's 6), the shops had no Wand of Wonder, and the town end
+    stopped on town:blocked:survival:food_ready with 38 charges carried."""
+    if staple_food(snapshot) is None:
+        return 0
+    return sum(max(0, item.charges) for item in snapshot.inventory if is_staple_food(item))
 
 
 def staple_needs_recharge(snapshot: Snapshot) -> bool:
