@@ -23,6 +23,7 @@ from hengbot import recall_wait_reach, status_cure, unseen_strike, walkout_dig
 from hengbot import combat_answer, disenchant_avoid
 from hengbot import random_quest_reserve, search_ban
 from hengbot import pingpong_guard, town_end_dive, town_visit_plan
+from hengbot import home_cap
 from hengbot.town_visit_plan import (
     CONTINUE_OBSERVED_SHOP_REASON, CYCLE_BREAK_REASON, PROGRESS_APPROACH_REASON, PROGRESS_DEFECT_PREFIX, STAY,
     progress_defect_reason,
@@ -332,6 +333,13 @@ class TownMixin:
         )
         if home_relief is not None:
             durable += (home_relief,)
+        # The Home's stack count at its last sighting.  The relief's term above ends with the
+        # relief, which ends at its last observed sale, before the census read that follows it:
+        # two round trips that each sold Home wares and left the pack as it was read the same
+        # vector at both censuses, and the second census was retired as a recurrence (n1-d
+        # life-015 2026-12-20 19:58:32, ``finale-prep:read-home``).  The smaller Home is the
+        # sale's progress; a take put back returns the count, so a ping-pong still recurs.
+        durable += (("home-stacks", home_cap.last_seen_count(self)),)
         if guardian_rumor.pending(self):
             # Here spending is the work: a batch of reads changes nothing else
             # the board shows until a dungeon opens.

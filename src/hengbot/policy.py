@@ -3258,6 +3258,14 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                     elif not transaction_owns_relocation:
                         self.last_reason = "shop:approach"
                         key = self._shopping_approach_key(snapshot, step, "shop:travel")
+                        if not key:
+                            # The approach stood aside (the town hold's holder, often the
+                            # owner just retired) or found no route: no step was made, the
+                            # same as the no-step branch below.  A reason always carries a key
+                            # (n1-d life-015 2026-12-20 19:58:32: shop:approach with None).
+                            approach_answer.note_stop(self, "town:blocked:owner-retired")
+                            self.last_reason = "town:blocked:owner-retired"
+                            key = WAIT_KEY
                 else:
                     self.last_reason = "town:blocked:owner-retired"
                     key = WAIT_KEY
