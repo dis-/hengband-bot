@@ -12,7 +12,7 @@ the rows here (dungeon_ladder.LAYER_MODULES), so the table still states this ord
 """
 from __future__ import annotations
 
-from hengbot import angband_cap, dive_floor, immobile_threat_memory
+from hengbot import angband_cap, area_mapping, dive_floor, guardian_landing, immobile_threat_memory
 from hengbot.dungeon_ladder import PASS
 from hengbot.policy_constants import (
     DESCEND_MIN_HP_RATIO, DOWN_STAIRS_KEY, ENTER_DUNGEON_MACRO, UP_STAIRS_KEY,
@@ -230,6 +230,11 @@ def climb_key(policy, snapshot, here):
         return UP_STAIRS_KEY
     step = policy._nearest_goal_step(snapshot, policy._upstairs_goal(snapshot))
     if step is None:
+        # A pinned guardian floor's climb with no up stair known: the map deep_climb asks for
+        # (area_mapping ``deep_climb_key``), else the exploration below finds the stairs
+        # (guardian_landing ``climb_floor``, supervisor 2026-12-20).
+        if guardian_landing.climb_floor(policy, snapshot, snapshot.floor_key):
+            return area_mapping.deep_climb_key(policy, snapshot)
         return None
     policy.last_reason = ("angband-cap-95:seek-upstairs" if capped
                           else "castle-climb:seek-upstairs")

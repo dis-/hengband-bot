@@ -9971,7 +9971,11 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         if not assume_detection and deep_fall_guard.landing_refused(
                 self, snapshot, dungeon_id, depth):
             return False
-        return not self._recall_landing_guardian_blocked(snapshot, dungeon_id, depth)
+        # The climb landing the town end's dive planned (guardian_landing ``attempting``,
+        # ``climb_landing``): a pinned guardian floor taken only to climb at once.
+        return (not self._recall_landing_guardian_blocked(snapshot, dungeon_id, depth)
+                or (guardian_landing.attempting(self, dungeon_id)
+                    and guardian_landing.climb_landing(self, snapshot, dungeon_id, depth)))
 
     def _recall_refused_only_for_guardian(
         self, snapshot: Snapshot, dungeon_id: int

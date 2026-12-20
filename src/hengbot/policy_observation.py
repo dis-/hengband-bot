@@ -3,7 +3,7 @@ from __future__ import annotations
 from hengbot import ability_sources, game_messages, haste_sustain, loot_memory, overextend_ceiling, reasons, ring_band
 from hengbot import drop_seek, equipment_target, hunted_fetch
 from hengbot import approach_answer, deep_stairs, mining_loadout, return_start, unwieldable_digger
-from hengbot import guardian_bounce_fallback, guardian_rumor, heal_offset, quest_attempt_ledger, quest_entry_supply, quest_plan_record, warning_cell_record
+from hengbot import guardian_bounce_fallback, guardian_landing, guardian_rumor, heal_offset, quest_attempt_ledger, quest_entry_supply, quest_plan_record, warning_cell_record
 from hengbot import alternate_dungeon_record, angband_cap, conquest_budget, angband_hold, alternate_lease,destruction_loot, destruction_use, dive_floor, dive_haul, escape_count, disenchant_avoid, fallback_depth_floor, fled_floor_stairs, floor_visit_memory, q2_kill_credit, quest_force_rows, blind_strike, breeder_floor_record, breeder_stalemate, dark_recall, hunt_target, immobile_threat_memory, lamp_fuel, left_cells, line_of_fire, oneshot_breath, over_extension, retreat_enclosure, retreat_veto_life, sleeper_loot_block, sleeper_reach_memory, status_cure, summon_response, summoner_wait, threat_tiers, town_end_mining
 import json
 
@@ -682,6 +682,9 @@ class ObservationMixin:
         # Coordinator 2026-12-18: the town end's dive (only optional equipment work left, Home
         # unable to serve it) is held until the first town board after it (town_end_dive).
         town_end_dive.settle(self, snapshot, returned=prev_dungeon != 0)
+        # Supervisor 2026-12-20: a climb from a pinned guardian floor that came back to town still
+        # pinned is not tried again in this town visit (guardian_landing ``observe_climb``).
+        guardian_landing.observe_climb(self, snapshot, returned=prev_dungeon != 0)
         # Supervisor 2026-11-29: a held character's streak lowers Angband's cap (no dungeon is
         # picked for it, owner 2026-11-19), at its own limit (overextend_ceiling).
         overextend_ceiling.settle(self, snapshot)

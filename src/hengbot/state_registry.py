@@ -454,6 +454,8 @@ REGISTRY = (
     S("_means_spent_unsafe", "destruction_use", LIFE,
       "(turn, causes) of this decision;"),
     # dive_floor
+    S("_guardian_climb_attempts", "guardian_landing", LIFE,
+      "{dungeon: 'planned' once the town end's dive picked its pinned guardian floor's climb landing (the last resort), 'open' while that dive is in the dungeon, 'failed' once it came back to town still pinned} or None: only planned/open makes the guardian floor a climb floor; a failed one is not admitted again in that town visit and is cleared by a dive elsewhere (supervisor 2026-12-20, n1a-550-unlock-1220)."),
     S("_alternate_dive_floor", "dive_floor", LIFE,
       "The dive to the fallback floor's (dungeon, target depth) (dive_floor, owner 2026-11-15); the unsafe-recall fallback's (dungeon, band's shallowest floor) (owner 2026-11-17);"),
     # dive_haul
@@ -2379,6 +2381,11 @@ class Reset:
 
 
 RESET_BY = {
+    "_guardian_climb_attempts": Reset(note=(
+        "guardian_landing.plan writes 'planned'; guardian_landing.observe_climb rewrites it every "
+        "board: the first town board back ends an attempt (failed, or dropped once the dungeon is "
+        "no longer pinned), a dive elsewhere drops the other dungeons' entries, None when empty"
+    )),
     "_anaguma_retry": Reset(("floor_visit_memory.forget",)),
     "_breeder_engagement_start_count": Reset(("breeder_stalemate.forget",)),
     "_cli_no_key_streak": Reset(("cli._run_follow",)),
@@ -2713,6 +2720,9 @@ RESTART = {
                                          "same dungeon floor, same or later game turn"),
     "_breeder_floor_record": Restart(MAY_BE_LOST, "breeder_floor_record", _CACHE),
     # alternate_dungeon_record (FIELDS in RESTART_RECORD_TABLES).
+    # guardian_landing ``observe_climb``: a new process may try a failed climb landing once more.
+    "_guardian_climb_attempts": Restart(MAY_BE_LOST, "guardian_landing",
+                                        "lost: one more attempt at most, then failed again"),
     "_alternate_dive_floor": Restart(PERSISTED, "alternate_dungeon_record",
                                      "DIVE_FLOOR_FIELD; same or later game turn"),
     "_alternate_dungeon_record": Restart(MAY_BE_LOST, "alternate_dungeon_record", _CACHE),

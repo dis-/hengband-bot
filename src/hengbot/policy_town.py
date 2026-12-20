@@ -9067,7 +9067,9 @@ class TownMixin:
         if magic_absorption.return_due(self, snapshot):
             return_start.set_trigger(self, magic_absorption.RETURN_TRIGGER)
             return True
-        if self._guardian_descent_blocked(snapshot):
+        # A guardian floor climbed from (dive_floor ``climbing``, guardian_landing ``climb_floor``):
+        # a Word of Recall out of it keeps the saved depth on it.
+        if self._guardian_descent_blocked(snapshot) and not dive_floor.climbing(self, snapshot):
             return_start.set_trigger(self, "guardian-kit-insufficient")
             # Read by the dive judgement in _observe: this dive's own return.
             self._dive_guardian_return = True

@@ -5040,6 +5040,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "guardian_landing.py:hp_covers_guardian.compute": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "guardian_viable_memo.py:strength_signature": {
     "classification": "data",
     "rows": [
@@ -20931,6 +20938,13 @@
     "rows": [
       "departure",
       "store-exit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "reset_recall.py:pinned_above": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
     ],
     "delegation": "selected child; no independent success"
   },

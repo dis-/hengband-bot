@@ -80,26 +80,36 @@ def pinned_guardian(policy, snapshot) -> tuple[int, int] | None:
     and the town end's dive sent the Lv48 character to the Orc cave 23F -- and the Scroll of Reset
     Recall sets any entered dungeon's depth (spells-world.cpp reset_recall: choose_dungeon, then
     any level from the dungeon's minimum to the saved one)."""
-    depths = getattr(snapshot, "dungeon_recall_depths", None) or {}
     best = None
     for dungeon_id in snapshot.entered_dungeon_ids or ():
-        info = policy._dungeon_knowledge.get(dungeon_id)
-        if dungeon_id == DUNGEON_ANGBAND or info is None or info.max_depth <= 1:
-            continue
-        try:
-            saved = int(depths.get(dungeon_id, 0) or 0)
-        except (TypeError, ValueError):
-            continue
-        above = info.max_depth - 1
-        if (saved < info.max_depth or above < info.min_depth
-                or not policy._recall_landing_guardian_blocked(snapshot, dungeon_id, saved)
-                or not policy._fallback_destination_allowed(snapshot, dungeon_id)
-                or not policy._fallback_landing_allowed(snapshot, dungeon_id, above,
-                                                        depth_floor=False)):
-            continue
-        if best is None or above > best[1]:
+        above = pinned_above(policy, snapshot, dungeon_id)
+        if above is not None and (best is None or above > best[1]):
             best = (dungeon_id, above)
     return best
+
+
+def pinned_above(policy, snapshot, dungeon_id: int) -> int | None:
+    """The floor above ``dungeon_id``'s guardian floor when the dungeon (not Angband) is saved on
+    that floor, the landing there is refused (policy ``_recall_landing_guardian_blocked``) and the
+    floor above is a landing the alternates admit (``_fallback_landing_allowed`` without the
+    depth floor); else None.  The one answer for "is this dungeon pinned on its guardian floor"
+    (``pinned_guardian``, guardian_landing ``climb_landing``)."""
+    info = policy._dungeon_knowledge.get(dungeon_id)
+    if dungeon_id == DUNGEON_ANGBAND or info is None or info.max_depth <= 1:
+        return None
+    depths = getattr(snapshot, "dungeon_recall_depths", None) or {}
+    try:
+        saved = int(depths.get(dungeon_id, 0) or 0)
+    except (TypeError, ValueError):
+        return None
+    above = info.max_depth - 1
+    if (saved < info.max_depth or above < info.min_depth
+            or not policy._recall_landing_guardian_blocked(snapshot, dungeon_id, saved)
+            or not policy._fallback_destination_allowed(snapshot, dungeon_id)
+            or not policy._fallback_landing_allowed(snapshot, dungeon_id, above,
+                                                    depth_floor=False)):
+        return None
+    return above
 
 
 def carried(snapshot):

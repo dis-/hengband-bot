@@ -8,7 +8,7 @@ from hengbot import spare_gear, town_parted_kinds
 from hengbot import random_quest_hold
 from hengbot import angband_finale, angband_hold, deep_admission, deep_climb, deep_fall_guard, dive_floor, fallback_depth_floor
 from hengbot import hunt_items, me_capped_pickup, sellable_artifacts
-from hengbot import destruction_means
+from hengbot import destruction_means, guardian_landing
 from hengbot import magic_absorption
 from hengbot.dungeon_knowledge import exploration_destination_allowed
 
@@ -628,11 +628,13 @@ class PolicyHelpersMixin:
         refused_dungeon: int | None = None,
         depth_floor: bool = True,
         excluded: frozenset = frozenset(),
+        guardian_climb: bool = False,
     ) -> int | None:
         """Choose a safe dungeon already available to Recall.
 
         ``excluded``: dungeons the caller has already turned down (town_end_dive's landings that
-        cannot progress).
+        cannot progress).  ``guardian_climb``: a pinned guardian floor's climb landing is a
+        candidate (guardian_landing ``climb_landing``); only town_end_dive's last resort asks.
 
         ``depth_floor``: every landing is at least the fallback depth floor
         (owner 2026-11-13 「フォールバックは最新到達-20Fまでにする。」,
@@ -738,7 +740,8 @@ class PolicyHelpersMixin:
             elif landing_depth > max_entry_depth:
                 continue
             if not self._fallback_landing_allowed(
-                snapshot, did, landing_depth, depth_floor=depth_floor
+                snapshot, did, landing_depth, depth_floor=depth_floor,
+                guardian_climb=guardian_climb,
             ):
                 continue
             if best is None:
@@ -828,7 +831,7 @@ class PolicyHelpersMixin:
 
     def _fallback_landing_allowed(
         self, snapshot: Snapshot, dungeon_id: int, landing_depth: int, *,
-        depth_floor: bool = True, climb_landing: bool = False,
+        depth_floor: bool = True, climb_landing: bool = False, guardian_climb: bool = False,
     ) -> bool:
         """Whether a fallback's recall landing is a floor this kit may arrive on.
 
@@ -866,7 +869,11 @@ class PolicyHelpersMixin:
         if not climb_landing and deep_fall_guard.landing_refused(
                 self, snapshot, dungeon_id, landing_depth):
             return False
-        return not self._recall_landing_guardian_blocked(snapshot, dungeon_id, landing_depth)
+        # ``guardian_climb``: a pinned guardian floor taken only to climb at once, asked by the
+        # town end's dive as its last resort (guardian_landing ``climb_landing``).
+        return (not self._recall_landing_guardian_blocked(snapshot, dungeon_id, landing_depth)
+                or (guardian_climb and guardian_landing.climb_landing(
+                    self, snapshot, dungeon_id, landing_depth)))
 
     def _can_fight_in_dungeon(self, dungeon_id: int) -> bool:
         """Whether this character can fight in ``dungeon_id`` (static data).

@@ -194,6 +194,11 @@ def observe_recall_reset(policy, snapshot) -> None:
         low = max(low, fallback_depth_floor.floor(policy, snapshot))
         if low <= high:
             held = (dungeon, low, high)
+    if held is None:
+        # A floor above a guardian floor its dungeon is saved on (guardian_landing ``reset_hold``,
+        # supervisor 2026-12-20): y sets the saved depth there.
+        from hengbot import guardian_landing  # import cycle
+        held = guardian_landing.reset_hold(policy, snapshot)
     setattr(policy, RECALL_RESET, held)
 
 
@@ -240,9 +245,13 @@ def climb_switch_floor(policy, snapshot, floor_key) -> bool:
 def climbing_floor(policy, snapshot, floor_key) -> bool:
     """``floor_key`` is a floor of the held climb switch's dungeon deeper than its band
     (``climb_switch_floor``), or an Angband floor deeper than the cap (angband_cap, owner
-    2026-11-19)."""
+    2026-11-19), or the last floor of a dungeon whose guardian floor no Word of Recall may land
+    on (guardian_landing ``climb_floor``, supervisor 2026-12-20): the one answer for "a floor
+    entered only to climb at once"."""
+    from hengbot import guardian_landing  # import cycle
     return (angband_cap.climbing_floor(floor_key, policy)
-            or climb_switch_floor(policy, snapshot, floor_key))
+            or climb_switch_floor(policy, snapshot, floor_key)
+            or guardian_landing.climb_floor(policy, snapshot, floor_key))
 
 
 def climbing(policy, snapshot) -> bool:
