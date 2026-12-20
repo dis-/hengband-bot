@@ -205,7 +205,10 @@ class FloorTallyTest(_Slot):
 class RecordOnlyTest(unittest.TestCase):
     def test_no_decision_module_imports_them(self):
         names = {"deep_floor_tally", "deep_metrics_copy"}
-        allowed = {"life_records.py", "arrival_record.py", "speed_item_record.py"}
+        # The record-only writers (no decision path reads them): wilderness_floor_event and
+        # gate_hold_record copy their lines with deep_metrics_copy as speed_item_record does.
+        allowed = {"life_records.py", "arrival_record.py", "speed_item_record.py",
+                   "wilderness_floor_event.py", "gate_hold_record.py"}
         importers = set()
         for path in (ROOT / "src" / "hengbot").rglob("*.py"):
             for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
