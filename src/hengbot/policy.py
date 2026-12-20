@@ -428,7 +428,7 @@ from hengbot.town_terminal import (
     verdict_quest_work,
     rung_family as town_rung_family,
 )
-from hengbot.town_end_mining import release_home_for_kit
+from hengbot.town_end_mining import closed_unfinishable, release_home_for_kit
 from hengbot.town_visit import TownVisit, TownVisitAttributes
 from hengbot.reasons import is_survival as claim_is_survival
 from hengbot.town_hold import (
@@ -12285,7 +12285,9 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                 self._has_withdrawable_digging_tool(snapshot)
                 and self._has_withdrawable_treasure_detection(snapshot)
             )
-            if owned_kit and fundraising_route.open_set(
+            # A visit that closed a mining set it could not complete opens none again
+            # (town_end_mining ``closed_unfinishable``, as force_visit_departure reads it).
+            if owned_kit and not closed_unfinishable(self) and fundraising_route.open_set(
                     self, snapshot, fundraising_route.RECALL_STOCKOUT):
                 self._planned_mining_runs = 1
                 self._identify_staff_mining_plan = False
