@@ -268,13 +268,20 @@ def boundary_holds(policy: Any, leaf: str) -> bool:
     A departure the town end committed (``_visit_departure_committed``) was decided without its
     OPTIONAL leaves: the town end waived them (``town_end_waived``) and the forced departure's
     minimum never reads them, so nothing in the visit works on them any more and the boundary does
-    not ask them again.  Any other leaf, and every leaf of an uncommitted departure, holds.  n1-c
-    life-233 2026-12-08 17:07: the queued second digger (``digger_withdrawal_resolved``) refused
-    the committed mining walk-in on the entrance, and the visit stopped under
-    town:blocked:repetition.  scripts/departure_rescue_lint.py checks that every leaf the boundary
-    names here is a gate leaf.
+    not ask them again.  The same holds for a leaf this town visit departs without
+    (``waived_for_visit``: the PROVISIONS of the spent mining, the TOP_UP leaves below their line
+    after a refused 1F adoption): the minimum the departure was committed on reads it as met
+    (``adequate_top_ups``), so the boundary asks no second, higher line.  Any other leaf, and every
+    leaf of an uncommitted departure, holds.  n1-c life-233 2026-12-08 17:07: the queued second
+    digger (``digger_withdrawal_resolved``) refused the committed mining walk-in on the entrance, and
+    the visit stopped under town:blocked:repetition.  n1-a life-550 2026-12-20 15:20:03 and 15:22:21:
+    the departure committed after the refused adoption with 2 Word of Recall scrolls and the rod
+    (the line 4, ``recall_departure_ready`` waived for the visit) was refused its recall read here
+    on the line, and the wait became town:blocked:repetition.  scripts/departure_rescue_lint.py
+    checks that every leaf the boundary names here is a gate leaf.
     """
-    return not (getattr(policy, "_visit_departure_committed", None) and leaf in OPTIONAL)
+    return not (getattr(policy, "_visit_departure_committed", None)
+                and (leaf in OPTIONAL or leaf in waived_for_visit(policy)))
 
 
 def adequate_top_ups(policy: Any, board: Any, leaves: tuple[str, ...]) -> tuple[str, ...]:
