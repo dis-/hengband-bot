@@ -30709,5 +30709,27 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success",
     "evidence": "record only (deep-recall-capture-1220): why the Stone to Mud route gave no key (no-goal, blind-or-confused, no-means, no-route) for the arrival line; returns a string or None, no key, no command."
+  },
+  "home_cap.py:_state": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success",
+    "evidence": "pure state accessor: the Home cap's remembered facts (ended epoch, last-seen stack count, census epoch), created on first read; no command."
+  },
+  "home_cap.py:last_seen_count": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success",
+    "evidence": "pure reader: the Home's stack count at its last sighting (home_cap.observe), read into the town arbiter's progress vector (n1d-015-nokey-1220); no command."
   }
 }
