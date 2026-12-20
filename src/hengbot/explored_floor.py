@@ -83,6 +83,16 @@ GROWTH_RATIO = 0.005
 MEMORY = "_explored_floor_window"
 
 
+def no_way_down(policy, dungeon_id: int, depth: int) -> bool:
+    """``depth`` of ``dungeon_id`` is at or below the dungeon's last floor (``max_depth``): the game
+    allocates no down stairs there (floor/object-allocator.cpp:88-90, ``dun_level >=
+    dungeon.maxdepth``), so no stair down is there to find.  The one answer to "can this floor have
+    a way down" (deep_fall_guard's trap door, the dead-end floor below, the idle ladder's search for
+    a hidden way down)."""
+    info = policy._dungeon_knowledge.get(dungeon_id)
+    return info is not None and 0 < info.max_depth <= depth
+
+
 def dead_end(policy, snapshot) -> bool:
     """The dive goes no deeper from this floor: the next one is no floor any stair down is taken
     to, whatever the stair (policy ``_is_descent_target``'s refusals of the destination).  50F
@@ -94,9 +104,8 @@ def dead_end(policy, snapshot) -> bool:
         return False
     dungeon = snapshot.floor_key[0]
     below = snapshot.dungeon_level + 1
-    info = policy._dungeon_knowledge.get(dungeon)
     return bool(
-        (info is not None and 0 < info.max_depth < below)
+        no_way_down(policy, dungeon, snapshot.dungeon_level)
         or policy._guardian_floor_blocked(snapshot, dungeon, below)
         or dive_floor.capped(policy, snapshot, below)
         or policy._missing_required_abilities(snapshot, below))

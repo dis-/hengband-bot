@@ -147,9 +147,12 @@ class N1b424ExploreDwellRecordedTest(unittest.TestCase):
         reasons = [reason for _turn, _cell, reason, _key in rows]
         self.assertNotIn("explore", reasons, rows)
         self.assertLessEqual(set(reasons), BELOW_EXPLORE, rows)
-        # Each answer counts toward the stuck escape's Recall (STUCK_ESCAPE_LIMIT), the end the
-        # floor's previous visit (20:07:59-20:26:27) reached after its exhausted explore.
-        self.assertGreaterEqual(policy._stuck_escape_streak, len(rows) - 1)
+        # The Orc cave's 23F is the dungeon's last floor (no down stairs, explored_floor
+        # ``no_way_down``): the ladder takes its known up stair (UP_STAIRS) rather
+        # than searching the walls for a way down (n1-a life-550 2026-12-20, 1,544 searches; the
+        # oscillation's breakout cleared the stuck streak this test pinned before).
+        self.assertFalse(set(reasons) & {"search", "seek-secret-wall"}, rows)
+        self.assertTrue(set(reasons) & {"stuck:seek-stairs", "stuck:ascend"}, rows)
         self.assertTrue(explored_floor.spent(policy, self.board(self.data["boards"][-1])))
 
     def test_a_growing_map_keeps_the_walk(self):

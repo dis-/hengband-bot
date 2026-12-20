@@ -70,7 +70,8 @@ On a floor where a fall of one or two floors would land unsanctioned (``at_risk`
 
 Teleport Level is not read where its downward half lands unsanctioned (``teleport_level_refused``,
 asked by every reader: the immobile summoner's exits, the item-destroying breeder's leave and the
-threat escape's means).
+threat escape's means), nor where it lands on a guardian floor no Word of Recall may land on
+(``guardian_floor_below``): the arrival makes that floor the dungeon's recall landing.
 """
 from __future__ import annotations
 
@@ -145,8 +146,11 @@ def _exposed(policy, snapshot) -> bool:
 
 
 def _last_floor(policy, snapshot) -> bool:
-    info = policy._dungeon_knowledge.get(snapshot.floor_key[0])
-    return info is not None and snapshot.dungeon_level >= info.max_depth
+    """The dungeon's last floor: no stair down, so no trap door either (explored_floor
+    ``no_way_down``)."""
+    from hengbot import explored_floor  # import cycle
+
+    return explored_floor.no_way_down(policy, snapshot.floor_key[0], snapshot.dungeon_level)
 
 
 def at_risk(policy, snapshot) -> bool:
@@ -237,8 +241,8 @@ def _exposed_landing(policy, snapshot, dungeon: int, depth: int, *,
 
     if depth <= 0 or not fall_unsanctioned(policy, dungeon, depth):
         return False
-    info = policy._dungeon_knowledge.get(dungeon)
-    if info is not None and depth >= info.max_depth:
+    from hengbot import explored_floor  # import cycle
+    if explored_floor.no_way_down(policy, dungeon, depth):
         return False
     if depth in random_quest_hold._pending_random_levels(policy, snapshot, dungeon):
         return False
@@ -264,9 +268,29 @@ def landing_refused(policy, snapshot, dungeon_id: int, depth: int, *,
 
 
 def teleport_level_refused(policy, snapshot) -> bool:
-    """A Teleport Level read here could go down onto an unsanctioned floor."""
-    return (_exposed(policy, snapshot) and not _last_floor(policy, snapshot)
-            and fall_unsanctioned(policy, snapshot.floor_key[0], snapshot.dungeon_level))
+    """A Teleport Level read here could go down onto an unsanctioned floor, or onto a guardian
+    floor no Word of Recall may land on (``guardian_floor_below``)."""
+    return ((_exposed(policy, snapshot) and not _last_floor(policy, snapshot)
+             and fall_unsanctioned(policy, snapshot.floor_key[0], snapshot.dungeon_level))
+            or guardian_floor_below(policy, snapshot))
+
+
+def guardian_floor_below(policy, snapshot) -> bool:
+    """The floor a Teleport Level goes down to from here (one floor, spell-kind/spells-world.cpp
+    teleport_level; always up on a quest floor or the dungeon's last floor) is a guardian floor no
+    Word of Recall lands on (policy ``_recall_landing_guardian_blocked``: a guardian the kit
+    cannot pass, or a T1 guardian, owner 2026-11-10).  The arrival saves the dungeon's recall
+    depth there (max_dlv), so every later pick refuses the dungeon: n1-a life-550's own
+    summoner:teleport-level put the Castle's recall depth on its 65F (2026-12-18) and the Dark
+    cave's on its 72F (2026-12-20 09:52), and the town end's dive then sent the Lv48 character to
+    the Orc cave 23F, the deepest landing left."""
+    floor_key = getattr(snapshot, "floor_key", None)
+    if (getattr(snapshot, "in_town", False) or not floor_key or floor_key[1] <= 0
+            or floor_key[2] != 0 or getattr(snapshot, "inside_arena", False)
+            or policy._on_random_quest_floor(snapshot) or _last_floor(policy, snapshot)):
+        return False
+    return policy._recall_landing_guardian_blocked(
+        snapshot, floor_key[0], snapshot.dungeon_level + 1)
 
 
 def _trap_cells(snapshot) -> set:
