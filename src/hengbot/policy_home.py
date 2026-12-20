@@ -2289,6 +2289,12 @@ class HomeMixin:
                                 if carried is not item)), item, identify=True))
                     ]
                     discard, unidentified = carried_discard, carried_unidentified
+            # Only a ware whose identification need can be met now is identified (policy
+            # ``_identification_need_met_now``: *Identify* for a known one); with none, the relief
+            # waits for a source as before (supervisor 2026-12-20).
+            unidentified_any = bool(unidentified)
+            unidentified = [entry for entry in unidentified
+                            if self._identification_need_met_now(snapshot, entry[0])]
             if carried_sale:
                 (item, store_type, _value), source = min(
                     carried_sale, key=lambda entry: item_fate.relief_order(
@@ -2300,12 +2306,10 @@ class HomeMixin:
                 relief.mode = "destroy"
             elif unidentified:
                 item, source = min(unidentified, key=lambda entry: self._item_signature(entry[0]))
-                if (not relief.cap
-                        and not self._home_full_has_normal_identification_source(snapshot)
-                        and not self._identify_staff_ready(snapshot)):
-                    relief.awaiting_identification_source = True
-                    return None
                 relief.mode = "identify"
+            elif unidentified_any and not relief.cap:
+                relief.awaiting_identification_source = True
+                return None
             elif relief.cap:
                 # Nothing more to shed: sell the batch, then the tidy ends this visit
                 # (a Home of kept stock stays over the cap, owner 2026-11-19).

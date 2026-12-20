@@ -1301,6 +1301,27 @@ class IdentificationMixin:
             return READ_KEY, spell
         return None
 
+    def _identification_need_met_now(self, snapshot: Snapshot, item) -> bool:
+        """The one answer to "can this item's identification need be met now": an unknown item
+        needs the normal identification, a known one not fully known the full *Identify*
+        (``_carried_identify_command``'s ``full=target.known``); met by a carried source of that
+        tier (``_carried_identification_source``) or, for the normal tier, the absorbed Identify
+        (me_staff_sequence ``identify_power_available``).
+
+        Supervisor 2026-12-20 (n1a-550-home-relief-1220): n1-a life-550 2026-12-20 00:54-01:02,
+        Home 240 of 240, Identify staffs carried but no *Identify* scroll: the full-Home relief
+        picked the carried known egos ((聖戦者)カタナ, オログの危ない水着, ...) to identify on the
+        normal source alone, then skipped each for want of *Identify*
+        (home:full-skip:identification-source-unavailable, 17 times) until the visit stopped on
+        town:blocked:stage-deadline:home."""
+        full = bool(getattr(item, "known", False))
+        if self._carried_identification_source(snapshot, full=full) is not None:
+            return True
+        if full:
+            return False
+        from hengbot.me_staff_sequence import identify_power_available
+        return identify_power_available(self, snapshot)
+
     def _carried_identification_source(
         self, snapshot: Snapshot, *, full: bool,
         reservation_target: tuple[str, int, int] | None = None,
