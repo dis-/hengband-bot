@@ -219,13 +219,35 @@ def is_recall_wait(snapshot: Any, reason: str | None) -> bool:
     return reason in RECALL_WAIT_REASONS and bool(snapshot.player.recalling)
 
 
-def is_game_wait(snapshot: Any, reason: str | None) -> bool:
+RESTOCK_WAIT_REASON_PREFIX = "town:wait-restock:"
+
+
+def is_restock_window_wait(policy: Any, snapshot: Any, reason: str | None) -> bool:
+    """Whether a town decision is the stock-turnover rest inside its open window: the window is
+    game time (policy_shop ``_retry_after_store_restock``: ``STORE_RESTOCK_WAIT_TURNS`` from its
+    start), and the wait's key gives way once the board's turn reaches its end (policy_town
+    ``_town_restock_wait_key``), so the window bounds the wait, not a count of decisions.
+
+    n1-a life-550 2026-12-21 00:35:30-43 (build bot-240922dd1): 16 ``R300`` rests of
+    town:wait-restock:magic (Identify staff 17/20 charges) each ended within one player turn
+    (6-14 game turns; an awake ズアオアトリ known by telepathy, race never killed, ends a rest:
+    rest_disturbance), so 416 of the window's 1000 game turns had passed when the buy stage's
+    deadline (18) named town:blocked:stage-deadline:buy."""
+    if policy is None or not (reason or "").startswith(RESTOCK_WAIT_REASON_PREFIX):
+        return False
+    until = getattr(policy, "_town_restock_wait_until", None)
+    return until is not None and snapshot.turn < until
+
+
+def is_game_wait(snapshot: Any, reason: str | None, policy: Any = None) -> bool:
     """Whether a town decision is one of the game's own waits that bound themselves, which no
-    stage deadline counts: the recall countdown (``is_recall_wait``), and the counted rest for the
+    stage deadline counts: the recall countdown (``is_recall_wait``), the counted rest for the
     absorbed *Destruction* in place of the inn's night (me_town_rest, at most ``REST_TRIES`` a stay
-    in town; supervisor 2026-12-03)."""
+    in town; supervisor 2026-12-03), and the stock-turnover rest inside its window
+    (``is_restock_window_wait``, bounded by game time)."""
     from hengbot.me_town_rest import REST_REASON
-    return is_recall_wait(snapshot, reason) or reason == REST_REASON
+    return (is_recall_wait(snapshot, reason) or reason == REST_REASON
+            or is_restock_window_wait(policy, snapshot, reason))
 
 
 def is_walking(key: Any, reason: str | None) -> bool:
@@ -381,7 +403,7 @@ def note_decision(policy: Any, snapshot: Any, key: Any = None) -> None:
             segments.append([INTERRUPT, sequence, sequence, 0, 1])
         return
     if not (is_walking(key, policy.last_reason)
-            or is_game_wait(snapshot, policy.last_reason)):
+            or is_game_wait(snapshot, policy.last_reason, policy)):
         visit.stage_decisions[stage] = visit.stage_decisions.get(stage, 0) + 1
     if segments and segments[-1][0] in {stage, INTERRUPT} and segments[-1][3] == 0:
         # The visit opened on interrupts: they belong to its first stage.
@@ -405,7 +427,7 @@ def stage_deadline_stop(policy: Any, snapshot: Any, key: Any = None) -> str | No
     """
     if not (snapshot.in_town or snapshot.store is not None):
         return None
-    if is_walking(key, policy.last_reason) or is_game_wait(snapshot, policy.last_reason):
+    if is_walking(key, policy.last_reason) or is_game_wait(snapshot, policy.last_reason, policy):
         return None
     from hengbot.town_hold import claim_family_of
     from hengbot.town_visit import town_visit
