@@ -30626,5 +30626,41 @@
     "context": "Dungeon only: the floor's DEEP_T1 memory is forgotten in town (monster_memory.observe); read by remembered_t1_wait.after_ladder.",
     "evidence": "The known cells where remembered_danger reaches the HP (a frozenset of positions); it composes no key.",
     "delegation": "selected child; no independent success"
+  },
+  "secret_wall_search.py:step": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: step returns the Position | None of the first step toward the next wall to search (policy_fundraising _secret_wall_search_step delegates here, speed fix 2026-12-20), used as input by _secret_wall_exit, ladder_idle and the town return, which make the offers.",
+    "delegation": "selected child; no independent success"
+  },
+  "secret_wall_search.py:_nearest": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the (score, first step) of step's flood over the known floor; it composes no key.",
+    "delegation": "selected child; no independent success"
+  },
+  "secret_wall_search.py:_nearest.neighbors": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the walkable neighbours of a cell (policy _walkable_neighbors, kept by _neighbour_lists); it composes no key.",
+    "delegation": "selected child; no independent success"
+  },
+  "secret_wall_search.py:undersearched_cells": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the frozenset of remembered floor cells beside a wall still to search (policy _undersearched_walls), kept while its inputs are unchanged; it composes no key.",
+    "delegation": "selected child; no independent success"
   }
 }
