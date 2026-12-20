@@ -32,6 +32,9 @@ casts on an unchanged board (each restoring its heal, nothing hitting) repeat on
 line its callers heal to.
 """
 import tests  # noqa: F401 -- isolate live runtime files
+# DECLARED CONSTRUCTED (2026-12-20): the max HP row of 80F+ and the level row of 45-49F taken as met
+# for the recorded boards (tests/support/growth_rows.py); the boards themselves are unchanged.
+from tests.support.growth_rows import setUpModule, tearDownModule  # noqa: F401,E402
 
 import copy
 import gzip

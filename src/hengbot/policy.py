@@ -179,6 +179,7 @@ from hengbot.policy_constants import (
     SPEED_GATE_DEPTH,
     SPEED_GATE_LABEL,
     SPEED_GATE_LABELS,
+    MAX_HP_GATE_LABEL,
     SPEED_GATE_MINIMUM,
     WEAPON_BLOCK_LIMIT,
     required_depth_gates,
@@ -12822,8 +12823,8 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         関係なく資金稼ぎ」): it opens whatever the gold, and the set is exempt
         from the gold set-end (``_end_fundraising_set_at_gold_target``); it
         ends by the ordinary run count (``_no_safe_destination_set``).  Only
-        equipment abilities qualify: the *Destruction* and speed gates are not
-        answered by gold.
+        equipment abilities qualify: the *Destruction*, speed and max HP (2026-12-20)
+        gates are not answered by gold.
 
         ``any_missing``: the recall-target depth gate, after the unsafe-recall
         fallback found no entered landing that meets the depth requirements.
@@ -12841,7 +12842,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         missing = self._missing_required_abilities(snapshot, destination_depth, owned=True)
         if not guardian_bounce and (not missing or (
             not any_missing
-            and missing & {DESTRUCTION_GATE_LABEL, *SPEED_GATE_LABELS}
+            and missing & {DESTRUCTION_GATE_LABEL, *SPEED_GATE_LABELS, MAX_HP_GATE_LABEL}
         )):
             return False
         if self._opening_q34_active(snapshot):

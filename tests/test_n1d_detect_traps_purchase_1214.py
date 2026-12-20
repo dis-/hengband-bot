@@ -30,6 +30,9 @@ before it; the 16:48 board shows 3,919), and the 07:26 boards with ``CARRY`` Scr
 Traps added to the pack (the shelf's own row as the item, the next free letter).
 """
 import tests  # noqa: F401 -- isolate live runtime files
+# DECLARED CONSTRUCTED (2026-12-20): the max HP row of 80F+ and the level row of 45-49F taken as met
+# for the recorded boards (tests/support/growth_rows.py); the boards themselves are unchanged.
+from tests.support.growth_rows import setUpModule, tearDownModule  # noqa: F401,E402
 
 import copy
 import json

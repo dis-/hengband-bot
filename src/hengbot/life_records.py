@@ -40,7 +40,9 @@ Three files beside the decision log (the life's ``jsonlog/``):
   since 2026-12-15 (owner 「80F以降の判断の更新は効果を測定できるようにして」), and every line is
   copied to the slot's ``deep-metrics/`` (deep_metrics_copy), which outlives the life.
   ``speed-items.jsonl`` (speed_item_record ``FILE``): one line per change of the speed items held;
-  the last held set is kept in the summary (``speed_items``).  The town visits' time by reason
+  the last held set is kept in the summary (``speed_items``).  ``gate-holds.jsonl``
+  (gate_hold_record ``FILE``, 2026-12-20): one line per hold by the max HP row of 80F (and the
+  exception's pass); the open hold is kept in the summary (``gate_holds``).  The town visits' time by reason
   family, the finale's supply wait and the Restore Mana bought per visit are the summary's
   ``town_time`` (town_visit_record).  Supervisor 2026-12-10, the late-game measurement.  A failure
   of these three is counted (``record_errors``) and never stops the others.
@@ -70,6 +72,7 @@ from hengbot.decision_time_window import DecisionTimeWindow
 from hengbot.deep_exposure import DeepExposure
 from hengbot.deep_floor_tally import FloorTally
 from hengbot.finale_fight_record import FinaleFights
+from hengbot.gate_hold_record import GateHolds
 from hengbot.speed_item_record import SpeedItems
 from hengbot.staff_loss_record import StaffLosses
 from hengbot.town_visit_record import TownTime
@@ -202,6 +205,7 @@ class LifeSummary:
         self.arrivals = Arrivals()
         self.floor_tally = FloorTally()
         self.speed_items = SpeedItems()
+        self.gate_holds = GateHolds()
         self.town_time = TownTime()
         self.record_errors: dict = {}
         self.ring: deque = deque(maxlen=RING_ROWS)
@@ -221,6 +225,8 @@ class LifeSummary:
         self.__dict__.update(state)
         if "decision_times" not in state:
             self.decision_times = DecisionTimeWindow()
+        if "gate_holds" not in state:
+            self.gate_holds = GateHolds()
 
     # -- the persisted part -------------------------------------------------------------------
     def as_record(self) -> dict:
@@ -233,6 +239,7 @@ class LifeSummary:
                 "current": self.current, "deep_exposure": self.deep.as_record(),
                 "finale_fights": self.finale.as_record(),
                 "arrivals": self.arrivals.as_record(), "speed_items": self.speed_items.as_record(),
+                "gate_holds": self.gate_holds.as_record(),
                 "town_time": self.town_time.as_record(), "record_errors": self.record_errors,
                 "floor_tally": self.floor_tally.as_record()}
 
@@ -261,6 +268,7 @@ class LifeSummary:
         life.finale = FinaleFights.from_record(stored.get("finale_fights"))
         life.arrivals = Arrivals.from_record(stored.get("arrivals"))
         life.speed_items = SpeedItems.from_record(stored.get("speed_items"))
+        life.gate_holds = GateHolds.from_record(stored.get("gate_holds"))
         life.town_time = TownTime.from_record(stored.get("town_time"))
         life.floor_tally = FloorTally.from_record(stored.get("floor_tally"))
         life.record_errors = {str(name): int(count) for name, count in
@@ -323,6 +331,7 @@ class LifeSummary:
         self._guarded("arrivals", self._note_hunted, policy, snapshot)
         self._guarded("arrivals", self._note_loot, policy, snapshot, reason, fresh)
         self._guarded("speed_items", self.speed_items.note, snapshot, now)
+        self._guarded("gate_holds", self.gate_holds.note, policy, snapshot, now)
         self._guarded("staff_losses", self.staff_losses.note, snapshot, key, reason, now)
         self._guarded("town_time", self.town_time.note, policy, snapshot, reason, now,
                       WALL_GAP_CAP_SECONDS)
@@ -434,6 +443,7 @@ def observe(policy, snapshot, key: str, reason: str, facts: dict | None, now: fl
     life.finale.write(getattr(policy, PATH))
     life.arrivals.write(getattr(policy, PATH))
     life.speed_items.write(getattr(policy, PATH))
+    life.gate_holds.write(getattr(policy, PATH))
     if life.ended is None and shows(snapshot.messages, WIN_MESSAGES):
         write_end(policy, snapshot, "winner", now)
     if now >= life.next_flush:

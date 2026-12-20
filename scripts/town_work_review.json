@@ -24389,6 +24389,17 @@
     "delegation": "selected child; no independent success",
     "evidence": "Emits with _offer_execution (producer departure) the store exit, or the read of a carried Scroll of Reset Recall answered with Angband's chooser letter (policy._recall_selection_key) and 95 + Return."
   },
+  "reset_recall.py:wanted": {
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "context": "Town only: Angband's recall depth refused outside the finale's expedition, or saved past the ceiling of the speed, max HP (800 from 80F) and level (Lv37 at 45-49F) rows (angband_cap board_ceiling, supervisor 2026-12-20).",
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success",
+    "evidence": "Reads only: angband_cap.deep_recall_refused and cap (the ceiling held by angband_cap.observe), overextend_ceiling.ceiling and the saved recall depth; returns a bool, no key, no command."
+  },
   "reset_recall.py:carried": {
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",

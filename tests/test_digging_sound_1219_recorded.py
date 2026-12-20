@@ -24,6 +24,9 @@ charging (``ROD_CHARGING``, derived there; the checkpointed list still shows it 
 The revert patches the sound's three readers to main's answer (no sound).
 """
 import tests  # noqa: F401 -- isolate runtime files for a bare-module run
+# DECLARED CONSTRUCTED (2026-12-20): the max HP row of 80F+ and the level row of 45-49F taken as met
+# for the recorded boards (tests/support/growth_rows.py); the boards themselves are unchanged.
+from tests.support.growth_rows import setUpModule, tearDownModule  # noqa: F401,E402
 
 import contextlib
 import copy
