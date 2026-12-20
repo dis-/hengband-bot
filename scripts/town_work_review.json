@@ -24400,6 +24400,28 @@
     "delegation": "selected child; no independent success",
     "evidence": "Reads only: angband_cap.deep_recall_refused and cap (the ceiling held by angband_cap.observe), overextend_ceiling.ceiling and the saved recall depth; returns a bool, no key, no command."
   },
+  "reset_recall.py:target": {
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "context": "Town only: the depth a Scroll of Reset Recall sets: Angband's (as wanted) or a dungeon pinned on its refused guardian floor, set one floor above it (supervisor 2026-12-20, n1a-550-unlock-1220).",
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success",
+    "evidence": "Reads only: the Angband rules (angband_cap.deep_recall_refused and cap, overextend_ceiling.ceiling, the saved recall depth) and pinned_guardian; returns (dungeon, depth) or None, no key, no command."
+  },
+  "reset_recall.py:pinned_guardian": {
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "context": "Town only: the depth a Scroll of Reset Recall sets: Angband's (as wanted) or a dungeon pinned on its refused guardian floor, set one floor above it (supervisor 2026-12-20, n1a-550-unlock-1220).",
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success",
+    "evidence": "Reads only: the entered dungeons, their saved recall depths and DungeonDefinitions max_depth, policy _recall_landing_guardian_blocked, _fallback_destination_allowed and _fallback_landing_allowed; returns (dungeon, depth) or None, no key, no command."
+  },
   "reset_recall.py:carried": {
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",

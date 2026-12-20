@@ -64,12 +64,35 @@ def key(policy: Any, snapshot: Any, refused_id: int) -> str | None:
 
 def _pick(policy: Any, snapshot: Any, refused_id: int) -> tuple[int, int | None]:
     """(``refused_id``'s recall landing, the deepest enterable dungeon below it or None): the
-    finale's funds dive reading (``_pick_alternate_dungeon`` without the fallback depth floor)."""
+    finale's funds dive reading (``_pick_alternate_dungeon`` without the fallback depth floor).
+
+    A landing that cannot progress (``dead_end_landing``: a conquered dungeon's last floor) is
+    taken only when no other is legal (supervisor 2026-12-20, n1a-550-unlock-1220: n1-a life-550
+    Lv48 was sent to the conquered Orc cave 23F)."""
     refused_depth = policy._dungeon_entry_depth(snapshot, refused_id, via_recall=True)
-    alternate = policy._pick_alternate_dungeon(
-        snapshot, max_entry_depth=max(1, refused_depth - 1), prefer_deepest=True,
-        refused_dungeon=refused_id, depth_floor=False)
-    return refused_depth, (None if alternate == refused_id else alternate)
+    excluded: frozenset = frozenset()
+    first = None
+    while True:
+        alternate = policy._pick_alternate_dungeon(
+            snapshot, max_entry_depth=max(1, refused_depth - 1), prefer_deepest=True,
+            refused_dungeon=refused_id, depth_floor=False, excluded=excluded)
+        if alternate is None or alternate == refused_id or alternate in excluded:
+            return refused_depth, first
+        if not dead_end_landing(policy, snapshot, alternate):
+            return refused_depth, alternate
+        first = alternate if first is None else first
+        excluded = excluded | {alternate}
+
+
+def dead_end_landing(policy: Any, snapshot: Any, dungeon_id: int) -> bool:
+    """``dungeon_id``'s recall landing is its last floor and the dungeon is conquered: no stair
+    down (explored_floor ``no_way_down``) and no guardian, so a dive there gains nothing."""
+    from hengbot import explored_floor  # import cycle
+    info = policy._dungeon_knowledge.get(dungeon_id)
+    if info is None or dungeon_id not in (snapshot.conquered_dungeon_ids or ()):
+        return False
+    landing = snapshot.dungeon_recall_depths.get(dungeon_id, info.min_depth)
+    return explored_floor.no_way_down(policy, dungeon_id, landing)
 
 
 def held(policy: Any) -> bool:
