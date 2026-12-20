@@ -89,6 +89,25 @@ def drunk_at_once(item) -> bool:
     return (item.tval, item.sval) in DRUNK_AT_ONCE_TAKES
 
 
+def drunk_at_once_purchase(snapshot, item) -> bool:
+    """A store's aware Restore potion of a drained stat the pack has none of: the town's
+    ``_stat_restore_quaff_key`` (policy_shop) drinks it on the next calm board, so, like
+    ``DRUNK_AT_ONCE_TAKES``, it may use the whole reserve and keeps no weight.
+
+    Coordinator 2026-12-21 (n1a-550-restore-stats-1221): n1-a life-550 with all six stats drained
+    stood on the Alchemist's page (turn 13530722) with 4 free slots against the reserve's 4 and
+    every Restore refused ``full-pack-nonstacking``; the drained STR had also lowered its weight
+    limit (adj_str_wgt 31 for 35, player-status-table.cpp)."""
+    from hengbot.model import RESTORE_POTION_SVAL_BY_STAT
+    if getattr(item, "tval", None) != TVAL_POTION or not getattr(item, "aware", True):
+        return False
+    stats = [stat for stat in snapshot.player.drained_stats
+             if RESTORE_POTION_SVAL_BY_STAT.get(stat) == item.sval]
+    return bool(stats) and not any(
+        carried.tval == TVAL_POTION and carried.sval == item.sval and getattr(carried, "aware", True)
+        for carried in snapshot.inventory)
+
+
 # ---- The room an equipment transaction may use: the one answer (2026-12-02) ----
 #
 # "May this step of an equipment swap use pack slot N" is decided once, when the plan is
@@ -658,7 +677,12 @@ def purchase_reserve_use(snapshot, item) -> int:
 
 def purchase_fits(snapshot, item, quantity: int, *, policy=None) -> bool:
     """The pack admission of a store purchase: the reserve, less ``purchase_reserve_use`` (or,
-    with ``policy``, ``leaf_reserve_use``), and with ``policy`` the weight (``weight_departs``)."""
+    with ``policy``, ``leaf_reserve_use``), and with ``policy`` the weight (``weight_departs``).
+    A drained stat's Restore potion (``drunk_at_once_purchase``) is admitted as a drunk-at-once
+    Home take is: the whole reserve, no weight kept."""
+    if drunk_at_once_purchase(snapshot, item):
+        return permits(snapshot, incoming_slots(snapshot, item, quantity),
+                       reserve_used=MIN_TERMINAL_FREE_PACK_SLOTS)
     return (weight_departs(policy, snapshot, item, quantity)
             and permits(snapshot, incoming_slots(snapshot, item, quantity),
                         reserve_used=max(purchase_reserve_use(snapshot, item),

@@ -2568,10 +2568,10 @@ class TownMixin:
             "teleport_ready": supply.met("teleport_ready"),
             "cure_critical_ready": supply.met("cure_critical_ready"),
             "identify_staff_ready": supply.met("identify_staff_ready"),
-            # Supervisor 2026-12-05 (n1-d life-001): a Magic-Eater whose drained INT leaves its
-            # absorbed offence or escape unreliable restores it before the dive; its rescues are
-            # the untried suppliers and the cross-town trip, else the town end departs with it
-            # recorded (casting_stat_drain).
+            # Every class (coordinator 2026-12-21, widening supervisor 2026-12-05's Magic-Eater
+            # INT): no drained stat leaves without its Restore potion; its rescues are the
+            # untried suppliers and the cross-town trip, else the town end departs with it
+            # recorded (casting_stat_drain ``departure_ready``).
             "casting_stat_restored": casting_stat_drain.departure_ready(self, snapshot),
             "teleport_items_safe": not self._teleport_blocked_by_equipment(
                 snapshot

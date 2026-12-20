@@ -152,7 +152,8 @@ TOP_UP: dict[str, Callable[[Any, Any], bool]] = {
     # A worn curse the bot already wore into town: the cure is bought on a later visit; leaving
     # with it changes nothing the last dive did not have.
     "remove_curse_ready": lambda policy, board: True,
-    # Supervisor 2026-12-05 (casting_stat_drain): the Restore Intelligence of a Magic-Eater whose
+    # Supervisor 2026-12-05, every class since 2026-12-21 (casting_stat_drain): a drained stat's
+    # Restore potion (the Magic-Eater's dungeon return still reads its INT only).  Was: a Magic-Eater whose
     # drained INT leaves its absorbed offence or escape unreliable.  Its rescues ask the untried
     # suppliers and the cross-town trip; when none gives a key no shelf reachable this visit has
     # one, and the dive goes with the drain recorded (MAINTAINABILITY.md rule 2: a stock-out
