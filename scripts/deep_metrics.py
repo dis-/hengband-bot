@@ -236,6 +236,9 @@ class Group:
             self.per_floor("powered", line.get("dp", 0))
             self.per_floor("ordinary", casts - line.get("dp", 0))
             self.sums["pl"] += line.get("pl", 0)
+            # n1e-022-destruction-burn-1221: the failed casts and the uses on a landed use's survivors.
+            self.per_floor("df", line.get("df", 0))
+            self.per_floor("dr", line.get("dr", 0))
             self.per_floor("ws", line.get("ws", 0))
             # digging-sound-1219: the wall-digging sound boards and the decisions they made.
             self.per_floor("wd.h", (line.get("wd") or {}).get("h", 0))

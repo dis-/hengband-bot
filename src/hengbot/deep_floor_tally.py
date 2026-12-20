@@ -35,6 +35,10 @@ The keys (a key is left out while it is zero):
   visit -- ``n`` known (seen or sensed), ``k`` killed (gone from the board while a kill line names its
   race, game_messages ``killed``), ``e`` erased (gone on the flash board within the worst radius
   of the cast); alive at the leave = n - k - e.
+- ``df``: the uses whose next board shows the failed cast (destruction_use ``CAST_FAILED``: the charge
+  is kept); ``dr``: the uses cast on a member (index and race) of the ``leaving`` set of the floor's
+  last landed use (destruction_use ``Memory.note``): survivors of a circle that did not reach them
+  (coordinator 2026-12-21, n1-e life-022: 22 of 95 uses);
 - ``wd``: the wall-digging sounds (wall_digger_sound, coordinator 2026-12-19) -- ``h`` the fresh boards that
   showed one, ``a`` the decisions a sound made (its detection cast, the rod's zap or wait, the haste
   dose: a reason with one of wall_digger_sound ``REASONS``).
@@ -93,6 +97,8 @@ class FloorTally:
         self.cast = None          # [y, x, radius] of the use awaiting its flash
         self.wall = None
         self.watch = 0            # decisions left of the powered use's LEAVE watch (``pl``)
+        self.leaving = []         # [index, race] of the cast awaiting its flash (``dr``)
+        self.landed = []          # [index, race] of the floor's last landed use (``dr``)
         self.wall = None
         # This process only.
         self.cells: set = set()
@@ -102,7 +108,7 @@ class FloorTally:
     def as_record(self) -> dict:
         return {"version": VERSION, "line": self.line, "counts": self.counts,
                 "jewels": self.jewels, "monsters": self.monsters, "cast": self.cast,
-                "wall": self.wall, "watch": self.watch}
+                "wall": self.wall, "watch": self.watch, "leaving": self.leaving, "landed": self.landed}
 
     @classmethod
     def from_record(cls, stored) -> "FloorTally":
@@ -116,6 +122,8 @@ class FloorTally:
         tally.cast = stored.get("cast")
         tally.wall = stored.get("wall")
         tally.watch = int(stored.get("watch") or 0)
+        tally.leaving = list(stored.get("leaving") or [])
+        tally.landed = list(stored.get("landed") or [])
         return tally
 
     def _tally_follow(self, arrivals) -> dict | None:
@@ -151,9 +159,13 @@ class FloorTally:
         here = snapshot.player.position
         flash = None
         if fresh and self.cast is not None:
-            from hengbot.destruction_use import FLASH
+            from hengbot.destruction_use import CAST_FAILED, FLASH
             if game_messages.shows(snapshot.messages, FLASH):
                 flash, self.cast = self.cast, None
+                self.landed, self.leaving = self.leaving, []
+            elif game_messages.shows(snapshot.messages, CAST_FAILED):
+                _tally_bump(self.counts, "df")
+                self.cast, self.leaving = None, []
         self._tally_jewels_board(fresh and picked > 0, here, flash, snapshot)
         self._tally_droppers_board(policy, snapshot, fresh, flash)
         if fresh:
@@ -269,4 +281,9 @@ class FloorTally:
         radius = (destruction_use.POWERED_WORST_RADIUS if powerful
                   else destruction_use.WORST_RADIUS)
         self.cast = [y, x, radius]
+        note = getattr(getattr(policy, destruction_use.MEMORY, None), "note", None)
+        rows = ((note[1] or {}).get("leaving") or []) if isinstance(note, tuple) and len(note) == 2 else []
+        self.leaving = [[row[0], row[1]] for row in rows]
+        if any(pair in self.landed for pair in self.leaving):
+            _tally_bump(self.counts, "dr")
         self._tally_emit(line)
