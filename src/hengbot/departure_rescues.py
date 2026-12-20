@@ -91,7 +91,7 @@ RESCUES: dict[str, Rescue] = {
     "cure_critical_ready": _SUPPLY,
     "remove_curse_ready": _SUPPLY,
     "identify_staff_ready": Rescue(("supplier-visit", "cross-town")),
-    # Supervisor 2026-12-05 (casting_stat_drain): the Alchemist and the Black Market of this town,
+    # Supervisor 2026-12-05, every class's drained stat 2026-12-21 (casting_stat_drain): the Alchemist and the Black Market of this town,
     # then another town's (owner 2026-11-17 「他の町に買いに行く。」).
     "casting_stat_restored": Rescue(("supplier-visit", "cross-town")),
     # Weight: Home's deposit answers first (overweight_home_key); then the sale.
@@ -258,12 +258,10 @@ def _store_may_supply(policy: Any, board: Any, leaf: str, store: int, kind: str 
     that offers the ware within the gold (``_supply_store_obtainable``)."""
     if store == STORE_HOME:
         return True
-    if leaf == "casting_stat_restored":  # a seen shelf with an affordable Restore Intelligence
-        from hengbot.casting_stat_drain import is_restore
-        from hengbot.item_reservation import purchase_funded
+    if leaf == "casting_stat_restored":  # a seen shelf with an affordable Restore of a drained stat
+        from hengbot.casting_stat_drain import supplies_drained_stat
         page = policy._visit_supplier_pages(board).get(store)
-        return page is None or any(is_restore(item) and purchase_funded(policy, board, item, 1)
-                                   for item in page.items)
+        return page is None or any(supplies_drained_stat(policy, board, item) for item in page.items)
     if kind is None:  # an Identify staff store: a seen shelf with an affordable staff
         pages = {page.store_type: page for page in policy._identify_staff_offer_pages(board)}
         page = pages.get(store)

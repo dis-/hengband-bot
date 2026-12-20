@@ -150,8 +150,31 @@ def unreliable(policy: Any, snapshot: Any) -> bool:
 
 
 def departure_ready(policy: Any, snapshot: Any) -> bool:
-    """The departure leaf ``LEAF``: not ``unreliable``."""
-    return not unreliable(policy, snapshot)
+    """The departure leaf ``LEAF``, every class: no drained stat lacks its carried Restore potion
+    (policy_shop ``_needs_stat_restore``, the one answer the Alchemist's stop reads too; a
+    carried potion is drunk by the town's ``_stat_restore_quaff_key``).
+
+    Coordinator 2026-12-21 (owner 「n1-a 下がった能力値を直さずダンジョンに潜った」 and
+    「呪文に使う能力値も戻ってない」): n1-a life-550, an Amberite Chaos-Warrior, left the town
+    several times with all six stats drained (INT 18/130 shown as 16, CON 18/120 -> max HP 797 of
+    1007) while the Alchemist's page (turn 13530722) sold Restore STR/INT/DEX/CON/CHR at 435 gold
+    and it held 27,894: this leaf read only a Magic-Eater's absorbed powers (``unreliable``,
+    ``applies``), so for every other class it was always met.  The Magic-Eater's narrower
+    condition is contained in this one (its drained INT with no potion is a drained stat with no
+    potion); ``unreliable`` stays the dungeon's return trigger (``return_due``)."""
+    return not policy._needs_stat_restore(snapshot)
+
+
+def supplies_drained_stat(policy: Any, snapshot: Any, item: Any) -> bool:
+    """``item`` is an aware Restore potion of a drained stat the pack has no potion for, within
+    the departure's gold (the departure rescue's ``_store_may_supply`` reads a seen shelf)."""
+    from hengbot.item_reservation import purchase_funded
+    from hengbot.model import RESTORE_POTION_SVAL_BY_STAT
+    if getattr(item, "tval", None) != TVAL_POTION or not getattr(item, "aware", True):
+        return False
+    return any(RESTORE_POTION_SVAL_BY_STAT.get(stat) == item.sval
+               and policy._carried_restore_potion(snapshot, stat) is None
+               for stat in snapshot.player.drained_stats) and purchase_funded(policy, snapshot, item, 1)
 
 
 def observe(policy: Any, snapshot: Any) -> None:
