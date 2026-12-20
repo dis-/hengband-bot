@@ -26369,7 +26369,7 @@
       "data/no-independent-credit"
     ],
     "context": "Possible town/store context: retained conservatively; no module exclusion.",
-    "evidence": "The sets first in the finale's order handed to the loadout search as candidates; no command.",
+    "evidence": "The finale exhaustive search result (the sets first in the finale's order, and whether the search completed) handed to the loadout search as candidates; no command.",
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
@@ -30819,5 +30819,49 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success",
     "evidence": "pure reader: the Home's stack count at its last sighting (home_cap.observe), read into the town arbiter's progress vector (n1d-015-nokey-1220); no command."
+  },
+  "warrior_optimization.py:_search_memory_key": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success",
+    "evidence": "pure helper: the loadout memory key of one search (loadout_memory.search_key over every input prepare_warrior_optimization reads, background-loadout-search-1220); returns (sha256 hex digest, per-input digests), never a game key or command."
+  },
+  "loadout_memory.py:search_key": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success",
+    "evidence": "pure helper: hashes the search inputs named by warrior_optimization._search_memory_key with the code digest (background-loadout-search-1220); returns (sha256 hex digest, per-input digests), never a game key or command."
+  },
+  "loadout_memory.py:_digest": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success",
+    "evidence": "pure helper: sha256 hex digest of one canonical search input for search_key; never a game key or command."
+  },
+  "policy_equipment.py:EquipmentMixin._loadout_memory_inputs": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success",
+    "evidence": "pure helper: the search_memory/knowledge_key keywords of prepare_warrior_optimization (a fresh loadout_memory.SearchMemory each call, or none without the memory file); returns a callable of a dict, never a game key or command."
   }
 }

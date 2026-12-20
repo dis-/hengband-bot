@@ -298,6 +298,8 @@ REGISTRY = (
       "The equipment visit journal's jsonl beside the decision log (equipment_visit_journal.FILE_NAME)."),
     S("_purchase_source_journal_path", "cli", LIFE,
       "The purchase-source journal's jsonl beside the decision log (purchase_source_journal.FILE_NAME, review 2026-11-23 (b)-6)."),
+    S("_loadout_memory_path", "cli", LIFE,
+      "The remembered loadout searches beside the decision log (loadout_memory.MEMORY_FILE: the background search's answers, owner 2026-11-24 and 2026-12-17)."),
     S("_loadout_report_path", "cli", LIFE,
       "cli: loadout report path (no comment at its definition)"),
     S("_me_power_resume_reads", "cli", LIFE,
@@ -2628,6 +2630,11 @@ RESTART = {
     # wand_tower_recharge: a new process may start the abandoned trip once more.
     "_wand_recharge_abandoned": Restart(MAY_BE_LOST, "wand_tower_recharge",
                                         "lost: one more trip at most, then held again"),
+    # loadout_memory (background-loadout-search-1217): the CLI points it at the life's file at
+    # start; the remembered searches are that file, read again by the next town search.
+    "_loadout_memory_path": Restart(PERSISTED, "cli",
+                                    "the file beside the decision log is the memory; the CLI "
+                                    "points the path at it again at start"),
     # fled_floor_stairs quiet way back (deep-drained-con-arrival-1217): a new process has no
     # leave and no quiet stair; a crowded arrival right after the restart escapes as before
     # (*Destruction* or the teleport), and the next stair leave records them again.

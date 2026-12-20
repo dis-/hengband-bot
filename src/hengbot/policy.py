@@ -2362,6 +2362,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         self._home_entry_capture = None
         self._departure_block: dict[str, object] = {}
         self._loadout_report_path = None
+        self._loadout_memory_path = None
         # The town visit's equipment journal and its file (equipment_visit_journal, review 11-22 E0).
         self._equipment_visit_journal: dict | None = None
         self._equipment_journal_path: Path | None = None

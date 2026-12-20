@@ -123,6 +123,8 @@ from hengbot.flight_recorder import (
     rotate_log,
 )
 from hengbot.save_archive import LIVE_SAVE_PATH, SaveArchiveCoordinator
+from hengbot.loadout_memory import MEMORY_FILE
+from hengbot import loadout_worker
 from hengbot.spectator import SPECTATE_BACKLOG_POLL_SECONDS, SpectatorWriter
 from hengbot.input_executor import (
     CARRIED_IDENTIFY_OWNERS,
@@ -4298,6 +4300,9 @@ def _configure_policy_output_paths(policy, args) -> HomeEntryCapture | None:
     policy._latch_capture_rotate_bytes = DEFAULT_CAPTURE_LOG_ROTATE_BYTES
     policy._latch_capture_generations = args.recorder_log_generations
     policy._loadout_report_path = args.decision_log.with_name("loadout-report.jsonl")
+    # The remembered loadout searches (loadout_memory, the background search; owner 2026-11-24
+    # and 2026-12-17), beside the life's records.
+    policy._loadout_memory_path = args.decision_log.with_name(MEMORY_FILE)
     # The town visit's searches and wears (equipment_visit_journal, review 2026-11-22 E0).
     policy._equipment_journal_path = args.decision_log.with_name(equipment_visit_journal.FILE_NAME)
     # Which selector chose each shop purchase (purchase_source_journal, review 2026-11-23 (b)-6).
@@ -4787,6 +4792,24 @@ def main(argv: list[str] | None = None) -> int:
         _record_life_exit(policy)
 
 
+def _background_search(args):
+    """The background loadout search of a live run (loadout_worker ``BackgroundLoadoutSearch``),
+    beside the decision log; None without a decision log or with HENGBOT_BACKGROUND_SEARCH=0
+    (the tests' default).  Its worker ends with this process (``close`` at exit, and the
+    worker's own watch of its parent)."""
+    if args.decision_log is None or not loadout_worker.enabled():
+        return None
+
+    def compose(policy, snapshot):
+        with _PolicyObserverScope(policy):
+            return loadout_worker.compose_jobs(policy, snapshot)
+
+    search = loadout_worker.BackgroundLoadoutSearch(
+        args.decision_log.parent, compose=compose)
+    atexit.register(search.close)
+    return search
+
+
 def _run_follow(
     args, policy, send, monrace_knowledge, home_entry_capture=None,
     posting_contract: PostingContract | None = None,
@@ -4815,6 +4838,9 @@ def _run_follow(
         live_save=args.game_save_path,
         log=lambda message: print(message, file=sys.stderr, flush=True)
     )
+    # The next town visit's equipment search, computed while the character explores
+    # (loadout_worker; owner 2026-11-24 and 2026-12-17).
+    background_search = _background_search(args)
     recent_reasons: deque[str] = deque(maxlen=20)
     if posting_contract is None:
         posting_contract = PostingContract()
@@ -4997,6 +5023,8 @@ def _run_follow(
             finish_pending_batch()
             _arm_decision_watchdog()
             save_archive.poll(time.monotonic())
+            if background_search is not None:
+                background_search.poll()
             if poll_wait_started_at is None:
                 poll_wait_started_at = time.perf_counter()
             read_started_at = time.perf_counter()
@@ -5295,6 +5323,8 @@ def _run_follow(
                         decision_timing["deep_floor_ms"] = deep_floor_ms
                     chosen_key = slow_decisions.choose_key(policy, snapshot)
                     recorder.decided(policy, chosen_key)
+                    if background_search is not None:
+                        background_search.observe(policy, snapshot)
                     _record_atomic_home_page(
                         policy, snapshot, observed_store=last_observed_home_page,
                         path=knowledge_ledger_path,
