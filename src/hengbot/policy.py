@@ -578,6 +578,7 @@ from hengbot.model import (
     SV_POTION_RESIST_COLD,
     SV_SCROLL_PHASE_DOOR,
     SV_SCROLL_TELEPORT,
+    SV_SCROLL_TELEPORT_LEVEL,
     RESTORE_POTION_SVAL_BY_STAT,
     SELF_KNOWLEDGE_POTION_SVALS,
     STAT_GAIN_POTION_SVALS,
@@ -9227,6 +9228,10 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         # Level, which the owner's rule does not cover, still is.
         svals = (TELEPORT_SCROLL_SVALS - {SV_SCROLL_TELEPORT}
                  if deep_teleport.no_means(self, snapshot) else TELEPORT_SCROLL_SVALS)
+        # Nor where its downward half lands on a floor the bot may not enter
+        # (deep_fall_guard.teleport_level_refused, the one answer; n1-e life-022 2026-12-21).
+        if deep_fall_guard.teleport_level_refused(self, snapshot):
+            svals = svals - {SV_SCROLL_TELEPORT_LEVEL}
         return self._first_item(
             snapshot, lambda it: it.is_scroll and it.aware and it.sval in svals
         )
