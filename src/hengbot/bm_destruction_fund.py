@@ -471,6 +471,13 @@ def holds_town_for_staff(policy: Any, snapshot: Any) -> bool:
     return bool(snapshot.in_town and staff_pending(policy, snapshot))
 
 
+def pays_now(policy: Any, snapshot: Any) -> bool:
+    """The gold covers the shelved staff now (``shortfall`` at or below zero): the purchase is the
+    next page, not a fund to raise first."""
+    short = shortfall(policy, snapshot)
+    return short is not None and short <= 0
+
+
 def settled(policy: Any, snapshot: Any) -> bool:
     """The departure leaf ``destruction_staff_settled``: nothing left to do for the staff."""
     return not staff_pending(policy, snapshot)

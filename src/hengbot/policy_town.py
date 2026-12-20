@@ -5438,10 +5438,15 @@ class TownMixin:
         trip ends: answering the arrival they sent n1-c life-216 back from Telmora
         on every leg (2026-11-17 17:28, loop-detected).
         """
+        from hengbot import armor_smith, wand_tower_recharge  # import cycle
         return (recall_stockout_travel.circuit(self) is not None
                 or finale_teleport_tour.circuit(self) is not None
                 or bm_tour.holds_town(self, snapshot)
-                or finale_bm_tour.holds_town(self, snapshot))
+                or finale_bm_tour.holds_town(self, snapshot)
+                # The town errands' trips away from their origin (supervisor 2026-12-20,
+                # town-errand-trips-1220: n1-a life-550's wands' trip sent back from Morivant).
+                or armor_smith.holds_town(self, snapshot)
+                or wand_tower_recharge.holds_town(self, snapshot))
 
     def _cross_town_candidate_order(self, snapshot: Snapshot) -> tuple[int, ...]:
         """The visited inn towns other than this one, cheapest fare first.

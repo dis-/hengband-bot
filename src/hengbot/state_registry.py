@@ -2304,6 +2304,8 @@ REGISTRY = (
     # wand_tower_recharge
     S("_wand_recharge_stay", "wand_tower_recharge", LIFE,
       "wand_tower_recharge: wand recharge stay (no comment at its definition)"),
+    S("_wand_recharge_abandoned", "wand_tower_recharge", LIFE,
+      "wand_tower_recharge: (the short items' names and charges, the gold) of the last trip that came back without the recharge, or None: a new trip starts only when one of them changed (supervisor 2026-12-20, town-errand-trips-1220)."),
     # warning_cell_record
     S("_warning_cell_record", "warning_cell_record", LIFE,
       "warning_cell_record: warning cell record (no comment at its definition)"),
@@ -2623,6 +2625,9 @@ _ONCE = "the record's own once-per-process mark: a new process reads its record 
 _CACHE = "the record's own write cache: a new process writes its first record"
 
 RESTART = {
+    # wand_tower_recharge: a new process may start the abandoned trip once more.
+    "_wand_recharge_abandoned": Restart(MAY_BE_LOST, "wand_tower_recharge",
+                                        "lost: one more trip at most, then held again"),
     # fled_floor_stairs quiet way back (deep-drained-con-arrival-1217): a new process has no
     # leave and no quiet stair; a crowded arrival right after the restart escapes as before
     # (*Destruction* or the teleport), and the next stair leave records them again.
