@@ -81,9 +81,22 @@ def state(policy) -> WandRechargeStay:
 
 
 def observe(policy, snapshot) -> None:
-    """Every decision: a dungeon floor ends the stay."""
+    """Every decision: a dungeon floor ends the stay; a town board away from the town the trip
+    started from marks the trip away, whichever owner's key took it there (``_errand_key`` ends
+    the trip once it is back, so the stay's one trip is never started again).
+
+    Supervisor 2026-12-20 (n1a-550-town-alternation-1220): n1-a life-550 (Lv49, 20:13-20:14) took
+    the inn to Morivant for its wands; there the Black Market's look and the fixed quest's
+    prepare-return (its plain way back to the Outpost) answered before the trip's own key, which
+    alone marked it away, so back home the trip read as not yet left and took the inn again:
+    500 gold a leg, six rounds, until town:blocked:stage-deadline:buy."""
     if snapshot.floor_key[1] > 0:
         policy._wand_recharge_stay = None
+        return
+    record = getattr(policy, "_wand_recharge_stay", None)
+    if (record is not None and record.origin is not None and snapshot.in_town
+            and policy._effective_town_id(snapshot) != record.origin):
+        record.away = True
 
 
 def short(snapshot, policy=None) -> list:
