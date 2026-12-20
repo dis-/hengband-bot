@@ -106,7 +106,7 @@ def observe_last_page(policy, snapshot):
 
 
 class FallbackApproachNamesItsStopTest(unittest.TestCase):
-    # TEST_FAKERY_LINT_ALLOW: recorded-mutated: home_cap.observe and last_seen_count patched to the
+    # home_cap.observe and last_seen_count are patched to the
     # old answers (the Home count out of the vector), to reach the arbiter's fallback approach.
     def test_an_empty_fallback_approach_waits_under_the_named_stop(self):
         with (mock.patch.object(home_cap, "last_seen_count", lambda _policy: None),
