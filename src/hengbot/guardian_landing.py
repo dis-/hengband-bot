@@ -68,7 +68,10 @@ def guardian_tier(policy, snapshot, info) -> str | None:
         if duel is None:
             return None
         board, guardian = duel
-        return threat_tiers.tiered(policy, board, [guardian], contact=True).tier
+        # The tier alone (threat_tiers ``tier_alone``): the escape means never enter the tier, and
+        # reading them here asked this guardian's tier again through the Teleport Level means
+        # (deep_fall_guard ``guardian_floor_below``, n1-e life-022 2026-12-20).
+        return threat_tiers.tier_alone(policy, board, [guardian], contact=True)
     return decision_memo(policy, "guardian_landing.tier", snapshot, info.id, compute)
 
 
