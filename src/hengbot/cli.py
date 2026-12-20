@@ -48,6 +48,7 @@ from hengbot.town_travel import is_travel_macro
 from hengbot.town_hold import decision_reach, decision_rung, offer_buffer, open_offers, standing_claim, take_offers, town_hold
 from hengbot.wilderness_map import find_wilderness_definition, load_wilderness_map
 from hengbot.slow_decisions import SlowDecisionRecorder
+from hengbot.memory_relief import MemoryRelief
 from hengbot.wait_telemetry import WaitTelemetry
 from hengbot.home_entry_capture import HomeEntryCapture
 from hengbot import amberite_curse, anti_magic_watch, approach_answer, conquest_budget, cross_rules, deep_teleport, destruction_use, equipment_visit_journal, home_ledger, pingpong_guard, purchase_source_journal, quest_attempt_ledger, safety_watch, quest_plan_record, map_memory_record
@@ -4796,6 +4797,7 @@ def _run_follow(
     slow_decisions = SlowDecisionRecorder(
         getattr(args, "slow_decision_sample", 0), args.decision_log,
     )
+    memory_relief = MemoryRelief()
     wait_telemetry: WaitTelemetry = args.wait_telemetry
     recorder_root = (
         args.decision_log.parent if args.decision_log is not None else runtime_dir()
@@ -5296,6 +5298,10 @@ def _run_follow(
                     decision_timing["choose_key_ms"] = round(
                         (time.perf_counter() - phase_started_at) * 1000, 3
                     )
+                    relief = memory_relief.after_decision(
+                        snapshot.floor_key, decision_timing["choose_key_ms"])
+                    if relief is not None:
+                        decision_timing.update(relief)
                     phase_started_at = time.perf_counter()
                     key = policy.validate_read_key(snapshot, chosen_key)
                     key = _handle_owner_retirement(args, snapshot, key, policy, visit_before)
