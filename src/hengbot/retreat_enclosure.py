@@ -451,6 +451,22 @@ def melt_toward_key(policy, snapshot, reach, ground, reason: str,
                      power_first=power_first)
 
 
+def melt_blocker(policy, snapshot, ground) -> str | None:
+    """Why the Stone to Mud route (``_melt_key``) toward ``ground`` gave no key, record only
+    (deep_teleport ``exit_facts``): ``no-goal``, ``blind-or-confused``, ``no-means`` (sealed_pocket
+    ``can_melt``), ``no-route`` (``melt_route``), else None."""
+    player = snapshot.player
+    if not ground:
+        return "no-goal"
+    if player.blind or player.confused:
+        return "blind-or-confused"
+    if not sealed_pocket.can_melt(policy, snapshot):
+        return "no-means"
+    if melt_route(policy, snapshot, ground) is None:
+        return "no-route"
+    return None
+
+
 def meltable(policy, snapshot, grid) -> bool:
     """A wall the Stone to Mud route may melt: known, a terrain the beam melts (sealed_pocket
     ``melts``: no tree), and not worn out on this floor."""

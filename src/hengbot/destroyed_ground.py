@@ -120,6 +120,21 @@ def edge(policy, snapshot: Snapshot, position: Position, through: frozenset | No
     return key in cells_through and policy._borders_unexplored(snapshot, position)
 
 
+def crossing_blocker(policy, snapshot: Snapshot, goals) -> str:
+    """Why ``crossing_step`` gave no step toward ``goals``, record only (deep_teleport
+    ``exit_facts``): ``no-goal``, ``no-destroyed-ground`` (no grid the circles forgot to cross),
+    ``no-neighbouring-step`` (no cell beside the player to start on), else ``no-route``."""
+    if not goals:
+        return "no-goal"
+    through = crossing(policy, snapshot)
+    if not through:
+        return "no-destroyed-ground"
+    if not policy._walkable_neighbors(snapshot, snapshot.player.position, allow_damaging=True,
+                                      through=through):
+        return "no-neighbouring-step"
+    return "no-route"
+
+
 def crossing_step(policy, snapshot: Snapshot, goals) -> tuple:
     """(first step, goal) of the shortest walk to the nearest of ``goals`` that may cross the
     destroyed grids the map does not know (``crossing``), else (None, None).  The 50F+ stuck

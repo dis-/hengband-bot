@@ -122,6 +122,8 @@ of the floor (a board where the player has not moved forgets it: the read was no
 
 from __future__ import annotations
 
+from weakref import WeakKeyDictionary
+
 from dataclasses import dataclass
 
 from hengbot import return_start
@@ -700,6 +702,7 @@ def stuck_key(policy, snapshot, *, recall: bool = True) -> str | None:
             if recall and toured >= LEAVE_FRONTIER_STEPS:
                 read = _recall_key(policy, snapshot, STUCK_RECALL_REASON)
                 if read is not None:
+                    _note_exit_facts(policy, snapshot, stairs, frontiers, {"tour": "bound"})
                     return read
             # The frontier the tour walks to is kept while it is still a goal with a route
             # (``_tour_step``): the "nearer a staircase than the player" set moves with the
@@ -751,7 +754,41 @@ def stuck_key(policy, snapshot, *, recall: bool = True) -> str | None:
             policy, snapshot, frozenset(), goals, STUCK_MELT_REASON, power_first=True)
         if melt is not None:
             return melt
-    return _recall_key(policy, snapshot, STUCK_RECALL_REASON) if recall else None
+    if not recall:
+        return None
+    read = _recall_key(policy, snapshot, STUCK_RECALL_REASON)
+    if read is not None:
+        from hengbot import destroyed_ground  # import cycle
+        _note_exit_facts(policy, snapshot, stairs, frontiers, {
+            "tour": "no-step" if goals else "no-goal",
+            "zone": "no-exit",
+            "cross": destroyed_ground.crossing_blocker(policy, snapshot, goals),
+            "melt": retreat_enclosure.melt_blocker(policy, snapshot, goals)})
+    return read
+
+
+# The facts of the last stuck Recall each policy read (``exit_facts``), record only: the arrival
+# line's ``rd`` ``sk`` (arrival_record, coordinator 2026-12-20 deep-recall-capture-1220).  Kept
+# beside the policy, never in it: no decision reads it and no checkpoint carries it.
+_EXIT_FACTS: WeakKeyDictionary = WeakKeyDictionary()
+
+
+def _note_exit_facts(policy, snapshot, stairs, frontiers, why: dict) -> None:
+    """Record why the stuck ladder ended in Recall on ``snapshot`` (``exit_facts``)."""
+    try:
+        _EXIT_FACTS[policy] = {"t": snapshot.turn, "st": len(stairs), "fr": len(frontiers),
+                               "why": why}
+    except TypeError:
+        pass
+
+
+def exit_facts(policy) -> dict | None:
+    """The facts of the last stuck Recall ``policy`` read: ``t`` its board's turn, ``st`` / ``fr``
+    the known stairs and frontiers (the goals), ``why`` each rung's empty answer -- ``tour`` the
+    walk (``no-step``, ``no-goal``, ``bound`` past LEAVE_FRONTIER_STEPS), ``zone`` the zone exit,
+    ``cross`` the walk across the own circle (destroyed_ground ``crossing_blocker``), ``melt``
+    the Stone to Mud route (retreat_enclosure ``melt_blocker``)."""
+    return _EXIT_FACTS.get(policy)
 
 
 def _crossing_key(policy, snapshot, stairs, goals) -> str | None:

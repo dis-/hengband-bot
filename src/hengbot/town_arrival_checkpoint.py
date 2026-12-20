@@ -196,10 +196,10 @@ class TownArrivalRecorder:
         """Called just before ``choose_key`` on the board ``line`` encodes."""
         inputs, self._inputs, self._pending = self._inputs, [], None
         first_board, self._first_board = self._first_board, False
-        if not snapshot.in_town:
-            self.visit = None
+        if not self._in_scope(snapshot):
+            self._left()
             return
-        if first_board or is_fresh_visit(policy, snapshot):
+        if self._arrives(policy, snapshot, first_board):
             # The arrival's inputs are already inside the checkpoint.
             self._begin(policy, snapshot, line)
             inputs = []
@@ -212,6 +212,23 @@ class TownArrivalRecorder:
             "store_screen_verified": store_screen_verified,
             "line": None if inputs and inputs[-1] == line else line,
         }
+
+    def _in_scope(self, snapshot) -> bool:
+        """The boards this recorder journals: the town's."""
+        return snapshot.in_town
+
+    def _arrives(self, policy, snapshot, first_board: bool) -> bool:
+        """The board begins a recorded visit: a fresh town visit, or a process's first board."""
+        return first_board or is_fresh_visit(policy, snapshot)
+
+    def _left(self) -> None:
+        """A board out of scope: the visit is over."""
+        self.visit = None
+
+    def _prune(self) -> None:
+        """Keep the newest ``KEEP_VISITS`` visits."""
+        for old in visits(self.root)[:-KEEP_VISITS]:
+            shutil.rmtree(old, ignore_errors=True)
 
     def decided(self, policy, key) -> None:
         """Journal what ``choose_key`` just returned on the pending board."""
@@ -267,8 +284,7 @@ class TownArrivalRecorder:
             shutil.rmtree(temporary, ignore_errors=True)
             self.visit = None
             return
-        for old in visits(self.root)[:-KEEP_VISITS]:
-            shutil.rmtree(old, ignore_errors=True)
+        self._prune()
         self.last_write_ms = round((time.perf_counter() - started) * 1000, 3)
 
 

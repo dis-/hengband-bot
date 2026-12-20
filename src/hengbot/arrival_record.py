@@ -49,7 +49,12 @@ The line (short keys: ~15,000 arrivals per life stay under ``SIZE_BUDGET_BYTES``
   pack slots (town_pack_budget ``free_slots``) and ``du`` the *Destruction* uses held (policy
   ``_total_destruction_uses``, the count the 50F+ uses table is compared with; null when it could
   not be read), and ``of`` 1 when it began on an earlier floor (kept while the latch or the
-  Recall stayed up).  A Recall read without the latch has ``rd`` and no ``rt``.
+  Recall stayed up).  ``rd`` also has (coordinator 2026-12-20, deep-recall-capture-1220, the
+  stuck Recalls measured in C:/hengband-backups/pdca/deep-recall-stuck-1220) ``lf`` the game
+  turns since the bot's own *Destruction* flash, ``mc`` the Stone to Mud uses held, ``dg`` the
+  tunnelling skill and, when the stuck ladder read it, ``sk`` its facts (deep_teleport
+  ``exit_facts``: ``st`` / ``fr`` the known stairs and frontiers, ``why`` each rung's empty answer);
+  ``_way_out``.  A Recall read without the latch has ``rd`` and no ``rt``.
 - the floors (2026-12-20, ``recorded_floor``): every 50F+ floor, and Angband's from ``ANGBAND_FROM``
   (40F; the level row of Angband 45-49F, level_gate); a line opened by a Recall from town has
   ``pd`` the reason of the town decision that read it and ``pt`` the trigger of the last town
@@ -205,6 +210,27 @@ def _piles(snapshot, centre=None, radius=None) -> dict:
     return piles
 
 
+def _way_out(record, policy, snapshot) -> dict:
+    """The Recall's way-out facts (coordinator 2026-12-20, deep-recall-capture-1220): ``lf`` the
+    game turns since the bot's own *Destruction* flash (null when none was seen this process),
+    ``mc`` the Stone to Mud uses held (sealed_pocket ``melt_charges``: the charged wands and the
+    absorbed power), ``dg`` the tunnelling skill (the board's ``skill_dig``), and ``sk`` the stuck
+    ladder's facts when it read this Recall (deep_teleport ``exit_facts``: the goals, each rung's
+    empty answer)."""
+    from hengbot import deep_teleport, sealed_pocket
+    out = {"lf": None if record.last_flash is None else snapshot.turn - record.last_flash,
+           "dg": snapshot.player.digging_skill}
+    try:
+        out["mc"] = int(sealed_pocket.melt_charges(policy, snapshot))
+    except Exception:  # noqa: BLE001 -- a record never stops the decision writer
+        out["mc"] = None
+    facts = deep_teleport.exit_facts(policy)
+    line = record.open
+    if facts is not None and line is not None and facts["t"] >= line["t"]:
+        out["sk"] = {key: value for key, value in facts.items() if key != "t"}
+    return out
+
+
 def _moment(policy, snapshot) -> dict:
     """The board where a return or a Recall began: turn, floor, free slots, *Destruction* uses."""
     from hengbot.town_pack_budget import free_slots
@@ -232,6 +258,9 @@ class Arrivals:
         # The town return's watch (``note_return``): the last decision's latch (``l``), Recall
         # (``c``) and reason (``r``), and the open captures ``rt`` / ``rd`` (persisted).
         self.watch: dict = _new_watch()
+        # The game turn of the bot's last own *Destruction* flash (``settle_circle``), for the
+        # ``rd`` ``lf`` of the next Recall (not persisted: a restart reads it as unknown).
+        self.last_flash: int | None = None
         self.loot: dict = _new_loot()   # the open floor's item tally (``lo``, persisted)
         # This process only.
         self.closed: list = []
@@ -357,6 +386,8 @@ class Arrivals:
         """The use's next board (life_records ``_settle_destruction``): landed, the awaited piles
         the flash board no longer shows are erased (``lo`` ``e``); either way the wait ends."""
         circle, self.loot["circle"] = self.loot.get("circle"), None
+        if landed:
+            self.last_flash = snapshot.turn
         line = self.open
         if not landed or not circle or line is None:
             return
@@ -380,7 +411,8 @@ class Arrivals:
         if not recalling:
             watch.pop("rd", None)
         elif not watch["c"]:
-            watch["rd"] = {"r": watch["r"], **_moment(policy, snapshot)}
+            watch["rd"] = {"r": watch["r"], **_moment(policy, snapshot),
+                           **_way_out(self, policy, snapshot)}
         watch["l"], watch["c"] = latched, recalling
         watch["r"] = str(reason or "")[:REASON_CHARS]
 
