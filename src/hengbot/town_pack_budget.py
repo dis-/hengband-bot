@@ -9,7 +9,7 @@ from contextvars import ContextVar
 
 from hengbot.policy_constants import (HOME_BATCH_RESERVED_SLOTS, MIN_FREE_PACK_SLOTS,
                                      MIN_TERMINAL_FREE_PACK_SLOTS, PACK_CAPACITY)
-from hengbot.model import Position, STORE_HOME, SV_SCROLL_REMOVE_CURSE, SV_SCROLL_STAR_REMOVE_CURSE, SV_STAFF_IDENTIFY, TVAL_CAPTURE, TVAL_GOLD, TVAL_ROD, TVAL_STAFF, TVAL_WAND, TVAL_FOOD, TVAL_POTION, TVAL_SCROLL
+from hengbot.model import Position, STORE_HOME, SV_POTION_RESTORE_EXP, SV_SCROLL_REMOVE_CURSE, SV_SCROLL_STAR_REMOVE_CURSE, SV_STAFF_IDENTIFY, TVAL_CAPTURE, TVAL_GOLD, TVAL_ROD, TVAL_STAFF, TVAL_WAND, TVAL_FOOD, TVAL_POTION, TVAL_SCROLL
 
 
 _ROOM_ASSUMED = ContextVar("town_pack_room_assumed", default=False)
@@ -72,6 +72,21 @@ USED_AT_ONCE_TAKES = frozenset({
 def used_at_once(item) -> bool:
     """Whether a Home take of ``item`` is used at once (``USED_AT_ONCE_TAKES``)."""
     return (item.tval, item.sval) in USED_AT_ONCE_TAKES
+
+
+# Home takes drunk on the next calm board and gone from the pack (policy_shop
+# ``_experience_potion_quaff_key``), so they may use the whole reserve: the slot is free again
+# before any other use of it.  Supervisor 2026-12-20 (n1a-550-unlock-1220): n1-a life-550, drained
+# Lv48 -> Lv40 with a Restore Life Levels at Home, left town four times (01:34-08:35) with 3 free
+# slots against the reserve's 4, the Home take refused here and the Temple purchase not wanted
+# while the Home held one; the drained level made Word of Destruction unreliable and the 50F+
+# landings were refused (the Orc cave 23F).
+DRUNK_AT_ONCE_TAKES = frozenset({(TVAL_POTION, SV_POTION_RESTORE_EXP)})
+
+
+def drunk_at_once(item) -> bool:
+    """Whether a Home take of ``item`` is drunk at once (``DRUNK_AT_ONCE_TAKES``)."""
+    return (item.tval, item.sval) in DRUNK_AT_ONCE_TAKES
 
 
 # ---- The room an equipment transaction may use: the one answer (2026-12-02) ----
@@ -233,9 +248,12 @@ def home_take_fits(snapshot, item, quantity: int, *, policy, batch_slots: int | 
     ``_queue_home_catalogue_shortages``), instead of ``item``'s own.
     """
     from hengbot import item_fate
+    slots = incoming_slots(snapshot, item, quantity) if batch_slots is None else batch_slots
+    if drunk_at_once(item):
+        # Gone on the next calm board: neither its weight nor the reserve is kept.
+        return permits(snapshot, slots, reserve_used=MIN_TERMINAL_FREE_PACK_SLOTS)
     if not take_weight_departs(policy, snapshot, item, quantity):
         return False
-    slots = incoming_slots(snapshot, item, quantity) if batch_slots is None else batch_slots
     if item_fate.relief_round_trip(policy, item):
         return permits(snapshot, slots, reserve_used=MIN_TERMINAL_FREE_PACK_SLOTS)
     return permits(snapshot, slots,
