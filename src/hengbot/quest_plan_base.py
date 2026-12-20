@@ -125,9 +125,39 @@ def fires_at_player(policy, snapshot, monster) -> bool:
     and [5,41], known by telepathy only (the board's ``detected_monsters``; its ``visible_monsters`` is
     the player's view, bot-json-output.cpp make_visible_monsters_json), cast water bolts at the player
     on [1,27] for 70 boards; the board read no enemy, and the plan held '5' 23 times from HP 811 to
-    death."""
+    death.
+
+    The ``danger`` reading opens the grids the board does not know (owner 2026-11-08 「未知のマスを壁と
+    見ない」).  On a fixed quest's floor those grids are known: the quest file's map is the floor
+    (``_walled_off_on_map``), so a wall of that map between the monster and the player closes the line.
+    n1-e life-021 (Quest 33, 2026-12-20 04:49:51-05:53): from [5,45] the three 父なる『ダゴン』 in their
+    pen [20..23,44..48] (known by telepathy only, the GRANITE of the pen's north side [19,44..48] and
+    the trees [16,45] and [18,45] never shown on the board) read as firing at the player; the plans
+    shot them by direction through Powerful Activation (28 HP a cast, rested back each time): the
+    Rockets and Striking wands, the Acid and Lightning Balls rods, the staff of Power (in sight only),
+    for an hour, every shot stopping on the pen's wall, until the floor-dwell watcher stopped the bot
+    twice."""
     return (not monster.asleep and line_of_fire.danger(policy, snapshot, monster)
+            and not _walled_off_on_map(policy, snapshot, monster)
             and policy._predicted_damage(snapshot, [monster], turns=1) > 0)
+
+
+def _walled_off_on_map(policy, snapshot, monster) -> bool:
+    """The fixed quest's map has no line from ``monster`` to the player: projectable() over the map
+    read from the quest file as the board shows it now (quest_alignment_split ``_sight``: the trees
+    burnt and the walls melted, the doors as the board shows them; a tree and a wall stop a line,
+    TerrainDefinitions.jsonc TREE and GRANITE have neither LOS nor PROJECTION).  Not for a monster
+    that digs (KILL_WALL): the walls it removed out of the player's view are on no map.  *Destruction*
+    changes no fixed quest's floor (spells-floor.cpp destroy_area returns at once there)."""
+    from hengbot import quest_alignment_split  # it reads this module's plans
+
+    quest_id = policy._active_fixed_quest_id(snapshot)
+    navigator = None if quest_id is None else policy._quest_navigators.get(quest_id)
+    if getattr(navigator, "battlefield", None) is None or "KILL_WALL" in race_flags(policy, monster.race_id):
+        return False
+    here, there = snapshot.player.position, monster.position
+    return not quest_exposure.projectable(quest_alignment_split._sight(navigator, snapshot),
+                                          (there.y, there.x), (here.y, here.x))
 
 
 class Contract(NamedTuple):
