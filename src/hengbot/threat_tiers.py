@@ -254,24 +254,42 @@ def assess(policy, snapshot, hostiles=None, *, melee_slots=None, contact=False) 
     ``threat_prediction`` does (the choke's origin, inventory 2.7).  ``contact``: every hostile
     judged as already beside the player (``threat_prediction(contact=True)``, as the detected-threat
     tiers judge a far monster "from contact")."""
+    return _with_path_memo(policy, lambda: _assess(policy, snapshot, hostiles, melee_slots,
+                                                   contact))
+
+
+def tier_alone(policy, snapshot, hostiles, *, contact=False) -> str | None:
+    """The tier (3.1-3.4) of ``hostiles`` on ``snapshot`` without 4.2 (the escape means): the
+    tier is classified before the escape means and never reads them, so this is ``assess``'s
+    ``tier``.  The guardian's landing tier (guardian_landing ``guardian_tier``) reads it: the
+    escape means ask whether a Teleport Level goes down onto a guardian floor
+    (deep_fall_guard ``guardian_floor_below``), which asks that guardian's tier again (n1-e
+    life-022's RecursionError on the Dark cave 49F, 2026-12-20 23:03)."""
+    return _with_path_memo(
+        policy, lambda: _classified(policy, snapshot, hostiles, None, contact)[0].tier)
+
+
+def _with_path_memo(policy, read):
     memoised = _path_memo(policy)
     if memoised is not None:
         policy._monster_path_distance = memoised
     try:
-        return _assess(policy, snapshot, hostiles, melee_slots, contact)
+        return read()
     finally:
         if memoised is not None:
             del policy._monster_path_distance
 
 
-def _assess(policy, snapshot, hostiles, melee_slots=None, contact=False) -> Assessment:
+def _classified(policy, snapshot, hostiles, melee_slots, contact):
+    """(the Assessment with 3.1-3.4 read, the hostiles, their need-not-fight reasons, the quest
+    races, the hunted race): ``_assess`` before 4.2."""
     if hostiles is None:
         hostiles = engagement(policy, snapshot)
     hostiles = [_with_adjusted_speed(monster) for monster in hostiles]
     player = snapshot.player
     result = Assessment()
     if not hostiles:
-        return result
+        return result, hostiles, {}, set(), None
     hp, max_hp = player.hp, max(1, player.max_hp)
 
     rows = {row_monster.index: row for row_monster, row in zip(
@@ -288,6 +306,14 @@ def _assess(policy, snapshot, hostiles, melee_slots=None, contact=False) -> Asse
     counted = [monster for monster in hostiles if reasons[monster.index] != OUT_OF_REACH]
     if counted:
         _classify(policy, snapshot, counted, rows, melee_slots, contact, result, hp, max_hp)
+    return result, hostiles, reasons, quest_races, hunted
+
+
+def _assess(policy, snapshot, hostiles, melee_slots=None, contact=False) -> Assessment:
+    result, hostiles, reasons, quest_races, hunted = _classified(
+        policy, snapshot, hostiles, melee_slots, contact)
+    if not hostiles:
+        return result
 
     # 4.2 逃げられるか
     result.escape_means = escape_means(policy, snapshot, hostiles)

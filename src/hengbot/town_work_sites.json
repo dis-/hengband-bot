@@ -559,6 +559,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "angband_finale.py:target_race": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "angband_finale.py:town_recall_key": {
     "classification": "data",
     "rows": [
@@ -5748,6 +5755,20 @@
     ],
     "delegation": "No independent success; route_key turns the step into its key."
   },
+  "hunt_target.py:_guardian_race": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "hunt_target.py:_quest_race": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "hunt_target.py:_visit": {
     "classification": "data",
     "rows": [
@@ -5768,6 +5789,13 @@
       "positioning"
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "hunt_target.py:target_race": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
   },
   "hunt_target.py:telepathy_unsensed": {
     "classification": "data",
@@ -11419,6 +11447,13 @@
     "delegation": "selected child; no independent success"
   },
   "policy.py:HengbotPolicy._target_cursor_sort_key": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "policy.py:HengbotPolicy._target_guardian_floor_id": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -22722,6 +22757,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "threat_tiers.py:_classified": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "threat_tiers.py:_held_reading": {
     "classification": "data",
     "rows": [
@@ -22743,6 +22785,20 @@
       "loot-exploration"
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "threat_tiers.py:_quest_races": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "threat_tiers.py:_with_path_memo": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
   },
   "threat_tiers.py:acts_here": {
     "classification": "data",
@@ -22862,6 +22918,13 @@
       "combat"
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "threat_tiers.py:tier_alone": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
   },
   "threat_tiers.py:tier_of": {
     "classification": "data",
