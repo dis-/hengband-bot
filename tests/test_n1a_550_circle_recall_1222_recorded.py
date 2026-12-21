@@ -59,7 +59,6 @@ class N1a550CircleRecall1222Test(unittest.TestCase):
         policy._in_store_ops_enabled = True
         cls.restored_target = policy._target_dungeon_id
         cls.restored_trips = dict(conquest_budget.state(policy)["trips"])
-        # TEST_FAKERY_LINT_ALLOW: recorded-mutated: the budget's crater count and the pending dive's flag (DECLARED)
         budget = conquest_budget.state(policy)
         budget["sealed"] = {str(MOUNTAIN): 1}  # DECLARED (module docstring)
         budget["dive"]["sealed"] = True  # DECLARED (module docstring)
