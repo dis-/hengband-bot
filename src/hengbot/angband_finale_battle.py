@@ -349,6 +349,11 @@ class Battle:
     # target shown, a teleport, the stand's or the exit side's walk -- starts it again.  A class
     # default: restored checkpoints predate it.
     shut_boards: int = 0
+    # The game turns of the wand lists read while the battle waited for a melt that showed the
+    # absorbed Stone to Mud at 0 (``_melt_reread_key``); two of them ``MELT_REREAD_GAME_TURNS``
+    # apart decide the leave (``melt_out``: Word of Recall, ``recall_permitted``).  A class
+    # default: restored checkpoints predate it.
+    melt_zero_reads: tuple = ()
     # The melee style's floor memory (melee_finale_battle ``Melee``: the fight started, the
     # *Healing* and Life used, the covered wait).  A class default: restored checkpoints predate it.
     melee: object | None = None
@@ -826,14 +831,23 @@ def _melt_reread_key(policy, snapshot) -> str | None:
     reads, and only a shown list changes it: without the browse the wait reads 0 for ever
     though the charges come back with game time.  The read board's count answers: a charge back
     is melted by the stand, the way around or the line on the next board; still 0, the wait goes
-    on and the next read is ``MELT_REREAD_GAME_TURNS`` later."""
+    on and the next read is ``MELT_REREAD_GAME_TURNS`` later; each such read is noted
+    (``Battle.melt_zero_reads``), and the second decides the leave (``melt_out``)."""
     from hengbot import me_capability, me_device_attacks, me_powers_refresh, sealed_pocket
     from hengbot.model import SV_WAND_STONE_TO_MUD
-    if (me_capability.count(policy, snapshot, "wand", SV_WAND_STONE_TO_MUD) <= 0
-            or sealed_pocket.can_melt(policy, snapshot)):
+    held = battle(policy, snapshot)
+    if sealed_pocket.can_melt(policy, snapshot):
+        held.melt_zero_reads = ()
+        return None
+    if me_capability.count(policy, snapshot, "wand", SV_WAND_STONE_TO_MUD) <= 0:
         return None
     shown = (getattr(policy, "_me_device_lists", None) or {}).get("wand")
     if shown is not None and snapshot.turn - shown[0] < MELT_REREAD_GAME_TURNS:
+        # A list shown at 0 while the battle waits for a melt: noted once per read, the reads
+        # ``MELT_REREAD_GAME_TURNS`` apart (``melt_out`` decides the leave on the second).
+        reads = getattr(held, "melt_zero_reads", ())
+        if not reads or shown[0] - reads[-1] >= MELT_REREAD_GAME_TURNS:
+            held.melt_zero_reads = (*reads, shown[0])
         return None
     me_device_attacks.mark_stale(policy, {"wand"})
     return me_powers_refresh.resume_read_key(policy, snapshot)
@@ -1086,7 +1100,26 @@ def recall_permitted(policy, snapshot) -> bool:
         or shut_out(policy, snapshot)
         # Coordinator 2026-12-17 (stage b part 5): the Mana Storm finale with no cast left.
         or spell_out(policy, snapshot)
+        # Coordinator 2026-12-21 (n1e-022-finale-hold-1221): the wait for a melt with the
+        # absorbed Stone to Mud read at 0 twice (``melt_out``).
+        or melt_out(policy, snapshot)
         or _melee_abort(policy, snapshot))
+
+
+def melt_out(policy, snapshot) -> bool:
+    """The battle waited for a melt (``_melt_reread_key``) and two wand lists read
+    ``MELT_REREAD_GAME_TURNS`` or more game turns apart showed the absorbed Stone to Mud at 0,
+    with no melt in hand now (a charged Stone to Mud wand in the pack is a melt: sealed_pocket
+    ``can_melt``): the expedition recalls (Word of Recall, ``recall_permitted``), the absorbed
+    charges come back off 99F/100F (the town's rest, me_inn_refill), and the finale's descent
+    comes back.  The '5' wait is no rest (owner 2026-11-21 「99F 100Fでの休憩は許可していない」),
+    and one charge takes up to about 1900 game turns out of a rest, past the hold's stationary
+    bound (``FINALE_HOLD_MAX_DECISIONS``)."""
+    from hengbot import sealed_pocket  # import cycle
+    held = getattr(policy, MEMORY, None)
+    return bool(held is not None and held.floor == snapshot.floor_key
+                and len(getattr(held, "melt_zero_reads", ())) >= 2
+                and not sealed_pocket.can_melt(policy, snapshot))
 
 
 def spell_out(policy, snapshot) -> bool:
@@ -2881,7 +2914,8 @@ def _recall_record(policy, snapshot) -> tuple:
              ("teleports-out", teleports_out(policy, snapshot)),
              ("starving-out", starving_out(policy, snapshot)),
              ("shut-out", shut_out(policy, snapshot)),
-             ("spell-out", spell_out(policy, snapshot)))
+             ("spell-out", spell_out(policy, snapshot)),
+             ("melt-out", melt_out(policy, snapshot)))
     from hengbot import melee_finale_battle  # import cycle
     return (tuple(name for name, holds in cases if holds)
             + melee_finale_battle.abort_cases(policy, snapshot))

@@ -26264,6 +26264,17 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "angband_finale_battle.py:_melt_reread_key": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon only: called from angband_finale_battle._wait_key and _approach_key, which answer only on Angband 99F/100F with the readiness latched (angband_finale_battle.key, applies).",
+    "evidence": "Returns the key of me_powers_refresh.resume_read_key (the wand list browse 'bB', no game time) when the battle waits for a melt and the shown Stone to Mud count is MELT_REREAD_GAME_TURNS or more game turns old; notes the reads that showed 0 (Battle.melt_zero_reads, melt_out decides the recall). No town or store step.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "equipment_optimizer.py:_meets_static_requirements": {
     "classification": "data",
     "rows": [

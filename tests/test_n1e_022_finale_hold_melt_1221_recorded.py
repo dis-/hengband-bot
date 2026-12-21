@@ -49,9 +49,10 @@ def _wand_rows(stone_to_mud: int) -> tuple:
                  for sval, count, current in ((SV_WAND_STONE_TO_MUD, 60, stone_to_mud), (29, 30, 30)))
 
 
-def replay() -> list:
-    """(turn, (y, x), key, reason) of every board, on one policy."""
-    # TEST_FAKERY_LINT_ALLOW: recorded-mutated: the browse's answer list (Stone to Mud 1) on the board after bB
+def replay(answer: int = 1) -> list:
+    """(turn, (y, x), key, reason) of every board, on one policy; ``answer`` is the Stone to Mud
+    count each browse of the wand list shows."""
+    # TEST_FAKERY_LINT_ALLOW: recorded-mutated: the browse's answer list (Stone to Mud ``answer``) on the board after bB
     monrace = load_monrace_knowledge(EDIT / "MonraceDefinitions.jsonc")
     raw_boards = finale_416.boards(FIXTURE)
     directory = TemporaryDirectory()
@@ -64,13 +65,13 @@ def replay() -> list:
         held = finale_prep.phase(policy)
         held.lifted, held.step = True, finale_prep.DONE
         wand = (LIST_TURN, _wand_rows(0))
-        decided, owner, answer = [], None, False
+        decided, owner, answered = [], None, False
         for raw in raw_boards:
             raw = copy.deepcopy(raw)
             if owner:
                 raw["_completed_operation_owner"] = owner
-            if answer:
-                raw["_magic_eater_power_list"] = {"kind": "wand", "rows": list(_wand_rows(1))}
+            if answered:
+                raw["_magic_eater_power_list"] = {"kind": "wand", "rows": list(_wand_rows(answer))}
             board = policy.with_known_skill_exp(parse_snapshot(raw, monrace))
             lists = finale_416.device_lists(board.turn)
             lists["wand"] = (getattr(policy, "_me_device_lists", None) or {}).get("wand", wand)
@@ -80,7 +81,7 @@ def replay() -> list:
             decided.append((board.turn, (board.player.position.y, board.player.position.x), key,
                             policy.last_reason))
             owner = policy.last_reason if key else None
-            answer = key == BROWSE
+            answered = bool(key) and policy.last_reason == me_powers_refresh.REFRESH_REASON
             if key:
                 policy.confirm_key_posted(key)
         return decided
@@ -116,6 +117,27 @@ class N1e022FinaleHoldMelt1221RecordedTest(unittest.TestCase):
             run = run + 1 if row[3] == HOLD else (run if row[2] == BROWSE else 0)
             longest = max(longest, run)
         self.assertLess(longest, FINALE_HOLD_MAX_DECISIONS, self.held[:40])
+
+
+class N1e022FinaleMeltOut1221RecordedTest(unittest.TestCase):
+    """DECLARED CONSTRUCTED: every browse's answer shows Stone to Mud at 0 (no charge came back)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.rows = replay(answer=0)
+
+    def test_two_zero_reads_recall(self):
+        """Two reads ``MELT_REREAD_GAME_TURNS`` apart that show 0 decide the leave: Word of Recall
+        (``melt_out``), before the hold's stationary bound and with no stationary stop."""
+        browses = [row for row in self.rows if row[2] == BROWSE]
+        self.assertGreaterEqual(len(browses), 2, self.rows[:20])
+        self.assertGreaterEqual(browses[1][0] - browses[0][0],
+                                angband_finale_battle.MELT_REREAD_GAME_TURNS, browses)
+        recall = next((row for row in self.rows
+                       if row[3] == angband_finale_battle.RECALL_REASON), None)
+        self.assertIsNotNone(recall, self.rows)
+        self.assertGreater(recall[0], browses[1][0])
+        self.assertFalse([row for row in self.rows if (row[3] or "").startswith("stationary:")])
 
 
 if __name__ == "__main__":
