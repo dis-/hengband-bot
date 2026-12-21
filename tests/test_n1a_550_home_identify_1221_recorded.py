@@ -99,3 +99,42 @@ class N1a550HomeIdentify1221Test(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class N1a550HomeIdentifyTownEnd1221Test(unittest.TestCase):
+    """Row 28 (turn 15040004, pack 22 of 23): recorded ``town:repetition-depart:recall`` 'zlh'
+    with ``<town-end-waived> free_pack_slots_ready cause=top-up-adequate free=1``.  With the Home's
+    *Identify* as the backlog's means the town end walks back to the Home with the working stack
+    bound (home_identify_backlog ``room_work_key``) instead.  DECLARED: rows 23..27 are replayed
+    as recorded although the Light take of row 23 diverged from the recorded approach (the
+    recorded journal has no board after the replayed withdrawal)."""
+
+    def test_town_end_makes_room_instead_of_waiving(self):
+        with TemporaryDirectory() as holder:
+            visit = Path(holder) / "town-arrival"
+            visit.mkdir()
+            (visit / POLICY_FILE).write_bytes(
+                lzma.decompress((FIXTURE / "policy.pkl.xz").read_bytes()))
+            (visit / JOURNAL_FILE).write_bytes(gzip.compress(
+                lzma.decompress((FIXTURE / "journal.jsonl.xz").read_bytes())))
+            runtime = Path(holder) / "runtime"
+            runtime.mkdir()
+            policy = restore(visit, runtime)
+            steps = list(decisions(policy, visit, runtime))
+            for index, (_record, supply) in enumerate(steps[:29]):
+                board = supply()
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    key = policy.choose_key(board)
+                if index == 28:
+                    break
+                if key:
+                    policy.confirm_key_posted(key)
+                    chain = policy.peek_staged_prompt_chain()
+                    if chain is not None and staged_prompt_chain_matches(chain, key):
+                        policy.commit_staged_prompt_chain({"outcome": "released", "posted": key})
+            self.assertEqual(len(board.inventory), 22)
+            self.assertNotIn("<town-end-waived>", out.getvalue())
+            self.assertEqual(policy.last_reason, "town:home-identify-backlog:travel-home")
+            self.assertEqual(policy._home_pending_quantity, 20)
+            self.assertIsNotNone(policy._home_pending_item)

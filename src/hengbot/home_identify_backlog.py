@@ -36,8 +36,15 @@ def is_star_identify(item: Any) -> bool:
 
 
 def backlog(policy: Any) -> int:
-    """The Home pieces known but owing *Identify* (policy_home ``_home_full_identify_targets``)."""
-    return len(policy._home_full_identify_targets())
+    """The Home pieces known but owing *Identify*: policy_home ``_home_full_identify_targets``
+    without its visit deferral.  The town end's identification wait (identification_wait
+    ``release``) defers the Home candidates of a visit with no means; with the Home's own stock
+    the means exists, so the deferral does not shrink the backlog this answer reads."""
+    from hengbot.model import item_requires_full_identification
+    return sum(1 for owned in policy._equipment_catalog.items
+               if owned.origin == "home" and owned.item.known
+               and item_requires_full_identification(owned.item)
+               and not owned.item.fully_known)
 
 
 def home_stock(policy: Any) -> list:
@@ -83,3 +90,71 @@ def retained_count(policy: Any, snapshot: Any, item: Any) -> int:
     if backlog(policy) <= 0:
         return 0
     return min(item.count, WORKING_STACK)
+
+
+def room_work_key(policy: Any, board: Any) -> str | None:
+    """The town end's room-making work before it waives ``free_pack_slots_ready`` at one free slot.
+
+    ``_slots_adequate`` (departure_leaf_classes) accepts one free slot, or none when nothing legal
+    is left to shed: the dive goes on with a pack whose every stack is kit.  While the Home is
+    full with a backlog whose means now exists, room can still be made, so the waiver waits for
+    it: the carried *Identify* hands the visit to the full-Home relief (identify, then sell or
+    keep by the fate rules); a Home stack not yet taken walks back to the Home, whose catalogue
+    shortage binds the working stack (``home_missing``).  n1-a life-550 2026-12-21 22:34: the
+    town end printed ``<town-end-waived> free_pack_slots_ready cause=top-up-adequate free=1``,
+    the first pickup filled the pack, six "pack-full" returns in eight minutes.
+
+    Never a block: None when the Home is not full, nothing awaits *Identify*, no means exists,
+    the take does not fit or was refused this visit (home_take_admission), or the Home cannot be
+    reached; the town end then departs as before.  Each answer is bounded by its own owner: the
+    take is made once (then the pack holds the means), and the relief answers None when it has
+    nothing left to do."""
+    from hengbot import home_take_admission
+    from hengbot.model import STORE_HOME
+    from hengbot.town_pack_budget import home_take_fits
+    if not getattr(board, "in_town", False) or board.store is not None:
+        return None
+    if not policy._home_is_full(board) or backlog(policy) <= 0:
+        return None
+    source = source_available(policy, board, full=True)
+    if source is None:
+        return None
+    if source == "carried":
+        key = policy._town_producer_entry(
+            "_home_full_relief_key", lambda: policy._home_full_relief_key(board),
+            family="home-visit")
+        if key is not None:
+            print("<home-identify-backlog> room-work cause=carried-identify", flush=True)
+        return key
+    epoch = getattr(policy, "_town_visit_epoch", None)
+    if epoch is not None and getattr(policy, "_home_identify_room_epoch", None) == epoch:
+        # One walk back per town visit: a Home page that then composes nothing (the take
+        # released by the pack budget, the page observed with no operation) departs as before.
+        return None
+    stack = home_stock(policy)[0]
+    take = home_missing(policy, board, stack)
+    if (take <= 0 or not home_take_fits(board, stack, take, policy=policy, batch_slots=1)
+            or not home_take_admission.admit(policy, board, stack, take)):
+        return None
+    if policy._home_pending_item is None and not policy._home_pending_batch:
+        # Bound as the Identify-staff reserve take binds (policy ``home:queue-withdraw-identify-
+        # staff-reserve``): the Home page then hands it to the outside composer
+        # (``home:leave-for-pending-withdraw``) instead of observing no operation.
+        signature = policy._item_signature(stack)
+        policy._home_pending_item = signature
+        policy._requeue_home_withdrawal(signature)
+        policy._home_pending_quantity = take
+        policy._home_pending_quantities[signature] = take
+        policy._home_withdrawal_queued = True
+    policy._rearm_town_store_for_new_work(STORE_HOME)
+    if not policy._ensure_home_visit_request(board):
+        return None
+    step = policy._shopping_approach_step(board, STORE_HOME, requester="home-visit")
+    if step is None:
+        return None
+    key = policy._shopping_approach_key(board, step, "shop:travel")
+    if key is not None:
+        policy.last_reason = "town:home-identify-backlog:travel-home"
+        policy._home_identify_room_epoch = epoch
+        print(f"<home-identify-backlog> room-work cause=home-identify take={take}", flush=True)
+    return key

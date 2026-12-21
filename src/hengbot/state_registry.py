@@ -1819,6 +1819,8 @@ REGISTRY = (
       "policy_observation: took damage (no comment at its definition)"),
     S("_took_trap_or_terrain_damage", "policy_observation", LIFE,
       "policy_observation: took trap or terrain damage (no comment at its definition)"),
+    S("_home_identify_room_epoch", "home_identify_backlog", LIFE,
+      "home_identify_backlog.room_work_key: the town visit epoch of its one walk back to the Home"),
     S("_town_visit_epoch", "policy_observation", LIFE,
       "policy_observation: town visit epoch (no comment at its definition)"),
     S("_town_visit_ledger", "policy_observation", LIFE,
