@@ -8627,19 +8627,27 @@ class TownMixin:
             self._outpost_fare_recovering = False
             self._outpost_fare_dive = False
             return None
-        if getattr(self, "_outpost_fare_dive", False):
+        dive = getattr(self, "_outpost_fare_dive", False)
+        fare_in_purse = snapshot.player.gold >= TOWN_TELEPORT_COST
+        if self._effective_town_id(snapshot) not in TOWN_TELEPORT_BUILDING_TYPES:
+            # No inn here (Zul): the walk to an inn town comes first (zul_trip).  Short of
+            # the fare with the dive open, the stay's food is bought with the purse
+            # (``_outpost_return_fare`` 0), as in an inn town after a failed sale.
+            if not (dive or fare_in_purse) and fundraising_route.dives(
+                    self, snapshot, fundraising_route.POVERTY):
+                self._outpost_fare_dive = True
+            return None
+        if not (dive or self._outpost_return_fare(snapshot)):
+            return None
+        if dive:
             # The dive (below) owns the way home until it brings the fare: then the
             # ordinary return to the Outpost, where the Home is.
-            if snapshot.player.gold < TOWN_TELEPORT_COST:
+            if not fare_in_purse:
                 return None
             self._outpost_fare_dive = False
             self._outpost_fare_recovering = True
-        if (self._effective_town_id(snapshot) not in TOWN_TELEPORT_BUILDING_TYPES
-                or not self._outpost_return_fare(snapshot)):
-            # No inn here (Zul): the walk to an inn town comes first (zul_trip).
-            return None
         active = getattr(self, "_outpost_fare_recovering", False)
-        if not active and snapshot.player.gold >= TOWN_TELEPORT_COST:
+        if not active and fare_in_purse:
             return None
         if not active:
             if snapshot.store is None and not snapshot.player.recalling:
