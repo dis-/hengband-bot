@@ -596,6 +596,26 @@ class EvaluatedLoadout:
 DEPTH_BANDS = (91, 90, 80, 69, 49, 35, 30, 25, 20, 19)
 
 
+def floor_band(floor: int) -> int:
+    """The depth band a floor falls in: the shallowest band at or below it (the deepest band
+    past the last).  The only reading of ``optimize_loadout``'s ``destination_floor`` and
+    ``gate_floor`` (its ``floor_bands``); the loadout memory keys those floors by it."""
+    return min((band for band in DEPTH_BANDS if band >= floor), default=DEPTH_BANDS[0])
+
+
+def identification_incomplete_ids(catalog, identification_exempt_item_ids) -> frozenset[str]:
+    """The pieces whose missing identification holds the search (``optimize_loadout``'s
+    ``incomplete``): not evaluable, identification incomplete, and not exempted.  The only
+    reading of the exempt ids; the loadout memory keys them by this set."""
+    return frozenset(
+        item.id
+        for item in catalog
+        if item.identification_incomplete
+        and not item.evaluable
+        and item.id not in identification_exempt_item_ids
+    )
+
+
 @dataclass(frozen=True)
 class BandDecision:
     """One inspectable step in an unconstrained depth-band descent."""
@@ -2202,13 +2222,7 @@ def optimize_loadout(
         require_armor_slots = owned_armor_fill_slots(catalog)
     if require_weapon is None:
         require_weapon = combat_weapon_required(catalog, current_item_ids)
-    incomplete = frozenset(
-        item.id
-        for item in catalog
-        if item.identification_incomplete
-        and not item.evaluable
-        and item.id not in identification_exempt_item_ids
-    )
+    incomplete = identification_incomplete_ids(catalog, identification_exempt_item_ids)
 
     def select(entries, band):
         if finale and entries:
@@ -2348,7 +2362,7 @@ def optimize_loadout(
         # Damage per game time (speed_valuation), as _within_half_melee.
         melee_free = max(time_melee(entry.metrics) for entry in evaluated)
         floor_bands = frozenset(
-            min((band for band in DEPTH_BANDS if band >= floor), default=DEPTH_BANDS[0])
+            floor_band(floor)
             for floor in (destination_floor, gate_floor) if floor is not None)
         for band in DEPTH_BANDS:
             satisfying = [
