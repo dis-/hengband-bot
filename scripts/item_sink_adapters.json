@@ -23,6 +23,9 @@
   "finale_bm_tour.py:_market_key": {
     "policy._shopping_approach_key(snapshot, step, APPROACH_REASON) @ ": 1
   },
+  "home_identify_backlog.py:room_work_key": {
+    "policy._shopping_approach_key(board, step, 'shop:travel') @ ": 1
+  },
   "home_identification.py:rearmed_home_route_key": {
     "policy._shopping_approach_key(board, step, 'shop:travel') @ ": 1
   },

@@ -2698,6 +2698,14 @@ def waived_departure_key(policy: Any, board: Any, leaves: tuple[str, ...], *,
     waived for this town visit first (departure_leaf_classes ``waive_for_visit``), so the forced
     departure's minimum holds them; the next visit asks again.
     """
+    if cause == TOP_UP_ADEQUATE_CAUSE and "free_pack_slots_ready" in leaves:
+        # One free slot is adequate only while nothing legal can make room: a full Home's
+        # *Identify* backlog whose means now exists still can (home_identify_backlog
+        # ``room_work_key``, n1-a life-550 2026-12-21); None departs as before.
+        from hengbot import home_identify_backlog
+        room = home_identify_backlog.room_work_key(policy, board)
+        if room is not None:
+            return room
     if cause == MINING_SPENT_CAUSE:
         departure_leaf_classes.waive_for_visit(policy, leaves)
     elif cause == ADOPTION_REFUSED_CAUSE:

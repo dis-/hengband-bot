@@ -2,6 +2,7 @@ from __future__ import annotations
 from hengbot import angband_finale, food_supply, home_take_admission, meal, pack_weight_answer
 from hengbot import combat_answer, destruction_use, goal_route, lamp_fuel, left_cells, me_capability, me_staff_sequence, random_quest_reserve, unseen_strike, wilderness_exit
 from hengbot import heroism_potion, home_supply_scan, optional_stock, quest_force_rows, quest_supply_gate, torch_release, town_pack_headroom
+from hengbot import home_identify_backlog
 from hengbot import blind_teleport_staff, casting_stat_drain, deep_detection_rod, deep_teleport, destruction_means, me_deep_launcher, realm_spell_book, realm_spells, teleport_away_carry
 from hengbot.threat_projection import _with_adjusted_speed
 from hengbot.monster_memory import UNSEEN_GAME_TURNS
@@ -1471,6 +1472,12 @@ class SupplyMixin:
             # reserve; the finale's Restore Intelligence and Constitution since the coordinator's
             # 2026-12-17 (casting_stat_drain ``reserve``).
             return casting_stat_drain.home_missing(self, snapshot, item)
+        if (home_identify_backlog.is_star_identify(item)
+                and any(item is stock for stock in self._home_knowledge_items)
+                and (backlog_take := home_identify_backlog.home_missing(self, snapshot, item))):
+            # n1-a life-550 2026-12-21: a full Home's *Identify* backlog read from the Home's own
+            # *Identify* stack (home_identify_backlog): a working stack, not the shelf.
+            return backlog_take
         if (teleport_away_carry.is_device(item)
                 and any(item is stock for stock in self._home_knowledge_items)):
             # Owner 2026-11-14 「1本持ち歩く」: the Home Teleport Other device is taken out when

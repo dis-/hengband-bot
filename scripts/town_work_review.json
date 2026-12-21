@@ -30921,5 +30921,38 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success",
     "evidence": "pure helper: the search_memory/knowledge_key keywords of prepare_warrior_optimization (a fresh loadout_memory.SearchMemory each call, or none without the memory file); returns a callable of a dict, never a game key or command."
+  },
+  "home_identify_backlog.py:retained_count": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Read by the retention authority (policy_home._retention_reservation_baseline_detail) in town and in the dungeon alike: the carried *Identify* working stack kept while the full Home's backlog lasts.",
+    "evidence": "The retained count of the carried *Identify* scrolls (n1-a life-550 2026-12-21); no command or independent credit.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "home_identify_backlog.py:source_available": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Read by the *Identify* purchase rung (policy_shop) and the Home backlog take: whether an identification means is carried or on the Home's shelves.",
+    "evidence": "Pure answer \"carried\"/\"home\"/None from the pack and the Home knowledge; no command or independent credit.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "home_identify_backlog.py:room_work_key": {
+    "classification": "producer",
+    "rows": [
+      "home-relief"
+    ],
+    "context": "Called only from town_terminal.waived_departure_key (the town end's top-up waiver) before it waives free_pack_slots_ready.",
+    "evidence": "Returns the full-Home relief's key through _town_producer_entry (carried *Identify*), or the shop:travel approach key to the Home with the *Identify* working-stack take bound (once per town visit); None departs as before. n1-a life-550 2026-12-21.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
   }
 }

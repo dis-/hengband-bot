@@ -275,6 +275,11 @@ def home_take_fits(snapshot, item, quantity: int, *, policy, batch_slots: int | 
         return False
     if item_fate.relief_round_trip(policy, item):
         return permits(snapshot, slots, reserve_used=MIN_TERMINAL_FREE_PACK_SLOTS)
+    from hengbot import home_identify_backlog
+    if home_identify_backlog.home_missing(policy, snapshot, item) > 0:
+        # The full Home's *Identify* working stack is read in town on the Home's own backlog,
+        # whose sales give the room back (n1-a life-550 2026-12-21): a pack slot, not the reserve.
+        return permits(snapshot, slots, reserve_used=MIN_TERMINAL_FREE_PACK_SLOTS)
     return permits(snapshot, slots,
                    reserve_used=max(int(used_at_once(item)),
                                     transaction_reserve_use(policy, item),
