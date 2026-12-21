@@ -4113,6 +4113,20 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "equipment_optimizer.py:floor_band": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "equipment_optimizer.py:identification_incomplete_ids": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "equipment_optimizer.py:light_source_quality": {
     "classification": "data",
     "rows": [
@@ -8141,6 +8155,13 @@
     "delegation": "selected child; no independent success"
   },
   "me_loadout_offense.py:absorbed_power_fail_percent": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "me_loadout_offense.py:attack_uses_as_read": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
