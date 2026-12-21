@@ -315,10 +315,20 @@ def _read_teleport(policy, snapshot) -> str | None:
     # The 50F+ rule's substitute (deep_teleport) keeps its own reason; no teleport is read.
     if (instead := deep_teleport.scroll_substitute(policy, snapshot, scroll)) is not None:
         return instead
-    key = policy._read_key(snapshot, scroll) if scroll is not None else None
+    if scroll is None:
+        return None
+    from hengbot import relocation_means  # import cycle
+    # The absorbed Teleportation in the scroll's place is cast under this reason with the cast
+    # suffix (policy._read_key), the owner me_device_attacks_input answers the power prompt for
+    # and closes with ESC when the game's list shows the power empty.  n1-c life-246 (Angband 38F,
+    # 2026-12-22 00:38:09): the reason was written over the suffix after the cast, so the refused
+    # 13th ``mAe`` left 「どの魔力を使いますか？」 open with no owner (stuck-prompt).
+    policy.last_reason = TELEPORT_REASON
+    key = policy._read_key(snapshot, scroll)
     if key is not None:
         setattr(policy, _READ, (snapshot.floor_key, snapshot.turn))
-        policy.last_reason = TELEPORT_REASON
+        if not relocation_means.is_absorbed_means(scroll):
+            policy.last_reason = TELEPORT_REASON
     return key
 
 

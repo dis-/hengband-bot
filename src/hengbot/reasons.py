@@ -386,7 +386,8 @@ _rows(WALK, "deep_stairs", _RULE_DEEP_STAIRS, "deep-stairs:seek-stairs")
 _RULE_STUCK = "stuck / livelock relocations: no enemy prompted them"
 _rows(EXCLUDED, ("policy", "retreat_enclosure", "policy_navigation", "sealed_pocket"), _RULE_STUCK,
       "stuck:destroyed-circle-teleport", "stuck:destroyed-circle-recall",
-      "stuck:ascend", "stuck:enclosed-teleport", "stuck:recall-escape", "stuck:teleport-escape",
+      "stuck:ascend", "stuck:enclosed-teleport", "stuck:enclosed-teleport:absorbed-power",
+      "stuck:recall-escape", "stuck:teleport-escape",
       "stuck:walled-off-recall", "livelock:ascend", "livelock:recall-escape", "livelock:teleport-explore")
 _rows(WALK, ("policy", "policy_navigation"), _RULE_STUCK,
       "stuck:seek-stairs", "livelock:seek-upstairs", "breakout:dig-to-stairs", "breakout:seek-frontier")

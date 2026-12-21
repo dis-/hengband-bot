@@ -634,6 +634,8 @@ REGISTRY = (
     # me_powers_refresh
     S("_me_power_refresh_pending", "me_powers_refresh", LIFE,
       "me_powers_refresh: me power refresh pending (no comment at its definition)"),
+    S("_absorbed_teleport_casts", "relocation_means", LIFE,
+      "relocation_means: (shown staff list's game turn, absorbed Teleportation casts composed since it) (casts_since_shown)"),
     S("_me_power_resume_attempts", "me_powers_refresh", LIFE,
       "me_powers_refresh: kind -> (reads asked, decision sequence of the last) of the restarted process's absorbed-power list reads (resume_read_key)"),
     # realm_spells / realm_spell_book (owner 2026-11-26 「盗賊は魔法を使える」)
@@ -2640,6 +2642,11 @@ _ONCE = "the record's own once-per-process mark: a new process reads its record 
 _CACHE = "the record's own write cache: a new process writes its first record"
 
 RESTART = {
+    # relocation_means ``casts_since_shown`` (n1c-246-enclosed-teleport-1222): counted against the
+    # shown staff list, which is per process too; a restarted process reads the list again
+    # (me_powers_refresh ``resume_read_key``) and counts from 0 against it.
+    "_absorbed_teleport_casts": Restart(MAY_BE_LOST, "relocation_means",
+                                        "the count restarts with the list read again"),
     # home_identify_backlog ``room_work_key`` (n1a-550-home-full-1221): the town visit's one walk
     # back to the Home for the *Identify* backlog.  Lost on a restart, the next process may walk
     # back once more in the same visit; the take's admission and the pack budget still bound it.

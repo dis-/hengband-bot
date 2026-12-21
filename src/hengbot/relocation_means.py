@@ -56,13 +56,46 @@ def absorbed_teleportation(policy, snapshot) -> AbsorbedMeans | None:
     finders' refusals and the quests' absorbed-teleport ban (quest_no_teleport.forbids_absorbed)."""
     power = me_absorbed_substitutes.TELEPORTATION
     if (cast_blocked(snapshot) or not me_capability.has(policy, snapshot, *power)
-            or me_capability.charges(policy, snapshot, *power) <= 0):
+            or me_capability.charges(policy, snapshot, *power) - casts_since_shown(policy) <= 0):
         return None
     if (quest_no_teleport.forbids_absorbed(policy, snapshot) or policy._relocation_refused(snapshot)
             or deep_teleport.no_means(policy, snapshot)):
         return None
     return AbsorbedMeans(slot="absorbed:staff:4", name=NAME, count=1, tval=TVAL_SCROLL,
                          sval=SV_SCROLL_TELEPORT, aware=True, known=True)
+
+
+_CASTS = "_absorbed_teleport_casts"  # (shown staff list's turn, casts composed since it)
+
+
+def _shown_turn(policy):
+    shown = (getattr(policy, "_me_device_lists", None) or {}).get(me_absorbed_substitutes.TELEPORTATION[0])
+    return None if shown is None else shown[0]
+
+
+def casts_since_shown(policy) -> int:
+    """The absorbed Teleportation's casts composed since the staff list was last shown (``cast_sent``):
+    the shown count less these is what is left (a failed cast is counted too: fewer, never more)."""
+    turn, casts = getattr(policy, _CASTS, None) or (None, 0)
+    return casts if turn is not None and turn == _shown_turn(policy) else 0
+
+
+def cast_sent(policy) -> None:
+    """A cast of the absorbed Teleportation was composed: it is counted against the shown list
+    (``casts_since_shown``), and the list is marked stale (me_device_attacks ``mark_stale``), so
+    the next board's head reads it again (me_powers_refresh ``resume_read_key``, the browse ``bA``,
+    no game time) and the count regenerated since is seen.  The shown count is what
+    ``absorbed_teleportation`` reads, and a cast does not change it; with none left the
+    Teleportation scroll is read in its place.
+
+    n1-c life-246 (Zombie Magic-Eater Lv33, Angband 38F, 2026-12-22 00:38:02-09): the staff list
+    shown at turn 2408974 held テレポート 12/12; the walled-off quest search's ladder cast ``mAe`` 13
+    times (12 landings and one 「呪文をうまく唱えられなかった！」) on that count, and the 13th pick found
+    the power empty: cmd-magiceat.cpp:409-412 prints 「その魔法は使用回数が切れている。」, erases it
+    and asks again, so 「どの魔力を使いますか？」 stayed open (stuck-prompt)."""
+    from hengbot import me_device_attacks  # import cycle
+    setattr(policy, _CASTS, (_shown_turn(policy), casts_since_shown(policy) + 1))
+    me_device_attacks.mark_stale(policy, {me_absorbed_substitutes.TELEPORTATION[0]})
 
 
 def departure_urgent(policy, snapshot) -> bool:
