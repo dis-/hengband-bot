@@ -37,7 +37,7 @@ LoadoutMetrics as ``device_dps``, beside the launcher's ``ranged_dps``.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Iterable
 
 from hengbot import me_device_attacks
@@ -246,6 +246,15 @@ def sustained_share(inputs: MagicEaterOffenseInputs) -> float:
     if inputs.attack_uses is None:
         return 1.0
     return min(1.0, inputs.attack_uses / SUSTAINED_ATTACK_USES)
+
+
+def attack_uses_as_read(inputs: MagicEaterOffenseInputs | None) -> MagicEaterOffenseInputs | None:
+    """``inputs`` with the uses past ``SUSTAINED_ATTACK_USES`` taken as that count: the only
+    reading of ``attack_uses`` is ``sustained_share``, which holds every count from it on at 1.0
+    (the loadout memory's key: an absorption past it leaves the answer as it was)."""
+    if inputs is None or inputs.attack_uses is None:
+        return inputs
+    return replace(inputs, attack_uses=min(inputs.attack_uses, SUSTAINED_ATTACK_USES))
 
 
 def _success(inputs: MagicEaterOffenseInputs, kind: str, level: int,

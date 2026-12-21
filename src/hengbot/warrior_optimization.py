@@ -22,6 +22,8 @@ from hengbot.equipment_optimizer import (
     FINALE_MELEE_SERPENT,
     ABILITY_FLAG,
     DEPTH_BANDS,
+    floor_band,
+    identification_incomplete_ids,
     _meets_static_requirements,
     Loadout,
     OptimizationResult,
@@ -47,7 +49,7 @@ from hengbot.loadout_memory import ANSWER_MEMORY, ANSWER_SEARCH, search_key
 from hengbot.equipment_utility import with_destruction_means
 from hengbot import angband_cap, equipment_rules, finale_style
 from hengbot.me_loadout_offense import (
-    finale_power_success, offense_inputs as magic_eater_offense_inputs,
+    attack_uses_as_read, finale_power_success, offense_inputs as magic_eater_offense_inputs,
 )
 from hengbot.model import STAT_NAMES, InventoryItem, Snapshot, StoreItem
 from hengbot.monrace_knowledge import MonraceKnowledge
@@ -1434,7 +1436,13 @@ def _search_memory_key(
     player; the encounters are the knowledge's at ``encounter_depth`` sampled by the catalogue's
     size (the items).  The ammunition as the optimizer reads it: the kinds with a positive count
     that an owned launcher shoots (equipment_optimizer ``usable_launcher_ids``).
-    The time limits are no input."""
+    The time limits are no input.
+
+    Three inputs are keyed as the search reads them, not as given (n1-b life-465 2026-12-21: 38
+    of 45 town searches ran inline, 24 returning the answer before them): the exempt ids as the
+    pieces they leave holding the search (``identification_incomplete_ids``, their only reading);
+    the destination's and gate's floors as their bands (``floor_band``, read only when no depth is
+    given); the Magic-Eater's attack uses up to ``SUSTAINED_ATTACK_USES`` (``sustained_share``)."""
     return search_key({
         "rules": equipment_rules.RULES_VERSION,
         "items": tuple(sorted((optimizer_item_projection(item) for item in items),
@@ -1442,8 +1450,9 @@ def _search_memory_key(
         "current": (tuple(sorted(current.item_ids)), current.hand_mode),
         "pinned": tuple(sorted((slot, item.id) for slot, item in pinned.items())),
         "excluded": frozenset(excluded_item_ids),
-        "identification_exempt": frozenset(identification_exempt_item_ids),
-        "inputs": inputs,
+        "identification_exempt": identification_incomplete_ids(
+            items, identification_exempt_item_ids),
+        "inputs": replace(inputs, magic_eater=attack_uses_as_read(inputs.magic_eater)),
         "encounter_depth": encounter_depth,
         "knowledge": knowledge_key,
         "intrinsic_abilities": frozenset(intrinsic_abilities),
@@ -1456,8 +1465,10 @@ def _search_memory_key(
         "has_destruction": has_destruction,
         "staff_gate": staff_gate.key() if staff_gate is not None else None,
         "finale": (finale, cap_lifted),
-        "destination_floor": destination_floor,
-        "gate_floor": gate_floor,
+        "destination_floor": (floor_band(destination_floor)
+                              if depth is None and destination_floor is not None else None),
+        "gate_floor": (floor_band(gate_floor)
+                       if depth is None and gate_floor is not None else None),
         "haste_sustained": haste_sustained,
         # The ammunition says only which owned launchers can shoot (optimize_loadout
         # ``usable_launcher_ids``): the kinds held for a launcher in the catalog.  Ammunition

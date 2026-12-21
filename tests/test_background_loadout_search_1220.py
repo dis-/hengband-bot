@@ -119,13 +119,17 @@ class MemoryAnswerTest(unittest.TestCase):
         """A change of an input the search reads is another key, so no remembered answer of
         the old inputs can answer the new ones."""
         some_id = RecordedBoard.items[0].id
+        # The exempt ids count only on a piece they keep from holding the search
+        # (identification_incomplete_ids): the recorded unidentified グレート・アックス {高級品}.
+        held_id = next(item.id for item in RecordedBoard.items
+                       if item.identification_incomplete and not item.evaluable)
         changes = {
             "destination_floor": {"destination_floor": 40},
             "gate_floor": {"gate_floor": 81},
             "haste_sustained": {"haste_sustained": True},
             "has_destruction": {"has_destruction": True},
             "excluded": {"search_excluded_item_ids": frozenset({some_id})},
-            "identification_exempt": {"identification_exempt_item_ids": frozenset({some_id})},
+            "identification_exempt": {"identification_exempt_item_ids": frozenset({held_id})},
             "finale": {"finale": True},
             "cap_lifted": {"cap_lifted": True},
             "items": {"items": RecordedBoard.items[1:]},
