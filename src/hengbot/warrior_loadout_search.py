@@ -1170,6 +1170,14 @@ def speed_gates(base_speed: int, minima: Iterable[int]) -> tuple[SpeedGate, ...]
 
 
 
+# The rank keys ``FinaleFigures.rank_key`` remembers at once.  n1-c 2026-12-21: the background
+# worker died four times with MemoryError in this memo at its 1 GiB address-space ceiling
+# (loadout_worker, peak RSS 758 MB; the worker's other jobs peaked at 78-325 MB).  An entry is
+# two short tuples and a frozenset of flags; at an estimated few hundred bytes each (not
+# measured) this many stay well under 100 MB.
+FINALE_RANK_MEMO_LIMIT = 200_000
+
+
 @dataclass(frozen=True)
 class FinaleFigures:
     """The character's figures the finale's order reads from a set's sums (warrior_optimization
@@ -1190,6 +1198,9 @@ class FinaleFigures:
         args = (speed, int_bonus, con_bonus, flags)
         key = memo.get(args)
         if key is None:
+            if len(memo) >= FINALE_RANK_MEMO_LIMIT:
+                # A cache of the pure ``_rank_key``: emptying it only recomputes the same keys.
+                memo.clear()
             key = memo[args] = self._rank_key(speed, int_bonus, con_bonus, flags)
         return key
 
