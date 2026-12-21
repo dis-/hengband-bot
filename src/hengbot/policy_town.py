@@ -8751,6 +8751,32 @@ class TownMixin:
                     options.append((store_type, item, surplus))
         dive_earns = fundraising_route.dives(self, snapshot, fundraising_route.POVERTY)
         if not options:
+            # Then the Home's surplus (owner 2026-12-21 「自宅に換金アイテムが大量にあるのだから
+            # 換金すればよいだろう」): the Home is the same stock in every town, so its census and
+            # the existing sweep's take and sale come before any reserved supply or the dive.
+            from hengbot import home_cash_sale
+            remedy = home_cash_sale.fare_remedy(self, snapshot)
+            at_home = snapshot.store is not None and snapshot.store.store_type == STORE_HOME
+            if remedy == home_cash_sale.FARE_SWEEP or (remedy == home_cash_sale.FARE_READ and at_home):
+                # The Home stage owns the board: its census, the sweep's take, the sale.
+                return None
+            if remedy == home_cash_sale.FARE_READ:
+                if snapshot.store is not None:
+                    self._close_store_visit("outpost-fare-home-census")
+                    self.last_reason = "shop:outpost-fare-seek-sale-leave"
+                    self._offer_execution(
+                        LEAVE_STORE_KEY, producer="shop-sell", work_id="outpost-fare:leave",
+                        next_step="store.leave.send", expected_effect="outside-store",
+                    )
+                    return LEAVE_STORE_KEY
+                step = self._shopping_approach_step(snapshot, STORE_HOME, requester="shop-sell")
+                if step is not None:
+                    self.last_reason = "shop:outpost-fare-sale-approach"
+                    return self._town_producer_entry(
+                        "_shopping_approach_key",
+                        lambda: self._shopping_approach_key(snapshot, step, self.last_reason),
+                        family="shop-sell")
+                home_cash_sale.fare_census_refused(self, snapshot)
             ledger = self._supply_ledger(snapshot, self._planned_depth())
             reserved = []
             for item in snapshot.inventory:
