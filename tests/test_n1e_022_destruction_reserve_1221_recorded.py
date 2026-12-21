@@ -79,6 +79,33 @@ class N1e022DestructionReserveTest(unittest.TestCase):
         self.assertEqual([row[3] for row in rows], [destruction_reserve.RETURN_TRIGGER] * 8, rows)
         self.assertNotIn(">", [row[1] for row in rows], rows)
         self.assertEqual(getattr(policy, destruction_reserve.MEMORY)["fired"], [1, 79, 5])
+        # The return rung latches the return; the latch refuses every descent.
+        with redirect_stdout(io.StringIO()):
+            policy._return_to_town_key(snapshot, policy._physical_hostiles(snapshot))
+        self.assertTrue(policy._returning_to_town)
+        self.assertEqual(policy._last_return_trigger, destruction_reserve.RETURN_TRIGGER)
+        self.assertTrue(policy._descent_is_blocked(snapshot))
+        self.assertEqual(policy._descent_refusal_reason, "returning-to-town")
+
+    def test_the_finale_floors_are_exempt(self):
+        # TEST_FAKERY_LINT_ALLOW: recorded-mutated: the last 79F board's floor level set to 99/100
+        policy, _snapshot, _rows = self.replay(TRIP_PEAK)
+        for level in (99, 100):
+            raw = copy.deepcopy(DATA["boards"][-1])
+            raw["floor"]["level"] = level
+            snapshot = policy.with_known_skill_exp(board(raw))
+            self.assertFalse(destruction_reserve.applies_here(policy, snapshot), level)
+            self.assertFalse(destruction_reserve.low(policy, snapshot), level)
+
+    def test_a_destruction_spell_character_is_exempt(self):
+        from unittest import mock
+
+        from hengbot import realm_spells
+
+        policy, snapshot, _rows = self.replay(TRIP_PEAK)
+        self.assertTrue(destruction_reserve.low(policy, snapshot))
+        with mock.patch.object(realm_spells, "destruction_spell", return_value=object()):
+            self.assertFalse(destruction_reserve.low(policy, snapshot))
 
     def test_a_trip_that_began_at_five_does_not_fire(self):
         # The loop guard: the first board seeds the trip's highest count (5), not above the reserve.
