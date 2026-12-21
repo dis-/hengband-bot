@@ -30950,7 +30950,18 @@
       "home-relief"
     ],
     "context": "Called only from town_terminal.waived_departure_key (the town end's top-up waiver) before it waives free_pack_slots_ready.",
-    "evidence": "Returns the full-Home relief's key through _town_producer_entry (carried *Identify*), or the shop:travel approach key to the Home with the *Identify* working-stack take bound (once per town visit); None departs as before. n1-a life-550 2026-12-21.",
+    "evidence": "Returns the full-Home relief's key through _town_producer_entry (carried *Identify*), or the shop:travel approach key to the Home with the *Identify* working-stack take bound (at most ROOM_WORK_WALKS walks per town visit); None departs as before. n1-a life-550 2026-12-21.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "home_identify_backlog.py:relief_take_key": {
+    "classification": "producer",
+    "rows": [
+      "home-relief"
+    ],
+    "context": "Called only from policy_home._home_full_relief_key, before the relief waits for an identification source.",
+    "evidence": "Returns the full-Home relief's Home-page leave (home:full-identify-backlog-take) with the Home *Identify* working-stack take bound, for the entrance composer; None outside the Home and whenever the Home is not the *Identify* source. n1-a life-550 2026-12-22.",
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"

@@ -29,6 +29,66 @@ WORKING_STACK = 20
 
 RETENTION_BRANCH = "home-identify-backlog"
 
+# The town end's walks back to the Home per town visit (``room_work_key``).  Each walk carries
+# one working stack, and the relief reads at most one scroll per backlog piece, so one visit
+# works at most ROOM_WORK_WALKS * WORKING_STACK pieces; the visit's stage deadline still ends it.
+ROOM_WORK_WALKS = 3
+
+
+def bind_working_stack(policy: Any, stack: Any, take: int) -> None:
+    """Bind the Home take of the working stack, unless another take is already bound.
+
+    Bound as the Identify-staff reserve take binds (policy ``home:queue-withdraw-identify-staff-
+    reserve``): the Home page hands it to the entrance composer (``_atomic_home_withdraw_
+    dispatch_key``)."""
+    if policy._home_pending_item is not None or policy._home_pending_batch:
+        return
+    signature = policy._item_signature(stack)
+    policy._home_pending_item = signature
+    policy._requeue_home_withdrawal(signature)
+    policy._home_pending_quantity = take
+    policy._home_pending_quantities[signature] = take
+    policy._home_withdrawal_queued = True
+
+
+def relief_take_key(policy: Any, snapshot: Any, relief: Any) -> str | None:
+    """The full-Home relief's own take of its identification means from the Home's shelves.
+
+    The relief owns a full Home's page (policy ``_choose_key``: the Home page is handed to
+    ``_home_full_relief_key`` while a relief exists) and waits there for a carried source
+    (``awaiting_identification_source``).  When the Home itself holds the *Identify*
+    (``source_available`` "home"), that wait is this take: the page leaves with the working
+    stack bound and the entrance composes the withdrawal.  n1-a life-550 2026-12-22 00:30:24 and
+    00:30:26: the town end bound the stack and walked back, both Home pages answered
+    ``policy:none-store-exit`` because the relief waited and no other owner was asked."""
+    if not getattr(relief, "awaiting_identification_source", False):
+        return None
+    # The full answer, not the relief's normal one: n1-a 550 carried an Identify staff (a normal
+    # source), so the relief stopped waiting, found no backlog piece its staff identifies fully
+    # (``_identification_need_met_now``) and waited again on every page.
+    if source_available(policy, snapshot, full=True) != "home":
+        return None
+    stack = home_stock(policy)[0]
+    take = home_missing(policy, snapshot, stack)
+    from hengbot.item_identity import same_memory
+    bound = policy._home_pending_item
+    if bound is None or not same_memory(bound, policy._item_signature(stack)):
+        if bound is not None or policy._home_pending_batch or take <= 0:
+            return None
+        from hengbot import home_take_admission
+        from hengbot.town_pack_budget import home_take_fits
+        if (not home_take_fits(snapshot, stack, take, policy=policy, batch_slots=1)
+                or not home_take_admission.admit(policy, snapshot, stack, take)):
+            return None
+        bind_working_stack(policy, stack, take)
+    from hengbot.model import STORE_HOME
+    if snapshot.store is None or snapshot.store.store_type != STORE_HOME:
+        # Outside, the entrance composer withdraws the bound take (the relief waits).
+        return None
+    policy._request_store_trip(STORE_HOME, "home-visit")
+    print(f"<home-identify-backlog> relief-take take={policy._home_pending_quantity}", flush=True)
+    return policy._home_full_leave_key("home:full-identify-backlog-take")
+
 
 def is_star_identify(item: Any) -> bool:
     return (item.tval == TVAL_SCROLL and item.sval == SV_SCROLL_STAR_IDENTIFY
@@ -127,25 +187,18 @@ def room_work_key(policy: Any, board: Any) -> str | None:
             print("<home-identify-backlog> room-work cause=carried-identify", flush=True)
         return key
     epoch = getattr(policy, "_town_visit_epoch", None)
-    if epoch is not None and getattr(policy, "_home_identify_room_epoch", None) == epoch:
-        # One walk back per town visit: a Home page that then composes nothing (the take
-        # released by the pack budget, the page observed with no operation) departs as before.
+    walks = getattr(policy, "_home_identify_room_epoch", None)
+    walked = walks[1] if isinstance(walks, tuple) and walks[0] == epoch else 0
+    if epoch is not None and walked >= ROOM_WORK_WALKS:
+        # A bounded number of walks back per town visit: a Home page that then composes
+        # nothing (the take refused, the page observed with no operation) departs as before.
         return None
     stack = home_stock(policy)[0]
     take = home_missing(policy, board, stack)
     if (take <= 0 or not home_take_fits(board, stack, take, policy=policy, batch_slots=1)
             or not home_take_admission.admit(policy, board, stack, take)):
         return None
-    if policy._home_pending_item is None and not policy._home_pending_batch:
-        # Bound as the Identify-staff reserve take binds (policy ``home:queue-withdraw-identify-
-        # staff-reserve``): the Home page then hands it to the outside composer
-        # (``home:leave-for-pending-withdraw``) instead of observing no operation.
-        signature = policy._item_signature(stack)
-        policy._home_pending_item = signature
-        policy._requeue_home_withdrawal(signature)
-        policy._home_pending_quantity = take
-        policy._home_pending_quantities[signature] = take
-        policy._home_withdrawal_queued = True
+    bind_working_stack(policy, stack, take)
     policy._rearm_town_store_for_new_work(STORE_HOME)
     if not policy._ensure_home_visit_request(board):
         return None
@@ -155,6 +208,6 @@ def room_work_key(policy: Any, board: Any) -> str | None:
     key = policy._shopping_approach_key(board, step, "shop:travel")
     if key is not None:
         policy.last_reason = "town:home-identify-backlog:travel-home"
-        policy._home_identify_room_epoch = epoch
+        policy._home_identify_room_epoch = (epoch, walked + 1)
         print(f"<home-identify-backlog> room-work cause=home-identify take={take}", flush=True)
     return key
