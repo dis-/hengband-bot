@@ -2028,6 +2028,9 @@ REGISTRY = (
       "policy_town: identification need (no comment at its definition)"),
     S("_outpost_fare_recovering", "policy_town", LIFE,
       "policy_town: outpost fare recovering (no comment at its definition)"),
+    S("_outpost_fare_dive", "policy_town", LIFE,
+      "policy_town: the Outpost fare recovery handed the way home to the fundraising dive "
+      "(no legal sale funded it); cleared at the Outpost or when the fare is in the purse"),
     S("_outpost_fare_sale_prices", "policy_town", LIFE,
       "policy_town: outpost fare sale prices (no comment at its definition)"),
     S("_supply_stockout_gold_target", "policy_town", LIFE,

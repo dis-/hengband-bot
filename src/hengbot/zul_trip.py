@@ -792,7 +792,11 @@ def _cure_key(policy, snapshot, record) -> str | None:
         record.returning = True
         return _enter_global_key(policy, snapshot, record)
     record.price = record.price or cure_price(policy)
-    affordable = min(remaining, snapshot.player.gold // record.price)
+    # The cures spend only above the way home (policy_town ``_outpost_return_fare``: the walk
+    # back reaches an inn town whose fare is TOWN_TELEPORT_COST).  n1-a life-550 2026-12-21
+    # 18:11:49: one cure took 1000 of 1114 gold and the walk back reached Angwil with 114.
+    spare = snapshot.player.gold - policy._outpost_return_fare(snapshot)
+    affordable = min(remaining, max(0, spare) // record.price)
     if affordable <= 0:
         record.returning = True
         return _enter_global_key(policy, snapshot, record)
@@ -869,7 +873,8 @@ def _zul_stay_key(policy, snapshot, record, hostiles) -> str | None:
     home = nearest_inn_town(policy, snapshot)
     if home is None:
         return None
-    curing = wanted(policy, snapshot) and snapshot.player.gold >= cure_price(policy)
+    curing = (wanted(policy, snapshot) and snapshot.player.gold
+              - policy._outpost_return_fare(snapshot) >= cure_price(policy))
     policy._zul_trip = ZulTrip(
         active=True, start_town=home, returning=not curing,
         curable=curable_mutations(policy, snapshot) if curing else (),

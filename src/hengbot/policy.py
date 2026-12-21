@@ -5886,13 +5886,15 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         if ((snapshot.in_town or snapshot.store is not None)
                 and self._effective_town_id(snapshot) > OUTPOST_TOWN_ID
                 and (snapshot.player.gold < TOWN_TELEPORT_COST
-                     or getattr(self, "_outpost_fare_recovering", False))):
+                     or getattr(self, "_outpost_fare_recovering", False)
+                     or getattr(self, "_outpost_fare_dive", False))):
             self._build_grid_index(snapshot)
             recovery = self._outpost_fare_recovery_key(snapshot)
             if recovery is not None:
                 return recovery
         elif snapshot.in_town and self._effective_town_id(snapshot) == OUTPOST_TOWN_ID:
             self._outpost_fare_recovering = False
+            self._outpost_fare_dive = False
         if (snapshot.in_town and snapshot.store is None
                 and self._cross_town_quest_hold(snapshot)
                 and not self._cross_town_shopping_hold(snapshot)):
