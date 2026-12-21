@@ -455,6 +455,9 @@ REGISTRY = (
       "The dives spent at once on the means-spent Recall (n1-a life-530's loop): the floor entered, the streak to one arrival."),
     S("_means_spent_unsafe", "destruction_use", LIFE,
       "(turn, causes) of this decision;"),
+    # destruction_reserve
+    S("_destruction_reserve", "destruction_reserve", LIFE,
+      "{peak: this trip's highest *Destruction* uses (reset in town), fired: [dungeon, level, uses left] of the last reserve return} (supervisor 2026-12-21)."),
     # dive_floor
     S("_guardian_climb_attempts", "guardian_landing", LIFE,
       "{dungeon: 'planned' once the town end's dive picked its pinned guardian floor's climb landing (the last resort), 'open' while that dive is in the dungeon, 'failed' once it came back to town still pinned} or None: only planned/open makes the guardian floor a climb floor; a failed one is not admitted again in that town visit and is cleared by a dive elsewhere (supervisor 2026-12-20, n1a-550-unlock-1220)."),
@@ -2643,6 +2646,10 @@ RESTART = {
     "_outpost_fare_dive": Restart(REBUILT, "policy_town",
                                   "the next town board under the fare re-reads the failed sale "
                                   "(inn town) or the purse and the dive (Zul) and sets it again"),
+    # destruction_reserve (destruction-reserve-recall-1221): a new process seeds the trip's highest
+    # count from its first dungeon board, so the reserve may not fire on that trip.
+    "_destruction_reserve": Restart(MAY_BE_LOST, "destruction_reserve",
+                                    "lost: the next board seeds the trip's highest count again"),
     # suppression_take (n1a-550-reachable-band-1221): read only for its own visit epoch; a new
     # process reads the refusals again from the board on the next search.
     "_suppression_unreachable_take": Restart(REBUILT, "suppression_take",
