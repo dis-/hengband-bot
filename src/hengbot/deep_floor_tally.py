@@ -39,6 +39,8 @@ The keys (a key is left out while it is zero):
   is kept); ``dr``: the uses cast on a member (index and race) of the ``leaving`` set of the floor's
   last landed use (destruction_use ``Memory.note``): survivors of a circle that did not reach them
   (coordinator 2026-12-21, n1-e life-022: 22 of 95 uses);
+- ``ru``: the *Destruction* uses left when the reserve return fired on the floor (destruction_reserve
+  ``MEMORY`` ``fired``, supervisor 2026-12-21; 1 to ``DESTRUCTION_RESERVE_USES``, the line's ``d`` its depth);
 - ``wd``: the wall-digging sounds (wall_digger_sound, coordinator 2026-12-19) -- ``h`` the fresh boards that
   showed one, ``a`` the decisions a sound made (its detection cast, the rod's zap or wait, the haste
   dose: a reason with one of wall_digger_sound ``REASONS``).
@@ -62,6 +64,7 @@ ALIVE, KILLED, ERASED = 0, 1, 2
 LEAVE_WATCH_DECISIONS = 80
 LEAVE_KIND = "leave"   # deep_t1_verdict.LEAVE (no decision module is imported here)
 VERDICT_MEMORY = "_deep_t1_verdict"   # deep_t1_verdict.MEMORY: (turn, kind, reason, acting)
+RESERVE_MEMORY = "_destruction_reserve"   # destruction_reserve.MEMORY: {"peak", "fired"}
 
 
 def _tally_jewels(snapshot) -> Counter:
@@ -171,6 +174,7 @@ class FloorTally:
         if fresh:
             self._tally_leave_watch(policy, snapshot)
         self._tally_digger(policy, snapshot, fresh)
+        self._tally_reserve(policy, snapshot)
         cell = (here.y, here.x)
         if self.position is not None and cell != self.position:
             if max(abs(cell[0] - self.position[0]), abs(cell[1] - self.position[1])) == 1:
@@ -178,6 +182,12 @@ class FloorTally:
         self.cells.add(cell)
         self.position = cell
         self._tally_emit(line)
+
+    def _tally_reserve(self, policy, snapshot) -> None:
+        """``ru``: the uses left of the reserve return fired on this floor."""
+        fired = (getattr(policy, RESERVE_MEMORY, None) or {}).get("fired")
+        if fired and fired[:2] == [snapshot.floor_key[0], snapshot.dungeon_level]:
+            self.counts["ru"] = fired[2]
 
     def _tally_digger(self, policy, snapshot, fresh: bool) -> None:
         """``wd``: the boards with a wall-digging sound (``h``) and the decisions a sound made (``a``:

@@ -13,7 +13,7 @@ from hengbot import arena, bm_tour, recall_stockout_travel, zul_trip
 from hengbot import heroism_potion, quest_optional_carry, realm_spell_book, torch_release
 from hengbot import trap_detection_scrolls
 from hengbot import item_fate, launcher_upgrade, mining_oil_sale, spare_gear, surplus_artifact_sale
-from hengbot import bm_destruction_fund, casting_stat_drain, destruction_means
+from hengbot import bm_destruction_fund, casting_stat_drain, destruction_means, destruction_reserve
 from hengbot.town_pack_budget import (admit_route_piles, explicit_pickup_cells, explicit_pickup_cells_now,
                                       home_take_fits, native_travel_fits, refused_piles)
 from hengbot import destruction_use, ability_gear, consumable_policy, me_capability, town_pack_headroom
@@ -9237,6 +9237,11 @@ class TownMixin:
                 return_start.set_trigger(self, (
                     destruction_use.MEANS_SPENT_TRIGGER
                     if gap == {DESTRUCTION_GATE_LABEL} else "resist-gap"))
+                return True
+            # Supervisor 2026-12-21 (n1-e life-022): the *Destruction* uses left fell to the
+            # reserve on a 50F+ floor; the same return, earlier (destruction_reserve).
+            if destruction_reserve.return_due(self, snapshot):
+                return_start.set_trigger(self, destruction_reserve.RETURN_TRIGGER)
                 return True
             # Owner 2026-11-21 「巻物が尽きたら取り込んだテレポートの杖、杖も尽きたら帰還して補給」: on the
             # floor the finale's regeneration climbed to, its own line, not the supply ledger

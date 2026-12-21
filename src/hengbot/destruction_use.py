@@ -85,7 +85,7 @@ from hengbot import cross_rules, destroyed_ground
 from hengbot.game_messages import shows
 from hengbot import me_absorbed_substitutes as substitutes
 from hengbot.item_reservation import reserved_item_command
-from hengbot import destruction_means
+from hengbot import destruction_means, destruction_reserve
 from hengbot.destruction_means import (  # noqa: F401  -- the readers' names stay here
     HOME_STAFF, POWER, STAFF, STAFF_LEVEL, reliable_skill, staff_home_items, staff_success,
 )
@@ -331,6 +331,11 @@ def _quest_floor(policy, snapshot) -> bool:
     """A fixed or random quest floor: its own rules (the plans, the random quest's give-up and
     exit lock) decide leaving it."""
     return snapshot.floor_key[2] != 0 or policy._on_random_quest_floor(snapshot)
+
+
+def quest_floor(policy, snapshot) -> bool:
+    """``_quest_floor`` for the readers outside this module (destruction_reserve)."""
+    return _quest_floor(policy, snapshot)
 
 
 def gap_here(policy, snapshot, missing) -> frozenset:
@@ -1293,6 +1298,7 @@ def observe(policy, snapshot) -> None:
     setattr(policy, UNSAFE_NOTE, None)
     observe_kept_guardian(policy, snapshot)
     means_spent_loop.observe(policy, snapshot)
+    destruction_reserve.observe(policy, snapshot)
     deep_climb.observe(policy, snapshot)
     deep_fall_guard.observe(policy, snapshot)
     if snapshot.in_town and getattr(policy, "_home_knowledge_current", False):

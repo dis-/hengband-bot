@@ -239,6 +239,9 @@ class Group:
             # n1e-022-destruction-burn-1221: the failed casts and the uses on a landed use's survivors.
             self.per_floor("df", line.get("df", 0))
             self.per_floor("dr", line.get("dr", 0))
+            # destruction-reserve-recall-1221: the reserve returns and the uses they left.
+            self.sums["ru.n"] += "ru" in line
+            self.sums["ru.u"] += line.get("ru", 0)
             self.per_floor("ws", line.get("ws", 0))
             # digging-sound-1219: the wall-digging sound boards and the decisions they made.
             self.per_floor("wd.h", (line.get("wd") or {}).get("h", 0))
@@ -386,6 +389,15 @@ def metrics(group: Group) -> dict:
             if trigger.startswith("stuck")), group.floors)
     out["stuck-deep-recall-ended floors %"] = _share(
         group.tables["return trigger"]["stuck:deep-recall"], group.floors)
+    # destruction-reserve-recall-1221: the floors left by the *Destruction* reserve's return and by the
+    # 11-14 means-spent return (0 uses left), of all floors; the uses the reserve returns left.
+    out["destruction-reserve-ended floors %"] = _share(
+        group.tables["return trigger"]["destruction-reserve"], group.floors)
+    out["means-spent-ended floors %"] = _share(
+        group.tables["return trigger"]["emergency-destruction-means-spent"], group.floors)
+    reserved = group.sums["ru.n"]
+    out["uses left at reserve return (mean)"] = (
+        (group.sums["ru.u"] / reserved, None, reserved, reserved < MIN_COUNT) if reserved else None)
     trips = group.trips
     out["town round trip seconds (median)"] = ((statistics.median(trips), None, len(trips),
                                                len(trips) < 5) if trips else None)
