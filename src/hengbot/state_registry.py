@@ -1822,7 +1822,7 @@ REGISTRY = (
     S("_took_trap_or_terrain_damage", "policy_observation", LIFE,
       "policy_observation: took trap or terrain damage (no comment at its definition)"),
     S("_home_identify_room_epoch", "home_identify_backlog", LIFE,
-      "home_identify_backlog.room_work_key: the town visit epoch of its one walk back to the Home"),
+      "home_identify_backlog.room_work_key: (town visit epoch, walks back to the Home in that visit)"),
     S("_town_visit_epoch", "policy_observation", LIFE,
       "policy_observation: town visit epoch (no comment at its definition)"),
     S("_town_visit_ledger", "policy_observation", LIFE,
@@ -2647,7 +2647,7 @@ RESTART = {
     # (me_powers_refresh ``resume_read_key``) and counts from 0 against it.
     "_absorbed_teleport_casts": Restart(MAY_BE_LOST, "relocation_means",
                                         "the count restarts with the list read again"),
-    # home_identify_backlog ``room_work_key`` (n1a-550-home-full-1221): the town visit's one walk
+    # home_identify_backlog ``room_work_key`` (n1a-550-home-full-1221): the town visit's bounded walks
     # back to the Home for the *Identify* backlog.  Lost on a restart, the next process may walk
     # back once more in the same visit; the take's admission and the pack budget still bound it.
     "_home_identify_room_epoch": Restart(MAY_BE_LOST, "home_identify_backlog",

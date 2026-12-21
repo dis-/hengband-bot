@@ -1384,6 +1384,10 @@ class HomeMixin:
             # (home_cap ``yield_to_equipment``).
             home_cap.yield_to_equipment(self)
             return None
+        # The relief's own wait for an identification source is the take of the Home's own
+        # *Identify* when the Home holds it (home_identify_backlog, n1-a life-550 2026-12-22).
+        if (take_key := home_identify_backlog.relief_take_key(self, snapshot, relief)) is not None:
+            return take_key
         if self._home_full_relief_waits(snapshot, relief):
             return None
         sale = relief.sale
