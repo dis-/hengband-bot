@@ -15,6 +15,9 @@ _PROCESS_SESSION_ID: str | None = None
 
 # ``CalibrationMixin._calibration_acquisition``'s answer for a calibration no dump can give.
 UNACQUIRABLE = "calibration-unacquirable:"
+# character_sheet ``temporary_bonuses``: the refusal of a dump whose board showed a timed effect
+# the sheet cannot subtract; it runs out with game time (``_calibration_reask_after_timed_effect``).
+TIMED_EFFECT_REFUSAL = "unknown-timed-effect:"
 
 
 def process_calibration_session_id() -> str:
@@ -292,6 +295,21 @@ class CalibrationMixin:
             self.request_character_dump()
             return None
         return calibration
+
+    def _calibration_reask_after_timed_effect(self, snapshot: Snapshot) -> None:
+        """A dump refused for a timed effect is asked again once the board shows none
+        (``_calibration_acquisition``: requested only when the bar holds no effect the sheet
+        cannot subtract and no dump is on the way).
+
+        The cadence's dump (every 1800 s) was the only other asker, and the finale preparation
+        asked only for itself: n1-a life-550 (2026-12-21 11:44:40-11:44:49, back from Angband 94F
+        without its only confusion resistance) kept ``unknown-timed-effect:resist_acid,...`` from a
+        dump refused in the dungeon (compose_skipped 49 times since 09:48), the town search answered
+        ``calibration-required`` on an empty status bar and searched nothing, and the depth gate
+        stopped the visit on ``depth-gate:destination-94:missing-resist_conf``."""
+        if (self._character_calibration is None
+                and (self._calibration_unavailable_reason or "").startswith(TIMED_EFFECT_REFUSAL)):
+            self._calibration_acquisition(snapshot)
 
     def _calibration_acquisition(self, snapshot: Snapshot) -> str | None:
         """The calibration's next step for a reader that cannot go on without it (finale_prep's
