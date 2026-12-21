@@ -30943,5 +30943,16 @@
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
+  },
+  "home_identify_backlog.py:room_work_key": {
+    "classification": "producer",
+    "rows": [
+      "home-relief"
+    ],
+    "context": "Called only from town_terminal.waived_departure_key (the town end's top-up waiver) before it waives free_pack_slots_ready.",
+    "evidence": "Returns the full-Home relief's key through _town_producer_entry (carried *Identify*), or the shop:travel approach key to the Home with the *Identify* working-stack take bound (once per town visit); None departs as before. n1-a life-550 2026-12-21.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
   }
 }

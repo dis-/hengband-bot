@@ -5465,6 +5465,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "home_identify_backlog.py:room_work_key": {
+    "classification": "producer",
+    "rows": [
+      "home-relief"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "home_identify_backlog.py:source_available": {
     "classification": "data",
     "rows": [
