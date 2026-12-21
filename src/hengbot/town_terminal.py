@@ -2702,6 +2702,12 @@ def waived_departure_key(policy: Any, board: Any, leaves: tuple[str, ...], *,
         # One free slot is adequate only while nothing legal can make room: a full Home's
         # *Identify* backlog whose means now exists still can (home_identify_backlog
         # ``room_work_key``, n1-a life-550 2026-12-21); None departs as before.
+        # After a "pack-full" return the visit makes room before it departs in the same shape
+        # (pack_full_room, coordinator 2026-12-22).
+        from hengbot import pack_full_room
+        room = pack_full_room.room_key(policy, board)
+        if room is not None:
+            return room
         from hengbot import home_identify_backlog
         room = home_identify_backlog.room_work_key(policy, board)
         if room is not None:

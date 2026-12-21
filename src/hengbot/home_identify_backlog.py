@@ -128,6 +128,19 @@ def source_available(policy: Any, snapshot: Any, *, full: bool) -> str | None:
     return None
 
 
+
+def first_home_stack(policy: Any, item: Any, stock: list) -> bool:
+    """``item`` is a row of the Home's first *Identify* stack's kind: the take is asked by kind.
+
+    The Home's *Identify* stands in several rows of one signature (99, 99, 17), and the take's
+    composer resolves the bound signature to its own row (policy_home
+    ``_atomic_home_withdraw_dispatch_key``), not always the first one.  Identity with the first
+    row refused that take as an ordinary one against the pack reserve: n1-a life-550 2026-12-22
+    07:55 (one free slot) bound the working stack, walked back to the Home and never withdrew it.
+    """
+    return item is stock[0] or policy._item_signature(item) == policy._item_signature(stock[0])
+
+
 def home_missing(policy: Any, snapshot: Any, item: Any) -> int:
     """The *Identify* a Home take of ``item`` (a Home shelf stack) brings for the backlog.
 
@@ -136,7 +149,7 @@ def home_missing(policy: Any, snapshot: Any, item: Any) -> int:
     if not is_star_identify(item):
         return 0
     stock = home_stock(policy)
-    if not stock or item is not stock[0] or not policy._home_is_full(snapshot):
+    if not stock or not first_home_stack(policy, item, stock) or not policy._home_is_full(snapshot):
         return 0
     if policy._carried_identification_source(snapshot, full=True) is not None:
         return 0

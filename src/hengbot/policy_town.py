@@ -1,7 +1,7 @@
 from __future__ import annotations
 from hengbot.class_roles import plays_as_warrior
 from hengbot.home_full_relief import relief_of
-from hengbot import equipment_target, magic_absorption, store_potion_stock, store_settlement
+from hengbot import equipment_target, pack_full_room, magic_absorption, store_potion_stock, store_settlement
 from hengbot.quest_strategies import heal_potion_svals
 from hengbot.item_identity import same_memory
 from hengbot import equipment_rules, finale_bm_tour, finale_descent, finale_hold, finale_prep, finale_teleport_tour
@@ -6779,6 +6779,7 @@ class TownMixin:
 
     def _record_visit_departure(self, snapshot, cause, minimum, outcome, method, depth, closed_work):
         free = PACK_CAPACITY - len(snapshot.inventory)
+        pack_full_room.note_departure(self, free)
         record = {
             "time": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
             "process_session_id": f"{os.getpid()}:{self._calibration_session_id}",
