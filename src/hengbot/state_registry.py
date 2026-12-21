@@ -2028,6 +2028,9 @@ REGISTRY = (
       "policy_town: identification need (no comment at its definition)"),
     S("_outpost_fare_recovering", "policy_town", LIFE,
       "policy_town: outpost fare recovering (no comment at its definition)"),
+    S("_outpost_fare_dive", "policy_town", LIFE,
+      "policy_town: the Outpost fare recovery handed the way home to the fundraising dive "
+      "(no legal sale funded it); cleared at the Outpost or when the fare is in the purse"),
     S("_outpost_fare_sale_prices", "policy_town", LIFE,
       "policy_town: outpost fare sale prices (no comment at its definition)"),
     S("_supply_stockout_gold_target", "policy_town", LIFE,
@@ -2632,6 +2635,14 @@ _ONCE = "the record's own once-per-process mark: a new process reads its record 
 _CACHE = "the record's own write cache: a new process writes its first record"
 
 RESTART = {
+    # policy_town ``_outpost_fare_recovery_key`` (n1a-550-outpost-fare-1221): asked on every town
+    # board away from the Outpost while the purse is under TOWN_TELEPORT_COST (policy.py).  In an
+    # inn town the next process finds the same failed sale (no surplus, nothing above the
+    # departure targets) and sets it again before any store is entered; in Zul (no inn) it is
+    # set from the purse under the fare and fundraising_route ``dives`` POVERTY alone.
+    "_outpost_fare_dive": Restart(REBUILT, "policy_town",
+                                  "the next town board under the fare re-reads the failed sale "
+                                  "(inn town) or the purse and the dive (Zul) and sets it again"),
     # suppression_take (n1a-550-reachable-band-1221): read only for its own visit epoch; a new
     # process reads the refusals again from the board on the next search.
     "_suppression_unreachable_take": Restart(REBUILT, "suppression_take",

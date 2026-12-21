@@ -648,6 +648,22 @@ class HomeMixin:
             home_cash_sale.end(self)
             self._bm_fund_sweep_ended = self._town_visit_epoch
 
+    def _home_sweep_fare(self) -> bool:
+        """The sweep sells for the Outpost fare (policy_town ``_outpost_fare_recovery_key``).
+
+        Owner 2026-12-21 「自宅に換金アイテムが大量にあるのだから換金すればよいだろう」: while the
+        recovery runs, the sweep takes one ware at a time (``_home_sweep_reserved_slots``) and its
+        most valuable one first (item_fate ``urgent_sweep_wares``)."""
+        return bool(getattr(self, "_outpost_fare_recovering", False))
+
+    def _home_sweep_reserved_slots(self) -> int:
+        """Pack slots the sweep leaves free: the batch's reserve, or none for the fare's one ware.
+
+        Ordinarily max(HOME_BATCH_RESERVED_SLOTS, MIN_FREE_PACK_SLOTS) = 5, so the sweep needs 6
+        free of PACK_CAPACITY 23 (n1-a life-550 2026-12-21 18:12: 19 carried, 4 free, refused).
+        The fare's take is one ware sold at once in this town: one free slot suffices."""
+        return 0 if self._home_sweep_fare() else max(HOME_BATCH_RESERVED_SLOTS, MIN_FREE_PACK_SLOTS)
+
     def _home_junk_sweep_capacity(self, snapshot: Snapshot) -> bool:
         """The sweep's standing gates: pack room and weight, a Home this visit may still enter.
 
@@ -658,8 +674,7 @@ class HomeMixin:
         home_visit = getattr(self, "_home_visit", None)
         return not (
             self._inventory_overweight(snapshot)
-            or PACK_CAPACITY - len(snapshot.inventory)
-            <= max(HOME_BATCH_RESERVED_SLOTS, MIN_FREE_PACK_SLOTS)
+            or PACK_CAPACITY - len(snapshot.inventory) <= self._home_sweep_reserved_slots()
             or self._town_store_blocked_under_applicable_bound(STORE_HOME)
             or (home_visit is not None
                 and home_visit.attempts_used >= home_visit.attempt_limit))
@@ -2421,8 +2436,8 @@ class HomeMixin:
         on one census (n1-b life-443 2026-12-09: in sale order the batches broke after 1-4
         takes)."""
         room = min(self._home_junk_sweep_left(snapshot), relief.remaining,
-                   free_slots(snapshot)
-                   - max(HOME_BATCH_RESERVED_SLOTS, MIN_FREE_PACK_SLOTS))
+                   free_slots(snapshot) - self._home_sweep_reserved_slots(),
+                   1 if self._home_sweep_fare() else PACK_CAPACITY)
         wares = item_fate.urgent_sweep_wares(
             self, snapshot, self._home_sweep_addressable(stock), max(1, room))
         if not wares:
@@ -2445,7 +2460,9 @@ class HomeMixin:
     def _home_sweep_batch_grows(self, snapshot: Snapshot, relief: HomeFullRelief) -> bool:
         """The sweep's batch may take another ware: its visit bound (``_home_junk_sweep_left``)
         and the pack above the sweep's reserve (``_home_junk_sweep_capacity``) admit it."""
+        # The fare's take is one ware, sold before the next (``_home_sweep_fare``).
         return bool(relief.remaining > 0 and self._home_junk_sweep_left(snapshot) > 0
+                    and not (self._home_sweep_fare() and relief.carried)
                     and self._home_junk_sweep_capacity(snapshot))
 
     def _home_full_relief_file_take(

@@ -8592,15 +8592,27 @@ class TownMixin:
         }
 
     def _outpost_return_fare(self, snapshot: Snapshot) -> int:
-        """Reserve the game's inn fare when a non-Outpost town is known.
+        """The gold every spend in a town away from the Outpost leaves for the way home.
 
-        Legacy boards without a recoverable town id keep their old budget;
-        current game boards export the town id (or known landmarks recover it).
+        The one reserve of a cross-town stay: purchases (item_reservation ``purchase_funded``),
+        the black-market funds (bm_destruction_fund), the Morivant rumours and the Zul cures
+        (zul_trip ``_cure_key``) all spend only above it.  Zul has no inn
+        (TOWN_TELEPORT_BUILDING_TYPES; spells-world.cpp tele_town lists the towns an inn sends
+        to): its way home is the walk to an inn town and that inn's TOWN_TELEPORT_COST, so it
+        keeps the same fare (n1-a life-550 2026-12-21 18:11: a Zul cure left 114 gold and the
+        walk back reached Angwil without the fare).  Once the recovery has handed the way home
+        to a fundraising dive (``_outpost_fare_dive``) there is no fare left to keep: the dive's
+        food and supplies are bought with what the purse holds.  Legacy boards without a
+        recoverable town id keep their old budget.
         """
+        if getattr(self, "_outpost_fare_dive", False):
+            return 0
+        from hengbot.policy_constants import ZUL_TOWN_ID
+        town = self._effective_town_id(snapshot)
         return (TOWN_TELEPORT_COST
                 if (snapshot.in_town or snapshot.store is not None)
-                and self._effective_town_id(snapshot) > OUTPOST_TOWN_ID
-                and self._effective_town_id(snapshot) in TOWN_TELEPORT_BUILDING_TYPES else 0)
+                and town > OUTPOST_TOWN_ID
+                and (town in TOWN_TELEPORT_BUILDING_TYPES or town == ZUL_TOWN_ID) else 0)
 
     def _outpost_fare_recovery_key(self, snapshot: Snapshot) -> str | None:
         """Own a broke traveller's sale and return until Outpost arrival.
@@ -8613,11 +8625,29 @@ class TownMixin:
             return None
         if self._effective_town_id(snapshot) == OUTPOST_TOWN_ID:
             self._outpost_fare_recovering = False
+            self._outpost_fare_dive = False
             return None
-        if not self._outpost_return_fare(snapshot):
+        dive = getattr(self, "_outpost_fare_dive", False)
+        fare_in_purse = snapshot.player.gold >= TOWN_TELEPORT_COST
+        if self._effective_town_id(snapshot) not in TOWN_TELEPORT_BUILDING_TYPES:
+            # No inn here (Zul): the walk to an inn town comes first (zul_trip).  Short of
+            # the fare with the dive open, the stay's food is bought with the purse
+            # (``_outpost_return_fare`` 0), as in an inn town after a failed sale.
+            if not (dive or fare_in_purse) and fundraising_route.dives(
+                    self, snapshot, fundraising_route.POVERTY):
+                self._outpost_fare_dive = True
             return None
+        if not (dive or self._outpost_return_fare(snapshot)):
+            return None
+        if dive:
+            # The dive (below) owns the way home until it brings the fare: then the
+            # ordinary return to the Outpost, where the Home is.
+            if not fare_in_purse:
+                return None
+            self._outpost_fare_dive = False
+            self._outpost_fare_recovering = True
         active = getattr(self, "_outpost_fare_recovering", False)
-        if not active and snapshot.player.gold >= TOWN_TELEPORT_COST:
+        if not active and fare_in_purse:
             return None
         if not active:
             if snapshot.store is None and not snapshot.player.recalling:
@@ -8719,7 +8749,34 @@ class TownMixin:
                         self._store_sale_refused.add(store_type)
                         break
                     options.append((store_type, item, surplus))
+        dive_earns = fundraising_route.dives(self, snapshot, fundraising_route.POVERTY)
         if not options:
+            # Then the Home's surplus (owner 2026-12-21 「自宅に換金アイテムが大量にあるのだから
+            # 換金すればよいだろう」): the Home is the same stock in every town, so its census and
+            # the existing sweep's take and sale come before any reserved supply or the dive.
+            from hengbot import home_cash_sale
+            remedy = home_cash_sale.fare_remedy(self, snapshot)
+            at_home = snapshot.store is not None and snapshot.store.store_type == STORE_HOME
+            if remedy == home_cash_sale.FARE_SWEEP or (remedy == home_cash_sale.FARE_READ and at_home):
+                # The Home stage owns the board: its census, the sweep's take, the sale.
+                return None
+            if remedy == home_cash_sale.FARE_READ:
+                if snapshot.store is not None:
+                    self._close_store_visit("outpost-fare-home-census")
+                    self.last_reason = "shop:outpost-fare-seek-sale-leave"
+                    self._offer_execution(
+                        LEAVE_STORE_KEY, producer="shop-sell", work_id="outpost-fare:leave",
+                        next_step="store.leave.send", expected_effect="outside-store",
+                    )
+                    return LEAVE_STORE_KEY
+                step = self._shopping_approach_step(snapshot, STORE_HOME, requester="shop-sell")
+                if step is not None:
+                    self.last_reason = "shop:outpost-fare-sale-approach"
+                    return self._town_producer_entry(
+                        "_shopping_approach_key",
+                        lambda: self._shopping_approach_key(snapshot, step, self.last_reason),
+                        family="shop-sell")
+                home_cash_sale.fare_census_refused(self, snapshot)
             ledger = self._supply_ledger(snapshot, self._planned_depth())
             reserved = []
             for item in snapshot.inventory:
@@ -8736,7 +8793,17 @@ class TownMixin:
                 if status is None or (status.kind == "food"
                                       and snapshot.player.food_type == FOOD_TYPE_MANA):
                     continue
-                available = min(item.count, status.count - status.required_return)
+                # A character that can earn the fare by the fundraising dive (below) sells
+                # nothing below what the next departure buys back (the procurement target,
+                # ``required_departure``): the dive lives on that food and those escapes, and
+                # a broke traveller cannot rebuy them.  n1-a life-550 2026-12-21 18:11: all
+                # 14 rations (return floor 0) and 3 of 15 Teleports (target 15) fetched 112
+                # of the 386 gold missing and left it with no food in Angwil.  A shallower
+                # character has no dive for the gold: it keeps releasing down to the return
+                # floor (#47, life-192).
+                floor = (max(status.required_return, status.required_departure)
+                         if dive_earns else status.required_return)
+                available = min(item.count, status.count - floor)
                 if available <= 0:
                     continue
                 for store_type in stores:
@@ -8747,6 +8814,16 @@ class TownMixin:
             # Plentiful means units releasable above the existing return floor;
             # pack order and normal store order provide deterministic ties.
             options = sorted(reserved, key=lambda option: -option[2])
+        if not options and dive_earns:
+            # No legal sale funds the fare: the existing fundraising dive earns it from
+            # here.  Word of Recall keeps the wilderness position (world-movement-processor.cpp
+            # recall_player: the way up sets no position), so it brings the character back
+            # to this town; the fare then sends it home (above).
+            self._outpost_fare_recovering = False
+            self._outpost_fare_dive = True
+            print("<outpost-fare-dive> no legal sale funds the Outpost fare: the fundraising "
+                  f"dive earns it (gold {snapshot.player.gold})", flush=True)
+            return None
         if snapshot.store is not None:
             store_type = snapshot.store.store_type
             pending = self._batch_sell_pending

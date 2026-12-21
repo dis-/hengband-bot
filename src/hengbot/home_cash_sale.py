@@ -159,6 +159,47 @@ def end(policy: Any) -> None:
     _state(policy)["ended"] = policy._town_visit_epoch
 
 
+FARE_CENSUS = "fare_census"
+FARE_SWEEP = "sweep"
+FARE_READ = "census"
+
+
+def fare_remedy(policy: Any, snapshot: Any) -> str | None:
+    """The Home's part in a broke traveller's Outpost fare (policy_town ``_outpost_fare_recovery_key``).
+
+    Owner 2026-12-21, verbatim: 「その直しを入れても良いが、そもそも自宅に換金アイテムが大量にある
+    のだから換金すればよいだろう」.  The Home is one inventory in every town (store/cmd-store.cpp
+    decide_store_town_index: the Home and the Museum always use the Outpost's store), so the
+    Home of the town the fare is short in holds the whole stock.
+
+    ``FARE_SWEEP``: the current census holds a ware the existing sweep sells -- its urgent ware
+    (``item_fate.urgent_sweep_ware``: the cash wares under the fundraising line, the Black Market
+    fund) or, within the stay's bound, its ordinary ware (``item_fate.ordinary_sweep_ware``).  The
+    same judgement as the sweep's own walk (policy_home ``_begin_home_junk_sweep``), no second one;
+    its gates (``_home_full_sale_candidate``: retention, reservations, named keeps,
+    identification) stay.  ``FARE_READ``: the census is stale and has not been read at this gold
+    and pack (each sale invalidates it).  None: no Home here, no room or bound for the sweep, or
+    nothing on the shelf it sells.
+    """
+    if (not policy._home_available(snapshot) or not policy._home_junk_sweep_capacity(snapshot)
+            or policy._home_junk_sweep_left(snapshot) <= 0):
+        return None
+    if not policy._home_knowledge_current:
+        return None if _state(policy).get(FARE_CENSUS) == _census_mark(policy, snapshot) else FARE_READ
+    stock = policy._home_knowledge_items
+    if item_fate.urgent_sweep_ware(policy, snapshot, stock) is not None:
+        return FARE_SWEEP
+    if (policy._home_junk_sweep_swept() < item_fate.SWEEP_LIMIT_PER_STAY
+            and item_fate.ordinary_sweep_ware(policy, snapshot, stock) is not None):
+        return FARE_SWEEP
+    return None
+
+
+def fare_census_refused(policy: Any, snapshot: Any) -> None:
+    """The Home cannot be reached for its census at this gold and pack: not asked again."""
+    _state(policy)[FARE_CENSUS] = _census_mark(policy, snapshot)
+
+
 def observe(policy: Any, snapshot: Any) -> None:
     """Remember whether the current census holds a cash ware (read while it is stale)."""
     # Read whatever the gold: a line raised later (the Restore Mana circuit's next leg,
