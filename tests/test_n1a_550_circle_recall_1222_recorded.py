@@ -18,7 +18,7 @@ DECLARED hand-given values (the checkpoint's budget has no crater count; main ne
 before row 0 the budget's ``sealed`` holds ``{"14": 1}`` (the 03:41:49 crater dive; the 03:43:53 one
 is not given, which would have given the target up before this visit) and the pending dive's
 ``sealed`` is True (the 03:45:09 decision on the Mountain 50F was stuck:destroyed-circle-recall).
-Fixture: the checkpoint's policy.pkl, its 18 journal rows and the calibration sidecar, unchanged
+Fixture: the checkpoint's policy.pkl, its 18 journal rows, the calibration and Home history sidecars, unchanged
 (tests/fixtures/n1a-550-circle-recall-1222, xz).  Not verified here: the Angband landing after
 the switch (not recorded), and the rows after the departure.
 """
@@ -34,7 +34,7 @@ from tempfile import TemporaryDirectory
 
 from hengbot import conquest_budget
 from hengbot.policy import staged_prompt_chain_matches
-from hengbot.town_arrival_checkpoint import JOURNAL_FILE, POLICY_FILE
+from hengbot.town_arrival_checkpoint import JOURNAL_FILE, POLICY_FILE, SIDECAR_DIRECTORY, SIDECAR_MANIFEST
 from replay_town_arrival import adopt_calibration, cli_driver, decisions, restore
 
 FIXTURE = Path(__file__).with_name("fixtures") / "n1a-550-circle-recall-1222"
@@ -52,6 +52,12 @@ class N1a550CircleRecall1222Test(unittest.TestCase):
         (visit / POLICY_FILE).write_bytes(lzma.decompress((FIXTURE / "policy.pkl.xz").read_bytes()))
         (visit / JOURNAL_FILE).write_bytes(gzip.compress(
             lzma.decompress((FIXTURE / "journal.jsonl.xz").read_bytes())))
+        # The arrival's Home history (4913 records): restore writes it where the restored policy
+        # reads it, so another test's history in this process's runtime is not the one read.
+        (visit / SIDECAR_MANIFEST).write_bytes((FIXTURE / SIDECAR_MANIFEST).read_bytes())
+        (visit / SIDECAR_DIRECTORY).mkdir()
+        (visit / SIDECAR_DIRECTORY / "_home_disposal.history_path").write_bytes(
+            lzma.decompress((FIXTURE / "home-history.json.xz").read_bytes()))
         runtime = Path(holder.name) / "runtime"
         runtime.mkdir()
         policy = restore(visit, runtime)
