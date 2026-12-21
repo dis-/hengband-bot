@@ -2640,6 +2640,11 @@ _ONCE = "the record's own once-per-process mark: a new process reads its record 
 _CACHE = "the record's own write cache: a new process writes its first record"
 
 RESTART = {
+    # home_identify_backlog ``room_work_key`` (n1a-550-home-full-1221): the town visit's one walk
+    # back to the Home for the *Identify* backlog.  Lost on a restart, the next process may walk
+    # back once more in the same visit; the take's admission and the pack budget still bound it.
+    "_home_identify_room_epoch": Restart(MAY_BE_LOST, "home_identify_backlog",
+                                         "one more walk back to the Home in the same visit"),
     # policy_town ``_outpost_fare_recovery_key`` (n1a-550-outpost-fare-1221): asked on every town
     # board away from the Outpost while the purse is under TOWN_TELEPORT_COST (policy.py).  In an
     # inn town the next process finds the same failed sale (no surplus, nothing above the
