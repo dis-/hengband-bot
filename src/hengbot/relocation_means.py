@@ -54,8 +54,10 @@ def absorbed_teleportation(policy, snapshot) -> AbsorbedMeans | None:
     """The absorbed Teleportation as a relocation means now, else None: a power the ``m`` command
     casts on this board (sighted, unconfused: ``cast_blocked``) with a charge, under the scroll
     finders' refusals and the quests' absorbed-teleport ban (quest_no_teleport.forbids_absorbed)."""
+    from hengbot import me_device_attacks  # import cycle
     power = me_absorbed_substitutes.TELEPORTATION
     if (cast_blocked(snapshot) or not me_capability.has(policy, snapshot, *power)
+            or power[0] in me_device_attacks.stale_kinds(policy)
             or me_capability.charges(policy, snapshot, *power) <= 0):
         return None
     if (quest_no_teleport.forbids_absorbed(policy, snapshot) or policy._relocation_refused(snapshot)
@@ -63,6 +65,22 @@ def absorbed_teleportation(policy, snapshot) -> AbsorbedMeans | None:
         return None
     return AbsorbedMeans(slot="absorbed:staff:4", name=NAME, count=1, tval=TVAL_SCROLL,
                          sval=SV_SCROLL_TELEPORT, aware=True, known=True)
+
+
+def cast_sent(policy) -> None:
+    """A cast of the absorbed Teleportation was composed: the staff list shown before it is stale
+    (me_device_attacks ``mark_stale``) until the game shows it again.  The shown count is what
+    ``absorbed_teleportation`` reads, and a cast does not change it: the next board's head reads
+    the list (me_powers_refresh ``resume_read_key``, the browse ``bA``, no game time), and until
+    then a stale list is no means, so the Teleportation scroll is read in its place.
+
+    n1-c life-246 (Zombie Magic-Eater Lv33, Angband 38F, 2026-12-22 00:38:02-09): the staff list
+    shown at turn 2408974 held テレポート 12/12; the walled-off quest search's ladder cast ``mAe`` 13
+    times (12 landings and one 「呪文をうまく唱えられなかった！」) on that count, and the 13th pick found
+    the power empty: cmd-magiceat.cpp:409-412 prints 「その魔法は使用回数が切れている。」, erases it
+    and asks again, so 「どの魔力を使いますか？」 stayed open (stuck-prompt)."""
+    from hengbot import me_device_attacks  # import cycle
+    me_device_attacks.mark_stale(policy, {me_absorbed_substitutes.TELEPORTATION[0]})
 
 
 def departure_urgent(policy, snapshot) -> bool:

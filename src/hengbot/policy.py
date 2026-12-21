@@ -11324,7 +11324,10 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             # the suffix me_device_attacks_input answers its prompts for.
             from hengbot import me_absorbed_substitutes
             reason = (self.last_reason or "relocation").removesuffix(me_absorbed_substitutes.CAST_SUFFIX)
-            return me_absorbed_substitutes.cast(self, snapshot, me_absorbed_substitutes.TELEPORTATION, reason)
+            cast = me_absorbed_substitutes.cast(self, snapshot, me_absorbed_substitutes.TELEPORTATION, reason)
+            if cast is not None:
+                relocation_means.cast_sent(self)  # the shown count is stale until read again
+            return cast
         from hengbot import realm_spells
         if not suffix and item.is_recall_scroll and snapshot.dungeon_level == 0 \
                 and not snapshot.player.recalling:
