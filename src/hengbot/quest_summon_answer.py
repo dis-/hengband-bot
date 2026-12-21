@@ -816,10 +816,13 @@ def _note_group(policy, snapshot, navigator) -> None:
     navigator.summon_comes_basis = {index: basis for index, basis in navigator.summon_comes_basis.items()
                                     if index in navigator.summon_group}
     if navigator.summon_target is not None and navigator.summon_target not in navigator.summon_group:
-        # The member lured is gone: the next one starts its own wait.  (With no member lured the
-        # holds for what acts on the player keep counting: n1-c life-217, see ``after_key``.)
+        # The member lured is gone.  The count is not set back here: the next member the lure picks
+        # starts its own wait (``_lure``), and the holds for what acts on the player keep counting
+        # (n1-c life-217, see ``after_key``).  Set back here, the wait for the rest of the group
+        # began again each time a closed-on member left the board: n1-c life-245 (Quest 33,
+        # 2026-12-21), the 巨大火アリ at [23,74] walked to past the cap and then out of view, and 200
+        # more holds for the ones hiding by the tree columns.
         navigator.summon_target = None
-        navigator.summon_hold = 0
 
 
 # -- after the disengage: the steps ------------------------------------------------------
@@ -1244,8 +1247,13 @@ def after_key(policy, snapshot, navigator, plan, board) -> str | None:
             or snapshot.player.blind or snapshot.player.confused):
         return None
     acting = acting_around(policy, snapshot, navigator)
+    # A blow or a shot does not set the wait's count back: the count is the holds spent on the group,
+    # and its cap (``enemy_wait_turns``) is the one point where the kept verdicts are read again and
+    # the members that did not come are closed on (owner 2026-11-25 (b)-3).  n1-c life-245 (Quest 33,
+    # 2026-12-21 10:20:45-10:23:19, the queens dead): each newly arrived 巨大火アリ shot set it to 0, so
+    # the holds for the ones hiding by the tree columns [24..25,53..55] (``never_comes`` kept True)
+    # never reached the cap: 44 hold runs of at most 42 between the shots, until the floor-dwell stop.
     if (struck := _strike_around(policy, snapshot, board, acting)) is not None:
-        navigator.summon_hold = 0
         return struck
     # What fires at the player from out of view and no blow or shot reaches: no wait in its line
     # (owner 2026-11-19 「有効な場所で待つ」), closed on to be shot or left (``fire_answer_key``).
