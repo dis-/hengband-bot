@@ -7356,6 +7356,20 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "loadout_memory.py:_digest": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "loadout_memory.py:search_key": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "locked_doors.py:pick_key": {
     "classification": "data",
     "rows": [
@@ -12756,6 +12770,13 @@
     "delegation": "selected child; no independent success"
   },
   "policy_equipment.py:EquipmentMixin._launcher_enchant_purchase": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "policy_equipment.py:EquipmentMixin._loadout_memory_inputs": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -24517,6 +24538,13 @@
     "delegation": "selected child; no independent success"
   },
   "warrior_optimization.py:_loadout_key": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "warrior_optimization.py:_search_memory_key": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"

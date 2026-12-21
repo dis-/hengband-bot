@@ -43,6 +43,7 @@ from hengbot.equipment_transaction_planner import (
     plan_equipment_transactions,
 )
 from hengbot.equipment_class_profile import EQUIPMENT_CLASS_PROFILES
+from hengbot.loadout_memory import ANSWER_MEMORY, ANSWER_SEARCH, search_key
 from hengbot.equipment_utility import with_destruction_means
 from hengbot import angband_cap, equipment_rules, finale_style
 from hengbot.me_loadout_offense import (
@@ -224,11 +225,12 @@ def finale_seed_loadouts(
     require_light: bool, require_body: bool, required_flags: frozenset[int],
     depth: int | None, intrinsic_abilities: frozenset[str], has_destruction: bool,
     staff_gate, deadline: float,
-) -> tuple[Loadout, ...]:
+):
     """The sets first in the finale's order over every combination of the owned gear
-    (warrior_loadout_search.finale_exhaustive_search), from the evaluator's own figures: the
-    search's key of a set is its equipment_optimizer ``finale_rank``.  The static requirements
-    are the given depth's, else the deepest band's (the finale's 99F/100F)."""
+    (warrior_loadout_search.finale_exhaustive_search, its FinaleSearchResult), from the
+    evaluator's own figures: the search's key of a set is its equipment_optimizer
+    ``finale_rank``.  The static requirements are the given depth's, else the deepest band's
+    (the finale's 99F/100F)."""
     figures = FinaleFigures(
         base_speed=defense.base_speed,
         intrinsic_flags=intrinsic_flags,
@@ -254,7 +256,7 @@ def finale_seed_loadouts(
             has_destruction=has_destruction, require_light=require_light,
             staff_gate=staff_gate),
         deadline=deadline)
-    return found.loadouts
+    return found
 
 
 def destination_encounter_depth(snapshot, knowledge, *, cap_lifted: bool = False) -> int:
@@ -1024,8 +1026,23 @@ def prepare_warrior_optimization(
     destination_floor: int | None = None,
     gate_floor: int | None = None,
     haste_sustained: bool = False,
+    search_memory=None,
+    knowledge_key: str | None = None,
+    closure_time_cap: float = CLOSURE_TIME_CAP_SECONDS,
+    finale_search_seconds: float = FINALE_SEARCH_SECONDS,
 ) -> WarriorOptimizationPreparation:
     """Evaluate and plan without emitting any game command.
+
+    ``search_memory`` (loadout_memory ``SearchMemory``; None: no memory, the tests' default):
+    the search's key (``_search_memory_key``: every input the search below reads) is looked up
+    before searching.  A complete remembered answer of the key is the result, as if just
+    computed (the search is deterministic in its inputs; only a time limit can cut it, and a
+    cut answer is never remembered as complete).  Otherwise the search runs as without a
+    memory, and its answer is remembered under the key.  The memory never changes what the
+    search computes: one question, one computation (owner 2026-11-24 and 2026-12-17).
+    ``knowledge_key`` (warrior_optimizer_knowledge_key) spares the key the knowledge's digest.
+    ``closure_time_cap`` and ``finale_search_seconds``: the search's limits (the background
+    worker's are its own, loadout_worker).
 
     ``destination_floor`` (destination_band_floor): the depth-band descent's floor, passed to
     ``optimize_loadout``; so is ``gate_floor`` (depth_gap_gear.gate_floor: the first floor of the
@@ -1232,8 +1249,29 @@ def prepare_warrior_optimization(
         # Free Action first; when no complete loadout can wear it (a cursed
         # piece pinned in its slot, say), the search without it stands.
         flag_sets.insert(0, required_flags | {TR_FREE_ACT})
-    closure_deadline = monotonic() + CLOSURE_TIME_CAP_SECONDS
-    for flags in flag_sets:
+    search_started = monotonic()
+    memory_key = remembered = None
+    memory_mode = "finale" if finale else "ordinary"
+    if search_memory is not None:
+        try:
+            memory_key, memory_parts = _search_memory_key(
+                items, current, pinned, search_excluded_item_ids, identification_exempt_item_ids,
+                inputs, encounter_depth, knowledge_key or warrior_optimizer_knowledge_key(knowledge),
+                intrinsic_abilities, intrinsic_flags, tuple(flag_sets), repair_flags,
+                require_light, require_body, search_factory, depth, has_destruction, staff_gate,
+                finale, cap_lifted, destination_floor, gate_floor, haste_sustained,
+                tuple(snapshot.inventory) if obtainable_ammunition is None
+                else obtainable_ammunition)
+        except TypeError:
+            memory_key = None
+    if memory_key is not None:
+        remembered_entry, remembered = search_memory.exact(
+            memory_key, memory_parts, memory_mode, items)
+        if remembered is not None:
+            search_memory.note_answer(ANSWER_MEMORY, remembered_entry)
+    finale_complete = True
+    closure_deadline = monotonic() + closure_time_cap
+    for flags in (() if remembered is not None else flag_sets):
         def optimize(candidates):
             budget = timeout_seconds
             if search_factory is enumerate_single_slot_variants:
@@ -1292,15 +1330,17 @@ def prepare_warrior_optimization(
 
         # The finale's order (owner 2026-11-24): its exhaustive search over the owned gear
         # puts the sets first in that order among the candidates, whatever the slot count.
-        finale_seeds = (
-            finale_seed_loadouts(
+        finale_seeds: tuple[Loadout, ...] = ()
+        if finale is True:
+            found = finale_seed_loadouts(
                 items, inputs, defense, intrinsic_flags, current=current, pinned=pinned,
                 excluded_item_ids=search_excluded_item_ids, require_light=require_light,
                 require_body=require_body, required_flags=flags, depth=depth,
                 intrinsic_abilities=intrinsic_abilities.intersection(ABILITY_FLAG),
                 has_destruction=has_destruction, staff_gate=staff_gate,
-                deadline=min(closure_deadline, monotonic() + FINALE_SEARCH_SECONDS))
-            if finale is True else ())
+                deadline=min(closure_deadline, monotonic() + finale_search_seconds))
+            finale_seeds = found.loadouts
+            finale_complete = found.complete
         if search_factory is enumerate_single_slot_variants:
             result = optimize_single_slot_closure(
                 current, lambda seed: search(seed), optimize,
@@ -1310,9 +1350,26 @@ def prepare_warrior_optimization(
             result = optimize((*search(), *finale_seeds))
         if result.best is not None or result.timed_out:
             break
+    report_candidates = None
+    if remembered is not None:
+        result = remembered
+        report_candidates = getattr(search_memory.answer_entry, "report", None)
+    elif memory_key is not None:
+        search_memory.note_answer(ANSWER_SEARCH)
+        search_memory.complete = (not result.timed_out
+                                  and not getattr(result, "search_capped", False)
+                                  and finale_complete)
+        if result.best is not None:
+            report_candidates = _loadout_report_candidates(result, evaluator, defense)
+        search_memory.remember(
+            memory_key, memory_mode, result,
+            complete=search_memory.complete, seconds=monotonic() - search_started,
+            report=report_candidates)
     if loadout_report_path is not None:
         _append_loadout_report(
-            loadout_report_path, encounter_depth, result, evaluator, defense
+            loadout_report_path, encounter_depth, result, evaluator, defense,
+            candidates=report_candidates,
+            memory_columns=_memory_report_columns(search_memory, monotonic() - search_started),
         )
     if result.timed_out:
         return WarriorOptimizationPreparation(
@@ -1363,14 +1420,80 @@ def prepare_warrior_optimization(
     )
 
 
-def _append_loadout_report(
-    path: Path,
-    depth: int,
+def _search_memory_key(
+    items, current: Loadout, pinned, excluded_item_ids, identification_exempt_item_ids,
+    inputs: WarriorLoadoutInputs, encounter_depth: int, knowledge_key: str,
+    intrinsic_abilities, intrinsic_flags, flag_sets, repair_flags, require_light: bool,
+    require_body: bool, search_factory, depth, has_destruction: bool, staff_gate, finale,
+    cap_lifted: bool, destination_floor, gate_floor, haste_sustained: bool,
+    obtainable_ammunition,
+) -> tuple[str, dict[str, str]]:
+    """The loadout memory's key and its inputs' digests (loadout_memory ``search_key``): every
+    input the search below reads, as derived here.  The evaluator's inputs (``inputs``: level, stats, skills, HP, the
+    calibration's constants, the saving throw, the Magic-Eater's powers) carry the board's
+    player; the encounters are the knowledge's at ``encounter_depth`` sampled by the catalogue's
+    size (the items).  The ammunition as the optimizer reads it: the kinds with a positive count
+    that an owned launcher shoots (equipment_optimizer ``usable_launcher_ids``).
+    The time limits are no input."""
+    return search_key({
+        "rules": equipment_rules.RULES_VERSION,
+        "items": tuple(sorted((optimizer_item_projection(item) for item in items),
+                              key=lambda projection: projection[0])),
+        "current": (tuple(sorted(current.item_ids)), current.hand_mode),
+        "pinned": tuple(sorted((slot, item.id) for slot, item in pinned.items())),
+        "excluded": frozenset(excluded_item_ids),
+        "identification_exempt": frozenset(identification_exempt_item_ids),
+        "inputs": inputs,
+        "encounter_depth": encounter_depth,
+        "knowledge": knowledge_key,
+        "intrinsic_abilities": frozenset(intrinsic_abilities),
+        "intrinsic_flags": frozenset(intrinsic_flags),
+        "flag_sets": tuple(tuple(sorted(flags)) for flags in flag_sets),
+        "repair_flags": frozenset(repair_flags),
+        "require": (require_light, require_body),
+        "search": search_factory.__name__,
+        "depth": depth,
+        "has_destruction": has_destruction,
+        "staff_gate": staff_gate.key() if staff_gate is not None else None,
+        "finale": (finale, cap_lifted),
+        "destination_floor": destination_floor,
+        "gate_floor": gate_floor,
+        "haste_sustained": haste_sustained,
+        # The ammunition says only which owned launchers can shoot (optimize_loadout
+        # ``usable_launcher_ids``): the kinds held for a launcher in the catalog.  Ammunition
+        # for no owned launcher bought or sold in town leaves the answer as it was (n1-a
+        # life-550 2026-12-18 00:04:03 searched again for that).
+        "ammunition": tuple(sorted(
+            {item.tval for item in obtainable_ammunition
+             if getattr(item, "count", 0) > 0}
+            & {owned.item.ammo_tval for owned in items
+               if getattr(owned.item, "ammo_tval", None) is not None})),
+    })
+
+
+
+def _memory_report_columns(search_memory, town_seconds: float) -> dict:
+    """Where the answer came from (memory or search), the seconds this
+    decision spent on it, the background search's seconds and whether the answer is complete."""
+    if search_memory is None or search_memory.answer is None:
+        return {}
+    entry = search_memory.answer_entry
+    return {
+        "answer": search_memory.answer,
+        "town_seconds": round(town_seconds, 3),
+        "worker_seconds": (entry.seconds if entry is not None and entry.source == "worker"
+                           else None),
+        "complete": (entry.complete if entry is not None else search_memory.complete),
+        **({"differs": search_memory.differs} if search_memory.differs is not None else {}),
+    }
+
+
+def _loadout_report_candidates(
     result: OptimizationResult,
     evaluator: CachedWarriorLoadoutEvaluator,
     defense_inputs: WarriorDefenseInputs,
-) -> None:
-    """Append one inspectable record for every completed loadout search."""
+) -> list[dict]:
+    """The loadout report's candidates (its detailed melee per top candidate)."""
     candidates = []
     for rank, entry in enumerate(result.top_candidates, 1):
         detailed = evaluator(entry.loadout)
@@ -1408,6 +1531,26 @@ def _append_loadout_report(
                 for hand in detailed.melee.hands
             ],
         })
+    return candidates
+
+
+def _append_loadout_report(
+    path: Path,
+    depth: int,
+    result: OptimizationResult,
+    evaluator: CachedWarriorLoadoutEvaluator,
+    defense_inputs: WarriorDefenseInputs,
+    *,
+    candidates: list[dict] | None = None,
+    memory_columns: Mapping | None = None,
+) -> None:
+    """Append one inspectable record for every completed loadout search.
+
+    ``candidates``: the report's candidates already made (a remembered answer's, or the ones
+    the memory stored); ``memory_columns``: where the answer came from
+    (``_memory_report_columns``)."""
+    if candidates is None:
+        candidates = _loadout_report_candidates(result, evaluator, defense_inputs)
     record = {
         "time": datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds"),
         "depth": depth,
@@ -1423,6 +1566,7 @@ def _append_loadout_report(
             result.chosen_decision.ratio if result.chosen_decision else None
         ),
         "candidates": candidates,
+        **(memory_columns or {}),
     }
     try:
         path.parent.mkdir(parents=True, exist_ok=True)

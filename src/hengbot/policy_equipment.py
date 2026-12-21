@@ -7,6 +7,7 @@ from hengbot import approach_answer, depth_gap_gear, destination_band_floor, hom
 from hengbot import equipment_rules, equipment_visit_journal, haste_sustain
 from hengbot import item_fate, town_pack_headroom
 from hengbot import suppression_take
+from hengbot import loadout_memory
 from hengbot.item_identity import display_signature
 from hengbot.equipment_class_profile import EQUIPMENT_CLASS_PROFILES
 from hengbot.item_reservation import reserved_item_command, reservation_verdict
@@ -29,6 +30,7 @@ from heapq import heappop, heappush
 from itertools import count
 from math import ceil
 import json
+import time
 import re
 from enum import Enum
 from typing import Callable, Iterable, Literal
@@ -2189,6 +2191,7 @@ class EquipmentMixin:
         self, snapshot: Snapshot, candidates: EquipmentSearchCandidates, optimizer_inputs: dict
     ) -> WarriorOptimizationPreparation:
         """A fresh search (and the finale's read-only feasibility search, its phase's target)."""
+        search_started = time.perf_counter()
         search_catalog = candidates.search_catalog
         # Score safe partial-ID candidates as they will exist after `{.}` is
         # applied. If one wins, the pending blocker below prevents transaction
@@ -2196,10 +2199,13 @@ class EquipmentMixin:
         # (``optimizer_inputs``: built above, before the search memo's check).
         # Owner 2026-11-20 「上限を外す時に初めて着け替える」: the finale's loadout order only on
         # the visit that switches to 99F/100F (angband_finale ``switching``).
+        # The remembered searches (loadout_memory: the background search's answers of the
+        # dungeon, owner 2026-11-24 and 2026-12-17) answer or seed each search here.
+        memory_inputs = self._loadout_memory_inputs()
         preparation = prepare_warrior_optimization(
             snapshot, search_catalog, self._monrace_knowledge, **optimizer_inputs,
             finale=self._angband_finale_order(),
-            cap_lifted=angband_finale.lifted(self),
+            cap_lifted=angband_finale.lifted(self), **memory_inputs(),
         )
         # Before that visit, whether the owned gear CAN meet the finale's conditions: the same
         # search in the finale's order, its result only read (no report, no transaction).
@@ -2207,7 +2213,7 @@ class EquipmentMixin:
             prepare_warrior_optimization(
                 snapshot, search_catalog, self._monrace_knowledge,
                 **{**optimizer_inputs, "loadout_report_path": None},
-                finale=True, cap_lifted=True)
+                finale=True, cap_lifted=True, **memory_inputs())
             if angband_finale.feasibility_due(self, snapshot) else None
         )
         # The report's owned set (angband_finale ``owned_best``): the check step's search, the
@@ -2221,12 +2227,31 @@ class EquipmentMixin:
             angband_finale.keep_owned_best(self, snapshot, prepare_warrior_optimization(
                 snapshot, search_catalog, self._monrace_knowledge,
                 **{**optimizer_inputs, "loadout_report_path": None},
-                finale=True, cap_lifted=True))
+                finale=True, cap_lifted=True, **memory_inputs()))
         # The phase's check step ends on its search (no decision holds the swap after it), and
         # its loadout step: this search (in the finale's rank) chooses its fixed target.
         finale_prep.check_done(self, snapshot)
         finale_prep.fix_target(self, snapshot, preparation)
+        loadout_memory.note_town_search(time.perf_counter() - search_started)
         return preparation
+
+    def _loadout_memory_inputs(self, file_name: str | None = None):
+        """The memory keywords of one ``prepare_warrior_optimization`` call (a fresh
+        ``SearchMemory`` each: it says how that search was answered); none without the memory's
+        file (tests, a policy without a runtime directory).  ``file_name``: a memory of its own
+        beside it (the shelf evaluations, whose many keys would push the owned searches'
+        answers out of the main one)."""
+        path = getattr(self, "_loadout_memory_path", None)
+        if path is None:
+            return dict
+        if file_name is not None:
+            path = Path(path).with_name(file_name)
+        if self._equipment_optimizer_knowledge_key is None:
+            self._equipment_optimizer_knowledge_key = warrior_optimizer_knowledge_key(
+                self._monrace_knowledge)
+        knowledge_key = self._equipment_optimizer_knowledge_key
+        return lambda: {"search_memory": loadout_memory.SearchMemory(Path(path)),
+                        "knowledge_key": knowledge_key}
 
     def _note_equipment_search_result(
         self, snapshot: Snapshot, candidates: EquipmentSearchCandidates, calibration,
@@ -4212,9 +4237,13 @@ class EquipmentMixin:
             f"shelf:{row.letter}", row, "pack",
             random_teleport_suppressed=random_teleport_is_suppressed(row),
             average_feeling_trusted=self._equipment_catalog.average_feeling_trusted)
+        search_started = time.perf_counter()
         preparation = prepare_warrior_optimization(
             board, (*catalog, candidate), self._monrace_knowledge, **inputs,
-            finale=finale, cap_lifted=cap_lifted)
+            finale=finale, cap_lifted=cap_lifted,
+            # The same row against the same owned gear on a later visit answers from memory.
+            **self._loadout_memory_inputs(loadout_memory.SHELF_MEMORY_FILE)())
+        loadout_memory.note_town_search(time.perf_counter() - search_started)
         best = getattr(getattr(preparation, "result", None), "best", None)
         worn = bool(best is not None and candidate.id in best.loadout.item_ids)
         verdicts[key] = worn

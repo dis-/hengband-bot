@@ -93,6 +93,10 @@ _isolated_default(HOME_HISTORY_DIR_ENV, "hengbot-test-history-")
 # the session's own temporary directory.
 _isolated_default(RUNTIME_DIR_ENV, "hengbot-test-runtime-", "jsonlog")
 
+# Tests run without the background loadout search's worker (loadout_worker ``enabled``); the
+# worker's own test starts one itself.
+os.environ["HENGBOT_BACKGROUND_SEARCH"] = "0"
+
 # The unit tests drive every fixed quest's strategy, Q33 included, as before the 2026-11-26
 # skipped quests (strategy_profile.DEFAULT_SKIPPED_QUESTS): a test policy plays every
 # fixed quest unless the test gives it a profile (tests/test_strategy_profile.py does).  A

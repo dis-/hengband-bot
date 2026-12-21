@@ -797,6 +797,28 @@ class Instance:
         self.log("winner", copy_dir=str(copy_dir), captured=captured, bot_uptime_s=uptime, rule="winner", **saved)
         return 5
 
+    def equipment_search_since_heartbeat(self) -> dict:
+        """The seconds the bot spent in town equipment searches and its background worker spent,
+        since the last heartbeat (the bot's jsonlog/equipment-search-seconds.json totals,
+        loadout_worker; background-loadout-search-1220).  A restarted bot's totals start at 0.
+        ``compose_skipped``: why the bot process's compositions made no job, counted since it began."""
+        try:
+            totals = json.loads((self.life / "jsonlog" / "equipment-search-seconds.json")
+                                .read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        previous = getattr(self, "_equipment_search_totals", None) or {}
+        self._equipment_search_totals = totals
+        numbers = {name for name, value in totals.items() if isinstance(value, (int, float))}
+        if any(totals[name] < previous.get(name, 0) for name in numbers
+               if isinstance(previous.get(name, 0), (int, float))):
+            previous = {}   # the bot restarted: its counters began again
+        delta = {name: round(value - previous.get(name, 0), 3) for name, value in totals.items()
+                 if name != "worker_peak_rss_kb" and isinstance(value, (int, float))}
+        return {"equipment_search": {**delta,
+                                     "worker_peak_rss_kb": totals.get("worker_peak_rss_kb", 0),
+                                     "compose_skipped": totals.get("compose_skipped") or {}}}
+
     def stop_processes(self) -> None:
         for proc in (self.bot, self.game):
             if proc is not None and proc.poll() is None:
@@ -848,7 +870,8 @@ class Instance:
                     next_heartbeat += 1800
                     self.log("heartbeat", now=_life_current(self.life), available_kb=available_kb(), bot_rss_kb=bot_rss, game_rss_kb=game_rss,
                              peak_bot_rss_kb=peak_bot, peak_game_rss_kb=peak_game,
-                             disk_free_gb=round(shutil.disk_usage(SOAK).free / 1024 ** 3, 1))
+                             disk_free_gb=round(shutil.disk_usage(SOAK).free / 1024 ** 3, 1),
+                             **self.equipment_search_since_heartbeat())
                     peak_bot = peak_game = 0
                 game_dead = self.game.poll() is not None
                 if self.winner_seen():
