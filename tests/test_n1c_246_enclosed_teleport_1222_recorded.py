@@ -95,6 +95,7 @@ def _old_read_teleport(policy, snapshot):
 
 def _run(*, old=False):
     """(head key, rung key, reason) on each ``mAe`` board, the hand-given browse answered."""
+    # TEST_FAKERY_LINT_ALLOW: recorded-mutated: the staff list the game shows for each browse (hand-given count)
     directory = tempfile.TemporaryDirectory()
     DIRECTORIES.append(directory)
     policy = _policy(Path(directory.name), MONRACE)
