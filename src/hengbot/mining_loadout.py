@@ -55,6 +55,7 @@ from __future__ import annotations
 from hengbot import slot_lending
 from hengbot.equipment_mutation import EquipmentMutationResult
 from hengbot.policy_constants import FLEE_HP_RATIO
+from hengbot.town_pack_budget import free_slots
 
 
 # Not one of the executor's opposing goals: undoing the swap's own strip is
@@ -69,6 +70,13 @@ from hengbot.policy_constants import FLEE_HP_RATIO
 ROLLBACK_GOAL = "mining-loadout-rollback"
 REARM_REASON = "melee:rearm-empty-hand"
 STRIP_DEFERRED_REPORT = "mining-loadout:strip-deferred-hostile-in-view"
+# Every combat hand the strip takes off goes into the pack before the digger leaves it; with no
+# free slot the game's pack overflow drops one stack on the floor (pack-overflow.cpp:29-33
+# ``drop_near``).  Taking the main hand off moves an off-hand weapon to the main hand, so the
+# strip takes off every combat hand and needs one free slot for each.  n1-a life-550 (2026-12-21
+# 11:44:39, Angband 94F, 22 of 23 slots): Ringil fit, the Cutlass 『破凰』 overflowed onto the floor
+# and the recall left it there -- its only confusion resistance, so the 94F gate held it in town.
+STRIP_NO_PACK_ROOM_REPORT = "mining-loadout:strip-refused-no-pack-room"
 # player-status.cpp is_martial_arts_mode: Monk (8), Force-trainer (20) and
 # Berserker (23) fight with martial arts while the main hand is empty
 # (player-info/class-types.h).
@@ -200,6 +208,16 @@ def strip_allowed(policy, snapshot) -> bool:
 
 def deferred_strip() -> EquipmentMutationResult:
     return EquipmentMutationResult(None, STRIP_DEFERRED_REPORT)
+
+
+def strip_fits(snapshot, combat_hands) -> bool:
+    """The pack holds every combat hand the strip takes off (``STRIP_NO_PACK_ROOM_REPORT``)."""
+    return free_slots(snapshot) >= len(combat_hands)
+
+
+def refused_strip() -> EquipmentMutationResult:
+    """No strip: the dig goes on with the worn weapon (walkout_dig ``dig_step_key``)."""
+    return EquipmentMutationResult(None, STRIP_NO_PACK_ROOM_REPORT)
 
 
 def main_hand_weapon(policy, snapshot):

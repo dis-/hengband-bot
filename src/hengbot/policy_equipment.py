@@ -5743,6 +5743,11 @@ class EquipmentMixin:
             if not mining_loadout.strip_allowed(self, snapshot):
                 self._equipment_mutation_result = mining_loadout.deferred_strip()
                 return None
+            # A full pack drops what the strip takes off (mining_loadout
+            # STRIP_NO_PACK_ROOM_REPORT): no strip, the dig goes on with the worn weapon.
+            if not mining_loadout.strip_fits(snapshot, combat_hands):
+                self._equipment_mutation_result = mining_loadout.refused_strip()
+                return None
             blocked = next(
                 (
                     item
