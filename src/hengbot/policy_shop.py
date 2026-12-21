@@ -54,6 +54,7 @@ from hengbot import finale_prep, optional_stock, quest_optional_carry
 from hengbot import home_pass_charge, overweight_departure
 from hengbot import ability_gear, approach_answer, approach_walk, consumable_policy, me_capability, me_device_policy, me_staff_sequence, zul_trip
 from hengbot.never_dispose import never_disposed
+from hengbot import home_identify_backlog
 from hengbot import deep_detection_rod, finale_bm_tour, fundraising_route, restore_mana_target, teleport_away_carry
 from hengbot import item_fate, item_use_route, town_visit_plan
 from hengbot import fundraising_survival, mining_loadout, mining_oil_sale, slot_lending
@@ -3373,7 +3374,7 @@ class ShopMixin(InStoreMixin):
             rationale="destruction-gate",
         ))
         add(rung("identify:normal", "identify", lambda: self._identification_need == "normal" and self._carried_identification_source(snapshot, full=False) is None, lambda i: i.tval == TVAL_SCROLL and i.sval == SV_SCROLL_IDENTIFY))
-        add(rung("identify:full", "star-identify", lambda: self._full_identification_purchase_wanted() and self._carried_identification_source(snapshot, full=True) is None, lambda i: i.tval == TVAL_SCROLL and i.sval == SV_SCROLL_STAR_IDENTIFY))
+        add(rung("identify:full", "star-identify", lambda: self._full_identification_purchase_wanted() and home_identify_backlog.source_available(self, snapshot, full=True) is None, lambda i: i.tval == TVAL_SCROLL and i.sval == SV_SCROLL_STAR_IDENTIFY))
         for stat in snapshot.player.drained_stats:
             sval = RESTORE_POTION_SVAL_BY_STAT.get(stat)
             if sval is not None:
