@@ -112,8 +112,8 @@ REGISTRY = (
       "anti_magic_watch: the watch last written to its restart record (write cache)"),
     # conquest_budget
     S("_conquest_ledger", "conquest_budget", LIFE,
-      "conquest_budget: each conquest target's trips to its last floor and dives that met its "
-      "guardian, the targets given up for this life and the dive under way (2026-11-26, n1-c "
+      "conquest_budget: each conquest target's trips to its last floor, dives that met its guardian, "
+      "dives that left it by the crater's Recall (2026-12-22, n1-a life-550), the targets given up for this life and the dive under way (2026-11-26, n1-c "
       "life-222's 119 Recalls to the Mountain 50F)"),
     S("_conquest_ledger_record", "conquest_budget", LIFE,
       "conquest_budget: the budget last written to its restart record (write cache)"),
