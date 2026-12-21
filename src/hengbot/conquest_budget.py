@@ -26,8 +26,23 @@ The budget (one dungeon at a time, ``_conquest_committed`` its target):
   (hunt_target ``guardian_declined``: not T2 or T3 from contact) or an escape was decided on a
   board that showed it (``ESCAPES``); once a dive, and the target is given up after
   ``MET_LIMIT`` such dives;
+- the crater: a dive that left the target's last floor by the Recall out of the player's own
+  *Destruction* (sealed_pocket ``RECALL_REASON``: sealed in its circle, no Stone to Mud, no
+  Teleportation on 50F+ off the instant-death board) counts once, and the target is given up
+  after ``SEALED_LIMIT`` such dives (coordinator 2026-12-22, below);
 - a given-up target is never the conquest target again in this life; after ``GIVE_UP_LIMIT``
   given-up targets no new conquest is started in this life (the committed one may finish).
+
+Coordinator 2026-12-22 (n1-a life-550, Amberite Chaos-Warrior Lv50, no digger, no Stone to Mud):
+the Mountain (14) was the committed target with 50F its last floor; from 03:41:43 every landing
+sensed a T1 (sensed-t1:approach-destruction), cast *Destruction*, stood sealed in its own circle and
+read Recall (stuck:destroyed-circle-recall) within 6-30 seconds: four Recalls to the Mountain 50F in
+four minutes (03:41:43, 03:42:05, 03:44:26, 03:45:37), each counted only as a trip (``TRIP_LIMIT``
+6).  The town's forced departure (policy_town ``_town_blocked_key``, town:repetition-depart:recall)
+reads the recall to ``_target_dungeon_id``, which is this target, so nothing else changed the next
+trip.  Game: destroy_area turns the circle to granite, quartz and magma with floor at 1 in 2
+(src/spell-kind/spells-floor.cpp:318-334) on every *Destruction*; each landing is a new generation,
+so the crater is the character's own every time and stands while it carries no way through it.
 
 A life has its own decision log directory (jsonlog), so the record beside it is the life's; the
 first board of a process restores it at the same or a later game turn, as the other restart
@@ -47,6 +62,8 @@ FILE_NAME = "conquest-budget.json"
 
 TRIP_LIMIT = 6
 MET_LIMIT = 2
+# Two crater Recalls from the last floor: the second shows the first was not the floor's chance.
+SEALED_LIMIT = 2
 GIVE_UP_LIMIT = 2
 # The escapes that count as fleeing the shown guardian: the counted emergency and relocating
 # escapes, and the 50F+ instant-death board's Recall in place of a self-teleport (deep_teleport).
@@ -54,7 +71,7 @@ ESCAPES = EMERGENCY_ESCAPE_REASONS | RELOCATING_ESCAPE_REASONS | frozenset({"dee
 
 
 def _fresh() -> dict:
-    return {"trips": {}, "met": {}, "given_up": [], "dive": None}
+    return {"trips": {}, "met": {}, "sealed": {}, "given_up": [], "dive": None}
 
 
 def state(policy) -> dict:
@@ -85,8 +102,9 @@ def give_up(policy, dungeon_id: int) -> None:
 def _count(policy, field: str, dungeon_id: int, limit: int) -> None:
     budget = state(policy)
     key = str(int(dungeon_id))
-    budget[field][key] = budget[field].get(key, 0) + 1
-    if budget[field][key] >= limit:
+    counts = budget.setdefault(field, {})  # a record from before the field holds none
+    counts[key] = counts.get(key, 0) + 1
+    if counts[key] >= limit:
         give_up(policy, dungeon_id)
 
 
@@ -104,7 +122,7 @@ def _last_floor_guardian(policy, snapshot, target) -> int | None:
 
 def observe(policy, snapshot, previous_floor) -> None:
     """Every board, after hunt_target.observe: count the trip and the guardian met."""
-    from hengbot import hunt_target  # import cycle (hunt_target reads policy_observation's state)
+    from hengbot import hunt_target, sealed_pocket  # import cycle (hunt_target reads policy_observation's state)
 
     budget = state(policy)
     if snapshot.in_town:
@@ -113,20 +131,26 @@ def observe(policy, snapshot, previous_floor) -> None:
         if (dive is not None and dive.get("bottom")
                 and dive["dungeon"] not in snapshot.conquered_dungeon_ids):
             _count(policy, "trips", dive["dungeon"], TRIP_LIMIT)
+            if dive.get("sealed"):
+                _count(policy, "sealed", dive["dungeon"], SEALED_LIMIT)
         return
     target = policy._conquest_committed
     dive = budget["dive"]
     if dive is None or (previous_floor is not None and previous_floor[0] == 0):
         dive = budget["dive"] = {"dungeon": snapshot.floor_key[0], "bottom": False,
-                                 "met": False, "seen": False}
+                                 "met": False, "seen": False, "sealed": False}
     if dive["dungeon"] != snapshot.floor_key[0]:
-        dive.update(dungeon=snapshot.floor_key[0], bottom=False, met=False, seen=False)
+        dive.update(dungeon=snapshot.floor_key[0], bottom=False, met=False, seen=False,
+                    sealed=False)
     fled = dive["seen"] and policy.last_reason in ESCAPES
     guardian = _last_floor_guardian(policy, snapshot, target)
     seen = False
     declined = False
     if guardian is not None:
         dive["bottom"] = True
+        # This board follows the decision that read the crater's Recall on the last floor.
+        if policy.last_reason == sealed_pocket.RECALL_REASON:
+            dive["sealed"] = True
         seen = any(monster.race_id == guardian
                    for monster in policy._sighted_or_detected_hostiles(snapshot))
         visit = hunt_target._visit(policy, snapshot)
@@ -149,13 +173,15 @@ def restore(policy, snapshot) -> None:
         budget = {
             "trips": {str(int(k)): int(v) for k, v in stored["trips"].items()},
             "met": {str(int(k)): int(v) for k, v in stored["met"].items()},
+            "sealed": {str(int(k)): int(v) for k, v in stored.get("sealed", {}).items()},
             "given_up": [int(did) for did in stored["given_up"]],
             "dive": None,
         }
         dive = stored.get("dive")
         if dive is not None:
             budget["dive"] = {"dungeon": int(dive["dungeon"]), "bottom": bool(dive["bottom"]),
-                              "met": bool(dive["met"]), "seen": bool(dive["seen"])}
+                              "met": bool(dive["met"]), "seen": bool(dive["seen"]),
+                              "sealed": bool(dive.get("sealed", False))}
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return
     if snapshot.turn < turn:
