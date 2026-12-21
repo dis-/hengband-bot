@@ -806,6 +806,11 @@ REGISTRY = (
       "The town visit's fixed loadout target (equipment review E3, owner Q1 2026-11-22): the "
       "visit's first deciding search, decided again only on equipment_target.REDECIDE_EVENTS; "
       "read only for its own visit epoch."),
+    S("_suppression_unreachable_take", "suppression_take", VISIT,
+      "(visit epoch, Home piece ids) left out of the loadout search for this visit: each needs its "
+      "random-teleport mark and its take is refused (deferral or pack room) while the worn kit "
+      "misses a depth row (suppression_take.search_excluded_ids, 2026-12-21); read only for its "
+      "own visit epoch."),
     S("_equipment_retired_worn_item_ids", "policy", VISIT,
       "A structurally actionless failed transaction may retire for the remainder of this town visit."),
     S("_equipment_transaction_failed_items", "policy", VISIT,
@@ -2627,6 +2632,11 @@ _ONCE = "the record's own once-per-process mark: a new process reads its record 
 _CACHE = "the record's own write cache: a new process writes its first record"
 
 RESTART = {
+    # suppression_take (n1a-550-reachable-band-1221): read only for its own visit epoch; a new
+    # process reads the refusals again from the board on the next search.
+    "_suppression_unreachable_take": Restart(REBUILT, "suppression_take",
+                                             "the refusals (deferral, pack room) are read again "
+                                             "from the board by the next search"),
     # wand_tower_recharge: a new process may start the abandoned trip once more.
     "_wand_recharge_abandoned": Restart(MAY_BE_LOST, "wand_tower_recharge",
                                         "lost: one more trip at most, then held again"),

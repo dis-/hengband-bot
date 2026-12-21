@@ -1752,7 +1752,7 @@ class EquipmentMixin:
         search_excluded |= anti_magic_watch.excluded_ids(self, snapshot, catalog)
         # A Home piece waiting for its inscription whose take failed this visit
         # (suppression_take): the search chooses a set without it instead of waiting for it.
-        search_excluded |= suppression_take.search_excluded_ids(self, catalog)
+        search_excluded |= suppression_take.search_excluded_ids(self, catalog, snapshot)
         return search_excluded
 
     def _equipment_search_signature(
@@ -1820,7 +1820,7 @@ class EquipmentMixin:
             signature += (("anti-magic-culprits", culprits),)
         # The Home pieces whose inscription take failed (suppression_take): the search leaves
         # them out.
-        if (failed := suppression_take.search_excluded_ids(self, candidates.catalog)):
+        if (failed := suppression_take.search_excluded_ids(self, candidates.catalog, snapshot)):
             signature += (("suppression-take-failed", tuple(sorted(failed))),)
         # The sustained Speed doses (haste_sustain ``sustained``): the 70-90F band's sets.
         signature += (("haste-sustained", haste_sustain.sustained(self, snapshot)),)
@@ -2107,7 +2107,7 @@ class EquipmentMixin:
             else:
                 # A Home piece whose inscription take failed (suppression_take) is no longer one
                 # the visit's target may wear: the target loses it and the visit searches again.
-                failed = suppression_take.search_excluded_ids(self, candidates.catalog)
+                failed = suppression_take.search_excluded_ids(self, candidates.catalog, snapshot)
                 held_result, redecide = equipment_target.mapped_visit_target(
                     held_target,
                     tuple(owned for owned in search_catalog if owned.id not in failed),
