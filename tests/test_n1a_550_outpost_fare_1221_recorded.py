@@ -121,9 +121,9 @@ class OutpostFare1221RecordedTest(unittest.TestCase):
     def test_the_recorded_home_page_offers_the_sweep_nothing(self):
         # Owner 2026-12-21 「自宅に換金アイテムが大量にあるのだから換金すればよいだろう」: the Home
         # (one stock in every town) is asked before survival stock and the dive
-        # (home_cash_sale ``fare_remedy``).  On these boards it answers None: the sweep's pack-room
-        # gate (policy_home ``_home_junk_sweep_capacity``) refuses this pack, and every row of
-        # the recorded page is a keep.  So the dive follows, as with an empty Home.
+        # (home_cash_sale ``fare_remedy``).  On these boards it answers None: every row of the
+        # recorded page is a keep (during the recovery the sweep needs one free slot; once the dive
+        # holds the way home it reads the batch reserve of 5 again).  So the dive follows.
         from hengbot import home_cash_sale
         verdicts = self.with_home
         self.assertNotIn(STOP, [reason for _, reason, *_ in verdicts])

@@ -728,6 +728,17 @@ def urgent_sweep_wares(policy: Any, snapshot: Any, stock: Any, count: int) -> li
     batch the sweep takes before its next census (policy_home ``_home_full_sweep_choice`` takes
     them last-on-shelf first, so every take leaves the others' shelf addresses valid)."""
     from hengbot import bm_destruction_fund, home_cash_sale
+    if policy._home_sweep_fare():
+        # The Outpost fare (owner 2026-12-21 「自宅に換金アイテムが大量にあるのだから換金すれば
+        # よいだろう」): of the cash wares and the ordinary sweep's sale wares, the most valuable
+        # first, so one take normally pays the fare.  The same judgements, no other ware.
+        rows = {id(entry[1]): entry for entry in (
+            *(home_cash_sale.wares(policy, snapshot, stock) if home_cash_sale.due(policy, snapshot) else ()),
+            *_ordinary_sweep_rows(policy, snapshot, stock))}
+        fare = sorted(rows.values(), key=lambda entry: (-sale_value(policy, entry[0][0]),
+                                                        policy._item_signature(entry[0][0])))
+        if fare:
+            return fare[:count]
     if home_cash_sale.due(policy, snapshot):
         cash = home_cash_sale.wares(policy, snapshot, stock)
         if cash:
@@ -748,7 +759,15 @@ def urgent_sweep_wares(policy: Any, snapshot: Any, stock: Any, count: int) -> li
 def ordinary_sweep_ware(policy: Any, snapshot: Any, stock: Any) -> Any:
     """The ordinary sweep's sale ware (SWEEP_LIMIT_PER_STAY a stay): the cheapest rank 21+ Home
     row with a buyer, a kind no consumer uses or clearly useless stock, the pack able to carry it."""
-    rows = [(result, item) for item in stock
+    rows = _ordinary_sweep_rows(policy, snapshot, stock)
+    # Clearly useless stock first, then the cheapest.
+    return min(rows, key=lambda entry: (clearly_useless(policy, snapshot, entry[0][0]) is None,
+                                        sale_value(policy, entry[0][0]))) if rows else None
+
+
+def _ordinary_sweep_rows(policy: Any, snapshot: Any, stock: Any) -> list:
+    """``(sale candidate, item)`` of every Home row the ordinary sweep may sell."""
+    return [(result, item) for item in stock
             if ((SLOT_BY_TVAL.get(item.tval) is not None
                  and gear_tier(policy, snapshot, item) == ANY)
                 # Owner 2026-11-13: Home kinds no consumer uses (item_use_route).
@@ -757,9 +776,6 @@ def ordinary_sweep_ware(policy: Any, snapshot: Any, stock: Any) -> Any:
                 or clearly_useless(policy, snapshot, replace(item, slot=HOME_STOCK_SLOT)))
             and (result := policy._home_full_sale_candidate(snapshot, item)) is not None
             and pack_weight_answer.weight_addition_admitted(policy, snapshot, item)]
-    # Clearly useless stock first, then the cheapest.
-    return min(rows, key=lambda entry: (clearly_useless(policy, snapshot, entry[0][0]) is None,
-                                        sale_value(policy, entry[0][0]))) if rows else None
 
 
 def sweep_identify_ware(policy: Any, snapshot: Any, stock: Any) -> Any:
