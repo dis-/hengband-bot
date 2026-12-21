@@ -13,7 +13,7 @@ from hengbot.town_pack_headroom import acquisition_waits
 from hengbot import casting_stat_drain, heroism_potion, realm_spell_book, torch_release, town_pack_headroom
 from hengbot import experience_restore, town_parted_kinds
 from hengbot import trap_detection_scrolls
-from hengbot import bm_destruction_fund, bm_tour, destruction_means, purchase_source_journal
+from hengbot import bm_destruction_fund, bm_tour, destruction_means, gate_ware_wait, purchase_source_journal
 from hengbot.item_reservation import (
     item_available, purchase_funded, reserved_item_command, store_item_key,
     outpost_fare_sale_quantity,
@@ -3202,9 +3202,15 @@ class ShopMixin(InStoreMixin):
                         or self._is_destruction_staff(item)]
         if not optional:
             return None
-        if bm_destruction_fund.staff_pending(self, snapshot):
-            # Owner 2026-11-15 「最優先」: while the shelved staff waits for its
-            # fund, no other ware of this page is picked before it.
+        # Owner 2026-11-15 「最優先」: while the shelved staff waits for its fund, no other ware
+        # of this page is picked before it.  Coordinator 2026-12-21 (n1a-550-reachable-band-1221;
+        # owner 2026-11-05 「資金に余裕があるとき闇市で購入する」): while the destination misses a
+        # depth-row piece no owned set gives (gate_ware_wait ``wares``), the gold is that ware's.
+        # n1-a life-550 14:14-14:30 bought a Healing (12,298) and a Resistance (10,351) here
+        # while waiting for the confusion piece, 96,050 -> 15,846.  The required stock is bought
+        # by its own rungs, not this optional pick.
+        if (bm_destruction_fund.staff_pending(self, snapshot)
+                or gate_ware_wait.wares(self, snapshot)):
             optional = [item for item in optional if self._is_destruction_staff(item)]
             if not optional:
                 return None

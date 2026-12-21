@@ -39,6 +39,10 @@ from hengbot.model import item_requires_full_identification
 # policy_home ``_defer_unobserved_home_withdrawal``), or the open Home page no longer held the
 # piece (policy_shop ``_shop_core``).  Every other site defers the piece for another purpose (identification, the
 # Home's disposal, a closed Home pass).
+# The visit epoch and the Home pieces left out of the search for an unreachable take this visit
+# (``search_excluded_ids``; a row of state_registry).
+UNREACHABLE_STATE = "_suppression_unreachable_take"
+
 TAKE_FAILURE_SITES = frozenset({
     "atomic-withdraw-observed-failure",
     "unobserved-home-withdrawal",
@@ -113,9 +117,53 @@ def release_for_take(policy: Any, signature) -> None:
     getattr(policy, "_deferred_home_item_sites", {}).pop(signature, None)
 
 
-def search_excluded_ids(policy: Any, catalog) -> frozenset:
-    """The Home pieces the loadout search leaves out: they need the inscription and their take
-    failed this visit, so no producer can take them out to inscribe them."""
-    return frozenset(owned.id for owned in catalog
-                     if owned.origin == "home" and needs_inscription(owned)
-                     and take_failed(policy, policy._item_signature(owned.item)))
+def search_excluded_ids(policy: Any, catalog, snapshot: Any = None) -> frozenset:
+    """The Home pieces the loadout search leaves out: they need the inscription and no producer
+    can take them out to inscribe them this visit -- their take failed, or (with ``snapshot``)
+    the worn kit misses a depth ability at the departure's landing and the take is refused, by
+    the visit's deferral (``deferral_refuses``; owner 2026-11-03 「鑑定できない訪問では取り出さない」
+    stays as it is) or by the pack's room (``take_room``) -- the two refusals of the producer
+    (policy ``_random_teleport_suppression_producer_action``) that do not pass with the next board.
+    Once left out, a piece stays out for the rest of the visit (``UNREACHABLE_STATE``).
+
+    The second case (coordinator 2026-12-21, n1a-550-reachable-band-1221): n1-a life-550 14:14-14:30
+    (Lv50 Chaos Warrior, Angband 94F, confusion resistance lost) -- the band-91 set wore the Home's
+    ☆鉄鋲底の靴『嵐龍』 {r乱, .} and the not fully identified アンデッドスレイヤーのフレイル (pack 20 of 23,
+    under the town's four free slots); the flail's mark (``pending-random-teleport-suppression``)
+    held the whole target not ready, so the boots were never worn, the destination read resist_conf
+    missing, and gate_ware_wait waited for a restock the Home did not need.  Left out of the
+    search, the band descent chooses the deepest set that can be worn now (the boots without the
+    flail).  Without a gap the worn kit departs as before (policy_equipment
+    ``_suppression_waits_on_current_loadout``)."""
+    excluded = frozenset(owned.id for owned in catalog
+                         if owned.origin == "home" and needs_inscription(owned)
+                         and take_failed(policy, policy._item_signature(owned.item)))
+    if snapshot is None or not getattr(snapshot, "in_town", False):
+        return excluded
+    epoch = getattr(policy, "_town_visit_epoch", None)
+    held_epoch, held = getattr(policy, UNREACHABLE_STATE, None) or (None, frozenset())
+    if held_epoch != epoch:
+        held = frozenset()
+    pending = [owned for owned in catalog
+               if owned.origin == "home" and owned.id not in excluded and owned.id not in held
+               and needs_inscription(owned)]
+    if pending and _worn_gap(policy, snapshot):
+        refused = frozenset(owned.id for owned in pending
+                            if deferral_refuses(policy, snapshot, owned)
+                            or not take_room(policy, snapshot, owned))
+        if refused:
+            # Kept for the rest of the visit: a pack slot freed later by the swap itself must not
+            # bring the piece back and flip the target between the two sets.
+            held = held | refused
+            setattr(policy, UNREACHABLE_STATE, (epoch, held))
+    return excluded | frozenset(owned.id for owned in catalog if owned.id in held)
+
+
+def _worn_gap(policy: Any, snapshot: Any) -> bool:
+    """The worn kit misses a depth ability at the departure's landing (deep_climb
+    ``departure_gaps``, the departure minimum's ``depth_abilities``)."""
+    try:
+        depth = policy._equipment_departure_destination_depth(snapshot)
+    except (AttributeError, TypeError, ValueError):
+        return False
+    return bool(depth and depth >= 1 and deep_climb.departure_gaps(policy, snapshot, depth))
