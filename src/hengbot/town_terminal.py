@@ -3041,6 +3041,11 @@ def town_end_key(policy: Any, board: Any) -> str:
         dive = town_end_dive.stop_key(policy, board, material, end)
         if dive is not None:
             return dive
+        # A depth row a worn piece gives waits for the shops' restock (gate_ware_wait).
+        from hengbot import gate_ware_wait  # gate_ware_wait reads policy_shop's neighbours
+        wait = gate_ware_wait.town_end_key(policy, board, end.conditions)
+        if wait is not None:
+            return wait
     load_retained = (end.kind not in FORCED_KINDS
                      and supply_load_retained(policy, board, end) is not None)
     if load_retained:

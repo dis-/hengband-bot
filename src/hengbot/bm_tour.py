@@ -78,6 +78,7 @@ from typing import Any
 
 from hengbot import town_visit_plan
 from hengbot.model import STORE_BLACK
+from hengbot.policy_constants import DEPTH_ABILITY_REQUIREMENTS
 
 MIN_GOLD = 100_000
 GATE_BOUND_MIN_GOLD = 30_000
@@ -89,7 +90,10 @@ GATE_BOUND_MIN_GOLD = 30_000
 # shelf) are its shop source; ability_gear buys such a piece off a seen shelf and never the Ring of
 # Resist Shards (owner 2026-11-28 「今のまま。貴重な指輪枠を使うべきではない。」, ability_sources
 # ``row_flags``).
-GATE_WARES = frozenset({"telepathy", "destruction", "speed+10", "resist_shard"})
+# Every depth row a worn piece gives (coordinator 2026-12-21, gate_ware_wait: n1-a life-550 held at
+# the 94F gate by confusion resistance with 96,050 gold, the tour unarmed).
+GATE_WARES = frozenset({"destruction", "speed+10"}) | frozenset().union(
+    *(abilities for _depth, abilities in DEPTH_ABILITY_REQUIREMENTS))
 FAMILY = "cross-town"  # the claim family of the inn legs (town_arbiter, town_hold)
 UNRESTOCKED_CLOSE = "markets-not-restocked"  # every unseen town's market is as last seen
 TRAVEL_REASON = "town:cross-town-bm-tour:travel"
