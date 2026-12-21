@@ -152,14 +152,6 @@ def retained_count(policy: Any, snapshot: Any, item: Any) -> int:
     return min(item.count, WORKING_STACK)
 
 
-def round_trip_fits(snapshot: Any) -> bool:
-    """One free pack slot for a take that leaves the pack again in this visit (the round trip,
-    town_pack_budget ``round_trip_fits``): the terminal reserve is not spent."""
-    from hengbot.policy_constants import MIN_TERMINAL_FREE_PACK_SLOTS
-    from hengbot.town_pack_budget import permits
-    return permits(snapshot, 1, reserve_used=MIN_TERMINAL_FREE_PACK_SLOTS)
-
-
 def round_trip_identify(policy: Any, snapshot: Any, shelf_stock: tuple) -> list:
     """The full-Home relief's shelf pieces owing identification that the carried means identifies
     now, each taken in one free pack slot: [(the piece, its shelf row)].
@@ -172,7 +164,8 @@ def round_trip_identify(policy: Any, snapshot: Any, shelf_stock: tuple) -> list:
     landing).  Owner 11-03 「鑑定できない訪問では取り出さない」 holds: only a piece the carried
     means identifies now (item_fate ``can_identify_now``) is taken."""
     from hengbot import item_fate
-    if not round_trip_fits(snapshot) or not policy._home_is_full(snapshot):
+    from hengbot.town_pack_budget import round_trip_fits
+    if not policy._home_is_full(snapshot):
         return []
     deferred = policy._deferred_home_items
     found = []
@@ -181,6 +174,7 @@ def round_trip_identify(policy: Any, snapshot: Any, shelf_stock: tuple) -> list:
             continue
         candidate = policy._home_full_discard_candidate(snapshot, item, identify=True)
         if (candidate is not None and item_fate.can_identify_now(policy, snapshot, candidate)
+                and round_trip_fits(snapshot, item, item.count)
                 and round_trip_weight_departs(policy, snapshot, item)):
             found.append((candidate, item))
     return found
