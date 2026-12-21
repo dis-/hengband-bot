@@ -30965,5 +30965,50 @@
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "item_fate.py:sale_value": {
+    "classification": "data",
+    "evidence": "Pure computation of a sale value from item fields and definitions; no key, no offer, no state write."
+  },
+  "store_sale.py:_flag_cost": {
+    "classification": "data",
+    "evidence": "Pure computation of a sale value from item fields and definitions; no key, no offer, no state write."
+  },
+  "store_sale.py:_named_definition": {
+    "classification": "data",
+    "evidence": "Pure computation of a sale value from item fields and definitions; no key, no offer, no state write."
+  },
+  "store_sale.py:_value_knowledge": {
+    "classification": "data",
+    "evidence": "Pure computation of a sale value from item fields and definitions; no key, no offer, no state write."
+  },
+  "store_sale.py:_visible_sale_value": {
+    "classification": "data",
+    "evidence": "Pure computation of a sale value from item fields and definitions; no key, no offer, no state write."
+  },
+  "store_sale.py:known_sale_value": {
+    "classification": "data",
+    "evidence": "Pure computation of a sale value from item fields and definitions; no key, no offer, no state write."
+  },
+  "store_sale.py:sale_monrace": {
+    "classification": "data",
+    "evidence": "Pure computation of a sale value from item fields and definitions; no key, no offer, no state write."
+  },
+  "pack_full_room.py:candidates": {
+    "classification": "data",
+    "evidence": "Lists carried stacks by retention and sale-store answers, sorted by item_fate.sale_value; no key, no offer, no state write."
+  },
+  "pack_full_room.py:sale": {
+    "classification": "data",
+    "evidence": "Returns the carried stack town_pack_headroom.key sells for the pack-full shape; writes only the visit's chosen-signature record (_pack_full_room_visit_sales); composes no key."
+  },
+  "pack_full_room.py:room_key": {
+    "classification": "producer",
+    "rows": [
+      "sale"
+    ],
+    "context": "Called only from town_terminal.waived_departure_key (the town end's top-up waiver) before it waives free_pack_slots_ready.",
+    "evidence": "Begins the town inventory pass and returns town_pack_headroom.key (the sale walk or the in-store sale) for the lowest-valued unreserved carried stack after a pack-full return; None departs as before. n1-a life-550 2026-12-22.",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
   }
 }
