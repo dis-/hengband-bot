@@ -2246,6 +2246,13 @@ class HomeMixin:
                 if candidates:
                     unidentified = []
                     round_trip = True
+                elif shelf_identify := home_identify_backlog.round_trip_identify(
+                        self, snapshot, shelf_stock):
+                    # No shelf ware sells as it is: the Home's own pieces owing *Identify* are
+                    # taken one at a time in a free pack slot and identified with the carried
+                    # means (home_identify_backlog, n1-a life-550 2026-12-22).
+                    unidentified = shelf_identify
+                    round_trip = True
         else:
             discard = unidentified = []
         wares.round_trip = round_trip
@@ -2491,7 +2498,7 @@ class HomeMixin:
             relief.reset("useless")
         # A ware the reserve-bound pack takes only to sell at once
         # (item_fate.relief_round_trip).
-        if wares.round_trip and relief.mode == "sale":
+        if wares.round_trip and relief.mode in ("sale", "identify"):
             relief.round_trip = signature
         else:
             relief.reset("round_trip")
