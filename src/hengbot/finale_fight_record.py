@@ -48,6 +48,8 @@ What one record holds (``Fight.record``):
   cmd-spell.cpp:1078) and the Potions of Restore Mana drunk (``restore_mana``, the pack's stack
   falling); ``max_mp``: the max MP on the board the fight opens on (coordinator 2026-12-16, stage b
   part 6);
+* ``holds``: the decisions whose reason is the battle's hold (angband_finale_battle
+  ``HOLD_REASON``, its stationary stop included), to compare the hold per finale across builds;
 * ``style``: how the character fights it (finale_style: ``device``, ``melee``, ``spell``);
 * ``abort``: why it ended -- ``killed``, ``death``, ``recall:<the battle's recall cases>``
   (angband_finale_battle ``Battle.recall_why``) or ``left-floor:<the last decision's reason>``.
@@ -97,6 +99,9 @@ ROCKET_FAILED = ("呪文をうまく唱えられなかった！", "You failed to
 STORM_REASON = "angband-finale:mana-storm"
 STORM_FAILED = ("呪文をうまく唱えられなかった！", "You failed to get the spell off!")
 RESTORE_MANA = (TVAL_POTION, SV_POTION_RESTORE_MANA)
+# angband_finale_battle ``HOLD_REASON`` (not imported: nothing here is on the decision path); its
+# stationary stop ``stationary:exhausted:angband-finale:hold`` ends with it and counts too.
+HOLD_REASON = "angband-finale:hold"
 NO_SPELLS = {"cast": 0, "failed": 0, "restore_mana": 0}
 HEALTH_STEPS = 10
 
@@ -252,6 +257,8 @@ class Fight:
         self._note_spell(snapshot, text, fresh)
         if any(word in text.casefold() for word in BANISH_WORDS):
             self.uses["banish"] += 1
+        if text.endswith(HOLD_REASON):
+            self.holds = getattr(self, "holds", 0) + 1
         self.last_reason = text[:REASON_CHARS]
 
     def _note_rocket(self, snapshot, key: str, fresh: bool) -> None:
@@ -329,6 +336,7 @@ class Fight:
             "max_mp": getattr(self, "max_mp", None),
             **{name: (getattr(self, "start", None) or {}).get(name) for name in START_FIGURES},
             "restores": dict(getattr(self, "restores", None) or {}),
+            "holds": getattr(self, "holds", 0),
             "target_seen_boards": self.target_seen, "target_hp": list(self.target_hp),
             "abort": abort,
         }
