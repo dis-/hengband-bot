@@ -1406,6 +1406,14 @@ def _pareto_dominates(left: EvaluatedLoadout, right: EvaluatedLoadout) -> bool:
     return no_worse and strictly_better
 
 
+def distinct_pieces(pieces: Iterable[OwnedEquipment]) -> list[OwnedEquipment]:
+    """The pieces once each, by id, in their first order (an owned id names one piece)."""
+    seen: dict[str, OwnedEquipment] = {}
+    for piece in pieces:
+        seen.setdefault(piece.id, piece)
+    return list(seen.values())
+
+
 # The Light Crossbow rule (owner 2026-07-19, 2026-10-02, 2026-11-21 n1-b life-413) is
 # equipment_rules' ``ordinary_launcher_yields_to_light_crossbow`` / ``launcher_is_high_grade``.
 
@@ -1994,12 +2002,15 @@ def _stable_operational_best(
     # does not compete with an available Light Crossbow (owner 2026-11-21). High-grade
     # ones remain in the normal comparison: the whole loadout's (owner 2026-11-22
     # 「近接の増え方も入れて全体で比べる」), no launcher-only damage filter first.
-    light_crossbows = [
+    # One per owned crossbow: each loadout wearing it repeats it, and the test below is a
+    # function of the piece (n1-b life-465 2026-12-21: 1.6 million tests in three selections of
+    # the recorded board, a quarter of a warm search).
+    light_crossbows = distinct_pieces(
         bow
         for entry in pool
         if (bow := entry.loadout.item_at(SLOT_BOW)) is not None
         and bow.item.sval == LIGHT_CROSSBOW_SVAL
-    ]
+    )
     if light_crossbows and launcher_power:
         pool = [
             entry
