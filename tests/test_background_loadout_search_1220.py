@@ -326,27 +326,50 @@ class CoordinatorTest(unittest.TestCase):
         self.assertEqual(self.spawned, [])
 
 
+def holder(lock):
+    """The pid the lock's holder wrote past the locked byte (HostLock.try_acquire), or None."""
+    try:
+        with open(lock, "rb") as file:
+            file.seek(1)
+            return int(file.read().split()[0])
+    except (OSError, ValueError, IndexError):
+        return None
+
+
 class RealWorkerTest(unittest.TestCase):
     """Real workers on the recorded board, one after another (two pythons: the test only
     waits): one that finds the host's lock held leaves at once; one killed mid-run leaves the
     lock free; one run to its end answers the town's key."""
 
     def run_worker(self, runtime, lock, *, kill_after=None):
-        env = dict(os.environ, PYTHONPATH=str(Path(loadout_worker.__file__).parents[1]))
+        env = dict(os.environ, PYTHONPATH=os.pathsep.join(
+            [str(Path(loadout_worker.__file__).parents[1]),
+             *filter(None, [os.environ.get("PYTHONPATH")])]))
         process = subprocess.Popen(
             [sys.executable, "-m", "hengbot.loadout_worker", str(runtime / "job.pkl"),
              str(runtime / "result.pkl"), str(os.getpid()), str(lock)],
             env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE)
         try:
+            alive_at_kill = None
             if kill_after is not None:
-                time.sleep(kill_after)
+                # Kill once the worker holds the lock (it writes its pid into the file after the
+                # lock is taken), at most ``kill_after`` seconds after its start.
+                deadline = time.monotonic() + kill_after
+                while time.monotonic() < deadline and process.poll() is None:
+                    if holder(lock) == process.pid:
+                        break
+                    time.sleep(0.05)
+                alive_at_kill = process.poll() is None and holder(lock) == process.pid
                 process.kill()
             _, stderr = process.communicate(timeout=600)
         finally:
             if process.poll() is None:
                 process.kill()
                 process.wait()
+        if kill_after is not None:
+            # The kill must land on a live worker (holding the lock), not on one that ended.
+            self.assertTrue(alive_at_kill, stderr[-2000:])
         return process.returncode, stderr
 
     def test_lock_busy_crash_and_answer(self):
@@ -364,7 +387,7 @@ class RealWorkerTest(unittest.TestCase):
             held.release()
             self.assertEqual(code, loadout_worker.LOCK_BUSY_EXIT)
             # Killed while it holds the lock: the kernel gives the lock back.
-            code, _ = self.run_worker(runtime, lock, kill_after=1.5)
+            code, _ = self.run_worker(runtime, lock, kill_after=30)
             self.assertNotEqual(code, 0)
             self.assertTrue(loadout_worker.HostLock(lock).free())
             started = time.monotonic()
