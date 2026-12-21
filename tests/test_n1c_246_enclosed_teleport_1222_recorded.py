@@ -93,13 +93,14 @@ def _old_read_teleport(policy, snapshot):
     return key
 
 
-def _run(*, old=False):
-    """(head key, rung key, reason) on each ``mAe`` board, the hand-given browse answered."""
+def _run(*, old=False, reads=True):
+    """(head key, rung key, reason) on each ``mAe`` board, the hand-given browse answered.
+    ``reads`` False: no browse is answered (the head's read refused), the counted casts alone."""
     # TEST_FAKERY_LINT_ALLOW: recorded-mutated: the staff list the game shows for each browse (hand-given count)
     directory = tempfile.TemporaryDirectory()
     DIRECTORIES.append(directory)
     policy = _policy(Path(directory.name), MONRACE)
-    policy._me_power_resume_reads = True
+    policy._me_power_resume_reads = reads
     policy._me_device_lists = {kind: (entry[0], tuple(entry[1]))
                                for kind, entry in CASE["me_device_lists"].items()}
     staff_rows = CASE["me_device_lists"]["staff"][1]
@@ -169,6 +170,14 @@ class FreshRead(unittest.TestCase):
         self.assertIsNotNone(key)
         self.assertTrue(key.startswith("r"), key)
         self.assertEqual(reason, retreat_enclosure.TELEPORT_REASON)
+
+    def test_with_no_read_the_counted_casts_end_at_the_shown_twelve(self):
+        answers = _run(reads=False)
+        self.assertEqual({head for head, _key, _reason in answers}, {None})
+        keys = [key for _head, key, _reason in answers]
+        self.assertEqual(keys[:12], [KEY] * 12)
+        for key in keys[12:]:
+            self.assertTrue(key.startswith("r"), key)
 
 
 if __name__ == "__main__":

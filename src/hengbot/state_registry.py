@@ -634,6 +634,8 @@ REGISTRY = (
     # me_powers_refresh
     S("_me_power_refresh_pending", "me_powers_refresh", LIFE,
       "me_powers_refresh: me power refresh pending (no comment at its definition)"),
+    S("_absorbed_teleport_casts", "relocation_means", LIFE,
+      "relocation_means: (shown staff list's game turn, absorbed Teleportation casts composed since it) (casts_since_shown)"),
     S("_me_power_resume_attempts", "me_powers_refresh", LIFE,
       "me_powers_refresh: kind -> (reads asked, decision sequence of the last) of the restarted process's absorbed-power list reads (resume_read_key)"),
     # realm_spells / realm_spell_book (owner 2026-11-26 「盗賊は魔法を使える」)

@@ -54,11 +54,9 @@ def absorbed_teleportation(policy, snapshot) -> AbsorbedMeans | None:
     """The absorbed Teleportation as a relocation means now, else None: a power the ``m`` command
     casts on this board (sighted, unconfused: ``cast_blocked``) with a charge, under the scroll
     finders' refusals and the quests' absorbed-teleport ban (quest_no_teleport.forbids_absorbed)."""
-    from hengbot import me_device_attacks  # import cycle
     power = me_absorbed_substitutes.TELEPORTATION
     if (cast_blocked(snapshot) or not me_capability.has(policy, snapshot, *power)
-            or power[0] in me_device_attacks.stale_kinds(policy)
-            or me_capability.charges(policy, snapshot, *power) <= 0):
+            or me_capability.charges(policy, snapshot, *power) - casts_since_shown(policy) <= 0):
         return None
     if (quest_no_teleport.forbids_absorbed(policy, snapshot) or policy._relocation_refused(snapshot)
             or deep_teleport.no_means(policy, snapshot)):
@@ -67,12 +65,28 @@ def absorbed_teleportation(policy, snapshot) -> AbsorbedMeans | None:
                          sval=SV_SCROLL_TELEPORT, aware=True, known=True)
 
 
+_CASTS = "_absorbed_teleport_casts"  # (shown staff list's turn, casts composed since it)
+
+
+def _shown_turn(policy):
+    shown = (getattr(policy, "_me_device_lists", None) or {}).get(me_absorbed_substitutes.TELEPORTATION[0])
+    return None if shown is None else shown[0]
+
+
+def casts_since_shown(policy) -> int:
+    """The absorbed Teleportation's casts composed since the staff list was last shown (``cast_sent``):
+    the shown count less these is what is left (a failed cast is counted too: fewer, never more)."""
+    turn, casts = getattr(policy, _CASTS, None) or (None, 0)
+    return casts if turn is not None and turn == _shown_turn(policy) else 0
+
+
 def cast_sent(policy) -> None:
-    """A cast of the absorbed Teleportation was composed: the staff list shown before it is stale
-    (me_device_attacks ``mark_stale``) until the game shows it again.  The shown count is what
-    ``absorbed_teleportation`` reads, and a cast does not change it: the next board's head reads
-    the list (me_powers_refresh ``resume_read_key``, the browse ``bA``, no game time), and until
-    then a stale list is no means, so the Teleportation scroll is read in its place.
+    """A cast of the absorbed Teleportation was composed: it is counted against the shown list
+    (``casts_since_shown``), and the list is marked stale (me_device_attacks ``mark_stale``), so
+    the next board's head reads it again (me_powers_refresh ``resume_read_key``, the browse ``bA``,
+    no game time) and the count regenerated since is seen.  The shown count is what
+    ``absorbed_teleportation`` reads, and a cast does not change it; with none left the
+    Teleportation scroll is read in its place.
 
     n1-c life-246 (Zombie Magic-Eater Lv33, Angband 38F, 2026-12-22 00:38:02-09): the staff list
     shown at turn 2408974 held テレポート 12/12; the walled-off quest search's ladder cast ``mAe`` 13
@@ -80,6 +94,7 @@ def cast_sent(policy) -> None:
     the power empty: cmd-magiceat.cpp:409-412 prints 「その魔法は使用回数が切れている。」, erases it
     and asks again, so 「どの魔力を使いますか？」 stayed open (stuck-prompt)."""
     from hengbot import me_device_attacks  # import cycle
+    setattr(policy, _CASTS, (_shown_turn(policy), casts_since_shown(policy) + 1))
     me_device_attacks.mark_stale(policy, {me_absorbed_substitutes.TELEPORTATION[0]})
 
 
