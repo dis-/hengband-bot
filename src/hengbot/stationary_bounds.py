@@ -148,7 +148,10 @@ BOUNDS = (
           "RECALL_MAX_GAME_TURNS"),
     Bound("combat:avoid-unprofitable-unique-wait", UNPROFITABLE_UNIQUE_WAIT_MAX_DECISIONS, DECISIONS,
           "UNPROFITABLE_UNIQUE_WAIT_MAX_DECISIONS"),
-    Bound("angband-finale:hold", FINALE_HOLD_MAX_DECISIONS, DECISIONS, "FINALE_HOLD_MAX_DECISIONS"),
+    # The battle's read of the absorbed wand list while it waits for a melt (angband_finale_battle
+    # ``_melt_reread_key``, no game time) is counted with the hold, never a new episode.
+    Bound("angband-finale:hold", FINALE_HOLD_MAX_DECISIONS, DECISIONS, "FINALE_HOLD_MAX_DECISIONS",
+          companions=("periodic:magic-eater-powers",)),
     Bound("angband-finale:melee-cover-wait", MELEE_COVER_WAIT_MAX_GAME_TURNS, GAME_TURNS,
           "MELEE_COVER_WAIT_MAX_GAME_TURNS"),
     Bound("amberite:hold", AMBERITE_HOLD_MAX_GAME_TURNS, GAME_TURNS, "AMBERITE_HOLD_MAX_GAME_TURNS"),
@@ -171,8 +174,10 @@ BOUNDS = (
           "DETECTION_ROD_RECHARGE_MAX_GAME_TURNS"),
 )
 BY_REASON = {row.reason: row for row in BOUNDS}
-# A companion continues the episode of its row (it is counted with it, never alone).
-COMPANION_OF = {companion: row for row in BOUNDS for companion in row.companions}
+# A companion continues the episode of its row (it is counted with it, never alone); a companion of
+# several rows continues the open episode's row (``_row``).
+COMPANION_OF = {companion: tuple(row for row in BOUNDS if companion in row.companions)
+                for each in BOUNDS for companion in each.companions}
 
 
 def stop_reason(reason: str) -> str:
@@ -192,12 +197,24 @@ def stop_message(reason: str) -> str:
             "(stationary_bounds); stopping the bot for investigation")
 
 
+def _row(policy, reason: str) -> Bound | None:
+    """The bound row ``reason`` counts toward: its own, else (a companion) the open episode's row
+    among the rows it accompanies, else the first of them."""
+    row = BY_REASON.get(reason)
+    if row is not None:
+        return row
+    rows = COMPANION_OF.get(reason, ())
+    episode = getattr(policy, STATE, None)
+    return next((each for each in rows if episode is not None and episode[0] == each.reason),
+                rows[0] if rows else None)
+
+
 def bound(policy, snapshot, key):
     """``key`` as decided; past the episode's bound the reason becomes the named stop.
 
     Called once per decision, after the policy's other wait bounds (``_bound_escape_wait``)."""
     reason = policy.last_reason or ""
-    row = BY_REASON.get(reason) or COMPANION_OF.get(reason)
+    row = _row(policy, reason)
     if (row is None or key is None or getattr(snapshot, "in_town", False)
             or getattr(snapshot, "store", None) is not None):
         setattr(policy, STATE, None)

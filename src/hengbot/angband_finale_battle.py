@@ -191,6 +191,18 @@ STAND_ROUTE_TRIES = 6
 # Owner 2026-11-24 「射線を通さないように近づくないし待つ」: the boards held out of a strong
 # non-target's line of fire before the full detection is asked again (``_out_of_line_key``).
 SHUN_DETECT_EVERY = 10
+# The game turns after which the absorbed Stone to Mud's shown count is read again while the battle
+# waits for want of a melt (``_melt_reread_key``).  The count is read only from the wand list the
+# game last showed (me_capability ``charges``), and the list is shown only when a power is cast or
+# browsed, while the charges come back with game time (hpmp/hp-mp-regenerator.cpp regenmagic, one
+# step per TURNS_PER_TICK = 10 game turns, gamevalue.h:13).  At the slowest, out of a rest
+# (PY_REGEN_NORMAL 197, mult 30, one wand: (197 * 30 * 14) / 240 = 344 of EATER_CHARGE 0x10000 a
+# step) one charge takes about 1900 game turns; the browse costs no game time
+# (me_powers_refresh), so ten steps apart reads the charge within a tenth of that.
+# n1-e life-022 (Angband 99F, 2026-12-21 19:55-20:03): the list last showed 0 at turn 6385876,
+# Oberon was shown 20 cells away with every stand behind a wall, and the battle held 1000 game
+# turns on (12,87) reading 0 until the stationary bound stopped it, twice.
+MELT_REREAD_GAME_TURNS = 100
 # The battle's 周辺感知 with no stand shown (``_resurvey_key``) is cast once per area: not again
 # within this many cells of an earlier one, half the map's radius (DETECT_RAD_MAP 30,
 # spells-floor.cpp map_area), so that the next one maps mostly new ground.
@@ -337,6 +349,11 @@ class Battle:
     # target shown, a teleport, the stand's or the exit side's walk -- starts it again.  A class
     # default: restored checkpoints predate it.
     shut_boards: int = 0
+    # The game turns of the wand lists read while the battle waited for a melt that showed the
+    # absorbed Stone to Mud at 0 (``_melt_reread_key``); two of them ``MELT_REREAD_GAME_TURNS``
+    # apart decide the leave (``melt_out``: Word of Recall, ``recall_permitted``).  A class
+    # default: restored checkpoints predate it.
+    melt_zero_reads: tuple = ()
     # The melee style's floor memory (melee_finale_battle ``Melee``: the fight started, the
     # *Healing* and Life used, the covered wait).  A class default: restored checkpoints predate it.
     melee: object | None = None
@@ -793,6 +810,9 @@ def _wait_key(policy, snapshot, held: Battle) -> str:
     livelock:stone-to-mud answered and alternated with the battle's own approach between (40,52)
     and (41,51) until the loop detector stopped the run."""
     from hengbot.policy_constants import WAIT_KEY
+    reread = _melt_reread_key(policy, snapshot)
+    if reread is not None:
+        return reread
     held.shun_held += 1
     if held.shun_held % SHUN_DETECT_EVERY == 0 and target_monster(snapshot) is None:
         held.detect_due = True
@@ -801,6 +821,36 @@ def _wait_key(policy, snapshot, held: Battle) -> str:
             return detected
     policy.last_reason = HOLD_REASON
     return WAIT_KEY
+
+
+def _melt_reread_key(policy, snapshot) -> str | None:
+    """The browse of the absorbed wand list (me_powers_refresh ``resume_read_key``, no game time)
+    when the battle is about to wait or give up a cell for want of a melt, an absorbed Stone to
+    Mud is held, and the list that showed its count is ``MELT_REREAD_GAME_TURNS`` or more game
+    turns old (or not shown); else None.  The shown count is what ``sealed_pocket.can_melt``
+    reads, and only a shown list changes it: without the browse the wait reads 0 for ever
+    though the charges come back with game time.  The read board's count answers: a charge back
+    is melted by the stand, the way around or the line on the next board; still 0, the wait goes
+    on and the next read is ``MELT_REREAD_GAME_TURNS`` later; each such read is noted
+    (``Battle.melt_zero_reads``), and the second decides the leave (``melt_out``)."""
+    from hengbot import me_capability, me_device_attacks, me_powers_refresh, sealed_pocket
+    from hengbot.model import SV_WAND_STONE_TO_MUD
+    held = battle(policy, snapshot)
+    if sealed_pocket.can_melt(policy, snapshot):
+        held.melt_zero_reads = ()
+        return None
+    if me_capability.count(policy, snapshot, "wand", SV_WAND_STONE_TO_MUD) <= 0:
+        return None
+    shown = (getattr(policy, "_me_device_lists", None) or {}).get("wand")
+    if shown is not None and snapshot.turn - shown[0] < MELT_REREAD_GAME_TURNS:
+        # A list shown at 0 while the battle waits for a melt: noted once per read, the reads
+        # ``MELT_REREAD_GAME_TURNS`` apart (``melt_out`` decides the leave on the second).
+        reads = getattr(held, "melt_zero_reads", ())
+        if not reads or shown[0] - reads[-1] >= MELT_REREAD_GAME_TURNS:
+            held.melt_zero_reads = (*reads, shown[0])
+        return None
+    me_device_attacks.mark_stale(policy, {"wand"})
+    return me_powers_refresh.resume_read_key(policy, snapshot)
 
 
 # cmd-spell.cpp:1123: a failed Chaos-book cast's wild_magic (spells-random.cpp:253), whose rolls
@@ -1050,7 +1100,26 @@ def recall_permitted(policy, snapshot) -> bool:
         or shut_out(policy, snapshot)
         # Coordinator 2026-12-17 (stage b part 5): the Mana Storm finale with no cast left.
         or spell_out(policy, snapshot)
+        # Coordinator 2026-12-21 (n1e-022-finale-hold-1221): the wait for a melt with the
+        # absorbed Stone to Mud read at 0 twice (``melt_out``).
+        or melt_out(policy, snapshot)
         or _melee_abort(policy, snapshot))
+
+
+def melt_out(policy, snapshot) -> bool:
+    """The battle waited for a melt (``_melt_reread_key``) and two wand lists read
+    ``MELT_REREAD_GAME_TURNS`` or more game turns apart showed the absorbed Stone to Mud at 0,
+    with no melt in hand now (a charged Stone to Mud wand in the pack is a melt: sealed_pocket
+    ``can_melt``): the expedition recalls (Word of Recall, ``recall_permitted``), the absorbed
+    charges come back off 99F/100F (the town's rest, me_inn_refill), and the finale's descent
+    comes back.  The '5' wait is no rest (owner 2026-11-21 「99F 100Fでの休憩は許可していない」),
+    and one charge takes up to about 1900 game turns out of a rest, past the hold's stationary
+    bound (``FINALE_HOLD_MAX_DECISIONS``)."""
+    from hengbot import sealed_pocket  # import cycle
+    held = getattr(policy, MEMORY, None)
+    return bool(held is not None and held.floor == snapshot.floor_key
+                and len(getattr(held, "melt_zero_reads", ())) >= 2
+                and not sealed_pocket.can_melt(policy, snapshot))
 
 
 def spell_out(policy, snapshot) -> bool:
@@ -1875,7 +1944,12 @@ def _approach_key(policy, snapshot, held: Battle) -> str | None:
         return _shut_out_key(policy, snapshot, held)
     # Only with no way at all (no melt in hand, blind or confused, every nearer neighbour a
     # permanent or worn-out wall) is the cell given up; the case is kept for the decision record.
-    held.dropped = (snapshot.turn, held.last_seen, _line_refusal(policy, snapshot))
+    # A melt read as none from an old wand list is read again first (``_melt_reread_key``): n1-e
+    # life-022 (Angband 99F, 2026-12-21 19:55) dropped (9,116) as "no-melt" and lapped the floor.
+    reread = _melt_reread_key(policy, snapshot)
+    if reread is not None:
+        return reread
+    held.dropped =(snapshot.turn, held.last_seen, _line_refusal(policy, snapshot))
     held.last_seen = None
     return None
 
@@ -2840,7 +2914,8 @@ def _recall_record(policy, snapshot) -> tuple:
              ("teleports-out", teleports_out(policy, snapshot)),
              ("starving-out", starving_out(policy, snapshot)),
              ("shut-out", shut_out(policy, snapshot)),
-             ("spell-out", spell_out(policy, snapshot)))
+             ("spell-out", spell_out(policy, snapshot)),
+             ("melt-out", melt_out(policy, snapshot)))
     from hengbot import melee_finale_battle  # import cycle
     return (tuple(name for name, holds in cases if holds)
             + melee_finale_battle.abort_cases(policy, snapshot))
