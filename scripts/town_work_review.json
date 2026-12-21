@@ -10460,6 +10460,17 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "home_cash_sale.py:fare_remedy": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Policy and snapshot inside the Outpost fare recovery, after the carried surplus.",
+    "evidence": "Read-only answer from the Home census and the existing sweep's ware judgement; no key, mutation or work.",
+    "admission": "the existing Home junk sweep (item_fate urgent/ordinary sweep ware, _home_full_sale_candidate)",
+    "observer": "the Home stage and the sweep's sale observation",
+    "delegation": "no independent success"
+  },
   "item_reservation.py:outpost_fare_sale_quantity": {
     "classification": "data",
     "rows": [
