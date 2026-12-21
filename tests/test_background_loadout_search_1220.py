@@ -17,6 +17,10 @@ import json
 import os
 from pathlib import Path
 import pickle
+try:
+    import resource
+except ImportError:   # Windows: the Linux test below is skipped
+    resource = None
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -415,6 +419,69 @@ class RealWorkerTest(unittest.TestCase):
         self.assertGreater(stats["peak_rss_kb"], 0)
         print(f"\nworker: {stats['seconds']} s search, {elapsed:.1f} s wall, "
               f"peak {stats['peak_rss_kb']} KB", file=sys.stderr)
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "the server's scheduler and limits")
+    def test_linux_idle_priority_memory_ceiling_and_parent_death(self):
+        """On the server's kernel: the worker holding the lock runs at nice 19 in SCHED_IDLE
+        under the address-space ceiling, and leaves when its parent (here a shell, standing for
+        the bot) is gone; the kernel then gives the lock back.  One python besides the test's,
+        which only waits.
+
+        Hand-given (no recorded board): the job file is a FIFO no one writes, so the worker's
+        search never starts and the worker stays busy (blocked reading its job) until something
+        ends it.  A real job of the recorded board ends in about 5 s, before a parent's death
+        could be told from the job's own end; this one can end only by the parent watch."""
+        def alive(pid):
+            try:
+                state = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0]
+            except (OSError, IndexError):
+                return False
+            return state != "Z"
+
+        with TemporaryDirectory() as directory:
+            runtime = Path(directory)
+            lock = runtime / "host.lock"
+            os.mkfifo(runtime / "job.pkl")
+            env = dict(os.environ, PYTHONPATH=os.pathsep.join(
+                [str(Path(loadout_worker.__file__).parents[1]),
+                 *filter(None, [os.environ.get("PYTHONPATH")])]))
+            # The shell starts the worker with its own pid as the parent, prints the worker's
+            # pid and waits on its stdin: closing it is the bot's death.
+            shell = subprocess.Popen(
+                ["sh", "-c", '"$0" -m hengbot.loadout_worker "$1" "$2" $$ "$3" '
+                 '</dev/null >/dev/null 2>&1 & echo $!; read line',
+                 sys.executable, str(runtime / "job.pkl"), str(runtime / "result.pkl"),
+                 str(lock)],
+                env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+            worker = int(shell.stdout.readline())
+            try:
+                deadline = time.monotonic() + 30
+                seen = None
+                while time.monotonic() < deadline and alive(worker):
+                    if holder(lock) == worker:
+                        seen = (os.sched_getscheduler(worker),
+                                os.getpriority(os.PRIO_PROCESS, worker),
+                                resource.prlimit(worker, resource.RLIMIT_AS))
+                        if seen[0] == os.SCHED_IDLE:
+                            break
+                    time.sleep(0.05)
+                self.assertTrue(alive(worker), "the worker left before the parent's death")
+                self.assertEqual(seen, (os.SCHED_IDLE, 19,
+                                        (loadout_worker.WORKER_ADDRESS_SPACE_BYTES,) * 2))
+                shell.stdin.close()
+                shell.stdout.close()
+                shell.wait(timeout=10)
+                gone_by = time.monotonic() + 3 * loadout_worker.PARENT_CHECK_SECONDS
+                while time.monotonic() < gone_by and alive(worker):
+                    time.sleep(0.1)
+                self.assertFalse(alive(worker), "the worker outlived its parent")
+                self.assertTrue(loadout_worker.HostLock(lock).free())
+            finally:
+                if alive(worker):
+                    os.kill(worker, 9)
+                if shell.poll() is None:
+                    shell.kill()
+                    shell.wait()
 
 
 if __name__ == "__main__":
