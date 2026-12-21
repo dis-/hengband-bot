@@ -5,6 +5,9 @@
   "bm_tour.py:_leg_key": {
     "policy._town_teleport_key(snapshot, destination, producer=FAMILY, reason=f'{TRAVEL_REASON}-{destination}') @ ": 1
   },
+  "gate_ware_wait.py:town_end_key": {
+    "policy._town_restock_wait_key(board) @ ": 1
+  },
   "breeder_quest.py:abandon_key": {
     "policy._breeder_breakthrough_key(snapshot, hostiles) @ ": 1
   },

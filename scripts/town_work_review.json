@@ -28564,6 +28564,20 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "gate_ware_wait.py:town_end_key": {
+    "classification": "producer",
+    "rows": [
+      "departure",
+      "store-exit",
+      "plan-routing",
+      "shopping"
+    ],
+    "context": "Town only: the town end before the depth_abilities stop, when every missing destination row is a worn flag.",
+    "evidence": "coordinator 2026-12-21 (n1a-550-conf-procure-1221, n1-a life-550 12:46:14 town:blocked:survival:depth_abilities, resist_conf): None unless depth_abilities is among the end's conditions, no store page is open and every missing row has an object flag; then policy._retry_after_store_restock over the Black Market and the Armoury (a released store is routed by policy._released_restock_store_key) or policy._town_restock_wait_key's RESTOCK_WAIT_MACRO; no key or offer of its own.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "restock_wait.py:town_end_key": {
     "classification": "producer",
     "rows": [
