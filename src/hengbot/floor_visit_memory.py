@@ -96,12 +96,38 @@ VISIT_MEMORIES = (
     # the same key is a new floor whose arrival sweep runs again (n1-c life-217 2026-11-21
     # 12:29:05: the 99F reached again by the stairs kept the earlier level's battle).
     ("_angband_finale_battle", None, "angband_finale_battle"),
+    # Coordinator 2026-12-22 (hunted-fetch-abandon-1222): the memories that compared a dict's
+    # "floor" with the key and so outlived the town between two visits of one depth.  n1-d
+    # life-017 (Angband 90F, 2026-12-22 09:17-09:29, its arrival lines against its snapshot log):
+    # the 90F level entered by Recall at turn 4346081 knew one Ring of Speed (61,14); the five
+    # 90F levels entered by Recall after it kept it in hunted_fetch's memory (the first of them
+    # added its own (23,102)), and the level of turn 4358621, no Ring of Speed on any of its
+    # boards, counted both as fetched where the player stood on their old cells.  A fetch stopped
+    # by danger (``stopped``) stayed stopped, and the hunt walker's bound (``decisions``) stayed
+    # spent, on every later level of the depth; drop_seek's ended targets, drop_hunt's targets and
+    # kill_drops' hostiles are monster indices of the old level; deep_fall_guard's ``done`` places
+    # read a new level's cells as trap-detected.
+    ("_hunted_fetch_memory", None, "hunted_fetch"),
+    ("_hunt_walk_memory", None, "hunt_items"),
+    ("_drop_seek_memory", None, "drop_seek"),
+    ("_drop_hunt_memory", None, "drop_hunt"),
+    ("_kill_drops_memory", None, "kill_drops"),
+    ("_deep_fall_guard", None, "deep_fall_guard"),
+    ("_deep_detection_rod", None, "deep_detection_rod"),
+    # The same build's lint (scripts/cross_rule_lint.py ``_floor_keyed`` now reads
+    # ``tuple(snapshot.floor_key)`` too) found two more compared with the key alone: the Recall
+    # read in the teleport's place and the last step into an unknown cell during the Recall wait
+    # (the quest entry supplies are ``KEPT``).
+    ("_deep_recall_loot_read", None, "deep_recall_loot"),
+    ("_recall_wait_unknown_step", None, "recall_wait_unknown_path"),
 )
 
 # The memories that keep the floor key on purpose, or that the floor change forgets already
 # (scripts/cross_rule_lint.py: every policy attribute stored with the floor key is a row of
 # VISIT_MEMORIES or here, with the reason).
 KEPT = {
+    "_quest_entry_supplies": ("quest_entry_supply.observe records the entry on the quest floor's first board, "
+                              "before the floor change runs on that board"),
     "_breeder_fled_floor": "the walk out of a breeder floor goes on over the floors above it",
     "_breakout_dig_floor": "the digger is put away again once the floor it was taken out on is left",
     "_digger_swap": "mining_loadout.swap_in_progress ends the swap on another floor (its floor key read)",
