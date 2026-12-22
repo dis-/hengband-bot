@@ -34,7 +34,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Iterable
 
-from hengbot.class_roles import PLAYER_CLASS_CHAOS_WARRIOR, PLAYER_CLASS_ROGUE, casts_realm_spells
+from hengbot.class_roles import (
+    PLAYER_CLASS_CHAOS_WARRIOR, PLAYER_CLASS_ROGUE, PLAYER_CLASS_WARRIOR_MAGE, casts_realm_spells,
+)
 
 # object-enchant/tr-types.h
 TR_DEX = 3
@@ -71,6 +73,9 @@ CASTER_MANA = {
     # ClassMagicDefinitions.jsonc CHAOS_WARRIOR: has_glove_mp_penalty, armour_weight_limit 450;
     # player-status.cpp:814-822 the weapon / 5 (PALADIN, CHAOS_WARRIOR), :861-864 the divisor 1200.
     PLAYER_CLASS_CHAOS_WARRIOR: CasterMana(True, 450, 1200, (1, 5)),
+    # ClassMagicDefinitions.jsonc WARRIOR_MAGE: has_glove_mp_penalty, armour_weight_limit 430;
+    # player-status.cpp:800-810 the weapon / 3 (with ROGUE), :861-864 the divisor 1200.
+    PLAYER_CLASS_WARRIOR_MAGE: CasterMana(True, 430, 1200, (1, 3)),
 }
 
 

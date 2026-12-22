@@ -45,6 +45,27 @@ capabilities those rules already have (``casts_realm_spells``, realm_spells).
   (finale_style, supervisor 2026-12-05).
 * ``class_row``: a strategy's ``*_by_class`` row for the class, the Warrior's row for a
   class played as the Warrior when the file names no row of its own (strategy/quests).
+
+The Warrior-Mage (魔法戦士, class 6; owner 2026-12-22 「n1-bはゴーレムやクラッコンではあまり差がない
+ことが分かった。次から別の職業をトライする枠にして」, the supervisor's choice: realm1 Arcane, fixed for
+the class by player/player-realm.cpp:59, realm2 Chaos, :77) answers each predicate as follows:
+
+* ``plays_as_warrior`` yes: a melee class (class-info.cpp:112-115 c_thn 50 / x_thn 15, blows num 5,
+  wgt 70, mul 3) whose fight is the Warrior's rules; its spells are one more means, as the Chaos
+  Warrior's.  So ``class_row`` / ``class_listed`` fall back to the Warrior's rows.
+* ``realm_books_unusable`` no: it reads both realms' books.
+* ``casts_realm_spells`` yes: its Chaos realm2's escape, Teleport Other and Word of Destruction (the
+  *Destruction* means without a staff stock, as the Chaos Warrior's) and its Arcane realm1's Blink
+  and Teleport (realm_spells ARCANE, CHAOS_SECOND).
+* ``refused_by_anti_magic`` yes: it casts ``m``, which input-key-processor.cpp:424-455 refuses
+  under anti-magic as any caster's.
+* ``plays_by_magic_commands`` no: melee, scrolls and devices are its fight; a NO_MAGIC dungeon
+  takes only one more means.
+* ``keeps_device_staves`` yes: its device skill (c_dev 35 / x_dev 10, near the Rogue's 37 / 12)
+  uses a carried staff; a Staff of *Destruction* stays a means beside Word of Destruction.
+* ``fights_finale_with_devices`` / ``fights_finale_with_spells`` no: this class's 99F/100F finale
+  is not planned yet (stage 1), so finale_style gives it the melee finale of a class played as the
+  Warrior.
 """
 from __future__ import annotations
 
@@ -52,6 +73,7 @@ from typing import Any, Mapping
 
 PLAYER_CLASS_WARRIOR = 0  # src/player-info/class-types.h
 PLAYER_CLASS_ROGUE = 3
+PLAYER_CLASS_WARRIOR_MAGE = 6
 PLAYER_CLASS_CHAOS_WARRIOR = 7
 PLAYER_CLASS_MAGIC_EATER = 16
 PLAYER_CLASS_BERSERKER = 23
@@ -60,15 +82,16 @@ PLAYER_CLASS_BERSERKER = 23
 # melee class played as the Warrior, casting its Chaos realm's escape, Teleport Other and Word of
 # Destruction (realm_spells CHAOS) as one more means of the rules that use them.
 WARRIOR_PLAY_CLASSES = frozenset({PLAYER_CLASS_WARRIOR, PLAYER_CLASS_ROGUE,
-                                  PLAYER_CLASS_CHAOS_WARRIOR})
+                                  PLAYER_CLASS_WARRIOR_MAGE, PLAYER_CLASS_CHAOS_WARRIOR})
 # Classes whose realm books the bot never reads.
 BOOKLESS_PLAY_CLASSES = frozenset({PLAYER_CLASS_WARRIOR, PLAYER_CLASS_BERSERKER})
 # Classes that cast their realm's book spells (realm_spells).
-CASTER_PLAY_CLASSES = frozenset({PLAYER_CLASS_ROGUE, PLAYER_CLASS_CHAOS_WARRIOR})
+CASTER_PLAY_CLASSES = frozenset({PLAYER_CLASS_ROGUE, PLAYER_CLASS_WARRIOR_MAGE,
+                                 PLAYER_CLASS_CHAOS_WARRIOR})
 
 
 def plays_as_warrior(class_id: Any) -> bool:
-    """The class the Warrior's rules drive (Warrior, Rogue, Chaos Warrior)."""
+    """The class the Warrior's rules drive (Warrior, Rogue, Warrior-Mage, Chaos Warrior)."""
     return class_id in WARRIOR_PLAY_CLASSES
 
 

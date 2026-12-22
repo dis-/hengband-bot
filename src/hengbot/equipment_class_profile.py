@@ -30,6 +30,9 @@ EQUIPMENT_CLASS_PROFILES = {
         5, 40, 3, light_weapon_extra_blow=True, shots_per_level=((TVAL_SHOT, 4),)),
     # Chaos Warrior (class-info.cpp:117-120: num 5, wgt 70, mul 4; calc_num_blow and calc_num_fire
     # give it no class term).
+    # Warrior-Mage (class-info.cpp:112-115: num 5, wgt 70, mul 3; calc_num_blow and calc_num_fire
+    # give it no class term).
+    6: EquipmentClassProfile(5, 70, 3),
     7: EquipmentClassProfile(5, 70, 4),
     16: EquipmentClassProfile(5, 100, 3),
 }

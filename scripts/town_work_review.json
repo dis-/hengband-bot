@@ -13470,17 +13470,6 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
   },
-  "realm_spell_book.py:_book_tval": {
-    "classification": "data",
-    "rows": [
-      "data/no-independent-credit"
-    ],
-    "context": "Possible town/store context: retained conservatively; no module exclusion.",
-    "evidence": "Supervisor 2026-12-14: the book tval of the realm the character casts (realm_spells.realm_of), the Sorcery's by default; returns an int, no command.",
-    "admission": "_town_producer_entry / town_work.validate_emit",
-    "observer": "shadow-v1 (effect observers pending later slices)",
-    "delegation": "selected child; no independent success"
-  },
   "realm_spells.py:destruction_cast_key": {
     "classification": "data",
     "rows": [
@@ -13514,13 +13503,13 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
   },
-  "realm_spells.py:realm_of": {
+  "realm_spells.py:realm_table": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
     ],
     "context": "Possible town/store context: retained conservatively; no module exclusion.",
-    "evidence": "Supervisor 2026-12-14: pure helper, the realm table (Sorcery or Chaos) of the class the bot casts for and of the character sheet's realm; returns a Realm or None, no command.",
+    "evidence": "Supervisor 2026-12-22 (n1b-warrior-mage-1222): pure helper, the realm table (realm1 or, for a realm2 index spell_id + 32, the realm2 table) holding a spell; returns a Realm, no command.",
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
