@@ -48,8 +48,9 @@ its tracked summoner races ``living`` 0 and none of it on the board):
    (quest_detect_remaining ``kept_rows``), over the cells where both sides act (they are mixed:
    ``split=False``), round the warning's and the owners' refusals.  The member the walk goes for
    (``navigator.mixed_assault_goal``) stays its target off the board at any age, at the cell a board
-   last showed it on (``remain_seen``), until that cell is in the player's light and line with nothing on
-   it (quest_room_sweep ``_in_light_and_line``, the sweep hunt's reading of a kept cell gone).
+   last showed it on (``remain_seen``, or for a race the detections do not keep the walk's own
+   ``mixed_assault_goal_seen``, n1-d life-017), until that cell is in the player's light and line with
+   nothing on it (quest_room_sweep ``_in_light_and_line``, the sweep hunt's reading of a kept cell gone).
    The way is chosen through the monsters (``_through``): a hostile of either side beside the player
    on its next cell is struck (the plan's blow, combat_answer); only when that blow is refused, or a
    monster not beside stands there, is the way chosen round the monsters seen (``board.occupied``).
@@ -155,6 +156,7 @@ def observe(policy, snapshot, navigator, plan) -> None:
     if not _side_living(policy, snapshot, navigator, plan, side):
         navigator.mixed_assault = False
         navigator.mixed_assault_goal = None
+        navigator.mixed_assault_goal_seen = None
 
 
 def active(policy, snapshot, navigator, plan) -> bool:
@@ -165,21 +167,42 @@ def _summons(policy, race) -> bool:
     return bool(getattr(policy._monrace_knowledge.get(race), "can_summon", False))
 
 
-def _goal_cell(policy, snapshot, navigator, plan, side) -> tuple[int, int] | None:
-    """The cell of the member the walk goes for (``navigator.mixed_assault_goal``) when the board does
-    not show it: where a board last showed it (``remain_seen``), at any age; the goal is dropped when
-    that member is no longer kept (dead, quest_detect_remaining ``observe``), is not of the side, or its
-    cell is in the player's light and line with nothing on it (quest_room_sweep ``_in_light_and_line``,
-    the sweep hunt's reading of a kept cell gone)."""
+def _goal_entry(navigator) -> tuple | None:
+    """(race, cell) where a board last showed the member the walk goes for: the detections' record
+    (``remain_seen``, the tracked races), else the walk's own (``mixed_assault_goal_seen``, any race)."""
+    goal = navigator.mixed_assault_goal
+    if (entry := navigator.remain_seen.get(goal)) is not None:
+        return entry[0], tuple(entry[1])
+    seen = navigator.mixed_assault_goal_seen
+    if seen is not None and seen[0] == goal:
+        return seen[1], tuple(seen[2])
+    return None
+
+
+def _goal_cell(policy, snapshot, navigator, plan, side) -> tuple[int, tuple[int, int]] | None:
+    """(race, cell) of the member the walk goes for (``navigator.mixed_assault_goal``) when the board
+    does not show it: where a board last showed it (``_goal_entry``), at any age; the goal is dropped
+    when that member is no longer known, is not of the side, or its cell is in the player's light and
+    line with nothing on it (quest_room_sweep ``_in_light_and_line``, the sweep hunt's reading of a kept
+    cell gone).
+
+    The walk's own record is for a race the detections do not keep.  n1-d life-017 (Quest 33,
+    2026-12-22 11:40, Magic-Eater Lv47, HP 998/998, ``loop-detected``): Fasolt the Giant (index 17,
+    race 506, EVIL, not a tracked race) at (5,70) was shown by telepathy from [25,69], 20 away
+    (MAX_PLAYER_SIGHT), and not from [25,68], 21 away.  From [25,69] this walk stepped west for it to
+    [25,68]; there the goal had no cell (no ``remain_seen`` row) and was dropped, the board had no EVIL
+    member, and the lure (quest_summon_answer ``_lure``) stepped east again toward the cats locked in
+    their room, until the loop detector stopped the bot."""
     from hengbot import quest_room_sweep  # it asks this module for its rung
 
-    entry = navigator.remain_seen.get(navigator.mixed_assault_goal)
+    entry = _goal_entry(navigator)
     if (entry is None or quest_alignment_split.side(policy._monrace_knowledge.get(entry[0])) != side
             or (not snapshot.player.blind and quest_room_sweep._in_light_and_line(
-                navigator, snapshot, quest_plan_base._cell(snapshot.player.position), tuple(entry[1])))):
+                navigator, snapshot, quest_plan_base._cell(snapshot.player.position), entry[1]))):
         navigator.mixed_assault_goal = None
+        navigator.mixed_assault_goal_seen = None
         return None
-    return tuple(entry[1])
+    return entry
 
 
 def _targets(policy, snapshot, navigator, plan, side) -> list[tuple[bool, tuple[int, int], int]]:
@@ -201,8 +224,8 @@ def _targets(policy, snapshot, navigator, plan, side) -> list[tuple[bool, tuple[
             rows.append((_summons(policy, race), tuple(cell), index))
     goal = navigator.mixed_assault_goal
     if goal is not None and goal not in shown and goal not in kept:
-        if (cell := _goal_cell(policy, snapshot, navigator, plan, side)) is not None:
-            rows.append((_summons(policy, navigator.remain_seen[goal][0]), cell, goal))
+        if (entry := _goal_cell(policy, snapshot, navigator, plan, side)) is not None:
+            rows.append((_summons(policy, entry[0]), entry[1], goal))
     return rows
 
 
@@ -260,13 +283,17 @@ def key(policy, snapshot, navigator, plan, board, *, quiet: bool = False) -> str
 
     cells = sorted({(not summons, quest_exposure.game_distance((here.y, here.x), cell), cell, index)
                     for summons, cell, index in targets})
+    shown = {monster.index: monster.race_id for monster in _known(snapshot)}
     for _summons, _distance, cell, index in cells[:WALK_TRIES]:
         goals = {Position(cell[0] + dy, cell[1] + dx) for dy, dx in _NEIGHBOURS}
-        if (through := _through(policy, snapshot, navigator, plan, board, goals)) is not None:
-            navigator.mixed_assault_goal = index   # walked to until shown again or looked at empty
-            return through
-        path = quest_room_sweep._path(policy, navigator, plan, snapshot, goals, board.occupied, split=False)
-        if (stepped := quest_plan_base._path_step(policy, snapshot, path, WALK_REASON)) is not None:
-            navigator.mixed_assault_goal = index   # walked to until shown again or looked at empty
-            return stepped
+        step = _through(policy, snapshot, navigator, plan, board, goals)
+        if step is None:
+            path = quest_room_sweep._path(policy, navigator, plan, snapshot, goals, board.occupied, split=False)
+            step = quest_plan_base._path_step(policy, snapshot, path, WALK_REASON)
+        if step is not None:
+            # Walked to until shown again or looked at empty (``_goal_cell``), at the cell shown now.
+            navigator.mixed_assault_goal = index
+            if index in shown:
+                navigator.mixed_assault_goal_seen = (index, shown[index], cell)
+            return step
     return None
