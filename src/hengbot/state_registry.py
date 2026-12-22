@@ -1821,6 +1821,8 @@ REGISTRY = (
       "policy_observation: took damage (no comment at its definition)"),
     S("_took_trap_or_terrain_damage", "policy_observation", LIFE,
       "policy_observation: took trap or terrain damage (no comment at its definition)"),
+    S("_pack_full_room_asking", "pack_full_room", DECISION,
+      "pack_full_room.sells_despite_ranking: asking the Home's deposit rule (re-entry guard)"),
     S("_pack_full_room_visit_sales", "pack_full_room", LIFE,
       "pack_full_room.sale: (town visit epoch, signatures of the stacks sold for the pack-full shape)"),
     S("_home_identify_room_epoch", "home_identify_backlog", LIFE,
@@ -2651,6 +2653,8 @@ RESTART = {
                                         "the count restarts with the list read again"),
     # pack_full_room (n1a-550-packfull-live3-1222): lost on a restart, the same visit may sell up
     # to SALES_PER_VISIT once more.
+    "_pack_full_room_asking": Restart(MAY_BE_LOST, "pack_full_room",
+                                     "a guard set and cleared inside one question"),
     "_pack_full_room_visit_sales": Restart(MAY_BE_LOST, "pack_full_room",
                                           "up to SALES_PER_VISIT more sales in the same visit"),
     # home_identify_backlog ``room_work_key`` (n1a-550-home-full-1221): the town visit's bounded walks

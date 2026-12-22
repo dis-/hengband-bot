@@ -33,6 +33,8 @@ SALES_PER_VISIT = 3
 # The dive-ending shape: at most this many free pack slots in town (n1-a 550 departed with 1 or 2
 # and every dive since 07:49 ended within a minute).
 SAME_SHAPE_FREE = 2
+# True while ``sells_despite_ranking`` asks the Home's deposit rule (re-entry guard, one decision).
+_ASKING = "_pack_full_room_asking"
 
 
 def armed(policy: Any, snapshot: Any) -> bool:
@@ -57,11 +59,21 @@ def _unreserved(policy: Any, snapshot: Any, item: Any) -> bool:
 def sells_despite_ranking(policy: Any, snapshot: Any, item: Any) -> bool:
     """A carried stack that only waits for a deposit into the full Home, in the shape."""
     # An artifact is not sold by this rule: it cannot be found again (coordinator 2026-12-22).
-    return bool(armed(policy, snapshot) and policy._home_is_full(snapshot)
-                and not item.is_artifact
-                and any(other is item for other in snapshot.inventory)
-                and _unreserved(policy, snapshot, item)
-                and policy._home_deposit_candidate(item, snapshot))
+    # ``_home_deposit_candidate`` asks the sale store again (item_fate ``sold_not_shelved`` ->
+    # policy_town ``_town_organization_sale_store`` -> here): the inner question is answered by the
+    # ranking alone, so the outer one ends (n1-a life-550 2026-12-22 11:26, RecursionError).
+    if getattr(policy, _ASKING, False):
+        return False
+    if not (armed(policy, snapshot) and policy._home_is_full(snapshot)
+            and not item.is_artifact
+            and any(other is item for other in snapshot.inventory)
+            and _unreserved(policy, snapshot, item)):
+        return False
+    setattr(policy, _ASKING, True)
+    try:
+        return bool(policy._home_deposit_candidate(item, snapshot))
+    finally:
+        setattr(policy, _ASKING, False)
 
 
 def identify_staff_kept(policy: Any, snapshot: Any, item: Any) -> bool:
