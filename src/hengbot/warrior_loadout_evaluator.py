@@ -241,6 +241,15 @@ def constitution_with_bonus(inputs: WarriorLoadoutInputs, con_bonus: int) -> int
     return modify_stat_value(inputs.natural_con, inputs.intrinsic_con + con_bonus)
 
 
+def hp_inputs_as_read(inputs: WarriorLoadoutInputs) -> WarriorLoadoutInputs:
+    """``inputs`` with ``current_hp`` as ``max_hp_with_con_bonus`` (its only reader) reads it: not
+    at all once the calibration gives ``base_hp`` (0 then).  The board's maximum HP carries a
+    timed heroism's +10 or a berserk's +30; the evaluator cache and the loadout memory's key do
+    not tell such boards apart (n1-d life-017 2026-12-22 18:47: 1038 in town, 1028 on the
+    dungeon board the background search was composed on, and the town searched again)."""
+    return replace(inputs, current_hp=0) if inputs.base_hp is not None else inputs
+
+
 def max_hp_with_con_bonus(inputs: WarriorLoadoutInputs, con_bonus: int) -> int:
     """The maximum HP with the gear's CON ``con_bonus`` (``loadout_max_hp`` of its sum)."""
     if inputs.base_hp is None:

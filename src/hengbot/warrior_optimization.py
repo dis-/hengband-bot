@@ -61,15 +61,18 @@ from hengbot.warrior_defense_evaluator import (
     WarriorDefenseInputs,
     loadout_armor_class,
 )
+from hengbot.launcher_damage import launcher_proficiency_term
 from hengbot.warrior_equipment_evaluator import (
     WarriorCombatInputs,
     evaluate_warrior_melee,
+    proficiency_to_hit,
 )
 from hengbot.warrior_loadout_evaluator import (
     CachedWarriorLoadoutEvaluator,
     WarriorLoadoutInputs,
     constitution_hp_bonus,
     constitution_with_bonus,
+    hp_inputs_as_read,
     intelligence_with_bonus,
     max_hp_with_con_bonus,
 )
@@ -851,12 +854,7 @@ class WarriorEvaluatorCache:
         encounters: tuple,
         offense_encounters: tuple | None = None,
     ) -> CachedWarriorLoadoutEvaluator:
-        normalized_inputs = (
-            replace(inputs, current_hp=0)
-            if inputs.base_hp is not None
-            else inputs
-        )
-        context = (normalized_inputs, encounters, offense_encounters)
+        context = (hp_inputs_as_read(inputs), encounters, offense_encounters)
         if self.context != context or self.evaluator is None:
             self.context = context
             self.evaluator = CachedWarriorLoadoutEvaluator(
@@ -1442,17 +1440,22 @@ def _search_memory_key(
     of 45 town searches ran inline, 24 returning the answer before them): the exempt ids as the
     pieces they leave holding the search (``identification_incomplete_ids``, their only reading);
     the destination's and gate's floors as their bands (``floor_band``, read only when no depth is
-    given); the Magic-Eater's attack uses up to ``SUSTAINED_ATTACK_USES`` (``sustained_share``)."""
+    given); the Magic-Eater's attack uses up to ``SUSTAINED_ATTACK_USES`` (``sustained_share``).
+    Two more (n1-d life-017 2026-12-22, finale searches of 8 s cut and never remembered, run
+    again in town while the background search's answer waited under another key): the board's
+    maximum HP as the evaluator reads it (``hp_inputs_as_read``: a timed heroism's +10 is no
+    input once the calibration gives the base HP) and the weapon proficiency as the search reads
+    it (``_items_as_read``: a hit's experience point leaves the answer as it was)."""
     return search_key({
         "rules": equipment_rules.RULES_VERSION,
-        "items": tuple(sorted((optimizer_item_projection(item) for item in items),
-                              key=lambda projection: projection[0])),
+        "items": _items_as_read(items),
         "current": (tuple(sorted(current.item_ids)), current.hand_mode),
         "pinned": tuple(sorted((slot, item.id) for slot, item in pinned.items())),
         "excluded": frozenset(excluded_item_ids),
         "identification_exempt": identification_incomplete_ids(
             items, identification_exempt_item_ids),
-        "inputs": replace(inputs, magic_eater=attack_uses_as_read(inputs.magic_eater)),
+        "inputs": replace(hp_inputs_as_read(inputs),
+                          magic_eater=attack_uses_as_read(inputs.magic_eater)),
         "encounter_depth": encounter_depth,
         "knowledge": knowledge_key,
         "intrinsic_abilities": frozenset(intrinsic_abilities),
@@ -1481,6 +1484,28 @@ def _search_memory_key(
                if getattr(owned.item, "ammo_tval", None) is not None})),
     })
 
+
+
+def _items_as_read(items) -> tuple:
+    """The owned pieces' projections (equipment_optimizer ``optimizer_item_projection``) for the
+    loadout memory's key, the weapon proficiency in them as the search reads it: the melee
+    to-hit term (warrior_equipment_evaluator ``proficiency_to_hit``; the prospective rating's
+    floor at Beginner is a function of it), the launcher's term (launcher_damage
+    ``launcher_proficiency_term``), and the raw experience's rank among the pieces' (the item
+    signatures of warrior_loadout_search compare the raw value: copies alike in it are one).
+    The worn kind gains experience on each hit, so the raw value moved the key between the
+    background search's dungeon board and the town (n1-d life-017 2026-12-22 18:55: 4574 then
+    4575 on three Home polearms, one finale search of 12 s run twice in the visit)."""
+    raw = sorted({item.item.weapon_proficiency or 0 for item in items})
+    rank = {value: index for index, value in enumerate(raw)}
+
+    def as_read(item) -> tuple:
+        experience = item.item.weapon_proficiency or 0
+        return (proficiency_to_hit(experience), launcher_proficiency_term(item.item),
+                rank[experience])
+
+    return tuple(sorted((optimizer_item_projection(item, proficiency=as_read(item))
+                         for item in items), key=lambda projection: projection[0]))
 
 
 def _memory_report_columns(search_memory, town_seconds: float) -> dict:
