@@ -45,6 +45,9 @@
   "me_staff_sequence.py:_travel": {
     "policy._town_teleport_key(snapshot, destination, producer=PRODUCER, reason=f'{REASON}{step}') @ ": 1
   },
+  "pack_full_room.py:room_key": {
+    "policy._shopping_approach_key(board, step, 'shop:travel') @ ": 1
+  },
   "policy.py:_break_livelock": {
     "self._direction_key(position, alternate) @ If:body:self._move_repeat >= LIVELOCK_LIMIT / If:body:alternate is not None and (not self._step_raises_unintended_confirm(snapshot, alternate))": 1
   },

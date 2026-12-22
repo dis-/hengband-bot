@@ -31,13 +31,18 @@ import contextlib
 import gzip
 import io
 import lzma
+import os
 import unittest
+from unittest import mock
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from hengbot import pack_full_room
+from hengbot.home_disposal import HOME_HISTORY_DIR_ENV
 from hengbot.model import SV_SCROLL_STAR_IDENTIFY, TVAL_SCROLL
 from hengbot.policy import staged_prompt_chain_matches
+from hengbot.runtime_paths import RUNTIME_DIR_ENV
 from hengbot.town_arrival_checkpoint import JOURNAL_FILE, POLICY_FILE
 from replay_town_arrival import adopt_calibration, cli_driver, decisions, restore
 
@@ -53,6 +58,12 @@ class N1a550PackfullLive31222Test(unittest.TestCase):
         # TEST_FAKERY_LINT_ALLOW: recorded-mutated: the board after the take (module docstring)
         holder = TemporaryDirectory()
         cls.holder = holder
+        # Its own runtime and Home history files: a suite process may hold a longer history from
+        # another restored visit, which refuses to shrink (home_disposal ``_save_history``).
+        paths = mock.patch.dict(os.environ, {RUNTIME_DIR_ENV: holder.name,
+                                             HOME_HISTORY_DIR_ENV: holder.name})
+        paths.start()
+        cls.addClassCleanup(paths.stop)
         visit = Path(holder.name) / "town-arrival"
         visit.mkdir()
         (visit / POLICY_FILE).write_bytes(lzma.decompress((FIXTURE / "policy.pkl.xz").read_bytes()))
@@ -66,6 +77,12 @@ class N1a550PackfullLive31222Test(unittest.TestCase):
         driver = cli_driver(runtime)
         cls.mismatches = []
         cls.take = cls.read = None
+        # The sales of the dive-ending shape (pack_full_room, 2026-12-22) are held off: this test
+        # pins the take of the bound stack; the same visit's sale is pinned in
+        # tests/test_n1a_550_packfull_all_visits_1222_recorded.py (visit 0755a).
+        shape = mock.patch.object(pack_full_room, "armed", lambda *args: False)
+        shape.start()
+        cls.addClassCleanup(shape.stop)
         for index, (record, supply) in enumerate(decisions(policy, visit, runtime)):
             board = supply()
             if index == AFTER_ROW:

@@ -5718,7 +5718,7 @@ class TownMixin:
                 self._town_organization_sale_store(snapshot, item) is not None
                 or self._town_organization_home_routable(snapshot, item)
             ),
-        ) or town_pack_headroom.find_sale(self, snapshot)
+        ) or town_pack_headroom.find_sale(self, snapshot) or pack_full_room.sale(self, snapshot)
 
     def _town_organization_home_routable(
         self, snapshot: Snapshot, item: InventoryItem
@@ -5741,6 +5741,9 @@ class TownMixin:
     def _town_organization_sale_store(
         self, snapshot: Snapshot, item: InventoryItem
     ) -> int | None:
+        # A stack that only waits for a deposit into the full Home is sold in the dive-ending
+        # shape although the ranking keeps it (pack_full_room, coordinator 2026-12-22).
+        despite_ranking = pack_full_room.sells_despite_ranking(self, snapshot, item)
         if (
             self._item_signature(item) in self._unsellable_items
             or self._sale_retains_digging_tool(snapshot, item)
@@ -5750,9 +5753,9 @@ class TownMixin:
                                              self._sale_item_identity(item))
             # The owner's table shelves these at Home (consumable_policy), unless
             # no consumer uses them (item_use_route): those are sold.
-            or (consumable_policy.shelved_at_home(item)
+            or (consumable_policy.shelved_at_home(item) and not despite_ranking
                 and not item_use_route.surplus(self, snapshot, item))
-            or not item_fate.ranked_gear_saleable(self, snapshot, item)
+            or (not despite_ranking and not item_fate.ranked_gear_saleable(self, snapshot, item))
         ):
             return None
         for store_type in (
@@ -6779,7 +6782,6 @@ class TownMixin:
 
     def _record_visit_departure(self, snapshot, cause, minimum, outcome, method, depth, closed_work):
         free = PACK_CAPACITY - len(snapshot.inventory)
-        pack_full_room.note_departure(self, free)
         record = {
             "time": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
             "process_session_id": f"{os.getpid()}:{self._calibration_session_id}",
