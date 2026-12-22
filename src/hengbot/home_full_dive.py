@@ -28,11 +28,29 @@ from typing import Any
 from hengbot.model import TVAL_GOLD
 
 
+# The Home rows left at which it still counts as full for the dive: n1-a life-550 2026-12-22
+# 14:47-14:55 stood at 238-240 of 240 (a piece sold, another deposited), read as "not full" at 239
+# and ended its dives for the pack again.
+NEAR_FULL_ROWS = 3
+
+
+def home_near_full(policy: Any, snapshot: Any) -> bool:
+    """The Home is full or within ``NEAR_FULL_ROWS`` rows of it (page, visit fact or census)."""
+    from hengbot import home_cap
+    if policy._equipment_home_full(snapshot):
+        return True
+    fact = policy._home_capacity_fact()
+    if fact and fact[1] > 0 and fact[0] >= fact[1] - NEAR_FULL_ROWS:
+        return True
+    return bool(policy._home_knowledge_current
+                and len(policy._home_knowledge_items) >= home_cap.HOME_CAPACITY - NEAR_FULL_ROWS)
+
+
 def applies(policy: Any, snapshot: Any) -> bool:
-    """In the dungeon, with the Home known full (the town cannot take the dive's loot)."""
+    """In the dungeon, with the Home known full or nearly so (the town cannot take the dive's loot)."""
     if getattr(snapshot, "in_town", True):
         return False
-    return bool(policy._equipment_home_full(snapshot))
+    return home_near_full(policy, snapshot)
 
 
 def _new_slots(snapshot: Any, position: Any) -> int:
