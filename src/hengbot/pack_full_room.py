@@ -18,8 +18,9 @@ The rule (coordinator 2026-12-22, game-rule decision):
 - While the Home is full, a carried stack that only waits for a Home deposit is sold even when
   the owner's ranking keeps it (``sells_despite_ranking``): the Home cannot take it, and carrying
   it costs every dive (policy_town ``_town_organization_sale_store`` asks here).
-- An Identify staff stays while it is the only identification means carried: it goes only
-  when a *Identify* scroll stack is carried (``identify_staff_kept``).
+- An Identify staff is never sold by this rule (``is_identify_staff``): sold at 420 it was bought
+  again at 710 in the same visit by the shop's identification rule (n1-a life-550 2026-12-22,
+  coordinator decision B the same day).
 - With nothing to sell, the visit departs as before (owner rule: no town stalls).
 """
 from __future__ import annotations
@@ -76,26 +77,21 @@ def sells_despite_ranking(policy: Any, snapshot: Any, item: Any) -> bool:
         setattr(policy, _ASKING, False)
 
 
-def identify_staff_kept(policy: Any, snapshot: Any, item: Any) -> bool:
-    """An Identify staff stays unless a *Identify* scroll stack is carried."""
-    from hengbot import home_identify_backlog
+def is_identify_staff(item: Any) -> bool:
+    """An Identify staff: this rule never sells it (the shop's identification rule buys it back)."""
     from hengbot.model import SV_STAFF_IDENTIFY, TVAL_STAFF
-    if item.tval != TVAL_STAFF or item.sval != SV_STAFF_IDENTIFY:
-        return False
-    return not any(home_identify_backlog.is_star_identify(other) for other in snapshot.inventory)
+    return item.tval == TVAL_STAFF and item.sval == SV_STAFF_IDENTIFY
 
 
 def candidates(policy: Any, snapshot: Any) -> list:
     """The carried stacks no reservation keeps that a store of this town buys, the lowest sale
     value first."""
     from hengbot import item_fate
-    from hengbot.model import SV_STAFF_IDENTIFY, TVAL_STAFF
     wares = []
     for item in snapshot.inventory:
-        if not _unreserved(policy, snapshot, item) or identify_staff_kept(policy, snapshot, item):
+        if not _unreserved(policy, snapshot, item) or is_identify_staff(item):
             continue
-        staff = item.tval == TVAL_STAFF and item.sval == SV_STAFF_IDENTIFY
-        if not staff and not policy._carried_disposal_preserves_departure(snapshot, item, item.count):
+        if not policy._carried_disposal_preserves_departure(snapshot, item, item.count):
             continue
         if policy._town_organization_sale_store(snapshot, item) is None:
             continue
