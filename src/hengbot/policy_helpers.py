@@ -544,7 +544,13 @@ class PolicyHelpersMixin:
         )
         return self._first_item(
             snapshot,
+            # The game refuses to destroy an artifact (cmd-destroy.cpp "は破壊不可能だ", no game turn),
+            # and a stack already refused DESTROY_FAIL_LIMIT times is not offered again: n1-d life-017
+            # 2026-12-22 12:55 (Angband 95F) sent the destroy for a cursed artifact pick, the surplus
+            # digger, until the loop detector stopped the bot.
             lambda it: self._entire_stack_is_surplus(snapshot, it)
+            and not it.is_artifact
+            and self._item_signature(it) not in self._undestroyable_sigs
             and not self._item_is_procurement_protected(snapshot, it)
             and not (oil_restores_lantern and it.is_lantern and it.known)
             and (
