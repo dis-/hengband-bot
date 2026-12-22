@@ -116,8 +116,14 @@ def filled_pack(policy, snapshot) -> bool:
     other lines.  A dive without a recorded start (a policy restored from an older checkpoint)
     reads a full pack as filled, as before.
     """
+    from hengbot import home_full_dive
     from hengbot.policy_constants import PACK_CAPACITY
     if len(snapshot.inventory) < PACK_CAPACITY:
+        return False
+    # While the Home is full the town cannot take the loot: the pack ends no dive and refuses no
+    # stairs (home_full_dive, coordinator 2026-12-22 decision A; n1-a life-550 12:04-12:23, six
+    # round trips in eighteen minutes of one- or two-minute dives).
+    if home_full_dive.applies(policy, snapshot):
         return False
     started = getattr(policy, START_STACKS, None)
     if started is None:

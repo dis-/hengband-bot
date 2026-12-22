@@ -167,11 +167,21 @@ class N1a550PackfullAllVisits1222Test(unittest.TestCase):
     def test_0855_walks_to_sell(self):
         self._assert_room("0855")
 
-    def test_0900a_walks_to_sell(self):
-        self._assert_room("0900a")
+    def test_0900a_departs_keeping_the_identify_staffs(self):
+        # Decision B (coordinator 2026-12-22): this visit's only room sales were the two Identify
+        # staffs, which pack_full_room no longer sells (sold at 420, the shop rule bought one back
+        # at 710 the same visit), so the visit departs as committed (no town stall).  The dive it
+        # starts no longer ends for the pack while the Home is full (home_full_dive).
+        outcome, _row, detail = self.outcomes["0900a"]
+        self.assertEqual(outcome, "departs", detail)
 
-    def test_0900b_sells_a_carried_stack(self):
-        self._assert_room("0900b")
+    def test_0900b_departs_keeping_the_identify_staffs(self):
+        # Decision B (coordinator 2026-12-22): this visit's only room sales were the two Identify
+        # staffs, which pack_full_room no longer sells (sold at 420, the shop rule bought one back
+        # at 710 the same visit), so the visit departs as committed (no town stall).  The dive it
+        # starts no longer ends for the pack while the Home is full (home_full_dive).
+        outcome, _row, detail = self.outcomes["0900b"]
+        self.assertEqual(outcome, "departs", detail)
 
 
 if __name__ == "__main__":
