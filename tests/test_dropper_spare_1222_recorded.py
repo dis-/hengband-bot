@@ -66,6 +66,7 @@ class DropperSpare1222RecordedTest(unittest.TestCase):
 
     def replay(self, life, flash):
         """(policy, the asked raw board): every board before it decided in order."""
+        # TEST_FAKERY_LINT_ALLOW: recorded-mutated: the executor's completion fields of each board, as the live executor writes them
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         policy = _policy(Path(directory.name), self.monrace)
@@ -150,7 +151,6 @@ class DropperSpare1222RecordedTest(unittest.TestCase):
 
     # -- the bound and the urgent board ---------------------------------------------------------
     def test_the_spent_bound_casts_as_recorded(self):
-        # TEST_FAKERY_LINT_ALLOW: recorded-mutated: dropper_spare's visit memory with the bound spent
         policy, raw = self.replay("n1-d-017", 4195104)
         board = parse_snapshot(copy.deepcopy(raw), self.monrace)
         # DECLARED CONSTRUCTED (module docstring): the floor visit's bound spent.

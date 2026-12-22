@@ -44,7 +44,9 @@ SPARED_READERS = {
 }
 # The walk's public reader (destruction_use ``spared_positions``) and the modules that read it.
 SPARED_PUBLIC = "spared_positions"
-SPARED_PUBLIC_READERS = frozenset({"threat_tiers"})
+# dropper_spare (fit-dropper-spared-1222): the cell it steps to before the use keeps them out of
+# the circle, as threat_tiers' approach does.
+SPARED_PUBLIC_READERS = frozenset({"threat_tiers", "dropper_spare"})
 
 
 def _is_radius(node, aliases) -> bool:
