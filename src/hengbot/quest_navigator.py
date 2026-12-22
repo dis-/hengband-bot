@@ -194,6 +194,10 @@ class QuestFloorNavigator:
     # The monster index the assault's walk goes for, its target off the board at any age until its
     # last cell is looked at empty (quest_mixed_assault ``_goal_cell``, n1-c life-237); None.  Same rule.
     mixed_assault_goal = None
+    # (index, race, cell) of the goal as the last board that showed it had it, for a goal of a race the
+    # detections do not keep (``remain_seen`` holds the tracked races only): quest_mixed_assault
+    # ``_goal_cell``, n1-d life-017; None.  Same rule.
+    mixed_assault_goal_seen = None
     # The phase battle of Q25's revised plan (quest25_battle.Battle): same rule.
     phase_battle = None
     # The cells an owner left (left_cells) as this board's walks read them: (floor key, cell the
@@ -283,6 +287,7 @@ class QuestFloorNavigator:
         self.sweep_walk_ended = False
         self.mixed_assault = False
         self.mixed_assault_goal = None
+        self.mixed_assault_goal_seen = None
         self.summon_chase = None
         self.phase_battle = None
 
