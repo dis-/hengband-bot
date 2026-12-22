@@ -103,6 +103,11 @@ def trip(policy, snapshot) -> bool:
     if getattr(policy, "_target_empty_dives", 0) < HELD_DIVE_LIMIT:
         return False
     policy._target_empty_dives = 0
+    if policy._equipment_home_full(snapshot):
+        # A full Home's dives leave loot on the floor by rule (home_full_dive, 2026-12-22): what
+        # they keep is no evidence of an over-extended band, so the cap stays.
+        print("overextend-ceiling:home-full-dives-not-counted", file=sys.stderr)
+        return False
     from hengbot import angband_finale  # import cycle
     if angband_finale.keeps_depth(policy):
         # The finale's 95F is no band to climb out of (2026-12-17): the cap stays.
