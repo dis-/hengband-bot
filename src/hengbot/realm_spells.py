@@ -59,19 +59,27 @@ from dataclasses import dataclass
 
 from hengbot import anti_magic_watch
 from hengbot.class_roles import (
-    PLAYER_CLASS_CHAOS_WARRIOR, PLAYER_CLASS_ROGUE, casts_realm_spells,
+    PLAYER_CLASS_CHAOS_WARRIOR, PLAYER_CLASS_ROGUE, PLAYER_CLASS_WARRIOR_MAGE, casts_realm_spells,
 )
 from hengbot.policy_constants import IDENTIFY_FAIL_LIMIT, RELIABLE_MIN_SUCCESS_PERCENT
 from hengbot.model import (
     SV_SCROLL_IDENTIFY, SV_SCROLL_PHASE_DOOR, SV_SCROLL_STAR_IDENTIFY, SV_SCROLL_TELEPORT,
-    SV_SCROLL_TELEPORT_LEVEL, SV_SCROLL_WORD_OF_RECALL, TVAL_CHAOS_BOOK, TVAL_SCROLL,
-    TVAL_SORCERY_BOOK, InventoryItem,
+    SV_SCROLL_TELEPORT_LEVEL, SV_SCROLL_WORD_OF_RECALL, TVAL_ARCANE_BOOK, TVAL_CHAOS_BOOK,
+    TVAL_SCROLL, TVAL_SORCERY_BOOK, InventoryItem,
 )
 
 REALM_SORCERY = 2           # RealmType::SORCERY (realm/realm-types.h)
 REALM_CHAOS = 4             # RealmType::CHAOS
+REALM_ARCANE = 7            # RealmType::ARCANE
 BOOK_TVAL = TVAL_SORCERY_BOOK
 SPELLS_PER_BOOK = 8         # fake_spell_flags: each realm book holds 8 spells
+SPELLS_IN_REALM = 32
+# cmd-action/cmd-spell.cpp:719 「Spells of realm2 will have an increment of +32」 (do_cmd_cast :1003,
+# print_spells spell-info.cpp:293, exp_of_spell player-skill.cpp:467): the game indexes a second
+# realm's spell at spell_id + 32.  The bot keeps a realm2 spell (the Warrior-Mage's Chaos) at the
+# same index, so its list (keyed by index // 8: books 4..7) and rows never meet realm1's ids; the
+# book's sval and the menu letter are of spell_id % 32 (``Spell.book``, ``Spell.letter``).
+SECOND_REALM_OFFSET = SPELLS_IN_REALM
 # The books whose spells this module casts (sval 0: [入門書], 1: [仙人の書], 2: [紋様仙術],
 # 3: [力の魔道書]; the supervisor 2026-11-27 added the third and fourth books' high-value spells).
 CAST_BOOKS = (0, 1, 2, 3)
@@ -110,7 +118,17 @@ class Spell:
 
     @property
     def book(self) -> int:
+        """The book's sval (a realm2 index's offset taken off)."""
+        return self.spell_id % SPELLS_IN_REALM // SPELLS_PER_BOOK
+
+    @property
+    def list_key(self) -> int:
+        """The key of the book's kept list (``observe_list``): the sval, + 4 for a realm2 book."""
         return self.spell_id // SPELLS_PER_BOOK
+
+    @property
+    def second(self) -> bool:
+        return self.spell_id >= SECOND_REALM_OFFSET
 
     @property
     def letter(self) -> str:
@@ -243,14 +261,35 @@ class Realm:
     escape_spells: dict
     escape_order: tuple[int, ...]
     destruction: int | None = None
+    # The study's first pass (``realm_spell_book.study_choice``: every realm's priority spells
+    # before any realm's rest); () takes ``learn_order`` whole.
+    learn_priority: tuple[int, ...] = ()
+    # Teleport Other's id (the occasion row ``_rows`` builds for a realm that has one).
+    teleport_other: int | None = None
+    # The realm as a class's realm2 (``SECOND_REALM_OFFSET`` on every id).
+    second: bool = False
 
     @property
     def by_id(self) -> dict:
         return {spell.spell_id: spell for spell in self.spells}
 
 
+def _as_second(realm: Realm, aptitude: dict) -> Realm:
+    """``realm`` as a realm2 of the classes of ``aptitude``: every id + SECOND_REALM_OFFSET."""
+    def shift(spell_id):
+        return None if spell_id is None else spell_id + SECOND_REALM_OFFSET
+    spells = tuple(Spell(spell.spell_id + SECOND_REALM_OFFSET, spell.tag, spell.names,
+                         spell.base_level, spell.base_mana, spell.base_difficulty, spell.realm_id)
+                   for spell in realm.spells)
+    return Realm(realm.realm_id, realm.book_tval, spells, aptitude, realm.cast_books,
+                 tuple(map(shift, realm.learn_order)),
+                 {sval: shift(spell_id) for sval, spell_id in realm.escape_spells.items()},
+                 tuple(map(shift, realm.escape_order)), shift(realm.destruction),
+                 tuple(map(shift, realm.learn_priority)), shift(realm.teleport_other), True)
+
+
 SORCERY = Realm(REALM_SORCERY, TVAL_SORCERY_BOOK, SPELLS, {PLAYER_CLASS_ROGUE: -2}, CAST_BOOKS,
-                LEARN_ORDER, ESCAPE_SPELLS, (TELEPORT, PHASE_DOOR))
+                LEARN_ORDER, ESCAPE_SPELLS, (TELEPORT, PHASE_DOOR), learn_priority=LEARN_PRIORITY)
 # The Chaos Warrior's study order (supervisor 2026-12-14): the escape, the *Destruction*, the
 # Teleport Away, then Mana Storm (supervisor 2026-12-16, chaos-finale-mana-storm-1216: the finale's
 # attack, finale_style SPELL, learned at the first slot once Lv45 and the fourth book allow it), then
@@ -264,27 +303,118 @@ CHAOS = Realm(REALM_CHAOS, TVAL_CHAOS_BOOK, CHAOS_SPELLS, {PLAYER_CLASS_CHAOS_WA
               CHAOS_LEARN_PRIORITY + tuple(spell.spell_id for spell in CHAOS_SPELLS
                                            if spell.spell_id not in CHAOS_LEARN_PRIORITY),
               {SV_SCROLL_TELEPORT: CHAOS_TELEPORT_SELF}, (CHAOS_TELEPORT_SELF,),
-              destruction=CHAOS_WORD_OF_DESTRUCTION)
-REALMS = {SORCERY.realm_id: SORCERY, CHAOS.realm_id: CHAOS}
+              destruction=CHAOS_WORD_OF_DESTRUCTION, learn_priority=CHAOS_LEARN_PRIORITY,
+              teleport_other=CHAOS_TELEPORT_OTHER)
+# The Warrior-Mage's realm2 Chaos (owner 2026-12-22, the supervisor's choice): the Chaos Warrior's
+# escape, Teleport Other and Word of Destruction at ids + 32, aptitude -1
+# (ClassMagicDefinitions.jsonc WARRIOR_MAGE CHAOS: no aptitude_as_second, no overrides, so the second
+# table is the first's, magic-reader.cpp:451-488).  Its study order leaves Mana Storm out of the
+# first pass: this class's finale is not planned (stage 1).
+CHAOS_SECOND = _as_second(
+    Realm(REALM_CHAOS, TVAL_CHAOS_BOOK, CHAOS_SPELLS, {}, (0, 1, 2, 3), CHAOS.learn_order,
+          CHAOS.escape_spells, CHAOS.escape_order, CHAOS_WORD_OF_DESTRUCTION,
+          (CHAOS_TELEPORT_SELF, CHAOS_WORD_OF_DESTRUCTION, CHAOS_TELEPORT_OTHER),
+          CHAOS_TELEPORT_OTHER),
+    {PLAYER_CLASS_WARRIOR_MAGE: -1})
+
+
+def _arcane(spell_id, tag, names, level, mana, difficulty) -> Spell:
+    return Spell(spell_id, tag, names, level, mana, difficulty, REALM_ARCANE)
+
+
+# The Arcane realm (秘術, realm 7), the Warrior-Mage's realm1 (player-realm.cpp:59), aptitude 0
+# (WARRIOR_MAGE ARCANE names none: magic-reader.cpp:445 「省略時は段階 0」).  The base rows of
+# lib/edit/SpellDefinitions.jsonc realm ARCANE.  All four books are sold (articles-on-sale.cpp
+# MAGIC :463-471 and BOOK :507-510 at random, ARCANE_BOOK 0 regularly at MAGIC :76 and BOOK :90).
+# Stage 1 casts only the two escapes: Blink for a Phase Door scroll and Teleport for a
+# Teleportation scroll (after the Chaos Teleport Self, ``realms_of``'s order).  The detections, the
+# map, the identification, the recall and Teleport Level are Sorcery-id slots (``is_sorcery``): not
+# mapped yet.
+ARCANE_SPELLS = (
+    _arcane(0, "Zap", ("電撃", "Zap"), 1, 1, 20),
+    _arcane(1, "Wizard_Lock", ("魔法の施錠", "Wizard Lock"), 1, 1, 33),
+    _arcane(2, "Detect_Invisibility", ("透明体感知", "Detect Invisibility"), 1, 1, 33),
+    _arcane(3, "Detect_Monsters", ("モンスター感知", "Detect Monsters"), 2, 1, 33),
+    _arcane(4, "Blink", ("ショート・テレポート", "Blink"), 2, 2, 33),
+    _arcane(5, "Light_Area", ("ライト・エリア", "Light Area"), 4, 4, 40),
+    _arcane(6, "Trap_and_Door_Destruction", ("罠と扉 破壊", "Trap & Door Destruction"), 5, 5, 33),
+    _arcane(7, "Cure_Light_Wounds", ("軽傷の治癒", "Cure Light Wounds"), 6, 5, 44),
+    _arcane(8, "Detect_Doors_and_Traps", ("罠と扉 感知", "Detect Doors & Traps"), 7, 6, 40),
+    _arcane(9, "Phlogiston", ("燃素", "Phlogiston"), 8, 8, 60),
+    _arcane(10, "Detect_Treasure", ("財宝感知", "Detect Treasure"), 9, 8, 50),
+    _arcane(11, "Detect_Enchantment", ("魔法 感知", "Detect Enchantment"), 9, 9, 50),
+    _arcane(12, "Detect_Objects", ("アイテム感知", "Detect Objects"), 9, 9, 50),
+    _arcane(13, "Cure_Poison", ("解毒", "Cure Poison"), 11, 10, 50),
+    _arcane(14, "Resist_Cold", ("耐冷", "Resist Cold"), 12, 12, 50),
+    _arcane(15, "Resist_Fire", ("耐火", "Resist Fire"), 13, 12, 50),
+    _arcane(16, "Resist_Lightning", ("耐電", "Resist Lightning"), 14, 12, 50),
+    _arcane(17, "Resist_Acid", ("耐酸", "Resist Acid"), 15, 12, 50),
+    _arcane(18, "Cure_Medium_Wounds", ("重傷の治癒", "Cure Medium Wounds"), 16, 14, 33),
+    _arcane(19, "Teleport", ("テレポート", "Teleport"), 18, 15, 50),
+    _arcane(20, "Identify", ("鑑定", "Identify"), 20, 20, 60),
+    _arcane(21, "Stone_to_Mud", ("岩石溶解", "Stone to Mud"), 22, 16, 60),
+    _arcane(22, "Ray_of_Light", ("閃光", "Ray of Light"), 25, 18, 60),
+    _arcane(23, "Satisfy_Hunger", ("空腹充足", "Satisfy Hunger"), 28, 20, 70),
+    _arcane(24, "See_Invisible", ("透明視認", "See Invisible"), 28, 20, 60),
+    _arcane(25, "Conjure_Elemental", ("エレメンタル召喚", "Conjure Elemental"), 31, 25, 70),
+    _arcane(26, "Teleport_Level", ("テレポート・レベル", "Teleport Level"), 35, 35, 80),
+    _arcane(27, "Teleport_Away", ("テレポート・モンスター", "Teleport Away"), 40, 30, 70),
+    _arcane(28, "Elemental_Ball", ("元素の球", "Elemental Ball"), 41, 30, 66),
+    _arcane(29, "Detection", ("全感知", "Detection"), 42, 30, 80),
+    _arcane(30, "Word_of_Recall", ("帰還の呪文", "Word of Recall"), 45, 50, 70),
+    _arcane(31, "Clairvoyance", ("千里眼", "Clairvoyance"), 49, 100, 80),
+)
+ARCANE_BLINK, ARCANE_TELEPORT = 4, 19
+ARCANE_LEARN_PRIORITY = (ARCANE_BLINK, ARCANE_TELEPORT)
+ARCANE = Realm(REALM_ARCANE, TVAL_ARCANE_BOOK, ARCANE_SPELLS, {PLAYER_CLASS_WARRIOR_MAGE: 0},
+               (0, 1, 2, 3),
+               ARCANE_LEARN_PRIORITY + tuple(spell.spell_id for spell in ARCANE_SPELLS
+                                             if spell.spell_id not in ARCANE_LEARN_PRIORITY),
+               {SV_SCROLL_TELEPORT: ARCANE_TELEPORT, SV_SCROLL_PHASE_DOOR: ARCANE_BLINK},
+               (ARCANE_TELEPORT, ARCANE_BLINK), learn_priority=ARCANE_LEARN_PRIORITY)
+# The realm1 tables by realm id, the realm2 tables by realm id, and every table in the cast order
+# ``realms_of`` keeps (a Warrior-Mage: its Chaos before its Arcane, so the Chaos Teleport Self is
+# its Teleportation and Word of Destruction its *Destruction*; the Arcane Blink its Phase Door).
+REALMS = {SORCERY.realm_id: SORCERY, CHAOS.realm_id: CHAOS, ARCANE.realm_id: ARCANE}
+SECOND_REALMS = {CHAOS_SECOND.realm_id: CHAOS_SECOND}
+CAST_ORDER = (SORCERY, CHAOS, CHAOS_SECOND, ARCANE)
 BOOK_TVALS = frozenset(realm.book_tval for realm in REALMS.values())
 
 
-def realm_of(policy, snapshot) -> Realm | None:
-    """The realm the character casts as the bot plays it: a class of class_roles
-    ``casts_realm_spells`` whose realm table names it, of the character sheet's realm when one was
-    shown (policy ``_own_book_tvals``); else None (a Chaos Warrior of the Demon realm casts nothing
-    here)."""
+def realms_of(policy, snapshot) -> tuple[Realm, ...]:
+    """The realms the character casts as the bot plays it, in ``CAST_ORDER``: a class of
+    class_roles ``casts_realm_spells`` whose realm tables name it, of the character sheet's realms
+    when they were shown (policy ``_own_book_tvals``); else () (a Chaos Warrior of the Demon realm
+    casts nothing here; a Warrior-Mage casts its Arcane, and its Chaos only as its realm2)."""
     class_id = snapshot.player.class_id
     if not casts_realm_spells(class_id):
-        return None
+        return ()
     own = getattr(policy, "_own_book_tvals", None)
-    return next((realm for realm in REALMS.values() if class_id in realm.aptitude
-                 and (own is None or realm.book_tval in own)), None)
+    return tuple(realm for realm in CAST_ORDER if class_id in realm.aptitude
+                 and (own is None or realm.book_tval in own))
+
+
+def realm_of(policy, snapshot) -> Realm | None:
+    """The first of ``realms_of`` (the realm whose escape, *Destruction* and occasion rows come
+    first), else None."""
+    realms = realms_of(policy, snapshot)
+    return realms[0] if realms else None
+
+
+def realm_table(realm_id: int, spell_id: int) -> Realm:
+    """The table of ``realm_id`` that holds ``spell_id`` (a realm2 index: ``SECOND_REALMS``)."""
+    return (SECOND_REALMS if spell_id >= SECOND_REALM_OFFSET else REALMS)[realm_id]
 
 
 def realm_spell(realm_id: int, spell_id: int) -> Spell:
-    """The spell ``spell_id`` of realm ``realm_id``."""
-    return REALMS[realm_id].by_id[spell_id]
+    """The spell ``spell_id`` of realm ``realm_id`` (a realm2 index: ``SECOND_REALM_OFFSET``)."""
+    return realm_table(realm_id, spell_id).by_id[spell_id]
+
+
+def second_realm_of_class(class_id, realm_id) -> bool:
+    """The class reads ``realm_id`` as its realm2 (``SECOND_REALMS``; the Warrior-Mage's Chaos)."""
+    realm = SECOND_REALMS.get(realm_id)
+    return realm is not None and class_id in realm.aptitude
 
 
 # Owner 2026-11-16 (Q25, 「TA は実際の成功率が高い方（50%未満は数えない）」): an escape or a
@@ -308,17 +438,19 @@ def _round_half_away_from_zero(numerator: int, denominator: int) -> int:
     return quotient if numerator >= 0 else -quotient
 
 
-def class_aptitude(realm_id: int) -> int:
+def class_aptitude(realm_id: int, *, second: bool = False) -> int:
     """The aptitude of the class the bot casts ``realm_id`` for (``Realm.aptitude``: one class a
-    realm), ClassMagicDefinitions.jsonc."""
-    return next(iter(REALMS[realm_id].aptitude.values()))
+    table), ClassMagicDefinitions.jsonc; ``second`` the realm2 table's."""
+    table = (SECOND_REALMS if second else REALMS)[realm_id]
+    return next(iter(table.aptitude.values()))
 
 
 def derived(spell: Spell, aptitude: int | None = None) -> tuple[int, int, int]:
     """(level, mana, difficulty) of ``spell`` for a class with ``aptitude`` (magic-aptitude.cpp);
-    by default the aptitude of the class the bot casts the spell's realm for."""
+    by default the aptitude of the class the bot casts the spell's table for (a realm2 index:
+    the realm2 table's, magic-reader.cpp:487 derived_second)."""
     if aptitude is None:
-        aptitude = class_aptitude(spell.realm_id)
+        aptitude = class_aptitude(spell.realm_id, second=spell.second)
     mana = max(1, (spell.base_mana * (100 - MANA_COST_PERCENT * aptitude) + 50) // 100)
     move = _round_half_away_from_zero(
         spell.base_level * (PY_MAX_LEVEL - spell.base_level) * LEARN_LEVEL_PERCENT * aptitude,
@@ -392,19 +524,23 @@ def observe_list(policy, record) -> None:
     data = record.get("spell_list") if isinstance(record, dict) else None
     if not isinstance(data, dict) or data.get("realm_id") not in REALMS:
         return
+    player = record.get("player") if isinstance(record.get("player"), dict) else {}
+    # A realm2 list (the record's spell ids are 0..31 of the realm, bot-json-output.cpp
+    # output_bot_json_spell_list_snapshot) is kept at the game's realm2 index (SECOND_REALM_OFFSET).
+    offset = (SECOND_REALM_OFFSET if second_realm_of_class(player.get("class_id"),
+                                                            data["realm_id"]) else 0)
     rows = {}
     for row in data.get("spells") or ():
         if not isinstance(row, dict) or not isinstance(row.get("spell_id"), int):
             continue
-        rows[row["spell_id"]] = {
+        rows[row["spell_id"] % SPELLS_IN_REALM + offset] = {
             "status": str(row.get("status", "")), "name": row.get("name"),
             "level": row.get("level"), "mana": row.get("mana"), "fail": row.get("fail"),
         }
     books = {spell_id // SPELLS_PER_BOOK for spell_id in rows}
     if len(books) != 1:
         return
-    player = record.get("player") if isinstance(record.get("player"), dict) else {}
-    status = player.get("status") if isinstance(player.get("status"), dict) else {}
+    status =player.get("status") if isinstance(player.get("status"), dict) else {}
     lists = dict(getattr(policy, POLICY_LISTS, None) or {})
     lists[books.pop()] = {
         "realm_id": data["realm_id"],
@@ -515,6 +651,18 @@ def book_item(snapshot, book: int, tval: int = BOOK_TVAL) -> InventoryItem | Non
 PACK_LABELS = "abcdefghijklmnopqrstuvw"     # INVEN_PACK_SLOTS 23 (a .. w)
 
 
+def admitted_tvals(snapshot, tval: int) -> frozenset:
+    """The book tvals the book question's tester admits for the character (check_book_realm,
+    cmd-spell.cpp:562-575: realm1's and realm2's books): ``tval`` and every realm table naming the
+    class (``CAST_ORDER``).  A Warrior-Mage's Arcane and Chaos books are both admitted, so an
+    ``@m1`` on the one realm's book answers before the other's slot (picktype.prf inscribes each
+    realm book by its number).  A realm2 the bot has no table for is not seen (見立て: the
+    template's realm2 is Chaos)."""
+    class_id = getattr(getattr(snapshot, "player", None), "class_id", None)
+    return frozenset({tval, *(realm.book_tval for realm in CAST_ORDER
+                              if class_id in realm.aptitude)})
+
+
 def _command_tags(inscription: str, command: str) -> list[str]:
     """The characters ``x`` of each ``@<command>x`` in ``inscription``, in order (get_tag's walk
     of extract_suffix(…, '@'))."""
@@ -528,10 +676,11 @@ def _command_tags(inscription: str, command: str) -> list[str]:
 
 def book_answered(snapshot, command: str, char: str,
                   tval: int = BOOK_TVAL) -> InventoryItem | None:
-    """The pack book (of the caster's realm ``tval``) the game takes for ``char`` at ``command``'s
-    book question, else None."""
+    """The pack book (of the caster's realms: ``tval`` and the other realm the class reads,
+    ``admitted_tvals``) the game takes for ``char`` at ``command``'s book question, else None."""
     pack = sorted(snapshot.inventory, key=lambda item: item.slot)
-    books = [item for item in pack if item.tval == tval and item.count > 0]
+    admitted = admitted_tvals(snapshot, tval)
+    books = [item for item in pack if item.tval in admitted and item.count > 0]
     tagged = next((item for item in books if char in _command_tags(item.inscription or "", command)),
                   None)
     if tagged is not None:
@@ -559,6 +708,12 @@ def spell_book_letter(snapshot, spell: Spell, command: str = "m") -> str | None:
     return book_letter(snapshot, spell.book, command, REALMS[spell.realm_id].book_tval)
 
 
+def _realm_holding(policy, snapshot, spell_id: int, realm_id: int) -> Realm | None:
+    """The character's realm (``realms_of``) of ``realm_id`` whose table holds ``spell_id``."""
+    return next((realm for realm in realms_of(policy, snapshot)
+                 if realm.realm_id == realm_id and spell_id in realm.by_id), None)
+
+
 def cast_blocked(policy, snapshot) -> bool:
     """What refuses the cast command, or a state the bot does not cast in: blindness, no light on
     the own grid and confusion (do_cmd_cast, as policy._can_read_scrolls), paralysis, a shop."""
@@ -583,13 +738,14 @@ def escape_reserve(policy, snapshot) -> int:
     """The mana held back in the dungeon for an escape cast (Teleport, else Short Teleport, when
     learned with its book carried); a non-escape cast may not spend into it.  None under a worn
     anti-magic (anti_magic_watch ``spells_blocked``)."""
-    realm = realm_of(policy, snapshot)
-    if realm is None or anti_magic_watch.spells_blocked(policy, snapshot):
+    realms = realms_of(policy, snapshot)
+    if not realms or anti_magic_watch.spells_blocked(policy, snapshot):
         return 0
-    for spell_id in realm.escape_order:
-        if (learned(policy, spell_id)
-                and spell_book_letter(snapshot, realm.by_id[spell_id]) is not None):
-            return cost(policy, spell_id) or 0
+    for realm in realms:
+        for spell_id in realm.escape_order:
+            if (learned(policy, spell_id)
+                    and spell_book_letter(snapshot, realm.by_id[spell_id]) is not None):
+                return cost(policy, spell_id) or 0
     return 0
 
 
@@ -700,8 +856,8 @@ def known_reliable(policy, snapshot, spell_id: int, min_success: int, *,
     casts it at ``min_success`` or better (under this board's stun unless ``stunned`` is False; 0
     under a worn anti-magic, ``success``).  Neither the mana of the moment nor the moment's
     blindness or confusion is read."""
-    realm = realm_of(policy, snapshot)
-    if realm is None or realm.realm_id != realm_id:
+    realm = _realm_holding(policy, snapshot, spell_id, realm_id)
+    if realm is None:
         return False
     spell = realm.by_id[spell_id]
     if (not learned(policy, spell_id) or cost(policy, spell_id) is None
@@ -761,12 +917,13 @@ def escape_means(policy, snapshot, scroll_sval: int) -> SpellMeans | None:
     Teleport for Teleportation, Short Teleport for Phase Door (the Chaos realm: Teleport Self for
     Teleportation; ``Realm.escape_spells``), castable at ``ESCAPE_MIN_SUCCESS`` or better (the mana
     reserve is the escape's own)."""
-    realm = realm_of(policy, snapshot)
-    spell_id = None if realm is None else realm.escape_spells.get(scroll_sval)
-    if spell_id is None or not castable(policy, snapshot, spell_id, ESCAPE_MIN_SUCCESS, escape=True,
-                                        realm_id=realm.realm_id):
-        return None
-    return _means(spell_id, scroll_sval, realm.realm_id)
+    for realm in realms_of(policy, snapshot):
+        # A Warrior-Mage's Chaos Teleport Self first, else its Arcane Teleport (``CAST_ORDER``).
+        spell_id = realm.escape_spells.get(scroll_sval)
+        if spell_id is not None and castable(policy, snapshot, spell_id, ESCAPE_MIN_SUCCESS,
+                                             escape=True, realm_id=realm.realm_id):
+            return _means(spell_id, scroll_sval, realm.realm_id)
+    return None
 
 
 # realm-sorcery.cpp:313-320 Teleport Level asks input_check 「本当に他の階にテレポートしますか？」
@@ -1004,16 +1161,18 @@ def _rows():
     # 2026-12-14): Teleport Other (realm-chaos.cpp:257-272 fire_beam AWAY_ALL, aimed) at the
     # Sorcery Teleport Away row's triggers.  Its *Destruction* and its escape are not rows: the
     # *Destruction* rules (destruction_use) and the escape read (``escape_means``) cast them.
-    chaos = CHAOS.by_id
-    chaos_rows = (
-        Power(CHAOS_ROW_KIND, CHAOS_TELEPORT_OTHER, chaos[CHAOS_TELEPORT_OTHER].names,
-              "teleport-away", 0, 70,
-              ("unbeatable-in-range", "sensed-t1-in-line", "quest-opening-target"),
-              darkness_scaled=False, aimed=True, against_hostile=True),
-    )
+    # A Warrior-Mage's realm2 Chaos has the same row at its realm2 index (Teleport Other 45).
+    def teleport_other_rows(realm):
+        return (Power(CHAOS_ROW_KIND, realm.teleport_other, realm.by_id[realm.teleport_other].names,
+                      "teleport-away", 0, 70,
+                      ("unbeatable-in-range", "sensed-t1-in-line", "quest-opening-target"),
+                      darkness_scaled=False, aimed=True, against_hostile=True),)
+    chaos_rows = teleport_other_rows(CHAOS)
+    chaos_second_rows = teleport_other_rows(CHAOS_SECOND)
     globals()["_ROWS"] = rows
-    globals()["_REALM_ROWS"] = {REALM_SORCERY: rows, REALM_CHAOS: chaos_rows}
-    globals()["BY_KEY"] = {row.ident: row for row in (*rows, *chaos_rows)}
+    globals()["_REALM_ROWS"] = {(REALM_SORCERY, False): rows, (REALM_CHAOS, False): chaos_rows,
+                                (REALM_CHAOS, True): chaos_second_rows}
+    globals()["BY_KEY"] = {row.ident: row for row in (*rows, *chaos_rows, *chaos_second_rows)}
     return rows
 
 
@@ -1022,10 +1181,11 @@ CHAOS_ROW_KIND = "chaos-spell"
 ROW_REALMS = {"spell": REALM_SORCERY, CHAOS_ROW_KIND: REALM_CHAOS}
 
 
-def realm_rows(realm_id: int) -> tuple:
-    """The occasion rows of ``realm_id`` (``_rows`` the Sorcery's)."""
+def realm_rows(realm_id: int, second: bool = False) -> tuple:
+    """The occasion rows of ``realm_id`` (``_rows`` the Sorcery's; ``second`` its realm2 table's;
+    the Arcane has none in stage 1)."""
     _rows()
-    return globals()["_REALM_ROWS"].get(realm_id, ())
+    return globals()["_REALM_ROWS"].get((realm_id, second), ())
 
 
 def row_of(ident):
@@ -1063,12 +1223,14 @@ def spell_key(ctx, *, only: str | None = None) -> str | None:
     for ``ctx.occasion``, its use remembered in me_powers' floor memory, else None."""
     from hengbot import me_powers
     policy, snapshot = ctx.policy, ctx.snapshot
-    realm = realm_of(policy, snapshot)
-    if realm is None:
+    realms = realms_of(policy, snapshot)
+    if not realms:
         return None
-    # The realm's own rows (``realm_rows``): a Chaos Warrior's Teleport Other only (stage 1,
-    # supervisor 2026-12-14); a Sorcery id is never cast for another realm.
-    for row in sorted(realm_rows(realm.realm_id), key=lambda each: each.priority):
+    # The realms' own rows (``realm_rows``): a Chaos Warrior's (and a Warrior-Mage's realm2)
+    # Teleport Other only (stage 1, supervisor 2026-12-14); a Sorcery id is never cast for another
+    # realm.
+    own_rows = [row for realm in realms for row in realm_rows(realm.realm_id, realm.second)]
+    for row in sorted(own_rows, key=lambda each: each.priority):
         if not me_powers._hostiles_allow(ctx, row):
             continue
         for name in row.triggers:
@@ -1113,8 +1275,9 @@ def destruction_spell(policy, snapshot) -> Spell | None:
     """The realm's *Destruction* spell (``Realm.destruction``) when the character casts it at
     RELIABLE_MIN_SUCCESS under this board's stun (``known_reliable``: learned, its book carried,
     no worn anti-magic); else None.  The mana of the moment is not read."""
-    realm = realm_of(policy, snapshot)
-    if realm is None or realm.destruction is None:
+    realm = next((each for each in realms_of(policy, snapshot) if each.destruction is not None),
+                 None)
+    if realm is None:
         return None
     if not known_reliable(policy, snapshot, realm.destruction, RELIABLE_MIN_SUCCESS,
                           realm_id=realm.realm_id):

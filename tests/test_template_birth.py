@@ -149,9 +149,9 @@ class RollScreenTest(unittest.TestCase):
 
     def test_gold_and_max_hp_are_read(self):
         lines = ['                             ＨＰ                  31/  31', '                             所持金             239']
-        self.assertEqual(tb.roll_screen(lines), {'gold': 239, 'max_hp': 31})
+        self.assertEqual(tb.roll_screen(lines), {'gold': 239, 'max_hp': 31, 'patron': None})
         self.assertEqual(tb.roll_screen([{'text': ' Hit points             50/  50'}, ' Gold   236']),
-                         {'gold': 236, 'max_hp': 50})
+                         {'gold': 236, 'max_hp': 50, 'patron': None})
 
     def test_reroll_when_gold_or_hp_is_short(self):
         self.assertTrue(tb.roll_short({'gold': 239, 'max_hp': 31}, 236, 50))
@@ -159,6 +159,31 @@ class RollScreenTest(unittest.TestCase):
         self.assertFalse(tb.roll_short({'gold': 239, 'max_hp': 52}, 236, 50))
         self.assertFalse(tb.roll_short({'gold': 239, 'max_hp': 31}, 236, None))
         self.assertFalse(tb.roll_short({'gold': None, 'max_hp': None}, 236, 50))
+
+
+class WarriorMageChoicesTest(unittest.TestCase):
+    """The Warrior-Mage template (owner 2026-12-22): realm1 Arcane fixed by the class
+    (player-realm.cpp:59, no menu), realm2 Chaos from the menu analyze_realms draws without the
+    realm1 (birth-select-realm.cpp:58-75): LIFE a, SORCERY b, NATURE c, CHAOS d."""
+    SOURCE = {"sex": 0, "race": 9, "class": 3, "personality": 1, "realm1": 2, "realm2": 0}
+
+    def test_the_second_realm_key(self):
+        wanted = tb.wanted_choices(self.SOURCE, pclass=6, realm2=4)
+        self.assertEqual((wanted["class"], wanted["realm1"], wanted["realm2"]), (6, 7, 4))
+        self.assertEqual(tb.menu_keys(wanted)["second_realm"], "d")
+
+    def test_a_second_realm_is_required_and_checked(self):
+        with self.assertRaises(ValueError):
+            tb.wanted_choices(self.SOURCE, pclass=6)
+        with self.assertRaises(ValueError):
+            tb.wanted_choices(self.SOURCE, pclass=6, realm2=7)      # the realm1 itself
+        with self.assertRaises(ValueError):
+            tb.wanted_choices(self.SOURCE, pclass=7, realm1=4, realm2=9)  # no realm2 menu
+
+    def test_the_chaos_warrior_is_unchanged(self):
+        wanted = tb.wanted_choices(self.SOURCE, pclass=7, realm1=4)
+        self.assertEqual(tb.menu_keys(wanted)["first_realm"], "a")
+        self.assertNotIn("second_realm", tb.menu_keys(wanted))
 
 
 if __name__ == '__main__':

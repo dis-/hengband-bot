@@ -44,10 +44,12 @@ The roll result screen shows the CL1 max HP (birth-wizard.cpp display_auto_rolle
 display_player), so --min-hp-cl1 is gated there with the gold ("r" rolls stats, gold and HP again); --min-hp-cl7 is
 checked from the saved roll table, like the caps.
 --class N --realm1 R --patron P (2026-12-14, n1-a's Amberite Chaos Warrior from the Amberite Rogue template): the
-class menu picks class N, the first realm menu realm R (CLASS_REALM1_CHOICES: only the Chaos Warrior's is known; any
-other realm class is refused, as is a second realm), and the roll result screen is rolled again ("r") until it shows
-patron P (the patron is rolled with the stats and copied by the quick start, quick-start.cpp:167); the saved
+class menu picks class N, the first realm menu realm R (CLASS_REALM1_CHOICES: only the Chaos Warrior's and the
+Warrior-Mage's are known; any other realm class is refused), and the roll result screen is rolled again ("r") until
+it shows patron P (the patron is rolled with the stats and copied by the quick start, quick-start.cpp:167); the saved
 quick-start record's chaos_patron is checked too.
+--realm2 R (2026-12-22, n1-b's Amberite Warrior-Mage of the Chaos realm2): the second realm menu picks realm R
+(CLASS_REALM2_CHOICES: the Warrior-Mage's only; its single realm1 Arcane needs no --realm1).
 --race N (2026-12-13) picks another race number on the race menu, for a new kind of character from an existing
 template (n1-b: Golem Magic-Eater, race 23, from the Mind Flayer Magic-Eater template); everything else (sex, class,
 personality, options, the default --min-gold) is still the source's.  The new save's stats and max HP are computed
@@ -59,7 +61,7 @@ death dump, life rating 112 also equal), bot_play3-20261116-fixed CON 18/130 INT
 Usage:
   python template_birth.py caps SAVE [SAVE ...] [--name NAME] [--json] [--game-src DIR]
   python template_birth.py birth --source SAVE --out PATH --port PORT --workdir DIR [--race N]
-        [--class N --realm1 R] [--patron P]
+        [--class N --realm1 R --realm2 R] [--patron P]
         [--min CON=120 --min INT=100] [--min-life-rating 100] [--min-gold N] [--min-hp-cl1 N] [--min-hp-cl7 N]
         [--max-rolls 200] [--max-rerolls 3000] [--game BIN] [--lib DIR] [--bot-src DIR] [--game-src DIR]
 
@@ -319,7 +321,17 @@ MAX_CLASSES = 29
 # I2AU over the choices in RealmType order (src/birth/birth-select-realm.cpp analyze_realms).  Only the classes a
 # template was made for are listed; a realm class not listed is refused.
 CLASS_REALM1_CHOICES = {
+    # WARRIOR_MAGE: ARCANE only (player-realm.cpp:59); select_realm (birth-select-realm.cpp:191) picks a single
+    # choice without a menu, check_realm_selection then asks 「何かキーを押してください」 (an any_key input).
+    6: (7,),
     7: (4, 9),     # CHAOS_WARRIOR: CHAOS, DAEMON (player-realm.cpp:60)
+}
+# The second realm menu (player-realm.cpp realm2 choices, :77 for the WARRIOR_MAGE): analyze_realms
+# (birth-select-realm.cpp:58-75) walks RealmType LIFE..CRUSADE and skips the realm1, so a Warrior-Mage's labels are
+# a LIFE, b SORCERY, c NATURE, d CHAOS, e DEATH, f TRUMP, g CRAFT, h DAEMON, i CRUSADE (owner 2026-12-22: n1-b's
+# Warrior-Mage of the Chaos realm2).
+CLASS_REALM2_CHOICES = {
+    6: (1, 2, 3, 4, 5, 6, 7, 8, 9, 10),
 }
 # The chaos patrons in patron_list order (src/player/patron.cpp:32-), as the roll result screen shows them after
 # 「守護魔神 : 」 / "Patron   : " (src/view/display-util.cpp:58; display-player.cpp:273-275 for a Chaos Warrior).
@@ -333,7 +345,7 @@ PATRON_NAMES = (("スローター", "Slortar"), ("マベロード", "Mabelode"),
 
 
 def wanted_choices(source_quick: dict, race: int | None = None, pclass: int | None = None,
-                   realm1: int | None = None) -> dict:
+                   realm1: int | None = None, realm2: int | None = None) -> dict:
     """The birth choices of the new template: the source's, with the race replaced when ``race`` is given (--race,
     2026-12-13: n1-b's next race is a Golem Magic-Eater made from the Mind Flayer template).  The race menu has no
     race-specific prompt (src/birth/birth-select-race.cpp select_race; birth-wizard.cpp let_player_select_race asks
@@ -342,7 +354,9 @@ def wanted_choices(source_quick: dict, race: int | None = None, pclass: int | No
 
     ``pclass`` (--class, 2026-12-14: n1-a's Amberite Chaos Warrior made from the Amberite Rogue template) replaces
     the class; a new class has the source's realms only when ``realm1`` names its first realm (CLASS_REALM1_CHOICES),
-    else none, and no second realm."""
+    else none, and no second realm.  A class with a single first realm takes it without --realm1 (the game shows no
+    menu).  ``realm2`` (--realm2, 2026-12-22: n1-b's Warrior-Mage of the Chaos realm2) names the second realm of a
+    class with a second realm menu (CLASS_REALM2_CHOICES); such a class must be given one."""
     wanted = {k: source_quick[k] for k in BIRTH_CHOICE_KEYS}
     if race is not None:
         if not 0 <= race < MAX_RACES:
@@ -355,8 +369,16 @@ def wanted_choices(source_quick: dict, race: int | None = None, pclass: int | No
             wanted.update({"class": pclass, "realm1": 0, "realm2": 0})
     if realm1 is not None:
         wanted["realm1"] = realm1
-    if wanted["realm2"]:
-        raise ValueError("second realm menus are not handled")
+    elif not wanted["realm1"] and len(CLASS_REALM1_CHOICES.get(wanted["class"], ())) == 1:
+        wanted["realm1"] = CLASS_REALM1_CHOICES[wanted["class"]][0]
+    if realm2 is not None:
+        wanted["realm2"] = realm2
+    second_choices = CLASS_REALM2_CHOICES.get(wanted["class"], ())
+    if wanted["realm2"] and (wanted["realm2"] not in second_choices or wanted["realm2"] == wanted["realm1"]):
+        raise ValueError(f"realm {wanted['realm2']} is not a known second realm of class {wanted['class']}"
+                         f" (CLASS_REALM2_CHOICES)")
+    if not wanted["realm2"] and second_choices:
+        raise ValueError(f"class {wanted['class']} has a second realm menu: give --realm2")
     if wanted["realm1"] and wanted["realm1"] not in CLASS_REALM1_CHOICES.get(wanted["class"], ()):
         raise ValueError(f"realm {wanted['realm1']} is not a known first realm of class {wanted['class']}"
                          f" (CLASS_REALM1_CHOICES)")
@@ -372,6 +394,9 @@ def menu_keys(wanted: dict) -> dict:
             "personality": _label(wanted["personality"])}
     if wanted["realm1"]:
         keys["first_realm"] = _label(CLASS_REALM1_CHOICES[wanted["class"]].index(wanted["realm1"]))
+    if wanted["realm2"]:
+        shown = [realm for realm in CLASS_REALM2_CHOICES[wanted["class"]] if realm != wanted["realm1"]]
+        keys["second_realm"] = _label(shown.index(wanted["realm2"]))
     return keys
 
 
@@ -579,7 +604,7 @@ def birth(args) -> int:
         return 2
     q = source["quick_start"]
     try:
-        wanted = wanted_choices(q, args.race, args.pclass, args.realm1)
+        wanted = wanted_choices(q, args.race, args.pclass, args.realm1, args.realm2)
     except ValueError as error:
         print(error, file=sys.stderr)
         return 2
@@ -590,9 +615,9 @@ def birth(args) -> int:
         # The new save's own race is what add_hit_points reads for its stats and max HP; the source's line above
         # (and its gold, the default --min-gold, and its options) stay the source's.
         print(f"new race: {args.race} (source race {q['race']})", flush=True)
-    if args.pclass is not None or args.realm1 is not None or args.patron is not None:
-        print(f"new class {wanted['class']} realm1 {wanted['realm1']} patron {args.patron} (source class "
-              f"{q['class']} realm1 {q['realm1']})", flush=True)
+    if args.pclass is not None or args.realm1 is not None or args.realm2 is not None or args.patron is not None:
+        print(f"new class {wanted['class']} realm1 {wanted['realm1']} realm2 {wanted['realm2']} patron "
+              f"{args.patron} (source class {q['class']} realm1 {q['realm1']} realm2 {q['realm2']})", flush=True)
     workdir = Path(args.workdir)
     seen = set()
     for roll in range(1, args.max_rolls + 1):
@@ -653,6 +678,9 @@ def main(argv=None) -> int:
     b.add_argument("--realm1", type=int, default=None,
                    help="the first realm (RealmType) of a class with a realm menu (CLASS_REALM1_CHOICES), e.g. 4 = "
                         "Chaos")
+    b.add_argument("--realm2", type=int, default=None,
+                   help="the second realm (RealmType) of a class with a second realm menu (CLASS_REALM2_CHOICES), "
+                        "e.g. 4 = Chaos for a Warrior-Mage")
     b.add_argument("--patron", type=int, default=None,
                    help="the chaos patron (patron_list index, PATRON_NAMES), rerolled on the roll result screen, "
                         "e.g. 3 = Hionhurn")
