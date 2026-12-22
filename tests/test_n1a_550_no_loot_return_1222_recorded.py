@@ -102,6 +102,7 @@ class N1a550NoLootReturn1222Test(unittest.TestCase):
             self.assertTrue(dive_haul.filled_pack(self.policy, self.board))
 
     def test_ring_pile_needing_a_slot_is_left_while_home_full(self):
+        # TEST_FAKERY_LINT_ALLOW: recorded-mutated: the found ring pile off the board (module docstring)
         cell = Position(200, 300)  # off the 66x198 map: no grid of the board
         self.assertNotIn(cell, self.board.grids)
         board = replace(self.board, found_items=((cell.y, cell.x, 1, TVAL_RING),),
