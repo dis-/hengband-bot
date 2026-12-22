@@ -135,10 +135,6 @@ def key(policy, snapshot):
         if result is not None:
             return result
     sale = policy._find_town_organization_surplus(snapshot)
-    if sale is None:
-        # After a "pack-full" return the unreserved carried stacks are sold too (pack_full_room).
-        from hengbot import pack_full_room
-        sale = pack_full_room.sale(policy, snapshot)
     if sale is not None:
         store = policy._town_organization_sale_store(snapshot, sale)
         if store is not None:

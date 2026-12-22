@@ -1821,8 +1821,6 @@ REGISTRY = (
       "policy_observation: took damage (no comment at its definition)"),
     S("_took_trap_or_terrain_damage", "policy_observation", LIFE,
       "policy_observation: took trap or terrain damage (no comment at its definition)"),
-    S("_pack_full_room_departure_free", "pack_full_room", LIFE,
-      "pack_full_room.note_departure: the free pack slots the last town departure left with"),
     S("_pack_full_room_visit_sales", "pack_full_room", LIFE,
       "pack_full_room.sale: (town visit epoch, signatures of the stacks sold for the pack-full shape)"),
     S("_home_identify_room_epoch", "home_identify_backlog", LIFE,
@@ -2651,10 +2649,8 @@ RESTART = {
     # (me_powers_refresh ``resume_read_key``) and counts from 0 against it.
     "_absorbed_teleport_casts": Restart(MAY_BE_LOST, "relocation_means",
                                         "the count restarts with the list read again"),
-    # pack_full_room (n1a-550-packfull-live3-1222): lost on a restart, the next visit after a
-    # "pack-full" return does not compare (no sale), or sells up to SALES_PER_VISIT once more.
-    "_pack_full_room_departure_free": Restart(MAY_BE_LOST, "pack_full_room",
-                                             "the next pack-full visit sells nothing for the shape"),
+    # pack_full_room (n1a-550-packfull-live3-1222): lost on a restart, the same visit may sell up
+    # to SALES_PER_VISIT once more.
     "_pack_full_room_visit_sales": Restart(MAY_BE_LOST, "pack_full_room",
                                           "up to SALES_PER_VISIT more sales in the same visit"),
     # home_identify_backlog ``room_work_key`` (n1a-550-home-full-1221): the town visit's bounded walks

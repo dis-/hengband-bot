@@ -31000,7 +31000,7 @@
   },
   "pack_full_room.py:sale": {
     "classification": "data",
-    "evidence": "Returns the carried stack town_pack_headroom.key sells for the pack-full shape; writes only the visit's chosen-signature record (_pack_full_room_visit_sales); composes no key."
+    "evidence": "Returns the carried stack policy_town._find_town_organization_surplus sells for the pack-full shape; writes only the visit's chosen-signature record (_pack_full_room_visit_sales); composes no key."
   },
   "pack_full_room.py:room_key": {
     "classification": "producer",
@@ -31008,7 +31008,7 @@
       "sale"
     ],
     "context": "Called only from town_terminal.waived_departure_key (the town end's top-up waiver) before it waives free_pack_slots_ready.",
-    "evidence": "Begins the town inventory pass and returns town_pack_headroom.key (the sale walk or the in-store sale) for the lowest-valued unreserved carried stack after a pack-full return; None departs as before. n1-a life-550 2026-12-22.",
+    "evidence": "Re-arms the sale store of the lowest-valued unreserved carried stack while the board shows the pack-full shape (free slots <= 2 in town) and returns the shop:travel walk key there (reason town:pack-full-room:travel-sell); inside, the organization pass sells it. None departs as before. n1-a life-550 2026-12-22.",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   }
 }
