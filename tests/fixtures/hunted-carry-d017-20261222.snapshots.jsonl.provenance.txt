@@ -1,0 +1,3 @@
+# Source: server ~/hengbot-soak/n1-d/life-017/jsonlog/snapshots (read-only), the player_turn boards of turns 4346149 (Angband 90F, the level entered by Recall at 4346081, a Ring of Speed {未鑑定} at (61,14) in found_items), 4355061 (the town) and 4357251 (the first board of a later Angband 90F level, entered by Recall; no Ring of Speed on any of its boards), one line each, in that order.
+# sha256 (uncompressed original bytes): e27e5136336e7969f9a0514bf36925479aa2798c31ea6bae361b6522ead91cd6
+# Fixture gzip decompresses byte-for-byte to the source.

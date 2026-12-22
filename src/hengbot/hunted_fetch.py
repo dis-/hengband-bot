@@ -81,8 +81,14 @@ CONTACT = 2
 # The plans of one ask (each keeps off the cells the last one was refused on).
 ROUTE_PLANS = 6
 # {"floor", "known": set, "fetched": set, "why": str, "steps": int, "stopped": str | None,
-#  "shown": {index: position}, "nearer": set of indices}
+#  "shown": {index: position}, "nearer": set of indices, "present": the last found items' hunted
+#  piles, "erased" / "powered" / "beside" / "vanished": sets of piles (``_gone``), "held": int}
+# Forgotten on every floor change (floor_visit_memory ``VISIT_MEMORIES``): the floor key is the
+# same for every level of one depth.
 MEMORY = "_hunted_fetch_memory"
+# A pile with a monster of the last board this near it was erased among the monsters the use
+# struck (``_gone``): a fetch would have walked into them.
+BESIDE = 4
 
 # Gate findings that end the fetch for the visit once it has stepped.
 DANGER = frozenset({"instant-death", "t1-in-fire", "t1-threatens", "t1-nearer", "leave-t1-moves"})
@@ -92,7 +98,9 @@ def _visit(policy, snapshot) -> dict:
     memory = getattr(policy, MEMORY, None)
     if memory is None or memory.get("floor") != tuple(snapshot.floor_key):
         memory = {"floor": tuple(snapshot.floor_key), "known": set(), "fetched": set(), "why": "",
-                  "steps": 0, "stopped": None, "shown": {}, "nearer": set()}
+                  "steps": 0, "stopped": None, "shown": {}, "nearer": set(), "present": set(),
+                  "erased": set(), "powered": set(), "beside": set(), "vanished": set(),
+                  "held": None}
         setattr(policy, MEMORY, memory)
     return memory
 
@@ -112,25 +120,73 @@ def piles(policy, snapshot) -> frozenset:
     return frozenset(found - hunt_items.walk_memory(policy, snapshot)["tried"])
 
 
+def _held(snapshot) -> int:
+    """The hunted kind's count in the pack (the pickup's evidence)."""
+    return sum(item.count for item in snapshot.inventory
+               if (item.tval, item.sval) == hunt_items.RING_OF_SPEED)
+
+
+def _pickup_line(text: str) -> bool:
+    """The game's pickup line (src/inventory/player-inventory.cpp:213-227: 「…を持っている。」,
+    「…拾って、…を持っている。」, 「…を拾った。」; "You have ….")."""
+    return text.endswith(("を持っている。", "を拾った。")) or text.startswith("You have ")
+
+
+def _gone(policy, snapshot, memory, now, previous_cells, gained) -> None:
+    """The fates of the piles the last board showed and this one does not: ``fetched`` where the
+    player stands on it and the pack's count of the kind rose or the game printed its pickup line
+    (an unseen pile under the player that the floor's end hides is no pickup); ``erased`` on the board of the
+    bot's own *Destruction* flash (destruction_use ``FLASH``: destroy_area deletes every item in
+    its circle, spells-floor.cpp:310), with ``powered`` and ``beside`` (a monster of the last board
+    within ``BESIDE`` of the pile) beside it; else ``vanished``."""
+    from hengbot import destruction_use, game_messages
+
+    here = snapshot.player.position
+    flash = game_messages.shows(snapshot.messages, destruction_use.FLASH)
+    powered = bool(getattr(getattr(policy, destruction_use.MEMORY, None), "powerful", False))
+    picked = gained or any(_pickup_line(game_messages.line_text(message))
+                           for message in snapshot.messages or ())
+    for position in memory["present"] - now:
+        if position == here and picked:
+            memory["fetched"].add(position)
+        elif flash:
+            memory["erased"].add(position)
+            if powered:
+                memory["powered"].add(position)
+            if any(game_distance(cell, position) <= BESIDE for cell in previous_cells):
+                memory["beside"].add(position)
+        else:
+            memory["vanished"].add(position)
+
+
 def observe(policy, snapshot) -> None:
-    """Every decision: the visit's known and fetched hunted piles, and which shown monsters came
-    nearer the player by their own move since the last board."""
+    """Every decision: the visit's known hunted piles and their fates (``_gone``), and which shown
+    monsters came nearer the player by their own move since the last board."""
     if snapshot.in_town:
         return
     memory = _visit(policy, snapshot)
     here = snapshot.player.position
     shown = {monster.index: monster.position
              for monster in (*snapshot.visible_monsters, *snapshot.detected_monsters)}
+    previous_cells = tuple(memory["shown"].values())
     memory["nearer"] = {index for index, position in shown.items()
                         if index in memory["shown"]
                         and game_distance(position, here) < game_distance(memory["shown"][index], here)}
     memory["shown"] = shown
-    if not _applies(snapshot) or not snapshot.found_items and not memory["known"]:
+    held = _held(snapshot)
+    gained = held > memory["held"] if memory["held"] is not None else False
+    memory["held"] = held
+    # A board without the found items (``None``) says nothing of the piles.
+    if not _applies(snapshot) or snapshot.found_items is None:
         return
     now = hunt_items.hunted_piles(policy, snapshot)
-    for position in memory["known"] - now - memory["fetched"]:
-        if position == here:
-            memory["fetched"].add(position)
+    if memory["present"] - now and not hunt_items.speed_row_missed(policy, snapshot):
+        # The hunt is met (a ring put on): the piles are no longer hunted, not gone.
+        memory["present"] = set()
+        return
+    _gone(policy, snapshot, memory, now, previous_cells, gained)
+    memory["vanished"] -= now
+    memory["present"] = set(now)
     memory["known"] |= now
 
 
@@ -289,10 +345,16 @@ def stuck_goals(policy, snapshot) -> frozenset:
 def report(policy, snapshot) -> dict | None:
     """The arrival record's counts of this floor visit (arrival_record ``note_hunted``): ``kn``
     the hunted piles known, ``fe`` fetched, ``ab`` known and not fetched, ``why`` the reason the
-    last ask declined ("" when it was walking or never declined)."""
+    last ask declined ("" when it was walking or never declined); ``er`` of ``ab`` erased by the
+    bot's own *Destruction* (``ep`` of them by the powered use, ``eb`` with a monster beside the
+    pile), ``vn`` gone from the found items otherwise (a monster's pickup or an element; the
+    erased and vanished ones are no longer left at the leave)."""
     memory = getattr(policy, MEMORY, None)
     if memory is None or memory.get("floor") != tuple(snapshot.floor_key) or not memory["known"]:
         return None
     known, fetched = len(memory["known"]), len(memory["fetched"])
+    erased = memory["erased"] - memory["fetched"]
     return {"kn": known, "fe": fetched, "ab": known - fetched,
-            "why": memory["stopped"] or memory["why"]}
+            "why": memory["stopped"] or memory["why"], "er": len(erased),
+            "ep": len(erased & memory["powered"]), "eb": len(erased & memory["beside"]),
+            "vn": len(memory["vanished"] - memory["fetched"] - erased)}

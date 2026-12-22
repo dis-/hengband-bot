@@ -319,16 +319,37 @@ def _visit_memory(tree, constants) -> str | None:
 
 def _floor_keyed(index: Index) -> dict:
     """attribute -> module: every policy attribute the source stores the floor key in (as the
-    value, or the first of a tuple), directly or by ``setattr`` with a module constant."""
+    value, or the first of a tuple), directly or by ``setattr`` with a module constant, and the
+    memory dicts holding it under ``"floor"`` that a function of the module stores by ``setattr``
+    with a module constant (hunted-fetch-abandon-1222: seven such memories outlived the town
+    between two levels of one depth)."""
     def keyed(value) -> bool:
         if isinstance(value, ast.Tuple) and value.elts:
             value = value.elts[0]
+        if (isinstance(value, ast.Call) and getattr(value.func, "id", None) == "tuple"
+                and len(value.args) == 1):
+            value = value.args[0]
         return (isinstance(value, ast.Attribute) and value.attr == "floor_key"
                 and isinstance(value.value, ast.Name) and value.value.id == "snapshot")
+
+    def floor_dict(function) -> bool:
+        return any(isinstance(node, ast.Dict) and any(
+            isinstance(name, ast.Constant) and name.value == "floor" and keyed(value)
+            for name, value in zip(node.keys, node.values)) for node in ast.walk(function))
 
     found = {}
     for module, tree in index.modules.items():
         constants = _string_constants(tree)
+        for function in ast.walk(tree):
+            if not isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef)) or not floor_dict(
+                    function):
+                continue
+            for node in ast.walk(function):
+                if (isinstance(node, ast.Call) and getattr(node.func, "id", None) == "setattr"
+                        and len(node.args) == 3 and isinstance(node.args[0], ast.Name)
+                        and node.args[0].id in POLICY_NAMES and isinstance(node.args[1], ast.Name)
+                        and constants.get(node.args[1].id)):
+                    found.setdefault(constants[node.args[1].id], module)
         for node in ast.walk(tree):
             if isinstance(node, ast.Assign) and keyed(node.value):
                 for target in node.targets:

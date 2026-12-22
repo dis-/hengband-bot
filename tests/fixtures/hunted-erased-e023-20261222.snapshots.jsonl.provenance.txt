@@ -1,0 +1,3 @@
+# Source: server ~/hengbot-soak/n1-e/life-023/jsonlog/snapshots (read-only), the player_turn boards of turns 5521465 (Angband 88F, a Ring of Speed {未鑑定} at (25,26) in found_items, 14 off, after the bot's detection) and 5521468 (the bot's own *Destruction* flash 「燃えるような閃光が発生した！」, the ring gone from found_items), one line each.
+# sha256 (uncompressed original bytes): e0ef160d42f4374a21f421a9cfcb0f46eae95c054fc0451618407f73865c2c68
+# Fixture gzip decompresses byte-for-byte to the source.

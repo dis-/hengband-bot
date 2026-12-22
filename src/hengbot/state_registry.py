@@ -388,7 +388,7 @@ REGISTRY = (
     S("_deep_teleport_no_means_busy", "deep_teleport", LIFE,
       "the predicate is being computed (re-entry)"),
     # deep_recall_loot
-    S("_deep_recall_loot_read", "deep_recall_loot", LIFE,
+    S("_deep_recall_loot_read", "deep_recall_loot", FLOOR,
       "(floor_key, game turn) of the Recall deep_teleport read in the teleport's place: its wait picks up first (owner 2026-11-23)."),
     # deep_climb
     S("_deep_climb_arrival", "deep_climb", LIFE,
@@ -2177,7 +2177,7 @@ REGISTRY = (
     S("_recall_wait_clock", "recall_wait_reach", FLOOR,
       "the running Recall countdown's read turn and the last board, for the wait's reach"),
     # recall_wait_unknown_path
-    S("_recall_wait_unknown_step", "recall_wait_unknown_path", LIFE,
+    S("_recall_wait_unknown_step", "recall_wait_unknown_path", FLOOR,
       "(floor_key, game turn, cell stood on, unknown cell stepped into) of the 50F+ recall wait's last step over an unknown cell: a bump that left it unknown marks it blocked (owner 2026-11-23)."),
     # recall_wait_teleport
     S("_recall_wait_unseen_landed", "recall_wait_teleport", FLOOR,
@@ -2926,6 +2926,11 @@ RESTART = {
                                        "a decision record note: the next decision writes its own"),
     "_recall_wait_remembered_t1": Restart(MAY_BE_LOST, "recall_wait_teleport",
                                           "a decision record note: the next decision writes its own"),
+    # hunted-fetch-abandon-1222: floor visit memories (floor_visit_memory VISIT_MEMORIES).
+    "_recall_wait_unknown_step": Restart(MAY_BE_LOST, "recall_wait_unknown_path",
+                                         "one step's bump check: a new process steps again"),
+    "_deep_recall_loot_read": Restart(MAY_BE_LOST, "deep_recall_loot",
+                                      "the Recall read is seen again on the board (player.recalling)"),
     # door_detect_cover: a new process searches the walls again until its next door detection.
     "_door_detect_cover": Restart(MAY_BE_LOST, "door_detect_cover",
                                   "no record carries it: the next door detection notes it again"),
