@@ -3115,6 +3115,13 @@
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "destruction_loot.py:survivable": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "destruction_loot.py:walk_held": {
     "classification": "producer",
     "rows": [
@@ -3544,6 +3551,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "destruction_use.py:worst_radius": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "device_skill.py:StaffGate._int_adjustment": {
     "classification": "data",
     "rows": [
@@ -3754,12 +3768,89 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "drop_seek.py:fit": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "drop_seek.py:known": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "drop_seek.py:seek_key": {
     "classification": "producer",
     "rows": [
       "loot-exploration"
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "drop_seek.py:walking": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "dropper_spare.py:_answer": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "dropper_spare.py:_decide": {
+    "classification": "producer",
+    "rows": [
+      "loot-exploration"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "dropper_spare.py:_move_key": {
+    "classification": "producer",
+    "rows": [
+      "loot-exploration"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "dropper_spare.py:_move_key.good": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "dropper_spare.py:_visit": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "dropper_spare.py:key": {
+    "classification": "producer",
+    "rows": [
+      "loot-exploration"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "dropper_spare.py:refusal": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "dropper_spare.py:spared": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
   },
   "dungeon_shop.py:_on_dungeon_floor": {
     "classification": "data",

@@ -187,10 +187,10 @@ def key(policy, snapshot, leaving) -> Spare | None:
     leaving = list(leaving or ())
     sign = tuple(sorted((monster.index, monster.race_id) for monster in leaving))
     return decision_memo(policy, "dropper-spare", snapshot, sign,
-                         lambda: _key(policy, snapshot, leaving))
+                         lambda: _decide(policy, snapshot, leaving))
 
 
-def _key(policy, snapshot, leaving) -> Spare | None:
+def _decide(policy, snapshot, leaving) -> Spare | None:
     from hengbot import destruction_use  # import cycle
 
     memory = _visit(policy, snapshot)

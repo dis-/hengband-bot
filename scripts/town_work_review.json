@@ -31021,5 +31021,137 @@
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
+  },
+  "destruction_use.py:worst_radius": {
+    "context": "Dungeon only: dropper_spare is asked by destruction_use.loot_then_use (a use of *Destruction*, never in town) and drop_hunt.active holds (dungeon_level > 0, the speed row unmet); town never reaches it.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success",
+    "evidence": "Data/selector result; no independent command or effect credit. pure reader: the worst radius of the use due (17, 22 powered); no key, no send seam (fit-dropper-spared-1222, coordinator 2026-12-23)."
+  },
+  "drop_seek.py:fit": {
+    "context": "Dungeon only: dropper_spare is asked by destruction_use.loot_then_use (a use of *Destruction*, never in town) and drop_hunt.active holds (dungeon_level > 0, the speed row unmet); town never reaches it.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success",
+    "evidence": "Data/selector result; no independent command or effect credit. pure reader: drop_seek._fit (drop_hunt.fight_holds with the company) for one monster; no key (fit-dropper-spared-1222, coordinator 2026-12-23)."
+  },
+  "drop_seek.py:known": {
+    "context": "Dungeon only: dropper_spare is asked by destruction_use.loot_then_use (a use of *Destruction*, never in town) and drop_hunt.active holds (dungeon_level > 0, the speed row unmet); town never reaches it.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success",
+    "evidence": "Data/selector result; no independent command or effect credit. pure reader: the good droppers shown, remembered asleep, or walked to on the floor visit; no key (fit-dropper-spared-1222, coordinator 2026-12-23)."
+  },
+  "drop_seek.py:walking": {
+    "context": "Dungeon only: dropper_spare is asked by destruction_use.loot_then_use (a use of *Destruction*, never in town) and drop_hunt.active holds (dungeon_level > 0, the speed row unmet); town never reaches it.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success",
+    "evidence": "Data/selector result; no independent command or effect credit. pure reader: the (index, race) of drop_seek's current walk target; no key (fit-dropper-spared-1222, coordinator 2026-12-23)."
+  },
+  "dropper_spare.py:_answer": {
+    "context": "Dungeon only: dropper_spare is asked by destruction_use.loot_then_use (a use of *Destruction*, never in town) and drop_hunt.active holds (dungeon_level > 0, the speed row unmet); town never reaches it.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success",
+    "evidence": "Data/selector result; no independent command or effect credit. record: counts the scene and wraps the step chosen by the caller in Spare; no send seam (fit-dropper-spared-1222, coordinator 2026-12-23)."
+  },
+  "dropper_spare.py:_visit": {
+    "context": "Dungeon only: dropper_spare is asked by destruction_use.loot_then_use (a use of *Destruction*, never in town) and drop_hunt.active holds (dungeon_level > 0, the speed row unmet); town never reaches it.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success",
+    "evidence": "Data/selector result; no independent command or effect credit. state: the floor visit memory of dropper_spare; no key (fit-dropper-spared-1222, coordinator 2026-12-23)."
+  },
+  "dropper_spare.py:refusal": {
+    "context": "Dungeon only: dropper_spare is asked by destruction_use.loot_then_use (a use of *Destruction*, never in town) and drop_hunt.active holds (dungeon_level > 0, the speed row unmet); town never reaches it.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success",
+    "evidence": "Data/selector result; no independent command or effect credit. pure reader: why the board casts as before (drop_hunt.active, finale floor, bound, hunted_fetch.refusal); no key (fit-dropper-spared-1222, coordinator 2026-12-23)."
+  },
+  "dropper_spare.py:spared": {
+    "context": "Dungeon only: dropper_spare is asked by destruction_use.loot_then_use (a use of *Destruction*, never in town) and drop_hunt.active holds (dungeon_level > 0, the speed row unmet); town never reaches it.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success",
+    "evidence": "Data/selector result; no independent command or effect credit. pure reader: the known good droppers within a radius that pass drop_seek.fit; no key (fit-dropper-spared-1222, coordinator 2026-12-23)."
+  },
+  "dropper_spare.py:_move_key.good": {
+    "context": "Dungeon only: dropper_spare is asked by destruction_use.loot_then_use (a use of *Destruction*, never in town) and drop_hunt.active holds (dungeon_level > 0, the speed row unmet); town never reaches it.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success",
+    "evidence": "Data/selector result; no independent command or effect credit. pure predicate: a cell within MOVE_STEPS whose circle reaches a subject and spares the droppers, the walk survivable; no key (fit-dropper-spared-1222, coordinator 2026-12-23)."
+  },
+  "dropper_spare.py:key": {
+    "context": "Dungeon only: dropper_spare is asked by destruction_use.loot_then_use (a use of *Destruction*, never in town) and drop_hunt.active holds (dungeon_level > 0, the speed row unmet); town never reaches it.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "classification": "producer",
+    "delegation": "row-specific selected operation; shared child rows remain shadow",
+    "rows": [
+      "loot-exploration"
+    ],
+    "evidence": "Coordinator 2026-12-23 (fit-dropper-spared-1222, owner 2026-12-14 80F+ efficiency): the answer in place of a non-urgent *Destruction* that would erase a good dropper drop_seek would fight: a step to a cell that spares it, drop_seek.seek_key's step to it, or None (held for the fight in view); returned through destruction_use.loot_then_use to its ladder caller; None otherwise (the use is made)."
+  },
+  "dropper_spare.py:_decide": {
+    "context": "Dungeon only: dropper_spare is asked by destruction_use.loot_then_use (a use of *Destruction*, never in town) and drop_hunt.active holds (dungeon_level > 0, the speed row unmet); town never reaches it.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "classification": "producer",
+    "delegation": "row-specific selected operation; shared child rows remain shadow",
+    "rows": [
+      "loot-exploration"
+    ],
+    "evidence": "Coordinator 2026-12-23 (fit-dropper-spared-1222, owner 2026-12-14 80F+ efficiency): dropper_spare.key's body (decision_memo once a decision): the step of _move_key or drop_seek.seek_key, else None."
+  },
+  "dropper_spare.py:_move_key": {
+    "context": "Dungeon only: dropper_spare is asked by destruction_use.loot_then_use (a use of *Destruction*, never in town) and drop_hunt.active holds (dungeon_level > 0, the speed row unmet); town never reaches it.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "classification": "producer",
+    "delegation": "row-specific selected operation; shared child rows remain shadow",
+    "rows": [
+      "loot-exploration"
+    ],
+    "evidence": "Coordinator 2026-12-23 (fit-dropper-spared-1222, owner 2026-12-14 80F+ efficiency): the step (policy._step_toward) toward a cell within MOVE_STEPS from which the use spares the good droppers; None with none."
   }
 }
