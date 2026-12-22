@@ -111,6 +111,7 @@ VISIT_MEMORIES = (
     ("_hunt_walk_memory", None, "hunt_items"),
     ("_drop_seek_memory", None, "drop_seek"),
     ("_drop_hunt_memory", None, "drop_hunt"),
+    ("_dropper_spare_memory", None, "dropper_spare"),
     ("_kill_drops_memory", None, "kill_drops"),
     ("_deep_fall_guard", None, "deep_fall_guard"),
     ("_deep_detection_rod", None, "deep_detection_rod"),

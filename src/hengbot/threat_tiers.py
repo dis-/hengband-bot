@@ -637,7 +637,9 @@ def sensed_t1_leave_key(policy, snapshot) -> str | None:
     # Supervisor 2026-11-28: off the 即死 board the hunt piles in its circle are fetched first,
     # and one no way reaches holds it for the answers below that erase nothing (the scrolls,
     # Recall, the walk; destruction_loot ``holds``).
-    used = destruction_use.loot_then_use(policy, snapshot, strong, loot=False).key
+    # fit-dropper-spared-1222: the 11-08 leave's use is not held for a good dropper (dropper_spare):
+    # the T1 is awake and the player inside its sensing radius.
+    used = destruction_use.loot_then_use(policy, snapshot, strong, loot=False, spare=False).key
     if used is not None:
         return used
     # Word of Recall: the scroll, else the caster's spell (policy._recall_spell_means); none while

@@ -43,7 +43,7 @@ import unittest
 from unittest import mock
 
 from hengbot import destruction_loot
-from hengbot import depth_gap_gear, destruction_use, drop_hunt, hunt_items, threat_tiers
+from hengbot import depth_gap_gear, destruction_use, drop_hunt, drop_seek, hunt_items, threat_tiers
 from hengbot.model import Position, parse_snapshot
 from hengbot.monrace_knowledge import load_monrace_knowledge
 from tests.support.recorded import EDIT, _policy
@@ -146,12 +146,11 @@ class DropHunt1128RecordedTest(unittest.TestCase):
         self.assertTrue(drop_hunt.target(policy, board, solar))
         self.assertIn(solar.index, threat_tiers.kill_before_leave(policy, board, [solar]))
         self.assertFalse(threat_tiers.leave_due(policy, board, [solar]))
-        # The emergency ladder's exposed summoner and a use that waits for no blow yield too;
-        # the 11-08 leave's use (``loot`` False) does not.
+        # The emergency ladder's exposed summoner yields too; a use that waits for no blow spares
+        # it as a good dropper drop_seek would fight (dropper_spare, fit-dropper-spared-1222); the
+        # 11-08 leave's use (``spare`` False) does not.
         self.assertTrue(drop_hunt.covers(policy, board, [solar]))
-        leaving = list(board.detected_monsters)
-        self.assertTrue(drop_hunt.holds_use(policy, board, leaving, loot=True))
-        self.assertFalse(drop_hunt.holds_use(policy, board, leaving, loot=False))
+        self.assertTrue(drop_seek.fit(policy, board, solar))
         # Live: 'emergency:destruction:before-teleport-away:absorbed-power' 'mA3'.
         self.assertNotEqual(key, DESTRUCTION_KEY)
         self.assertNotIn("destruction", reason)

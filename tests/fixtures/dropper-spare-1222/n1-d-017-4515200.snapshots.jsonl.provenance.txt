@@ -1,0 +1,4 @@
+# Source: server ~/hengbot-soak/n1-d/life-017/jsonlog/snapshots (read-only), the player_turn boards of turns 4515104 to 4515200 (Angband 90F, one floor visit, 2026-12-22), one line each in turn order, ending on the board 4515200 whose messages show the bot's own *Destruction* flash.
+# The asked board is the last one before it: 4515196 (ソウル・ケルンの総督『ダーネヴィア』 race 1208 8 off; an acting T1 threatens, hunted_fetch refusal t1-threatens).
+# sha256 (uncompressed original bytes): 99dcd311be1ef50eff20113e58ce1fe399e1140ac5a53d493ff95e746de3669a
+# Fixture gzip decompresses byte-for-byte to the selected source lines.

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from hengbot import ability_sources, game_messages, haste_sustain, loot_memory, overextend_ceiling, reasons, ring_band
-from hengbot import drop_seek, equipment_target, hunted_fetch
+from hengbot import drop_seek, dropper_spare, equipment_target, hunted_fetch
 from hengbot import approach_answer, deep_stairs, mining_loadout, return_start, unwieldable_digger
 from hengbot import guardian_bounce_fallback, guardian_landing, guardian_rumor, heal_offset, quest_attempt_ledger, quest_entry_supply, quest_plan_record, warning_cell_record
 from hengbot import alternate_dungeon_record, angband_cap, conquest_budget, angband_hold, alternate_lease,destruction_loot, destruction_use, dive_floor, dive_haul, escape_count, disenchant_avoid, fallback_depth_floor, fled_floor_stairs, floor_visit_memory, q2_kill_credit, quest_force_rows, blind_strike, breeder_floor_record, breeder_stalemate, dark_recall, hunt_target, immobile_threat_memory, lamp_fuel, left_cells, line_of_fire, oneshot_breath, over_extension, retreat_enclosure, retreat_veto_life, sleeper_loot_block, sleeper_reach_memory, status_cure, summon_response, summoner_wait, threat_tiers, town_end_mining
@@ -1460,6 +1460,8 @@ class ObservationMixin:
         hunted_fetch.observe(self, snapshot)
         # The detected good droppers and the walk to them (drop_seek, supervisor 2026-12-16).
         drop_seek.seek_observe(self, snapshot)
+        # The scenes of the droppers a non-urgent *Destruction* spared (fit-dropper-spared-1222).
+        dropper_spare.observe(self, snapshot)
         if self._known_treasure - treasure_before_observation:
             self._mining_stall_turns = 0
             self._mining_route_visits.clear()

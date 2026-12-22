@@ -229,8 +229,9 @@ def route_veto_sealed_key(policy, snapshot) -> str | None:
 
             # No blow waits on it: the remembered floor items out of its circle first
             # (destruction_loot, owner 2026-11-17 「価値の高い品は先に拾ってから撃つ」).
+            # A retreat's cast: no good dropper holds it (dropper_spare, fit-dropper-spared-1222).
             answer = destruction_use.loot_then_use(policy, snapshot, sealing,
-                                                   suffix=ROUTE_VETO_DESTRUCTION_SUFFIX)
+                                                   suffix=ROUTE_VETO_DESTRUCTION_SUFFIX, spare=False)
             if answer.key is not None:
                 return answer.key
         key = _traced(policy, snapshot, "route-veto-sealed", walled, lambda walled: next(
