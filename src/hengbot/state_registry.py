@@ -2653,6 +2653,8 @@ RESTART = {
                                         "the count restarts with the list read again"),
     # pack_full_room (n1a-550-packfull-live3-1222): lost on a restart, the same visit may sell up
     # to SALES_PER_VISIT once more.
+    "_pack_full_room_asking": Restart(MAY_BE_LOST, "pack_full_room",
+                                     "a guard set and cleared inside one question"),
     "_pack_full_room_visit_sales": Restart(MAY_BE_LOST, "pack_full_room",
                                           "up to SALES_PER_VISIT more sales in the same visit"),
     # home_identify_backlog ``room_work_key`` (n1a-550-home-full-1221): the town visit's bounded walks
