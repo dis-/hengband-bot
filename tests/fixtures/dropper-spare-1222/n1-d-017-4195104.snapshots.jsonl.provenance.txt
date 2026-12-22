@@ -1,0 +1,4 @@
+# Source: server ~/hengbot-soak/n1-d/life-017/jsonlog/snapshots (read-only), the player_turn boards of turns 4195061 to 4195104 (Angband 90F, one floor visit, 2026-12-22), one line each in turn order, ending on the board 4195104 whose messages show the bot's own *Destruction* flash.
+# The asked board is the last one before it: 4195101 (グレート・クリスタル・ドレイク race 1201 detected asleep 11 off, no monster in view).
+# sha256 (uncompressed original bytes): f0d017ffe1049d6948255de171309204b6e9ec12e7e568b0efc0b533f5963ddf
+# Fixture gzip decompresses byte-for-byte to the selected source lines.

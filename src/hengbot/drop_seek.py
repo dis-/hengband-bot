@@ -168,29 +168,60 @@ def _end(memory, key, why: str) -> None:
         memory["why"][why] += 1
 
 
-def _candidates(policy, snapshot, memory) -> list:
-    """The droppers to read (the module's docstring), nearest first, each as it is read: shown on
-    this board, a sleeper whose sleep holds at its last shown cell with its HP full, or the walk's
-    own target at its last shown cell, awake with its HP full."""
+def known(policy, snapshot) -> dict:
+    """The good droppers of the floor visit as this module reads them, {(index, race): monster}:
+    shown on this board (in view, detected, telepathy) as shown; else at their last shown cell, a
+    sleeper whose sleep holds (t1_spell_range ``sleep_holds``) with its HP full, or the walk's own
+    target, awake with its HP full (the module's docstring).  An awake one not shown and not walked
+    to is not read: its cell is no longer credible.  Read by ``_candidates`` and by dropper_spare
+    (the droppers a non-urgent *Destruction* spares, fit-dropper-spared-1222)."""
     from hengbot import t1_spell_range  # import cycle
 
+    if not _seek_applies(snapshot):
+        return {}
+    memory = _seek_visit(policy, snapshot)
     shown = monster_memory.shown_by_index(snapshot)
-    in_view = {monster.index for monster in snapshot.visible_monsters}
-    found = []
+    found = {}
+    for monster in shown.values():
+        if monster.hostile and drop_hunt.race_qualifies(policy, snapshot, monster):
+            found[(monster.index, monster.race_id)] = monster
     for key, (monster, _turn) in _droppers(policy, snapshot).items():
-        if key in memory["ended"] or key[0] in in_view:
-            continue
         now = shown.get(key[0])
-        if now is not None and now.race_id == key[1]:
-            found.append(now)
-        elif monster.asleep and t1_spell_range.sleep_holds(policy, snapshot, monster):
-            found.append(replace(monster, hp=monster.max_hp))
+        if key in found or (now is not None and now.race_id == key[1]):
+            continue
+        if monster.asleep and t1_spell_range.sleep_holds(policy, snapshot, monster):
+            found[key] = replace(monster, hp=monster.max_hp)
         elif key == memory["walking"]:
             # The walk's own target out of sight (the module's docstring, "the walk's own
             # target"): read awake at its last shown cell with its HP full.
-            found.append(replace(monster, hp=monster.max_hp, asleep=False))
+            found[key] = replace(monster, hp=monster.max_hp, asleep=False)
+    return found
+
+
+def _candidates(policy, snapshot, memory) -> list:
+    """The droppers to read (the module's docstring), nearest first, each as ``known`` reads it,
+    but the ones in view (the fight is the combat ladder's) and the ones ended on this visit."""
+    in_view = {monster.index for monster in snapshot.visible_monsters}
+    found = [monster for key, monster in known(policy, snapshot).items()
+             if key not in memory["ended"] and key[0] not in in_view]
     here = snapshot.player.position
     return sorted(found, key=lambda monster: game_distance(here, monster.position))
+
+
+def fit(policy, snapshot, target) -> bool:
+    """drop_hunt would fight ``target`` at its cell with its company (``_fit``, the one reading of
+    the fight test for the walk here and for dropper_spare)."""
+    if not _seek_applies(snapshot):
+        return False
+    return _fit(policy, snapshot, _seek_visit(policy, snapshot), target)
+
+
+def walking(policy, snapshot):
+    """The (index, race) the walk of this floor visit goes to, else None."""
+    memory = getattr(policy, MEMORY, None)
+    if memory is None or memory.get("floor") != tuple(snapshot.floor_key):
+        return None
+    return memory["walking"]
 
 
 def _company(policy, snapshot, target) -> list:

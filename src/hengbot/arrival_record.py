@@ -84,6 +84,12 @@ The line (short keys: ~15,000 arrivals per life stay under ``SIZE_BUDGET_BYTES``
   abandons (``unfit``, ``gone``, ``not-there``, ``no-route``, ``no-walk``, ``no-progress``, ``budget``,
   ``returning``, hunted_fetch's gate reasons).  A target still walked to when the line closes is
   in ``st`` and in no other count.
+- ``fs`` (fit-dropper-spared-1222, dropper_spare: a non-urgent *Destruction* that would erase a good
+  dropper the bot would fight), only once not empty: ``s`` scenes, ``m`` decisions answered by a
+  step to a cell that spares the dropper, ``h`` decisions the use was held for the fight (in view)
+  or drop_seek's walk to it, ``e`` {reason: count} of the ends (``kill``, ``bound``, ``clear``,
+  ``no-walk``, ``undue``, hunted_fetch's gate reasons, ``inactive``, ``finale``).  A scene open
+  when the line closes is in ``s`` and in no end.
 - ``lo`` (2026-12-15, owner 2026-12-14/15 「アイテムの回収率を高めなければならない」): the floor items
   -- ``s`` seen (each found pile's largest count, grid_map ``found_items``), ``e`` erased by the
   bot's own *Destruction* (the piles within the sure radius of a use on the board it was made,
@@ -433,6 +439,13 @@ class Arrivals:
         (``ds``, drop_seek ``seek_report``), zeros too, as the last decision on the floor left them."""
         if self.open is not None and counts is not None:
             self.open["ds"] = dict(counts)
+
+    def note_dropper_spare(self, counts: dict | None) -> None:
+        """After ``note`` on the same decision: the open floor's non-urgent *Destruction* uses moved or
+        held for a good dropper (``fs``, dropper_spare ``report``: scenes, moved and held decisions,
+        the ends by reason), written once not empty (fit-dropper-spared-1222)."""
+        if self.open is not None and counts:
+            self.open["fs"] = dict(counts)
 
     def _close(self, end: str, leave_reason: str | None) -> None:
         line = self.open

@@ -99,6 +99,33 @@ class DropSeekMetrics1216Test(unittest.TestCase):
             self.assertIn(name, names)
 
 
+class DropperSpareMetrics1222Test(unittest.TestCase):
+    """fit-dropper-spared-1222: ``gd.u`` (erased then shown, out of ``e``) and the line's ``fs``."""
+
+    def test_the_rows(self):
+        lines = [_line(1, W0, 81, gd={"n": 4, "k": 1, "e": 1, "u": 1},
+                       fs={"s": 2, "m": 3, "h": 5, "e": {"kill": 1, "bound": 1}}),
+                 _line(2, W0 + 3600, 82, gd={"n": 2, "k": 1}),
+                 _line(3, W0 + 7200, 83)]
+        with TemporaryDirectory() as scratch:
+            path = Path(scratch) / "n1-x-life-001-arrivals.jsonl"
+            path.write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                deep_metrics.main([str(path), "--json"])
+        group = json.loads(output.getvalue())["groups"]["all"]
+        metrics = group["metrics"]
+        self.assertEqual(round(metrics["good droppers erased %"]["value"], 2), round(100 / 6, 2))
+        self.assertEqual(round(metrics["good droppers erased (old reading) %"]["value"], 2),
+                         round(200 / 6, 2))
+        self.assertEqual(round(metrics["good droppers counted erased then shown %"]["value"], 1), 50.0)
+        self.assertEqual(round(metrics["dropper spare scenes per floor"]["value"], 3), round(2 / 3, 3))
+        self.assertEqual(metrics["dropper spare moved decisions per floor"]["value"], 1.0)
+        self.assertEqual(round(metrics["dropper spare held decisions per floor"]["value"], 3),
+                         round(5 / 3, 3))
+        self.assertEqual(group["tables"]["dropper spare end"], {"kill": 1, "bound": 1})
+
+
 class DropSeekRecord1216Test(unittest.TestCase):
     def test_the_line_has_the_counts_even_when_zero(self):
         player = PlayerState(position=Position(5, 5), hp=500, max_hp=500, mp=0, max_mp=0,

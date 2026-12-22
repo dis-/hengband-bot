@@ -42,11 +42,12 @@ A unique is judged the same: one that passes is a target, one that does not keep
 
 What a target changes (the callers ask here): the 2026-11-09 leave keeps it (threat_tiers
 ``kill_before_leave``), the emergency ladder's exposed-summoner escape does not fire for it
-(policy_combat), and a use of *Destruction* that waits for no blow (destruction_use
-``loot_then_use`` with ``loot``) is held while one is in view inside its worst radius
-(``holds_use``), for at most ``HOLD_DECISIONS_MAX`` decisions a floor visit.  The fight is the
-existing combat ladder's.  The 即死 board and the emergency ladder's lethal readings fire as
-before, and the 11-08 leave's use (``loot`` False: an awake T1 sensing the player) is not held.
+(policy_combat).  A use of *Destruction* that waits for no blow spares a good dropper drop_seek
+would fight (dropper_spare, fit-dropper-spared-1222: in view, detected or remembered; a step to a
+cell that spares it, else the use held for the fight), within ``HOLD_DECISIONS_MAX`` decisions a
+floor visit.  The fight is the existing combat ladder's.  The 即死 board and the emergency
+ladder's lethal readings fire as before, and the 11-08 leave's use (an awake T1 sensing the
+player) is not held.
 
 Abort: a target that fails a test on a later board while it is shown (summons arrived and the
 actions grew past the limit, the HP fell, the board turned 即死) is dropped for the floor visit
@@ -67,18 +68,19 @@ GREAT_KIND_BOOST = 15
 # The actions to kill a target (supervisor 2026-11-28: the investigator measured a median 434
 # damage per action of this bot against the large monsters, n1-b life-419 decision log).
 KILL_ACTIONS_MAX = 10
-# The decisions a floor visit's hunt may hold a use of *Destruction* that waits for no blow:
-# the scene bound of destruction_loot (``DECISIONS_MAX`` 40), so no hold lasts for good.
+# The decisions a floor visit may hold or move a use of *Destruction* that waits for no blow for
+# a good dropper (dropper_spare): the scene bound of destruction_loot (``DECISIONS_MAX`` 40), so no
+# hold lasts for good.
 HOLD_DECISIONS_MAX = 40
 # {"floor": floor_key, "hunted": set of (index, race_id) read a target, "dropped": set of
-#  (index, race_id) dropped after failing a test while shown, "holds": int}
+#  (index, race_id) dropped after failing a test while shown}
 MEMORY = "_drop_hunt_memory"
 
 
 def _memory(policy, snapshot) -> dict:
     memory = getattr(policy, MEMORY, None)
     if memory is None or memory.get("floor") != snapshot.floor_key:
-        memory = {"floor": snapshot.floor_key, "hunted": set(), "dropped": set(), "holds": 0}
+        memory = {"floor": snapshot.floor_key, "hunted": set(), "dropped": set()}
         setattr(policy, MEMORY, memory)
     return memory
 
@@ -205,29 +207,3 @@ def covers(policy, snapshot, monsters) -> bool:
     (the emergency ladder's exposed summoners)."""
     monsters = list(monsters)
     return bool(monsters) and all(target(policy, snapshot, monster) for monster in monsters)
-
-
-def holds_use(policy, snapshot, leaving, *, loot: bool) -> bool:
-    """A use of *Destruction* that waits for no blow (``loot``) leaving ``leaving`` is held on this
-    board: a hunt target in view lies within its worst radius (destruction_use ``worst_radius``),
-    the board is not 即死 (destruction_loot ``urgent``), within ``HOLD_DECISIONS_MAX`` (one count a
-    decision)."""
-    if not loot or not active(policy, snapshot):
-        return False
-    from hengbot import destruction_loot, destruction_use  # import cycle
-    radius = destruction_use.worst_radius(policy, snapshot, leaving)
-    shown = [monster for monster in snapshot.visible_monsters
-             if destruction_use.in_worst_radius(snapshot, monster, radius=radius)]
-    if not any(target(policy, snapshot, monster) for monster in shown):
-        return False
-    if destruction_loot.urgent(policy, snapshot):
-        return False
-
-    def counted():
-        memory = _memory(policy, snapshot)
-        if memory["holds"] >= HOLD_DECISIONS_MAX:
-            return False
-        memory["holds"] += 1
-        return True
-
-    return decision_memo(policy, "drop-hunt-hold", snapshot, None, counted)

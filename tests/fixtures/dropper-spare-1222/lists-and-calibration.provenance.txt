@@ -1,0 +1,9 @@
+# n1-d-017-me-device-lists.json.xz / n1-e-023-me-device-lists.json.xz: the absorbed-power lists
+# (policy ``_me_device_lists``: kind -> [turn, rows]) of each life's latest policy checkpoint on the
+# server (~/hengbot-soak/<slot>/life-<n>/, read-only, 2026-12-22; n1-d checkpoint sha256
+# b3255c5171796f3520e9bed464e4ad230d699b7b7314275c0b42f587d0f47134, n1-e
+# 46fc95a97a54efd9a4de0ecf74aa6c3b1f7d1090aba81adb68c4f5924ecfb6c8), written as JSON (xz).  Their
+# turns are later than the boards': the test sets them to the first board's turn (DECLARED
+# CONSTRUCTED in tests/test_dropper_spare_1222_recorded.py).
+# n1-d-017.character-calibration.json / n1-e-023.character-calibration.json: the same lives'
+# character-calibration.json as copied with those checkpoints (observed_turn 6205996 / 7000267).

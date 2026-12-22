@@ -150,6 +150,16 @@ class FloorTallyTest(_Slot):
         self.assertEqual(line["gd"], {"n": 2, "k": 1, "e": 1})   # the orc is no good dropper
         self.assertEqual((line["dp"], line["esc"]), (1, {"destruction": 1}))
 
+    def test_an_erased_dropper_shown_later_is_taken_out_of_the_erased(self):
+        """fit-dropper-spared-1222: the dropper read gone on the flash board and detected again
+        on the visit is ``u``, not ``e`` (e + u is the old reading)."""
+        self.play()
+        observe(self.policy, board(turn=55, at=(30, 30), visible=[monster(4, 22, 21, GOOD_RACE)]),
+                now=1015.0)
+        observe(self.policy, board(depth=86, turn=60), now=1020.0)
+        (line,) = read(self.jsonlog / arrival_record.FILE)
+        self.assertEqual(line["gd"], {"n": 2, "k": 1, "u": 1})
+
     def test_failed_casts_and_uses_on_survivors(self):
         """n1e-022-destruction-burn-1221: ``df`` the failed cast, ``dr`` a use whose ``leaving``
         names a member of the floor's last landed use's set (the circle missed it)."""

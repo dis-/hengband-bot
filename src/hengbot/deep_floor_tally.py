@@ -34,7 +34,12 @@ The keys (a key is left out while it is zero):
   multiply, is not RES_ALL, and its level reaches the floor's ``level_line``), each monster once a
   visit -- ``n`` known (seen or sensed), ``k`` killed (gone from the board while a kill line names its
   race, game_messages ``killed``), ``e`` erased (gone on the flash board within the worst radius
-  of the cast); alive at the leave = n - k - e.
+  of the cast, and not shown again on the floor visit); alive at the leave = n - k - e.  ``u``
+  (fit-dropper-spared-1222): the ones counted erased and shown alive later on the same visit, taken
+  out of ``e`` (a detection shows a monster for one board, so one beyond the cast's real radius
+  or out of the flash board's detection read gone; 177 of 1,595 counted erased at 18-22 cells on
+  n1-d life-017 / n1-e life-023, 2026-12-22).  Lines before that build counted them in ``e``: e + u
+  is the old reading.
 - ``df``: the uses whose next board shows the failed cast (destruction_use ``CAST_FAILED``: the charge
   is kept); ``dr``: the uses cast on a member (index and race) of the ``leaving`` set of the floor's
   last landed use (destruction_use ``Memory.note``): survivors of a circle that did not reach them
@@ -252,6 +257,13 @@ class FloorTally:
                     continue
                 row = self.monsters[name] = [monster.position.y, monster.position.x, ALIVE]
                 _tally_bump(self.counts, "gd", "n")
+            if row[2] == ERASED:
+                # Shown alive after it was counted erased (fit-dropper-spared-1222): a detection
+                # shows a monster for one board, so one past the circle's real radius, or out of
+                # the detection on the flash board, was read gone inside the worst radius.
+                row[2] = ALIVE
+                _tally_bump(self.counts, "gd", "e", -1)
+                _tally_bump(self.counts, "gd", "u")
             if row[2] == ALIVE:
                 row[0], row[1] = monster.position.y, monster.position.x
         killed = Counter()

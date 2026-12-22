@@ -435,7 +435,10 @@ REGISTRY = (
       "the floor's kill drops: the piles that appeared beside a hostile a kill line named within ATTRIBUTION_TURNS, the board before's hostiles and piles they are read against (supervisor 2026-11-29)."),
     # drop_hunt
     S("_drop_hunt_memory", "drop_hunt", FLOOR,
-      "the floor visit's hunt targets: the ones read a target, the ones dropped after failing a test while shown, and the decisions a use of *Destruction* was held for one (HOLD_DECISIONS_MAX; supervisor 2026-11-28)."),
+      "the floor visit's hunt targets: the ones read a target and the ones dropped after failing a test while shown (supervisor 2026-11-28)."),
+    # dropper_spare
+    S("_dropper_spare_memory", "dropper_spare", FLOOR,
+      "the floor visit's decisions a non-urgent *Destruction* was moved or held for a good dropper it would erase (HOLD_DECISIONS_MAX), the committed cell of a move, the open scene's droppers and the counts the arrival line reads (fit-dropper-spared-1222)."),
     # hunt_items
     S("_hunt_walk_memory", "hunt_items", FLOOR,
       "the floor visit's walk to the hunt piles before and during a Recall: its decisions (WALK_DECISIONS_MAX) and the piles stood on and not taken (supervisor 2026-11-28)."),
@@ -2880,7 +2883,10 @@ RESTART = {
                                       "observe reads it from every board's permanent speed"),
     "_drop_hunt_memory": Restart(MAY_BE_LOST, "drop_hunt",
                                  "a new process reads the targets again from the board; a dropped "
-                                 "one may be hunted again and the hold bound starts afresh"),
+                                 "one may be hunted again"),
+    "_dropper_spare_memory": Restart(MAY_BE_LOST, "dropper_spare",
+                                     "a new process spares the droppers within a fresh "
+                                     "HOLD_DECISIONS_MAX; the visit's counts restart"),
     "_kill_drops_memory": Restart(MAY_BE_LOST, "kill_drops",
                                   "lost: the drops of the kills before the restart are not "
                                   "told apart again (the ordinary loot walk still takes them)"),

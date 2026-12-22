@@ -342,6 +342,8 @@ class LifeSummary:
         self.arrivals.note_hunted(hunted_fetch.report(policy, snapshot))
         from hengbot import drop_seek  # read only, as above
         self.arrivals.note_drop_seek(drop_seek.seek_report(policy, snapshot))
+        from hengbot import dropper_spare  # read only, as above
+        self.arrivals.note_dropper_spare(dropper_spare.report(policy, snapshot))
 
     def _guarded(self, name: str, call, *args) -> None:
         """The 2026-12-10 records: a failure is counted, never raised into the decision writer."""

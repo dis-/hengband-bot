@@ -251,13 +251,23 @@ class Group:
             self.sums["wd.a"] += (line.get("wd") or {}).get("a", 0)
             for name in ("sv", "sn"):
                 self.sums[name] += line.get(name, 0)
-            for field, parts in (("jw", "spe"), ("gd", "nke"), ("hf", HUNTED_PARTS)):
+            for field, parts in (("jw", "spe"), ("gd", "nkeu"), ("hf", HUNTED_PARTS)):
                 for part in parts:
                     self.sums[f"{field}.{part}"] += (line.get(field) or {}).get(part, 0)
                 self.counts[field] += 1
         elif line.get("hf"):
             for part in HUNTED_PARTS:
                 self.sums[f"hf.{part}"] += line["hf"].get(part, 0)
+        # fit-dropper-spared-1222 (dropper_spare ``fs``): the non-urgent uses moved or held for a good
+        # dropper; written only once not empty: a 2026-12-15+ line without it is a floor with none
+        # (lines of builds before this one read as none too: compare with --split on the build).
+        if new:
+            spare = line.get("fs") or {}
+            self.counts["fs"] += 1
+            for part in ("s", "m", "h"):
+                self.sums[f"fs.{part}"] += spare.get(part, 0)
+            for why, count in (spare.get("e") or {}).items():
+                self.tables["dropper spare end"][why] += count
         loot = line.get("lo")
         if isinstance(loot, dict):
             self.counts["lo"] += 1
@@ -382,6 +392,18 @@ def metrics(group: Group) -> dict:
                                        group.counts["gd"] < MIN_FLOORS) if group.counts["gd"] else None)
     for label, part in (("good droppers killed %", "k"), ("good droppers erased %", "e")):
         out[label] = _share(group.sums[f"gd.{part}"], droppers) if group.counts["gd"] else None
+    # fit-dropper-spared-1222: ``u`` the ones counted erased and shown alive later on the visit, taken
+    # out of ``e`` from that build; e + u is the reading of the lines before it (comparable across).
+    out["good droppers erased (old reading) %"] = (
+        _share(group.sums["gd.e"] + group.sums["gd.u"], droppers) if group.counts["gd"] else None)
+    out["good droppers counted erased then shown %"] = (
+        _share(group.sums["gd.u"], group.sums["gd.e"] + group.sums["gd.u"])
+        if group.counts["gd"] and group.sums["gd.e"] + group.sums["gd.u"] else None)
+    for label, part in (("dropper spare scenes per floor", "s"),
+                        ("dropper spare moved decisions per floor", "m"),
+                        ("dropper spare held decisions per floor", "h")):
+        out[label] = ((group.sums[f"fs.{part}"] / group.counts["fs"], None, group.counts["fs"],
+                       group.counts["fs"] < MIN_FLOORS) if group.counts["fs"] else None)
     tally_hours = group.sums["tally seconds"] / 3600
     killed = group.sums["gd.k"]
     out["good droppers killed per hour"] = (

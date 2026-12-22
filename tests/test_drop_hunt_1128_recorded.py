@@ -16,6 +16,11 @@ speed +17, Angband 80F under the unmet +25 row, depth_gap_gear ``speed_row``):
 * 03:57, turn 14151005: 『アトラク・ナクア』 4 off after a loss of 422 (HP 706): the emergency
   ladder's lethal reading (the observed loss three times reaches the HP) cast *Destruction*.
 
+Test (e) (the drop fetched before a non-urgent *Destruction* on the Solar board after the kill) is
+removed (fit-dropper-spared-1222): on main 97c270714 that board reads the use unusable
+(destruction_use ``usable`` False), so it no longer asks the fetch; the fetch before the use is
+destruction_loot's own tests'.
+
 The boards are replayed through ``choose_key`` as recorded, one decision a board, each completed
 as the executor would (``_completed_operation_owner`` the previous reason), from the first board
 of the window; the asked board is decided by the code under test.
@@ -25,9 +30,6 @@ DECLARED CONSTRUCTED:
   (tests/fixtures/loot-before-destruction-1128/me-device-lists.json.xz);
 * test (b) meets the speed row by patching depth_gap_gear ``speed_row`` to None (the board has
   no such kit);
-* test (e) is the Solar board after the kill: the monster removed and an unaware ring (tval 45)
-  put on its cell as the found item it would drop, with the detected monster 10 off as the
-  hostile a non-urgent *Destruction* would leave;
 * the revert of the level line in test (c) patches ``drop_hunt.level_line`` to 0.
 """
 import tests  # noqa: F401 -- isolate live runtime files
@@ -43,8 +45,8 @@ import unittest
 from unittest import mock
 
 from hengbot import destruction_loot
-from hengbot import depth_gap_gear, destruction_use, drop_hunt, hunt_items, threat_tiers
-from hengbot.model import Position, parse_snapshot
+from hengbot import depth_gap_gear, drop_hunt, drop_seek, threat_tiers
+from hengbot.model import parse_snapshot
 from hengbot.monrace_knowledge import load_monrace_knowledge
 from tests.support.recorded import EDIT, _policy
 
@@ -146,25 +148,27 @@ class DropHunt1128RecordedTest(unittest.TestCase):
         self.assertTrue(drop_hunt.target(policy, board, solar))
         self.assertIn(solar.index, threat_tiers.kill_before_leave(policy, board, [solar]))
         self.assertFalse(threat_tiers.leave_due(policy, board, [solar]))
-        # The emergency ladder's exposed summoner and a use that waits for no blow yield too;
-        # the 11-08 leave's use (``loot`` False) does not.
+        # The emergency ladder's exposed summoner yields too; a use that waits for no blow spares
+        # it as a good dropper drop_seek would fight (dropper_spare, fit-dropper-spared-1222); the
+        # 11-08 leave's use (``spare`` False) does not.
         self.assertTrue(drop_hunt.covers(policy, board, [solar]))
-        leaving = list(board.detected_monsters)
-        self.assertTrue(drop_hunt.holds_use(policy, board, leaving, loot=True))
-        self.assertFalse(drop_hunt.holds_use(policy, board, leaving, loot=False))
+        self.assertTrue(drop_seek.fit(policy, board, solar))
         # Live: 'emergency:destruction:before-teleport-away:absorbed-power' 'mA3'.
         self.assertNotEqual(key, DESTRUCTION_KEY)
         self.assertNotIn("destruction", reason)
         self.assertEqual(reason, "ranged:magic-eater-powerful")
 
-    def test_b_the_same_board_with_the_speed_row_met_erases_as_recorded(self):
+    def test_b_the_same_board_with_the_speed_row_met_is_no_target(self):
         policy, raw = self.replay("boards-solar.jsonl.xz", 14477853)
         # DECLARED CONSTRUCTED (module docstring): the +25 row met.
         with mock.patch.object(depth_gap_gear, "speed_row", return_value=None):
             board, key, reason = self.decide(policy, raw)
             self.assertFalse(drop_hunt.target(policy, board, self.shown(board, SOLAR)))
-        self.assertEqual((reason, key),
-                         ("emergency:destruction:before-teleport-away:absorbed-power", DESTRUCTION_KEY))
+            self.assertFalse(drop_hunt.active(policy, board))
+        # Live: the absorbed *Destruction* ('mA3').  On main 97c270714 the replayed board reads
+        # the use unusable (destruction_use ``usable`` False, checked 2026-12-23) and shoots
+        # the Solar; nothing here holds it (dropper_spare's gate: drop_hunt ``active``).
+        self.assertFalse(reason.startswith("dropper-spare"))
 
     def test_c_a_good_dropper_under_the_level_line_is_no_target(self):
         policy, raw = self.replay("boards-nightwalker.jsonl.xz", 14221566)
@@ -196,27 +200,6 @@ class DropHunt1128RecordedTest(unittest.TestCase):
         self.assertIsNone(drop_hunt.kill_reading(policy, board, atlach))  # T1 alone
         self.assertFalse(drop_hunt.target(policy, board, atlach))
         self.assertEqual((reason, key), ("emergency:destruction:absorbed-power", DESTRUCTION_KEY))
-
-    def test_e_after_the_kill_the_drop_is_fetched_before_a_non_urgent_destruction(self):
-        policy, raw = self.replay("boards-solar.jsonl.xz", 14477853)
-        # DECLARED CONSTRUCTED (module docstring): the kill and its drop.
-        raw = copy.deepcopy(raw)
-        cell = next((m["y"], m["x"]) for m in raw["visible_monsters"] if m["race_id"] == SOLAR)
-        raw["visible_monsters"] = [m for m in raw["visible_monsters"] if m["race_id"] != SOLAR]
-        grid = raw["grid_map"]
-        grid["found_items"].append([cell[0], cell[1], 1, 45])
-        grid["found_item_ids"].append([cell[0], cell[1], {}])
-        grid["found_item_names"].append([cell[0], cell[1], "指輪"])
-        board = policy.with_known_skill_exp(parse_snapshot(raw, self.monrace))
-        drop = Position(*cell)
-        self.assertIn(drop, hunt_items.hunt_piles(policy, board))
-        leaving = list(board.detected_monsters)
-        self.assertTrue(destruction_use.usable(policy, board, leaving=leaving))
-        with contextlib.redirect_stdout(io.StringIO()):
-            answer = destruction_use.loot_then_use(policy, board, leaving)
-        self.assertFalse(answer.used)
-        self.assertIsNotNone(answer.key)
-        self.assertTrue(policy.last_reason.startswith("destruction-loot:"))
 
 
 if __name__ == "__main__":

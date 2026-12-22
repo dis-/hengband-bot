@@ -76,7 +76,7 @@ from dataclasses import dataclass
 from functools import partial
 from types import SimpleNamespace
 
-from hengbot import deep_admission, deep_climb, deep_fall_guard, deep_recall_loot, drop_hunt, means_spent_loop, return_start
+from hengbot import deep_admission, deep_climb, deep_fall_guard, deep_recall_loot, dropper_spare, means_spent_loop, return_start
 from hengbot import (
     area_mapping, disenchant_avoid, escape_count, hunt_target, immobile_threat_memory, left_cells, me_capability, me_powers, monster_memory,
     pingpong_guard, summoner_wait,
@@ -1127,7 +1127,8 @@ class LootThenUse:
     used: bool
 
 
-def loot_then_use(policy, snapshot, leaving, *, loot=True, use=True, suffix="") -> LootThenUse:
+def loot_then_use(policy, snapshot, leaving, *, loot=True, use=True, suffix="",
+                  spare=True) -> LootThenUse:
     """The one entry of the uses that wait for no blow (the maintainability review 1118 (a)-6):
     the floor items out of the circle first (destruction_loot ``key``, owner 2026-11-17
     「価値の高い品は先に拾ってから撃つ」), then the use that leaves ``leaving`` (``key``).
@@ -1139,6 +1140,9 @@ def loot_then_use(policy, snapshot, leaving, *, loot=True, use=True, suffix="") 
     piles (destruction_loot ``key``'s ``hunt_only``, supervisor 2026-11-28); ``use`` False asks the
     items alone (the remembered approach with no target shown).  A hunt pile no way reaches holds
     the use (destruction_loot ``holds``): neither key, and the caller answers without the use.
+    A good dropper the bot would fight in the circle (dropper_spare, fit-dropper-spared-1222) gets
+    the step to a cell that spares it, or holds the use for its fight; ``spare`` False (the 11-08
+    leave's use, retreat_enclosure's sealers) casts as before.
     The answer says which it was, for the callers' own bookkeeping after a use."""
     from hengbot import deep_t1_verdict, destruction_loot  # import cycle
 
@@ -1160,9 +1164,15 @@ def loot_then_use(policy, snapshot, leaving, *, loot=True, use=True, suffix="") 
             return LootThenUse(kept, False)
         if destruction_loot.holds(policy, snapshot):
             return LootThenUse(None, False)
-        # Supervisor 2026-11-28 (drop_hunt): a hunt target in view in the circle holds the use.
-        if use and drop_hunt.holds_use(policy, snapshot, leaving, loot=loot):
-            return LootThenUse(None, False)
+    # fit-dropper-spared-1222 (dropper_spare): a good dropper the bot would fight, known in the
+    # circle, is not erased by a use that is not urgent: a step to a cell that spares it, else the
+    # use held while the fight or drop_seek's walk to it goes on.  Asked under every verdict, not
+    # only where ``loot_first`` lets the items go first (until 2026-12-22 drop_hunt's hold asked a
+    # target in view there only).  ``spare`` False: the 11-08 leave's use and the retreat's sealers.
+    if use and spare and usable(policy, snapshot, leaving=leaving):
+        spared = dropper_spare.key(policy, snapshot, leaving)
+        if spared is not None:
+            return LootThenUse(spared.key, False)
     if use and (used := key(policy, snapshot, leaving=leaving, suffix=suffix)) is not None:
         record = use_report(policy)
         if record is not None:
