@@ -153,6 +153,12 @@ def prospective_weapon_proficiency(weapon_exp: int) -> int:
     return max(weapon_exp, BEGINNER_WEAPON_EXP)
 
 
+def proficiency_to_hit(weapon_exp: int) -> int:
+    """calc_to_hit's weapon-experience term (player-status.cpp: (exp - 4000) / 200, C division):
+    the melee evaluation's only reading of the proficiency."""
+    return trunc_div(weapon_exp - BEGINNER_WEAPON_EXP, 200)
+
+
 def modify_stat_value(value: int, amount: int) -> int:
     """Port of player-status.cpp modify_stat_value()."""
     for _ in range(abs(amount)):
@@ -457,7 +463,7 @@ def evaluate_warrior_melee(
         proficiency = weapon.item.weapon_proficiency
         if not current_proficiency:
             proficiency = prospective_weapon_proficiency(proficiency)
-        to_hit += trunc_div(proficiency - BEGINNER_WEAPON_EXP, 200)
+        to_hit += proficiency_to_hit(proficiency)
         if ADJ_STR_HOLD[str_idx] < weapon.item.weight // 10:
             to_hit += 2 * (ADJ_STR_HOLD[str_idx] - weapon.item.weight // 10)
         to_hit += _distributed_bonus(loadout, hand_slot, "to_h")

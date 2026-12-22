@@ -7317,6 +7317,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "launcher_damage.py:launcher_proficiency_term": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "launcher_upgrade.py:is_waiting": {
     "classification": "data",
     "rows": [
@@ -24540,6 +24547,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "warrior_equipment_evaluator.py:proficiency_to_hit": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "warrior_equipment_evaluator.py:stat_index": {
     "classification": "data",
     "rows": [
@@ -24562,6 +24576,13 @@
     "delegation": "selected child; no independent success"
   },
   "warrior_loadout_evaluator.py:constitution_with_bonus": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "warrior_loadout_evaluator.py:hp_inputs_as_read": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -24681,6 +24702,20 @@
     "delegation": "selected child; no independent success"
   },
   "warrior_optimization.py:_intrinsic_flags": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "warrior_optimization.py:_items_as_read": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "warrior_optimization.py:_items_as_read.as_read": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"

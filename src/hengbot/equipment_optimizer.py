@@ -745,13 +745,15 @@ def equipment_move_identity(item: EquipmentItem) -> str:
     return _catalog_digest((stable_name, *signature[1:3], *signature[4:]))
 
 
-def optimizer_item_projection(owned: OwnedEquipment) -> tuple:
+def optimizer_item_projection(owned: OwnedEquipment, *, proficiency=None) -> tuple:
     """Stable item fields consumed by loadout search, evaluation, or planning.
 
     The transport models also carry volatile UI state (pack letters, fuel-bearing
     display names, fuel, timeouts, inscriptions, and bounty markers).  None of
     that state changes an operational candidate's optimizer value, so it must
-    not invalidate a completed-search memo.
+    not invalidate a completed-search memo.  ``proficiency``: the weapon
+    proficiency's field in place of the raw experience (the loadout memory's key
+    reads it as the search does: warrior_optimization ``_items_as_read``).
     """
     item = owned.item
     return (
@@ -761,7 +763,7 @@ def optimizer_item_projection(owned: OwnedEquipment) -> tuple:
         owned.random_teleport_suppressed,
         _catalog_signature(item),
         item.weight,
-        item.weapon_proficiency,
+        item.weapon_proficiency if proficiency is None else proficiency,
         item.pseudo_feeling,
         item.is_equipment,
         item.ammo_tval,
