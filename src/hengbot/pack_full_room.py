@@ -56,7 +56,9 @@ def _unreserved(policy: Any, snapshot: Any, item: Any) -> bool:
 
 def sells_despite_ranking(policy: Any, snapshot: Any, item: Any) -> bool:
     """A carried stack that only waits for a deposit into the full Home, in the shape."""
+    # An artifact is not sold by this rule: it cannot be found again (coordinator 2026-12-22).
     return bool(armed(policy, snapshot) and policy._home_is_full(snapshot)
+                and not item.is_artifact
                 and any(other is item for other in snapshot.inventory)
                 and _unreserved(policy, snapshot, item)
                 and policy._home_deposit_candidate(item, snapshot))
