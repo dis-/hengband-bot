@@ -71,7 +71,13 @@ The line (short keys: ~15,000 arrivals per life stay under ``SIZE_BUDGET_BYTES``
   reason the fetch's last ask declined (hunted_fetch's gate: ``instant-death``, ``t1-in-fire``,
   ``t1-threatens``, ``t1-nearer``, ``leave-t1-moves``; ``budget``, ``no-route``, ``no-walk``,
   ``block:<loot block reason>``), "" when it was walking or a rung above it left the floor
-  (``lr`` names that rung).
+  (``lr`` names that rung); from hunted-fetch-abandon-1222 on, the fates of the abandoned ones:
+  ``er`` erased by the bot's own *Destruction* (``ep`` of them by the powered use, ``eb`` with a
+  monster of the last board within 4 of the pile), ``vn`` gone from the found items otherwise.
+  From that build ``fe`` needs the pickup (the pack's count of the kind rose, or the game's pickup
+  line) on the pile's cell, and a later level of the same depth starts the counts afresh
+  (floor_visit_memory ``VISIT_MEMORIES``; until then a level entered by Recall carried the last
+  one's piles).
 - ``ds`` (supervisor 2026-12-16, drop_seek: the walk to a good dropper known by detection), on every
   line from that build, zeros too: ``st`` walks started, ``re`` reached (in view or beside the
   player), ``ki`` the started ones killed, ``ab`` abandoned, ``why`` {reason: count} of the

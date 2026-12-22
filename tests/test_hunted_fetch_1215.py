@@ -50,6 +50,8 @@ WYRM = 1193
 RECALL = item("h", TVAL_SCROLL, SV_SCROLL_WORD_OF_RECALL, count=9, name="帰還の詔の巻物")
 STEPS_EAST = {DIRECTION_KEYS[(0, 1)], DIRECTION_KEYS[(-1, 1)], DIRECTION_KEYS[(1, 1)]}
 _MONRACE = None
+# The fates of the abandoned ones (hunted_fetch ``report``, hunted-fetch-abandon-1222): none here.
+NO_FATE = {"er": 0, "ep": 0, "eb": 0, "vn": 0}
 
 
 def monrace():
@@ -205,12 +207,15 @@ class HuntedFetch1215Test(unittest.TestCase):
         snapshot = board()
         policy = fresh_policy(self, snapshot)
         ask(policy, snapshot, leave(), lambda *_: None)
-        self.assertEqual(hunted_fetch.report(policy, snapshot), {"kn": 1, "fe": 0, "ab": 1, "why": ""})
+        self.assertEqual(hunted_fetch.report(policy, snapshot), {"kn": 1, "fe": 0, "ab": 1, "why": "", **NO_FATE})
         taken = board(here=RING, ring=False, turn=4993700)
-        taken = replace(taken, grids={**taken.grids, RING: grid(RING.y, RING.x)})
+        # The game's pickup line (src/inventory/player-inventory.cpp:214), the fetch's evidence
+        # (hunted-fetch-abandon-1222).
+        taken = replace(taken, grids={**taken.grids, RING: grid(RING.y, RING.x)},
+                        messages=("スピードの指輪 {未鑑定}(f)を持っている。",))
         ask(policy, taken, leave(), lambda *_: None)
         counts = hunted_fetch.report(policy, taken)
-        self.assertEqual(counts, {"kn": 1, "fe": 1, "ab": 0, "why": ""})
+        self.assertEqual(counts, {"kn": 1, "fe": 1, "ab": 0, "why": "", **NO_FATE})
         arrivals = arrival_record.Arrivals()
         arrivals.open = {"t": 1}
         arrivals.note_hunted(counts)

@@ -65,6 +65,9 @@ TOP = 6
 CROWD_SEEN = 20
 CROWD_IN_FIRE = 5
 CROWD_LOW_HP = 0.8
+# The arrival line's ``hf`` parts summed (hunted_fetch ``report``; ``er`` / ``ep`` / ``eb`` / ``vn``
+# from hunted-fetch-abandon-1222 on).
+HUNTED_PARTS = ("kn", "fe", "ab", "er", "ep", "eb", "vn")
 _FILE = re.compile(r"^(?:(?P<slot>.+?)-)?(?P<life>life-\d+)-arrivals\.jsonl$")
 
 
@@ -248,12 +251,12 @@ class Group:
             self.sums["wd.a"] += (line.get("wd") or {}).get("a", 0)
             for name in ("sv", "sn"):
                 self.sums[name] += line.get(name, 0)
-            for field, parts in (("jw", "spe"), ("gd", "nke"), ("hf", ("kn", "fe", "ab"))):
+            for field, parts in (("jw", "spe"), ("gd", "nke"), ("hf", HUNTED_PARTS)):
                 for part in parts:
                     self.sums[f"{field}.{part}"] += (line.get(field) or {}).get(part, 0)
                 self.counts[field] += 1
         elif line.get("hf"):
-            for part in ("kn", "fe", "ab"):
+            for part in HUNTED_PARTS:
                 self.sums[f"hf.{part}"] += line["hf"].get(part, 0)
         loot = line.get("lo")
         if isinstance(loot, dict):
@@ -262,8 +265,18 @@ class Group:
             self.sums["lo.e"] += loot.get("e", 0)
             self.sums["lo.pk"] += line.get("pk", 0)
         hunted = line.get("hf") or {}
+        if "er" in hunted:
+            self.sums["hf.fk"] += hunted.get("kn", 0)
         if hunted.get("ab"):
-            self.tables["abandon reason"][hunted.get("why") or "(walking/left)"] += hunted["ab"]
+            # hunted-fetch-abandon-1222: the erased and vanished ones apart from the reason the
+            # fetch last declined (they were not left at the leave).
+            fates = {"(erased by own cast)": hunted.get("er", 0), "(vanished)": hunted.get("vn", 0)}
+            left = hunted["ab"] - sum(fates.values())
+            if left > 0:
+                self.tables["abandon reason"][hunted.get("why") or "(walking/left)"] += left
+            for name, count in fates.items():
+                if count:
+                    self.tables["abandon reason"][name] += count
         if crowded_stair_arrival(line):
             self.sums["crowd"] += 1
             self.sums["crowd.low"] += (line.get("mh", 1.0) < CROWD_LOW_HP)
@@ -359,6 +372,11 @@ def metrics(group: Group) -> dict:
     out["hunted known"] = (known, None, known, known < 5) if hunted_seen else None
     out["hunted fetched %"] = _share(group.sums["hf.fe"], known, 5) if hunted_seen else None
     out["hunted abandoned %"] = _share(group.sums["hf.ab"], known, 5) if hunted_seen else None
+    # hunted-fetch-abandon-1222: the abandoned ones' fates, from the lines that carry them (``er``).
+    fated = group.sums["hf.fk"]
+    for label, part in (("hunted erased by own cast %", "er"), ("hunted erased beside a monster %", "eb"),
+                        ("hunted vanished %", "vn")):
+        out[label] = _share(group.sums[f"hf.{part}"], fated, 5) if fated else None
     droppers = group.sums["gd.n"]
     out["good droppers per floor"] = ((droppers / group.counts["gd"], None, group.counts["gd"],
                                        group.counts["gd"] < MIN_FLOORS) if group.counts["gd"] else None)
