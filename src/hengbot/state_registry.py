@@ -1821,6 +1821,8 @@ REGISTRY = (
       "policy_observation: took damage (no comment at its definition)"),
     S("_took_trap_or_terrain_damage", "policy_observation", LIFE,
       "policy_observation: took trap or terrain damage (no comment at its definition)"),
+    S("_pack_full_room_asking", "pack_full_room", DECISION,
+      "pack_full_room.sells_despite_ranking: asking the Home's deposit rule (re-entry guard)"),
     S("_pack_full_room_visit_sales", "pack_full_room", LIFE,
       "pack_full_room.sale: (town visit epoch, signatures of the stacks sold for the pack-full shape)"),
     S("_home_identify_room_epoch", "home_identify_backlog", LIFE,
