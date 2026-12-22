@@ -189,6 +189,16 @@ def _pile_kinds(snapshot, position):
     return tuple(kinds)
 
 
+def must_take_pile(policy, snapshot, position) -> bool:
+    """A found item on ``position`` is a must-take kind: the hunted Ring of Speed (``hunted_kind``),
+    or an aware kind that closes a required ability or the *Destruction* means of the next floor
+    (``_closes_gap``).  The pile the full Home's dive still picks up (home_full_dive, coordinator
+    2026-12-22 decision A); the other hunt kinds (kept jewellery) are not must-take."""
+    return any(hunted_kind(policy, snapshot, tval, sval)
+               or (sval is not None and _closes_gap(policy, snapshot, (tval, sval)))
+               for tval, sval in _pile_kinds(snapshot, position))
+
+
 def hunt_pile(policy, snapshot, position) -> bool:
     """A found item of a hunt kind lies on ``position`` (``hunt_kind``)."""
     return any(hunt_kind(policy, snapshot, tval, sval) for tval, sval in _pile_kinds(snapshot, position))

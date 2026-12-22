@@ -7,7 +7,7 @@ from hengbot import anti_magic_watch, casting_stat_drain, magic_absorption, mele
 from hengbot import approach_answer, fundraising_route, restock_wait, return_start
 from hengbot import me_power_success, ongoing_damage, safety_watch
 from hengbot import angband_cap, angband_hold, equipment_rules, item_identity
-from hengbot import suppression_take
+from hengbot import home_full_dive, suppression_take
 from hengbot.item_identity import MemorySignatureList, MemorySignatures, same_memory
 from hengbot.item_reservation import reserved_item_command, reservation_verdict
 from hengbot.item_reservation import purchase_funded, reservation_decision, item_available
@@ -13876,6 +13876,10 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         if self._floor_pile_is_junk(snapshot, here):
             return None
         if here.position in self._deferred_loot:
+            return None
+        # The full Home's dive leaves a pile that needs a new slot and holds nothing it must take
+        # (home_full_dive, coordinator 2026-12-22 decision A).
+        if home_full_dive.kept_out(self, snapshot, here.position):
             return None
         if not self._position_changed and step_off:
             # Avoided cells (latched warning grids, engagement retreats) are

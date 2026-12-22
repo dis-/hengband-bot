@@ -158,7 +158,7 @@ threat rungs, the Recall wait's big hit) are not asked and are unchanged.
 
 from __future__ import annotations
 
-from hengbot import destruction_use, full_pack_exchange, game_messages, hunt_items, kill_drops, loot_frontier
+from hengbot import destruction_use, full_pack_exchange, game_messages, home_full_dive, hunt_items, kill_drops, loot_frontier
 from hengbot.unwanted_kinds import UNWANTED_TVALS
 from hengbot.model import (
     Position, TVAL_AMULET, TVAL_POTION, TVAL_RING, TVAL_ROD, TVAL_SCROLL, TVAL_STAFF, TVAL_WAND,
@@ -654,7 +654,10 @@ def _wanted(policy, snapshot, memory, centre, *, hunt_only=False) -> tuple:
     leaves (``MEMORY`` "subjects") in the sure radius and nothing spared in the worst one
     (destruction_use ``use_cell``), so the pickup ends where the cast is made."""
     untried = {position for position in exposed(policy, snapshot, centre)
-               if position not in memory["tried"]}
+               if position not in memory["tried"]
+               # The full Home's dive fetches no pile it would leave (home_full_dive, coordinator
+               # 2026-12-22 decision A).
+               and not home_full_dive.kept_out(policy, snapshot, position)}
     if untried and _deferring(policy, memory, snapshot):
         untried = _use_cells(policy, snapshot, memory, untried)
     hunted = frozenset() if urgent(policy, snapshot) else hunt_items.hunt_piles(policy, snapshot)

@@ -15,7 +15,7 @@ from hengbot.town_hold import (
     LOOT_OWNERS as CLAIM_LOOT_OWNERS,
 )
 from hengbot.town_arbiter import ClaimOwner, claims
-from hengbot import finale_descent, realm_spells, search_ban
+from hengbot import finale_descent, home_full_dive, realm_spells, search_ban
 from hengbot import full_pack_exchange, left_cells, loot_frontier, loot_walk, me_powers, sleeper_loot_block, sleeper_reach_memory, summoner_far_loot, walk_vetoes
 from hengbot.baseitem_knowledge import item_base_cost
 from hengbot.model import (
@@ -1720,6 +1720,11 @@ class IdentificationMixin:
                          if not pile_fits(self, snapshot, position)}
         self._deferred_loot.update(refused_piles)
         candidates -= refused_piles
+        # The full Home's dive walks to no pile that needs a new slot and holds nothing it must take
+        # (home_full_dive, coordinator 2026-12-22 decision A): seek-loot, the full-pack exchange
+        # and the kill drops read these candidates.
+        candidates = {position for position in candidates
+                      if not home_full_dive.kept_out(self, snapshot, position)}
         candidates = {
             position
             for position in candidates
