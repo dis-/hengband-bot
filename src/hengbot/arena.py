@@ -166,10 +166,19 @@ def observe(policy, snapshot) -> None:
 
 
 def standing(policy) -> ArenaStanding | None:
-    """The departure dump's arena line; None without this visit's sheet."""
+    """The departure dump's arena line; None without this visit's sheet.
+
+    The sheet is the file the calibration reads (policy_calibration ``written_character_dump``,
+    the one answer to "which file did the game write"): the configured name can be a wrong,
+    empty file beside the game's own (n1-b life-467, 2026-12-23)."""
+    from pathlib import Path
+    from hengbot.policy_calibration import written_character_dump
     path = getattr(policy, "_character_dump_path", None)
     if path is None or not getattr(policy, "_char_dump_done_this_visit", False):
         return None
+    prepared = getattr(policy, "_calibration_dump_prepared", None) or {}
+    if prepared.get("started_ns") is not None:
+        path = written_character_dump(Path(path), prepared["started_ns"])
     try:
         return arena_standing(_decode_sheet(path.read_bytes(), SHEET_ENCODINGS))
     except (OSError, CharacterSheetUnavailable):
