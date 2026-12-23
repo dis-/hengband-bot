@@ -6590,7 +6590,7 @@ class ShopMixin(InStoreMixin):
         return True
 
     def _note_observed_without_operation(self, snapshot: Snapshot) -> None:
-        """Count an observe-and-leave of this shop at the same gold and pack; at
+        """Count an observe-and-leave of this shop at the same gold, pack and drained abilities; at
         ``OBSERVED_WITHOUT_OPERATION_LIMIT`` rounds the shop is settled for this visit as an
         observed page composing nothing (``nonhome_attempted_without_effect``, released when the
         game shows a different state), so no producer walks in again and the plan goes on
@@ -6600,7 +6600,14 @@ class ShopMixin(InStoreMixin):
             return
         ledger = self._town_visit_ledger
         rounds = ledger.observed_without_operation
-        pack = (snapshot.player.gold, tuple(repr(item) for item in snapshot.inventory))
+        # The drained abilities are part of the state: a restore potion fetched from the Home
+        # and quaffed between two rounds leaves the gold and the pack as they were, yet the
+        # shelf's answer moves on to the next rung.  n1-c life-247 2026-12-23 12:12: the
+        # Alchemist's Wisdom and then Charisma restores went Home first, the second round read
+        # as fruitless, the shop settled with ten Teleportation scrolls of the finale's 40
+        # unbought and the town stopped on town:blocked:finale-supplies-short.
+        pack = (snapshot.player.gold, tuple(repr(item) for item in snapshot.inventory),
+                tuple(snapshot.player.drained_stats))
         previous = rounds.get(store.store_type)
         count = previous[1] + 1 if previous is not None and previous[0] == pack else 1
         rounds[store.store_type] = (pack, count)
