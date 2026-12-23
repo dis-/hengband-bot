@@ -183,6 +183,8 @@ REGISTRY = (
       "anaguma: anaguma retry (no comment at its definition)"),
     S("_anaguma_stayed_out", "anaguma", LIFE,
       "anaguma: anaguma stayed out (no comment at its definition)"),
+    S("_anaguma_wall_passer_seen", "anaguma", FLOOR,
+      "anaguma: a wall-passer was read on this floor visit (the pocket's veto holds for the visit)"),
     # area_mapping
     S("_area_mapping_memory", "area_mapping", FLOOR,
       "area_mapping: area mapping memory (no comment at its definition)"),
@@ -2649,6 +2651,9 @@ _ONCE = "the record's own once-per-process mark: a new process reads its record 
 _CACHE = "the record's own write cache: a new process writes its first record"
 
 RESTART = {
+    # anaguma ``_wall_passer_on_floor`` (n1c-248-anaguma-explore-loop-1223).
+    "_anaguma_wall_passer_seen": Restart(MAY_BE_LOST, "anaguma",
+                                         "the next board that shows the wall-passer reads it again"),
     # relocation_means ``casts_since_shown`` (n1c-246-enclosed-teleport-1222): counted against the
     # shown staff list, which is per process too; a restarted process reads the list again
     # (me_powers_refresh ``resume_read_key``) and counts from 0 against it.

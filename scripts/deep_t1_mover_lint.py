@@ -47,7 +47,9 @@ WALK = (SOURCE / "policy_navigation.py", "_step_toward")
 # ``walk_on``: the one answer to "walk on, or hold a choke here" the pack's choke owners ask
 # (2026-12-04, n1-a life-546 90F: the detected choke and the stuck walk between two cells).
 READERS = frozenset({"verdict", "loot_first", "committed_walk_key", "_verdict_leaves",
-                     "approach_owns", "approach_committed", "oscillation_key", "walk_on"})
+                     "approach_owns", "approach_committed", "oscillation_key", "walk_on",
+                     # deep_teleport: the walk under the verdict (``_walk_key``, 2026-12-23).
+                     "_walk_offered"})
 
 
 def _value(node, table):

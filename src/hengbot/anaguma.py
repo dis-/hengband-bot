@@ -32,8 +32,10 @@ stall:floor-dwell:anaguma:hold): stone trolls (race 297) that did not step onto 
 dug for and waited out twice, each new plan made once ``RETRY_GAME_TURNS`` had passed, until the
 floor-dwell guard stopped the bot.  A pocket of any phase is released once no member of its
 pack can walk to the player any more (``_reaches``).
-A wall-passer or runners veto, once read, holds for ``RETRY_GAME_TURNS``, and a released plan is
-not made again for the same pack on the floor within that window (``_latched``, ``key``).
+A wall-passer veto, once read, holds for the rest of the floor visit (``_wall_passer_on_floor``):
+the monster is on the floor whether or not the board shows it.  A runners veto, once read, holds
+for ``RETRY_GAME_TURNS``, and a released plan is not made again for the same pack on the floor
+within that window (``_latched``, ``key``).
 
 Phases of the plan (``Plan``):
 
@@ -201,12 +203,13 @@ def _latched(policy, name: str, scope, reading: bool, turn: int) -> bool:
     """A veto reading held on its decided side (owner 2026-11-08 「脅威度の段は境に余裕を
     持たせる（一度決めた側に固定）」).
 
-    A reading that flips with the player's cell -- a wall-passer at the edge of detection, a
-    pack member crossing the 5-cell line of ``run_chance`` -- turned the plan on and off on
-    alternate steps (n1-b life-367, オークの洞窟23階, 2026-11-11: ``anaguma:walk`` from (34,124)
-    to the start (33,123), released there by a sleeping poltergeist detected only from that
-    cell, re-made on the way back; loop-detected twice).  A true reading holds the veto at once;
-    it lifts only after ``RETRY_GAME_TURNS`` of false readings in the same ``scope``.
+    A reading that flips with the player's cell -- a pack member crossing the 5-cell line of
+    ``run_chance`` -- turns the plan on and off on alternate steps.  A true reading holds the
+    veto at once; it lifts only after ``RETRY_GAME_TURNS`` of false readings in the same
+    ``scope``.  The wall-passer reading of n1-b life-367 (オークの洞窟23階, 2026-11-11, a
+    sleeping ghost yeek detected only from the plan's start) holds for the floor visit instead
+    (``_wall_passer_on_floor``): a monster on the floor does not go away when the board stops
+    showing it, and this window ran out on a five-step walk back (n1-c life-248).
     """
     latches = getattr(policy, "_anaguma_latches", None)
     if latches is None:
@@ -244,6 +247,31 @@ def _hostiles(snapshot: Snapshot) -> list:
 def wall_passer(policy, snapshot: Snapshot) -> bool:
     return any(flag in _flags(policy, monster) for monster in _hostiles(snapshot)
                for flag in WALL_FLAGS)
+
+
+# The floor visit's wall-passer reading: True once a wall-passer was read on this visit
+# (floor_visit_memory.VISIT_MEMORIES forgets it on every floor change).  A bot restart loses it: the
+# next board that shows the monster reads it again.
+WALL_PASSER_MEMORY = "_anaguma_wall_passer_seen"
+
+
+def _wall_passer_on_floor(policy, snapshot: Snapshot) -> bool:
+    """A monster that passes or kills walls was read on this floor visit (in view or detection).
+
+    A wall-passer does not leave the floor when the board stops showing it: the board shows it
+    only within the detection's reach (telepathy: MAX_PLAYER_SIGHT, 20 cells), so a reading
+    taken from a cell at the edge flips with the player's cell, while the monster can still
+    walk through the rock into the pocket.  The veto therefore holds for the rest of the visit.
+
+    n1-c life-248 (Angband 44F, 2026-12-23 16:44, loop-detected): a sleeping Dreadmaster
+    (race 690, PASS_WALL) at (11,25) was in telepathy only from (31,26), the start of the
+    plan.  Each arrival there released the plan; ``explore`` walked five steps back east, the
+    50-game-turn latch of the reading (``_latched``, the n1-b life-367 fix of 2026-11-11) ran
+    out on the way, and a new plan for the octaroks walked back to (31,26),
+    22 ``anaguma:walk`` rows in all."""
+    if wall_passer(policy, snapshot):
+        setattr(policy, WALL_PASSER_MEMORY, True)
+    return bool(getattr(policy, WALL_PASSER_MEMORY, None))
 
 
 def _pack(policy, snapshot: Snapshot) -> tuple[frozenset, bool] | None:
@@ -875,7 +903,7 @@ def _decide(policy, snapshot: Snapshot, hostiles) -> str | None:
             _release(policy, BREEDER_UNFINISHABLE)
         policy._anaguma_veto = BREEDER_UNFINISHABLE
         return None
-    if _latched(policy, "wall-passer", snapshot.floor_key, wall_passer(policy, snapshot), snapshot.turn):
+    if _wall_passer_on_floor(policy, snapshot):
         if current is not None:
             _release(policy, "wall-passer")
         policy._anaguma_veto = "wall-passer"

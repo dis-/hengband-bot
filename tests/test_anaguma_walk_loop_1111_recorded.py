@@ -9,9 +9,11 @@ for the wall-passer; one step back it was out of detection, and a new plan sent 
 (33,123) again.
 
 The fix (``anaguma._latched``, owner 2026-11-08 「脅威度の段は境に余裕を持たせる（一度決めた側に
-固定）」): a wall-passer or runners reading holds its veto for ``RETRY_GAME_TURNS`` after it was
-last true, and a plan released on a floor is not made again for the same pack within that
-window.
+固定）」): a runners reading holds its veto for ``RETRY_GAME_TURNS`` after it was last true, and
+a plan released on a floor is not made again for the same pack within that window.  The
+wall-passer reading holds for the rest of the floor visit (``anaguma._wall_passer_on_floor``,
+2026-12-23: the window ran out on a five-step walk back, n1-c life-248,
+tests/test_n1c_248_anaguma_wall_passer_1223_recorded.py).
 
 Recorded (tests/fixtures/anaguma-walk-loop-20261111.json.gz, see
 tests/extract_anaguma_walk_loop_1111_fixture.py): the 44 player-turn boards before the stop

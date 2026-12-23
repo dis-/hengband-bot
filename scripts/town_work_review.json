@@ -20500,6 +20500,17 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
   },
+  "deep_teleport.py:_walk_offered": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Dungeon only: deep_teleport.applies holds (dungeon_level >= 50 where threat_tiers.acts_here holds: not town, store or arena, no approved quest plan).",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: _walk_step, but None while the one 50F+ verdict is LEAVE (threat_tiers._verdict_leaves); the one reading of the walk _walk_key takes and no_means foresees (_walk_available); no command.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
   "deep_teleport.py:_walk_key": {
     "classification": "producer",
     "rows": [
