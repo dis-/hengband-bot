@@ -2662,6 +2662,16 @@ class TownMixin:
         the deposit read as actionable, no owner made it, every purchase was held (Word of Recall
         3 of 11 on two stocked shelves, 6.4M gold), and the recall restock wait passed time 13
         times until town:blocked:stage-deadline:buy.
+
+        Nor into a Home this visit has settled (policy_shop ``_store_settled_for_visit``: two
+        entries at one gold, pack and listing): no route walks into it again until the gold or the
+        pack changes, so the deposit is made by no owner either.  n1-a life-550 2026-12-23 11:30:48
+        (Lv50, 525,568 gold, food 10 of 12 Rations' worth with one trip eating 11): the Home was
+        settled at decision 77181, the General Store's page held 99 Rations at 3 gold that stack
+        on the carried pile, but the purchase waited on this deposit; the shelf evidence read the
+        page as having no food (``_shelf_dry_run_absent``) and the town end named
+        town:blocked:survival:food_ready.  While the Home's own page is open the settlement does
+        not hold, so the deposit of that entry is still made.
         """
         return (
             snapshot.in_town
@@ -2675,6 +2685,7 @@ class TownMixin:
                  or town_pack_headroom.organizing(self, snapshot))
             and self._home_available(snapshot)
             and not self._home_is_full(snapshot)
+            and not self._store_settled_for_visit(STORE_HOME, snapshot)
             and self._find_home_deposit(snapshot) is not None
         )
 
