@@ -60,11 +60,22 @@ def written_character_dump(configured: Path, started_ns: int) -> Path:
     When ``configured`` is missing, the newest ``*.txt`` of its directory written since the dump
     was posted (``started_ns`` less the clock tolerance) that reads as a character sheet is the
     dump; the caller validates it as it validates ``configured`` (the sheet's character, the
-    sequence).  Without one, ``configured`` (the reader then fails as before)."""
-    if configured.exists():
-        return configured
-    from hengbot.character_sheet import CharacterSheetUnavailable, parse_character_sheet
+    sequence).  Without one, ``configured`` (the reader then fails as before).
+
+    ``configured`` that exists but was not written since the dump was posted is no answer either
+    (coordinator 2026-12-23): linux_soak.py ``new_life`` creates the configured file empty, so a
+    wrong name exists from the start.  n1-b life-467 (the first Warrior-Mage, 2026-12-23 14:22) ran
+    with ``bot_mindflayer.txt`` (the slot's class override) while the template character
+    bot_rogue2 made the game write bot_rogue2.txt: every dump read the empty file,
+    ``visible-base-missing`` on all 29,674 decisions, so the equipment search never ran and the
+    character wore a Short Sword and nothing else for three hours."""
     floor = started_ns - DUMP_MTIME_TOLERANCE_NS
+    try:
+        if configured.stat().st_mtime_ns >= floor:
+            return configured
+    except OSError:
+        pass
+    from hengbot.character_sheet import CharacterSheetUnavailable, parse_character_sheet
     try:
         written = sorted(
             (path for path in configured.parent.glob("*.txt")
