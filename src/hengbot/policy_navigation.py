@@ -1083,7 +1083,13 @@ class NavigationMixin:
         if (
             snapshot.in_town
             and
-            self._recall_departure_shortage(snapshot)
+            # A departure the town end committed asks its own minimum below
+            # (``_departure_refusals``: the recall at the line, or the waiver, it was
+            # committed on), not the stock target a second time.  n1-b life-470 2026-12-23
+            # 18:32:40 (2 of 3 scrolls, Yeek Cave 1F): this clause refused the committed
+            # walk-in and the visit stopped under town:blocked:repetition.
+            not self._visit_departure_committed
+            and self._recall_departure_shortage(snapshot)
             and not self._recall_shortage_opening_exempt(snapshot)
             and self._fundraising_mode not in {"mine", "scavenge"}
         ):
