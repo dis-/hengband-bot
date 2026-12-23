@@ -62,7 +62,7 @@ staff and absorbed Teleportation (threat_escape ``blind_teleport_means``, telepo
 acts as it does without a teleport (the heal, the Speed dose, the fight, the choke).  The
 decision record carries ``{"branch": "deep-teleport:no-means-fight"}`` (``report``).  Until
 2026-11-15 the teleport was read there as the last means; no other answer is given in its
-place.  A read that still reaches ``substitute`` there (none is known) is refused with a search
+place.  A read that still reaches ``substitute`` there is refused with a search
 turn under ``HOLD_REASON``.  But when the sum with the casters whose balls and breaths reach a
 grid beside the player from where they stand (``offset_fire_p95``, the damage estimate's own
 reading, owner 2026-11-15 Q5) reaches the HP there, the teleport is offered and allowed
@@ -447,15 +447,28 @@ def _walk_step(policy, snapshot, targets):
     return destruction_use.walk_step(policy, snapshot, subject)
 
 
-def _walk_key(policy, snapshot, targets) -> str | None:
-    """A step of ``_walk_step``, else None."""
-    from hengbot import deep_t1_verdict, threat_tiers  # import cycle
+def _walk_offered(policy, snapshot, targets):
+    """``_walk_step``, but None against the one verdict's leave (deep_t1_verdict, coordinator
+    2026-12-01): the one reading of the walk ``_walk_key`` takes and ``no_means`` foresees
+    (``_walk_available``).
 
-    # Not against the one verdict's leave (deep_t1_verdict, coordinator 2026-12-01).
-    found = deep_t1_verdict.verdict(policy, snapshot)
-    if found is not None and found.kind == deep_t1_verdict.LEAVE:
+    Until 2026-12-23 only the walk itself asked the leave.  n1-c life-248 (Angband 56F, a quest
+    floor, no Recall there, 2026-12-23 18:21): the awake quest target 『八岐大蛇』 90 cells off read
+    LEAVE, ``no_means`` foresaw a walk to a sleeping summoner in view, so the emergency ladder was
+    offered its Teleportation; ``substitute`` refused the read, the walk refused itself, and the
+    search turn (``HOLD_REASON``) stood on (4,32) for 34 decisions until the loop guard."""
+    from hengbot import threat_tiers  # import cycle
+
+    if threat_tiers._verdict_leaves(policy, snapshot):
         return None
-    step = _walk_step(policy, snapshot, targets)
+    return _walk_step(policy, snapshot, targets)
+
+
+def _walk_key(policy, snapshot, targets) -> str | None:
+    """A step of ``_walk_step`` the leave does not refuse (``_walk_offered``), else None."""
+    from hengbot import threat_tiers  # import cycle
+
+    step = _walk_offered(policy, snapshot, targets)
     if step is None:
         return None
     policy.last_reason = threat_tiers.APPROACH_REASON
@@ -500,7 +513,7 @@ def _recall_available(policy, snapshot) -> bool:
 
 def _walk_available(policy, snapshot, targets) -> bool:
     """``_walk_key`` would step here (no state)."""
-    return _walk_step(policy, snapshot, targets) is not None
+    return _walk_offered(policy, snapshot, targets) is not None
 
 
 def no_means(policy, snapshot) -> bool:
