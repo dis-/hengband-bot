@@ -52,6 +52,7 @@ VISIT_MEMORIES = (
     ("_deep_turnback_steps", None, "deep_turnback"),
     ("_anaguma_retry", None, "anaguma"),
     ("_anaguma_refused", None, "anaguma"),
+    ("_anaguma_wall_passer_seen", None, "anaguma"),
     ("_hazard_crossing", None, "damaging_ground"),
     ("_hazard_given_up", None, "damaging_ground"),
     ("_me_missile_unlearned_floor", None, "me_ranged_first"),
