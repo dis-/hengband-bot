@@ -29,12 +29,13 @@ import json
 import lzma
 from pathlib import Path
 import unittest
+from unittest import mock
 
 from hengbot import status_cure, teleport_follower, threat_tiers, worsens_kill
 from hengbot.dungeon_knowledge import load_dungeon_knowledge
 from hengbot.model import (
-    SV_SCROLL_PHASE_DOOR, SV_SCROLL_TELEPORT, SV_STAFF_DESTRUCTION, SV_WAND_TELEPORT_AWAY,
-    TVAL_SCROLL, TVAL_STAFF, TVAL_WAND, parse_snapshot,
+    SV_POTION_SPEED, SV_SCROLL_PHASE_DOOR, SV_SCROLL_TELEPORT, SV_STAFF_DESTRUCTION,
+    SV_WAND_TELEPORT_AWAY, TVAL_POTION, TVAL_SCROLL, TVAL_STAFF, TVAL_WAND, parse_snapshot,
 )
 from hengbot.monrace_knowledge import load_monrace_knowledge
 from hengbot.policy import HengbotPolicy
@@ -43,6 +44,7 @@ from tests.support.recorded import EDIT
 FIXTURE = Path(__file__).with_name("fixtures") / "teleport-follower-n1a-500-1109.json.xz"
 GUARDIAN = 746            # 禁断の護り手
 WOKE = 11910592           # decision 15756: the クトーニアン awake (ranged:fire-target)
+IDENTIFIED_FIRST = 11910632  # live: pickup; now loot:identify-floor-item first
 SUMMONED = 11910738       # decision 15769: blind, 禁断の護り手 beside the player
 FIRST_READ = 11910753     # decision 15771: sighted, the first Teleportation read
 LANDED = 11910759         # decision 15772: blind, followed to (57,111)
@@ -157,10 +159,14 @@ class FollowerRecordedTest(TeleportFollowerHarness):
     def test_the_replay_matches_the_live_decisions_before_the_summons(self):
         """From the クトーニアン's waking (15756) to the summons the replay decides as live did
         (the first boards of the floor differ: a fresh policy has no exploration memory), up to
-        15760, where plan step 11 shoots the summoner (WorsensWithTimeRecordedTest)."""
+        15760, where plan step 11 shoots the summoner (WorsensWithTimeRecordedTest).  On
+        IDENTIFIED_FIRST the floor item is identified before the pickup (a later rule); live took it."""
         _policy, answers = self.recorded_answers()
         for turn, (_raw, key, reason, _snapshot) in answers.items():
-            if WOKE <= turn < RETREAT_OPEN:
+            if turn == IDENTIFIED_FIRST:
+                self.assertEqual((self.recorded[turn]["reason"], reason),
+                                 ("pickup", "loot:identify-floor-item"))
+            elif WOKE <= turn < RETREAT_OPEN:
                 self.assertEqual((key, reason),
                                  (self.recorded[turn]["key"], self.recorded[turn]["reason"]), turn)
 
@@ -317,7 +323,10 @@ class WorsensWithTimeRecordedTest(TeleportFollowerHarness):
         so it is not killed 被害無く and is decided 「離れる」 (owner 2026-11-09 Q1, 「倒しきれない敵と
         同じに離れる」).  But the player stands in open ground with a cover step: owner 2026-11-09
         「前からの2つを先に」 (「遮蔽に隠れる・通路で待つが使える場面ではそれを使い、使えない時だけ
-        離れる」): the 11-06 cover step answers, as live did (summoner:retreat)."""
+        離れる」): the 11-06 cover step answers, as live did (summoner:retreat).  Since 2026-12-24
+        (n1-c life-248, owner 2026-11-10 「接敵してしまったらまず加速」) that step is a retreat to the
+        escape's Speed dose (policy ``_escape_action_selected``): from the faster クトーニアン the Speed
+        is drunk first; without that entry the cover step is walked at once, as recorded."""
         policy, answers = self.replay(until=RETREAT_NEAR)  # the memory as of that board
         _raw, key, reason, snapshot = answers[RETREAT_NEAR]
         chthonian = next(m for m in snapshot.visible_monsters if m.race_id == CHTHONIAN)
@@ -325,6 +334,13 @@ class WorsensWithTimeRecordedTest(TeleportFollowerHarness):
         self.assertTrue(threat_tiers.worsens_left(policy, snapshot, [chthonian]))
         self.assertTrue(policy._summoner_shelter_applies(snapshot, [chthonian]))
         self.assertIsNot(threat_tiers.leave_due(policy, snapshot, [chthonian]), True)
+        self.assertEqual((key, reason), ("q" + letter(_raw, TVAL_POTION, SV_POTION_SPEED),
+                                         "emergency:quaff-speed"))
+        selected = HengbotPolicy._escape_action_selected
+        with mock.patch.object(HengbotPolicy, "_escape_action_selected", lambda policy: (
+                policy.last_reason != "summoner:retreat" and selected(policy))):
+            _policy, answers = self.replay(until=RETREAT_NEAR)
+        _raw, key, reason, _snapshot = answers[RETREAT_NEAR]
         self.assertEqual((key, reason), (self.recorded[RETREAT_NEAR]["key"], "summoner:retreat"))
 
     def test_beside_the_player_no_shelter_answers_and_it_is_left(self):

@@ -7411,7 +7411,13 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                     "unseen-recall:",
                 )
             )
-            or reason in {"status-threat:retreat", "threat:reposition"}
+            # summoner:retreat: the walk to cover from an awake summoner in view is a retreat as the
+            # flee step is (ladder_combat posts it as the family "escape"), so the escape's Speed dose
+            # against a melee monster at least as fast is owed on it too (owner 2026-11-10 「接敵して
+            # しまったらまず加速」, 2026-11-04 「戦闘時加速する」).  n1-c life-248 (Angband 66F, 2026-12-23
+            # 20:14, turn 4357616): プラネター (+20) two cells off, the player at +0 with 26 absorbed
+            # Speed at 95%; the step was walked unhasted, and two boards later HP 789 was 192.
+            or reason in {"status-threat:retreat", "threat:reposition", "summoner:retreat"}
         )
 
 
