@@ -5454,7 +5454,7 @@ class TownMixin:
         return units < quantity
 
     def _cross_town_trip_holds_town(self, snapshot: Snapshot) -> bool:
-        """A cross-town trip of the owner's 2026-11-17 decisions is under way here.
+        """A cross-town trip is under way here: the one answer the plain ways home wait for.
 
         The Word of Recall circuit (recall_stockout_travel) and the Black Market tour
         (bm_tour) came to this town for its shops.  The owners whose plain way back
@@ -5462,10 +5462,21 @@ class TownMixin:
         stale Q2 errand's return, the Magic-Eater's staff sequence) wait until the
         trip ends: answering the arrival they sent n1-c life-216 back from Telmora
         on every leg (2026-11-17 17:28, loop-detected).
+
+        The ordinary supplier circuit (``_cross_town_shopping``: any other short supply) is such
+        a trip too, while it stands in a supplier town with its shelf or its next leg open
+        (``_cross_town_quest_hold``, that circuit's own answer).  Left out of this list, n1-c
+        life-250's staff sequence took it home from Telmora, Morivant and Angwil before it saw a
+        shop (2026-12-25 04:43:12-04:43:18, Cure Critical, 500 gold a leg, then
+        town:blocked:survival:cure_critical_ready).
         """
         from hengbot import armor_smith, wand_tower_recharge  # import cycle
+        circuit = self._cross_town_shopping
         return (recall_stockout_travel.circuit(self) is not None
                 or finale_teleport_tour.circuit(self) is not None
+                or (circuit is not None
+                    and circuit.trigger_town_id != self._effective_town_id(snapshot)
+                    and self._cross_town_quest_hold(snapshot))
                 or bm_tour.holds_town(self, snapshot)
                 or finale_bm_tour.holds_town(self, snapshot)
                 # The town errands' trips away from their origin (supervisor 2026-12-20,

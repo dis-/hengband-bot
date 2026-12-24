@@ -187,15 +187,18 @@ def black_market_due(policy, snapshot) -> bool:
     after Oberon (99F), and from 02:21:46 to 02:45:18 recalled to 95F five times at 75-79 of the
     84 without a lap of the circuit.  Any other row short, or the preparation phase not idle,
     leaves the departure to the owner's 2026-11-19 rule (the 95F exploration until the
-    preparation is complete) and the phase's own steps."""
-    from hengbot import angband_finale, finale_prep  # import cycle
+    preparation is complete) and the phase's own steps.  Whether a market owes anything is the
+    circuit's own answer (finale_bm_tour ``owed``: a Restore Mana carry unknown for want of a
+    Rocket is none)."""
+    from hengbot import angband_finale, finale_bm_tour, finale_prep  # import cycle
     if (not snapshot.in_town or snapshot.player.recalling
             or not angband_finale.preparing(snapshot)
             or policy._target_dungeon_id != DUNGEON_ANGBAND
             or finale_prep.phase(policy).step != finale_prep.IDLE):
         return False
     short = short_rows(policy)
-    return bool(short) and frozenset(short) <= BLACK_MARKET_SUPPLIES
+    return (bool(short) and frozenset(short) <= BLACK_MARKET_SUPPLIES
+            and finale_bm_tour.owed(policy, snapshot))
 
 
 def black_market_key(policy, snapshot) -> str | None:
