@@ -8545,8 +8545,19 @@ class TownMixin:
             # life-014 2026-12-19 17:06:19: Word of Recall 9 of 11 (line 4), the Temple's one
             # scroll bought, 11,721 gold, recall depth 50F; the refused set was a stop.
             from hengbot.departure_leaf_classes import town_end_waivable
-            from hengbot.town_terminal import waived_departure_key
+            from hengbot.town_terminal import purchase_gaps, waived_departure_key
             if set(town_end_waivable(self, snapshot, failed)) == set(failed):
+                # The target's landing abilities are no leaf of the ordinary gate, but the waived
+                # departure's minimum asks them: the town end's own answer for them first (the
+                # deepest dungeon the character may enter, town_end_dive ``town_end_key``).
+                # n1-c life-249 2026-12-24 05:17:14: Word of Recall 10 of 11, Angband 71F without
+                # speed+10; the refused waiver was town:blocked:departure-unsatisfiable.
+                minimum, _destination, _depth = self._visit_departure_minimum(snapshot)
+                unmet = tuple(dict.fromkeys((*minimum["failed"], *failed)))
+                dive = town_end_dive.town_end_key(
+                    self, snapshot, unmet, purchase_gaps(self, snapshot, unmet))
+                if dive is not None:
+                    return dive
                 departure = waived_departure_key(self, snapshot, failed)
                 if departure is not None:
                     return departure
