@@ -1460,23 +1460,22 @@ class TownMixin:
         decision_reason = (
             (self.last_reason or "") if reason is None else reason
         )
-        if (slot is not None and (
-                (decision_reason.startswith("bounty:")
-                 and slot[0] == "quest-request")
-                or (slot[0] == "cross-town"
-                    and self._town_turn_arbiter.owner_for_reason(decision_reason)
-                    == "cross-town"))
+        if (slot is not None and slot[0] in {"quest-request", "cross-town"}
+                and slot[0] == self._town_turn_arbiter.owner_for_reason(decision_reason)
                 and slot[1].kind == "Reach" and slot[1].cell is not None):
             # The producer's declared destination is authoritative.  A shop
             # route left by an earlier errand cannot judge this owner's walk.
-            # Every reason the arbiter files under cross-town is that walk's
-            # (town_arbiter: town:cross-town, town:morivant, town:arena:,
-            # town:zul:, town:wand-recharge:): n1-b life-397 2026-11-14 17:18
+            # Every reason the arbiter files under the slot's owner is that
+            # walk's.  Cross-town: n1-b life-397 2026-11-14 17:18
             # arrived in Zul at (64,1) and the Zul trip's step over the
             # mountains toward its declared Chaos Tower (town:zul:approach-tower)
             # was judged against no goal, handed over to an Alchemist walk that
             # native travel cannot route over the mountains, and the visit
-            # stopped no-key-exhausted.
+            # stopped no-key-exhausted.  Quest-request: n1-c life-249
+            # 2026-12-24 10:30:51, the Magic-Eater staff sequence's last single
+            # steps to the inn it declared (me-staff:travel-morivant) were judged
+            # without the inn (from the second on, by the Black Market) and handed to
+            # that shop's walk; eight rounds later the sequence stopped the bot.
             goal = Position(*slot[1].cell)
             if direction is not None:
                 route = self._town_map_goal_route(snapshot, goal)
