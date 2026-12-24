@@ -73,17 +73,29 @@ def gear_terms(
 
 def saving_base(
     board_saving: int, worn: "Loadout", *, level: int, natural_wis: int,
-    intrinsic_wis: int, intrinsic_flags: frozenset[int],
+    intrinsic_wis: int, intrinsic_flags: frozenset[int], drained_wis: int | None = None,
 ) -> int | None:
     """The board's saving throw without the worn loadout's gear terms.
+
+    ``natural_wis`` is a drained WIS at its maximum (warrior_optimization
+    ``loadout_natural_stats``: the visit restores it), while the board's saving throw holds the
+    drained index: ``drained_wis``, the WIS the board shows then, is the term taken out.  With
+    the maximum's term taken out instead, a WIS drain lowered every loadout's saving throw and
+    changed the search's key: n1-e life-026 (2026-12-24 11:20:33 and 11:21:13, saving 105 with
+    WIS drained, 106 before) searched 59 s in two town decisions while the background search's
+    complete answer waited under the undrained key.
 
     None when the board's value is the anti-magic floor (the sum is not
     readable back), so the board's value stands for every loadout."""
     if TR_NO_MAGIC in worn.flags and board_saving <= 90 + level:
         return None
-    return board_saving - gear_terms(
+    terms = gear_terms(
         worn, natural_wis=natural_wis, intrinsic_wis=intrinsic_wis,
         intrinsic_flags=intrinsic_flags)
+    if drained_wis is not None:
+        wisdom = modify_stat_value(natural_wis, intrinsic_wis + _pval_total(worn, TR_WIS))
+        terms += ADJ_WIS_SAV[stat_index(drained_wis)] - ADJ_WIS_SAV[stat_index(wisdom)]
+    return board_saving - terms
 
 
 def loadout_saving(

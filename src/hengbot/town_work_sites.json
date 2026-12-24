@@ -24736,7 +24736,7 @@
     ],
     "delegation": "selected child; no independent success"
   },
-  "warrior_loadout_evaluator.py:hp_inputs_as_read": {
+  "warrior_loadout_evaluator.py:evaluator_inputs_as_read": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
