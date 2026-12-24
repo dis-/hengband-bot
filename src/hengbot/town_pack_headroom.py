@@ -35,15 +35,24 @@ def preservable(policy, snapshot, item):
     )
 
 
+def food_comes_first(policy, snapshot):
+    """Hungry with nothing edible carried: no pack-room deposit is made until the food is bought.
+
+    The one answer of the pass (``eligible``) and of the deposit the other town owners yield to
+    (policy_town ``_town_space_deposit_actionable``).
+    """
+    return bool(snapshot.player.hungry and policy._find_edible(snapshot) is None
+                # A mana eater's Home device is its food: making room for
+                # that take is the survival work (owner rule 2026-10-31).
+                and not (snapshot.player.food_type == FOOD_TYPE_MANA
+                         and policy._home_mana_food_candidate() is not None))
+
+
 def eligible(policy, snapshot):
     """Never interrupt a survival departure, equipment mutation or quest return."""
     return bool(
         snapshot.in_town and not snapshot.player.recalling
-        and not (snapshot.player.hungry and policy._find_edible(snapshot) is None
-                 # A mana eater's Home device is its food: making room for
-                 # that take is the survival work (owner rule 2026-10-31).
-                 and not (snapshot.player.food_type == FOOD_TYPE_MANA
-                          and policy._home_mana_food_candidate() is not None))
+        and not food_comes_first(policy, snapshot)
         and policy._equipment_mutation.state.name == "IDLE"
         and policy._equipment_transaction_session is None
         and policy._home_atomic_deposit_pending is None

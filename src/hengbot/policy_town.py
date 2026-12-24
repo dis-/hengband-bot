@@ -2672,11 +2672,18 @@ class TownMixin:
         page as having no food (``_shelf_dry_run_absent``) and the town end named
         town:blocked:survival:food_ready.  While the Home's own page is open the settlement does
         not hold, so the deposit of that entry is still made.
+
+        Nor while the player is hungry with nothing edible (town_pack_headroom
+        ``food_comes_first``): the pass makes no deposit then.  n1-b life-472 2026-12-24 09:53:32
+        (10,912 gold, pack 22 of 23, 73 Rations at 4 gold on the shelf): the purchase waited for
+        the Home list, the list's ``~9`` for this deposit and the deposit for the food, until
+        town:blocked:survival:food_ready.
         """
         return (
             snapshot.in_town
             and not snapshot.player.recalling
             and self._equipment_mutation.state.name == "IDLE"
+            and not town_pack_headroom.food_comes_first(self, snapshot)
             and not (
                 self._effective_town_id(snapshot) != 1
                 and self._fixed_quest_prepare_return_required(snapshot)
