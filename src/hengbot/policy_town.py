@@ -8427,6 +8427,15 @@ class TownMixin:
                 dive = town_end_dive.before_fundraise(self, snapshot, unsafe_target_id)
                 if dive is not None:
                     return dive
+                # The town end closed this visit's 1F set as one it cannot complete and waits for
+                # the missing ware's restock (gate_ware_wait): the same wait answers here.  The
+                # set opened again only spent its plan, and the gate stopped the visit (n1-b
+                # life-472 2026-12-24 15:21:12 and 15:28:37, resist_conf for 21F).
+                if town_end_mining.closed_unfinishable(self):
+                    from hengbot import gate_ware_wait  # gate_ware_wait reads policy_shop's neighbours
+                    wait = gate_ware_wait.town_end_key(self, snapshot, ("depth_abilities",))
+                    if wait is not None:
+                        return wait
                 # No safe landing anywhere: fundraise at the Yeek cave instead
                 # of stopping (user decision 2026-10-02, no-safe-destination-2
                 # item 4); the gate itself is not relaxed.
