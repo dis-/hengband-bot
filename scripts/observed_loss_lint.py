@@ -50,8 +50,9 @@ BASELINE = {
                   "already judged there"),
     "ongoing_damage.py:lethal: snapshot.player.hp <= LETHAL_LOSSES * _episode(policy, snapshot)[3]": (
         1, False, "the loss that goes on across boards (2026-12-05, n1-b life-429 on the deep lava): "
-                  "only after a rest it broke, any source (terrain, poison, an attacker); it drinks "
-                  "the heal before a standstill and never starts an escape"),
+                  "only after a rest it broke, any source (terrain, poison, an attacker), or while the "
+                  "player stands on ground that hurts (2026-12-24, n1-d life-020: no rest was sent); it "
+                  "drinks the heal before a standstill and never starts an escape"),
 }
 
 _COMPARE = (ast.GtE, ast.Gt, ast.LtE, ast.Lt)
