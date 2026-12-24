@@ -27,7 +27,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from hengbot import loot_frontier
-from hengbot.model import Position, game_distance, parse_snapshot
+from hengbot.model import Position, parse_snapshot
 from hengbot.monrace_knowledge import load_monrace_knowledge
 from tests.support import recorded as executor_harness
 from tests.support.recorded import EDIT, _policy
@@ -68,10 +68,12 @@ class ExploreTrapLootRecordedTest(executor_harness.RecordedHarness):
         note = getattr(self.policy, loot_frontier.NOTE)
         self.assertEqual(set(note[2]), TRAP_ROOM_LOOT | {DETECTED_WAND})
         self.assertGreaterEqual(note[3], loot_frontier.STEER_AFTER_BOARDS)
-        # The trap room steers nothing: the frontier chosen is the detected wand's.
+        # The trap room steers nothing: its loot is the closed one, and the goal is the one the
+        # wand alone gives.
+        self.assertEqual(loot_frontier._hazard_closed(self.policy, board, note[2], set()), TRAP_ROOM_LOOT)
         goal = loot_frontier.explore_path(self.policy, board, frozenset())[-1]
-        self.assertLess(game_distance(goal, DETECTED_WAND),
-                        min(game_distance(goal, loot) for loot in TRAP_ROOM_LOOT))
+        setattr(self.policy, loot_frontier.NOTE, (*note[:2], frozenset({DETECTED_WAND}), note[3]))
+        self.assertEqual(goal, loot_frontier.explore_path(self.policy, board, frozenset())[-1])
 
     def test_the_last_board_explores_through_the_executor(self):
         for raw in self.boards[:-1]:

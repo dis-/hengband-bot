@@ -1,4 +1,4 @@
-"""Loot the player saw with no known way to it steers the explore to the frontier nearest it.
+"""Loot the player saw with no known way to it steers the explore to the frontiers toward it.
 
 Owner 2026-11-13 (answer to 「感知だけで見えて既知のマスから行けない品」, verbatim): 「その品の方へ探索
 を寄せる。また、経路が見つからない時に周辺感知を使う処理を検討する。」.  n1-c life-205 (Angband 30F,
@@ -8,7 +8,7 @@ and the floor was left with them.
 
 The loot walk (``_normal_loot_key``) notes the board when it has candidates, no blocker and no
 route (``note``).  The explore itself (``_explore_step``), when it plans a new goal, then plans
-it to the reachable remembered frontier nearest such a candidate (ties by cell) instead of the
+it to the reachable remembered frontier on the shortest way to such a candidate instead of the
 nearest frontier (``explore_path``) once that loot has been without a route on
 STEER_AFTER_BOARDS boards (the nearest frontier often opens the way first); everything that
 outranks the explore (holds, chokes, rest, descent) still does, and a committed explore route is followed as before.  A frontier chosen
@@ -21,6 +21,17 @@ player once known traps and damaging grids are crossed (``_walkable_neighbors`` 
 (dungeon 3, 23F, 2026-11-13 08:42-09:15) had six items in a room floored with known traps,
 was sent to the frontier nearest them from wherever it stood, crossed the floor every 30
 seconds between x~40 and x~135 and was stopped by the floor-dwell guard.
+
+The explore asks for a new goal each time one is done, so the choice counts the walk to the
+frontier (``frontier_path`` ``by_trip``, deep-explore-efficiency-1224): the frontier of the shortest
+trip through it to the loot, not the one nearest the loot from anywhere.  Exploring a side that
+does not open the loot moves its frontier away from the loot, and by the distance to the loot
+alone the other side was then the nearer one, so the walk crossed the floor for each new cell or
+two: n1-c life-249 (Angband 95F, 2026-12-24 22:24-22:31, one item at (5,93) with no way in) went between
+(5,71) and (6,114), 22 cells either side of it, and later between (22,17) and (39,24), 1,913 of the
+floor's 2,798 steps on cells already walked with no new cell seen.  Owner 2026-12-11 「未探索領域を
+埋めに行く動きは正常である。問題は同じ領域を無駄に何往復もすること」.  The loot still steers: of two
+frontiers equally far to walk, the one nearer the loot is taken.
 """
 
 from __future__ import annotations
@@ -93,7 +104,7 @@ def explore_path(policy, snapshot, avoided) -> list:
     candidates = candidates - _hazard_closed(policy, snapshot, candidates, closed)
     if not candidates:
         return []
-    path = frontier_path(policy, snapshot, candidates, closed=closed,
+    path = frontier_path(policy, snapshot, candidates, closed=closed, by_trip=True,
                          spent={cell for cell, times in counts.items() if times >= FRONTIER_TRIES})
     if not path:
         return []
@@ -103,12 +114,18 @@ def explore_path(policy, snapshot, avoided) -> list:
     return path
 
 
-def frontier_path(policy, snapshot, candidates, *, closed=(), spent=()) -> list:
-    """[first step, ..., frontier]: the walk to the reachable remembered frontier nearest
-    ``candidates`` (ties by cell), none of ``spent``, off ``closed``; [] with none.  The plan of
-    ``explore_path``, shared with destruction_loot's fetch of a pile no known way leads to."""
+def frontier_path(policy, snapshot, candidates, *, closed=(), spent=(), by_trip=False) -> list:
+    """[first step, ..., frontier]: the walk to a reachable remembered frontier chosen for
+    ``candidates``, none of ``spent``, off ``closed``; [] with none.  Shared by ``explore_path`` and
+    destruction_loot's fetch of a pile no known way leads to.
+
+    The fetch asks for the frontier nearest the candidates (ties by cell) and keeps it until it is
+    stood on.  ``by_trip`` (the explore, which asks again at every new goal): the frontier of the
+    shortest trip from the player through it to a candidate, its walk over the known floor plus the
+    least steps left from it (ties by the walk, then by cell; the module docstring)."""
     start = snapshot.player.position
     parent = {start: None}
+    walk = {start: 0}
     queue = deque([start])
     frontiers = []
     while queue:
@@ -120,13 +137,19 @@ def frontier_path(policy, snapshot, candidates, *, closed=(), spent=()) -> list:
             if neighbor in parent or neighbor in closed:
                 continue
             parent[neighbor] = position
+            walk[neighbor] = walk[position] + 1
             queue.append(neighbor)
     if not frontiers:
         return []
-    goal = min(frontiers, key=lambda cell: (
-        min(game_distance(cell, loot) for loot in candidates), cell.y, cell.x))
+
+    def order(cell):
+        if by_trip:
+            left = min(cell.distance_to(loot) for loot in candidates)
+            return walk[cell] + left, walk[cell], cell.y, cell.x
+        return min(game_distance(cell, loot) for loot in candidates), cell.y, cell.x
+
     path = []
-    cell = goal
+    cell = min(frontiers, key=order)
     while cell != start:
         path.append(cell)
         cell = parent[cell]
