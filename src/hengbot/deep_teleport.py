@@ -86,7 +86,8 @@ A wall the beam left me_powers.FAILURES_PER_PLACE times is no route (retreat_enc
 ``meltable``), so a dig that does not get out ends in Recall.  Inside the player's own
 *Destruction* circle, whose grids the map forgot, the walk may cross them before the melt
 (``_crossing_key``, destroyed_ground ``crossing_step``, 2026-12-14): the stairs first, the
-frontiers beyond the circle next.
+frontiers beyond the circle next, under the leave the circle's far edge (destroyed_ground
+``edge``) last.
 
 Stairs first under the leave (2026-12-01, the owner's 2026-11-26 leave to change in-game choices
 on numbers; the 2026-11-15 order "the nearest of the stairs and the frontiers" is replaced while
@@ -775,7 +776,7 @@ def stuck_key(policy, snapshot, *, recall: bool = True) -> str | None:
     if exit_step is not None:
         policy.last_reason = STUCK_WALK_REASON
         return policy._step_toward(snapshot, exit_step)
-    crossing = _crossing_key(policy, snapshot, stairs, goals)
+    crossing = _crossing_key(policy, snapshot, stairs, goals, edges=leaving)
     if crossing is not None:
         return crossing
     if goals:
@@ -791,7 +792,7 @@ def stuck_key(policy, snapshot, *, recall: bool = True) -> str | None:
         _note_exit_facts(policy, snapshot, stairs, frontiers, {
             "tour": "no-step" if goals else "no-goal",
             "zone": "no-exit",
-            "cross": destroyed_ground.crossing_blocker(policy, snapshot, goals),
+            "cross": destroyed_ground.crossing_blocker(policy, snapshot, goals, edges=leaving),
             "melt": retreat_enclosure.melt_blocker(policy, snapshot, goals)})
     return read
 
@@ -820,11 +821,13 @@ def exit_facts(policy) -> dict | None:
     return _EXIT_FACTS.get(policy)
 
 
-def _crossing_key(policy, snapshot, stairs, goals) -> str | None:
+def _crossing_key(policy, snapshot, stairs, goals, *, edges: bool) -> str | None:
     """The stuck walk across the player's own *Destruction* circle (destroyed_ground
     ``crossing_step``: its grids the map forgot, which the explore plans through too), to a
-    staircase first, else to a frontier beyond it; None without a route.  Under the verdict's
-    leave a frontier step counts toward ``LEAVE_FRONTIER_STEPS`` as the known walk's does.
+    staircase first, else to a frontier beyond it, else (``edges``) to the circle's far edge; None
+    without a route.
+    Under the verdict's leave a frontier step counts toward ``LEAVE_FRONTIER_STEPS`` as the known
+    walk's does.
 
     destroy_area forgets every grid of the circle (spell-kind/spells-floor.cpp), and since the
     2026-12-14 change (destroyed_ground) the floor cells beside them are no frontier: from the
@@ -832,23 +835,45 @@ def _crossing_key(policy, snapshot, stairs, goals) -> str | None:
     known grids, nor a melt (retreat_enclosure ``meltable``: known walls only), and Recall was
     read.  n1-c life-237 (Angband 89F, 2026-12-14 16:03:00, turn 7142003): the flash at (26,90)
     under the verdict's leave, the next board read ``stuck:deep-recall`` with the up staircase
-    (18,92) 8 cells off and three down staircases 23-33 off, HP 842/1078, nothing in view."""
+    (18,92) 8 cells off and three down staircases 23-33 off, HP 842/1078, nothing in view.
+
+    The far edge (destroyed_ground ``edge``) is the explore's frontier there since 2026-12-17: the
+    ring past the proven radius is unknown and no crossing, so no known goal beyond it has a
+    route.  This walk asked for the known goals alone until 2026-12-25: all 10
+    ``stuck:deep-recall`` reads the ladder's last rung made on the kept floors that replay (n1-a
+    life-550 three, n1-c life-249 seven, 2026-12-24..25) had such an edge 4-15 steps off, under
+    the leave, at 64-100% HP with no hostile in view.  The edge picked is kept while it is still
+    one with a route, as the tour's frontier is (``_tour_step``).
+
+    ``edges`` is the verdict's leave (coordinator 2026-12-25), where ``LEAVE_FRONTIER_STEPS`` bounds
+    the walk (read here: ``stuck_key`` reads it only with a known goal and a Recall).  Outside it
+    the edge is no goal, kept or new: nothing there bounds a walk from edge to edge, and the
+    explore's own plan reaches the same edges.  So an edge is never a goal where no frontier is one
+    (``_explore_takes_over`` holds under every leave)."""
     from hengbot import deep_t1_verdict, destroyed_ground  # import cycle
 
-    if not goals:
-        return None
+    memory = getattr(policy, LEAVE_TOUR_MEMORY, None)
+    if memory is None or memory[0] != snapshot.floor_key:
+        memory = (snapshot.floor_key, 0, None, None)
+    toured, counted = memory[1:3]
+    kept = memory[3] if len(memory) > 3 else None
+    edges = edges and toured < LEAVE_FRONTIER_STEPS
     step, goal = destroyed_ground.crossing_step(policy, snapshot, stairs) if stairs else (None, None)
-    if step is None:
+    if step is None and edges and kept is not None and destroyed_ground.edge(policy, snapshot, kept):
+        step, goal = destroyed_ground.crossing_step(policy, snapshot, {kept})
+    if step is None and goals:
         step, goal = destroyed_ground.crossing_step(policy, snapshot, goals)
+    if step is None and edges:
+        step, goal = destroyed_ground.crossing_step(policy, snapshot, (), edges=True)
+        kept = goal
     if step is None:
         return None
-    found = deep_t1_verdict.verdict(policy, snapshot)
-    if found is not None and found.kind == deep_t1_verdict.LEAVE and goal not in stairs:
-        memory = getattr(policy, LEAVE_TOUR_MEMORY, None)
-        if memory is None or memory[0] != snapshot.floor_key:
-            memory = (snapshot.floor_key, 0, None, None)
-        counted = memory[1] + 1 if memory[2] != snapshot.turn else memory[1]
-        setattr(policy, LEAVE_TOUR_MEMORY, (snapshot.floor_key, counted, snapshot.turn, memory[3]))
+    if goal not in stairs:
+        found = deep_t1_verdict.verdict(policy, snapshot)
+        if found is not None and found.kind == deep_t1_verdict.LEAVE:
+            if counted != snapshot.turn:
+                toured, counted = toured + 1, snapshot.turn
+        setattr(policy, LEAVE_TOUR_MEMORY, (snapshot.floor_key, toured, counted, kept))
     policy.last_reason = STUCK_WALK_REASON
     return policy._step_toward(snapshot, step)
 

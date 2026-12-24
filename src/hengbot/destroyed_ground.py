@@ -120,13 +120,14 @@ def edge(policy, snapshot: Snapshot, position: Position, through: frozenset | No
     return key in cells_through and policy._borders_unexplored(snapshot, position)
 
 
-def crossing_blocker(policy, snapshot: Snapshot, goals) -> str:
-    """Why ``crossing_step`` gave no step toward ``goals``, record only (deep_teleport
-    ``exit_facts``): ``no-goal``, ``no-destroyed-ground`` (no grid the circles forgot to cross),
-    ``no-neighbouring-step`` (no cell beside the player to start on), else ``no-route``."""
-    if not goals:
-        return "no-goal"
+def crossing_blocker(policy, snapshot: Snapshot, goals, *, edges: bool = False) -> str:
+    """Why ``crossing_step`` gave no step toward ``goals`` (or with ``edges`` an ``edge``), record
+    only (deep_teleport ``exit_facts``): ``no-goal`` (with ``edges``: nor a grid to cross),
+    ``no-destroyed-ground`` (no grid the circles forgot to cross), ``no-neighbouring-step`` (no
+    cell beside the player to start on), else ``no-route``."""
     through = crossing(policy, snapshot)
+    if not goals and not (edges and through):
+        return "no-goal"
     if not through:
         return "no-destroyed-ground"
     if not policy._walkable_neighbors(snapshot, snapshot.player.position, allow_damaging=True,
@@ -135,14 +136,15 @@ def crossing_blocker(policy, snapshot: Snapshot, goals) -> str:
     return "no-route"
 
 
-def crossing_step(policy, snapshot: Snapshot, goals) -> tuple:
+def crossing_step(policy, snapshot: Snapshot, goals, *, edges: bool = False) -> tuple:
     """(first step, goal) of the shortest walk to the nearest of ``goals`` that may cross the
-    destroyed grids the map does not know (``crossing``), else (None, None).  The 50F+ stuck
-    escape's walk out of the player's own circle (deep_teleport ``stuck_key``): every walker's
-    one veto (policy ``_walk_veto``) holds, the safe pass first, and the first step is a grid
-    the map shows (``crossing`` leaves out the grids next to the player)."""
+    destroyed grids the map does not know (``crossing``), else (None, None).  With ``edges`` a grid
+    of the circles' far edge is a goal too (``edge``, the explore's frontier goal there).  The
+    50F+ stuck escape's walk out of the player's own circle (deep_teleport ``stuck_key``): every
+    walker's one veto (policy ``_walk_veto``) holds, the safe pass first, and the first step is a
+    grid the map shows (``crossing`` leaves out the grids next to the player)."""
     through = crossing(policy, snapshot)
-    if not through or not goals:
+    if not through or not (goals or edges):
         return None, None
     veto = policy._walk_veto(snapshot)
     start = snapshot.player.position
@@ -151,7 +153,8 @@ def crossing_step(policy, snapshot: Snapshot, goals) -> tuple:
         queue = deque([(start, None)])
         while queue:
             position, first = queue.popleft()
-            if first is not None and position in goals:
+            if first is not None and (position in goals or edges and edge(
+                    policy, snapshot, position, through)):
                 return first, position
             for neighbour in policy._walkable_neighbors(
                     snapshot, position, allow_damaging=allow_damaging, through=through):
