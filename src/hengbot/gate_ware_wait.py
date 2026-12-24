@@ -18,12 +18,20 @@ shelf has one the town end waits for the Black Market's and the Armoury's restoc
 (policy_shop ``_retry_after_store_restock``, the ordinary wait and its release) instead of the
 stop.  The gate is not changed: a row nothing worn gives (*Destruction*, speed) is not this
 module's (no object flag, ability_sources ``ability_flag``).
+
+Coordinator 2026-12-24 (n1-b life-472, Amberite Warrior-Mage Lv29, 51,707 gold): the shops do not
+sell the ability now and nobody sits in town for it.  The recall depth Angband 21F and every other
+dungeon's landing (21F, 22F, 25F, 30F) asked confusion resistance, and the character rested for the
+restock 16:33-16:54 until the guard retired it.  So before a wait starts the departure goes to the
+Yeek cave, the town end's dive (town_end_dive ``key``) with the last answer the guardian bounce
+already takes (guardian_bounce_fallback, 2026-12-07); the shops are seen again on the return
+(town_end_dive ``settle``).  The wait stays when that landing is refused too.
 """
 from __future__ import annotations
 
 from typing import Any
 
-from hengbot import ability_sources
+from hengbot import ability_sources, town_end_dive
 from hengbot.model import STORE_ARMOURY, STORE_BLACK
 
 # The shops whose shelves can hold a worn piece of a depth row: the Black Market's egos and
@@ -42,12 +50,14 @@ def wares(policy: Any, board: Any) -> frozenset:
 
 
 def town_end_key(policy: Any, board: Any, conditions) -> str | None:
-    """The restock wait (or the released shop's route) in place of the depth_abilities stop."""
+    """The released shop's route, else the dive to an admitted landing, else the restock wait, in
+    place of the depth_abilities stop."""
     if "depth_abilities" not in conditions or board.store is not None:
         return None
     missing = wares(policy, board)
     if not missing:
         return None
+    waiting = policy._town_restock_wait_until is not None
     released = policy._retry_after_store_restock(board, WAIT_STORES)
     if released is not None:
         print(f"<gate-ware-restock> released={released} missing={','.join(sorted(missing))}",
@@ -55,6 +65,13 @@ def town_end_key(policy: Any, board: Any, conditions) -> str | None:
         return policy._town_producer_entry(
             "_released_restock_store_key",
             lambda: policy._released_restock_store_key(board, (released,)))
+    if not waiting and not board.player.recalling:
+        dive = town_end_dive._target_dive_key(policy, board, allow_yeek_cave=True)
+        if dive is not None:
+            # The wait the question above installed is not begun: the character leaves.
+            policy._town_restock_waiting_for = ()
+            policy._town_restock_wait_until = None
+            return dive
     wait = policy._town_restock_wait_key(board)
     if wait is not None:
         print(f"<gate-ware-restock> wait until={policy._town_restock_wait_until} "
