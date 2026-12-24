@@ -45,7 +45,7 @@ class WisDrainKeyTest(unittest.TestCase):
     def search_key(snapshot):
         """The evaluator's inputs and the memory key's parts of the search on ``snapshot``."""
         call = dict(RECORDED["inputs"])
-        # The calibration read off this board (the recorded board's own reading is unchanged).
+        # TEST_FAKERY_LINT_ALLOW: recorded-mutated: the calibration's stat key read off the given board; on the recorded board it is the recorded one
         call["calibration"] = replace(
             call["calibration"], visible_stat_key=snapshot.player.printed_stat_cur_key)
         seen = {}
@@ -71,7 +71,7 @@ class WisDrainKeyTest(unittest.TestCase):
         self.assertEqual(player.saving_skill, BOARD_SAVING)
 
     def test_the_drained_board_has_the_workers_inputs(self):
-        # The recorded digest was taken over the raw saving throw (the worker's board: 106).
+        # TEST_FAKERY_LINT_ALLOW: recorded-mutated: only the comparison value: the recorded digest was taken over the raw inputs, saving throw 106
         worker = replace(
             self.inputs, current_hp=0, magic_eater=attack_uses_as_read(self.inputs.magic_eater),
             defense=replace(self.inputs.defense, saving_skill=WORKER_SAVING))
