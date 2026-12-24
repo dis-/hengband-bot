@@ -168,7 +168,17 @@ def spent(policy, snapshot) -> bool:
     WINDOW of explore decisions, the known map grown by less than GROWTH_RATIO), the floor's map,
     not its feeling or a count of decisions (owner 2026-11-11 C6 (1)); a remembered item the walk
     reaches holds the floor, as it holds the Recall above (the loot owner takes it).  Ordinary
-    floors only: a quest's floor keeps its own ends.
+    floors only: a quest's floor keeps its own ends, and a maze that forgets what is out of view has
+    no map to stop growing.
+
+    The one answer to "does the exploration go on here" (MAINTAINABILITY 3): the explore rung, the
+    oscillation's breakout (ladder_idle, both walks of the same explore) and the stuck escape's
+    frontier goals (deep_teleport ``stuck_key``, which hands the floor back to the explore on one).
+    n1-d life-019 (Angband 94F, 2026-12-24 00:21:00-00:23:07, decisions 101089-101432): only the
+    explore rung asked.  The stuck escape walked to a frontier for an explore that would not go on
+    from it; and from 101381 the breakout walked one step to a frontier and cleared the stuck count
+    every tenth wander, so no escape came at all and the player walked a strip five cells long until
+    the loop detector stopped the bot.
 
     n1-b life-424 (Orc cave 23F, the dungeon's last floor, 2026-11-30 20:26:56-21:02:53): the
     explore's "nothing left" never came.  The window was stalled from 20:40:53 (decision 2,250 of
@@ -180,7 +190,7 @@ def spent(policy, snapshot) -> bool:
     is 50F and deeper)."""
     if snapshot.in_town or snapshot.floor_key[2] != 0:
         return False
-    if not explored(policy, snapshot, exhausted=False):
+    if policy._is_forgetting_maze(snapshot) or not explored(policy, snapshot, exhausted=False):
         return False
     return not _reachable_loot(policy, snapshot)
 

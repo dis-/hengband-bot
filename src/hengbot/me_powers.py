@@ -1569,6 +1569,20 @@ def menu_owned_label(owner) -> bool:
         or owner.startswith(REASON + ":") or substitute_owns(owner))
 
 
+# The detections the walked distance alone makes due (``_deep_explore_redetect``,
+# ``_left_detected_trap_area``).
+WALK_DUE_TRIGGERS = frozenset({"deep-explore-redetect", "left-detected-trap-area"})
+
+
+def walk_due_cast(reason: str) -> bool:
+    """``reason`` is a detection the walked distance alone made due: the upkeep of whatever walk
+    goes on, a stuck one too, no progress of its own.  What it shows is the next decision's to use
+    (a fight, a walk to an item, the explore), and that one is the progress.  The stuck count holds
+    over it (policy_observation ``_stuck_answer``)."""
+    label, _, rest = reason.partition(":")
+    return label == REASON and rest.partition(":")[0] in WALK_DUE_TRIGGERS
+
+
 def drop_standing_label(policy) -> None:
     """At a public decision's start, a menu-owned label (``menu_owned_label``) the previous
     decision left names none of this decision's keys: its producer sets it again with each key

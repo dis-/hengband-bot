@@ -136,9 +136,11 @@ def key(policy, snapshot, *, strategic_hostiles, physical_hostiles, here):
         # Once local probes and searches are exhausted, resume the committed
         # exploration planner. It can route across remembered, off-screen
         # floor to an older reachable frontier; choosing a local least-visited
-        # neighbour first traps us in a fully-known room forever.
+        # neighbour first traps us in a fully-known room forever.  Not once that exploration has
+        # stopped opening ground (explored_floor ``spent``, the explore rung's own answer below):
+        # the walk is over there too, and the stuck count goes on to the escape.
         step = policy._town_producer_entry("_explore_step#1", lambda: policy._explore_step(snapshot))
-        if step is not None:
+        if step is not None and not explored_floor.spent(policy, snapshot):
             # A valid committed route means the oscillation was escaped. Drop
             # the stale stationary/search history now; otherwise it remains
             # "oscillating" for several more decisions and searches at every
@@ -224,7 +226,7 @@ def key(policy, snapshot, *, strategic_hostiles, physical_hostiles, here):
             return explored
         # A walk that has stopped opening ground ends as the walk with nothing left does: the
         # rungs below (explored_floor.spent, n1-b life-424's Orc cave 23F).
-        if forgetting_maze or not explored_floor.spent(policy, snapshot):
+        if not explored_floor.spent(policy, snapshot):
             policy.last_reason = "explore"
             policy._declare_explore_goal()
             return policy._town_producer_entry("_step_toward", lambda: policy._step_toward(snapshot, step), family="explore")
