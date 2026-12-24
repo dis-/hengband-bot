@@ -6677,8 +6677,13 @@ class ShopMixin(InStoreMixin):
         turned over (STORE_RESTOCK_WAIT_TURNS since the settlement).
 
         The Home (``_note_home_entry``) has no restock: it is settled after its second entry at
-        one state, not while its page is open (that visit runs), and released when the gold or
-        the pack differs from that state."""
+        one state, not while its page is open (that visit runs), and not at a gold or pack that
+        differs from that state.  The answer leaves the count as it is: a question about an
+        assumed board (``_shelf_evidence_entry`` asks what a boundless purse would buy) is not
+        the game showing another state; the next entry at another state restarts the count
+        (``_note_home_entry``).  n1-b life-472 2026-12-24 06:13: that question released the
+        settled Home on every outside board, and the visit re-entered it 21 times until
+        town:blocked:stage-deadline:home."""
         ledger = self._town_visit_ledger
         if store_type == STORE_HOME:
             entered = ledger.observed_without_operation.get(STORE_HOME)
@@ -6688,11 +6693,8 @@ class ShopMixin(InStoreMixin):
                 return True
             if snapshot.store is not None and snapshot.store.store_type == STORE_HOME:
                 return False
-            if (snapshot.player.gold, tuple(repr(item) for item in snapshot.inventory)) \
-                    != entered[0][:2]:
-                ledger.observed_without_operation.pop(STORE_HOME, None)
-                return False
-            return True
+            return (snapshot.player.gold, tuple(repr(item) for item in snapshot.inventory)) \
+                == entered[0][:2]
         settled = ledger.observed_settled.get(store_type)
         if settled is None:
             return False
