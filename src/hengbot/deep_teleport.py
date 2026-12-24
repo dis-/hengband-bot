@@ -78,8 +78,11 @@ else Stone to Mud along the route that melts the fewest walls to one (retreat_en
 route, the absorbed power before a carried wand; ``STUCK_MELT_REASON``), else Recall
 (``STUCK_RECALL_REASON``).  The walk and the melt hold the stuck count, so the escape goes on
 until the player stands on a goal; there the count restarts and the floor's own ladder (the
-explore, the stairs) takes over, and that goal is not walked to again on the floor visit.  A
-wall the beam left me_powers.FAILURES_PER_PLACE times is no route (retreat_enclosure
+explore, the stairs) takes over, and that goal is not walked to again on the floor visit.  Where
+the explore is over (explored_floor ``spent``) nothing takes over on a frontier, so none is a
+goal: the staircases alone are, by the walk, the crossing and the melt, then Recall
+(``_explore_takes_over``, 2026-12-24).
+A wall the beam left me_powers.FAILURES_PER_PLACE times is no route (retreat_enclosure
 ``meltable``), so a dig that does not get out ends in Recall.  Inside the player's own
 *Destruction* circle, whose grids the map forgot, the walk may cross them before the melt
 (``_crossing_key``, destroyed_ground ``crossing_step``, 2026-12-14): the stairs first, the
@@ -576,10 +579,11 @@ def _refused_key(policy, snapshot) -> str | None:
     return search_ban.wait_key(snapshot)
 
 
-def _stuck_goals(policy, snapshot) -> tuple[set, set]:
+def _stuck_goals(policy, snapshot, *, explore: bool = True) -> tuple[set, set]:
     """(the known staircases the floor may be left by (the idle ladder's stair goal: an up
     staircase, or a down staircase while the descent is not blocked and its gates admit it),
-    the frontiers (the unexplored ground)).  A downstairs is a staircase here only where the
+    the frontiers (the unexplored ground; not without ``explore``, ``_explore_takes_over``) and
+    the hunted items).  A downstairs is a staircase here only where the
     direct descent would take it once stood on (ladder_descent ``direct_descent_admitted``: the
     descent's gates, the depth's abilities, the fall guard), so no walk heads for a stair that
     is then not taken."""
@@ -596,7 +600,7 @@ def _stuck_goals(policy, snapshot) -> tuple[set, set]:
               and ladder_descent.direct_descent_admitted(policy, snapshot, grid)[0]):
             stairs.add(grid.position)
             downs.add(grid.position)
-        elif policy._is_frontier(snapshot, grid):
+        elif explore and policy._is_frontier(snapshot, grid):
             frontiers.add(grid.position)
     policy.last_reason = reason
     # Supervisor 2026-12-15: a hunted item the gate lets the walk go to is a goal too
@@ -606,6 +610,17 @@ def _stuck_goals(policy, snapshot) -> tuple[set, set]:
     # Below the Ring of Speed hunt's band the leave heads for a down staircase when one is
     # known (ring_band ``leave_stairs``, supervisor 2026-12-03); the others are no goal then.
     return ring_band.leave_stairs(policy, snapshot, stairs, downs), frontiers
+
+
+def _explore_takes_over(policy, snapshot, *, recall: bool, leaving: bool) -> bool:
+    """A frontier is a goal of the stuck walk: the explore goes on from it.  Not where the
+    exploration is over (explored_floor ``spent``, owner 2026-11-17 「探索が済んだら帰還する」):
+    the walk to one there leads to an explore that declines the floor (n1-d life-019, Angband 94F,
+    2026-12-24).  It stays one under the deep T1 verdict's leave (a way to look for a
+    staircase, bounded by ``LEAVE_FRONTIER_STEPS``) and where no Recall ends the escape."""
+    from hengbot import explored_floor  # import cycle
+    return (leaving or not (recall and _recall_available(policy, snapshot))
+            or not explored_floor.spent(policy, snapshot))
 
 
 def _acting(deep_t1_verdict, policy, snapshot) -> tuple:
@@ -689,7 +704,10 @@ def stuck_key(policy, snapshot, *, recall: bool = True) -> str | None:
     here = snapshot.player.position
     memory = getattr(policy, STUCK_MEMORY, None)
     reached = memory[1] if memory is not None and memory[0] == snapshot.floor_key else frozenset()
-    stairs, frontiers = _stuck_goals(policy, snapshot)
+    found = deep_t1_verdict.verdict(policy, snapshot)
+    leaving = found is not None and found.kind == deep_t1_verdict.LEAVE
+    stairs, frontiers = _stuck_goals(policy, snapshot, explore=_explore_takes_over(
+        policy, snapshot, recall=recall, leaving=leaving))
     stairs -= reached
     goals = (stairs | frontiers) - reached
     if here in goals:
@@ -698,8 +716,6 @@ def stuck_key(policy, snapshot, *, recall: bool = True) -> str | None:
         return None
     if goals:
         walk = None
-        found = deep_t1_verdict.verdict(policy, snapshot)
-        leaving = found is not None and found.kind == deep_t1_verdict.LEAVE
         if leaving and stairs:
             # Stairs first under the verdict's leave (the module docstring): a nearer frontier
             # is not toured while a staircase the floor may be left by is reachable.
