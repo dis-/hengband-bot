@@ -72,7 +72,7 @@ from hengbot.warrior_loadout_evaluator import (
     WarriorLoadoutInputs,
     constitution_hp_bonus,
     constitution_with_bonus,
-    hp_inputs_as_read,
+    evaluator_inputs_as_read,
     intelligence_with_bonus,
     max_hp_with_con_bonus,
 )
@@ -854,7 +854,7 @@ class WarriorEvaluatorCache:
         encounters: tuple,
         offense_encounters: tuple | None = None,
     ) -> CachedWarriorLoadoutEvaluator:
-        context = (hp_inputs_as_read(inputs), encounters, offense_encounters)
+        context = (evaluator_inputs_as_read(inputs), encounters, offense_encounters)
         if self.context != context or self.evaluator is None:
             self.context = context
             self.evaluator = CachedWarriorLoadoutEvaluator(
@@ -1187,7 +1187,9 @@ def prepare_warrior_optimization(
         saving_base=saving_base(
             player.saving_skill, current, level=player.level,
             natural_wis=stats[2], intrinsic_wis=adjustments[2],
-            intrinsic_flags=intrinsic_flags),
+            intrinsic_flags=intrinsic_flags,
+            drained_wis=(player.stat_use[2] if "wis" in player.drained_stats
+                         and len(player.stat_use) > 2 else None)),
         natural_wis=stats[2],
         intrinsic_wis=adjustments[2],
     )
@@ -1443,9 +1445,11 @@ def _search_memory_key(
     given); the Magic-Eater's attack uses up to ``SUSTAINED_ATTACK_USES`` (``sustained_share``).
     Two more (n1-d life-017 2026-12-22, finale searches of 8 s cut and never remembered, run
     again in town while the background search's answer waited under another key): the board's
-    maximum HP as the evaluator reads it (``hp_inputs_as_read``: a timed heroism's +10 is no
+    maximum HP as the evaluator reads it (``evaluator_inputs_as_read``: a timed heroism's +10 is no
     input once the calibration gives the base HP) and the weapon proficiency as the search reads
-    it (``_items_as_read``: a hit's experience point leaves the answer as it was)."""
+    it (``_items_as_read``: a hit's experience point leaves the answer as it was).
+    The board's saving throw is left out once ``saving_base`` is known (``evaluator_inputs_as_read``),
+    and a WIS drain leaves ``saving_base`` as it was (saving_throw ``saving_base``)."""
     return search_key({
         "rules": equipment_rules.RULES_VERSION,
         "items": _items_as_read(items),
@@ -1454,7 +1458,7 @@ def _search_memory_key(
         "excluded": frozenset(excluded_item_ids),
         "identification_exempt": identification_incomplete_ids(
             items, identification_exempt_item_ids),
-        "inputs": replace(hp_inputs_as_read(inputs),
+        "inputs": replace(evaluator_inputs_as_read(inputs),
                           magic_eater=attack_uses_as_read(inputs.magic_eater)),
         "encounter_depth": encounter_depth,
         "knowledge": knowledge_key,
