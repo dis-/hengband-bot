@@ -31164,5 +31164,71 @@
       "loot-exploration"
     ],
     "evidence": "Coordinator 2026-12-23 (fit-dropper-spared-1222, owner 2026-12-14 80F+ efficiency): the step (policy._step_toward) toward a cell within MOVE_STEPS from which the use spares the good droppers; None with none."
+  },
+  "damaging_ground.py:step_off_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon boards only: None in town (snapshot.in_town).",
+    "evidence": "n1-d life-020 (2026-12-24, Angband 64F, a deep poison swamp): the one step key off ground that hurts, for a standstill, a quaff or a walk on over it (reason hazard:step-off, policy._step_toward). Called by leave_first around policy._decide and by the low-HP walk gate before its closing rest and wait; no independent progress.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "damaging_ground.py:_step_off": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Dungeon boards only: reached through step_off_key, which answers None in town.",
+    "evidence": "Data/selector result; no independent command or effect credit. the cell the step goes to: the safe ground across the crossing, else the step back; it records the crossing and claims the given-up hazard's avoid cells, no key.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "damaging_ground.py:_back_step": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Dungeon boards only: reached through step_off_key, which answers None in town.",
+    "evidence": "Data/selector result; no independent command or effect credit. the nearest safe cell's first step, as a position; no key.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "damaging_ground.py:_far_side_route": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Dungeon boards only: reached through step_off_key, which answers None in town.",
+    "evidence": "Data/selector result; no independent command or effect credit. the first step and the safe cell of a walk over the hazard, as positions; no key.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "damaging_ground.py:_far_side_step": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Dungeon boards only: reached through step_off_key, which answers None in town.",
+    "evidence": "Data/selector result; no independent command or effect credit. the first step of _far_side_route, as a position; no key.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "damaging_ground.py:_safe": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Dungeon boards only: reached through step_off_key, which answers None in town.",
+    "evidence": "Data/selector result; no independent command or effect credit. whether a grid is passable, free and no avoidable hazard; no key.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
   }
 }

@@ -7757,6 +7757,13 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                 lambda: self._low_hp_no_kit_hit_key(snapshot, hostiles))
             if answer is not None:
                 return answer
+        # A walk this gate stops on ground that hurts ends in the rest or wait below, and leave_first
+        # (inside ``_decide``) has already passed the walk by: the one answer to a standstill there
+        # is asked here.  n1-d life-020 (Angband 64F, 2026-12-24 10:53): the approach to a sensed T1
+        # crossed a poison swamp, was stopped at HP 333/639 and waited for the Recall on the deep
+        # swamp from HP 300 to death, an open door seven steps off.
+        if not step_off and (off := damaging_ground.step_off_key(self, snapshot, WAIT_KEY)) is not None:
+            key, step_off = off, True
         if step_off:
             # Nothing above answered: the crossing's step, not a rest or wait on the ground.
             self.last_reason = damaging_ground.STEP_REASON

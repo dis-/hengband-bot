@@ -20,11 +20,17 @@ HP is back at the mark, the floor changes, or QUIET_GAME_TURNS pass with no loss
 holds while the episode has broken a rest (a loss on the board after a rest was sent, the HP below
 the HP the rest started at) and the HP is still below the mark: the rest is not sent again, and the
 standstill's answer is the step off, the cure or the heal.  The first rest after a fight is never
-refused (no rest broken yet).  ``lethal`` adds that LETHAL_LOSSES more losses of the episode's
+refused (no rest broken yet).  ``lethal``: the loss goes on so, or the player stands on ground that
+hurts (damaging_ground ``hurts_here``: a loss every game tick, whatever was sent before it; n1-d
+life-020 below), and LETHAL_LOSSES more losses of the episode's
 largest would kill: the Healing reserve (healing_reserve ``prefer_cheaper``) gives way there as it
 does on the instant-death board, and the waits that stand still (the recall wait, recall_wait_rest
 ``key``; the walk gate's and the emergency ladder's last ``emergency:wait``) drink the heal first
 (``heal_key``: Healing, *Healing* or Life also cure poison and cuts, spells-status.cpp:389-411).
+
+n1-d life-020 (Zombie Magic-Eater Lv37, max HP 639, Angband 64F, 2026-12-24): a walk the low-HP gate
+stopped on a deep poison swamp became ``emergency:wait``, 12 boards, 20-35 a tick from HP 300 to
+death; no rest was sent, so none was broken, and its 9 Healing stayed in the finale's reserve.
 """
 from __future__ import annotations
 
@@ -86,8 +92,13 @@ def ongoing(policy, snapshot) -> bool:
 
 
 def lethal(policy, snapshot) -> bool:
-    """``ongoing``, and LETHAL_LOSSES more of the episode's largest loss reach the HP."""
-    if not ongoing(policy, snapshot):
+    """The loss goes on (``ongoing``, or an episode's on ground that hurts: the module docstring)
+    and LETHAL_LOSSES more of the episode's largest loss reach the HP."""
+    from hengbot import damaging_ground  # import cycle at load
+
+    episode = _episode(policy, snapshot)
+    if (episode is None or snapshot.player.hp >= episode[1]
+            or not (episode[4] or damaging_ground.hurts_here(policy, snapshot))):
         return False
     return snapshot.player.hp <= LETHAL_LOSSES * _episode(policy, snapshot)[3]
 
