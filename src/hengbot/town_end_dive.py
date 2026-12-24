@@ -35,13 +35,14 @@ TOWN_REASON = "town:town-end-dive"
 WAITS_PER_PICK = 1
 
 
-def key(policy: Any, snapshot: Any, refused_id: int) -> str | None:
+def key(policy: Any, snapshot: Any, refused_id: int, *,
+        allow_yeek_cave: bool = False) -> str | None:
     """Hold the deepest enterable dungeon below ``refused_id``'s landing and yield the board, or
     None when none fits (the caller's neighbour decides then)."""
     if getattr(policy, "_alternate_dungeon_reason", None) == REASON:
         # Picked on an earlier board of this visit: the pick skips the alternate it leaves.
         policy._alternate_dungeon = None
-    refused_depth, alternate = _pick(policy, snapshot, refused_id)
+    refused_depth, alternate = _pick(policy, snapshot, refused_id, allow_yeek_cave)
     if alternate is None:
         if getattr(policy, "_alternate_dungeon_reason", None) == REASON:
             policy._alternate_dungeon_reason = None
@@ -65,7 +66,8 @@ def key(policy: Any, snapshot: Any, refused_id: int) -> str | None:
     return WAIT_KEY
 
 
-def _pick(policy: Any, snapshot: Any, refused_id: int) -> tuple[int, int | None]:
+def _pick(policy: Any, snapshot: Any, refused_id: int,
+          allow_yeek_cave: bool = False) -> tuple[int, int | None]:
     """(``refused_id``'s recall landing, the deepest enterable dungeon below it or None): the
     finale's funds dive reading (``_pick_alternate_dungeon`` without the fallback depth floor).
 
@@ -73,7 +75,8 @@ def _pick(policy: Any, snapshot: Any, refused_id: int) -> tuple[int, int | None]
     ordinary landing that can progress, else a pinned guardian floor's climb landing
     (guardian_landing ``climb_landing``, the unlock of last resort: it never competes by depth with
     an ordinary landing), else a conquered dungeon's last floor (``dead_end_landing``: n1-a
-    life-550 Lv48 was sent to the conquered Orc cave 23F)."""
+    life-550 Lv48 was sent to the conquered Orc cave 23F).  ``allow_yeek_cave``: the reserved Yeek
+    cave is a candidate under the same checks (gate_ware_wait ``town_end_key``, before it waits)."""
     refused_depth = policy._dungeon_entry_depth(snapshot, refused_id, via_recall=True)
     dead_end = None
     for guardian_climb in (False, True):
@@ -82,7 +85,7 @@ def _pick(policy: Any, snapshot: Any, refused_id: int) -> tuple[int, int | None]
             alternate = policy._pick_alternate_dungeon(
                 snapshot, max_entry_depth=max(1, refused_depth - 1), prefer_deepest=True,
                 refused_dungeon=refused_id, depth_floor=False, excluded=excluded,
-                guardian_climb=guardian_climb)
+                guardian_climb=guardian_climb, allow_yeek_cave=allow_yeek_cave)
             if alternate is None or alternate == refused_id or alternate in excluded:
                 break
             if not dead_end_landing(policy, snapshot, alternate):
@@ -205,7 +208,7 @@ def stop_key(policy: Any, snapshot: Any, material: Any, end: Any) -> str | None:
     return key(policy, snapshot, target)
 
 
-def _target_dive_key(policy: Any, snapshot: Any) -> str | None:
+def _target_dive_key(policy: Any, snapshot: Any, *, allow_yeek_cave: bool = False) -> str | None:
     """``key`` for the refused target, or None while the dive is held or no target is set."""
     if held(policy):
         # Held already and the leaf still unmet: picking again would yield board after board.
@@ -213,7 +216,7 @@ def _target_dive_key(policy: Any, snapshot: Any) -> str | None:
     target = getattr(policy, "_target_dungeon_id", None)
     if target is None:
         return None
-    return key(policy, snapshot, target)
+    return key(policy, snapshot, target, allow_yeek_cave=allow_yeek_cave)
 
 
 def purse_short(policy: Any, snapshot: Any, leaf: str) -> bool:
