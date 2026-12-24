@@ -196,8 +196,11 @@ def big_hit_key(policy, snapshot) -> str | None:
     of the ladder below (n1-c life-228 cast Cure Light Wounds for the blindness of the 220 and
     209 hits).  Once a *Destruction* has landed after the latest hit (``ANSWERED``) nothing is
     asked until the attacker hits again; a hit on or after it (``HIT_AGAIN``: it stands outside
-    the circle) is answered by the self-teleport first, *Destruction* again only without one."""
-    from hengbot import destruction_use  # import cycle
+    the circle) is answered by the self-teleport first, *Destruction* again only without one.
+
+    Coordinator 2026-12-25: blind with neither, the last resort is the absorbed *Destruction* at any
+    success (destruction_use ``last_resort_key``), after the ladder's HP recovery potion."""
+    from hengbot import destruction_use, status_cure  # import cycle
     if not big_unseen_hit(policy, snapshot):
         return None
     answer = _answer(policy, snapshot)
@@ -209,9 +212,19 @@ def big_hit_key(policy, snapshot) -> str | None:
         if used is not None:
             return used
     teleport = _teleport_key(policy, snapshot)
-    if teleport is not None or answer == FRESH:
+    if teleport is not None:
         return teleport
-    return destruction_use.key(policy, snapshot, in_range=lambda *_args: True, suffix=BIG_HIT_SUFFIX)
+    if answer == HIT_AGAIN:
+        used = destruction_use.key(policy, snapshot, in_range=lambda *_args: True,
+                                   suffix=BIG_HIT_SUFFIX)
+        if used is not None:
+            return used
+    # Coordinator 2026-12-25 (n1-d life-021, Angband 29F): blind with no other means, the absorbed
+    # *Destruction* below 80% as the last resort (destruction_use ``last_resort_key``), but the
+    # HP recovery potion the emergency ladder drinks on this board stays first.
+    if status_cure.heals_first(policy, snapshot):
+        return None
+    return destruction_use.last_resort_key(policy, snapshot, suffix=BIG_HIT_SUFFIX)
 
 
 def _teleport_key(policy, snapshot) -> str | None:

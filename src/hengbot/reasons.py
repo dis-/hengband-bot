@@ -193,7 +193,8 @@ EMERGENCY_DESTRUCTION_PATTERN = "emergency:destruction*"
 _rows(EXCLUDED, "destruction_use",
       "owner 2026-11-04 「破壊の回数だけでは帰還しない」: it removes the enemies rather than "
       "leaving them (destruction_use: emergency:destruction[:<sight trigger>][:absorbed-power|"
-      ":realm-spell])",
+      ":realm-spell]; the blind last resort below 80%: "
+      "emergency:destruction:recall-wait-unseen:last-resort:absorbed-power, coordinator 2026-12-25)",
       EMERGENCY_DESTRUCTION_PATTERN)
 # The 99F/100F battle's ordinary *Destruction* in its own teleport's place off the 即死 board
 # (angband_finale_battle ``_escape_destruction_key``, owner 2026-11-14 and 2026-12-19): the same kind

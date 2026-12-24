@@ -3508,6 +3508,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "destruction_use.py:last_resort_key": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "destruction_use.py:loot_then_use": {
     "classification": "producer",
     "rows": [

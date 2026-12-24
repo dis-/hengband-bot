@@ -726,6 +726,15 @@ def _hp_recovery_first(policy, snapshot, *, instant_death: bool = False) -> bool
             and _hp_recovery_cure(policy, snapshot) is not None)
 
 
+def heals_first(policy, snapshot) -> bool:
+    """Blind: the emergency ladder's cure on this board is the HP recovery potion (``low_hp_heal``
+    below the low-HP line, else the heavy loss's ``_hp_recovery_first``)."""
+    return snapshot.player.blind and (
+        low_hp_heal(policy, snapshot, policy._physical_hostiles(snapshot),
+                    observed_loss=policy._attributable_observed_loss(snapshot)) is not None
+        or _hp_recovery_first(policy, snapshot))
+
+
 def cure_potion(policy, snapshot, *, instant_death: bool = False):
     """The potion for the treated status: blind and heavily hurt, the cheapest
     carried HP recovery potion (also confused again on the 即死 board,

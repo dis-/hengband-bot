@@ -1068,13 +1068,49 @@ def key(policy, snapshot, *, in_range=_threat_in_range, suffix="", leaving=None,
             return None
         policy.last_reason = REASON + suffix + (
             substitutes.CAST_SUFFIX if cast else SPELL_SUFFIX if spell else "")
+    _remember_use(policy, snapshot, leaving, powerful=bool(powerful))
+    return used
+
+
+def _remember_use(policy, snapshot, leaving, *, powerful) -> None:
+    """The use answered on this decision, for ``observe`` to settle and the record."""
     memory = _memory(policy)
-    memory.powerful = bool(powerful)
+    memory.powerful = powerful
     _note_use(policy, snapshot, memory, leaving)
     memory.pending = (snapshot.floor_key, snapshot.turn, snapshot.player.position)
     memory.pending_monsters = tuple(
         (monster.index, monster.race_id, monster.position.y, monster.position.x, monster.name)
         for monster in (*snapshot.visible_monsters, *snapshot.detected_monsters) if monster.hostile)
+
+
+LAST_RESORT_SUFFIX = ":last-resort"
+
+
+def last_resort_key(policy, snapshot, *, suffix="") -> str | None:
+    """Blind and not confused, with no reliable *Destruction* (``means_in_hand``) and no
+    teleport usable blind (threat_tiers ``blind_teleport_means``): the absorbed *Destruction* at
+    whatever success it has, else None.  The caller (recall_wait_teleport ``big_hit_key``, the
+    only one) holds the evidence of the threat.
+
+    Coordinator 2026-12-25, narrowing the owner's 2026-11-04 「成功率80%以上の*破壊*」 for this one
+    scene (as the 2026-12-08 stun cure casts a power below 80% with no curing potion carried):
+    n1-d life-021 (Zombie Magic-Eater Lv26, Angband 29F, 2026-12-24), blinded again by an unseen
+    darkness breath after every cure, held 15 Teleportation scrolls it could not read and the
+    absorbed *Destruction* with 5 charges at 45%, and cured the blindness until it died.  A failed
+    cast keeps the charge (the module docstring), so a failure is no fallback here: the next such
+    board asks again.  It is no means: ``holds_means``, ``usable``, ``success`` and
+    destruction_means do not read it, so the depth gates, the order against the other escapes and
+    the purchases keep ``RELIABLE_MIN_SUCCESS``."""
+    from hengbot import threat_tiers  # import cycle
+
+    if (not snapshot.player.blind or means_in_hand(policy, snapshot)
+            or threat_tiers.blind_teleport_means(policy, snapshot) is not None
+            or not _scene_holds(policy, snapshot, lambda *_args: True)):
+        return None
+    used = substitutes.cast(policy, snapshot, POWER, REASON + suffix + LAST_RESORT_SUFFIX,
+                            blind_ok=True, hallucination_ok=True)
+    if used is not None:
+        _remember_use(policy, snapshot, None, powerful=False)
     return used
 
 
