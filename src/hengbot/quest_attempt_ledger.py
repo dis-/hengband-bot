@@ -22,6 +22,13 @@ just after the floor is left (``failed``, ...) hold the count at entry, the larg
 the last board's on the floor (``breeders_entry``, ``breeders_max``, ``breeders_max_turn``,
 ``breeders_last``, ``breeders_last_turn``).
 
+A leave a plan reads itself (2026-12-25, n1-d life-023: Quest 25 was failed by its restock's Word of
+Recall and no row said why): the plan notes it on the board that reads (``note_leave_read``), and the
+row is written when the next board of that floor shows Recall active, so a read that did not happen
+leaves none.  Quest 25's row (``restock-recall``, quest25_battle_hall ``_restock_recall``) holds
+``arms`` (``lookouts`` / ``healing``), ``phase``, ``lookouts``, and the Healing potions at the entry
+(``healing_entry``) and at the read (``healing``); its turn and HP are the reading board's.
+
 The last statuses seen (``STATE``) are rebuilt from the first board of a process without a row
 (a transition during a restart is lost; the end-of-life dump still has the outcome).  Any failure
 of the record is printed, never raised.
@@ -70,6 +77,17 @@ def _write(policy: Any, rows: list) -> None:
         print(f"quest attempt ledger: {exc}", file=sys.stderr)
 
 
+def note_leave_read(policy: Any, snapshot: Any, event: str, **fields) -> None:
+    """The plan of this quest floor reads its leave on this board: the row waits in ``STATE`` for
+    the next board's proof (``_observe``).  Writes ``STATE`` alone."""
+    try:
+        seen = getattr(policy, STATE, None)
+        if seen is not None and seen["floor"]:
+            seen["leave_read"] = _row(policy, snapshot, seen["floor"], event, **fields)
+    except Exception as exc:  # noqa: BLE001 -- a record never stops the decision
+        print(f"quest attempt ledger: {type(exc).__name__}: {exc}", file=sys.stderr)
+
+
 def observe(policy: Any, snapshot: Any) -> None:
     """Every decision: the rows of the fixed quests' changes since the last board."""
     try:
@@ -115,6 +133,12 @@ def _observe(policy: Any, snapshot: Any) -> None:
     if seen is None:
         return
     rows = []
+    leave = seen.get("leave_read")
+    if leave is not None and leave["quest"] == floor_quest:
+        if snapshot.player.recalling:
+            rows.append(leave)
+        elif snapshot.turn == leave["turn"]:   # the reading board shown again: still waiting
+            getattr(policy, STATE)["leave_read"] = leave
     for quest_id, status in sorted(statuses.items()):
         before = seen["statuses"].get(quest_id, 0)
         if status != before:
