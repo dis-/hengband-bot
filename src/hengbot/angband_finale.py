@@ -355,10 +355,19 @@ def _missing(policy, snapshot, abilities, *, speed_met: bool, means_held: bool) 
 
 def board_missing(policy, snapshot) -> list:
     """The equipment conditions the board itself does not meet (the gear worn); a melee
-    character's are the melee table's gates (melee_finale ``board_missing``)."""
+    character's are the melee table's gates (melee_finale ``board_missing``), a ``SPELL`` one's its
+    own (spell_finale ``board_missing``, over ``gear_missing``)."""
     if _melee(snapshot):
         from hengbot import melee_finale  # import cycle
         return melee_finale.board_missing(policy, snapshot)
+    if finale_style.spell(snapshot):
+        from hengbot import spell_finale  # import cycle
+        return spell_finale.board_missing(policy, snapshot)
+    return gear_missing(policy, snapshot)
+
+
+def gear_missing(policy, snapshot) -> list:
+    """The conditions of the worn gear the DEVICE and the ``SPELL`` finale share."""
     worn = policy._missing_required_abilities(snapshot, FINALE_DEPTHS[0])
     from hengbot.policy_constants import DESTRUCTION_GATE_LABEL, SPEED_GATE_LABEL
     return _missing(policy, snapshot, _board_abilities(snapshot) - set(worn),
@@ -394,10 +403,12 @@ def owned_report_due(policy, snapshot, catalog) -> bool:
     piece of the kept set is no longer owned (``catalog``: the search's owned pieces).  Not while
     the worn loadout's own search is in the finale's rank (``keep_owned_best`` takes its set) nor
     in the check step (its own search)."""
-    from hengbot import finale_prep, melee_finale  # import cycle
+    from hengbot import finale_prep, melee_finale, spell_finale  # import cycle
     # A melee-finale candidate's set too (melee_finale ``readiness``, supervisor 2026-12-05): the
     # search ranks it by the melee finale's (warrior_optimization reads finale_style).
-    if (not snapshot.in_town or not (preparing(snapshot) or melee_finale.candidate(snapshot))
+    # The Mana Storm finale's once it is near (spell_finale ``reserve_due``).
+    if (not snapshot.in_town or not (preparing(snapshot) or melee_finale.candidate(snapshot)
+                                    or spell_finale.reserve_due(policy, snapshot))
             or finale_prep.dedicated_order(policy)
             or finale_prep.owned_search_due(policy)):
         return False
@@ -447,11 +458,11 @@ def readiness(policy, snapshot) -> dict:
                                 "source": memory(policy).owned_source,
                                 # Record only (coordinator 2026-12-16): the chosen set's INT,
                                 # Rockets' success and score; no decision reads it.
-                                "best": _owned_figures(policy) if chosen is not None else None},
+                                "best": owned_figures(policy) if chosen is not None else None},
             "equipment_worn": {"missing": worn, "ready": not worn}}
 
 
-def _owned_figures(policy) -> dict | None:
+def owned_figures(policy) -> dict | None:
     from hengbot.equipment_optimizer import finale_figures
     best = owned_set(policy)
     return None if best is None else finale_figures(best)

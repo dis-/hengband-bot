@@ -458,7 +458,15 @@ def set_missing(policy, snapshot, loadout, metrics) -> list:
     # 18/120 with sustain INT else 18/150, and water is scored, not required, both the
     # coordinator's of 2026-12-17): INT, CON and every required element (equipment_optimizer
     # ``FINALE_REQUIRED_RESISTANCES``), by name.
-    gates = finale_missing(EvaluatedLoadout(loadout, metrics))
+    entry = EvaluatedLoadout(loadout, metrics)
+    if finale_style.spell(snapshot):
+        # The same search's set, judged by the SPELL style's gates: resist blindness itself in place
+        # of the DEVICE's blindness-or-light, the INT line, the casts and the failure.
+        from hengbot import spell_finale  # import cycle
+        missing = [name for name in missing if name != "|".join(angband_finale.BLIND_OR_LITE)]
+        gates = spell_finale.set_gates(policy, snapshot, entry)
+    else:
+        gates = finale_missing(entry)
     return sorted(set(missing) | {gate for gate in gates if gate not in abilities})
 
 

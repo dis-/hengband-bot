@@ -1189,6 +1189,11 @@ class FinaleFigures:
     constitution: Callable[[int], int]
     max_hp: Callable[[int], int]
     power_success: Callable[[int, frozenset[int]], int | None]
+    # Mana Storm's casts per full MP (the SPELL style; None for the others): with
+    # ``power_success`` warrior_loadout_evaluator ``finale_attack_figures``.
+    spell_casts: Callable[[int, frozenset[int]], int | None] = lambda int_bonus, flags: None
+    # The lowest INT line any set of this style is judged by (the bound of ``stats_reachable``).
+    intelligence_minimum: int = FINALE_INT_MINIMUM_SUSTAINED
 
     def rank_key(self, speed: int, int_bonus: int, con_bonus: int, flags: frozenset[int]) -> tuple:
         memo = self.__dict__.get("_memo")
@@ -1209,7 +1214,8 @@ class FinaleFigures:
         return finale_key(
             flags, self.base_speed + speed, self.power_success(int_bonus, flags),
             max_hp=self.max_hp(con_bonus), intelligence=self.intelligence(int_bonus),
-            constitution=self.constitution(con_bonus), int_bonus=int_bonus, con_bonus=con_bonus)
+            constitution=self.constitution(con_bonus), int_bonus=int_bonus, con_bonus=con_bonus,
+            spell_casts=self.spell_casts(int_bonus, flags))
 
 
 @dataclass(frozen=True)
@@ -1463,7 +1469,7 @@ def finale_exhaustive_search(
     least = (SPEED_GATE_MINIMUM - figures.base_speed,
              # The lower line (sustain INT, ``finale_int_minimum``): a bound never cuts a set
              # whose sustain meets the gate; each leaf is judged on its own flags.
-             _least_bonus(figures.intelligence, FINALE_INT_MINIMUM_SUSTAINED),
+             _least_bonus(figures.intelligence, figures.intelligence_minimum),
              _least_bonus(figures.constitution, FINALE_CON_MINIMUM))
     frontiers = (_stat_frontiers(groups, least) if None not in least else None)
     stat_memo: dict[tuple, bool] = {}

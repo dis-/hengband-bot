@@ -568,7 +568,8 @@ class LoadoutMetrics:
     player_speed: int | None = None
     # The absorbed Rockets' success percent under this loadout's INT (me_loadout_offense
     # ``finale_power_success``, the game's cmd-magiceat.cpp rate unstunned); None for every
-    # class but the Magic-Eater.  Read by ``finale_rank`` only.
+    # class but the Magic-Eater; under the SPELL style's finale search Mana Storm's success.
+    # Read by ``finale_rank`` only.
     finale_power_success: int | None = None
     # The character with this loadout worn, as the finale's gates and score read it
     # (``FinaleReading``); None from a metrics without the evaluator's inputs (a test fake).
@@ -586,6 +587,9 @@ class FinaleReading:
     # The character's own TR flags (race, class, mutations: the calibration's
     # ``intrinsic_tr_flags``); a Zombie's cold, poison and nether resistances are here.
     intrinsic_flags: frozenset[int] = frozenset()
+    # The Mana Storms a full MP casts with it worn (mana_storm ``StormInputs``): the ``SPELL``
+    # style's reading, whose gates and score then replace the Rockets'; None for the others.
+    spell_casts: int | None = None
 
 
 @dataclass(frozen=True)
@@ -1543,6 +1547,9 @@ FINALE_SCORE_WEIGHTS = {
                             TR_RES_SOUND: 0.05},
     "power_success_full": 100,
     "power_shortfall_per_percent": 0.05,
+    # Mana Storm (``spell_casts`` read): each percent of failure is that percent of the storms
+    # lost, no more (the owner's 5% is the Rockets', whose success reaches 95-100).
+    "spell_shortfall_per_percent": 0.01,
 }
 
 
@@ -1552,14 +1559,16 @@ def finale_elements(flags: frozenset[int]) -> frozenset[int]:
         element for immunity, element in FINALE_IMMUNITY_ELEMENT.items() if immunity in flags}
 
 
-def finale_score(max_hp: int, speed: int, elements: frozenset[int], success: int | None) -> float:
+def finale_score(max_hp: int, speed: int, elements: frozenset[int], success: int | None,
+                 *, spell: bool = False) -> float:
     """The finale's additive score (``FINALE_SCORE_WEIGHTS``); ``success`` None (no absorbed
     Rockets' inputs, a class but the Magic-Eater) takes nothing off."""
     weights = FINALE_SCORE_WEIGHTS
     resist_share = 1.0 + sum(share for flag, share in weights["optional_resistance"].items()
                              if flag in elements)
     shortfall = 0 if success is None else max(0, weights["power_success_full"] - success)
-    success_share = max(0.0, 1.0 - weights["power_shortfall_per_percent"] * shortfall)
+    success_share = max(0.0, 1.0 - weights[
+        "spell_shortfall_per_percent" if spell else "power_shortfall_per_percent"] * shortfall)
     return max_hp * speed_energy(speed) * resist_share * success_share
 
 
@@ -1572,23 +1581,39 @@ def finale_int_minimum(flags: frozenset[int]) -> tuple[int, str]:
 
 
 def finale_gate_failures(flags: frozenset[int], speed: int, intelligence: int | None,
-                         constitution: int | None) -> tuple[str, ...]:
+                         constitution: int | None, *, spell_casts: int | None = None,
+                         success: int | None = None) -> tuple[str, ...]:
     """The finale's gates ``flags`` (worn and the character's own) and the figures miss: resist
     curse, resist blindness or light, telepathy, the speed gate, the INT line
     (``finale_int_minimum``), CON 18/200 and every required element.  A stat the metrics do not
-    read (None) is not judged."""
+    read (None) is not judged.
+
+    With ``spell_casts`` read (the Mana Storm finale) the same gates with that style's three in
+    place of the Rockets': resist blindness itself (the cast command is refused while blind), the
+    INT line of mana_storm, and its casts per full MP and failure (``success``)."""
+    if spell_casts is not None:
+        from hengbot import mana_storm  # import cycle
+        blind, blind_gate = {TR_RES_BLIND}, "resist_blind"
+        minimum, gate = mana_storm.INT_LINE, mana_storm.INT_LINE_LABEL
+    else:
+        blind, blind_gate = {TR_RES_BLIND, TR_RES_LITE}, "resist_blind|resist_lite"
+        minimum, gate = finale_int_minimum(flags)
     failures = []
     if TR_RES_CURSE not in flags:
         failures.append("resist_curse")
-    if not flags & {TR_RES_BLIND, TR_RES_LITE}:
-        failures.append("resist_blind|resist_lite")
+    if not flags & blind:
+        failures.append(blind_gate)
     if TR_TELEPATHY not in flags:
         failures.append("telepathy")
     if not meets_speed_gate(speed):
         failures.append(SPEED_GATE_LABEL)
-    minimum, gate = finale_int_minimum(flags)
     if intelligence is not None and intelligence < minimum:
         failures.append(gate)
+    if spell_casts is not None:
+        if spell_casts < mana_storm.MIN_CASTS_PER_MP:
+            failures.append(mana_storm.CASTS_GATE)
+        if success is not None and 100 - success > mana_storm.MAX_FAILURE:
+            failures.append(mana_storm.FAILURE_GATE)
     if constitution is not None and constitution < FINALE_CON_MINIMUM:
         failures.append(FINALE_CON_GATE)
     elements = finale_elements(flags)
@@ -1599,16 +1624,17 @@ def finale_gate_failures(flags: frozenset[int], speed: int, intelligence: int | 
 
 def finale_key(flags: frozenset[int], speed: int, success: int | None, *,
                max_hp: int, intelligence: int | None, constitution: int | None,
-               int_bonus: int, con_bonus: int) -> tuple:
+               int_bonus: int, con_bonus: int, spell_casts: int | None = None) -> tuple:
     """The finale's order of one set (``finale_rank``, and the finale's exhaustive search of
     warrior_loadout_search, which builds the same figures from the items' sums): every gate met,
     then the number of gates met, then the score (``finale_score``); ties as before, the Rockets'
     success up to 95%, the permanent speed, the resisted elements, telepathy, INT, CON."""
-    failures = finale_gate_failures(flags, speed, intelligence, constitution)
-    gates = 6 + len(FINALE_REQUIRED_RESISTANCES)
+    failures = finale_gate_failures(flags, speed, intelligence, constitution,
+                                    spell_casts=spell_casts, success=success)
+    gates = 6 + len(FINALE_REQUIRED_RESISTANCES) + (0 if spell_casts is None else 2)
     elements = finale_elements(flags)
     return (not failures, gates - len(failures),
-            finale_score(max_hp, speed, elements, success),
+            finale_score(max_hp, speed, elements, success, spell=spell_casts is not None),
             min(success or 0, FINALE_POWER_SUCCESS),
             speed, len(elements), TR_TELEPATHY in flags, int_bonus, con_bonus)
 
@@ -1639,7 +1665,8 @@ def finale_rank(entry: EvaluatedLoadout) -> tuple:
         intelligence=reading.intelligence if reading is not None else None,
         constitution=reading.constitution if reading is not None else None,
         int_bonus=_stat_bonus(entry.loadout, TR_INT),
-        con_bonus=_stat_bonus(entry.loadout, TR_CON))
+        con_bonus=_stat_bonus(entry.loadout, TR_CON),
+        spell_casts=reading.spell_casts if reading is not None else None)
 
 
 def finale_figures(entry: EvaluatedLoadout) -> dict | None:
@@ -1652,7 +1679,11 @@ def finale_figures(entry: EvaluatedLoadout) -> dict | None:
         return None
     success = getattr(metrics, "finale_power_success", None)
     score = finale_score(reading.max_hp, loadout_speed(metrics),
-                         finale_elements(_finale_flags(entry)), success)
+                         finale_elements(_finale_flags(entry)), success,
+                         spell=reading.spell_casts is not None)
+    if reading.spell_casts is not None:
+        return {"int": reading.intelligence, "storm_success": success,
+                "storm_casts": reading.spell_casts, "score": round(score, 1)}
     return {"int": reading.intelligence, "rockets": success, "score": round(score, 1)}
 
 
@@ -1662,7 +1693,9 @@ def finale_missing(entry: EvaluatedLoadout) -> tuple[str, ...]:
     return finale_gate_failures(
         _finale_flags(entry), loadout_speed(entry.metrics),
         reading.intelligence if reading is not None else None,
-        reading.constitution if reading is not None else None)
+        reading.constitution if reading is not None else None,
+        spell_casts=reading.spell_casts if reading is not None else None,
+        success=getattr(entry.metrics, "finale_power_success", None))
 
 
 def finale_conditions_met(entry: EvaluatedLoadout) -> bool:

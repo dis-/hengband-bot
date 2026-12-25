@@ -35,7 +35,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from hengbot import realm_spells
+from hengbot import caster_mana, realm_spells
 from hengbot.policy_constants import speed_energy
 from hengbot.restore_mana_target import CARRY_FACTOR, TARGET_HP_SHARE, killed
 
@@ -165,12 +165,48 @@ def figures(level: int, max_mp: int, spell_cost: int, fail: int,
 
 
 def projected(level: int, index: int, exp: int = 0, *, dec_mana: bool = False,
+              easy_spell: bool = False,
               race_int_adj: int = AMBERITE_INT_ADJ, glove_cumbers: bool = False,
               armour_weight: int = 0) -> Figures:
     """``figures`` from the formulas alone (the table, and the INT line's derivation)."""
     return figures(level, max_mana(level, index, race_int_adj=race_int_adj,
                                    glove_cumbers=glove_cumbers, armour_weight=armour_weight),
-                   cost(exp, dec_mana=dec_mana), failure(level, index, exp, dec_mana=dec_mana))
+                   cost(exp, dec_mana=dec_mana),
+                   failure(level, index, exp, dec_mana=dec_mana, easy_spell=easy_spell))
+
+
+def proficiency_at(spell_cost: int | None, *, dec_mana: bool = False) -> int:
+    """The least proficiency whose cost is ``spell_cost`` or less, read from the cost the spell list
+    showed (no list shows the proficiency); 0 without a cost."""
+    if spell_cost is None:
+        return 0
+    return next((exp for exp in range(realm_spells.SPELL_EXP_MASTER + 1)
+                 if cost(exp, dec_mana=dec_mana) <= spell_cost), 0)
+
+
+@dataclass(frozen=True)
+class StormInputs:
+    """What a loadout does to Mana Storm: the character's own figures, for the finale's loadout
+    evaluator (warrior_loadout_evaluator, the ``SPELL`` style's place of the Magic-Eater's inputs)."""
+
+    level: int
+    natural_int: int
+    intrinsic_int: int
+    exp: int = 0
+
+    def intelligence(self, int_bonus: int) -> int:
+        from hengbot.warrior_equipment_evaluator import modify_stat_value  # import cycle
+        return modify_stat_value(self.natural_int, self.intrinsic_int + int_bonus)
+
+    def figures(self, int_bonus: int, flags: frozenset, *, glove_cumbers: bool = False,
+                armour_weight: int = 0) -> Figures:
+        """The figures with the gear's INT ``int_bonus`` and ``flags`` worn.  The loadout's order
+        reads the gloves and the armour weight nowhere (the exhaustive search sums INT and flags
+        only); ``set_figures`` counts them for the chosen set."""
+        return projected(self.level, int_index(self.intelligence(int_bonus)), self.exp,
+                         dec_mana=caster_mana.TR_DEC_MANA in flags,
+                         easy_spell=caster_mana.TR_EASY_SPELL in flags,
+                         glove_cumbers=glove_cumbers, armour_weight=armour_weight)
 
 
 # The INT line (supervisor 2026-12-16, derived here and pinned by tests/test_chaos_finale_mana_
@@ -187,6 +223,9 @@ MIN_CASTS_PER_MP = 6
 MAX_FAILURE = 30
 INT_LINE = 188            # 18/170 displayed
 INT_LINE_LABEL = "spell_int_18/170"
+# The readiness rows of the two (spell_finale ``spell_rows``) and the loadout's gates of the same
+# names (equipment_optimizer ``finale_gate_failures``).
+CASTS_GATE, FAILURE_GATE = "mana_storm_casts", "mana_storm_failure"
 
 
 def derived_int_line(race_int_adj: int = AMBERITE_INT_ADJ) -> int:

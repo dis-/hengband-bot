@@ -12,6 +12,7 @@ from hengbot.equipment_optimizer import FinaleReading, Loadout, LoadoutMetrics, 
 from hengbot.caster_mana import mana_utility
 from hengbot.equipment_utility import utility_value
 from hengbot.launcher_damage import LAUNCHER_PROPERTIES, plain_ammo_turn_damage
+from hengbot.mana_storm import StormInputs
 from hengbot.me_loadout_offense import (
     TR_INT,
     MagicEaterOffenseInputs,
@@ -131,6 +132,8 @@ class WarriorLoadoutInputs:
     # Class 16 only (me_loadout_offense, owner 2026-11-08): the held absorbed
     # attack powers whose INT-dependent fail rate scores ``device_dps``.
     magic_eater: MagicEaterOffenseInputs | None = None
+    # The SPELL finale's search only (warrior_optimization): what a loadout does to Mana Storm.
+    storm: StormInputs | None = None
     # The board's saving throw without the worn gear's terms (saving_throw):
     # each loadout adds its own resist / vulnerability to curse, WIS index and
     # anti-magic floor.  None scores every loadout at defense.saving_skill.
@@ -272,9 +275,25 @@ def max_hp_with_con_bonus(inputs: WarriorLoadoutInputs, con_bonus: int) -> int:
 
 def intelligence_with_bonus(inputs: WarriorLoadoutInputs, int_bonus: int) -> int | None:
     """The displayed INT with the gear's INT ``int_bonus``: the Magic-Eater's inputs read it
-    (me_loadout_offense); None without them."""
+    (me_loadout_offense), the SPELL finale's its own (mana_storm ``StormInputs``); None without
+    either."""
+    if inputs.storm is not None:
+        return inputs.storm.intelligence(int_bonus)
     magic_eater = getattr(inputs, "magic_eater", None)
     return None if magic_eater is None else loadout_intelligence(magic_eater, int_bonus)
+
+
+def finale_attack_figures(inputs: WarriorLoadoutInputs, int_bonus: int,
+                          flags: frozenset[int]) -> tuple[int | None, int | None]:
+    """(the finale's attack's success percent, Mana Storm's casts per full MP) with the gear's INT
+    ``int_bonus`` and ``flags`` (worn and the character's own): the Magic-Eater's Rockets and None,
+    the SPELL finale's Mana Storm and its casts, (None, None) for every other search.  The
+    evaluator and the exhaustive search (warrior_optimization ``finale_seed_loadouts``) both read
+    this one."""
+    if inputs.storm is not None:
+        figures = inputs.storm.figures(int_bonus, flags)
+        return 100 - figures.fail, figures.casts
+    return finale_power_success(getattr(inputs, "magic_eater", None), int_bonus, flags), None
 
 
 def loadout_finale_reading(loadout: Loadout, inputs: WarriorLoadoutInputs) -> FinaleReading:
@@ -286,6 +305,9 @@ def loadout_finale_reading(loadout: Loadout, inputs: WarriorLoadoutInputs) -> Fi
         intelligence=intelligence_with_bonus(inputs, _pval_total(loadout, TR_INT)),
         constitution=constitution_with_bonus(inputs, _pval_total(loadout, TR_CON)),
         intrinsic_flags=inputs.defense.intrinsic_flags,
+        spell_casts=finale_attack_figures(
+            inputs, _pval_total(loadout, TR_INT),
+            loadout.flags | inputs.defense.intrinsic_flags)[1],
     )
 
 
@@ -600,9 +622,9 @@ def _combine_warrior_results(
         evaluation_complete=complete,
         device_dps=device_dps,
         player_speed=player_speed,
-        finale_power_success=finale_power_success(
-            getattr(inputs, "magic_eater", None), _pval_total(loadout, TR_INT),
-            loadout.flags | inputs.defense.intrinsic_flags),
+        finale_power_success=finale_attack_figures(
+            inputs, _pval_total(loadout, TR_INT),
+            loadout.flags | inputs.defense.intrinsic_flags)[0],
         finale_reading=loadout_finale_reading(loadout, inputs),
     )
     return WarriorLoadoutResult(

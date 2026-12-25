@@ -14,6 +14,8 @@ replaying the visit's town-arrival checkpoint through ``choose_key``) and the di
 
 import tests  # noqa: F401 -- isolate runtime paths
 
+import hashlib
+import json
 import lzma
 import pickle
 import unittest
@@ -22,7 +24,7 @@ from pathlib import Path
 from unittest import mock
 
 from hengbot import warrior_optimization
-from hengbot.loadout_memory import SearchMemory, _digest
+from hengbot.loadout_memory import SearchMemory
 from hengbot.me_loadout_offense import attack_uses_as_read
 from hengbot.monrace_knowledge import load_monrace_knowledge
 
@@ -75,7 +77,12 @@ class WisDrainKeyTest(unittest.TestCase):
         worker = replace(
             self.inputs, current_hp=0, magic_eater=attack_uses_as_read(self.inputs.magic_eater),
             defense=replace(self.inputs.defense, saving_skill=WORKER_SAVING))
-        self.assertEqual(_digest(worker), RECORDED["worker_inputs_digest"])
+        # The digest was recorded before the inputs carried ``storm`` (the SPELL finale's, None here).
+        form = warrior_optimization._canonical_optimizer_input(worker)
+        self.assertIsNone(form.pop("storm"))
+        encoded = json.dumps(form, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+        self.assertEqual(hashlib.sha256(encoded.encode("utf-8")).hexdigest(),
+                         RECORDED["worker_inputs_digest"])
 
     def test_the_drained_boards_key_is_the_undrained_ones(self):
         # TEST_FAKERY_LINT_ALLOW: recorded-mutated: the WIS drain taken back (the worker's

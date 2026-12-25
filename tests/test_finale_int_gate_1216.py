@@ -107,7 +107,7 @@ class FinaleIntGateTest(unittest.TestCase):
         self.assertEqual(figures, {"int": 148, "rockets": 88, "score": round(score, 1)})
         policy = SimpleNamespace()
         setattr(policy, angband_finale.MEMORY, SimpleNamespace(owned_best=chosen))
-        self.assertEqual(angband_finale._owned_figures(policy), figures)
+        self.assertEqual(angband_finale.owned_figures(policy), figures)
         getattr(policy, angband_finale.MEMORY).report = {
             "equipment_owned": {"missing": [], "ready": True, "judged": "owned-search",
                                 "best": figures}}
