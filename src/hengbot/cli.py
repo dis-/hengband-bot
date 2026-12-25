@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Iterable, Mapping
 
 from hengbot import ability_sources
+from hengbot import best_case_gear
 from hengbot import angband_finale
 from hengbot import angband_finale_battle
 from hengbot import __version__ as HENGBOT_VERSION
