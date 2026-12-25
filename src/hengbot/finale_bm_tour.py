@@ -173,11 +173,33 @@ def supplies_first(policy: Any, snapshot: Any) -> bool:
                 and shortage(policy, snapshot) > 0)
 
 
+def owed(policy: Any, snapshot: Any) -> bool:
+    """Whether the Black Markets still owe this character a supply: the one answer to "does the
+    circuit go on", read by the departure that starts its legs (finale_hold ``black_market_due``)
+    and by the owners whose way home waits for it (``holds_town``).
+
+    The Restore Mana's carry is unknown until a Wand of Rockets is absorbed (restore_mana_target
+    ``plan``).  No market can fill an unknown carry, so it is not owed: what is short is the
+    Rockets, which the dungeon gives, and the departure keeps the owner's 2026-11-19 95F
+    exploration.  With Angband's recall refused for its depth (finale_hold ``applies``) that
+    departure does not exist: the circuit goes on there, and its gold line ends in the dive.
+
+    n1-e life-026 2026-12-25 04:11:03 (133 Restore Mana, no Rocket absorbed, every other supply
+    owned): the departure read the unready row and paid the inn to Morivant, the staff sequence
+    read ``shortage`` 0 there and paid it back to the Outpost, 500 gold a leg, 253,000 gold until
+    the town-residence stop."""
+    if shortage(policy, snapshot) > 0:
+        return True
+    from hengbot import finale_hold  # import cycle
+    return (angband_finale.restore_mana_carry(policy, snapshot) is None
+            and finale_hold.applies(policy, snapshot))
+
+
 def holds_town(policy: Any, snapshot: Any) -> bool:
     """The circuit is under way: an owner's plain way back to its home town waits."""
     tour = record(policy)
     return (tour is not None and tour.closed is None and snapshot.in_town
-            and shortage(policy, snapshot) > 0)
+            and owed(policy, snapshot))
 
 
 def observe(policy: Any, snapshot: Any) -> None:
