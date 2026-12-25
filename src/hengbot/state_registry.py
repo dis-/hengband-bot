@@ -2651,6 +2651,9 @@ _ONCE = "the record's own once-per-process mark: a new process reads its record 
 _CACHE = "the record's own write cache: a new process writes its first record"
 
 RESTART = {
+    # restock_wait ``wait_ware``: read only with the wait it belongs to, which is per process too.
+    "_town_restock_waiting_ware": Restart(MAY_BE_LOST, "restock_wait",
+                                          "lost with its wait: a new process begins one again"),
     # anaguma ``_wall_passer_on_floor`` (n1c-248-anaguma-explore-loop-1223).
     "_anaguma_wall_passer_seen": Restart(MAY_BE_LOST, "anaguma",
                                          "the next board that shows the wall-passer reads it again"),

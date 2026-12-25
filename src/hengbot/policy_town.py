@@ -5656,7 +5656,8 @@ class TownMixin:
                             "restocked-recall-unavailable"
                         )
                     return
-                self._retry_after_store_restock(snapshot, recall_stores)
+                self._retry_after_store_restock(
+                    snapshot, recall_stores, ware=restock_wait.RECALL)
                 return
             # Above the dive's own line (``_recall_adequate``) the shortfall of the stock target
             # neither mines nor waits: the town end departs with it (restock_wait, n1-b life-427
@@ -5664,7 +5665,8 @@ class TownMixin:
             if not self._recall_departure_ready(snapshot) and not self._recall_adequate(snapshot):
                 if self._start_fundraising(snapshot, fundraising_route.DEPARTURE_SHORTAGE):
                     return
-                self._retry_after_store_restock(snapshot, recall_stores)
+                self._retry_after_store_restock(
+                    snapshot, recall_stores, ware=restock_wait.RECALL)
                 return
         shortages = (
             (not self._food_ready(snapshot), STORE_MAGIC if snapshot.player.food_type == FOOD_TYPE_MANA else STORE_GENERAL),
@@ -5678,9 +5680,28 @@ class TownMixin:
                     self._retry_after_store_restock(snapshot, (store_type,))
                 return
         cure_stores = (STORE_TEMPLE, STORE_ALCHEMIST)
-        if not self._cure_critical_ready(snapshot) and all(store in self._town_store_attempted for store in cure_stores):
+        def cure_tried():
+            # A shelf still known sold out from the last visit is tried: no route walks into it before
+            # its restock (n1-c life-250 2026-12-25 13:26:31, 1 potion of 10, the Temple not entered
+            # this visit, so no wait began).
+            return all(self._shelf_stop_tried(snapshot, store, "cure-critical") for store in cure_stores)
+        # A begun wait runs to its own release, which opens the shops again: the attempts it began on
+        # expire first (STORE_RETRY_TURNS) when the shelves were seen several waits ago.
+        cure_waiting = (self._town_restock_wait_until is not None
+                        and restock_wait.wait_ware(self) == restock_wait.CURE)
+        if not self._cure_critical_ready(snapshot) and (cure_waiting or cure_tried()):
             if not self._start_fundraising(snapshot, fundraising_route.DEPARTURE_SHORTAGE):
-                self._retry_after_store_restock(snapshot, cure_stores)
+                released = self._retry_after_store_restock(snapshot, cure_stores, ware=restock_wait.CURE)
+                if cure_waiting and released is not None:
+                    if cure_tried():
+                        # Still known sold out, so no route goes there: the wait goes on.
+                        self._retry_after_store_restock(snapshot, cure_stores, ware=restock_wait.CURE)
+                    else:
+                        # The visit's plan holds both shops as completed stops, and their pages seen
+                        # before the restock say no shop sells it (``_supply_store_obtainable``).
+                        for store in cure_stores:
+                            self._town_supplier_stock.pop(store, None)
+                            self._rearm_town_store_for_new_work(store)
             return
         if self._retry_processed_home_identification(snapshot) or self._start_identification_fundraising(snapshot):
             return
@@ -7523,13 +7544,28 @@ class TownMixin:
         return self._town_blocked_key(snapshot)
 
     @claims(ClaimOwner.SHOP_BUY)
-    def _town_restock_wait_key(self, snapshot: Snapshot) -> str | None:
-        """Offer a live stock-turnover remedy, including one installed now."""
+    def _town_restock_wait_key(
+        self, snapshot: Snapshot, *, circuit_asked: bool = False
+    ) -> str | None:
+        """Offer a live stock-turnover remedy, including one installed now.
+
+        ``circuit_asked``: this board asked the supplier circuit
+        (``_cross_town_shopping_key``) just before and it gave no leg.  The Cure
+        Critical wait answers only there: another town comes before waiting
+        (coordinator 2026-12-03), and the earlier callers leave it installed.
+        """
+        if restock_wait.wait_ware(self) == restock_wait.CURE:
+            if not circuit_asked:
+                return None
+            if not restock_wait.wait_bound_left(self):
+                # As the recall's: a wait the deadline would turn into a stop is no wait.
+                restock_wait.drop_wait(self)
+                return None
         if (restock_wait.recall_wait_installed(self)
                 and not restock_wait.recall_wait_admissible(self, snapshot)):
             # The recall's wait cannot end in a purchase the departure needs (restock_wait):
             # the recall departure owner below hands the visit to the town end.
-            restock_wait.drop_recall_wait(self)
+            restock_wait.drop_wait(self)
             return None
         if (
             not self._town_restock_suppressed
@@ -8332,7 +8368,7 @@ class TownMixin:
                 # The supplier/terminal evaluators above can install a remedy
                 # on this very board, after the early restock check already ran.
                 # Offer its existing producer before declaring no owner left.
-                restock = self._town_restock_wait_key(snapshot)
+                restock = self._town_restock_wait_key(snapshot, circuit_asked=True)
                 if restock is not None:
                     return restock
                 if guardian_blocked and not snapshot.player.recalling:
@@ -8485,7 +8521,7 @@ class TownMixin:
                         if not guardian_blocked else None)
             if stockout is not None:
                 return stockout
-            restock = self._town_restock_wait_key(snapshot)
+            restock = self._town_restock_wait_key(snapshot, circuit_asked=True)
             if restock is not None:
                 return restock
             self._town_blocked_reason = "departure-unsatisfiable"

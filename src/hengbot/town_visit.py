@@ -447,6 +447,8 @@ class TownHolds(_Holds):
     # The restock wait: until when, for which stores, what was rechecked.
     restock_wait_until: int | None = None
     restock_waiting_for: tuple[int, ...] = ()
+    # The ware that wait is for (restock_wait ``wait_ware``).
+    restock_waiting_ware: str | None = None
     restock_rechecked: set[int] = field(default_factory=set)
     restock_waited_turns: int = 0
     restock_last_wait_turn: int | None = None
@@ -496,6 +498,7 @@ HOLD_LEGACY_NAMES = {
     "_terminal_pack_space_signature": "terminal_pack_space_signature",
     "_town_restock_wait_until": "restock_wait_until",
     "_town_restock_waiting_for": "restock_waiting_for",
+    "_town_restock_waiting_ware": "restock_waiting_ware",
     "_town_restock_rechecked": "restock_rechecked",
     "_town_restock_waited_turns": "restock_waited_turns",
     "_town_restock_last_wait_turn": "restock_last_wait_turn",

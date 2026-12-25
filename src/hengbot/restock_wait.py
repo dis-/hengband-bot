@@ -39,6 +39,14 @@ rule 2: no stop).
 Otherwise the town end answers (``town_terminal.town_end_key``): the leaf's rescues, then the
 waiver at the adequacy line, the 1F mining cycle below it (which waits on Home's cash wares,
 owner 2026-11-18), and the departure when that is spent (owner 2026-11-30).
+
+The Cure Critical Wounds wait (policy_town ``_town_terminal_transitions``) uses the same two shops
+and was dropped as an unneeded recall wait: n1-c life-250 2026-12-25 09:38:06, 1 potion of 10, sold
+out, 58,518 gold, recall adequate, stopped town:blocked:departure-unsatisfiable.  The wait records
+its ware (``wait_ware``).  The cure's answers after the supplier circuit has no town left (policy_town
+``_town_restock_wait_key`` ``circuit_asked``) and under the same stage bound (``wait_bound_left``);
+its price is not asked.  It runs to its own release, which opens both shops to the
+errand plan again; the wait ends in the purchase, or in the town end's stop when the bound is spent.
 """
 from __future__ import annotations
 
@@ -48,6 +56,9 @@ from hengbot.model import STORE_ALCHEMIST, STORE_TEMPLE
 from hengbot.town_visit_plan import stage_of, stage_room
 
 RECALL_STORES = (STORE_TEMPLE, STORE_ALCHEMIST)
+# The wares a wait is told apart by (``wait_ware``).
+RECALL = "recall"
+CURE = "cure-critical"
 # The stage the wait's operations count in (town_arbiter: ``town:wait-restock`` is shop-buy's).
 WAIT_STAGE = stage_of("shop-buy")
 # The counted operations of one restock cycle: the rest (RESTOCK_WAIT_MACRO) and the re-observed
@@ -92,13 +103,32 @@ def town_end_key(policy: Any, board: Any) -> str | None:
     return policy._recall_restock_key(board)
 
 
+def cure_town_end_key(policy: Any, board: Any, conditions) -> str | None:
+    """The installed Cure Critical wait in place of the town end's stop on that leaf alone, or None.
+
+    n1-c life-250 2026-12-25 13:26:31 (town:blocked:survival:cure_critical_ready): every other town
+    tried, 1 potion of 10.  The town end's rescues (departure_rescues ``cross-town``) have asked the
+    supplier circuit by then."""
+    if tuple(conditions) != ("cure_critical_ready",) or wait_ware(policy) != CURE:
+        return None
+    return policy._town_restock_wait_key(board, circuit_asked=True)
+
+
+def wait_ware(policy: Any) -> str | None:
+    """The ware the installed restock wait is for: the one answer to "whose wait is this"
+    (``_retry_after_store_restock`` records it; its stores do not say it, Word of Recall and Cure
+    Critical wait on the same two).  ``RECALL``, ``CURE``, or None: no wait installed, or one no
+    reader tells apart (light, food, Teleportation, the Identify and mining wares, the gate's)."""
+    return policy._town_restock_waiting_ware if policy._town_restock_waiting_for else None
+
+
 def recall_wait_installed(policy: Any) -> bool:
-    """The installed wait is the recall suppliers' (``_retry_after_store_restock``)."""
-    return set(policy._town_restock_waiting_for or ()) == set(RECALL_STORES)
+    """The installed wait is Word of Recall's (``wait_ware``)."""
+    return wait_ware(policy) == RECALL
 
 
-def drop_recall_wait(policy: Any) -> None:
-    """Forget the recall restock cycle (its wait, its rechecks)."""
+def drop_wait(policy: Any) -> None:
+    """Forget the restock cycle of the Temple and the Alchemist (its wait, its rechecks)."""
     policy._town_restock_waiting_for = ()
     policy._town_restock_wait_until = None
     policy._town_restock_rechecked.difference_update(RECALL_STORES)
@@ -107,7 +137,7 @@ def drop_recall_wait(policy: Any) -> None:
 def unwaitable_key(policy: Any, board: Any) -> str:
     """The recall may not wait: the town end answers the visit."""
     from hengbot.town_terminal import town_end_key  # import cycle
-    drop_recall_wait(policy)
+    drop_wait(policy)
     print(f"<restock-unwaitable> recall adequate={policy._recall_adequate(board)} "
           f"purchase_after_wait={recall_purchase_after_wait(policy, board)} "
           f"gold={board.player.gold}", flush=True)

@@ -1155,9 +1155,11 @@ class ShopMixin(InStoreMixin):
         )
 
     def _retry_after_store_restock(
-        self, snapshot: Snapshot, store_types: tuple[int, ...]
+        self, snapshot: Snapshot, store_types: tuple[int, ...], *, ware: str | None = None
     ) -> int | None:
-        """Wait for stock turnover, then make the relevant shops eligible again."""
+        """Wait for stock turnover, then make the relevant shops eligible again.
+
+        ``ware``: what the wait is for, where a reader asks (restock_wait ``wait_ware``)."""
         if self._town_restock_last_wait_turn is not None:
             self._town_restock_waited_turns += max(
                 0,
@@ -1185,6 +1187,7 @@ class ShopMixin(InStoreMixin):
                         store_type, None)
                     return store_type
         self._town_restock_waiting_for = store_types
+        self._town_restock_waiting_ware = ware
         if self._town_restock_wait_until is None:
             self._town_restock_wait_until = snapshot.turn + STORE_RESTOCK_WAIT_TURNS
             return None

@@ -237,6 +237,7 @@ class RecallStockoutSurplusPins(unittest.TestCase):
                     ),
                 )
             policy._town_restock_waiting_for = (STORE_TEMPLE, STORE_ALCHEMIST)
+            policy._town_restock_waiting_ware = restock_wait.RECALL
             policy._town_restock_wait_until = snapshot.turn + 3000
             self.assertFalse(restock_wait.recall_wait_admissible(policy, page))
             policy._observe_restock_supplier_page(page)

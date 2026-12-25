@@ -31,7 +31,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from hengbot import ability_sources, town_end_dive
+from hengbot import ability_sources, restock_wait, town_end_dive
 from hengbot.model import STORE_ARMOURY, STORE_BLACK
 
 # The shops whose shelves can hold a worn piece of a depth row: the Black Market's egos and
@@ -57,7 +57,9 @@ def town_end_key(policy: Any, board: Any, conditions) -> str | None:
     missing = wares(policy, board)
     if not missing:
         return None
-    waiting = policy._town_restock_wait_until is not None
+    # A Cure Critical wait still behind the supplier circuit is not begun (restock_wait).
+    waiting = (policy._town_restock_wait_until is not None
+               and restock_wait.wait_ware(policy) != restock_wait.CURE)
     released = policy._retry_after_store_restock(board, WAIT_STORES)
     if released is not None:
         print(f"<gate-ware-restock> released={released} missing={','.join(sorted(missing))}",

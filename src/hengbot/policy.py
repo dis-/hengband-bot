@@ -12236,7 +12236,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                 # here (fundraising cause recall-price) whatever the recall carried and
                 # whether a digger could be had: n1-b life-427 held 9 scrolls, could not
                 # buy a digger and waited for one until town:blocked:stage-deadline:buy.
-                restock_wait.drop_recall_wait(self)
+                restock_wait.drop_wait(self)
             elif not any(item.tval == TVAL_SCROLL and item.sval == SV_SCROLL_WORD_OF_RECALL
                          for item in store.items):
                 self._town_restock_rechecked.add(store.store_type)
@@ -12338,7 +12338,8 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                 return WAIT_KEY
             self._town_restock_rechecked.difference_update(recall_stores)
             self._town_restock_wait_until = None
-        released_store = self._retry_after_store_restock(snapshot, recall_stores)
+        released_store = self._retry_after_store_restock(
+            snapshot, recall_stores, ware=restock_wait.RECALL)
         if released_store is not None:
             return self._released_restock_store_key(snapshot, recall_stores)
         self.last_reason = self._restock_wait_reason(snapshot)
