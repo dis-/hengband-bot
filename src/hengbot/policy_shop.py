@@ -5241,6 +5241,12 @@ class ShopMixin(InStoreMixin):
             # Other @ inscriptions may be command bindings owned outside sale
             # policy.  Never overwrite them merely to make a batch possible.
             if not self._sale_tag_bindable(item):
+                # The refusal is the item's, not this shop's: no store can compose its sale this
+                # visit (store_settlement ``settle_item``, read by every sale planner and by the
+                # relief that carries it, policy_home ``_home_full_sell_taken_key``).
+                store_settlement.settle_item(
+                    self, store_settlement.SELL, self._sale_item_identity(item),
+                    "sale-tag-unbindable")
                 continue
             if not has_exact_tag:
                 prefix = reserved_item_command(self, snapshot, "inscribe", item, "shop-sell")

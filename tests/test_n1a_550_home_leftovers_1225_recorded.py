@@ -43,7 +43,12 @@ class N1a550HomeLeftovers1225Test(unittest.TestCase):
     def test_plain_torches_beside_a_permanent_light(self):
         torches = [item for item in self.home if item.is_torch and not item.is_ego]
         self.assertGreaterEqual(sum(item.count for item in torches), 14)
-        self.assertEqual({self.fate(item) for item in torches}, {item_fate.SELL})
+        # A torch inscribed ``@v0=g`` (a command binding) cannot be tagged for a sale and stays
+        # (n1-a life-550 2026-12-26, test_home_hoard_sale_loop_1226_recorded).
+        bound = [item for item in torches if "@" in item.inscription]
+        self.assertTrue(bound)
+        self.assertEqual({self.fate(item) for item in bound}, {item_fate.HOME})
+        self.assertEqual({self.fate(item) for item in torches if item not in bound}, {item_fate.SELL})
 
     def test_pieces_tagged_for_the_finished_quest(self):
         tagged = [item for item in self.home if q34_item_tagged(item)]

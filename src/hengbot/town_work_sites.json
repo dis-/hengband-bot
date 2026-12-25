@@ -6475,6 +6475,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "item_fate.py:_fate": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "item_fate.py:awaits_identification": {
     "classification": "data",
     "rows": [
