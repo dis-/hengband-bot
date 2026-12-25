@@ -107,6 +107,10 @@ def listed(policy: Any, snapshot: Any, item: Any) -> bool:
         return True
     if _one_time_entry(snapshot, item) is not None:
         return True
+    if item.is_broken:
+        # A defective artifact (EgoDefinitions.jsonc id 126 "(不良品)", dice 0) is never worn
+        # (equipment_optimizer ``evaluable``): it holds a slot for nothing (coordinator 2026-12-25 D3).
+        return True
     if _fixed_entry(item) is None:
         return False
     from hengbot.fallback_depth_floor import deepest_reached

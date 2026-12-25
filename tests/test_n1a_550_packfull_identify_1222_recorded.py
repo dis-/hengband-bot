@@ -28,10 +28,14 @@ import contextlib
 import gzip
 import io
 import lzma
+import os
 import unittest
+from unittest import mock
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from hengbot import item_fate, item_need
+from hengbot.home_disposal import HOME_HISTORY_DIR_ENV
 from hengbot.home_full_relief import relief_of
 from hengbot.model import STORE_HOME, item_requires_full_identification
 from hengbot.policy import staged_prompt_chain_matches
@@ -46,8 +50,19 @@ TAKE_ROW = 11
 class N1a550PackfullIdentify1222Test(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        # Since 2026-12-25 the full Home sells its unused torches (item_fate ``unused-torch``) and
+        # the finished quest 34's tagged pieces (item_need ``_quest_over``), and takes one out first;
+        # held off: this test pins the *Identify* take.
+        for owner, rule in ((item_fate, "_unused_torch"), (item_need, "_quest_over")):
+            held = mock.patch.object(owner, rule, lambda *args: False)
+            held.start()
+            cls.addClassCleanup(held.stop)
         holder = TemporaryDirectory()
         cls.holder = holder
+        # Its own Home history: one shared with another restored visit refuses to shrink.
+        history = mock.patch.dict(os.environ, {HOME_HISTORY_DIR_ENV: holder.name})
+        history.start()
+        cls.addClassCleanup(history.stop)
         visit = Path(holder.name) / "town-arrival"
         visit.mkdir()
         (visit / POLICY_FILE).write_bytes(lzma.decompress((FIXTURE / "policy.pkl.xz").read_bytes()))

@@ -41,6 +41,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import mock
 
+from hengbot import item_fate
 from hengbot.home_disposal import HOME_HISTORY_DIR_ENV
 from hengbot.policy import staged_prompt_chain_matches
 from hengbot.runtime_paths import RUNTIME_DIR_ENV
@@ -101,7 +102,10 @@ def _replay(fixture, departure):
     # Each visit's own runtime and Home history files: the visits' histories differ in length,
     # and one process-wide history refuses to shrink (home_disposal ``_save_history``).
     with TemporaryDirectory() as raw, mock.patch.dict(os.environ, {
-            RUNTIME_DIR_ENV: str(Path(raw)), HOME_HISTORY_DIR_ENV: str(Path(raw))}):
+            RUNTIME_DIR_ENV: str(Path(raw)), HOME_HISTORY_DIR_ENV: str(Path(raw))}), \
+            mock.patch.object(item_fate, "_unused_torch", lambda *args: False):
+        # The torch sale of the full Home (2026-12-25, item_fate ``unused-torch``) is held off: it
+        # takes a torch out first on the visits this file pins.
         visit = Path(raw) / "town-arrival"
         visit.mkdir()
         (visit / POLICY_FILE).write_bytes(lzma.decompress((fixture / "policy.pkl.xz").read_bytes()))

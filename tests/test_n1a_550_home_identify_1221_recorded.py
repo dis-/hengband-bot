@@ -25,10 +25,13 @@ import contextlib
 import gzip
 import io
 import lzma
+import os
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest import mock
 
+from hengbot.home_disposal import HOME_HISTORY_DIR_ENV
 from hengbot.model import SV_SCROLL_STAR_IDENTIFY, STORE_HOME, TVAL_SCROLL
 from hengbot.policy import staged_prompt_chain_matches
 from hengbot.town_arrival_checkpoint import JOURNAL_FILE, POLICY_FILE
@@ -44,6 +47,10 @@ class N1a550HomeIdentify1221Test(unittest.TestCase):
     def setUpClass(cls):
         holder = TemporaryDirectory()
         cls.holder = holder
+        # Its own Home history: one shared with another restored visit refuses to shrink.
+        history = mock.patch.dict(os.environ, {HOME_HISTORY_DIR_ENV: holder.name})
+        history.start()
+        cls.addClassCleanup(history.stop)
         visit = Path(holder.name) / "town-arrival"
         visit.mkdir()
         (visit / POLICY_FILE).write_bytes(lzma.decompress((FIXTURE / "policy.pkl.xz").read_bytes()))
@@ -110,7 +117,8 @@ class N1a550HomeIdentifyTownEnd1221Test(unittest.TestCase):
     recorded journal has no board after the replayed withdrawal)."""
 
     def test_town_end_makes_room_instead_of_waiving(self):
-        with TemporaryDirectory() as holder:
+        with (TemporaryDirectory() as holder,
+              mock.patch.dict(os.environ, {HOME_HISTORY_DIR_ENV: holder})):
             visit = Path(holder) / "town-arrival"
             visit.mkdir()
             (visit / POLICY_FILE).write_bytes(

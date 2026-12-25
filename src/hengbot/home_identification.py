@@ -163,8 +163,9 @@ def release_stale_take(policy: Any, board: Any) -> None:
     So does any unposted Home errand whose name the complete current Home
     catalogue no longer holds (the take outlived its item's name).
 
-    It gives way only to another candidate this visit can identify, so a
-    take waiting for its source to be bought keeps its slot.
+    It gives way only to work this visit can do, another candidate it can identify or the
+    full-Home relief's sale ware (``_relief_ware_waits``), so a take waiting for its source to
+    be bought keeps its slot otherwise.
     """
     errand = policy._home_errand
     request = errand.request
@@ -193,9 +194,24 @@ def release_stale_take(policy: Any, board: Any) -> None:
         return
     if target is not None and doable(policy, board, target):
         return
-    if any(policy._item_signature(item) != request.signature
-           for item in candidates(policy, board)):
+    if _relief_ware_waits(policy, request.signature) or any(
+            policy._item_signature(item) != request.signature
+            for item in candidates(policy, board)):
         errand.cancel_unposted()
+
+
+def _relief_ware_waits(policy: Any, signature: tuple) -> bool:
+    """The full-Home relief chose a shelf ware to sell and the one Home errand, holding the take of
+    ``signature``, refused it (home_errand ``file``; policy_home ``_home_full_relief_file_take``).
+
+    n1-a life-550 2026-12-22 06:15 (replayed 2026-12-25): the relief chose an unused torch at the
+    pack's reserve floor, where the filed catalogue take cannot be done (``admitted``), so neither
+    was taken and the Home entrance answered home:atomic-withdraw-target-unobserved."""
+    from hengbot.home_full_relief import relief_of
+    relief = relief_of(policy)
+    chosen = None if relief is None else relief.useless or relief.round_trip
+    return (chosen is not None and relief.mode == "sale" and relief.sale is None
+            and not relief.withdrawn and chosen != signature)
 
 
 def filed_take_route_key(policy: Any, board: Any) -> str | None:

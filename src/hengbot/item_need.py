@@ -142,6 +142,16 @@ def keep_reason(policy: Any, snapshot: Any, item: Any) -> str | None:
                          lambda: _keep_reason(policy, snapshot, item))
 
 
+def _quest_over(snapshot: Any, quest_id: int) -> bool:
+    """The quest is done or failed for good: what was tagged for it is ordinary gear again
+    (coordinator 2026-12-25 D3; n1-a life-550: two クローク [1,-1] {Q34} held Home slots at 95F)."""
+    from hengbot.policy_constants import (QUEST_STATUS_FAILED, QUEST_STATUS_FAILED_DONE,
+                                          QUEST_STATUS_FINISHED, QUEST_STATUS_REWARDED)
+    quest = (getattr(snapshot, "quests", None) or {}).get(quest_id)
+    return quest is not None and quest.status in {
+        QUEST_STATUS_REWARDED, QUEST_STATUS_FINISHED, QUEST_STATUS_FAILED, QUEST_STATUS_FAILED_DONE}
+
+
 def _keep_reason(policy: Any, snapshot: Any, item: Any) -> str | None:
     from hengbot import ability_sources, depth_gap_gear
     from hengbot.equipment_optimizer import q34_item_tagged
@@ -164,7 +174,7 @@ def _keep_reason(policy: Any, snapshot: Any, item: Any) -> str | None:
     melee = melee_finale.gear_keep_reason(policy, snapshot, item)
     if melee is not None:
         return melee
-    if q34_item_tagged(item):
+    if q34_item_tagged(item) and not _quest_over(snapshot, 34):
         return "quest-tagged"
     if policy._equipment_transaction_owns_item(item):
         return "transaction"

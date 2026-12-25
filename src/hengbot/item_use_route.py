@@ -98,7 +98,7 @@ def prepared_strategy(policy, snapshot):
         or policy._quest_strategy_for_errand_or_floor(snapshot)))
 
 
-def _quest_carry(policy, snapshot, item) -> bool:
+def quest_carry(policy, snapshot, item) -> bool:
     """The prepared quest's required_force names the kind (policy_quest carry target)."""
     strategy = prepared_strategy(policy, snapshot)
     return (strategy is not None and policy._quest_carry_target_for_item(
@@ -159,7 +159,7 @@ def _stone_to_mud_kept(policy, snapshot, item) -> bool:
 WHEN = {
     "always": _always,
     "not-replaced": _not_replaced,
-    "quest-carry": _quest_carry,
+    "quest-carry": quest_carry,
     "quest-optional-carry": _quest_optional_carry,
     "no-lasting-fear-resistance": _no_lasting_fear_resistance,
     "light-carry-not-replaced": _light_carry_not_replaced,

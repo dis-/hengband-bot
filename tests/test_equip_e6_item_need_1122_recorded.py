@@ -147,11 +147,16 @@ class WarriorRecordedTest(ArrivalCase):
             self.assertEqual(item_fate.gear_tier(policy, board, bow), item_fate.KEEP)
             self.assertEqual(item_fate.fate(policy, board, bow, item_fate.SHELF), item_fate.HOME)
 
-    def test_the_q34_pieces_are_kept(self):
+    def test_the_q34_pieces_are_kept_until_the_quest_is_over(self):
+        # The recorded quest is over: its pieces are no stock (DECISIONS 2026-12-25, D3).
         policy, board = self.policy, self.board
-        for piece in policy._home_knowledge_items:
-            if "Q34" in piece.name:
-                with self.subTest(piece=piece.name):
+        pieces = [piece for piece in policy._home_knowledge_items if "Q34" in piece.name]
+        self.assertTrue(pieces)
+        for piece in pieces:
+            with self.subTest(piece=piece.name):
+                self.assertNotEqual(item_need.keep_reason(policy, board, piece), "quest-tagged")
+                # DECLARED CONSTRUCTED: the quest still to be done.
+                with mock.patch.object(item_need, "_quest_over", lambda *_args: False):
                     self.assertEqual(item_need.keep_reason(policy, board, piece), "quest-tagged")
                     self.assertEqual(item_fate.gear_tier(policy, board, piece), item_fate.KEEP)
 
