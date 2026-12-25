@@ -629,9 +629,9 @@ def _page_purchase(policy, snapshot):
 # -- the town owner --------------------------------------------------------
 
 def _stocked_out(policy, snapshot) -> bool:
-    """A partial-buy stage whose observed shelves sell none of its missing staffs."""
-    stage = current_stage(policy)
-    return (stage is not None and stage.partial_buy and bool(_needed(policy, snapshot))
+    """The stage's staffs this town's observed shelves do not sell (``buy_target``: stage 1 needs
+    both on offer, stage 2 one)."""
+    return (current_stage(policy) is not None and bool(_needed(policy, snapshot))
             and STORE_MAGIC in _fresh_pages(policy, snapshot)
             and buy_target(policy, snapshot) is None)
 
@@ -1333,7 +1333,10 @@ def _phase_key(policy, snapshot, phase: str, stage) -> str | None:
     unlocked = visited is not None and MORIVANT_TOWN_ID in visited
     if phase == "buy":
         away = policy._effective_town_id(snapshot) != OUTPOST_TOWN_ID
-        if away and not stage.partial_buy:
+        if away and not stage.partial_buy and not _searched(policy, OUTPOST_TOWN_ID):
+            # Stage 1 buys in the Outpost first.  The Outpost's shelf looked at (``_searched``, the
+            # record the search leaves by), this town's is looked at too: n1-e life-027 2026-12-25
+            # 13:55:08-13:57:08 went home on every arrival, 24 legs out and 23 back.
             return _travel(policy, snapshot, OUTPOST_TOWN_ID, "return-to-shop")
         target = buy_target(policy, snapshot)
         if target is None:

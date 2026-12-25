@@ -1932,6 +1932,14 @@ class ShopMixin(InStoreMixin):
                         claim.claim_id, "complete", "cross-town-shopping:arrived",
                     )
 
+    def _cross_town_circuit_short(self, snapshot: Snapshot) -> list[tuple[str, int]]:
+        """The wares the open supplier circuit still travels for: the one answer to "is this circuit
+        still needed".  The holds of its towns and its next leg read it, so the leg never goes on
+        where the holds have let the way home answer.  Reads only."""
+        blocking = self._cross_town_shopping.blocking_categories
+        return [shortage for shortage in self._cross_town_shortages(snapshot)
+                if shortage[0] in blocking]
+
     def _cross_town_shopping_hold(self, snapshot: Snapshot) -> bool:
         """The hold itself, without the arrival observation (the quest
         terminals' verdict reads it; ``choose_key`` observes arrival first)."""
@@ -1943,10 +1951,7 @@ class ShopMixin(InStoreMixin):
             return True
         if current not in expedition.tried_towns and current not in expedition.candidate_order:
             return False
-        remaining = [
-            shortage for shortage in self._cross_town_shortages(snapshot)
-            if shortage[0] in expedition.blocking_categories
-        ]
+        remaining = self._cross_town_circuit_short(snapshot)
         unavailable = self._cross_town_unobtainable_categories(snapshot, remaining)
         return any(category not in unavailable for category, _ in remaining)
 
@@ -1961,8 +1966,7 @@ class ShopMixin(InStoreMixin):
             return False
         if expedition.target_town_id is not None:
             return True
-        remaining = [shortage for shortage in self._cross_town_shortages(snapshot)
-                     if shortage[0] in expedition.blocking_categories]
+        remaining = self._cross_town_circuit_short(snapshot)
         return bool(remaining) and (
             self._cross_town_shopping_hold(snapshot)
             or any(town not in expedition.tried_towns
@@ -1983,6 +1987,18 @@ class ShopMixin(InStoreMixin):
                 "cross-town", "shopping")):
             return None
         self._observe_cross_town_shopping_arrival(snapshot)
+        if (self._cross_town_shopping is not None
+                and self._cross_town_shopping.target_town_id is None
+                and not self._cross_town_circuit_short(snapshot)):
+            # Bought (or found): the circuit is over (a leg already chosen is finished, as the holds
+            # read it).  Its towns no longer hold the way home, so a
+            # leg would be paid back and forth (n1-a life-550 2026-12-25 13:00:54-13:03:36: Restore
+            # Intelligence drunk in the Outpost, then 10 legs to Telmora and 10 back, 10,000 gold).
+            self._offer_execution_no_step(
+                producer="cross-town", work_id="cross-town-shopping",
+                cause="no-unobtainable-shortage",
+            )
+            return None
         if self._cross_town_shopping_hold(snapshot):
             expedition = self._cross_town_shopping
             if expedition.target_town_id is None:
