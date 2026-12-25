@@ -291,8 +291,8 @@ def finale_attack_figures(inputs: WarriorLoadoutInputs, int_bonus: int,
     evaluator and the exhaustive search (warrior_optimization ``finale_seed_loadouts``) both read
     this one."""
     if inputs.storm is not None:
-        figures = inputs.storm.figures(int_bonus, flags)
-        return 100 - figures.fail, figures.casts
+        cast = inputs.storm.gear_figures(int_bonus, flags)
+        return 100 - cast.fail, cast.casts
     return finale_power_success(getattr(inputs, "magic_eater", None), int_bonus, flags), None
 
 

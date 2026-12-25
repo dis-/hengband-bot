@@ -146,8 +146,8 @@ class Figures:
                 "restore_mana_target": self.target, "restore_mana_carry": self.carry}
 
 
-def figures(level: int, max_mp: int, spell_cost: int, fail: int,
-            targets=tuple(TARGET_HP)) -> Figures:
+def cast_figures(level: int, max_mp: int, spell_cost: int, fail: int,
+                 targets=tuple(TARGET_HP)) -> Figures:
     """The plan for one character: casts per full MP, each target's Restore Mana for its HP times
     the margin, the plan and its carry (None when a full MP casts nothing or nets nothing)."""
     casts = max_mp // spell_cost if spell_cost > 0 else 0
@@ -168,11 +168,11 @@ def projected(level: int, index: int, exp: int = 0, *, dec_mana: bool = False,
               easy_spell: bool = False,
               race_int_adj: int = AMBERITE_INT_ADJ, glove_cumbers: bool = False,
               armour_weight: int = 0) -> Figures:
-    """``figures`` from the formulas alone (the table, and the INT line's derivation)."""
-    return figures(level, max_mana(level, index, race_int_adj=race_int_adj,
-                                   glove_cumbers=glove_cumbers, armour_weight=armour_weight),
-                   cost(exp, dec_mana=dec_mana),
-                   failure(level, index, exp, dec_mana=dec_mana, easy_spell=easy_spell))
+    """``cast_figures`` from the formulas alone (the table, and the INT line's derivation)."""
+    return cast_figures(level, max_mana(level, index, race_int_adj=race_int_adj,
+                                        glove_cumbers=glove_cumbers, armour_weight=armour_weight),
+                        cost(exp, dec_mana=dec_mana),
+                        failure(level, index, exp, dec_mana=dec_mana, easy_spell=easy_spell))
 
 
 def proficiency_at(spell_cost: int | None, *, dec_mana: bool = False) -> int:
@@ -198,8 +198,8 @@ class StormInputs:
         from hengbot.warrior_equipment_evaluator import modify_stat_value  # import cycle
         return modify_stat_value(self.natural_int, self.intrinsic_int + int_bonus)
 
-    def figures(self, int_bonus: int, flags: frozenset, *, glove_cumbers: bool = False,
-                armour_weight: int = 0) -> Figures:
+    def gear_figures(self, int_bonus: int, flags: frozenset, *, glove_cumbers: bool = False,
+                     armour_weight: int = 0) -> Figures:
         """The figures with the gear's INT ``int_bonus`` and ``flags`` worn.  The loadout's order
         reads the gloves and the armour weight nowhere (the exhaustive search sums INT and flags
         only); ``set_figures`` counts them for the chosen set."""
@@ -272,6 +272,6 @@ def board(policy, snapshot) -> Figures:
     fail = realm_spells.unstunned_failure(policy, player, SPELL_ID)
     if fail is None:
         fail = failure(player.level, realm_spells._int_index(player) or 0)
-    return figures(player.level, int(getattr(player, "max_mp", 0) or 0), spell_cost, fail,
-                   remaining_targets(snapshot))
+    return cast_figures(player.level, int(getattr(player, "max_mp", 0) or 0), spell_cost, fail,
+                        remaining_targets(snapshot))
 

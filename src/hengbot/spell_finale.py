@@ -84,11 +84,11 @@ def set_figures(policy, snapshot, entry) -> mana_storm.Figures:
         glove_cumbers=any(slot == "arms" and caster_mana.glove_penalty(item)
                           for slot, item in slots),
         armour_weight=caster_mana.armour_weight(slots, profile))
-    return mana_storm.figures(row.level, row.max_mp, row.cost, row.fail,
-                              mana_storm.remaining_targets(snapshot))
+    return mana_storm.cast_figures(row.level, row.max_mp, row.cost, row.fail,
+                                   mana_storm.remaining_targets(snapshot))
 
 
-def figures(policy, snapshot) -> mana_storm.Figures:
+def storm_plan(policy, snapshot) -> mana_storm.Figures:
     """The plan the preparation reads: the set the read-only search chose from the owned gear
     (angband_finale ``owned_set``), which the finale wears, else the worn board's."""
     from hengbot import angband_finale  # import cycle
@@ -102,7 +102,7 @@ def _carry(policy, snapshot) -> dict:
     """{kind: count}: the DEVICE carry and the plan's Restore Mana (None: not computable)."""
     from hengbot import angband_finale  # import cycle
     carry = dict(angband_finale.CARRY)
-    carry[angband_finale.RESTORE_MANA] = figures(policy, snapshot).carry
+    carry[angband_finale.RESTORE_MANA] = storm_plan(policy, snapshot).carry
     return carry
 
 
@@ -185,8 +185,8 @@ def supply_rows(policy, snapshot, *, owned: bool = True) -> dict:
 
 
 def spell_rows(policy, snapshot) -> dict:
-    """The spell's conditions, with the owned set the finale wears (``figures``)."""
-    plan = figures(policy, snapshot)
+    """The spell's conditions, with the owned set the finale wears (``storm_plan``)."""
+    plan = storm_plan(policy, snapshot)
     rows = {"mana_storm": {"ready": realm_spells.learned(policy, mana_storm.SPELL_ID)},
             mana_storm.CASTS_GATE: _row(plan.casts, mana_storm.MIN_CASTS_PER_MP)}
     rows[mana_storm.FAILURE_GATE] = {"measured": plan.fail, "required": mana_storm.MAX_FAILURE,
@@ -256,7 +256,7 @@ def readiness(policy, snapshot) -> dict:
         "equipment_worn": {"missing": list(worn), "ready": not worn},
         "battle_loop": {"ready": PREPARATION_IMPLEMENTED,
                         "reason": None if PREPARATION_IMPLEMENTED else PREPARATION_REASON},
-        "figures": figures(policy, snapshot).as_dict(),
+        "figures": storm_plan(policy, snapshot).as_dict(),
         "int_line": mana_storm.INT_LINE,
     }
     report["ready"] = ready(report)

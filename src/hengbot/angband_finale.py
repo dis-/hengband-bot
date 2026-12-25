@@ -299,10 +299,10 @@ def restore_mana_goal(policy, snapshot) -> int | None:
 def restore_mana_carry(policy, snapshot) -> int | None:
     """What the expeditions own and carry: twice the plan (restore_mana_target.CARRY_FACTOR,
     owner 2026-11-21 「想定の倍にして」「99Fも想定の倍で」); the ``SPELL`` style's twice the Mana
-    Storm plan (spell_finale ``figures``)."""
+    Storm plan (spell_finale ``storm_plan``)."""
     if finale_style.spell(snapshot):
         from hengbot import spell_finale  # import cycle
-        return spell_finale.figures(policy, snapshot).carry
+        return spell_finale.storm_plan(policy, snapshot).carry
     figures = restore_mana_target.plan(policy, snapshot)
     return None if figures is None else figures["carry"]
 
