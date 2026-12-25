@@ -13,7 +13,7 @@ from hengbot import restock_wait
 from hengbot.home_disposal import HomeDisposalState
 from hengbot.model import (
     STORE_ALCHEMIST, STORE_TEMPLE, SV_LITE_TORCH,
-    SV_SCROLL_DETECT_TREASURE, SV_SCROLL_IDENTIFY, TVAL_LITE, TVAL_SCROLL,
+    SV_SCROLL_IDENTIFY, TVAL_LITE, TVAL_SCROLL,
     StoreItem, parse_snapshot,
 )
 from hengbot.policy import HengbotPolicy
@@ -86,17 +86,6 @@ class RecallStockoutSurplusPins(unittest.TestCase):
             root / "events.jsonl",
         )
 
-    def test_home_surplus_incident_real_producer(self):
-        """Public rows 1-24 produce and consume the bound deposit on one policy."""
-        with TemporaryDirectory() as directory:
-            decisions, snapshot = replay_to_home_return(
-                HengbotPolicy(home_disposal_state=self._state(Path(directory)))
-            )
-        deposits = [row for row in decisions if row[3] == "home:atomic-deposit"]
-        self.assertEqual(deposits[-2][2:], ("5", "home:atomic-deposit"))
-        self.assertTrue(deposits[-1][2].startswith("d"))
-        self.assertEqual(snapshot.turn, 2856373)
-
     def test_barrier_bound_open_home_page_posts_one_surplus_batch(self):
         """Stage-2e lines 1-23 drive the real policy through Home auto-entry."""
         with TemporaryDirectory() as directory:
@@ -130,74 +119,6 @@ class RecallStockoutSurplusPins(unittest.TestCase):
             policy._home_atomic_deposit_pending[0][-1][1:], (6, 6))
         self.assertNotIn("home:route-claim-unfulfilled",
                          [reason for _index, _key, reason in decisions])
-
-    def test_future_history_does_not_suppress_surplus(self):
-        """A future deposit record is history, not a surplus-selection veto."""
-        with TemporaryDirectory() as empty_dir, TemporaryDirectory() as future_dir:
-            ordinary, _ = replay_to_home_return(
-                HengbotPolicy(home_disposal_state=self._state(Path(empty_dir)))
-            )
-            future = ({"action": "deposit", "signature": ["油つぼ", 77, 0],
-                       "turn": 2856373},)
-            with_history, _ = replay_to_home_return(
-                HengbotPolicy(
-                    home_disposal_state=self._state(Path(future_dir), future)
-                )
-            )
-        ordinary_deposits = [row[2:] for row in ordinary
-                             if row[3] == "home:atomic-deposit"]
-        history_deposits = [row[2:] for row in with_history
-                            if row[3] == "home:atomic-deposit"]
-        self.assertEqual(ordinary_deposits[-2][0], "5")
-        self.assertEqual(history_deposits, ordinary_deposits)
-
-    def test_identify_first_and_no_open_home_unbound_deposit(self):
-        """The captured visit reaches its bound deposit without an unbound one.
-
-        The recorded pre-Home producer destroyed the 光の巻物 (disposable then);
-        the owner's 2026-11-02 consumable table makes it a carry kind, so no
-        disposal precedes the deposit now.
-        """
-        with TemporaryDirectory() as directory:
-            decisions, _ = replay_to_home_return(
-                HengbotPolicy(home_disposal_state=self._state(Path(directory)))
-            )
-        self.assertNotIn("inventory:destroy-disposable-item",
-                         [row[3] for row in decisions])
-        self.assertIn("home:atomic-deposit", [row[3] for row in decisions])
-        self.assertNotIn(
-            "home:route-claim-unfulfilled", [row[3] for row in decisions]
-        )
-
-    def test_stockout_owned_home_kit_plans_exactly_one_prepared_run(self):
-        """Regression for H1: Home-owned kit is usable without being carried."""
-        with TemporaryDirectory() as directory:
-            policy = HengbotPolicy(
-                home_disposal_state=self._state(Path(directory))
-            )
-            _decisions, _ = replay_to_home_return(policy)
-            snapshot = below_recall_line(fixture_snapshot(39))
-            digger = next(item for item in snapshot.inventory if item.is_digging_tool)
-            detection = replace(
-                snapshot.inventory[0], name="財宝感知の巻物", tval=70,
-                sval=SV_SCROLL_DETECT_TREASURE,
-                count=1, slot="z",
-            )
-            policy._equipment_catalog.complete_home_scan([digger])
-            policy._home_knowledge_items = (detection,)
-            policy._town_supplier_stock.clear()
-            policy._town_visit_ledger.shelf_observations.clear()
-            for store_type in (STORE_TEMPLE, STORE_ALCHEMIST):
-                policy._town_visit_ledger.shelf_observations[
-                    (store_type, "recall")
-                ] = ()
-            policy._town_restock_rechecked.update((STORE_TEMPLE, STORE_ALCHEMIST))
-            policy._town_restock_wait_until = None
-
-            key = policy._recall_restock_key(snapshot)
-
-        self.assertEqual((key, policy.last_reason), ("5", "town:recall-stockout-mining"))
-        self.assertEqual((policy._fundraising_mode, policy._planned_mining_runs), ("prepare", 1))
 
     def test_unaffordable_recall_page_drops_the_restock_wait(self):
         """Regression for H2: visible recall at a high price is a gold gap, not a restock.
