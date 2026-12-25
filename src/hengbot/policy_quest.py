@@ -3,7 +3,7 @@ from hengbot import angband_finale_battle
 from hengbot import reasons as reasons_registry
 from hengbot import finale_prep, game_messages, return_start, search_ban
 from hengbot import angband_cap, attack_expectation, combat_answer, quest_optional_carry, quest_supply_gate
-from hengbot import angband_hold, conquest_budget, destruction_means, spare_gear
+from hengbot import angband_hold, conquest_budget, destruction_means, quest_board, spare_gear
 from hengbot.stair_destination import down_destination
 from hengbot.quest_entry_requirements import allows_overweight, allows_overweight_travel, carried_torch_entry_ready, entry_damage_ratio, entry_melee_check, force_reference_ac
 from hengbot.policy_opening import OpeningRouteMixin
@@ -4605,6 +4605,7 @@ class QuestMixin(OpeningRouteMixin):
     def _quest_strategy_for_errand_or_floor(
         self, snapshot: Snapshot
     ) -> StrategyProfile | None:
+        snapshot = quest_board.shared(self, snapshot)   # a spare-gear probe asks the same quest
         floor_profile = self.approved_quest_strategy(snapshot.floor_key[2])
         if floor_profile is not None:
             return floor_profile

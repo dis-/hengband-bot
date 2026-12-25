@@ -2,7 +2,7 @@ from __future__ import annotations
 from hengbot import angband_finale, food_supply, home_take_admission, meal, pack_weight_answer
 from hengbot import combat_answer, destruction_use, goal_route, lamp_fuel, left_cells, me_capability, me_staff_sequence, random_quest_reserve, unseen_strike, wilderness_exit
 from hengbot import heroism_potion, home_supply_scan, optional_stock, quest_force_rows, quest_supply_gate, torch_release, town_pack_headroom
-from hengbot import home_identify_backlog
+from hengbot import home_identify_backlog, quest_board
 from hengbot import blind_teleport_staff, casting_stat_drain, deep_detection_rod, deep_teleport, destruction_means, me_deep_launcher, realm_spell_book, realm_spells, teleport_away_carry
 from hengbot.threat_projection import _with_adjusted_speed
 from hengbot.monster_memory import UNSEEN_GAME_TURNS
@@ -1624,6 +1624,7 @@ class SupplyMixin:
         self, snapshot: Snapshot, *, cache_fixed_quest_head: bool = True
     ) -> StrategyProfile | None:
         """Return the level-shaped torch mandate or next-quest requirements."""
+        snapshot = quest_board.shared(self, snapshot)   # a spare-gear probe asks the same quest
         if self._opening_q1_active(snapshot):
             profile = self.approved_quest_strategy(1)
             return replace(profile, required_force=self._strategy_force_for_snapshot(snapshot, profile))

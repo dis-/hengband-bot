@@ -230,6 +230,14 @@ def decision_memo(policy, name, snapshot, key, compute):
     return value
 
 
+def decision_view(policy, name) -> dict | None:
+    """The current decision's own dictionary ``name`` (empty at its start); None outside one."""
+    state = _decision.get()
+    if not _caches_enabled.get() or state is None or state["policy"] is not policy:
+        return None
+    return state.setdefault("views", {}).setdefault(name, {})
+
+
 @contextmanager
 def reservation_decision_scope(policy):
     """One decision's local views (reservations, ``decision_memo``), dropped on exit.
