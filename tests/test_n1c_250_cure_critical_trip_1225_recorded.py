@@ -47,6 +47,8 @@ class N1c250CureCriticalTripTest(unittest.TestCase):
             self.assertEqual(policy._effective_town_id(board), TELMORA)
             self.assertEqual(policy._cross_town_shopping.blocking_categories, ("cure-critical",))
             self.assertTrue(policy._cross_town_trip_holds_town(board))
+            # No shelf of Telmora seen: the arrival alone does not try it (n1c-250-tried-towns).
+            self.assertEqual(policy._cross_town_shopping.tried_towns, [])
             self.assertFalse(policy.last_reason.startswith("me-staff:"), policy.last_reason)
             self.assertEqual(policy.last_reason, "shop:travel", key)
 

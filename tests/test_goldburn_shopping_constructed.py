@@ -54,7 +54,8 @@ class GoldburnShoppingConstructedTest(unittest.TestCase):
         snap = board()
         policy._build_grid_index(snap)
         self.assertIsNone(_quest_entry(policy, snap))
-        self.assertEqual(policy._cross_town_shopping.tried_towns, [1])
+        # The arrival alone does not try the town: its shelves do.
+        self.assertEqual(policy._cross_town_shopping.tried_towns, [])
         self.assertIsNone(policy._cross_town_shopping.target_town_id)
         self.assertTrue(_shopping_holds(policy, snap))
         # A second board must still yield, after the arrival target was cleared.
@@ -95,13 +96,20 @@ class GoldburnShoppingConstructedTest(unittest.TestCase):
         ))
 
     def test_observed_stockout_releases_quest_return(self):
-        policy = shopping_policy()
-        snap = board()
-        policy._build_grid_index(snap)
-        policy._observe_cross_town_shopping_arrival(snap)
-        policy._town_visit_ledger.shelf_observations[(STORE_ALCHEMIST, "identification-source:full")] = ()
-        self.assertFalse(_shopping_holds(policy, snap))
-        self.assertEqual(policy._fixed_quest_key(snap, []), "7")
+        # The local stock-out ends the shopping hold; the quest return still yields to the
+        # circuit's next supplier town (_cross_town_quest_hold, asked here since 2b686e7898)
+        # and is released once no town is left to try.
+        for tried, expected in (([], None), ([1, 2, 3], "7")):
+            with self.subTest(tried=tried):
+                policy = shopping_policy()
+                snap = board()
+                policy._build_grid_index(snap)
+                policy._observe_cross_town_shopping_arrival(snap)
+                policy._cross_town_shopping.tried_towns[:] = tried
+                policy._town_visit_ledger.shelf_observations[
+                    (STORE_ALCHEMIST, "identification-source:full")] = ()
+                self.assertFalse(_shopping_holds(policy, snap))
+                self.assertEqual(policy._fixed_quest_key(snap, []), expected)
 
     def test_affordable_shelf_keeps_shopping_owner(self):
         policy = shopping_policy()

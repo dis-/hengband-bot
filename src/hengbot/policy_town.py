@@ -8546,7 +8546,8 @@ class TownMixin:
         requirement with no actionable supplier; other failures keep their
         existing remedies. The mining driver retains its own departure gate.
         Where the one rule dives instead (fundraising_route ``dives``), the
-        departure leaves without its waivable top-ups rather than stopping.
+        departure leaves without its waivable top-ups; with a leaf that is not
+        waivable this owner has no step (None) and the callers go on.
         """
         if self._fundraising_mode is not None or snapshot.player.recalling:
             return None
@@ -8587,6 +8588,11 @@ class TownMixin:
                 departure = waived_departure_key(self, snapshot, failed)
                 if departure is not None:
                     return departure
+            # The rule opens no set here, so this owner has no step: the supplier circuit, the
+            # restock wait and the town end answer (each names the stop itself when none does).
+            # n1-c life-250 2026-12-25 09:38:06: Cure Critical 1 of 10, sold out in the Outpost,
+            # 58,518 gold, recall depth 53F; the stop here came before the circuit was asked.
+            return None
         if (getattr(self, "_supply_stockout_cycles", 0) >= 3
                 or not fundraising_route.open_set(self, snapshot, fundraising_route.SUPPLY_STOCKOUT)):
             self._town_blocked_reason = "departure-unsatisfiable"

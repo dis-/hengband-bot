@@ -31,6 +31,8 @@ from math import ceil
 
 from hengbot.model import (
     SV_POTION_CURE_CRITICAL,
+    SV_SCROLL_REMOVE_CURSE,
+    SV_SCROLL_STAR_REMOVE_CURSE,
     SV_SCROLL_TELEPORT,
     SV_SCROLL_WORD_OF_RECALL,
     TVAL_POTION,
@@ -44,7 +46,9 @@ _PRICE_CATEGORY = {"cure": "cure-critical"}
 _BASE_KINDS = {
     "recall": ((TVAL_SCROLL, SV_SCROLL_WORD_OF_RECALL),),
     "teleport": ((TVAL_SCROLL, SV_SCROLL_TELEPORT),),
-    "cure": ((TVAL_POTION, SV_POTION_CURE_CRITICAL),),
+    "cure-critical": ((TVAL_POTION, SV_POTION_CURE_CRITICAL),),
+    "remove-curse": ((TVAL_SCROLL, SV_SCROLL_REMOVE_CURSE),),
+    "star-remove-curse": ((TVAL_SCROLL, SV_SCROLL_STAR_REMOVE_CURSE),),
 }
 
 
@@ -53,16 +57,24 @@ def active(policy) -> bool:
     return policy._fundraising_mode in MINING_MODES
 
 
-def _unit_price(policy, kind: str) -> int | None:
-    """One unit's price: the shelf price seen in town, else the base cost."""
-    known = getattr(policy, "_observed_departure_prices", {}).get(
-        _PRICE_CATEGORY.get(kind, kind))
+def known_price(policy, kind: str) -> tuple[int, int] | None:
+    """``(price, units)`` of a departure supply: the shelf price seen in town, else the base cost
+    of ``_BASE_KINDS``; None when neither is known.  The seen prices are the process's own
+    (``_observed_departure_prices``), so after a restart a ware sold out in this town has only its
+    base cost: the supplier circuit reads it here too (policy_shop ``_cross_town_shopping_key``)."""
+    category = _PRICE_CATEGORY.get(kind, kind)
+    known = getattr(policy, "_observed_departure_prices", {}).get(category)
     if known is not None:
-        price, units = known
-        return ceil(price / max(1, units))
+        return known
     costs = getattr(policy, "_baseitem_costs", {})
-    prices = [costs[base] for base in _BASE_KINDS.get(kind, ()) if costs.get(base, 0) > 0]
-    return min(prices) if prices else None
+    prices = [costs[base] for base in _BASE_KINDS.get(category, ()) if costs.get(base, 0) > 0]
+    return (min(prices), 1) if prices else None
+
+
+def _unit_price(policy, kind: str) -> int | None:
+    """One unit's price (``known_price``)."""
+    known = known_price(policy, kind)
+    return None if known is None else ceil(known[0] / max(1, known[1]))
 
 
 def _missing(policy, snapshot, kind: str, *, for_kind: str) -> int:
