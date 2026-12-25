@@ -1027,11 +1027,15 @@ def prepare_warrior_optimization(
     gate_floor: int | None = None,
     haste_sustained: bool = False,
     search_memory=None,
+    memory_only: bool = False,
     knowledge_key: str | None = None,
     closure_time_cap: float = CLOSURE_TIME_CAP_SECONDS,
     finale_search_seconds: float = FINALE_SEARCH_SECONDS,
 ) -> WarriorOptimizationPreparation:
     """Evaluate and plan without emitting any game command.
+
+    ``memory_only``: the remembered answer of the key or no result (``optimization-timeout``, as a
+    search cut by its limit); nothing is searched (finale_owned_answer).
 
     ``search_memory`` (loadout_memory ``SearchMemory``; None: no memory, the tests' default):
     the search's key (``_search_memory_key``: every input the search below reads) is looked up
@@ -1271,6 +1275,8 @@ def prepare_warrior_optimization(
             memory_key, memory_parts, memory_mode, items)
         if remembered is not None:
             search_memory.note_answer(ANSWER_MEMORY, remembered_entry)
+    if memory_only and remembered is None:
+        return WarriorOptimizationPreparation(current, None, None, ("optimization-timeout",))
     finale_complete = True
     closure_deadline = monotonic() + closure_time_cap
     for flags in (() if remembered is not None else flag_sets):

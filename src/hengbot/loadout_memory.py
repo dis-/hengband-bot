@@ -19,8 +19,9 @@ otherwise).  The search is deterministic in these: its time limits only cut it (
 
 At the town the same key is computed: an entry with the key, complete, is the result as if just
 computed (``exact``); otherwise the town searches as it does without a memory, and remembers.
-Nothing else of the memory reaches a decision (no seeds): whether the worker finished first never
-changes which set the town chooses, only how long the town takes.
+Nothing else of the memory reaches the worn target (no seeds): whether the worker finished first
+never changes which set the town wears, only how long the town takes.  The one reader of an older
+answer is the finale's owned set (finale_owned_answer, coordinator 2026-12-25), which is not worn.
 
 The file (``MEMORY_FILE`` beside the life's records, the policy's ``_loadout_memory_path``) holds
 the newest ``KEEP_ENTRIES`` entries.  It is written whole to a temporary name and renamed, and

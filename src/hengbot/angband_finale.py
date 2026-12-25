@@ -155,13 +155,17 @@ class Memory:
     # one until a dungeon board.  A class default: restored checkpoints predate it.
     teleport_tour_done: bool = False
     # The owned gear's best set in the finale's rank (equipment_optimizer EvaluatedLoadout), from
-    # the read-only search policy_equipment runs once a town visit while the character prepares
+    # the question policy_equipment asks once a town visit while the character prepares: the
+    # background search's answer (finale_owned_answer), a melee candidate's own search
     # (``owned_report_due``), kept across the trip; the readiness's ``equipment_owned`` reads it
     # (n1-c life-221 2026-11-23: with the phase idle no search ran and the report showed the worn
     # set's resist curse and blindness missing, ★賢者マーリンの魔法の鏡 at Home).  Class defaults:
     # restored checkpoints predate them.
     owned_best: object | None = None
     owned_searched: bool = False      # searched on this town visit
+    # Which answer gave ``owned_best`` on this visit (finale_owned_answer ``SOURCES``); None: not
+    # asked yet on this visit, or searched here.  Record only.
+    owned_source: str | None = None
     # The worn (everyday) set's entry in that search's field, for the melee finale's report of
     # what the chosen set costs (melee_finale ``owned_set``).  A class default.
     owned_current: object | None = None
@@ -385,7 +389,7 @@ def owned_set(policy):
 
 
 def owned_report_due(policy, snapshot, catalog) -> bool:
-    """policy_equipment's read-only search over the owned gear in the finale's rank, for the
+    """policy_equipment's read-only question over the owned gear in the finale's rank, for the
     report (``owned_best``): in town while the character prepares, once a visit, again when a
     piece of the kept set is no longer owned (``catalog``: the search's owned pieces).  Not while
     the worn loadout's own search is in the finale's rank (``keep_owned_best`` takes its set) nor
@@ -400,6 +404,9 @@ def owned_report_due(policy, snapshot, catalog) -> bool:
     held = memory(policy)
     if not held.owned_searched or held.owned_best is None:
         return True
+    if preparing(snapshot):
+        from hengbot import finale_owned_answer  # import cycle
+        return not finale_owned_answer.set_still_owned(held.owned_best, catalog)
     owned_now = {finale_prep._signature(owned.id) for owned in catalog}
     return any(finale_prep._signature(item.id) not in owned_now
                for _, item in held.owned_best.loadout.slots)
@@ -412,7 +419,7 @@ def keep_owned_best(policy, snapshot, preparation) -> None:
     if best is None or not snapshot.in_town:
         return
     held = memory(policy)
-    held.owned_best, held.owned_searched = best, True
+    held.owned_best, held.owned_searched, held.owned_source = best, True, None
     result = preparation.result
     current_ids = getattr(getattr(preparation, "current", None), "item_ids", None)
     field = (*getattr(result, "top_candidates", ()), *getattr(result, "alternatives", ()),
@@ -435,6 +442,9 @@ def readiness(policy, snapshot) -> dict:
             "carried": supply_rows(policy, snapshot, lambda kind: carried(snapshot, kind)),
             "equipment_owned": {"missing": owned_gear, "ready": not owned_gear,
                                 "judged": "worn" if chosen is None else "owned-search",
+                                # Record only (coordinator 2026-12-25): which answer gave the
+                                # visit's set (finale_owned_answer ``SOURCES``).
+                                "source": memory(policy).owned_source,
                                 # Record only (coordinator 2026-12-16): the chosen set's INT,
                                 # Rockets' success and score; no decision reads it.
                                 "best": _owned_figures(policy) if chosen is not None else None},
@@ -462,6 +472,7 @@ def observe(policy, snapshot) -> None:
     if snapshot.in_town:
         if held.in_town is False:
             held.owned_searched = False  # a new visit: the owned gear is searched again
+            held.owned_source = None
         held.in_town = True
         held.restore_mana_used = 0
         held.restore_mana_seen = None

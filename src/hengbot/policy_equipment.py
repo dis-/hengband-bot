@@ -7,7 +7,7 @@ from hengbot import approach_answer, depth_gap_gear, destination_band_floor, hom
 from hengbot import equipment_rules, equipment_visit_journal, haste_sustain
 from hengbot import item_fate, town_pack_headroom
 from hengbot import suppression_take
-from hengbot import loadout_memory
+from hengbot import finale_owned_answer, loadout_memory
 from hengbot.item_identity import display_signature
 from hengbot.equipment_class_profile import EQUIPMENT_CLASS_PROFILES
 from hengbot.item_reservation import reserved_item_command, reservation_verdict
@@ -2217,17 +2217,27 @@ class EquipmentMixin:
             if angband_finale.feasibility_due(self, snapshot) else None
         )
         # The report's owned set (angband_finale ``owned_best``): the check step's search, the
-        # worn loadout's own search once it is in the finale's rank, else a read-only search of
-        # its own once a visit while the character prepares.
+        # worn loadout's own search once it is in the finale's rank, else a question of its own
+        # once a visit while the character prepares.
         if self._angband_finale_feasibility is not None:
             angband_finale.keep_owned_best(self, snapshot, self._angband_finale_feasibility)
         elif self._angband_finale_order():
             angband_finale.keep_owned_best(self, snapshot, preparation)
         elif angband_finale.owned_report_due(self, snapshot, search_catalog):
-            angband_finale.keep_owned_best(self, snapshot, prepare_warrior_optimization(
+            # A played finale's set is read from the background search's answers, never searched
+            # here (finale_owned_answer); a melee candidate's, which it does not compute, and a
+            # policy without the memory's file search as before.
+            memory = memory_inputs()
+            remembered = bool(memory) and angband_finale.preparing(snapshot)
+            owned_answer = prepare_warrior_optimization(
                 snapshot, search_catalog, self._monrace_knowledge,
                 **{**optimizer_inputs, "loadout_report_path": None},
-                finale=True, cap_lifted=True, **memory_inputs()))
+                finale=True, cap_lifted=True, memory_only=remembered, **memory)
+            if remembered:
+                finale_owned_answer.keep_visit_answer(
+                    self, snapshot, owned_answer, memory["search_memory"], search_catalog)
+            else:
+                angband_finale.keep_owned_best(self, snapshot, owned_answer)
         # The phase's check step ends on its search (no decision holds the swap after it), and
         # its loadout step: this search (in the finale's rank) chooses its fixed target.
         finale_prep.check_done(self, snapshot)
