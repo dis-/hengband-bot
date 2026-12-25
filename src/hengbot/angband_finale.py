@@ -298,7 +298,11 @@ def restore_mana_goal(policy, snapshot) -> int | None:
 
 def restore_mana_carry(policy, snapshot) -> int | None:
     """What the expeditions own and carry: twice the plan (restore_mana_target.CARRY_FACTOR,
-    owner 2026-11-21 「想定の倍にして」「99Fも想定の倍で」)."""
+    owner 2026-11-21 「想定の倍にして」「99Fも想定の倍で」); the ``SPELL`` style's twice the Mana
+    Storm plan (spell_finale ``figures``)."""
+    if finale_style.spell(snapshot):
+        from hengbot import spell_finale  # import cycle
+        return spell_finale.figures(policy, snapshot).carry
     figures = restore_mana_target.plan(policy, snapshot)
     return None if figures is None else figures["carry"]
 
@@ -442,10 +446,14 @@ def keep_owned_best(policy, snapshot, preparation) -> None:
 def readiness(policy, snapshot) -> dict:
     """The owner's conditions on this board: ``owned`` and ``carried`` supply rows, the
     equipment owned (``owned_missing``, else the board's) and worn (``board_missing``); a melee
-    character's are the melee table's (melee_finale ``readiness``: the next target's column)."""
+    character's are the melee table's (melee_finale ``readiness``: the next target's column), a
+    ``SPELL`` one's spell_finale ``readiness``'s."""
     if _melee(snapshot):
         from hengbot import melee_finale  # import cycle
         return melee_finale.readiness(policy, snapshot)
+    if finale_style.spell(snapshot):
+        from hengbot import spell_finale  # import cycle
+        return spell_finale.readiness(policy, snapshot)
     worn = board_missing(policy, snapshot)
     chosen = owned_missing(policy, snapshot)
     owned_gear = worn if chosen is None else chosen
@@ -469,6 +477,14 @@ def owned_figures(policy) -> dict | None:
 
 def ready(rows: dict) -> bool:
     return bool(rows) and all(row["ready"] for row in rows.values())
+
+
+def unowned(report: dict) -> list:
+    """The names of the readiness's unmet rows the preparation phase cannot make itself: the
+    supplies owned and the Mana Storm finale's ``spell`` rows (learned, casts, failure).  Empty:
+    the phase may start."""
+    return [name for side in ("owned", "spell")
+            for name, row in (report.get(side) or {}).items() if not row["ready"]]
 
 
 def observe(policy, snapshot) -> None:
@@ -502,7 +518,7 @@ def observe(policy, snapshot) -> None:
             finale_prep.observe(policy, snapshot, None)
             return
         held.report = rows = readiness(policy, snapshot)
-        held.supplied = ready(rows["owned"])
+        held.supplied = bool(rows["owned"]) and not unowned(rows)
         _keep_home_counts(policy)
         finale_prep.observe(policy, snapshot, rows)
         return
@@ -791,17 +807,19 @@ def black_market_units(policy, snapshot, item) -> int:
     """The units of a melee-finale candidate's Black Market supply the visited market's optional
     purchase buys (melee_finale ``black_market_units``: the shortage), else 0 (the Magic-Eater's
     quantities are unchanged)."""
-    if preparing(snapshot) and not _melee(snapshot):
-        # Owner 2026-12-19: the Scrolls of *Destruction* up to their carry.
-        return (destruction_scroll_short(policy, snapshot)
-                if _kind(item) == DESTRUCTION_SCROLL and getattr(item, "aware", True) else 0)
     if finale_style.spell(snapshot):
-        # The Mana Storm finale's Restore Mana and *Healing* (spell_finale ``shortage``).
+        # The Mana Storm finale's supplies (``shortage``), and the Scrolls of *Destruction*.
         store = getattr(snapshot, "store", None)
         if (store is None or store.store_type != STORE_BLACK
                 or not getattr(item, "aware", True)):
             return 0
+        if _kind(item) == DESTRUCTION_SCROLL:
+            return destruction_scroll_short(policy, snapshot)
         return shortage(policy, snapshot, _kind(item))
+    if preparing(snapshot) and not _melee(snapshot):
+        # Owner 2026-12-19: the Scrolls of *Destruction* up to their carry.
+        return (destruction_scroll_short(policy, snapshot)
+                if _kind(item) == DESTRUCTION_SCROLL and getattr(item, "aware", True) else 0)
     from hengbot import melee_finale  # import cycle
     return melee_finale.black_market_units(policy, snapshot, item)
 
@@ -864,11 +882,16 @@ def town_recall_key(policy, snapshot, key) -> str | None:
 
 def phase_targets(policy, snapshot) -> dict:
     """The counts the preparation phase's supplies step takes out of the Home (finale_prep
-    ``_short_stack``): ``carry_counts`` and the Restore Mana's computed carry; a melee
-    character's are its table's column alone (melee_finale ``carry_counts``)."""
+    ``_short_stack``): ``carry_counts`` and the Restore Mana's computed carry, for the ``SPELL``
+    style its book too; a melee character's are its table's column alone (melee_finale
+    ``carry_counts``)."""
     if _melee(snapshot):
         return carry_counts(snapshot, policy)
-    return {**carry_counts(snapshot), RESTORE_MANA: restore_mana_carry(policy, snapshot) or 0}
+    targets = {**carry_counts(snapshot), RESTORE_MANA: restore_mana_carry(policy, snapshot) or 0}
+    if finale_style.spell(snapshot):
+        from hengbot import spell_finale  # import cycle
+        targets[spell_finale.BOOK_KIND] = spell_finale.BOOK_COPIES
+    return targets
 
 
 def describe(policy) -> dict | None:

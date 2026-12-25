@@ -71,7 +71,7 @@ def target_depth(snapshot) -> int | None:
 
 
 def applies(policy, snapshot) -> bool:
-    """The expedition is on its way down: a Magic-Eater with the cap lifted, on an Angband floor
+    """The expedition is on its way down: a played style with the cap lifted, on an Angband floor
     (no quest floor) from ``FIRST_FLOOR`` to the floor above ``target_depth``."""
     from hengbot import angband_finale  # import cycle
     if getattr(snapshot, "in_town", True):
@@ -79,7 +79,7 @@ def applies(policy, snapshot) -> bool:
     floor_key = getattr(snapshot, "floor_key", None)
     if not floor_key or floor_key[0] != DUNGEON_ANGBAND or floor_key[2]:
         return False
-    if not (finale_style.device(snapshot) and angband_finale.lifted(policy)):
+    if not (finale_style.active(snapshot) and angband_finale.lifted(policy)):
         return False
     target = target_depth(snapshot)
     return target is not None and FIRST_FLOOR <= floor_key[1] < target

@@ -47,6 +47,7 @@ STORM_REASON = "angband-finale:mana-storm"   # angband_finale_battle ``_storm_ke
 BLIND_GATE = "resist_blind"   # ``board_missing``: in place of the DEVICE's blindness-or-light
 BOOK_ROW = "book_chaos_4"
 BOOK_COPIES = 1
+BOOK_KIND = (realm_spells.CHAOS.book_tval, mana_storm.BOOK)
 SERPENT_QUEST = 9          # lib/edit/quests 009_SerpentOfChaos
 CON_INDEX, INT_INDEX = 4, 1   # PlayerState.stat_use order (STR, INT, WIS, DEX, CON, CHR)
 

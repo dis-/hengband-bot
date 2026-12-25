@@ -522,9 +522,9 @@ def check_done(policy, snapshot) -> None:
             _stop(policy, held, "check:no-set")
         return
     missing = set_missing(policy, snapshot, best.loadout, best.metrics)
-    melee = finale_style.finale_style(snapshot) == finale_style.MELEE
+    keeps_ammo = not finale_style.device(snapshot)
     short = room_short(policy, snapshot)
-    if not missing and melee and len(releases(policy, snapshot)) < short:
+    if not missing and keeps_ammo and len(releases(policy, snapshot)) < short:
         # The tidy step cannot make the supplies' room.  Named by what binds: the Home holds too
         # few of the stacks the descent does not carry (n1-a life-546: 240 of 240 Home stacks),
         # or the pack holds too few such stacks at all (the same life's visit once the cap tidy
@@ -534,9 +534,9 @@ def check_done(policy, snapshot) -> None:
         missing = [f"{bound}:{short}"]
     if missing:
         _stop(policy, held, "check:" + ",".join(missing))
-    elif melee:
-        # The melee finale keeps its launcher and rounds (the opening shots, design 2): no
-        # ammunition step (supervisor 2026-12-05 stage S3); the pack's room first.
+    elif keeps_ammo:
+        # The melee finale keeps its launcher and rounds (the opening shots, design 2), and the
+        # owner's 2026-11-23 deposit is the Magic-Eater's: no ammunition step; the pack's room first.
         _go(policy, held, TIDY, "no-ammo-step")
     else:
         _go(policy, held, AMMO)
@@ -609,7 +609,7 @@ def observe(policy, snapshot, rows: dict | None) -> None:
         _stop(policy, held, f"{held.step}:step-limit")
         return
     if held.step == IDLE:
-        if (angband_finale.ready(rows["owned"]) and angband_finale.census_known(policy)
+        if (not angband_finale.unowned(rows) and angband_finale.census_known(policy)
                 and policy._equipment_transaction_session is None
                 and not snapshot.player.recalling):
             _go(policy, held, HOME)
@@ -618,7 +618,7 @@ def observe(policy, snapshot, rows: dict | None) -> None:
     if held.step == HOME:
         if not _home_current(policy):
             return
-        if not angband_finale.ready(rows["owned"]):
+        if angband_finale.unowned(rows):
             _stop(policy, held, "home:supplies-not-owned")
             return
         policy._angband_finale_feasibility = None
@@ -662,7 +662,7 @@ def observe(policy, snapshot, rows: dict | None) -> None:
         if missing:
             _stop(policy, held, "swap:" + ",".join(missing))
             return
-        if carried_ammo(snapshot) and finale_style.finale_style(snapshot) != finale_style.MELEE:
+        if carried_ammo(snapshot) and finale_style.device(snapshot):
             # Owner 2026-11-23 「全て自宅に預ける」: no expedition with a round in the pack (the
             # ammunition step deposited them; nothing takes them out again: ``no_ammunition``).
             _stop(policy, held, "swap:ammo-carried")

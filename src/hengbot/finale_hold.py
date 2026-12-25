@@ -86,7 +86,7 @@ def relay_floor(policy, snapshot) -> bool:
     """The floor the finale's regeneration climbed to and will go down from: one floor above the
     99F/100F floor whose quest the regeneration runs, on the expedition (the cap lifted)."""
     from hengbot import angband_finale  # import cycle
-    if (snapshot.in_town or not finale_style.device(snapshot)
+    if (snapshot.in_town or not finale_style.active(snapshot)
             or not angband_finale.lifted(policy)):
         return False
     dungeon_id, level, quest_id = snapshot.floor_key
@@ -135,12 +135,12 @@ def _stop(policy, snapshot, reason: str) -> str | None:
 
 def short_rows(policy) -> list:
     """The names of the finale's supplies not owned (pack and Home: the readiness angband_finale
-    measured on this town board).  The equipment conditions are the phase's check step's (its
+    measured on this town board, its ``unowned``: a Mana Storm finale's unmet spell rows among
+    them, which no shop fills).  The equipment conditions are the phase's check step's (its
     search over the owned gear, Home included; a set short of them stops the phase by name): the
     worn gear of an ordinary visit is no measure of them."""
     from hengbot import angband_finale  # import cycle
-    rows = angband_finale.memory(policy).report or {}
-    return [name for name, row in (rows.get("owned") or {}).items() if not row["ready"]]
+    return angband_finale.unowned(angband_finale.memory(policy).report or {})
 
 
 def _black_market_key(policy, snapshot, short: list) -> str | None:
