@@ -23,6 +23,13 @@ any), and reaches a shallower band only when the destination's band has no set. 
 target therefore wears (withdrawing from Home) the set the destination needs, and the town's
 destination gates count it (ability_sources ``OWNED``, owner Q3).
 
+Coordinator 2026-12-25 (narrows Q4, which was decided for the Magic-Eater): the floor is only for a
+character whose main attack is not the blow (finale_style ``attacks_beside_melee``).  n1-b life-472
+(Warrior-Mage, 14:33) was given a rapier and a katana at a tenth of its best melee for band 35's
+resist_chaos and stopped twice in a day unable to hit.  Everyone else has no floor: the half-melee
+limit refuses the band, the descent takes the next one whose set passes, and the destination
+gates read that set.
+
 Outside the town (a pickup in the dungeon) and for a search at a fixed depth there is no floor.
 A change of the destination's band within a visit decides the target again (equipment_target
 ``destination-band-floor``).
@@ -31,6 +38,7 @@ A change of the destination's band within a visit decides the target again (equi
 from __future__ import annotations
 
 from hengbot.equipment_optimizer import DEPTH_BANDS
+from hengbot.finale_style import attacks_beside_melee
 
 
 def band_of(depth: int) -> int:
@@ -39,7 +47,9 @@ def band_of(depth: int) -> int:
 
 
 def floor(policy, snapshot) -> int | None:
-    """The band of the planned departure's landing, in town; None elsewhere."""
-    if snapshot is None or not getattr(snapshot, "in_town", False):
+    """The band of the planned departure's landing, in town, for a character whose main attack is
+    not the blow; None elsewhere."""
+    if (snapshot is None or not getattr(snapshot, "in_town", False)
+            or not attacks_beside_melee(snapshot)):
         return None
     return band_of(max(1, policy._equipment_departure_destination_depth(snapshot)))

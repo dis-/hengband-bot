@@ -50,7 +50,8 @@ The events (each names why the visit decided again; the visit journal's ``search
   2026-11-20 「上限を外す時に初めて着け替える」: the phase decides its loadout in the visit itself.
 - ``destination-band-floor``: the band of the planned departure's landing, the search's floor,
   changed (destination_band_floor; stage E4, owner Q4 「深さの条件を満たす組があれば打撃が半分を
-  下回っても着て行く」: the search knows the destination, so a new destination band decides again).
+  下回っても着て行く」: the search knows the destination, so a new destination band decides again;
+  only a character with a main attack beside the blow has the floor, coordinator 2026-12-25).
   Not when the held search's band already covers the new floors (``floor_covered``: the same
   search would choose the same set; n1-a life-546 2026-12-03).
 - ``destruction-means-gained``: the 50F+ *Destruction* means the search reads became satisfied

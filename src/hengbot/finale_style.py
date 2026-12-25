@@ -54,6 +54,13 @@ def finale_style(snapshot) -> str | None:
     return None
 
 
+def attacks_beside_melee(snapshot) -> bool:
+    """The character has a main attack other than the blow: the absorbed devices (``DEVICE``) or
+    the finale's attack spell (``SPELL``).  Its reader is the town search's destination floor
+    (destination_band_floor)."""
+    return finale_style(snapshot) in (DEVICE, SPELL)
+
+
 def spell(snapshot) -> bool:
     """The Mana Storm plan (spell_finale: its readiness, its kept stock)."""
     return finale_style(snapshot) == SPELL
