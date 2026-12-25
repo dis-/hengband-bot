@@ -1912,9 +1912,8 @@ class ShopMixin(InStoreMixin):
         current = self._effective_town_id(snapshot)
         if expedition.target_town_id != current:
             return
-        if current not in expedition.tried_towns:
-            expedition.tried_towns.append(current)
-        # A town of the circuit reached: its shelves are the leg's own work (n1-a life-546
+        # A town of the circuit reached (tried only later, ``_cross_town_shopping_key``): its
+        # shelves are the leg's own work (n1-a life-546
         # 2026-12-13 22:09, town:blocked:stage-deadline:buy on a progressing circuit).
         town_visit_plan.note_errand_town(self, "cross-town-shopping", current)
         expedition.target_town_id = None
@@ -1942,7 +1941,7 @@ class ShopMixin(InStoreMixin):
         current = self._effective_town_id(snapshot)
         if expedition.target_town_id is not None:
             return True
-        if current not in expedition.tried_towns:
+        if current not in expedition.tried_towns and current not in expedition.candidate_order:
             return False
         remaining = [
             shortage for shortage in self._cross_town_shortages(snapshot)
@@ -1973,9 +1972,17 @@ class ShopMixin(InStoreMixin):
 
     @claims(ClaimOwner.CROSS_TOWN)
     def _cross_town_shopping_key(self, snapshot: Snapshot) -> str | None:
+        """The supplier circuit's next leg.
+
+        A town of the circuit is tried when its shelves answered (the hold below is over in it),
+        never by the arrival alone: a leg taken home before a shop was seen leaves its town to
+        try (n1-c life-250 2026-12-25 04:43: Telmora, Morivant and Angwil marked with no shop
+        entered).  A second leg to one town is no progress of the visit (town_visit_plan
+        ``note_errand_town``), so the stage's deadline still bounds it."""
         if (snapshot.in_town and self._defer_town_errand(
                 "cross-town", "shopping")):
             return None
+        self._observe_cross_town_shopping_arrival(snapshot)
         if self._cross_town_shopping_hold(snapshot):
             expedition = self._cross_town_shopping
             if expedition.target_town_id is None:
@@ -1994,7 +2001,8 @@ class ShopMixin(InStoreMixin):
                 return None
             costs: dict[str, int] = {}
             for category, quantity in shortages:
-                observed = self._observed_departure_prices.get(category)
+                # A sold-out shelf shows no price: the base cost answers then.
+                observed = fundraising_survival.known_price(self, category)
                 if observed is None:
                     self._cross_town_shopping_funds = {
                         "trigger_town_id": self._effective_town_id(snapshot),
@@ -2045,13 +2053,9 @@ class ShopMixin(InStoreMixin):
             self._cross_town_shopping = expedition
 
         current = self._effective_town_id(snapshot)
-        if (
-            expedition.target_town_id is not None
-            and current == expedition.target_town_id
-        ):
-            if current not in expedition.tried_towns:
-                expedition.tried_towns.append(current)
-            expedition.target_town_id = None
+        if (expedition.target_town_id is None and current in expedition.candidate_order
+                and current not in expedition.tried_towns):
+            expedition.tried_towns.append(current)
         for next_town in expedition.candidate_order:
             if next_town in expedition.tried_towns or next_town == current:
                 continue

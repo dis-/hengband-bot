@@ -122,10 +122,13 @@ def account(rows):
             if {name: trace.get(name) for name in row["visit_stage"]} != row["visit_stage"]:
                 mismatches.append(("trace", row["sequence"]))
             # The errands' records once given (the decision that opened each is the producer's).
+            # The recorded build marked a town tried on its arrival; the mark is the shopping
+            # key's since 2026-12-25 (not run here), the arrival the visit's own record.
             shopping = policy._cross_town_shopping
-            if shopping is not None and (
-                    list(shopping.tried_towns) != row["cross_town"]["tried_towns"]):
-                mismatches.append(("tried_towns", row["sequence"]))
+            arrived = {town for errand, town in town_visit(policy).errand_towns_reached
+                       if errand == "cross-town-shopping"}
+            if shopping is not None and arrived != set(row["cross_town"]["tried_towns"]):
+                mismatches.append(("arrived_towns", row["sequence"]))
             tour = bm_tour.record(policy)
             if tour.armed and (tour.arrived != row["bm_tour"]["arrived"]):
                 mismatches.append(("arrived", row["sequence"]))
@@ -146,7 +149,6 @@ class TourDeadline1213Test(unittest.TestCase):
         self.assertEqual(self.rows[-1]["store_type"], 6)
 
     def test_each_leg_reached_a_town_its_errand_had_not(self):
-        self.assertEqual(self.policy._cross_town_shopping.tried_towns, [0, 1, 3])
         self.assertEqual(bm_tour.record(self.policy).arrived, [0, 1])
         self.assertEqual(town_visit(self.policy).errand_towns_reached,
                          {("cross-town-shopping", 0), ("cross-town-shopping", 1),
