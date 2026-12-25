@@ -1797,7 +1797,8 @@ class CombatMixin:
         NO_MELEE dungeon refuse melee only (attack_expectation.melee_refused);
         a shot or a throw in the target's direction hits the first monster on
         its path, the adjacent one (cmd-shoot.cpp and throw-execution.cpp
-        check neither).  An ordinary adjacent fight stays melee (None)."""
+        check neither).  An adjacent fight the game allows is
+        weighed elsewhere: the blow or the shot (me_ranged_first.adjacent_shot)."""
         player = snapshot.player
         if (not adjacent or player.confused or player.blind
                 or not attack_expectation.melee_answers_none_of(self, snapshot, adjacent)):

@@ -23,8 +23,8 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from hengbot.model import (
-    SV_ROD_RECALL, SV_ROD_TELEPORT_AWAY, TVAL_ARCANE_BOOK, TVAL_CHAOS_BOOK, TVAL_ROD, TVAL_SCROLL,
-    parse_snapshot,
+    SV_ROD_RECALL, SV_ROD_TELEPORT_AWAY, TVAL_ARCANE_BOOK, TVAL_ARROW, TVAL_CHAOS_BOOK, TVAL_ROD,
+    TVAL_SCROLL, parse_snapshot,
 )
 from hengbot.monrace_knowledge import load_monrace_knowledge
 from tests.support.recorded import EDIT, _policy
@@ -105,13 +105,20 @@ class N1b472CorneredNoExitRecordedTest(unittest.TestCase):
 
     def test_a_fight_the_blow_wins_goes_on(self):
         """The control: at the same depth, both rods charged, the character fights the dragon its
-        blow hurts (read T3) as recorded, DECLARED with every scroll and spell book already burnt."""
-        def burnt(_turn, raw):
-            # TEST_FAKERY_LINT_ALLOW: recorded-mutated: every scroll and spell book burnt, as on the incident's boards
-            raw["inventory"] = [item for item in raw["inventory"] if item["tval"] not in BURNT]
-            return raw
-        answers = self.replay("control", burnt)
+        blow hurts (read T3), DECLARED with every scroll and spell book already burnt: with its
+        arrows it shoots (32.3 an action against the blow's 8.1, me_ranged_first.adjacent_shot),
+        DECLARED without them it strikes as recorded."""
+        def without(*tvals):
+            def mutate(_turn, raw):
+                # TEST_FAKERY_LINT_ALLOW: recorded-mutated: every scroll and spell book burnt, as on the incident's boards; the second replay without the arrows too
+                raw["inventory"] = [item for item in raw["inventory"] if item["tval"] not in tvals]
+                return raw
+            return mutate
+        answers = self.replay("control", without(*BURNT))
         self.assertEqual([row[2:] for row, _answer, _hp in answers], [["melee", "9"]] * 15)
+        self.assertEqual([(reason, key[-1]) for _row, (reason, key), _hp in answers],
+                         [("ranged:fire", "9")] * 15)
+        answers = self.replay("control", without(*BURNT, TVAL_ARROW))
         self.assertEqual([answer for _row, answer, _hp in answers], [("melee", "9")] * 15)
 
 

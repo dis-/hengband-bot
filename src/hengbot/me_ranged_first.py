@@ -16,8 +16,9 @@ answer an adjacent hostile call this through combat_answer (owner 2026-11-04
 「4つとも比べる順にする」 added the no-wait rewrite, the ESP hunt, the unseen
 choke and the disengage); apart from the absorbed attack powers, quest floors
 keep their reviewed strategies (me_q1_torch, q34 missiles) and every other
-class keeps melee -- except against breeders, where every class first weighs
-its area attacks by the damage to the whole group (breeder_area_attack).
+class keeps melee or its launcher, whichever is worth more (``adjacent_shot``) -- except
+against breeders, where every class first weighs its area attacks by the damage to the whole
+group (breeder_area_attack).
 
 Beside the target the same candidates and melee are weighed instead (owner
 2026-11-01, #47 D57: 「見込みの大きい方を使う」): the one with the larger
@@ -39,7 +40,9 @@ damage per action (attack_expectation.launcher_shot) is strictly larger, and the
 rung's shot gives way to the answer when the answer's is strictly larger
 (``stronger_than_launcher_key``, which policy_combat ``_ranged_attack_key`` asks before
 it fires); beside the target the launcher joins the candidates while melee answers
-nothing there (owner 2026-11-01 21h 「近接できない時だけ使う」).
+nothing there (owner 2026-11-01 21h 「近接できない時だけ使う」), and, for every class, when its
+shot is worth more than the blow (supervisor 2026-12-25 reads that rule as 「近接の方が良い答えで
+ない時」: ``adjacent_shot``).
 
 Each weighing reads its figures per 10 game turns (owner 2026-11-19 「攻撃力の判定を1行動あたり
 ではなく、10ゲームターンあたりのダメージで評価して」, ``_timed``: attack_expectation.per_10_game_turns
@@ -461,22 +464,57 @@ def _adjacent_options(policy, snapshot, target, direction, *, quest_floor=False)
                 options.append((attack_expectation.torch_throw(policy, snapshot, target, torch),
                                 lambda: _use(policy, snapshot, "throw", torch, direction, TORCH_REASON)))
     if (snapshot.player.class_id == PLAYER_CLASS_MAGIC_EATER
-            and attack_expectation.melee_answers_none_of(policy, snapshot, [target])):
-        chosen = policy._ranged_projectile(snapshot)
-        if chosen is not None and chosen[0] == "fire":
-            kind, ammo, reason = chosen
-            options.append((attack_expectation.launcher_shot(policy, snapshot, target, ammo),
-                            lambda: _use(policy, snapshot, kind, ammo, direction, reason)))
+            and attack_expectation.melee_answers_none_of(policy, snapshot, [target])
+            and (shot := _shot_option(policy, snapshot, target, direction)) is not None):
+        options.append(shot)
     return attack_expectation.effective(options)
+
+
+def _shot_option(policy, snapshot, target, direction) -> tuple | None:
+    """(expected damage per action, key sender) of the launcher's shot (``_ranged_projectile``)."""
+    chosen = policy._ranged_projectile(snapshot)
+    if chosen is None or chosen[0] != "fire":
+        return None
+    kind, ammo, reason = chosen
+    return (attack_expectation.launcher_shot(policy, snapshot, target, ammo),
+            lambda: _use(policy, snapshot, kind, ammo, direction, reason))
+
+
+def adjacent_shot(policy, snapshot, target, direction) -> tuple | None:
+    """May ``target``, beside the player, be shot while the game allows the blow?  The launcher's
+    option when its expected damage per action is strictly larger than the blow's, else None.
+
+    The one answer to that question, every class (supervisor 2026-12-25, narrowing owner 2026-11-01
+    21h 「近接できない時だけ使う」 to 「近接の方が良い答えでない時」).  n1-b life-472 (Warrior-Mage
+    Lv33, 32F, 2026-12-25 09:59): two swords at the 5% floor of the hit chance, about 5 an action,
+    swung 92 decisions at a 300 HP monster while the bow in the third slot was worth 26.7.
+
+    The blow is weighed with its slays, as the shot is (``melee_against``; the cap is the target's
+    HP on both sides), and through a touch aura (it still lands): only the Magic-Eater's devices are
+    preferred to a blow for the aura alone (「触ると害のある敵は近接から外す」).  A melee that answers
+    nothing keeps its own order (``melee_refused_key``, ``_adjacent_options``), and a quest floor
+    its reviewed strategy (``applies``).  ``launcher_usable`` refuses the shot while blind or
+    confused and in the Magic-Eater's finale; without rounds there is no option and the blow
+    goes on.  ``best_expected`` does not count it: its readers judge whether a whole fight can be
+    won, and the rounds are not counted there."""
+    if snapshot.floor_key[2] != 0 or attack_expectation.melee_answers_none_of(policy, snapshot, [target]):
+        return None
+    shot = _shot_option(policy, snapshot, target, direction)
+    blow = min(attack_expectation.melee_against(policy, snapshot, target.race_id, through_aura=True),
+               max(target.hp, 0))
+    if shot is None or _timed(policy, snapshot, shot[0]) <= _timed(policy, snapshot, blow):
+        return None
+    return shot
 
 
 def _strongest_adjacent_key(policy, snapshot, target, direction, *, quest_floor=False) -> str | None:
     """The answer with the larger expected damage per action; None is melee."""
     melee = _timed(policy, snapshot, attack_expectation.melee(policy, snapshot, target))
+    options = _adjacent_options(policy, snapshot, target, direction, quest_floor=quest_floor)
+    if (shot := adjacent_shot(policy, snapshot, target, direction)) is not None:
+        options.append(shot)
     # sorted() is stable: a tie keeps the fixed order.
-    for score, send in sorted(_adjacent_options(policy, snapshot, target, direction,
-                                                quest_floor=quest_floor),
-                              key=lambda option: -option[0]):
+    for score, send in sorted(options, key=lambda option: -option[0]):
         if _timed(policy, snapshot, score) < melee:
             return None
         if (key := send()) is not None:
@@ -491,7 +529,8 @@ def _aim(snapshot, target) -> str:
 
 
 def best_expected(policy, snapshot, target) -> float:
-    """The larger expected damage per action this chooser would deal beside ``target``."""
+    """The larger expected damage per action this chooser would deal beside ``target``, the
+    launcher's only while melee answers nothing (``adjacent_shot``: its rounds are not counted)."""
     options = _adjacent_options(policy, snapshot, target, _aim(snapshot, target))
     return max([score for score, _send in options]
                + [attack_expectation.melee(policy, snapshot, target)])
