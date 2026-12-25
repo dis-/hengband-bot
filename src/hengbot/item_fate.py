@@ -926,7 +926,18 @@ def fate(policy: Any, snapshot: Any, item: Any, where: str) -> str:
     ``KEPT_RANKS`` kept);
     everything else (supplies' spares included, owner 2026-11-19 「上限を置かない」) is kept
     at Home.
+    A sale is a fate only where the sale can be composed: a ware inscribed with a command binding
+    (``@v0=g`` on a torch) is never tagged for a shop (policy_shop ``_sale_tag_bindable``), so it is
+    kept at Home (n1-a life-550 2026-12-26).
     """
+    answer = _fate(policy, snapshot, item, where)
+    if answer in (SELL, ROOM_SALE) and not policy._sale_tag_bindable(item):
+        return HOME
+    return answer
+
+
+def _fate(policy: Any, snapshot: Any, item: Any, where: str) -> str:
+    """``fate`` before the sale's own tag is asked."""
     from hengbot import consumable_policy, me_device_policy
     if where == WORN:
         return CARRY

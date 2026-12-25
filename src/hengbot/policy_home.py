@@ -878,6 +878,11 @@ class HomeMixin:
                 # ``settle_item``: retained or held) is not chosen again.
                 or store_settlement.item_settled(self, store_settlement.SELL,
                                                  self._sale_item_identity(item))
+                # Nor a ware the sale cannot tag (policy_shop ``_sale_tag_bindable``, the composer's own
+                # answer): no shop can be sold it, so it stays on the shelf.  n1-a life-550 and
+                # n1-d life-024 2026-12-26: a torch inscribed ``@v0=g`` was taken out and walked in
+                # and out of the General store until loop-detected.
+                or not self._sale_tag_bindable(item)
                 or recall_short
                 or (not useless and not (
                     item_fate.gear_surplus(self, *parked)

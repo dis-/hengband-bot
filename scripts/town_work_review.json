@@ -22962,6 +22962,17 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
   },
+  "item_fate.py:_fate": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Called by fate alone, which asks whether the sale can tag the item (coordinator 2026-12-26).",
+    "evidence": "The one fate of an item (carry, home, room-sale, sell, destroy, use-now, identify, absorb; owner 2026-11-19 「自宅の満杯問題で問題を起こしすぎなので根本解決すること」); no command or independent credit.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
   "item_fate.py:fate": {
     "classification": "data",
     "rows": [
