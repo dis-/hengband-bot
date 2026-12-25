@@ -3,7 +3,8 @@ from hengbot import angband_finale_battle
 from hengbot import reasons as reasons_registry
 from hengbot import finale_prep, game_messages, return_start, search_ban
 from hengbot import angband_cap, attack_expectation, combat_answer, quest_optional_carry, quest_supply_gate
-from hengbot import angband_hold, conquest_budget, destruction_means, quest_board, spare_gear
+from hengbot import angband_hold, best_case_gear, conquest_budget, destruction_means, quest_board, spare_gear
+from hengbot import town_pack_budget
 from hengbot.stair_destination import down_destination
 from hengbot.quest_entry_requirements import allows_overweight, allows_overweight_travel, carried_torch_entry_ready, entry_damage_ratio, entry_melee_check, force_reference_ac
 from hengbot.policy_opening import OpeningRouteMixin
@@ -1514,6 +1515,34 @@ class QuestMixin(OpeningRouteMixin):
         self._finish_morivant_full_identify()
         return LEAVE_STORE_KEY
 
+    def _morivant_home_batch(self, snapshot: Snapshot, carried: list) -> list:
+        """The Home pieces one Library trip takes: what the pack has room for and the spare gold pays,
+        those worth their *Identify* first (best_case_gear ``worth_reading_first``), those an earlier trip did
+        not read last.
+
+        The whole backlog as one trip asks room for every piece (``prepare-home``) and ends without it:
+        n1-a life-550 made no Library trip after 2026-12-21 08:27 while 95 owing pieces stood in its
+        Home on 2026-12-25 (coordinator 2026-12-25 D2).  At least ``MORIVANT_FULL_IDENTIFY_THRESHOLD`` pieces: a full
+        pack makes that room by its temporary deposits."""
+        targets = self._home_full_identify_targets()
+        if not targets:
+            return []
+        # The departure's survival purchases still to make come first; one of unknown price
+        # refuses optional spending (``_required_departure_supply_reserve``).
+        reserve = self._required_departure_supply_reserve(snapshot)
+        if reserve is None:
+            return []
+        spare = snapshot.player.gold - 2 * TOWN_TELEPORT_COST - reserve
+        paid = spare // MORIVANT_FULL_IDENTIFY_COST - len(carried)
+        room = max(town_pack_budget.free_slots(snapshot)
+                   - town_pack_budget.MIN_TERMINAL_FREE_PACK_SLOTS,
+                   MORIVANT_FULL_IDENTIFY_THRESHOLD)
+        tried = {signature for batch in self._morivant_full_identify_attempted
+                 for signature in batch}
+        ordered = sorted(best_case_gear.worth_reading_first(self, targets),
+                         key=lambda item: self._item_signature(item) in tried)
+        return ordered[:max(0, min(paid, room))]
+
     @claims(ClaimOwner.CROSS_TOWN)
     def _morivant_full_identify_key(self, snapshot: Snapshot) -> str | None:
         """Batch carried *Identify* work through Morivant's Library."""
@@ -1527,7 +1556,7 @@ class QuestMixin(OpeningRouteMixin):
             )
             return None
         targets = self._carried_full_identify_targets(snapshot)
-        home_targets = self._home_full_identify_targets()
+        home_targets = self._morivant_home_batch(snapshot, targets)
         all_targets = [*targets, *home_targets]
         signatures = tuple(sorted(self._item_signature(item) for item in all_targets))
         expedition = self._morivant_full_identify
