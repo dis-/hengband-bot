@@ -38,17 +38,31 @@ in view), four blindness cures after its own *Destruction*, each with the absorb
 (12/12 at 86%), the rod of Healing (97%) and the absorbed Cure Light Wounds (55/57) unused; six
 of them at 82-88F before the 95F preparation (tests/test_healing_reserve_1203_recorded.py).
 
+(c) The Potion of Resistance is under the same (b) once a Mana Storm finale is near (coordinator
+    2026-12-25: the carry's kinds bought for the finale are not drunk by the ordinary exploration
+    below the carry count): its gate is the finale's carry (angband_finale ``CARRY``, 20) for the
+    ``SPELL`` style alone; a Magic-Eater's and a quest's count do not hold it.  Its ordinary
+    drinkers ask ``withheld``: resist_potion (``key`` / ``ladder_key`` / ``drink_key``, and
+    ``quaff_key`` for amberite_curse), the supply fight and its plan (threat_projection
+    ``_resistance_after``), destruction_staff_guard, oneshot_breath.  Withheld, each goes on as
+    without the potion.  n1-a life-550 (Lv50, recall 95F), 2026-12-25 00:31-05:07: 19 drunk by
+    these rules, 4 of the 20 owned, 467 bought in the life.
+
 ``answer`` is the one call of the ordinary rules; ``gate`` is the one count, read from the gates'
 own tables (no second ledger).
 """
 from __future__ import annotations
 
 from hengbot import angband_finale, deep_admission, finale_style
-from hengbot.model import SV_POTION_HEALING, SV_POTION_STAR_HEALING, TVAL_POTION
+from hengbot.model import (SV_POTION_HEALING, SV_POTION_RESISTANCE, SV_POTION_STAR_HEALING,
+                           TVAL_POTION)
 
 # The kinds a gate counts (the finale's carry rows of the Healing family; a quest force's
 # ``heal_potions`` kinds, quest_strategies ``heal_potion_svals``).  Life has no gate.
-RESERVE_KINDS = frozenset({(TVAL_POTION, SV_POTION_HEALING), (TVAL_POTION, SV_POTION_STAR_HEALING)})
+HEALING_KINDS = frozenset({(TVAL_POTION, SV_POTION_HEALING), (TVAL_POTION, SV_POTION_STAR_HEALING)})
+# The Potion of Resistance: the Mana Storm finale's carry alone (rule (c)).
+RESISTANCE = (TVAL_POTION, SV_POTION_RESISTANCE)
+RESERVE_KINDS = HEALING_KINDS | {RESISTANCE}
 ABSORBED_HEAL_REASON = "reserve:absorbed-heal"
 # The Serpent of Chaos's quest (angband_finale ``FINALE``'s 100F row): done, the finale is won.
 _SERPENT_QUEST = angband_finale.FINALE[max(angband_finale.FINALE_DEPTHS)][0]
@@ -105,11 +119,11 @@ def finale_reserve(snapshot, policy=None) -> bool:
 def gate(policy, snapshot, kind) -> int:
     """The count of ``kind`` the next needed gate asks: the finale's carry (``finale_reserve``,
     angband_finale ``carry_counts``), the next fixed quest's heal potions; the larger."""
-    if kind not in RESERVE_KINDS:
+    if kind not in RESERVE_KINDS or (kind == RESISTANCE and not finale_style.spell(snapshot)):
         return 0
     finale = (angband_finale.carry_counts(snapshot).get(kind, 0)
               if finale_reserve(snapshot, policy) else 0)
-    return max(finale, _quest_gate(policy, snapshot, kind))
+    return finale if kind == RESISTANCE else max(finale, _quest_gate(policy, snapshot, kind))
 
 
 def owned(policy, snapshot, kind) -> int:
@@ -134,12 +148,14 @@ def prefer_cheaper(policy, snapshot, item) -> bool:
 
 
 def withheld(policy, snapshot, item) -> bool:
-    """Rule (b): an ordinary rule may not drink this unit at all -- (a) holds and the stock owned
-    is at or below the gate's count (one drunk would leave it short)."""
-    if not prefer_cheaper(policy, snapshot, item):
+    """Rule (b): an ordinary rule may not drink this unit at all -- the stock owned is at or below
+    the gate's count (one drunk would leave it short) and (a)'s board holds (no quest floor, no
+    instant death).  The counts are read first: every plan of a fight asks this."""
+    if item is None:
         return False
     target = gate(policy, snapshot, _kind(item))
-    return target > 0 and owned(policy, snapshot, _kind(item)) <= target
+    return (target > 0 and owned(policy, snapshot, _kind(item)) <= target
+            and prefer_cheaper(policy, snapshot, item))
 
 
 def absorbed_heal_key(policy, snapshot, item, reason: str = ABSORBED_HEAL_REASON) -> str | None:

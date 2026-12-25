@@ -39,7 +39,7 @@ plan's floor is its plan's (as oneshot_breath).
 
 from __future__ import annotations
 
-from hengbot import ability_sources, monster_memory, t1_spell_range
+from hengbot import ability_sources, healing_reserve, monster_memory, t1_spell_range
 from hengbot.class_roles import keeps_device_staves
 from hengbot.destruction_means import charged_staves
 from hengbot.item_reservation import reserved_item_command
@@ -130,14 +130,16 @@ def threatened(policy, snapshot) -> frozenset:
     return frozenset(found)
 
 
-def _drink(snapshot, needed: frozenset):
+def _drink(policy, snapshot, needed: frozenset):
     """The carried potion that closes ``needed`` (Resist Heat first for fire alone), else one that
-    closes part of it; a Potion of Resistance only above ``RESISTANCE_KEPT``."""
+    closes part of it; a Potion of Resistance only above ``RESISTANCE_KEPT`` and the finale's carry
+    (healing_reserve ``withheld``)."""
     held = []
     for sval, elements in DRINKS:
         potion = next((item for item in snapshot.inventory
                        if item.tval == TVAL_POTION and item.sval == sval and item.aware
-                       and item.count > (RESISTANCE_KEPT if sval == SV_POTION_RESISTANCE else 0)),
+                       and item.count > (RESISTANCE_KEPT if sval == SV_POTION_RESISTANCE else 0)
+                       and not healing_reserve.withheld(policy, snapshot, item)),
                       None)
         if potion is not None:
             held.append((potion, elements))
@@ -152,7 +154,7 @@ def oppose_key(policy, snapshot) -> str | None:
     needed = exposed(snapshot.player) & threatened(policy, snapshot)
     if not needed:
         return None
-    potion = _drink(snapshot, needed)
+    potion = _drink(policy, snapshot, needed)
     if potion is None:
         return None
     policy.last_reason = QUAFF_REASON

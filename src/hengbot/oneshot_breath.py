@@ -198,11 +198,14 @@ def _held(snapshot, sval):
                 None)
 
 
-def _drink(snapshot, races, now: frozenset):
-    """The potion to drink now, or None when no carried potion makes the floor survivable."""
+def _drink(policy, snapshot, races, now: frozenset):
+    """The potion to drink now, or None when no carried potion makes the floor survivable (a Potion
+    of Resistance the finale's carry holds is not one: healing_reserve ``withheld``)."""
+    from hengbot import healing_reserve  # import cycle at load
     player = snapshot.player
     held = [(potion, elements) for sval, elements in DRINKS
-            if (potion := _held(snapshot, sval)) is not None]
+            if (potion := _held(snapshot, sval)) is not None
+            and not healing_reserve.withheld(policy, snapshot, potion)]
     reachable = now.union(*(elements for _, elements in held))
     if any(_lethal(race, player, reachable) for race in races):
         return None
@@ -227,7 +230,7 @@ def key(policy, snapshot) -> str | None:
     races = known(policy, snapshot)
     if not any(_lethal(race, player, now) for race in races):
         return None
-    potion = _drink(snapshot, races, now)
+    potion = _drink(policy, snapshot, races, now)
     if potion is not None:
         policy.last_reason = QUAFF_REASON
         return reserved_item_command(policy, snapshot, "quaff", potion)

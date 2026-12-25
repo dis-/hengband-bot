@@ -38,7 +38,7 @@ from dataclasses import replace
 from typing import NamedTuple
 
 from hengbot import ability_sources
-from hengbot import destruction_use, me_ranged_first, threat_tiers
+from hengbot import destruction_use, healing_reserve, me_ranged_first, threat_tiers
 from hengbot.item_reservation import reserved_item_command
 from hengbot.model import SV_POTION_RESISTANCE, TVAL_POTION
 from hengbot.policy_constants import OPPOSITION_ABILITY
@@ -82,10 +82,11 @@ def covered(player) -> bool:
 
 
 def quaff_key(policy, snapshot, reason: str) -> str | None:
-    """A carried Potion of Resistance drunk under ``reason`` (a rule of another module that
-    names the drink, amberite_curse), else None."""
+    """A carried Potion of Resistance drunk under ``reason`` (the one drink: this module's rules,
+    amberite_curse, the 99F/100F battle), else None: none carried, or the finale's carry holds it
+    (healing_reserve ``withheld``; never on a quest floor or an instant-death board)."""
     potion = _held(snapshot)
-    if potion is None:
+    if potion is None or healing_reserve.withheld(policy, snapshot, potion):
         return None
     policy.last_reason = reason
     return reserved_item_command(policy, snapshot, "quaff", potion)
@@ -122,45 +123,36 @@ def _leave_key(policy, snapshot) -> str | None:
 
 
 def _verdict(policy, snapshot):
-    """(the potion, winnable after the drink) when the rule applies to the board, else None."""
-    potion = _held(snapshot)
-    if potion is None or not _awake_visible_enemy_it_answers(policy, snapshot):
+    """Whether the fight is winnable after the drink when the rule applies to the board, else None."""
+    if _held(snapshot) is None or not _awake_visible_enemy_it_answers(policy, snapshot):
         return None
     hostiles = policy._physical_hostiles(snapshot)
     if not policy._is_material_threat(snapshot, hostiles):
         return None
-    return potion, _winnable_after_the_drink(policy, snapshot, hostiles)
-
-
-def _drink(policy, snapshot, potion) -> str | None:
-    policy.last_reason = QUAFF_REASON
-    return reserved_item_command(policy, snapshot, "quaff", potion)
+    return _winnable_after_the_drink(policy, snapshot, hostiles)
 
 
 def key(policy, snapshot) -> str | None:
     """The drink, the leave when the drink would not save the fight, else None."""
-    verdict = _verdict(policy, snapshot)
-    if verdict is None:
+    winnable = _verdict(policy, snapshot)
+    if winnable is None:
         return None
-    potion, winnable = verdict
-    return _drink(policy, snapshot, potion) if winnable else _leave_key(policy, snapshot)
+    return quaff_key(policy, snapshot, QUAFF_REASON) if winnable else _leave_key(policy, snapshot)
 
 
 def drink_key(policy, snapshot) -> str | None:
     """``key``'s drink alone: a plan whose own order goes before the leave asks the leave after it
     (``leave_key``).  Owner 2026-11-07 on Quest 25: 「Q25内部でのテレポートの優先度を下げる。少なくとも
     幽体ティラノサウルスとの単独戦闘から逃げることは避けなければ絶対にクリアできない」."""
-    verdict = _verdict(policy, snapshot)
-    if verdict is None or not verdict[1]:
+    if not _verdict(policy, snapshot):
         return None
-    return _drink(policy, snapshot, verdict[0])
+    return quaff_key(policy, snapshot, QUAFF_REASON)
 
 
 def leave_key(policy, snapshot) -> str | None:
     """``key``'s leave alone (*Destruction* or Teleportation when the drink would not save the
     fight), for a plan that asks it below its own order."""
-    verdict = _verdict(policy, snapshot)
-    if verdict is None or verdict[1]:
+    if _verdict(policy, snapshot) is not False:
         return None
     return _leave_key(policy, snapshot)
 
@@ -177,8 +169,7 @@ def ladder_key(policy, snapshot, strategic_hostiles, strategic_adjacent, physica
     if (policy._unresisted_melee_status_threats(snapshot, physical_hostiles)
             or policy._should_flee(snapshot, strategic_hostiles, strategic_adjacent)):
         return None
-    verdict = _verdict(policy, snapshot)
-    if verdict is None:
+    if _verdict(policy, snapshot) is None:
         return None
     hostiles = policy._physical_hostiles(snapshot)
     if not threat_tiers.acts_here(policy, snapshot):
@@ -191,7 +182,7 @@ def ladder_key(policy, snapshot, strategic_hostiles, strategic_adjacent, physica
     if tiers.tier == threat_tiers.T2:
         plan = tiers.supply_plan
         if plan is None or plan.resistance > 0:
-            return _drink(policy, snapshot, verdict[0])
+            return quaff_key(policy, snapshot, QUAFF_REASON)
         return None
     if tiers.tier == threat_tiers.T3:
         return None
