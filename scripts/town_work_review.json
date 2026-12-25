@@ -9995,6 +9995,17 @@
     "observer": "terminal refusal confirmation",
     "delegation": "no independent success"
   },
+  "policy_shop.py:ShopMixin._cross_town_circuit_short": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Supplier circuit: whether its wares are still short.",
+    "evidence": "Reads the shortages and the open expedition; returns the ones the circuit travels for to its holds and its leg. No key, offer or write.",
+    "admission": "none: a read",
+    "observer": "none: a read",
+    "delegation": "no independent success"
+  },
   "policy_shop.py:ShopMixin._cross_town_shopping_hold": {
     "classification": "data",
     "rows": [
