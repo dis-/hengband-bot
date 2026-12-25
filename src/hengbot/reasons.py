@@ -317,7 +317,7 @@ _rows(EXCLUDED, "quest_sweep_end",
       "quest-strategy:sweep-give-up-recall", "quest-strategy:sweep-give-up:stairs-quest-fail")
 _rows(EXCLUDED, "quest_supply_leave",
       "a room sweep's floor whose Healing is gone and whose teleports are down to the Recall countdown's "
-      "reserve (n1-c life-241, 2026-12-17): the plan gives the floor up and reads Recall; a plan's leave",
+      "reserve (n1-c life-241, 2026-12-17), or the board 即死 (n1-e life-027, 2026-12-26): the plan gives the floor up and reads Recall; a plan's leave",
       "quest-strategy:supplies-spent-recall", "quest-strategy:supplies-spent:stairs-quest-fail")
 _rows(NOT_ESCAPE, "quest_supply_leave", "the rest on a quiet board while that leave's Recall counts down",
       "quest-strategy:supplies-spent-rest")

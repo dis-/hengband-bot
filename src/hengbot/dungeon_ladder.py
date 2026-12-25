@@ -596,6 +596,9 @@ FLOOR_PLANS = (
             ("quest_summon_answer.after_key", OWN),
             ("quest_plan_base._rest", OWN), ("_ambush_key", OWN), ("_advance", OWN)), enemy=False),
         Branch("an enemy", (
+            # n1-e life-027 (Q33, coordinator 2026-12-26): no Healing left on an 即死 board, Recall read in
+            # the place of the teleports the next two rungs would answer it with.
+            ("quest_supply_leave.instant_death_leave_key", FIRST),
             # QUEST_33, owner 2026-11-19 「即死はテレポートで離脱。即死でなく、次の一行動で召喚主を
             # 倒す見込みがあるなら戦闘。無理なら離脱。」: the summon received is answered first.
             ("quest_summon_answer.key", FIRST),
