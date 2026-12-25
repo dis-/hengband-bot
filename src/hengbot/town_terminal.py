@@ -3060,6 +3060,10 @@ def town_end_key(policy: Any, board: Any) -> str:
         wait = gate_ware_wait.town_end_key(policy, board, end.conditions)
         if wait is not None:
             return wait
+        # So does Cure Critical, after the rescues asked the other towns (restock_wait).
+        wait = restock_wait.cure_town_end_key(policy, board, end.conditions)
+        if wait is not None:
+            return wait
     load_retained = (end.kind not in FORCED_KINDS
                      and supply_load_retained(policy, board, end) is not None)
     if load_retained:
