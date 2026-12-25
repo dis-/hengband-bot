@@ -49,6 +49,9 @@ ALLOWED: dict[tuple[str, str], tuple[int, str]] = {
     ("equipment_rules", "<module>"): (1, "owner 2026-11-18: the 50F+ launcher score left out "
                                          "(UNSCORED_LAUNCHER_DEPTH), not the admission"),
     ("explored_floor", "dead_end"): (1, "the deep floors' explored-floor study (its threshold)"),
+    ("ladder_combat", "unbeatable_leave_key"): (1, "coordinator 2026-12-25 (n1-b life-472): the flee "
+                                                   "rung's Recall and Teleport Other at a T1 stop at "
+                                                   "50F, whose own leave rules stay; no admission"),
     ("level_gate", "holds"): (1, "supervisor 2026-12-20: the level row of Angband 45-49F holds a "
                                  "character whose 50F row is unmet (the depth gates' answer at 50F, "
                                  "_missing_required_abilities), not the admission"),

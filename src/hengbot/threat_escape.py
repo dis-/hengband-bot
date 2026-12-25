@@ -133,9 +133,8 @@ def escape_means(policy, snapshot, hostiles) -> tuple:
             # Owner 2026-11-22: never down onto 50F+ unsanctioned (deep_fall_guard).
             and not deep_fall_guard.teleport_level_refused(policy, snapshot)):
         means.append("teleport-level")
-    if readable and (any(item.is_recall_scroll for item in snapshot.inventory)
-                     or policy._recall_spell_means(snapshot) is not None):
-        # The scroll, else the caster's Word of Recall (policy._recall_spell_means).
+    if readable and policy._recall_in_hand(snapshot) is not None:
+        # The scroll, the rod, else the caster's Word of Recall.
         means.append("recall")
     if not teleport_blocked and not forbidden:
         if not player.confused and any(

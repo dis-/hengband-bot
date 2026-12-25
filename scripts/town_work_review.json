@@ -19245,6 +19245,17 @@
     "evidence": "The status-threat rung's answer cornered beside the threat (no retreat step, no teleport that is an escape): teleport_follower.away_key at the teleport followers and the adjacent status threats (status-threat:teleport-away), else combat_answer.adjacent_attack (status-threat:cornered-attack); None leaves the rung's WAIT. Owner 2026-11-09 「*破壊*>テレポートアウェイ>戦闘」 (n1-c life-217) and 2026-11-18 「付いてくる敵と同じく」 for a status monster that does not follow; *Destruction* is asked by the rung before it.",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "ladder_combat.py:unbeatable_leave_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "evidence": "The flee rung's answer above 50F to a T1 engagement with no step away and no teleport left: once_quest_recall.read_key (emergency:recall, refused in town), else teleport_follower.away_key at the adjacent hostiles (flee:teleport-away); None leaves the rung's cornered fight and WAIT. n1-b life-472 (Angband 35F, 2026-12-25).",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "ladder_safe_now.py:key": {
     "classification": "adapter",
     "rows": [
@@ -27239,6 +27250,28 @@
     ],
     "context": "Possible town/store context: retained conservatively; no module exclusion.",
     "evidence": "Owner 2026-11-27 (Magic Mapping as the 周辺感知) and supervisor 2026-11-27 (Clairvoyance): which map spell area_mapping._carried_key casts (Clairvoyance for a whole-floor trigger, else Magic Mapping) at 80% or better under the mana order; no command of its own.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "policy.py:HengbotPolicy._recall_in_hand": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "What a recall read uses now: a carried scroll, else the dungeon's charged Rod of Recall (_recall_rod_means), else the caster's spell (_recall_spell_means); read by _find_recall_scroll, threat_tiers.sensed_t1_leave_key and threat_escape.escape_means; no command of its own.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "policy.py:HengbotPolicy._recall_rod_means": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "The charged Rod of Recall at 50% or better inside a dungeon, else None (always None in town: the departure's rod is _town_recall_device); a selector of _recall_in_hand, no command of its own (n1-b life-472, 2026-12-25).",
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"

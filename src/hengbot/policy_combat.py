@@ -971,6 +971,7 @@ class CombatMixin:
                 # Teleport Other at a follower or a faster blinder is the board's own answer.
                 teleport_follower.AWAY_REASON,
                 teleport_follower.BLINDER_REASON,
+                teleport_follower.FLEE_AWAY_REASON,
                 "flee:scroll",
                 "flee:stairs",
             )
