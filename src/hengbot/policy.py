@@ -4561,7 +4561,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         self._equipment_catalog.refresh_carried(
             snapshot.inventory, snapshot.equipment
         )
-        best_case_gear.refresh_sold_unread(self)
+        best_case_gear.refresh_sold_unread(self, snapshot)
         carried_signatures = {
             self._item_signature(owned.item)
             for owned in self._equipment_catalog.items

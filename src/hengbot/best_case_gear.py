@@ -22,6 +22,9 @@ never a second scoring:
 * what is left cannot enter a set the search would choose, whatever it hides: ``SELL``.  The last
   sets hold no best case, so the verdict stands on owned, fully read pieces only (``basis``) and
   holds as long as those are owned.  An unlucky *Identify* of another piece never changes it.
+* a piece one of whose best cases closes an unmet depth row, at any depth, is not sold unread
+  either (depth_gap_gear ``keep_reason``, the rule that keeps a read piece so): the searches above
+  ask only their own bands' abilities.  Read on every board, so it follows the worn kit;
 * an artifact is never judged by its best case (its powers are its own): always ``IDENTIFY``; so
   are a worn piece and a piece whose hidden abilities the ego table does not tell
   (``best_cases`` None).
@@ -140,23 +143,30 @@ def judgeable(item: Any) -> bool:
         item.is_ego and not item.is_artifact and not getattr(item, "ego_id", 0))
 
 
+@functools.lru_cache(maxsize=1024)
+def _best_items(item: Any, ego_id: int) -> tuple[Any, ...] | None:
+    """The unread piece as each best case, those another one covers left out, or None when the ego
+    table does not tell.  Remembered: every board asks (``ego_id`` is no part of an item's equality)."""
+    outcomes = hidden_outcomes(
+        ego_id if item.is_ego else 0, (item.tval, item.sval) in RANDOM_RESIST_DRAGON_PROTECTORS)
+    if outcomes is None:
+        return None
+    flags = {item.known_flags | outcome for outcome in outcomes}
+    return tuple(replace(item, fully_known=True, known_flags=case)
+                 for case in sorted((case for case in flags if not any(case < other for other in flags)),
+                                    key=sorted))
+
+
 def best_cases(owned: OwnedEquipment) -> tuple[OwnedEquipment, ...] | None:
     """The best an unread piece can be, one per hidden outcome (the ones another one covers left
     out), or None when it is not judged so."""
     item = owned.item
     if item.is_artifact or owned.origin == "equipped" or item.tval in _JEWELRY:
         return None
-    outcomes = hidden_outcomes(
-        int(getattr(item, "ego_id", 0) or 0) if item.is_ego else 0,
-        (item.tval, item.sval) in RANDOM_RESIST_DRAGON_PROTECTORS)
-    if outcomes is None:
+    cases = _best_items(item, int(getattr(item, "ego_id", 0) or 0))
+    if cases is None:
         return None
-    flags = {item.known_flags | outcome for outcome in outcomes}
-    flags = [case for case in flags if not any(case < other for other in flags)]
-    return tuple(
-        replace(owned, id=f"{owned.id}~{index}",
-                item=replace(item, fully_known=True, known_flags=case))
-        for index, case in enumerate(sorted(flags, key=sorted)))
+    return tuple(replace(owned, id=f"{owned.id}~{index}", item=case) for index, case in enumerate(cases))
 
 
 def judge_best_cases(search: Callable[[tuple[OwnedEquipment, ...]], Iterable[Iterable[str]] | None],
@@ -316,7 +326,14 @@ def _stands(policy: Any, answer: dict) -> bool:
     return owned.issuperset(answer.get("basis", ()))
 
 
-def refresh_sold_unread(policy: Any) -> None:
+def _closes_depth_row(policy: Any, snapshot: Any, owned: OwnedEquipment) -> bool:
+    """A best case of the piece would be kept, read, for a depth row the character does not meet."""
+    from hengbot import depth_gap_gear
+    return any(depth_gap_gear.keep_reason(policy, snapshot, case.item, hoped=True) is not None
+               for case in best_cases(owned) or ())
+
+
+def refresh_sold_unread(policy: Any, snapshot: Any) -> None:
     """Tell the catalogue which pieces are sold unread (its ``sold_unread``), once a board.
 
     While a Home scan is under way the catalogue misses pages, so the last answer is kept."""
@@ -328,6 +345,13 @@ def refresh_sold_unread(policy: Any) -> None:
                      if verdict == SELL)
     if sold and not _stands(policy, answer):
         sold = frozenset()
+    if sold:
+        kept = {}
+        for owned in catalog.items:
+            identity = equipment_move_identity(owned.item) if owes_identify(owned.item) else None
+            if identity in sold and identity not in kept:
+                kept[identity] = _closes_depth_row(policy, snapshot, owned)
+        sold = frozenset(identity for identity in sold if not kept.get(identity))
     catalog.set_sold_unread(sold)
 
 
@@ -338,6 +362,13 @@ def sold_unread(policy: Any, item: Any) -> bool:
 
 
 def worth_reading_first(policy: Any, items: Iterable[Any]) -> list:
-    """``items`` with those the judgement names worth their *Identify* first (D2)."""
-    verdicts = _read_answer(getattr(policy, "_best_case_gear_path", None)).get("verdicts", {})
-    return sorted(items, key=lambda item: verdicts.get(equipment_move_identity(item)) != IDENTIFY)
+    """``items`` with those the judgement names worth their *Identify* first (D2), those kept for a
+    depth row (``_closes_depth_row``) among them."""
+    answer = _read_answer(getattr(policy, "_best_case_gear_path", None))
+    verdicts, stands = answer.get("verdicts", {}), _stands(policy, answer)
+
+    def worth(item: Any) -> bool:
+        verdict = verdicts.get(equipment_move_identity(item))
+        return verdict == IDENTIFY or (verdict == SELL and stands and not sold_unread(policy, item))
+
+    return sorted(items, key=lambda item: not worth(item))

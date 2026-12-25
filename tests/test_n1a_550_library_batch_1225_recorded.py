@@ -25,7 +25,7 @@ class N1a550LibraryBatch1225Test(unittest.TestCase):
         cls.policy, cls.board = recorded_home(Path(cls.holder.name))
         cls.policy._best_case_gear_path = Path(cls.holder.name) / best_case_gear.FILE
         shutil.copyfile(ANSWER, cls.policy._best_case_gear_path)
-        best_case_gear.refresh_sold_unread(cls.policy)
+        best_case_gear.refresh_sold_unread(cls.policy, cls.board)
 
     @classmethod
     def tearDownClass(cls):

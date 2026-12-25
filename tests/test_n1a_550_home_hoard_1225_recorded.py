@@ -47,11 +47,11 @@ class N1a550HomeHoard1225Test(unittest.TestCase):
 
     def setUp(self):
         self.path.unlink(missing_ok=True)
-        best_case_gear.refresh_sold_unread(self.policy)
+        best_case_gear.refresh_sold_unread(self.policy, self.board)
 
     def answer(self):
         shutil.copyfile(ANSWER, self.path)
-        best_case_gear.refresh_sold_unread(self.policy)
+        best_case_gear.refresh_sold_unread(self.policy, self.board)
         return best_case_gear._read_answer(self.path)
 
     def fate(self, item):
@@ -100,7 +100,7 @@ class N1a550HomeHoard1225Test(unittest.TestCase):
         answer = self.answer()
         self.assertTrue(self.policy._equipment_catalog.sold_unread)
         best_case_gear.write_answer(self.path, {**answer, "basis": [*answer["basis"], "gone"]})
-        best_case_gear.refresh_sold_unread(self.policy)
+        best_case_gear.refresh_sold_unread(self.policy, self.board)
         self.assertEqual({self.fate(item) for item in self.owing}, {item_fate.IDENTIFY})
 
 

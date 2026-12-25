@@ -85,18 +85,18 @@ class JudgeTest(unittest.TestCase):
             path = Path(directory) / judged.FILE
             policy = SimpleNamespace(_equipment_catalog=catalog, _best_case_gear_path=path)
             judged.write_answer(path, self.judge(["b", "worn"]))
-            judged.refresh_sold_unread(policy)
+            judged.refresh_sold_unread(policy, None)
             sold = {owned.item.name for owned in catalog.items if owned.sold_unread}
             self.assertEqual(sold, {"a", "c"})
             self.assertFalse(any(owned.identification_incomplete for owned in catalog.items
                                  if owned.sold_unread))
             self.assertFalse(judged.judgement_due(policy, self.items))
             catalog.refresh_carried((), ())
-            judged.refresh_sold_unread(policy)
+            judged.refresh_sold_unread(policy, None)
             self.assertFalse(judged.sold_unread(policy, self.items[1].item))
             self.assertTrue(judged.judgement_due(policy, self.items))
             path.write_text("{broken", encoding="utf-8")
-            judged.refresh_sold_unread(policy)
+            judged.refresh_sold_unread(policy, None)
             self.assertFalse(catalog.sold_unread)
 
 

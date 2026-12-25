@@ -119,8 +119,11 @@ def narrows_speed(snapshot: Any, item: Any) -> bool:
     return speed > min(worn.get(slot, 0) for slot in slots)
 
 
-def keep_reason(policy: Any, snapshot: Any, item: Any) -> str | None:
-    """Why ``item`` closes or narrows an unmet depth row (never sold or destroyed), or None."""
+def keep_reason(policy: Any, snapshot: Any, item: Any, *, hoped: bool = False) -> str | None:
+    """Why ``item`` closes or narrows an unmet depth row (never sold or destroyed), or None.
+
+    ``hoped``: ``item`` is an unread piece's best case (best_case_gear), so its ability is read
+    from its own flags, not from the owned piece of its name."""
     if snapshot is None or not getattr(item, "is_equipment", False) or getattr(item, "is_ammo", False):
         return None
     if not item.known or getattr(item, "is_cursed", False) or getattr(item, "is_broken", False):
@@ -131,6 +134,6 @@ def keep_reason(policy: Any, snapshot: Any, item: Any) -> str | None:
         if narrows_speed(snapshot, item):
             return KEEP_SPEED_GEAR
     from hengbot import ability_sources
-    if ability_sources.gap_source(policy, snapshot, item):
+    if (ability_sources.gives_gap if hoped else ability_sources.gap_source)(policy, snapshot, item):
         return KEEP_ABILITY
     return None
