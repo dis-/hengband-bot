@@ -347,6 +347,8 @@ class OwnedEquipment:
     random_teleport_suppressed: bool = False
     # average_feeling_trusted() of the catalog's last C screen (owner Q-B).
     average_feeling_trusted: bool = False
+    # Its *Identify* is not waited for: whatever it hides, it is sold (best_case_gear ``refresh``).
+    sold_unread: bool = False
 
     @property
     def flags(self) -> frozenset[int]:
@@ -387,6 +389,9 @@ class OwnedEquipment:
         # It remains illegal for exploration and is handled by the ordinary
         # sale/destruction path, but must not block optimization forever.
         # An item the owner allows to be worn unidentified is evaluable.
+        # A piece sold whatever it hides owes no *Identify* (best_case_gear).
+        if self.sold_unread:
+            return False
         if not self.item.known:
             return (awaits_identification(self.item)
                     and not self.unidentified_wear_allowed)
@@ -777,6 +782,8 @@ class OwnedEquipmentCatalog:
 
     # Class default: a restored checkpoint without the attribute is untrusted.
     average_feeling_trusted = False
+    # The identities (equipment_move_identity) of the pieces sold unread (best_case_gear).
+    sold_unread: frozenset[str] = frozenset()
     # Class default: a restored checkpoint without the attribute knows no Home
     # ammunition until its next complete scan.
     _home_ammunition: tuple[StoreItem | InventoryItem, ...] = ()
@@ -806,6 +813,22 @@ class OwnedEquipmentCatalog:
             for item_id, owned in self._home.items()
         }
 
+    def set_sold_unread(self, identities: frozenset[str]) -> None:
+        """The pieces the best-case judgement sells whatever they hide (best_case_gear ``refresh``)."""
+        if identities == self.sold_unread:
+            return
+        self.sold_unread = identities
+        for owned_by_id in (self._carried, self._home):
+            for item_id, owned in owned_by_id.items():
+                sold = self.sells_unread(owned.item)
+                if sold != owned.sold_unread:
+                    owned_by_id[item_id] = replace(owned, sold_unread=sold)
+
+    def sells_unread(self, item: EquipmentItem) -> bool:
+        """``item`` still owes its *Identify* and is sold without it."""
+        return bool(self.sold_unread and item.known and not item.fully_known
+                    and item.is_equipment and equipment_move_identity(item) in self.sold_unread)
+
     def refresh_carried(
         self,
         inventory: Iterable[InventoryItem],
@@ -829,6 +852,7 @@ class OwnedEquipmentCatalog:
                     equipped_slot=item.slot if origin == "equipped" else None,
                     random_teleport_suppressed=random_teleport_is_suppressed(item),
                     average_feeling_trusted=self.average_feeling_trusted,
+                    sold_unread=self.sells_unread(item),
                 )
         self._carried = carried
 
@@ -926,6 +950,7 @@ class OwnedEquipmentCatalog:
                 "home",
                 random_teleport_suppressed=random_teleport_is_suppressed(item),
                 average_feeling_trusted=self.average_feeling_trusted,
+                sold_unread=self.sells_unread(item),
             )
         self._home_ammunition = tuple(ammunition)
 
@@ -1022,6 +1047,7 @@ class OwnedEquipmentCatalog:
             "home",
             random_teleport_suppressed=random_teleport_is_suppressed(item),
             average_feeling_trusted=self.average_feeling_trusted,
+            sold_unread=self.sells_unread(item),
         )
 
     def record_home_withdrawal(

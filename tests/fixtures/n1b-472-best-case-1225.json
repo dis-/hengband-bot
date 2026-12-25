@@ -1,0 +1,36 @@
+{
+"basis": [
+"0283009e858fc36e",
+"36695ddadef0ff2a",
+"388590a1e4408853",
+"3c270796563c85b4",
+"774a1f26f1ae266f",
+"905938004d8afbe8",
+"9419a6902d223373",
+"a5a42379b853ccaf",
+"aa5dfbec0095f383",
+"ade3b43a590accc2",
+"b0071f448ff3e2b2",
+"d55cb6f523c60c92",
+"da9e8bd7062158d8",
+"dafdc988c5433464"
+],
+"complete": true,
+"rounds": 4,
+"verdicts": {
+"06f542a2108ec913": "identify",
+"1084e89b532cc4bf": "identify",
+"2153f70618098df7": "sell",
+"4ef8e2afd9a8f41c": "sell",
+"767e6b0890b28967": "sell",
+"78d152196c90dd99": "identify",
+"7ef0049b06c51137": "sell",
+"8713eb9f3300f340": "sell",
+"8ad4940595b5b4ce": "sell",
+"a09e8621c818b330": "sell",
+"a5075be7fdac47c1": "identify",
+"ba05b5eaaabfee44": "identify",
+"bc9bf0e069b171fa": "sell",
+"ea9a6525ba2193f2": "sell"
+}
+}

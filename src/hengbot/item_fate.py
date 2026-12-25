@@ -18,12 +18,13 @@ from hengbot.home_full_relief import relief_of
 from dataclasses import replace
 from typing import Any
 
-from hengbot import ability_sources, item_need, item_use_route, pack_weight_answer, spare_gear, town_pack_budget
+from hengbot import ability_sources, best_case_gear, item_need, item_use_route, pack_weight_answer, spare_gear, town_pack_budget
 from hengbot.baseitem_knowledge import item_base_cost
 from hengbot.class_roles import refused_by_anti_magic
 from hengbot.equipment_rules import ANTI_MAGIC_SEARCH_BANNED_FLAGS, TR_NO_AC
 from hengbot.item_reservation import decision_memo, item_available
 from hengbot.model import SV_STAFF_IDENTIFY, TVAL_CHEST, TVAL_ROD, TVAL_STAFF, TVAL_WAND
+from hengbot.policy_constants import TORCH_THROW_MAX_DEPTH
 from hengbot.store_sale import known_sale_value
 
 KEEP, ROOM, ANY = "keep", "room", "any"
@@ -99,6 +100,10 @@ def gear_tier(policy: Any, snapshot: Any, item: Any, ranks: dict | None = None) 
         return ANY if sellable_artifacts.listed(policy, snapshot, item) else KEEP
     if sensed_plain(item):
         # Plain by its sensing (``sensed_plain``): no identification changes its worth.
+        return ANY
+    if best_case_gear.sold_unread(policy, item):
+        # Whatever it hides, no set the search chooses wears it (coordinator 2026-12-25, D1): its
+        # rank among the read pieces does not keep it.
         return ANY
     if not item.known or SLOT_BY_TVAL.get(item.tval) is None:
         return KEEP
@@ -492,6 +497,18 @@ def _surplus_ammo(policy: Any, snapshot: Any, item: Any) -> bool:
     return outside.get(policy._item_signature(item), 0) >= item.count
 
 
+def _unused_torch(policy: Any, snapshot: Any, item: Any) -> bool:
+    """A plain torch of a character that carries a permanent light, descends below the floors torches
+    are thrown on (TORCH_THROW_MAX_DEPTH, the bound of the torch purchase and of the throw) and has
+    no quest that carries torches.  n1-a life-550 2026-12-25: 15 torches in 5 Home rows beside the
+    worn ★運命のオーブ at 95F."""
+    if not item.is_torch or not item.known or item.is_ego or item.is_artifact:
+        return False
+    return bool(policy._owns_usable_permanent_light(snapshot)
+                and policy._planned_depth() > TORCH_THROW_MAX_DEPTH
+                and not item_use_route.quest_carry(policy, snapshot, item))
+
+
 def clearly_useless(policy: Any, snapshot: Any, item: Any, *, carried: bool = False,
                     always: bool = False) -> str | None:
     """The class of a stack that only takes a slot, or None (owner 2026-11-17).
@@ -513,6 +530,7 @@ def clearly_useless(policy: Any, snapshot: Any, item: Any, *, carried: bool = Fa
 
     * ``unused-book``: ``_unused_book`` (「高位魔法書→自宅に溜め込まずに売る」);
     * ``unused-device``: ``_unused_device`` (「使わない魔法道具は売る」);
+    * ``unused-torch``: ``_unused_torch`` (coordinator 2026-12-25 D3);
     * ``innate-covered``: ``_innate_covered`` (「ゾンビなら絶対装備しないので売って良い」);
     * ``dominated``: ``_dominated`` (「耐性のアミュレットの下位互換」; every slot, artifacts too:
       「アーティファクトであっても明確な下位互換は売る」).
@@ -534,6 +552,8 @@ def clearly_useless(policy: Any, snapshot: Any, item: Any, *, carried: bool = Fa
                 return "unused-book"
             if _unused_device(policy, snapshot, item):
                 return "unused-device"
+            if _unused_torch(policy, snapshot, item):
+                return "unused-torch"
             if _innate_covered(snapshot, item):
                 return "innate-covered"
         # Owner 2026-11-19 「アーティファクトであっても明確な下位互換は売る」.

@@ -304,6 +304,42 @@ def sole_depth_source(policy: Any, snapshot, item) -> bool:
     return policy._item_signature(item) in sole_depth_sources(policy, snapshot)
 
 
+def gap_abilities(policy: Any, snapshot) -> frozenset[str]:
+    """The depth-table abilities (every row, whatever the depth) the character lacks: no worn piece
+    and no permanent source gives them.  The one answer behind :func:`gap_sources` (a read piece)
+    and :func:`gives_gap` (a piece's best case)."""
+    from hengbot.item_reservation import decision_memo
+
+    def compute():
+        sources = ability_source_map(snapshot.player)
+        flags = object_ability_flags()
+        worn_flags = frozenset(flag for item in snapshot.equipment for flag in item.known_flags)
+        lacking = set()
+        for ability in _depth_abilities():
+            # A temporary source (a potion) is no source of the row; an unidentified worn one
+            # (the board's ``equipment`` source without a known flag) is.
+            held = sources.get(ability, ())
+            if ability in RING_EXCLUDED_ABILITIES:
+                if worn_outside_rings(snapshot, ability):
+                    continue
+            elif ("permanent" in held or "equipment" in held or flags[ability] in worn_flags
+                    or (not sources and has_ability(snapshot.player, ability))):
+                continue
+            lacking.add(ability)
+        return frozenset(lacking)
+
+    return decision_memo(policy, "depth-gap-abilities", snapshot, None, compute)
+
+
+def gives_gap(policy: Any, snapshot, item) -> bool:
+    """``item``, read by its flags alone (an unread piece's best case: best_case_gear), gives an
+    ability the character lacks, as :func:`gap_sources` reads an owned piece."""
+    flags = object_ability_flags()
+    return _usable_source(item) and any(
+        flags[ability] in item.known_flags and gives_row(ability, item)
+        for ability in gap_abilities(policy, snapshot))
+
+
 def gap_sources(policy: Any, snapshot) -> frozenset:
     """The signatures of the carried and Home pieces giving a depth-table ability the character
     lacks: no worn piece and no permanent source gives it (depth_gap_gear, supervisor 2026-11-28).
@@ -315,26 +351,10 @@ def gap_sources(policy: Any, snapshot) -> frozenset:
     from hengbot.item_reservation import decision_memo
 
     def compute():
-        sources = ability_source_map(snapshot.player)
-        flags = object_ability_flags()
-        worn_flags = frozenset(flag for item in snapshot.equipment for flag in item.known_flags)
-        owned = [item for item in (*snapshot.inventory,
-                                   *getattr(policy, "_home_knowledge_items", ()))
-                 if _usable_source(item)]
-        kept = set()
-        for ability in _depth_abilities():
-            # A temporary source (a potion) is no source of the row; an unidentified worn one
-            # (the board's ``equipment`` source without a known flag) is.
-            held = sources.get(ability, ())
-            if ability in RING_EXCLUDED_ABILITIES:
-                if worn_outside_rings(snapshot, ability):
-                    continue
-            elif ("permanent" in held or "equipment" in held or flags[ability] in worn_flags
-                    or (not sources and has_ability(snapshot.player, ability))):
-                continue
-            kept |= {policy._item_signature(item) for item in owned
-                     if flags[ability] in item.known_flags and gives_row(ability, item)}
-        return frozenset(kept)
+        return frozenset(
+            policy._item_signature(item)
+            for item in (*snapshot.inventory, *getattr(policy, "_home_knowledge_items", ()))
+            if gives_gap(policy, snapshot, item))
 
     return decision_memo(policy, "depth-gap-sources", snapshot, None, compute)
 

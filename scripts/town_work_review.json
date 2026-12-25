@@ -31338,5 +31338,93 @@
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
+  },
+  "best_case_gear.py:worth_reading_first": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Town: the order of the Library trip's Home pieces.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure reader: the given pieces, those the best-case judgement names worth their *Identify* first; no key (n1a-550-home-hoard-1225, coordinator 2026-12-25).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "policy.py:HengbotPolicy._carried_full_identify_targets": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Town/store context: the carried and worn pieces owing their *Identify*.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure reader: the list of carried pieces owing an *Identify*, without those sold unread; no key (n1a-550-home-hoard-1225, coordinator 2026-12-25).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "policy.py:HengbotPolicy._is_surplus_digging_tool": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure predicate: whether a digging tool is beyond the two retained and not held by its identification; no key (n1a-550-home-hoard-1225, coordinator 2026-12-25).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "policy_quest.py:QuestMixin._morivant_home_batch": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Town: read by _morivant_full_identify_key when it binds a Library trip.",
+    "evidence": "Data/selector result; no independent command or effect credit. selector: the Home pieces one trip takes, by pack room and spare gold; its caller binds the trip and makes the keys (n1a-550-home-hoard-1225, coordinator 2026-12-25).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "ability_sources.py:gap_abilities": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure reader: the depth-table abilities no worn piece and no permanent source gives; no key (n1a-550-home-hoard-1225, coordinator 2026-12-25).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "ability_sources.py:gap_sources.compute": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure reader: the signatures of the owned pieces giving a missing depth ability; no key (n1a-550-home-hoard-1225, coordinator 2026-12-25).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "ability_sources.py:gives_gap": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure reader: whether a piece's own flags give a missing depth ability; no key (n1a-550-home-hoard-1225, coordinator 2026-12-25).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "item_identity.py:MemorySignatures.isdisjoint": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure reader: whether two sets of item signatures share none by the memory reading; no key (n1a-550-home-hoard-1225, coordinator 2026-12-25).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
   }
 }

@@ -38,7 +38,7 @@ from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from hengbot import pack_full_room
+from hengbot import item_fate, item_need, pack_full_room
 from hengbot.home_disposal import HOME_HISTORY_DIR_ENV
 from hengbot.model import SV_SCROLL_STAR_IDENTIFY, TVAL_SCROLL
 from hengbot.policy import staged_prompt_chain_matches
@@ -56,6 +56,13 @@ class N1a550PackfullLive31222Test(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         # TEST_FAKERY_LINT_ALLOW: recorded-mutated: the board after the take (module docstring)
+        # Since 2026-12-25 the full Home sells its unused torches (item_fate ``unused-torch``) and
+        # the finished quest 34's tagged pieces (item_need ``_quest_over``), and takes one out first;
+        # held off: this test pins the *Identify* take.
+        for owner, rule in ((item_fate, "_unused_torch"), (item_need, "_quest_over")):
+            held = mock.patch.object(owner, rule, lambda *args: False)
+            held.start()
+            cls.addClassCleanup(held.stop)
         holder = TemporaryDirectory()
         cls.holder = holder
         # Its own runtime and Home history files: a suite process may hold a longer history from

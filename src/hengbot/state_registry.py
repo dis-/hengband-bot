@@ -302,6 +302,8 @@ REGISTRY = (
       "The purchase-source journal's jsonl beside the decision log (purchase_source_journal.FILE_NAME, review 2026-11-23 (b)-6)."),
     S("_loadout_memory_path", "cli", LIFE,
       "The remembered loadout searches beside the decision log (loadout_memory.MEMORY_FILE: the background search's answers, owner 2026-11-24 and 2026-12-17)."),
+    S("_best_case_gear_path", "cli", LIFE,
+      "The best-case judgement of the pieces owing their *Identify*, beside the decision log (best_case_gear.FILE: the background worker's answer, coordinator 2026-12-25)."),
     S("_loadout_report_path", "cli", LIFE,
       "cli: loadout report path (no comment at its definition)"),
     S("_me_power_resume_reads", "cli", LIFE,
@@ -2697,6 +2699,9 @@ RESTART = {
     # start; the remembered searches are that file, read again by the next town search.
     "_loadout_memory_path": Restart(PERSISTED, "cli",
                                     "the file beside the decision log is the memory; the CLI "
+                                    "points the path at it again at start"),
+    "_best_case_gear_path": Restart(PERSISTED, "cli",
+                                    "the file beside the decision log is the answer; the CLI "
                                     "points the path at it again at start"),
     # fled_floor_stairs quiet way back (deep-drained-con-arrival-1217): a new process has no
     # leave and no quiet stair; a crowded arrival right after the restart escapes as before

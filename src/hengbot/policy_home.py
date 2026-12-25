@@ -7341,6 +7341,7 @@ class HomeMixin:
             and owned.item.known
             and item_requires_full_identification(owned.item)
             and not owned.item.fully_known
+            and not owned.sold_unread
         ]
 
     def _home_take_missing(self, snapshot: Snapshot, item: StoreItem) -> int:

@@ -104,7 +104,7 @@ def backlog(policy: Any) -> int:
     return sum(1 for owned in policy._equipment_catalog.items
                if owned.origin == "home" and owned.item.known
                and item_requires_full_identification(owned.item)
-               and not owned.item.fully_known)
+               and not owned.item.fully_known and not owned.sold_unread)
 
 
 def home_stock(policy: Any) -> list:

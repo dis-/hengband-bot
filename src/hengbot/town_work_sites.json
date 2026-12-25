@@ -41,6 +41,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "ability_sources.py:_usable_source": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "ability_sources.py:ability_source_map": {
     "classification": "data",
     "rows": [
@@ -48,7 +55,35 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "ability_sources.py:gap_abilities": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "ability_sources.py:gap_abilities.compute": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "ability_sources.py:gap_sources.compute": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "ability_sources.py:gives_gap": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "ability_sources.py:gives_row": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -1662,6 +1697,13 @@
     "delegation": "selected child; no independent success"
   },
   "baseitem_knowledge.py:item_base_cost": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "best_case_gear.py:worth_reading_first": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -6560,6 +6602,13 @@
     "delegation": "selected child; no independent success"
   },
   "item_identity.py:MemorySignatures.intersection": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "item_identity.py:MemorySignatures.isdisjoint": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -15006,6 +15055,13 @@
       "identification"
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "policy_quest.py:QuestMixin._morivant_home_batch": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
   },
   "policy_quest.py:QuestMixin._morivant_home_item_key": {
     "classification": "producer",
@@ -23748,6 +23804,13 @@
       "data/no-independent-credit"
     ],
     "delegation": "Selected child owns admission and observed effects; no independent success."
+  },
+  "town_pack_budget.py:free_slots": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
   },
   "town_pack_budget.py:identify_floor_reserve_use": {
     "classification": "data",

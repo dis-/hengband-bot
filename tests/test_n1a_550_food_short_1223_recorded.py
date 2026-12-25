@@ -23,7 +23,9 @@ again until the gold or the pack changes), as it was not into a full Home (2026-
 2. The visit from row 16 on, simulated (tests/support/town_visit_sim.py, DECLARED CONSTRUCTED: the
    stores' observable effects only) until it leaves the town: the food reaches its target, the
    visit goes on with its other work and no decision names a stop; the town's own work ends in the
-   cross-town shopping's walk to the next town (the key the simulator does not answer).
+   inn walk to the next town (the key the simulator does not answer).  Since DECISIONS 2026-12-25 D3
+   the visit first sells the finished quest's {Q34} sword, and the walk is the Black Market tour's
+   instead of the cross-town shopping's: the same town.
 
 DECLARED CONSTRUCTED:
 * the simulation's first board is row 16's recorded store page with the grid map of row 15's
@@ -55,7 +57,7 @@ STOP = "town:blocked:survival:food_ready"
 BUY_RATIONS = "pc2\r\r"  # buy item c (食料, 3 gold) x2 on the open page
 RATION = (80, 35)
 LIMIT = 600
-LEAVING = "town:cross-town-shopping:travel-0"
+LEAVING = "town:cross-town-bm-tour:travel-0"
 STOPPING = ("livelock", "halt", "stage-deadline", "town:blocked", "town:stop", "deadline")
 
 
