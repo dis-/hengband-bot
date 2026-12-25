@@ -2176,7 +2176,7 @@ REGISTRY = (
       "quest_sweep_repeat.ATTRIBUTE: the placement sweep's repeat boards with nothing new, and its end on the floor"),
     # quest_supply_leave
     S("_quest_supply_leave", "quest_supply_leave", FLOOR,
-      "quest_supply_leave.ATTRIBUTE: the quest floor given up once its Healing and teleports were spent"),
+      "quest_supply_leave.ATTRIBUTE: the quest floor given up once its Healing and teleports were spent, or its Healing on an 即死 board"),
     # quest_target_search
     S("_quest_target_search", "quest_target_search", LIFE,
       "quest_target_search: quest target search (no comment at its definition)"),

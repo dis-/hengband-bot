@@ -26,17 +26,33 @@ the stair is no leave (owner 2026-11-19 「階段へ逃げず戦い続ける」)
 2026-12-17 with no Healing, no Teleportation scroll and no Recall in the pack (its 01:46-01:51
 captures); with no Recall carried this leave does not touch such a run.
 
+On an 即死 board (coordinator 2026-12-26, n1e-027-q33-sweep-teleport-death-1226) the same leave asks no
+teleport count (``instant_death_leave_key``): no Healing left, the board 即死 (threat_tiers
+``instant_death``), a Recall readable.  n1-e life-027 (Quest 33, 2026-12-26 00:27-00:38, Zombie
+Magic-Eater CL46): the tenth Healing was drunk at turn 6053436; from the 即死 board of 6053443 (HP
+839/939, 31 hostiles in view) to the death 1123 game turns later the absorbed Teleportation still had
+charges, so the reserve above was never reached; every 即死 board was answered by one more teleport
+among several hundred summoned monsters, and three Recalls stayed in the pack.  It stands before the
+answer to a summon and the 1-turn 即死 rung, whose teleports are what it replaces on that board; with a
+Healing left, or off the 即死 boards, the owner's 2026-11-19 rule is as it was.
+
 While the recall counts down (``countdown_key``) the plan neither walks, assaults nor sweeps: on a
 board where something acts on the player (``threatened``) the plan's escape teleports (quest_plan_base
 ``_below_line``, ``line`` False: the absorbed power first, then a scroll, then a potion if one is left);
-on a quiet board the player rests, else waits.  The 1-turn 即死 rung keeps its place above.
+on a quiet board the player rests, else waits.  Off an 即死 board the leave keeps its place under the 1-turn 即死 rung.
+
+Record only: a leave that read the Recall leaves its row in quest-attempts.jsonl (``LEAVE_EVENT``,
+quest_attempt_ledger ``note_leave_read``: written when the next board shows the Recall active).
 """
 
 from __future__ import annotations
 
 import math
 
-from hengbot import me_capability, me_device_attacks, quest_give_up, quest_plan_base
+from hengbot import (
+    me_capability, me_device_attacks, quest_attempt_ledger, quest_entry_supply, quest_give_up,
+    quest_plan_base, threat_tiers,
+)
 from hengbot.policy_constants import REST_MACRO
 
 # The floor (``Snapshot.floor_key``) this module gave up: the countdown it answers is its own.
@@ -57,6 +73,11 @@ RECALL_REASON = "quest-strategy:supplies-spent-recall"
 STAIRS_REASON = "quest-strategy:supplies-spent:stairs-quest-fail"
 WALK_REASON = "quest-strategy:sweep-give-up-walk"
 REST_REASON = "quest-strategy:supplies-spent-rest"
+
+# The ledger's row of this leave, and which of its two conditions read it (``arm``).
+LEAVE_EVENT = "supply-leave-recall"
+ARM_TELEPORTS = "teleports"
+ARM_INSTANT_DEATH = "instant-death"
 
 
 def _plan_profile(policy, snapshot):
@@ -85,26 +106,48 @@ def teleports_left(policy, snapshot) -> int | None:
     return scrolls + charges
 
 
+def _healing_spent(policy, snapshot) -> bool:
+    """On a floor this leave applies to: no Healing carried, no Recall active and one readable."""
+    return (not snapshot.player.recalling and _plan_profile(policy, snapshot) is not None
+            and quest_plan_base.healing_potion_count(policy, snapshot) == 0
+            and policy._can_read_scrolls(snapshot)
+            and policy._find_recall_scroll(snapshot) is not None)
+
+
 def spent(policy, snapshot) -> bool:
     """The module docstring's three conditions, on a floor this leave applies to."""
-    if snapshot.player.recalling or _plan_profile(policy, snapshot) is None:
-        return False
-    if quest_plan_base.healing_potion_count(policy, snapshot) > 0:
+    if not _healing_spent(policy, snapshot):
         return False
     left = teleports_left(policy, snapshot)
-    if left is None or left > LEAVE_TELEPORT_RESERVE:
-        return False
-    return policy._can_read_scrolls(snapshot) and policy._find_recall_scroll(snapshot) is not None
+    return left is not None and left <= LEAVE_TELEPORT_RESERVE
+
+
+def _leave(policy, snapshot, arm: str) -> str | None:
+    setattr(policy, ATTRIBUTE, snapshot.floor_key)
+    key = quest_give_up.leave_key(policy, snapshot, recall_reason=RECALL_REASON,
+                                  stairs_reason=STAIRS_REASON, walk_reason=WALK_REASON)
+    if key is not None and policy.last_reason == RECALL_REASON:
+        navigator = policy._quest_navigators.get(snapshot.floor_key[2])
+        quest_attempt_ledger.note_leave_read(
+            policy, snapshot, LEAVE_EVENT, arm=arm, phase=getattr(navigator, "sweep_stage", None),
+            healing_entry=quest_entry_supply.entered_with(policy, snapshot, quest_entry_supply.HEALING),
+            healing=quest_plan_base.healing_potion_count(policy, snapshot),
+            teleports=teleports_left(policy, snapshot))
+    return key
 
 
 def leave_key(policy, snapshot) -> str | None:
     """Give the floor up and read Recall (quest_give_up ``leave_key``) once the supplies are spent;
     None otherwise."""
-    if not spent(policy, snapshot):
+    return _leave(policy, snapshot, ARM_TELEPORTS) if spent(policy, snapshot) else None
+
+
+def instant_death_leave_key(policy, snapshot) -> str | None:
+    """The same leave on an 即死 board with no Healing left, whatever the teleports in hand (module
+    docstring); None otherwise."""
+    if not (_healing_spent(policy, snapshot) and threat_tiers.instant_death(policy, snapshot).holds):
         return None
-    setattr(policy, ATTRIBUTE, snapshot.floor_key)
-    return quest_give_up.leave_key(policy, snapshot, recall_reason=RECALL_REASON,
-                                   stairs_reason=STAIRS_REASON, walk_reason=WALK_REASON)
+    return _leave(policy, snapshot, ARM_INSTANT_DEATH)
 
 
 def counting_down(policy, snapshot) -> bool:
@@ -125,11 +168,15 @@ def threatened(policy, snapshot, acting) -> bool:
 def countdown_key(policy, snapshot, profile, navigator, acting) -> str | None:
     """The board while this leave's Recall counts down (module docstring): the escape when threatened,
     else the rest, else the wait of a given-up floor (quest_sweep_end ``give_up_key``)."""
-    from hengbot import quest_sweep_end
+    from hengbot import quest_find_exit, quest_sweep_end
 
     if threatened(policy, snapshot, acting):
         escaped = quest_plan_base._below_line(policy, snapshot, profile, navigator, line=False)
         if escaped is not None:
+            # The escape answers a carried unseen hit too.  Only a scroll's landing clears that mark in
+            # the observation; after the absorbed Teleportation it stood, and every later quiet board
+            # of the wait was answered by one more charge (replay of n1-e life-027's boards).
+            quest_find_exit.note_answered(policy, snapshot)
             return escaped
         return None  # nothing left to escape with: the shared ladders answer the board
     player = snapshot.player

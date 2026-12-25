@@ -1039,9 +1039,11 @@ def key(policy, snapshot) -> str | None:
             or (_advance(policy, snapshot, navigator, plan, board.occupied) if board.left_alone else None)
         )
     return (
+        # No Healing left on an 即死 board: Recall read in the teleport's place (quest_supply_leave).
+        quest_supply_leave.instant_death_leave_key(policy, snapshot)
         # QUEST_33 (owner 2026-11-19): a summon received is answered first -- teleport on 即死,
         # else the killing action, else disengage.
-        quest_summon_answer.key(policy, snapshot, navigator, plan, board)
+        or quest_summon_answer.key(policy, snapshot, navigator, plan, board)
         # Owner 2026-11-07 「作戦が先・即死だけ例外」: only the 1-turn 即死 pre-empts the plan.
         or threat_tiers.instant_death_key(policy, snapshot, lambda: quest_plan_base._below_line(
             policy, snapshot, profile, navigator, line=False))

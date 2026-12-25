@@ -28641,6 +28641,28 @@
     "delegation": "row-specific selected operation; shared child rows remain shadow",
     "evidence": "The room sweep's leave of its floor (quest_give_up.leave_key) and the wait while that Recall counts down; no independent progress."
   },
+  "quest_supply_leave.py:instant_death_leave_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon quest floors only: called by quest_room_sweep.key on its enemy boards; quest_room_sweep._plan requires the TAKEN fixed quest on this floor with a room_sweep plan.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow",
+    "evidence": "The room sweep's floor given up on an instant-death board with no Healing left (quest_give_up.leave_key, n1-e life-027 Q33 2026-12-26); no independent progress."
+  },
+  "quest_supply_leave.py:_leave": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon quest floors only: called by quest_supply_leave.leave_key and instant_death_leave_key once their conditions hold.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow",
+    "evidence": "The one read of that leave (quest_give_up.leave_key) and its ledger row (record only); no independent progress."
+  },
   "quest_supply_leave.py:leave_key": {
     "classification": "producer",
     "rows": [

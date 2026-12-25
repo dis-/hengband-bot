@@ -27,7 +27,9 @@ Recall and no row said why): the plan notes it on the board that reads (``note_l
 row is written when the next board of that floor shows Recall active, so a read that did not happen
 leaves none.  Quest 25's row (``restock-recall``, quest25_battle_hall ``_restock_recall``) holds
 ``arms`` (``lookouts`` / ``healing``), ``phase``, ``lookouts``, and the Healing potions at the entry
-(``healing_entry``) and at the read (``healing``); its turn and HP are the reading board's.
+(``healing_entry``) and at the read (``healing``); its turn and HP are the reading board's.  Quest
+33's supply leave (``supply-leave-recall``, quest_supply_leave ``_leave``) holds ``arm`` (``teleports`` /
+``instant-death``), ``phase`` (the sweep's stage), the same two Healing counts and ``teleports``.
 
 The last statuses seen (``STATE``) are rebuilt from the first board of a process without a row
 (a transition during a restart is lost; the end-of-life dump still has the outcome).  Any failure
