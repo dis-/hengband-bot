@@ -18,7 +18,7 @@ from hengbot.home_full_relief import relief_of
 from dataclasses import replace
 from typing import Any
 
-from hengbot import ability_sources, item_need, item_use_route, pack_weight_answer, spare_gear, town_pack_budget
+from hengbot import ability_sources, best_case_gear, item_need, item_use_route, pack_weight_answer, spare_gear, town_pack_budget
 from hengbot.baseitem_knowledge import item_base_cost
 from hengbot.class_roles import refused_by_anti_magic
 from hengbot.equipment_rules import ANTI_MAGIC_SEARCH_BANNED_FLAGS, TR_NO_AC
@@ -100,6 +100,10 @@ def gear_tier(policy: Any, snapshot: Any, item: Any, ranks: dict | None = None) 
         return ANY if sellable_artifacts.listed(policy, snapshot, item) else KEEP
     if sensed_plain(item):
         # Plain by its sensing (``sensed_plain``): no identification changes its worth.
+        return ANY
+    if best_case_gear.sold_unread(policy, item):
+        # Whatever it hides, no set the search chooses wears it (coordinator 2026-12-25, D1): its
+        # rank among the read pieces does not keep it.
         return ANY
     if not item.known or SLOT_BY_TVAL.get(item.tval) is None:
         return KEEP

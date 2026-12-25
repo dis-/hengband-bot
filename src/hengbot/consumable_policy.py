@@ -43,7 +43,7 @@ from functools import lru_cache
 import json
 from pathlib import Path
 
-from hengbot import quest_optional_carry
+from hengbot import best_case_gear, quest_optional_carry
 from hengbot.model import (
     RESTORE_POTION_SVAL_BY_STAT, STAT_NAMES, SV_POTION_AUGMENTATION, SV_POTION_EXPERIENCE,
     SV_POTION_INC_CHR, SV_POTION_INC_CON, SV_POTION_INC_DEX, SV_POTION_INC_INT, SV_POTION_INC_STR,
@@ -181,6 +181,7 @@ def carry_required(policy, snapshot, item) -> bool:
                 or policy._full_identification_purchase_wanted()
                 or any(other.known and not other.fully_known
                        and item_requires_full_identification(other)
+                       and not best_case_gear.sold_unread(policy, other)
                        for other in (*snapshot.inventory, *snapshot.equipment)))
     if policy.quest_potion_carried_for_strategy(snapshot, item):
         return True

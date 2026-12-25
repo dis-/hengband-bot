@@ -1,6 +1,6 @@
 from __future__ import annotations
 from hengbot.class_roles import plays_as_warrior
-from hengbot import equipment_target
+from hengbot import best_case_gear, equipment_target
 from hengbot.item_identity import same_memory
 from hengbot.item_reservation import reserved_item_command
 from hengbot.town_pack_budget import incoming_slots, permits, pile_fits
@@ -1092,9 +1092,8 @@ class IdentificationMixin:
         else:
             self._defer_home_item(signature, home_site)
 
-    @staticmethod
     def _identification_flow_candidate(
-        item: InventoryItem | StoreItem,
+        self, item: InventoryItem | StoreItem,
     ) -> bool:
         """Return whether the town identification scan should own an item."""
         return (
@@ -1103,6 +1102,7 @@ class IdentificationMixin:
                 (
                     item.known
                     and not item.fully_known
+                    and not best_case_gear.sold_unread(self, item)
                     and (
                         item.is_cursed
                         or item_requires_full_identification(item)
@@ -1183,17 +1183,18 @@ class IdentificationMixin:
         """Return whether identify-first forbids equipping this item."""
         return item.is_equipment and (not item.known or item.is_cursed)
 
-    @staticmethod
     def _disposal_protected_by_identification(
-        item: InventoryItem | StoreItem,
+        self, item: InventoryItem | StoreItem,
     ) -> bool:
-        """Protect promising unknown or full-identification-pending items."""
+        """Protect promising unknown or full-identification-pending items (but not a piece whose
+        best case is sold all the same: best_case_gear ``sold_unread``)."""
         if not item.known:
             return item.pseudo_feeling in PROTECTED_UNKNOWN_FEELINGS
         return (
             not item.fully_known
             and not item.is_cursed
             and item_requires_full_identification(item)
+            and not best_case_gear.sold_unread(self, item)
         )
 
     def _identification_flow_owns(
@@ -1649,6 +1650,7 @@ class IdentificationMixin:
                 and item.known
                 and item_requires_full_identification(item)
                 and not item.fully_known
+                and not best_case_gear.sold_unread(self, item)
                 if full
                 else self._normal_identification_flow_candidate(item)
                 # No source is bought for an unaware potion or scroll

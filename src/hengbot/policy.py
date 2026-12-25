@@ -1,7 +1,7 @@
 from __future__ import annotations
 from hengbot.home_full_relief import relief_of
 from hengbot import ability_sources, action_count, class_roles, game_messages, home_take_admission, item_need
-from hengbot import equipment_target, food_supply, home_route_projection, quest_entry_supply, quest_value
+from hengbot import best_case_gear, equipment_target, food_supply, home_route_projection, quest_entry_supply, quest_value
 from hengbot import angband_finale, haste_sustain, healing_reserve, me_deep_launcher, upkeep_substitute
 from hengbot import anti_magic_watch, casting_stat_drain, magic_absorption, melee_finale_battle, strategy_profile, surplus_artifact_sale
 from hengbot import approach_answer, fundraising_route, restock_wait, return_start
@@ -2365,6 +2365,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         self._departure_block: dict[str, object] = {}
         self._loadout_report_path = None
         self._loadout_memory_path = None
+        self._best_case_gear_path = None
         # The town visit's equipment journal and its file (equipment_visit_journal, review 11-22 E0).
         self._equipment_visit_journal: dict | None = None
         self._equipment_journal_path: Path | None = None
@@ -4560,6 +4561,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         self._equipment_catalog.refresh_carried(
             snapshot.inventory, snapshot.equipment
         )
+        best_case_gear.refresh_sold_unread(self)
         carried_signatures = {
             self._item_signature(owned.item)
             for owned in self._equipment_catalog.items
@@ -12733,6 +12735,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             and self._item_signature(item) not in self._deferred_home_items
             and item_requires_full_identification(item)
             and not item.fully_known
+            and not best_case_gear.sold_unread(self, item)
         ]
 
 

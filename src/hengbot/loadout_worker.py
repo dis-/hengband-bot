@@ -48,7 +48,7 @@ import threading
 import time
 from pathlib import Path
 
-from hengbot import loadout_memory
+from hengbot import best_case_gear, loadout_memory
 from hengbot.loadout_memory import SearchMemory, store_entries
 
 JOB_FILE = "loadout-worker-job.pkl"
@@ -281,18 +281,27 @@ def run_job(job_path: Path, result_path: Path) -> int:
     from hengbot.warrior_optimization import prepare_warrior_optimization
     started = time.monotonic()
     job = pickle.loads(job_path.read_bytes())
+    if job["mode"] == best_case_gear.MODE:
+        answer = best_case_gear.judge_owing_job(job, WORKER_SEARCH_SECONDS)
+        best_case_gear.write_answer(result_path, answer)
+        _write_stats(result_path, job, None, started, answer["complete"])
+        return 0
     memory = WorkerMemory(result_path, job["mode"])
     prepare_warrior_optimization(
         job["snapshot"], job["items"], job["knowledge"], **job["inputs"],
         search_memory=memory, knowledge_key=None,
         timeout_seconds=WORKER_SEARCH_SECONDS, closure_time_cap=WORKER_SEARCH_SECONDS,
         finale_search_seconds=WORKER_SEARCH_SECONDS)
-    stats = {"job": job.get("job_id"), "mode": job["mode"], "key": memory.key,
+    _write_stats(result_path, job, memory.key, started, memory.complete)
+    return 0
+
+
+def _write_stats(result_path: Path, job: dict, key, started: float, complete) -> None:
+    stats = {"job": job.get("job_id"), "mode": job["mode"], "key": key,
              "seconds": round(time.monotonic() - started, 3), "peak_rss_kb": peak_rss_kb(),
-             "complete": memory.complete}
+             "complete": complete}
     loadout_memory.write_atomic(result_path.with_name(WORKER_STATS_FILE),
                                 json.dumps(stats).encode("utf-8"))
-    return 0
 
 
 def main(argv: list[str]) -> int:
@@ -376,6 +385,11 @@ def compose_jobs(policy, snapshot) -> list[dict]:
     modes = [("ordinary", {"finale": finale_order, "cap_lifted": angband_finale.lifted(policy)})]
     if angband_finale.preparing(snapshot) and finale_order is not True:
         modes.append(("finale", {"finale": True, "cap_lifted": True}))
+    extra = {}
+    if best_case_gear.judgement_due(policy, base["items"]):
+        # The pieces owing their *Identify*, judged by their best case (coordinator 2026-12-25).
+        modes.append((best_case_gear.MODE, {}))
+        extra = {"finale_orders": best_case_gear.finale_orders(snapshot)}
     jobs = []
     for mode, finale_inputs in modes:
         job_inputs = {**inputs, **finale_inputs}
@@ -383,7 +397,8 @@ def compose_jobs(policy, snapshot) -> list[dict]:
             (mode, tuple(sorted(item.id for item in base["items"])),
              sorted((name, repr(value)) for name, value in job_inputs.items())),
             protocol=pickle.HIGHEST_PROTOCOL)).hexdigest()
-        jobs.append({**base, "mode": mode, "inputs": job_inputs, "identity": identity})
+        jobs.append({**base, "mode": mode, "inputs": job_inputs, "identity": identity,
+                     **(extra if mode == best_case_gear.MODE else {})})
     return jobs
 
 
@@ -565,7 +580,14 @@ class BackgroundLoadoutSearch:
         if code != 0 or stats is None:
             self._fail(job, f"exit {code}")
             return
-        store_entries(self.memory_path, loadout_memory.read_entries(self.result_path))
+        if job["mode"] == best_case_gear.MODE:
+            if stats.get("complete"):
+                os.replace(self.result_path, self.memory_path.with_name(best_case_gear.FILE))
+            elif job.get("identity") is not None:
+                # Cut by its time: the same field would be cut again.
+                self.failed_jobs.add(job["identity"])
+        else:
+            store_entries(self.memory_path, loadout_memory.read_entries(self.result_path))
         self.stats["worker_seconds"] = round(self.stats["worker_seconds"] + stats["seconds"], 3)
         self.stats["worker_jobs"] += 1
         self.stats["worker_complete"] += bool(stats.get("complete"))

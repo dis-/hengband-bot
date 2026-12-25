@@ -4303,6 +4303,8 @@ def _configure_policy_output_paths(policy, args) -> HomeEntryCapture | None:
     # The remembered loadout searches (loadout_memory, the background search; owner 2026-11-24
     # and 2026-12-17), beside the life's records.
     policy._loadout_memory_path = args.decision_log.with_name(MEMORY_FILE)
+    # The pieces sold without their *Identify* (best_case_gear, the background worker's answer).
+    policy._best_case_gear_path = args.decision_log.with_name(best_case_gear.FILE)
     # The town visit's searches and wears (equipment_visit_journal, review 2026-11-22 E0).
     policy._equipment_journal_path = args.decision_log.with_name(equipment_visit_journal.FILE_NAME)
     # Which selector chose each shop purchase (purchase_source_journal, review 2026-11-23 (b)-6).

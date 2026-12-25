@@ -27,6 +27,7 @@ POLICY_RUNTIME_PATH_ATTRIBUTES = (
     "_confirmed_loadout_path",
     "_loadout_report_path",
     "_loadout_memory_path",
+    "_best_case_gear_path",
     "_equipment_journal_path",
     "_character_calibration_path",
     "_latch_capture_path",

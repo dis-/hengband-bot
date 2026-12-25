@@ -81,7 +81,7 @@ def main() -> None:
         job = next(job for job in loadout_worker.compose_jobs(policy, effects_run_out(policy, board))
                    if job["mode"] == best_case_gear.MODE)
         started = time.monotonic()
-        answer = best_case_gear.run(job, float(sys.argv[1]) if len(sys.argv) > 1 else 1800.0)
+        answer = best_case_gear.judge_owing_job(job, float(sys.argv[1]) if len(sys.argv) > 1 else 600.0)
         print("seconds", round(time.monotonic() - started, 1), "rounds", answer["rounds"],
               "complete", answer["complete"])
         if answer["complete"]:

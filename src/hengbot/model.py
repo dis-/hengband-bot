@@ -639,6 +639,9 @@ class InventoryItem:
     charging_count: int | None = None
     light_turns: int | None = None
     weapon_proficiency_rank: int | None = None
+    # The ego of a known ego piece (bot-json-output.cpp ``ego_id``; EgoDefinitions.jsonc ``id``): the
+    # best case of a piece owing its *Identify* reads it (best_case_gear). 0: not told.
+    ego_id: int = field(default=0, compare=False)
 
     @property
     def is_potion(self) -> bool:
@@ -798,6 +801,9 @@ class StoreItem:
     charging_count: int | None = None
     light_turns: int | None = None
     weapon_proficiency_rank: int | None = None
+    # The ego of a known ego piece (bot-json-output.cpp ``ego_id``; EgoDefinitions.jsonc ``id``): the
+    # best case of a piece owing its *Identify* reads it (best_case_gear). 0: not told.
+    ego_id: int = field(default=0, compare=False)
     # JSON omission is semantically different from an exported zero/false.
     # Hand-built StoreItems must opt in to whatever structured evidence their
     # test or caller intends to model.
@@ -2039,6 +2045,7 @@ def _parse_store(store_data: Any, *, protocol: int = PROTOCOL_LEGACY) -> "StoreS
             fully_known=_as_bool(it.get("fully_known", False)),
             is_equipment=_as_bool(it.get("is_equipment", False)),
             is_ego=_as_bool(it.get("is_ego", False)),
+            ego_id=int(it.get("ego_id") or 0),
             is_artifact=_as_bool(it.get("is_artifact", False)),
             is_cursed=_as_bool(it.get("is_cursed", False)),
             inscription=str(it.get("inscription", "")),
@@ -2146,6 +2153,7 @@ def _parse_items(items_data: Any, *, protocol: int = PROTOCOL_LEGACY) -> list[In
                 pval=int(item_data.get("pval", 0)),
                 is_equipment=_as_bool(item_data.get("is_equipment", False)),
                 is_ego=_as_bool(item_data.get("is_ego", False)),
+                ego_id=int(item_data.get("ego_id") or 0),
                 is_artifact=_as_bool(item_data.get("is_artifact", False)),
                 artifact_id=int(item_data.get("artifact_id") or 0),
                 is_cursed=_as_bool(item_data.get("is_cursed", False)),
