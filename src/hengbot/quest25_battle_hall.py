@@ -12,8 +12,8 @@ Split from quest25_battle.py (maintainability review 2026-11-23 (a)-8, behaviour
 from __future__ import annotations
 
 from hengbot import (
-    once_quest_recall, quest25_geometry as geo, quest_entry_supply, quest_exposure, quest_plan_base,
-    quest_room_light,
+    once_quest_recall, quest25_geometry as geo, quest_attempt_ledger, quest_entry_supply, quest_exposure,
+    quest_plan_base, quest_room_light,
 )
 from hengbot.item_reservation import reserved_item_command
 from hengbot.model import Position
@@ -274,6 +274,9 @@ def healing_spent(ctx: _Ctx) -> bool:
         quest_entry_supply.budget_floor(ctx.profile.required_force))
 
 
+RESTOCK_EVENT = "restock-recall"   # quest_attempt_ledger's row of this leave
+
+
 def _restock_recall(policy, snapshot) -> str | None:
     """The leave to restock: Word of Recall, read past the ONCE floor's hold (once_quest_recall
     ``read_key`` ``deliberate``); then, Recall active, the plan's own wait (``_recall_wait``: the
@@ -294,9 +297,17 @@ def _restock_recall(policy, snapshot) -> str | None:
     if phase is None:
         return None
     lookouts_spent = phase.name == "ipsissimus" and ctx.battle.lookouts >= LOOKOUT_LIMIT
-    if not lookouts_spent and not healing_spent(ctx):
+    arms = [name for name, reached in (("lookouts", lookouts_spent), ("healing", healing_spent(ctx))) if reached]
+    if not arms:
         return None
-    return once_quest_recall.read_key(policy, snapshot, RESTOCK_RECALL_REASON, deliberate=True)
+    key = once_quest_recall.read_key(policy, snapshot, RESTOCK_RECALL_REASON, deliberate=True)
+    if key is not None:
+        # Record only (supervisor 2026-12-25, n1-d life-023): why this quest was left.
+        quest_attempt_ledger.note_leave_read(
+            policy, snapshot, RESTOCK_EVENT, arms=arms, phase=phase.name, lookouts=ctx.battle.lookouts,
+            healing_entry=quest_entry_supply.entered_with(policy, snapshot, quest_entry_supply.HEALING),
+            healing=quest_entry_supply.budget_count(policy, snapshot))
+    return key
 
 
 def _ipsissimus(ctx: _Ctx) -> str | None:
