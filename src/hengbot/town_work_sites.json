@@ -7191,6 +7191,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "ladder_combat.py:unbeatable_leave_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "ladder_descent.py:climb_key": {
     "classification": "producer",
     "rows": [
@@ -11499,6 +11506,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "policy.py:HengbotPolicy._recall_in_hand": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "policy.py:HengbotPolicy._recall_required_target": {
     "classification": "data",
     "rows": [
@@ -11513,6 +11527,13 @@
       "departure"
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "policy.py:HengbotPolicy._recall_rod_means": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
   },
   "policy.py:HengbotPolicy._recall_selection_key": {
     "classification": "adapter",

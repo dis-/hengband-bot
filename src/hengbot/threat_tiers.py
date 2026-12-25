@@ -642,12 +642,11 @@ def sensed_t1_leave_key(policy, snapshot) -> str | None:
     used = destruction_use.loot_then_use(policy, snapshot, strong, loot=False, spare=False).key
     if used is not None:
         return used
-    # Word of Recall: the scroll, else the caster's spell (policy._recall_spell_means); none while
-    # recalling, blind or confused.
+    # Word of Recall: the scroll, the rod, else the caster's spell (policy._recall_in_hand); none
+    # while recalling, blind or confused.
     recall = None
     if not snapshot.player.recalling and not (snapshot.player.blind or snapshot.player.confused):
-        recall = (next((item for item in snapshot.inventory if item.is_recall_scroll), None)
-                  or policy._recall_spell_means(snapshot))
+        recall = policy._recall_in_hand(snapshot)
         if recall is not None and not policy._can_read_scrolls(snapshot):
             recall = None
     # The relocation read on the board before landed inside the radius again (relocation_stayed):

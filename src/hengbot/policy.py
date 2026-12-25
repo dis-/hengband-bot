@@ -1164,6 +1164,8 @@ RECALL_RETURN_THRESHOLD = 3
 # The Word of Recall read that leaves town (the ledger's ``required_departure`` adds the same one,
 # user 2026-09-20 "buy target + the one read at departure").
 RECALL_DEPARTURE_READS = 1
+# BaseitemDefinitions.jsonc id 354 (the Rod of Recall): level 30, for its use chance.
+RECALL_ROD_LEVEL = 30
 # Below this floor every ledger item is a convenience: if its suppliers are
 # exhausted (or the item is unaffordable), walking out is safer than bouncing.
 # Safe floor items remain worthwhile around distant weak monsters, but not when
@@ -11359,6 +11361,9 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             # ``_find_identification_source``): cast it, the suffix answering the identification's
             # item question or the surface recall's dungeon question.
             return realm_spells.means_cast_key(snapshot, item, suffix)
+        if item.is_recall_rod:
+            # The dungeon's Rod of Recall in the scroll's place (``_recall_rod_means``).
+            return reserved_item_command(self, snapshot, "rod", item)
         composed_item = next(
             (candidate for candidate in snapshot.inventory if candidate.slot == item.slot),
             None,
@@ -14802,10 +14807,36 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         # deep-teleport:recall, 09:07:45 summoner:recall, 09:14:53 esp-threat:leave-recall).
         if finale_prep.recall_closed(self, snapshot):
             return None
-        # The supervisor 2026-11-27 (the caster's third book): with no scroll carried, the
-        # caster's Word of Recall in its place (``_recall_spell_means``; _read_key casts it).
+        return self._recall_in_hand(snapshot)
+
+    def _recall_in_hand(self, snapshot: Snapshot) -> InventoryItem | None:
+        """What a recall read uses now, the finale's closure aside, else None: a carried scroll;
+        with none, the dungeon's charged Rod of Recall (``_recall_rod_means``); else the caster's
+        Word of Recall (the supervisor 2026-11-27, ``_recall_spell_means``).  ``_read_key`` reads,
+        zaps or casts it.  The one answer of ``_find_recall_scroll``, the sensed T1 leave
+        (threat_tiers) and the tiers' escape means (threat_escape)."""
         return (self._first_item(snapshot, lambda it: it.is_recall_scroll)
+                or self._recall_rod_means(snapshot)
                 or self._recall_spell_means(snapshot))
+
+    def _recall_rod_means(self, snapshot: Snapshot) -> InventoryItem | None:
+        """The charged Rod of Recall as the dungeon's read once no scroll is left, else None.
+
+        The rod calls the scroll's recall_player (cmd-zaprod.cpp SV_ROD_RECALL).  In town and on
+        the surface it stays the departure's read (``_town_recall_device``).  A rod below
+        teleport_away_carry ``USABLE_MIN_SUCCESS`` is no means (owner 2026-11-16 「成功率50%未満は
+        使える手に数えない」).  n1-b life-472 (Warrior-Mage Lv34, Angband 35F, 2026-12-25): fire
+        burnt its Recall scrolls and every spell book; the rod (98%) stayed unused in the pack
+        until the loop detector stopped the bot twice."""
+        from hengbot import destruction_means, teleport_away_carry  # import cycle
+
+        if snapshot.dungeon_level <= 0:
+            return None
+        rod = self._carried_recall_rod(snapshot, charged=True)
+        if rod is None or destruction_means.device_success(
+                snapshot.player, "rod", RECALL_ROD_LEVEL) < teleport_away_carry.USABLE_MIN_SUCCESS:
+            return None
+        return rod
 
     def _recall_spell_means(self, snapshot: Snapshot):
         """The caster's Word of Recall castable now (realm_spells.recall_means), else None: the
@@ -15587,7 +15618,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         )
         item_kind = (
             "recall"
-            if item.is_recall_scroll
+            if item.is_recall_scroll or item.is_recall_rod
             else "teleport"
             if item.is_teleport_scroll
             else "phase"

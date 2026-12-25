@@ -11,7 +11,6 @@
   "_destroy_pending": "Boolean prompt acknowledgement; selected identity is in _destroy_watch.",
   "_disposable_armour_cache": "Candidate eligibility cache; no selected operation.",
   "_dive_used_sigs": "Completed item-use accounting; no selected operation.",
-  "_dungeon_recall_issue_watch": "Floor, turn and aggregate recall count observation; no stored selected item identity.",
   "_emergency_escape_pending": "Boolean floor escape/return latch; selected consumables are not stored here.",
   "_equipment_catalog": "Observed owned-item catalogue; no future operation is selected.",
   "_equipment_departure_cache_value": "Cached departure assessment; no selected operation.",

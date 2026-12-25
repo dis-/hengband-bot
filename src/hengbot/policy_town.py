@@ -9108,9 +9108,7 @@ class TownMixin:
             lambda: self._read_key(snapshot, recall), family="departure", board=snapshot)
         if key is None:
             return None
-        recall_count = sum(
-            item.count for item in snapshot.inventory if item.is_recall_scroll
-        )
+        recall_count = self._recall_issue_stock(snapshot)
         self._dungeon_recall_issue_watch = (
             snapshot.floor_key,
             snapshot.turn,
@@ -9150,9 +9148,7 @@ class TownMixin:
                 cause="floor-changed",
             )
             return None
-        recall_count = sum(
-            item.count for item in snapshot.inventory if item.is_recall_scroll
-        )
+        recall_count = self._recall_issue_stock(snapshot)
         if snapshot.turn <= issue_turn or (
             recall_count < pre_read_count
             and snapshot.turn <= issue_turn + RECALL_ISSUE_CONFIRM_TURNS

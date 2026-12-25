@@ -233,6 +233,10 @@ _rows(EXCLUDED, ("teleport_follower", "ladder_combat"),
       "player (owner 2026-11-09 「*破壊*>テレポートアウェイ>戦闘」, n1-c life-217; owner 2026-11-18 "
       "「付いてくる敵と同じく」 for a status monster that does not follow)",
       "status-threat:teleport-away", "status-threat:teleport-away:absorbed-power")
+_rows(EXCLUDED, ("teleport_follower", "ladder_combat"),
+      "the flee rung's Teleport Other at the worst beside a player with no step away from a T1 "
+      "engagement moves the enemy, not the player (n1-b life-472, 2026-12-25)",
+      "flee:teleport-away", "flee:teleport-away:absorbed-power")
 _rows(EXCLUDED, ("teleport_follower", "policy_combat"),
       "Teleport Other at a faster blinder beside a blind player moves the enemy, not the player "
       "(design 4.2 「逃げる手段を取り戻すのが先」, status_cure.outpacing_blinders)",

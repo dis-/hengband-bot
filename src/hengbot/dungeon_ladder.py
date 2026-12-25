@@ -207,6 +207,8 @@ LADDER = (
         *I("flee"),
         *D("destruction_use.key"),
         *I("flee:scroll"),
+        # n1-b life-472: a T1 engagement with no step and no teleport left: Recall, Teleport Other.
+        *D("unbeatable_leave_key"),
         *D("combat_answer.adjacent_attack"),
         # n1-c life-193: an aborted mining run takes its exit instead of the wait.
         *E("_mining_abort_exit_key"),

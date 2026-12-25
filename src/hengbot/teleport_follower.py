@@ -68,6 +68,9 @@ from hengbot.policy_constants import speed_energy
 AWAY_REASON = "emergency:teleport-follower:teleport-away"
 # The same Teleport Other at a faster blinder beside a blind player (status_cure.outpacing_blinders).
 BLINDER_REASON = "emergency:blinder:teleport-away"
+# The flee rung's, at the worst beside a player with no step away from a T1 engagement
+# (ladder_combat.unbeatable_leave_key).
+FLEE_AWAY_REASON = "flee:teleport-away"
 # The absorbed rod, then the absorbed wand, then the carried device: the absorbed power first
 # (destruction_use, speed_dose), the rod before the wand (it recharges, me_powers' Teleport Away
 # rows); a carried device by its actual success first (``_carried``, owner 2026-11-16), each at

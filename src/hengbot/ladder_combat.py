@@ -15,8 +15,9 @@ view the pre-combat layer chose (ladder_pre_combat.MiningViews).
 """
 from __future__ import annotations
 
-from hengbot import combat_answer, destruction_use, disenchant_avoid, immobile_threat_memory, me_ranged_first, paralyzer_contact, teleport_follower, threat_tiers, town_last_stand, walkout_stairs
+from hengbot import combat_answer, destruction_use, disenchant_avoid, immobile_threat_memory, me_ranged_first, once_quest_recall, paralyzer_contact, teleport_follower, threat_tiers, town_last_stand, walkout_stairs
 from functools import partial
+from hengbot.deep_admission import DEEP_FLOOR_DEPTH
 from hengbot.dungeon_ladder import PASS
 from hengbot.policy_constants import DETECTED_THREAT_HOLD_MAX_GAME_TURNS, ExplorationPathOutcome, SUMMONER_CHOKE_NEIGHBORS, SUMMONER_EXPOSED_NEIGHBORS, SUMMONER_RANGED_KILL_SHOTS, UP_STAIRS_KEY, WAIT_KEY
 from hengbot.summoner_wait import hold_key, record_outwaited
@@ -52,6 +53,29 @@ def cornered_key(policy, snapshot, status_threats) -> str | None:
         return away
     answer = combat_answer.adjacent_attack(policy, snapshot, beside, STATUS_THREAT_CORNERED_REASON)
     return None if answer is None else answer.key
+
+
+def unbeatable_leave_key(policy, snapshot, hostiles, adjacent) -> str | None:
+    """The flee rung's answer to a T1 engagement (「物資を全て使っても倒しきれない」) with no step away
+    and no teleport left: Word of Recall, then, while it counts down or cannot be read, Teleport
+    Other at the worst beside the player; None hands over to the fight.
+
+    The emergency ladder's order (policy_combat: scroll, Recall, Teleport Other, fight), whose
+    HP line this board may stay above for good.  n1-b life-472 (Angband 35F, 2026-12-25 18:06):
+    炎の精 and シャウラス read T1 on nearly every board, HP held up by potions; the rung struck at
+    5-31% to hit or waited, 159 decisions, with both rods charged.  50F+ keeps its own leave
+    rules (deep_teleport).  Beside a monster that follows the teleport no Recall is read, as there
+    (owner 2026-11-09 「*破壊*>テレポートアウェイ>戦闘」; n1-a life-522, 2916659)."""
+    if (snapshot.dungeon_level >= DEEP_FLOOR_DEPTH
+            or not threat_tiers.cannot_win(
+                threat_tiers.tiered(policy, snapshot, hostiles), snapshot.player.hp)):
+        return None
+    followed = bool(teleport_follower.followers(policy, snapshot))
+    if not followed and (
+            recall := once_quest_recall.read_key(policy, snapshot)) is not None:
+        return recall
+    return teleport_follower.away_key(
+        policy, snapshot, adjacent, teleport_follower.FLEE_AWAY_REASON)
 
 
 def key(
@@ -247,6 +271,9 @@ def key(
         if scroll is not None:
             policy.last_reason = "flee:scroll"
             return policy._read_key(snapshot, scroll)
+        if tiers_leave and (left := unbeatable_leave_key(
+                policy, snapshot, strategic_hostiles, strategic_adjacent)) is not None:
+            return left
         cornered = combat_answer.adjacent_attack(
             policy, snapshot, strategic_adjacent, "flee:cornered-attack",
             blow=lambda target: policy._town_producer_entry(
