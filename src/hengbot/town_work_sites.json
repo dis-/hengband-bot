@@ -8009,6 +8009,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "mana_storm.py:cumbering_glove_ids": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "mana_storm.py:failure": {
     "classification": "data",
     "rows": [
@@ -22475,6 +22482,13 @@
     "delegation": "selected child; no independent success"
   },
   "spell_finale.py:_worn_dec_mana": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "spell_finale.py:gear_keep_reason": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"

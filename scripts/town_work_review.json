@@ -30582,6 +30582,14 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "spell_finale.py:gear_keep_reason": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the spell-finale-gear keep reason of a piece of the set the Mana Storm finale wears (item_need keep_reason; coordinator 2026-12-25)."
+  },
   "spell_finale.py:storm_key": {
     "classification": "data",
     "rows": [
@@ -30592,6 +30600,14 @@
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
+  },
+  "mana_storm.py:cumbering_glove_ids": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the owned gloves the Mana Storm finale's search leaves out (warrior_optimization; coordinator 2026-12-25)."
   },
   "mana_storm.py:board": {
     "classification": "data",
