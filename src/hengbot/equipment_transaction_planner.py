@@ -206,8 +206,22 @@ def _protected(item: OwnedEquipment | None, slot: str | None = None) -> bool:
 
 
 def _one_for_one_home_swap(group: list[EquipmentTransaction]) -> bool:
-    """Take off, shelve, take and wear, in that order: the pack ends where it began."""
-    return [action.kind for action in group] == ["takeoff", "deposit", "withdraw", "equip"]
+    """Take off, shelve, take and wear, in that order: the pack ends where it began.
+
+    Every piece taken off is shelved before the next step, so the pack holds one slot more than
+    it began with at most, however many pieces the wear displaces: the main hand's batch takes
+    the off hand's weapon off first (``_main_takeoff_shifts_sub_hand``), two takeoffs for one
+    wear.  n1-b life-472 (2026-12-25 09:50:42, bot-9fbec5a0e, 19 of 23 slots): the target was the
+    great axe alone; the visit changed the body armour, the cloak and the ring by this swap, but
+    the worn rapier and katana stayed pack-space-required:1 because the shape named one takeoff
+    only.  The character left with two swords under the axe's cloak and ring, both hands hitting
+    5% (attack-accuracy.cpp hit_chance), until stall:melee."""
+    pairs, last = group[:-2], [action.kind for action in group[-2:]]
+    return (
+        last == ["withdraw", "equip"] and bool(pairs) and len(pairs) % 2 == 0
+        and all(off.kind == "takeoff" and shelved.kind == "deposit"
+                and off.item_id == shelved.item_id
+                for off, shelved in zip(pairs[::2], pairs[1::2])))
 
 
 def _into_open_rows(actions, deposits) -> tuple:
