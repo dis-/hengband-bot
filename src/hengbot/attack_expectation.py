@@ -471,12 +471,13 @@ def _slain_hand(snapshot, weapon, base: float, to_d, multiplier: int, flags=froz
     return physical_hits(flags, hits * per_hit, per_hit)[0]
 
 
-def melee_against(policy, snapshot, race_id) -> float:
-    """Melee's expected damage per player action against ``race_id``, slays counted."""
+def melee_against(policy, snapshot, race_id, *, through_aura: bool = False) -> float:
+    """Melee's expected damage per player action against ``race_id``, slays counted; 0 against a
+    touch aura unless ``through_aura`` (as ``melee``)."""
     if melee_refused(policy, snapshot):
         return 0.0
     flags = _race_flags(policy, race_id)
-    if flags & TOUCH_AURAS:
+    if flags & TOUCH_AURAS and not through_aura:
         return 0.0
     ac, player, damage = _race_armour(policy, race_id), snapshot.player, 0.0
     main = _hand_weapon(snapshot, "main_hand")
