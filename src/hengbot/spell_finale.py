@@ -4,9 +4,12 @@ Owner 2026-12-16 (verbatim): 「n1-a 混沌の戦士(カオス)は最終戦を�
 ことが多い。最終戦用の準備をしておいて」.  Supervisor 2026-12-16 (chaos-finale-mana-storm-1216, stage
 a): the Chaos Warrior's finale (finale_style ``SPELL``) is the DEVICE plan with Mana Storm as the
 attack.  Its battle is written (angband_finale_battle ``_storm_key``, ``spell_out``); its
-preparation phase is not (``PREPARATION_IMPLEMENTED``), so the style is not played (finale_style
-``ACTIVE_STYLES``) and the readiness is never ready: the character explores under the 95F cap and
-fights in melee below it, exactly as before.
+preparation phase is the DEVICE's (finale_prep; coordinator 2026-12-25) with this module's rows,
+so the style is played (finale_style ``ACTIVE_STYLES``).  While a supply or a ``spell`` row is
+unmet (angband_finale ``unowned``) no step starts and no circuit holds the town for the spell:
+the character explores under the 95F cap and fights in melee below it.  From the 95F recall depth
+the ordinary holds of the preparation apply (angband_finale ``preparing``: no guardian or unique
+hunted, the Black Market's gold to the finale's supplies first).
 
 * ``candidate``: the SPELL style with the Serpent of Chaos alive, at any level -- the preparation
   starts now (the book is bought and learned from Lv42 / Lv45: realm_spell_book, realm_spells).
@@ -37,11 +40,10 @@ from __future__ import annotations
 
 from hengbot import ability_sources, caster_mana, finale_style, mana_storm, realm_spells
 
-# The battle is written (angband_finale_battle ``_storm_key`` and ``spell_out``); the preparation
-# phase is not: finale_prep's check step searches the Rockets' rank and its ammunition and food
-# steps are the Magic-Eater's, so the style is not played and the ``battle_loop`` row names that.
+# The battle is written (angband_finale_battle ``_storm_key`` and ``spell_out``), and the
+# preparation phase (finale_prep, coordinator 2026-12-25).
 BATTLE_PROVIDER_IMPLEMENTED = True
-PREPARATION_IMPLEMENTED = False
+PREPARATION_IMPLEMENTED = True
 PREPARATION_REASON = "spell preparation phase not implemented"
 STORM_REASON = "angband-finale:mana-storm"   # angband_finale_battle ``_storm_key``
 BLIND_GATE = "resist_blind"   # ``board_missing``: in place of the DEVICE's blindness-or-light

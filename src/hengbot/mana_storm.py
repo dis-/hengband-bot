@@ -212,29 +212,35 @@ class StormInputs:
 # The INT line (supervisor 2026-12-16, derived here and pinned by tests/test_chaos_finale_mana_
 # storm_1216.py): at Lv50 with the proficiency at EXPERT (1400: cost 58; about 153 casts from 0 --
 # 15 anywhere, 38 deeper than 40F, 100 deeper than 45F -- which no rule casts yet) a full MP must
-# cast MIN_CASTS_PER_MP storms, and the failure must be at most MAX_FAILURE.  18/170 (index 32) is
+# cast INT_LINE_CASTS storms, and the failure must be at most MAX_FAILURE.  18/170 (index 32) is
 # the lowest INT doing both for an Amberite with no glove or weight penalty: 358 MP, 6 casts, 27%
 # failure; 18/160-169 has 344 MP, 5 casts, 30% (the Restore Mana plan 37 -> 30, the carry 74 -> 60).
 # Without the proficiency (cost 92, 3 casts) the line's plan is 61 and its carry 122: the
 # proficiency is half the plan.  The INT line is reported and gated on the worn board; the
 # readiness reads the board's own casts and failure too (the gloves and the armour weight count
 # there through ``max_mp``).
-MIN_CASTS_PER_MP = 6
+INT_LINE_CASTS = 6
 MAX_FAILURE = 30
 INT_LINE = 188            # 18/170 displayed
 INT_LINE_LABEL = "spell_int_18/170"
+# The casts per full MP the readiness asks (coordinator 2026-12-25; before, the line's 6).  No rule
+# practises the spell (coordinator 2026-12-17), so the character fights at proficiency 0: cost 92,
+# and the most MP an Amberite reaches (430, INT 18/220) casts 4; 6 needs 552.  The whole battle's
+# damage is the Restore Mana plan's (``cast_figures`` counts the real casts per potion: n1-a
+# life-550's owned set, 4 casts at 10%, plans 36 and carries 72), so this row bounds the tempo only.
+MIN_CASTS_PER_MP = 4
 # The readiness rows of the two (spell_finale ``spell_rows``) and the loadout's gates of the same
 # names (equipment_optimizer ``finale_gate_failures``).
 CASTS_GATE, FAILURE_GATE = "mana_storm_casts", "mana_storm_failure"
 
 
 def derived_int_line(race_int_adj: int = AMBERITE_INT_ADJ) -> int:
-    """The lowest displayed INT whose Lv50 EXPERT figures meet ``MIN_CASTS_PER_MP`` and
+    """The lowest displayed INT whose Lv50 EXPERT figures meet ``INT_LINE_CASTS`` and
     ``MAX_FAILURE`` (``INT_LINE`` is this for the Amberite)."""
     for value in range(18, 18 + 221):
         row = projected(realm_spells.PY_MAX_LEVEL, int_index(value), realm_spells.SPELL_EXP_EXPERT,
                         race_int_adj=race_int_adj)
-        if row.casts >= MIN_CASTS_PER_MP and row.fail <= MAX_FAILURE:
+        if row.casts >= INT_LINE_CASTS and row.fail <= MAX_FAILURE:
             return value
     return 18 + 220
 

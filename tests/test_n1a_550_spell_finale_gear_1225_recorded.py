@@ -14,11 +14,14 @@ import tests  # noqa: F401 -- isolate runtime files for a bare-module run
 import contextlib
 import io
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from hengbot import angband_finale, mana_storm, spell_finale
+from hengbot import (angband_finale, loadout_memory, loadout_worker, mana_storm,
+                     spell_finale)
 from hengbot.equipment_optimizer import finale_missing
+from hengbot.model import DUNGEON_ANGBAND
 from hengbot.speed_valuation import loadout_speed
 from hengbot.warrior_optimization import prepare_warrior_optimization
 from support.town_arrival_fixture import load
@@ -46,6 +49,24 @@ def finale_search(policy, board, catalog, inputs):
         **{**inputs, "loadout_report_path": None}, finale=True, cap_lifted=True)
 
 
+def search_parts(board, items, knowledge, inputs) -> dict:
+    """The memory key's inputs of one search; the search itself is stopped at the memory's read."""
+    class KeyRead(Exception):
+        pass
+
+    class KeyOnly(loadout_memory.SearchMemory):
+        def exact(self, key, parts, mode, items):
+            self.parts = dict(parts)
+            raise KeyRead
+
+    memory = KeyOnly(Path("unread"))
+    with contextlib.suppress(KeyRead):
+        prepare_warrior_optimization(
+            board, items, knowledge,
+            **{**inputs, "loadout_report_path": None, "search_memory": memory})
+    return memory.parts
+
+
 class SpellFinaleGear1225Test(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -65,13 +86,13 @@ class SpellFinaleGear1225Test(unittest.TestCase):
         self.assertIsNotNone(angband_finale.owned_set(self.policy))
         report = spell_finale.readiness(self.policy, self.board)
         self.assertEqual(report["equipment_owned"]["judged"], "owned-search")
-        # The worn board as recorded, the owned set short of the casts alone.
+        # The worn board as recorded, the owned set short of nothing.
         self.assertIn(mana_storm.INT_LINE_LABEL, report["equipment_worn"]["missing"])
-        self.assertEqual(report["equipment_owned"]["missing"], [mana_storm.CASTS_GATE])
+        self.assertEqual(report["equipment_owned"]["missing"], [])
 
     def test_the_owned_set_meets_the_int_line_and_every_gear_gate(self):
         best = angband_finale.owned_set(self.policy)
-        self.assertEqual(finale_missing(best), (mana_storm.CASTS_GATE,))
+        self.assertEqual(finale_missing(best), ())
         self.assertEqual(best.metrics.finale_reading.intelligence, 238)  # 18/220
         self.assertGreaterEqual(loadout_speed(best.metrics), 135)
         figures = spell_finale.set_figures(self.policy, self.board, best)
@@ -88,6 +109,19 @@ class SpellFinaleGear1225Test(unittest.TestCase):
         self.assertIsNone(reading.intelligence)
         self.assertIsNone(reading.spell_casts)
         self.assertIsNone(ordinary.result.best.metrics.finale_power_success)
+
+    # TEST_FAKERY_LINT_ALLOW: recorded-mutated: the recorded town board read as a 95F board, which composes the worker's jobs
+    def test_the_dungeons_worker_answers_the_towns_search(self):
+        """The background worker's finale job (loadout_worker ``compose_jobs``, the DEVICE's) has the
+        key of the town's own finale search, so its answer is remembered for the town."""
+        down = replace(self.board, town_flag=False, floor_key=(DUNGEON_ANGBAND, 95, 0))
+        jobs = {job["mode"]: job for job in loadout_worker.compose_jobs(self.policy, down)}
+        self.assertIn("finale", jobs, loadout_worker.COMPOSE_SKIPS)
+        job = jobs["finale"]
+        self.assertEqual(
+            search_parts(job["snapshot"], job["items"], job["knowledge"], job["inputs"]),
+            search_parts(self.board, self.catalog, self.policy._monrace_knowledge,
+                         {**self.inputs, "finale": True, "cap_lifted": True}))
 
 
 if __name__ == "__main__":

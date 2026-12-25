@@ -8,8 +8,7 @@ DEVICE's (finale_prep: home, check, tidy, supplies, loadout, swap, recall) with 
 Recorded: tests/fixtures/n1a-550-spell-finale-1225 (the town arrival of 2026-12-25 05:15:17); the
 searches are the policy's own.
 
-DECLARED CONSTRUCTED: the ``mana_storm_casts`` row forced ready (``MIN_CASTS_PER_MP`` patched to the
-owned set's 4: no owned gear casts 6 at the recorded proficiency), the carry's kinds filled at the
+DECLARED CONSTRUCTED (every row the board's own): the carry's kinds filled at the
 Home, the Home cut to leave room, the pack without the stacks the tidy deposits, then with the
 carry, the target set worn (the board and the catalogue), and a 95F board of the expedition.
 """
@@ -22,10 +21,9 @@ import unittest
 from dataclasses import replace
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-from unittest import mock
 
 from hengbot import (angband_cap, angband_finale, finale_descent, finale_hold, finale_prep,
-                     finale_style, mana_storm, spell_finale)
+                     mana_storm, spell_finale)
 from hengbot.equipment_optimizer import ABILITY_FLAG
 from hengbot.home_cap import HOME_CAPACITY
 from hengbot.model import AbilitySources, DUNGEON_ANGBAND, InventoryItem
@@ -52,14 +50,9 @@ class SpellFinalePhase1225Test(unittest.TestCase):
         cls.scratch.cleanup()
 
     def setUp(self):
-        self.enterContext(mock.patch.object(
-            finale_style, "ACTIVE_STYLES", frozenset({finale_style.DEVICE, finale_style.SPELL})))
         self.enterContext(contextlib.redirect_stdout(io.StringIO()))
         self.town = copy.deepcopy(self.policy)
         angband_finale.memory(self.town).owned_best = self.best
-
-    def forced(self):
-        self.enterContext(mock.patch.object(mana_storm, "MIN_CASTS_PER_MP", 4))
 
     def supplied(self):
         """The Home with every kind of the carry, and room for the tidy's deposits."""
@@ -72,26 +65,24 @@ class SpellFinalePhase1225Test(unittest.TestCase):
         self.town._home_knowledge_items = tuple(home)
         return targets
 
-    def test_the_recorded_town_does_not_start_and_is_not_held(self):
-        """As recorded (the casts row unmet): no step, no Black Market hold; the 95F goes on."""
+    def test_the_recorded_town_waits_for_its_supplies_and_is_not_held(self):
+        """The real rows: the gear and the spell are ready, three supplies are short of the carry,
+        so no step starts and the 95F exploration goes on (a Teleportation short: the ordinary
+        departure, not the Black Markets' circuit)."""
         self.assertTrue(angband_finale.preparing(self.board))
         angband_finale.observe(self.town, self.board)
-        self.assertIn(mana_storm.CASTS_GATE, finale_hold.short_rows(self.town))
+        report = angband_finale.memory(self.town).report
+        self.assertEqual({name: (row["measured"], row["required"]) for name, row in report["spell"].items()
+                          if not row["ready"]}, {})
+        self.assertTrue(report["equipment_owned"]["ready"])
+        self.assertEqual(set(finale_hold.short_rows(self.town)), {"healing", "resistance", "teleport"})
         self.assertFalse(angband_finale.supplied(self.town))
         self.assertEqual(finale_prep.phase(self.town).step, finale_prep.IDLE)
         self.assertFalse(finale_hold.black_market_due(self.town, self.board))
         self.assertLessEqual(angband_cap.cap(DUNGEON_ANGBAND, self.town), 95)
 
-    def test_every_supply_owned_still_waits_for_the_casts(self):
-        self.supplied()
-        angband_finale.observe(self.town, self.board)
-        self.assertEqual(finale_hold.short_rows(self.town), [mana_storm.CASTS_GATE])
-        self.assertEqual(finale_prep.phase(self.town).step, finale_prep.IDLE)
-        self.assertFalse(finale_hold.black_market_due(self.town, self.board))
-
-    # TEST_FAKERY_LINT_ALLOW: recorded-mutated: the recorded town with the casts row forced, the carry owned then carried, the target worn
+    # TEST_FAKERY_LINT_ALLOW: recorded-mutated: the recorded town with the carry owned then carried, the target worn
     def test_the_phase_runs_to_the_recall(self):
-        self.forced()
         targets = self.supplied()
         self.assertEqual(targets[spell_finale.BOOK_KIND], 1)
         self.assertEqual(targets[angband_finale.RESTORE_MANA], 72)

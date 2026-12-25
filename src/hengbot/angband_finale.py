@@ -407,12 +407,10 @@ def owned_report_due(policy, snapshot, catalog) -> bool:
     piece of the kept set is no longer owned (``catalog``: the search's owned pieces).  Not while
     the worn loadout's own search is in the finale's rank (``keep_owned_best`` takes its set) nor
     in the check step (its own search)."""
-    from hengbot import finale_prep, melee_finale, spell_finale  # import cycle
+    from hengbot import finale_prep, melee_finale  # import cycle
     # A melee-finale candidate's set too (melee_finale ``readiness``, supervisor 2026-12-05): the
     # search ranks it by the melee finale's (warrior_optimization reads finale_style).
-    # The Mana Storm finale's once it is near (spell_finale ``reserve_due``).
-    if (not snapshot.in_town or not (preparing(snapshot) or melee_finale.candidate(snapshot)
-                                    or spell_finale.reserve_due(policy, snapshot))
+    if (not snapshot.in_town or not (preparing(snapshot) or melee_finale.candidate(snapshot))
             or finale_prep.dedicated_order(policy)
             or finale_prep.owned_search_due(policy)):
         return False

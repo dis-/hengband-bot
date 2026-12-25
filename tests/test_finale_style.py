@@ -1,7 +1,7 @@
 """finale_style: the one class seam of the finale modules (supervisor 2026-12-05, melee S1).
 
 The Magic-Eater fights the finale with its devices (``device``), the classes played as the
-Warrior in melee (``melee``), the rest has no plan.  Only ``device`` is played today: a melee
+Warrior in melee (``melee``), the rest has no plan.  ``melee`` is not played: a melee
 Rogue at the 95F exploration does not prepare, is not lifted, and no finale rung (the battle, the
 descent, the hold, the small-floor option, the no-ammunition rule) takes its board.
 """
@@ -38,8 +38,9 @@ class FinaleStyleTest(unittest.TestCase):
             with self.subTest(class_id=class_id):
                 self.assertEqual(finale_style.finale_style(board(class_id)), style)
 
-    def test_only_the_device_finale_is_played(self):
-        self.assertEqual(finale_style.ACTIVE_STYLES, frozenset({finale_style.DEVICE}))
+    def test_the_device_and_the_spell_finale_are_played(self):
+        self.assertEqual(finale_style.ACTIVE_STYLES,
+                         frozenset({finale_style.DEVICE, finale_style.SPELL}))
         self.assertTrue(finale_style.active(board(PLAYER_CLASS_MAGIC_EATER)))
         self.assertFalse(finale_style.active(board(PLAYER_CLASS_ROGUE)))
 
