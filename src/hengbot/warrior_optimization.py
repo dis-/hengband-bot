@@ -1209,6 +1209,7 @@ def prepare_warrior_optimization(
             level=player.level, natural_int=stats[1], intrinsic_int=adjustments[1],
             exp=mana_storm.proficiency_at(
                 storm_cost, dec_mana=caster_mana.TR_DEC_MANA in current.flags)))
+        search_excluded_item_ids |= mana_storm.cumbering_glove_ids(items, inputs.storm)
     evaluator = (
         evaluator_cache.get(inputs, encounters, offense_encounters)
         if evaluator_cache is not None

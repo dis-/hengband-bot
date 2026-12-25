@@ -201,7 +201,7 @@ class StormInputs:
     def gear_figures(self, int_bonus: int, flags: frozenset, *, glove_cumbers: bool = False,
                      armour_weight: int = 0) -> Figures:
         """The figures with the gear's INT ``int_bonus`` and ``flags`` worn.  The loadout's order
-        reads the gloves and the armour weight nowhere (the exhaustive search sums INT and flags
+        reads the gloves (but ``cumbering_glove_ids``) and the armour weight nowhere (it sums INT and flags
         only); ``set_figures`` counts them for the chosen set."""
         return projected(self.level, int_index(self.intelligence(int_bonus)), self.exp,
                          dec_mana=caster_mana.TR_DEC_MANA in flags,
@@ -232,6 +232,22 @@ MIN_CASTS_PER_MP = 4
 # The readiness rows of the two (spell_finale ``spell_rows``) and the loadout's gates of the same
 # names (equipment_optimizer ``finale_gate_failures``).
 CASTS_GATE, FAILURE_GATE = "mana_storm_casts", "mana_storm_failure"
+
+
+def cumbering_glove_ids(items, storm: StormInputs) -> frozenset[str]:
+    """The owned gloves (equipment_optimizer ``OwnedEquipment`` ids) no set of the finale can wear:
+    they take a quarter of the MP (caster_mana ``glove_penalty``), and with them not even the highest
+    INT casts ``MIN_CASTS_PER_MP``.  The finale's search leaves them out (warrior_optimization): its
+    order sums INT and flags and never sees the MP a pair takes, so it chose ドラゴン・グローブ for
+    n1-a life-550 (322 MP, 3 casts) as a set meeting every gate, and the casts row of the set it
+    chose (spell_finale ``set_figures``) then kept the preparation from starting."""
+    gloves = frozenset(owned.id for owned in items if caster_mana.glove_penalty(owned.item))
+    if not gloves:
+        return gloves
+    dec_mana = any(caster_mana.TR_DEC_MANA in owned.item.known_flags for owned in items)
+    best = projected(storm.level, len(ADJ_MAG_MANA) - 1, storm.exp, dec_mana=dec_mana,
+                     glove_cumbers=True)
+    return frozenset() if best.casts >= MIN_CASTS_PER_MP else gloves
 
 
 def derived_int_line(race_int_adj: int = AMBERITE_INT_ADJ) -> int:

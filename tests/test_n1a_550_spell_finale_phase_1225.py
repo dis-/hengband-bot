@@ -42,8 +42,11 @@ class SpellFinalePhase1225Test(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.scratch = TemporaryDirectory()
-        cls.policy, cls.board, _answers, cls.catalog, cls.inputs = played(cls.scratch.name)
-        cls.best = angband_finale.owned_set(cls.policy)
+        cls.policy, cls.board, _answers, cls.catalog, cls.inputs, _searches = played(
+            cls.scratch.name)
+        # The check step's own search over the owned gear.
+        cls.preparation = finale_search(cls.policy, cls.board, cls.catalog, cls.inputs)
+        cls.best = cls.preparation.result.best
 
     @classmethod
     def tearDownClass(cls):
@@ -89,7 +92,7 @@ class SpellFinalePhase1225Test(unittest.TestCase):
         town, held = self.town, finale_prep.phase(self.town)
         angband_finale.observe(town, self.board)
         self.assertEqual(held.step, finale_prep.CHECK, held.log)
-        preparation = finale_search(town, self.board, self.catalog, self.inputs)
+        preparation = self.preparation
         town._angband_finale_feasibility = preparation
         finale_prep.check_done(town, self.board)
         # No ammunition step: the deposit is the Magic-Eater's; the pack's room first.

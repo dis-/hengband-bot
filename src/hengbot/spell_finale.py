@@ -253,6 +253,8 @@ def readiness(policy, snapshot) -> dict:
         "spell": spell_rows(policy, snapshot),
         "equipment_owned": {"missing": list(owned_gear), "ready": not owned_gear,
                             "judged": "worn" if chosen is None else "owned-search",
+                            # Which answer gave the set (finale_owned_answer ``SOURCES``).
+                            "source": angband_finale.memory(policy).owned_source,
                             "best": (angband_finale.owned_figures(policy)
                                      if chosen is not None else None)},
         "equipment_worn": {"missing": list(worn), "ready": not worn},
