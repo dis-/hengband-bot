@@ -18,7 +18,7 @@ from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from hengbot import (angband_finale, loadout_memory, loadout_worker, mana_storm,
+from hengbot import (angband_finale, item_need, loadout_memory, loadout_worker, mana_storm,
                      spell_finale)
 from hengbot.equipment_optimizer import finale_missing
 from hengbot.model import DUNGEON_ANGBAND
@@ -109,6 +109,21 @@ class SpellFinaleGear1225Test(unittest.TestCase):
         self.assertIsNone(reading.intelligence)
         self.assertIsNone(reading.spell_casts)
         self.assertIsNone(ordinary.result.best.metrics.finale_power_success)
+
+    def test_the_sets_home_pieces_are_kept_from_every_sale(self):
+        """item_need ``keep_reason``, which the sales, the destructions and the fund ask: the eight
+        pieces of the set lying at the Home (three are no named artifact, so nothing else is sure to
+        hold them), and no other piece by this reason."""
+        best = angband_finale.owned_set(self.policy)
+        pieces = [owned.item for _slot, owned in best.loadout.slots if owned.origin == "home"]
+        self.assertEqual(len(pieces), 8)
+        for item in pieces:
+            self.assertEqual(spell_finale.gear_keep_reason(self.policy, self.board, item),
+                             "spell-finale-gear", item.name)
+            self.assertIsNotNone(item_need.keep_reason(self.policy, self.board, item), item.name)
+        kept = [item for item in self.policy._home_knowledge_items
+                if spell_finale.gear_keep_reason(self.policy, self.board, item)]
+        self.assertEqual(sorted(item.name for item in kept), sorted(item.name for item in pieces))
 
     # TEST_FAKERY_LINT_ALLOW: recorded-mutated: the recorded town board read as a 95F board, which composes the worker's jobs
     def test_the_dungeons_worker_answers_the_towns_search(self):

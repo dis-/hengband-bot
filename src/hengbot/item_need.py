@@ -169,11 +169,13 @@ def _keep_reason(policy: Any, snapshot: Any, item: Any) -> str | None:
     if gap is not None:
         return gap
     # The melee finale's resist curse, resist shards and telepathy pieces (supervisor 2026-12-05,
-    # melee_finale ``gear_keep_reason``).
-    from hengbot import melee_finale
-    melee = melee_finale.gear_keep_reason(policy, snapshot, item)
-    if melee is not None:
-        return melee
+    # melee_finale ``gear_keep_reason``); the Mana Storm finale's chosen set (coordinator 2026-12-25,
+    # spell_finale ``gear_keep_reason``).
+    from hengbot import melee_finale, spell_finale
+    finale = (melee_finale.gear_keep_reason(policy, snapshot, item)
+              or spell_finale.gear_keep_reason(policy, snapshot, item))
+    if finale is not None:
+        return finale
     if q34_item_tagged(item) and not _quest_over(snapshot, 34):
         return "quest-tagged"
     if policy._equipment_transaction_owns_item(item):

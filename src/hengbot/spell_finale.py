@@ -31,6 +31,8 @@ hunted, the Black Market's gold to the finale's supplies first).
   - ``battle_loop``: not ready while the preparation phase is not written (``PREPARATION_REASON``).
 * ``kept_supply`` (item_fate ``supply_kept``): a stack of the carry's kinds is never sold or
   destroyed while the rest of the owned stock (pack and Home) is short of its count, from now on.
+* ``gear_keep_reason`` (item_need ``keep_reason``): the pieces of the set the finale wears are never
+  sold, destroyed or spent on a fund.
 * ``reserve_due`` (healing_reserve ``finale_reserve``): the ordinary heals stop drinking the
   Healing family below the carry only once the finale is near -- Mana Storm learned, the fourth
   book owned and the 95F recall depth reached (coordinator 2026-12-16: before that the character
@@ -281,6 +283,25 @@ def kept_supply(policy, snapshot, item) -> bool:
         return False
     count = carry[kind]
     return count is None or angband_finale.owned(policy, snapshot, kind) - item.count < count
+
+
+def gear_keep_reason(policy, snapshot, item) -> str | None:
+    """``spell-finale-gear``: a piece of the set the finale wears (angband_finale ``owned_set``: the
+    finale search's choice from the owned gear), wherever it lies, for item_need ``keep_reason`` --
+    the one answer every sale, destruction and fund asks -- as melee_finale ``gear_keep_reason`` is
+    for that style.  From the set's first search on (it is kept across the trips); None before it,
+    and while the finale is not near (angband_finale ``preparing``)."""
+    if snapshot is None or not getattr(item, "is_equipment", False) or not candidate(snapshot):
+        return None
+    from hengbot import angband_finale  # import cycle
+    best = angband_finale.owned_set(policy) if angband_finale.preparing(snapshot) else None
+    if best is None:
+        return None
+    from hengbot.equipment_optimizer import equipment_move_identity
+    identity = equipment_move_identity(item)
+    kept = any(equipment_move_identity(owned.item) == identity
+               for _slot, owned in best.loadout.slots)
+    return "spell-finale-gear" if kept else None
 
 
 def reserve_due(policy, snapshot) -> bool:
