@@ -6760,6 +6760,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "item_reservation.py:decision_view": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "item_reservation.py:item_available": {
     "classification": "data",
     "rows": [
@@ -18538,6 +18545,13 @@
     "delegation": "selected child; no independent success"
   },
   "quest_alignment_split.py:summoners": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "quest_board.py:shared": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
