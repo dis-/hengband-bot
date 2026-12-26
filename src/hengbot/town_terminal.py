@@ -2729,6 +2729,22 @@ def waived_departure_key(policy: Any, board: Any, leaves: tuple[str, ...], *,
     return key
 
 
+def departure_refused_end(policy: Any, board: Any, waived: tuple[str, ...],
+                          ) -> tuple[TownEndMaterial, TownEnd] | None:
+    """The end read again after the departure without the ``waived`` leaves was refused: the leaves
+    that refused it, or None when the board shows no other unmet leaf.
+
+    The departure's own question can change the board's answers (it plans the visit's swap,
+    policy_equipment ``_angband_exchange_departure_key``), so the end read before it no longer
+    names what refused.  n1-a life-550 2026-12-26 22:44:44: refused on ``equipment_transfer_clear``
+    and stopped as town:blocked:unmet:identify_staff_ready, a leaf the visit had waived, while the
+    registry's ``equipment-transfer`` rescue was never asked."""
+    material = gather_town_end(policy, board)
+    refusing = tuple(name for name in dict.fromkeys((*material.survival_unmet, *material.unmet))
+                     if name not in waived and name not in material.waivable)
+    return (material, TownEnd("stop", refusing)) if refusing else None
+
+
 def safer_fallback_key(policy: Any, board: Any, conditions: tuple[str, ...]) -> str:
     """Start the town end's 1F mining cycle for requirements no rescue answered
     (departure_leaf_classes ``SAFER_FALLBACK``), and record it as the forced departure records
@@ -3030,6 +3046,15 @@ def town_end_key(policy: Any, board: Any) -> str:
             key = waived_departure_key(policy, board, end.conditions, cause=cause)
             if key is not None:
                 return key
+            refused = departure_refused_end(policy, board, end.conditions)
+            if refused is not None:
+                material, end = refused
+                key = rescue_key(policy, board, end.conditions)
+                if key is not None:
+                    # The rescue answers what refused the departure, so the departure is asked
+                    # again after it (the rescues' own attempts bound the repeats).
+                    policy._visit_departure_recorded.difference_update((TOP_UP_ADEQUATE_CAUSE, cause))
+                    return key
     if end.kind not in FORCED_KINDS and "depth_abilities" in end.conditions:
         # An abandoned swap's carried piece is worn before anything else (equipment_capacity
         # ``abort_rewear_key``).
