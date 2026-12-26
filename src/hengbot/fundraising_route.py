@@ -115,11 +115,18 @@ def dives(policy: Any, snapshot: Any, cause: str) -> bool:
     """``cause`` is answered by the ordinary departure's dive, never the 1F mining set (the one
     rule, module docstring): the recall depth is ``DIVE_RECALL_DEPTH`` or deeper, and the cause is
     an errand's gold, or gold is not short and the dive can leave (``dive_can_leave``; a
-    ``TIME_PASS_CAUSES`` set is kept while it cannot).  A restarted process's open set
+    ``TIME_PASS_CAUSES`` set is kept while it cannot).  At any recall depth the plain poverty
+    whose digger cannot be had dives too, once its dive can leave (toolless_set).  A restarted process's open set
     (``RESUME``) and a call with no board (nothing to read the purse on) keep the set."""
     if cause not in CAUSES:
         raise ValueError(f"unknown fundraising cause: {cause}")
-    if snapshot is None or cause == RESUME or recall_depth(snapshot) < DIVE_RECALL_DEPTH:
+    if snapshot is None or cause == RESUME:
+        return False
+    if cause == POVERTY and dive_can_leave(policy, snapshot):
+        from hengbot import toolless_set  # toolless_set reads this module's causes
+        if toolless_set.toolless(policy, snapshot):
+            return True
+    if recall_depth(snapshot) < DIVE_RECALL_DEPTH:
         return False
     if cause in DIVE_CAUSES:
         return True
@@ -141,4 +148,5 @@ def open_set(policy: Any, snapshot: Any, cause: str) -> bool:
         print(f"<mining-set-refused> cause={cause} {unwieldable_digger.REFUSED_REASON}", flush=True)
         return False
     policy._fundraising_mode = "prepare"
+    policy._fundraising_cause = cause
     return True

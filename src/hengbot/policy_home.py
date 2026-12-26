@@ -26,7 +26,7 @@ from hengbot import home_identification, home_pass_charge, home_round_trip, home
 from hengbot.home_full_relief import (
     DESTROY_FIELDS, SALE_DESTROY_FIELDS, SKIP_FIELDS, HomeFullRelief, ReliefAttribute, relief_of,
 )
-from hengbot.town_pack_budget import free_slots, home_take_fits, pending_purchases, round_trip_fits
+from hengbot.town_pack_budget import free_slots, home_take_fits, pending_purchases, room_above, round_trip_fits
 from hengbot.town_pack_headroom import find_deposit, make_room_for_home_take
 from hengbot.policy_constants import ADJ_STR_WEIGHT_LIMIT, AMMO_CARRY_TARGET, HOME_VISIT_LIMIT, TOWN_IDS_WITH_HOME, ZUL_TOWN_ID, SUPPLY_STORES, BUY_KEY, DESTROY_COMMAND, FOOD_MIN_SVAL, FOOD_TYPE_MANA, HOME_BATCH_RESERVED_SLOTS, MANA_FOOD_DEVICE_TARGET, LEAVE_STORE_KEY, MIN_FREE_PACK_SLOTS, MIN_TERMINAL_FREE_PACK_SLOTS, PACK_CAPACITY, PLAYER_CLASS_BERSERKER, READ_KEY, SELL_KEY, STORE_STUCK_LIMIT, TORCH_THROW_TARGET, UNUSED_DIVE_LIMIT, WAIT_KEY
 from hengbot import home_identify_backlog
@@ -664,13 +664,25 @@ class HomeMixin:
         most valuable one first (item_fate ``urgent_sweep_wares``)."""
         return bool(getattr(self, "_outpost_fare_recovering", False))
 
-    def _home_sweep_reserved_slots(self) -> int:
-        """Pack slots the sweep leaves free: the batch's reserve, or none for the fare's one ware.
+    def _home_sweep_single(self, snapshot: Snapshot) -> bool:
+        """The sweep takes one ware at a time, each sold before the next: the Outpost fare's
+        (``_home_sweep_fare``), or the cash sale's under the fundraising line
+        (home_cash_sale ``due``) while the pack holds no batch above the reserve.
+
+        n1-b life-472 2026-12-26 17:47: 19 of 23 slots used, so the sweep refused some 30,000
+        gold of rings at Home and the poverty set opened with 2,845 gold."""
+        return self._home_sweep_fare() or (
+            home_cash_sale.due(self, snapshot)
+            and not room_above(snapshot, max(HOME_BATCH_RESERVED_SLOTS, MIN_FREE_PACK_SLOTS)))
+
+    def _home_sweep_reserved_slots(self, snapshot: Snapshot) -> int:
+        """Pack slots the sweep leaves free: the batch's reserve, or none for a single ware.
 
         Ordinarily max(HOME_BATCH_RESERVED_SLOTS, MIN_FREE_PACK_SLOTS) = 5, so the sweep needs 6
         free of PACK_CAPACITY 23 (n1-a life-550 2026-12-21 18:12: 19 carried, 4 free, refused).
-        The fare's take is one ware sold at once in this town: one free slot suffices."""
-        return 0 if self._home_sweep_fare() else max(HOME_BATCH_RESERVED_SLOTS, MIN_FREE_PACK_SLOTS)
+        A single take (``_home_sweep_single``) is one ware sold at once in this town: one free
+        slot suffices."""
+        return 0 if self._home_sweep_single(snapshot) else max(HOME_BATCH_RESERVED_SLOTS, MIN_FREE_PACK_SLOTS)
 
     def _home_junk_sweep_capacity(self, snapshot: Snapshot) -> bool:
         """The sweep's standing gates: pack room and weight, a Home this visit may still enter.
@@ -682,7 +694,7 @@ class HomeMixin:
         home_visit = getattr(self, "_home_visit", None)
         return not (
             self._inventory_overweight(snapshot)
-            or PACK_CAPACITY - len(snapshot.inventory) <= self._home_sweep_reserved_slots()
+            or not room_above(snapshot, self._home_sweep_reserved_slots(snapshot))
             or self._town_store_blocked_under_applicable_bound(STORE_HOME)
             or (home_visit is not None
                 and home_visit.attempts_used >= home_visit.attempt_limit))
@@ -2269,6 +2281,12 @@ class HomeMixin:
             discard = unidentified = []
         wares.round_trip = round_trip
         if relief.sweep:
+            single = pack_bound and self._home_sweep_single(snapshot)
+            if single:
+                # A pack at the reserve floor carries the single ware only to its store, as the
+                # relief's and the cap tidy's round trips above.
+                sale_stock = tuple(item for item in shelf_stock
+                                   if round_trip_fits(snapshot, item, item.count))
             sweep = self._home_full_sweep_choice(snapshot, relief, sale_stock, junk, discard, unidentified, candidates)
             if sweep is None:
                 return None
@@ -2276,6 +2294,8 @@ class HomeMixin:
                 return self._town_producer_entry("_home_full_relief_key",
                     lambda: self._home_full_relief_key(snapshot))
             discard, unidentified, candidates = sweep
+            wares.round_trip = round_trip or bool(
+                single and any(id(source) not in pack_ids for _, source in candidates))
         carried_sale = []
         if not candidates:
             if not pack_bound and not relief.cap:
@@ -2460,8 +2480,8 @@ class HomeMixin:
         on one census (n1-b life-443 2026-12-09: in sale order the batches broke after 1-4
         takes)."""
         room = min(self._home_junk_sweep_left(snapshot), relief.remaining,
-                   free_slots(snapshot) - self._home_sweep_reserved_slots(),
-                   1 if self._home_sweep_fare() else PACK_CAPACITY)
+                   free_slots(snapshot) - self._home_sweep_reserved_slots(snapshot),
+                   1 if self._home_sweep_single(snapshot) else PACK_CAPACITY)
         wares = item_fate.urgent_sweep_wares(
             self, snapshot, self._home_sweep_addressable(stock), max(1, room))
         if not wares:
@@ -2484,9 +2504,9 @@ class HomeMixin:
     def _home_sweep_batch_grows(self, snapshot: Snapshot, relief: HomeFullRelief) -> bool:
         """The sweep's batch may take another ware: its visit bound (``_home_junk_sweep_left``)
         and the pack above the sweep's reserve (``_home_junk_sweep_capacity``) admit it."""
-        # The fare's take is one ware, sold before the next (``_home_sweep_fare``).
+        # A single take is sold before the next (``_home_sweep_single``).
         return bool(relief.remaining > 0 and self._home_junk_sweep_left(snapshot) > 0
-                    and not (self._home_sweep_fare() and relief.carried)
+                    and not (self._home_sweep_single(snapshot) and relief.carried)
                     and self._home_junk_sweep_capacity(snapshot))
 
     def _home_full_relief_file_take(

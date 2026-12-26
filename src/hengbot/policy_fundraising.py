@@ -463,10 +463,14 @@ class FundraisingMixin:
         owners retired.  In town this visit's General page decides; on the
         floor the run keeps what town decided (``_scavenge_without_digger``).
         """
+        if not snapshot.in_town:
+            # The town's answer, not the Home question again: off town the pack's town reserve
+            # (town_pack_budget ``permits``) does not bind, so the Home digger town refused read
+            # as takeable and the run went home on arrival (n1-b life-472 2026-12-26 17:47).
+            return bool(getattr(self, "_scavenge_without_digger", False)
+                        and not self._has_digging_tool(snapshot))
         if self._has_withdrawable_digging_tool(snapshot):
             return False
-        if not snapshot.in_town:
-            return bool(getattr(self, "_scavenge_without_digger", False))
         page = (self._current_town_supplier_page(snapshot, STORE_GENERAL)
                 or self._general_shelf_evidence_page(snapshot))
         # "Can a digger be had" is the composer's answer (policy_supply ``_shelf_row_composable``

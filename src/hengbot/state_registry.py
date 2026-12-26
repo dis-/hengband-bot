@@ -234,6 +234,14 @@ REGISTRY = (
     S("_home_cash_sale", "home_cash_sale", LIFE,
       "home_cash_sale: Home's cash wares sold before a poverty mining set (owner 2026-11-18): "
       "the last current census held one, the census mark asked for, the stay whose sale ended"),
+    # home_claim_settlement
+    S("_home_claim_settled", "home_claim_settlement", LIFE,
+      "The (pack, Home census) board the stay's last fruitless Home pass closed on: the Home is "
+      "not walked again while it stands (n1-b life-472, n1-a life-550 2026-12-26); a dive ends it"),
+    # fundraising_route
+    S("_fundraising_cause", "fundraising_route", LIFE,
+      "The cause the open mining set was opened for (open_set); toolless_set ends only a gold "
+      "errand's set (n1-b life-472 2026-12-26)"),
     # breeder_floor_record
     S("_breeder_breakthrough_floor", "breeder_floor_record", FLOOR,
       "breeder_floor_record: breeder breakthrough floor (no comment at its definition)"),
@@ -2653,6 +2661,11 @@ _ONCE = "the record's own once-per-process mark: a new process reads its record 
 _CACHE = "the record's own write cache: a new process writes its first record"
 
 RESTART = {
+    # home_claim_settlement, toolless_set (n1b-fundraise-ascend-churn-1226).
+    "_home_claim_settled": Restart(MAY_BE_LOST, "home_claim_settlement",
+                                   "one more Home pass records it again"),
+    "_fundraising_cause": Restart(MAY_BE_LOST, "fundraising_route",
+                                  "read as a gold errand's set; a set that ends is asked again"),
     # restock_wait ``wait_ware``: read only with the wait it belongs to, which is per process too.
     "_town_restock_waiting_ware": Restart(MAY_BE_LOST, "restock_wait",
                                           "lost with its wait: a new process begins one again"),

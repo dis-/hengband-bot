@@ -442,6 +442,8 @@ def normalize_policy_state(restored, *, restart=False):
     restored.__dict__.setdefault("_fundraising_runs_started", None)
     restored.__dict__.setdefault("_fundraising_affordable_food_seen", False)
     restored.__dict__.setdefault("_scavenge_without_digger", False)
+    restored.__dict__.setdefault("_fundraising_cause", None)
+    restored.__dict__.setdefault("_home_claim_settled", None)
     restored.__dict__.setdefault("_supply_stockout_cycles", 0)
     restored.__dict__.setdefault("_mining_abort_floor", None)
     restored.__dict__.setdefault("_fundraising_exit_latch", None)

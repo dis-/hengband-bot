@@ -482,6 +482,11 @@ def take_weight_departs(policy, snapshot, item, quantity: int) -> bool:
         item=item, quantity=quantity)
 
 
+def room_above(snapshot, reserve: int) -> bool:
+    """The pack holds one more stack and still keeps ``reserve`` slots free."""
+    return free_slots(snapshot) > reserve
+
+
 def round_trip_fits(snapshot, item, quantity: int) -> bool:
     """A take that leaves the pack again at the next store fits in any free pack slot.
 

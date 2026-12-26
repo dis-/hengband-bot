@@ -7,7 +7,7 @@ from hengbot.item_identity import same_memory
 from hengbot import equipment_rules, finale_bm_tour, finale_descent, finale_hold, finale_prep, finale_teleport_tour
 from hengbot import angband_finale, home_take_admission, overweight_departure
 from hengbot import suppression_take
-from hengbot import deep_climb, departure_leaf_classes, dive_floor, dive_haul, fled_floor_stairs, fundraising_route, return_start
+from hengbot import deep_climb, departure_leaf_classes, dive_floor, dive_haul, fled_floor_stairs, fundraising_route, home_claim_settlement, return_start
 from hengbot import hunt_items, recall_wait_rest, recall_wait_unknown_path, restock_wait
 from hengbot import arena, bm_tour, recall_stockout_travel, zul_trip
 from hengbot import heroism_potion, quest_optional_carry, realm_spell_book, torch_release
@@ -3355,6 +3355,8 @@ class TownMixin:
             if STORE_BLACK not in self._town_store_attempted:
                 add(STORE_BLACK, "black-market")
 
+        home_settled = home_claim_settlement.settled(self, snapshot)
+
         def add(store_type: int, category: str, ordering_class: str = "normal") -> None:
             # Part B (SOL-DESIGN-store-reentry-20261003 3.3.3): an ordinary
             # shop's shelf observed while no restock can have happened proves
@@ -3365,6 +3367,8 @@ class TownMixin:
                 # A store full this visit is never a sale stop again (n1-c life-217
                 # 2026-11-19 17:16: the full Magic shop was walked to again for a device).
                 return
+            if store_type == STORE_HOME and home_settled and category in home_claim_settlement.TAKE_CATEGORIES:
+                return   # the last Home pass composed nothing on this same pack and Home
             needs.append(TownNeed(store_type, category, ordering_class))
 
         def add_identify_staff_suppliers() -> None:

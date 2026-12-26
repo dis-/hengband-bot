@@ -1,0 +1,193 @@
+"""A poverty set without a digger ends for the Home's wares; a fruitless Home is not walked again.
+
+n1-b life-472 2026-12-26 17:47-18:34: under 3,000 gold with 4 free slots, the cash sale refused
+the Home's rings (its batch needs six slots), the town scavenged the Yeek cave 1F without a digger
+because the pack reserve refused the Home's two, and 1F, where that reserve does not bind, read
+the same digger as takeable and went home on arrival: 17 round trips.
+n1-a life-550 2026-12-26 18:42: 22 of 23 slots used, the Home was walked again for the same
+refused take in each town of the Black Market tour.
+
+Fixed: the sale takes one ware at a time in a pack with no batch room (policy_home
+``_home_sweep_single``), the open poverty set yields to it, then to the ordinary dive
+(toolless_set, fundraising_route ``dives``), 1F keeps what the town decided (policy_fundraising
+``_diggerless_scavenge_allowed``), and a Home pass that composed nothing stands until the pack or
+the Home changes (home_claim_settlement).
+
+Recorded (tests/extract_toolless_set_1226_fixtures.py).
+"""
+import tests  # noqa: F401 -- isolate runtime files for a bare-module run
+
+import contextlib
+import io
+import json
+import lzma
+import unittest
+from dataclasses import replace
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from unittest import mock
+
+from hengbot import fundraising_route, home_cash_sale, home_claim_settlement, toolless_set
+from hengbot.model import parse_snapshot
+from hengbot.policy import staged_prompt_chain_matches
+from hengbot.policy_constants import STORE_HOME, STORE_MAGIC
+from replay_town_arrival import cli_driver
+from support.town_arrival_fixture import load
+
+FIXTURES = Path(__file__).with_name("fixtures")
+N1B = FIXTURES / "n1b-472-toolless-set-1226"
+N1A = FIXTURES / "n1a-550-home-claim-1226"
+HOME_WALK = "\x1b`n(."
+RING = "耐劣化の指輪"
+
+
+def post(policy, key):
+    if key:
+        policy.confirm_key_posted(key)
+        chain = policy.peek_staged_prompt_chain()
+        if chain is not None and staged_prompt_chain_matches(chain, key):
+            policy.commit_staged_prompt_chain({"outcome": "released", "posted": key})
+
+
+class Visit:
+    def __init__(self, fixture: Path, scratch: Path):
+        self.driver = cli_driver(scratch)
+        self.policy, _journal, self.steps = load(fixture, scratch, driver=self.driver)
+        self.output = io.StringIO()
+
+    def decide(self, board):
+        with contextlib.redirect_stdout(self.output), contextlib.redirect_stderr(io.StringIO()):
+            return self.driver(self.policy, board, self.policy.choose_key(board))
+
+    def rows(self, count):
+        """(recorded row, key, reason, board) of the first rows, each recorded key posted."""
+        for recorded, supply in self.steps[:count]:
+            board = supply()
+            key = self.decide(board)
+            yield recorded, key, self.policy.last_reason, board
+            post(self.policy, recorded["key"])
+
+
+@contextlib.contextmanager
+def visit(fixture):
+    with TemporaryDirectory(ignore_cleanup_errors=True) as raw:
+        yield Visit(fixture, Path(raw))
+
+
+class ToollessSetTest(unittest.TestCase):
+    def test_the_first_town_visit_sells_the_home_wares(self):
+        with visit(N1B) as replayed:
+            policy = replayed.policy
+            rows = list(replayed.rows(3))
+            self.assertEqual([(row[0]["key"], row[0]["reason"]) for row in rows], [
+                (HOME_WALK, "shop:travel"), ("\x1b", "home:route-claim-unfulfilled"),
+                ("\x1b`n>.", "town:travel-entrance")])
+            self.assertEqual(replayed.steps[3][0]["reason"], "descend")
+            self.assertEqual([row[1:3] for row in rows], [
+                (HOME_WALK, "shop:travel"), ("\x1b", "home:junk-sweep-withdraw"),
+                ("5 pB\x1b", "home-errand:atomic-withdraw:full-home-sale")])
+            self.assertIn("<mining-set-closed> toolless next=home-sale gold=1161",
+                          replayed.output.getvalue())
+            self.assertIsNone(policy._fundraising_mode)
+            ware = next(item for item in policy._home_knowledge_items
+                        if policy._item_signature(item) == policy._home_full_relief.sale[0])
+            self.assertIn(RING, ware.name)
+            self.assertEqual(policy._home_full_relief.sale[1], STORE_MAGIC)
+            # One ware at a time: with it in hand no other is taken before its sale.
+            relief, board = policy._home_full_relief, rows[2][3]
+            self.assertTrue(policy._home_sweep_batch_grows(board, relief))
+            self.assertFalse(policy._home_sweep_batch_grows(
+                board, SimpleNamespace(remaining=relief.remaining, carried=[ware])))
+
+    def test_the_wares_gone_the_set_yields_to_the_dive_and_does_not_reopen(self):
+        with visit(N1B) as replayed:
+            policy = replayed.policy
+            board = replayed.steps[0][1]()
+            home_cash_sale.end(policy)
+            with contextlib.redirect_stdout(replayed.output):
+                self.assertTrue(toolless_set.toolless(policy, board))
+                policy._fundraising_mode = "scavenge"  # the set the town had open (row 0, live)
+                policy._home_cash_sale["ended"] = policy._town_visit_epoch
+                self.assertTrue(toolless_set.settle(policy, board))
+                self.assertIn("next=dive", replayed.output.getvalue())
+                self.assertFalse(policy._start_fundraising(board, fundraising_route.POVERTY))
+            self.assertIsNone(policy._fundraising_mode)
+
+    def test_a_home_page_that_composes_nothing_is_recorded(self):
+        with visit(N1B) as replayed, mock.patch.object(home_cash_sale, "due", lambda *_args: False):
+            policy = replayed.policy
+            self.assertIsNone(vars(policy)["_home_claim_settled"])   # an older checkpoint's defaults
+            self.assertIsNone(vars(policy)["_fundraising_cause"])
+            rows = list(replayed.rows(3))
+            self.assertIn("<mining-set-closed> toolless next=dive", replayed.output.getvalue())
+            self.assertEqual(rows[1][2], "home:route-claim-unfulfilled")
+            self.assertTrue(home_claim_settlement.settled(policy, rows[2][3]))
+            self.assertNotIn(rows[2][1], (HOME_WALK, "\x1b`n>."))
+
+    def test_a_dive_that_cannot_leave_keeps_the_scavenge(self):
+        # TEST_FAKERY_LINT_ALLOW: recorded-mutated: the Word of Recall stack removed
+        with visit(N1B) as replayed:
+            policy = replayed.policy
+            board = replayed.steps[0][1]()
+            board = replace(board, inventory=[
+                item for item in board.inventory if not item.is_recall_scroll])
+            policy._home_cash_sale["ended"] = policy._town_visit_epoch
+            policy._fundraising_mode = "scavenge"
+            self.assertFalse(fundraising_route.dive_can_leave(policy, board))
+            self.assertFalse(toolless_set.settle(policy, board))
+            self.assertEqual(policy._fundraising_mode, "scavenge")
+
+    def test_a_set_opened_for_another_cause_stays(self):
+        with visit(N1B) as replayed:
+            policy = replayed.policy
+            board = replayed.steps[0][1]()
+            policy._fundraising_mode = None
+            self.assertTrue(fundraising_route.open_set(
+                policy, board, fundraising_route.DEPARTURE_SHORTAGE))
+            self.assertEqual(policy._fundraising_cause, fundraising_route.DEPARTURE_SHORTAGE)
+            self.assertFalse(toolless_set.settle(policy, board))
+            self.assertEqual(policy._fundraising_mode, "prepare")
+
+    def test_the_floor_keeps_the_scavenge_the_town_chose(self):
+        with visit(N1B) as replayed:
+            policy = replayed.policy
+            raw = json.loads(lzma.decompress((N1B / "floor.jsonl.xz").read_bytes()))
+            floor = parse_snapshot(raw, policy._monrace_knowledge)
+            self.assertEqual(floor.floor_key[:2], (2, 1))
+            # What the town decided live on row 0 before this trip.
+            policy._fundraising_mode, policy._scavenge_without_digger = "scavenge", True
+            policy._returning_to_town = False
+            # The Home's digger still reads as takeable off town; the town's answer stands.
+            self.assertTrue(policy._has_withdrawable_digging_tool(floor))
+            key = replayed.decide(floor)
+            self.assertNotEqual((key, policy.last_reason), ("<", "fundraise:ascend"))
+            self.assertEqual(policy._fundraising_mode, "scavenge")
+
+
+class HomeClaimSettlementTest(unittest.TestCase):
+    def test_the_same_pack_and_home_are_not_walked_again_in_the_next_town(self):
+        with visit(N1A) as replayed:
+            policy = replayed.policy
+            rows = list(replayed.rows(43))
+            live = [row[0] for row in rows]
+            self.assertEqual(live[32]["reason"], "home:identify-staff-reserve-no-pack-space")
+            self.assertEqual(live[34]["reason"], "shop:approach")       # back to the Home
+            self.assertEqual(live[35]["reason"], live[32]["reason"])    # the same answer
+            self.assertEqual(live[42]["key"], HOME_WALK)                # the next town: again
+            self.assertEqual(rows[32][2], live[32]["reason"])
+            # The rest of the town's work instead, without the Home.
+            self.assertEqual(rows[33][1:3], ("R300\r", "town:wait-restock:magic"))
+            self.assertNotEqual(rows[42][1], HOME_WALK)
+            self.assertEqual(rows[42][2], "shop:travel")
+            self.assertIn(STORE_HOME, policy._town_store_attempted)
+            # A changed pack opens it again.
+            board = rows[42][3]
+            self.assertTrue(home_claim_settlement.settled(policy, board))
+            # TEST_FAKERY_LINT_ALLOW: recorded-mutated: one stack less in the pack
+            lighter = replace(board, inventory=board.inventory[:-1])
+            self.assertFalse(home_claim_settlement.settled(policy, lighter))
+
+
+if __name__ == "__main__":
+    unittest.main()
