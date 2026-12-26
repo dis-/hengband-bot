@@ -575,11 +575,15 @@ class EspThreatRestTest(unittest.TestCase):
         self.assertEqual((key, reason), (REST_MACRO, "rest"))
         self.assertIsNone(assessment)
 
-    def test_e7_summoner_and_paralyser_keep_existing_handling(self):
+    def test_e7_summoner_is_tiered_and_paralyser_keeps_existing_handling(self):
+        # TEST_FAKERY_LINT_ALLOW: recorded-mutated: the anchor is re-raced and Free Action taken away, no record has either alone
+        # Coordinator 2026-12-26: a sensed summoner is tiered like any other (the
+        # rest was kept beside it since 2026-09-22); this one is WEAK.
         policy, board = self._board(SUMMONER)
         key, reason, assessment = self._decide(policy, board)
-        self.assertEqual((key, reason), (REST_MACRO, "rest"))
-        self.assertIsNone(assessment)
+        self.assertEqual(reason, "esp-threat:hunt-weak")
+        self.assertNotEqual(key, REST_MACRO)
+        self.assertEqual((assessment["tier"], assessment["action"]), ("weak", "hunt"))
 
         # Board: no Free Action source -> the existing paralyser handling.
         _decided, snapshot, _assessment, _trigger = self._lifetime()

@@ -3340,6 +3340,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "destruction_means.py:thrift_holds": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "destruction_staff_guard.py:_drink": {
     "classification": "producer",
     "rows": [
@@ -23265,6 +23272,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "threat_tiers.py:_strong_from_contact": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "threat_tiers.py:_with_path_memo": {
     "classification": "data",
     "rows": [
@@ -23320,6 +23334,13 @@
       "data/no-independent-credit"
     ],
     "delegation": "selected child; no independent success"
+  },
+  "threat_tiers.py:closing_summoner_destruction_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
   "threat_tiers.py:decided": {
     "classification": "data",

@@ -1153,9 +1153,13 @@ class CombatMixin:
             )
             if not monster.asleep
         ]
-        # Summoners and paralysers keep their existing handling (「既存の決定
-        # を優先」): they are not tiered.  A paralyser is special only while
-        # the existing classifier treats it so (no Free Action held).
+        # Paralysers keep their existing handling (「既存の決定を優先」): they are
+        # not tiered, and only while the existing classifier treats them so (no
+        # Free Action held).  Summoners are tiered like any other (coordinator
+        # 2026-12-26): their rungs (``summoner:*``) need them in view, so a sensed
+        # one closing in had no owner and the rest was asked beside it (n1-e
+        # life-028, Angband 79F: eleven rests while a Great Wyrm came from 15
+        # cells to 3).  The stationary ones stay out (``_strategic_subset``).
         paralyser_indices = {
             monster.index
             for monster in self._paralyzing_monsters(snapshot, awake)
@@ -1163,7 +1167,7 @@ class CombatMixin:
         special = [
             monster
             for monster in awake
-            if monster.can_summon or monster.index in paralyser_indices
+            if monster.index in paralyser_indices
         ]
         # Only a monster that can end the rest is tiered (rest_disturbance ``ends_rest``: the game's
         # disturbance rule): a known race below the player's level, out of the player's line,
@@ -1579,6 +1583,13 @@ class CombatMixin:
         tier = esp_tier_hold.held(self, snapshot, assessment["tier"], tiered)
         if tier != assessment["tier"]:
             assessment["raw_tier"], assessment["tier"] = assessment["tier"], tier
+        # Coordinator 2026-12-26: a sensed summoner on its way in that the bot would not simply
+        # fight is destroyed while the use reaches it; else the tier answers as for any other.
+        used = threat_tiers.closing_summoner_destruction_key(
+            self, snapshot, [monster for monster in tiered if monster.can_summon])
+        if used is not None:
+            assessment["action"] = "destruction"
+            return True, used
         breeders = [monster for monster in tiered if monster.can_multiply]
         if tier == "strong":
             feasible = assessment["feasibility"]["feasible"]

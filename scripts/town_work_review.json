@@ -31459,5 +31459,27 @@
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
+  },
+  "threat_tiers.py:closing_summoner_destruction_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon only: threat_tiers.leave_decided_here or destruction_only_here holds.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow",
+    "evidence": "n1-e life-028 (2026-12-26, death at 79F); coordinator 2026-12-26: asked by the rest slot alone (policy_combat._esp_threat_rest_key) for the awake sensed summoners that would end the rest: *Destruction* (destruction_use.loot_then_use) on those T1 or T2 alone from contact while usable; None where the ESP tier answers."
+  },
+  "threat_tiers.py:_strong_from_contact": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Dungeon only: asked from threat_tiers on_the_way and closing_summoner_destruction_key.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success",
+    "evidence": "A predicate: the monster alone, from contact, cannot be won against or (not under the *Destruction* thrift) is beaten only with supplies; no key."
   }
 }

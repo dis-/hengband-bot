@@ -278,7 +278,6 @@
     "tests/test_esp_threat_rest_recorded.py:_with_potions: recorded-mutated: _with_potions mutates the captured board (dataclasses.replace)": 1,
     "tests/test_esp_threat_rest_recorded.py:test_e4_strong_infeasible_takes_stairs_underfoot: recorded-mutated: test_e4_strong_infeasible_takes_stairs_underfoot mutates the captured board (dataclasses.replace)": 1,
     "tests/test_esp_threat_rest_recorded.py:test_e6_only_asleep_detected_keeps_the_rest: recorded-mutated: test_e6_only_asleep_detected_keeps_the_rest mutates the captured board (dataclasses.replace)": 1,
-    "tests/test_esp_threat_rest_recorded.py:test_e7_summoner_and_paralyser_keep_existing_handling: recorded-mutated: test_e7_summoner_and_paralyser_keep_existing_handling mutates the captured board (dataclasses.replace)": 1,
     "tests/test_esp_threat_rest_recorded.py:test_e9_committed_hunt_ends_infeasible_or_cleared: recorded-mutated: test_e9_committed_hunt_ends_infeasible_or_cleared mutates the captured board (dataclasses.replace)": 1,
     "tests/test_esp_threat_rest_recorded.py:test_e9_committed_hunt_executes_the_estimate: recorded-mutated: test_e9_committed_hunt_executes_the_estimate mutates the captured board (dataclasses.replace)": 1,
     "tests/test_esp_threat_rest_recorded.py:test_e9_no_hunt_owner_without_a_commitment: recorded-mutated: test_e9_no_hunt_owner_without_a_commitment mutates the captured board (dataclasses.replace)": 1,

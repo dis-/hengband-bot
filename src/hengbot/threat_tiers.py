@@ -872,6 +872,41 @@ APPROACH_REASON = SENSED_LEAVE_PREFIX + "approach-destruction"
 STRONG_ON_THE_WAY = (T1, T2)
 
 
+def _strong_from_contact(policy, snapshot, monster, *, thrifty: bool) -> bool:
+    """``monster`` on its own, judged from contact, cannot be won against, or (not under the
+    *Destruction* thrift) is beaten only with supplies (``STRONG_ON_THE_WAY``): the one reading of
+    a 強敵 a use is made for though it is not the T1 gone to (``on_the_way``,
+    ``closing_summoner_destruction_key``)."""
+    reading = tiered(policy, snapshot, [monster], contact=True)
+    return cannot_win(reading, snapshot.player.hp) or (
+        not thrifty and reading.tier in STRONG_ON_THE_WAY)
+
+
+def closing_summoner_destruction_key(policy, snapshot, summoners) -> str | None:
+    """*Destruction* on ``summoners`` (the awake sensed ones that would end the rest the caller
+    wants, policy_combat ``_esp_threat_rest_key``) that are T1 or T2 alone from contact, while the
+    use reaches one of them (destruction_use ``usable``: 13, or 18 through Powerful Activation);
+    else None and the ESP tier answers.  Asked by the rest slot only: a T2 is no sensed T1
+    (``_sensed_strong``), is not walked to and leaves no floor.
+
+    Coordinator 2026-12-26 on the owner's 2026-11-09 「*破壊*>テレポートアウェイ>戦闘」 and
+    2026-12-12 (the powered use on a dangerous enemy a little far).  n1-e life-028 (Angband 79F,
+    3300608-3300652): 時空ワイアーム (T2 from contact, no line of fire) closed from 15 cells to 3
+    beside eleven rests, the absorbed *Destruction* at 93%; its dragons killed the player.
+    The gates and the entry are the sensed T1's (``sensed_t1_destruction_key``); the monsters a
+    use spares and the thrift are ``on_the_way``'s."""
+    if not summoners or not (leave_decided_here(policy, snapshot)
+                             or destruction_only_here(policy, snapshot)):
+        return None
+    thrifty = destruction_means.thrift_holds(policy, snapshot)
+    leaving = [monster for monster in summoners
+               if not destruction_use.spares(policy, snapshot, monster)
+               and _strong_from_contact(policy, snapshot, monster, thrifty=thrifty)]
+    if not leaving or not destruction_use.usable(policy, snapshot, leaving=leaving):
+        return None
+    return destruction_use.loot_then_use(policy, snapshot, leaving).key
+
+
 def on_the_way(policy, snapshot, targets) -> list:
     """The strong monsters the approach meets on its way: awake or asleep (owner 2026-11-17), not
     one of ``targets``, within *Destruction*'s sure radius, and T1 or T2 on their own from contact
@@ -895,9 +930,7 @@ def on_the_way(policy, snapshot, targets) -> list:
                 or not destruction_use.in_sure_radius(snapshot, monster)
                 or destruction_use.spares(policy, snapshot, monster)):
             continue
-        reading = tiered(policy, snapshot, [monster], contact=True)
-        if cannot_win(reading, snapshot.player.hp) or (
-                not thrifty and reading.tier in STRONG_ON_THE_WAY):
+        if _strong_from_contact(policy, snapshot, monster, thrifty=thrifty):
             met.append(monster)
     return met
 
