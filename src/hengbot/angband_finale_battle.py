@@ -71,8 +71,8 @@ The per-board order (``key``), the first that answers wins:
     許可していない」); then on to the last-seen cell;
  6. the battle: the ordinary *Destruction* on the other monsters while the target is shown
     nowhere (owner 2026-11-23 「テレパシーに映らなければ破壊を使って良い」「普通の *破壊* だけにする」); haste and the Resistance potion; the powered Rocket when
-    a line projects and HP - cost >= 800 (the SPELL style: Mana Storm with the MP for it,
-    ``_shot_key``); else the stand on one of the eight rays of the target
+    a line projects and HP - cost >= 800 (the SPELL style: Mana Storm with the MP for it, down a
+    line the board shows, ``_shot_key``); else the stand on one of the eight rays of the target
     (one ``STAND_SAFE_DISTANCE`` or farther first, then its row or column, then the fewest steps,
     then the farthest the Rocket reaches; drawn again when the target moves on the way, the walk
     never within its teleport distance: owner 2026-11-26 「縦または横でサーペントとラインを合わせる」),
@@ -2130,7 +2130,12 @@ def _fight_key(policy, snapshot, held: Battle, target) -> str | None:
         drink = resist_potion.quaff_key(policy, snapshot, RESIST_REASON)
         if drink is not None:
             return drink
-    if line_of_fire.player_reaches(policy, snapshot, target):
+    # Mana Storm only down a line the board shows (coordinator 2026-12-27; ``player_line_shown``):
+    # else the stand, the close-in and the wait below, which bring the line's grids into the board.
+    # No Restore Mana is drunk for a cast not made (``_storm_key``).
+    if (line_of_fire.player_reaches(policy, snapshot, target)
+            and (finale_style.finale_style(snapshot) != finale_style.SPELL
+                 or line_of_fire.player_line_shown(policy, snapshot, target))):
         return _shot_key(policy, snapshot, held, target)
     # The target's own line is the tactic's (the stand, 先手); a strong non-target's is never
     # entered (owner 2026-11-24 「射線を通さないように近づくないし待つ」, 「サーペントには射線を通さなければ

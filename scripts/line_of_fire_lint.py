@@ -50,8 +50,8 @@ POLICY_ROOT = ROOT / "src" / "hengbot"
 TEST_ROOT = ROOT / "tests"
 MODULE = "line_of_fire"
 READINGS = frozenset({"counting", "counting_reaches", "danger", "projectable", "straight_line",
-                      "player_projectable", "player_reaches", "cell_exposed", "player_path", "fire_reaches",
-                      "known_sight"})
+                      "player_projectable", "player_reaches", "player_line_shown", "cell_exposed",
+                      "player_path", "fire_reaches", "known_sight"})
 # A line of sight walked by hand outside line_of_fire: READERS lists each with why.
 OWN_LINE = "own_line"
 # What a hand-walked line reads per step (the board's grids or a quest map's kinds).
