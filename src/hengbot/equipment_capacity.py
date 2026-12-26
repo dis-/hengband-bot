@@ -52,6 +52,15 @@ def plan_equipment_transactions(*args, **kwargs):
     return replace(reserved, reserve_use=budget.transaction_room(reserved))
 
 
+def probe_board(policy, snapshot) -> bool:
+    """``snapshot`` is this decision's board with a stack more in the pack: a question about an item
+    (policy_home ``_home_full_sale_candidate`` asks the sale gates of every Home piece so), not an
+    observation of the pack."""
+    board = getattr(policy, "_equipment_mutation_counted_board", None)
+    return (board is not None and board is not snapshot and board.turn == snapshot.turn
+            and len(snapshot.inventory) > len(board.inventory))
+
+
 def release_unaffordable_session(policy, snapshot):
     """Replan an unposted takeoff after inventory outgrows its admission.
 

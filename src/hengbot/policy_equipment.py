@@ -86,7 +86,9 @@ from hengbot.equipment_transaction_planner import (
     _EQUIP_ORDER as EQUIP_ORDER,
     needs_new_home_row,
 )
-from hengbot.equipment_capacity import plan_equipment_transactions, release_unaffordable_session
+from hengbot.equipment_capacity import (
+    plan_equipment_transactions, probe_board, release_unaffordable_session,
+)
 from hengbot.monrace_knowledge import NON_HP_DAMAGE_BLOW_EFFECTS, MonraceKnowledge
 from hengbot.navigation import NavigationLedger
 from hengbot.exploration_ledger import ExplorationLedger
@@ -1247,7 +1249,10 @@ class EquipmentMixin:
            ``_equipment_visit_redecision``, ``_run_equipment_search``;
         6. the publication: ``_publish_equipment_search`` (the target's writers, the visit's
            target, the journal of why the search ran)."""
-        release_unaffordable_session(self, snapshot)
+        # A probe board's extra stack never drops the swap (n1-a life-550's 17:44 town 2026-12-25: 19 of
+        # 23 slots, the Home page then left with the swap planned and never begun).
+        if not probe_board(self, snapshot):
+            release_unaffordable_session(self, snapshot)
         unavailable = self._equipment_optimization_unavailable(snapshot)
         if unavailable is not _SEARCH_PROCEEDS:
             return unavailable
