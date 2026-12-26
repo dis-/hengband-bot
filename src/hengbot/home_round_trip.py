@@ -49,6 +49,19 @@ def note(policy: Any, signature: Any, direction: str) -> None:
     _transfers(policy).setdefault(memory_identity_of_signature(signature), set()).add(direction)
 
 
+def transfers_made(policy: Any) -> int:
+    """How many (kind, direction) transfers this visit composed: the town-repetition detector's
+    progress marker reads it (policy_observation ``_observe``).
+
+    It only grows, and at most once per kind and direction, so a loop that repeats a transfer cannot
+    keep resetting the detector.  n1-b life-472 2026-12-27 05:39:52 and 05:49:25 (Lv42, pack 21 of
+    23): the Home take of Potions of Healing piled onto the carried stack (7 -> 10, then 9 -> 10),
+    the gold and the stack count stood still, and the walk store 6 -> Home -> store 6 (over 90
+    steps, taken step by step) reached TOWN_NO_PROGRESS_LIMIT: town:cycle-break, then
+    town:blocked:repetition."""
+    return sum(map(len, _transfers(policy).values()))
+
+
 def reverses(policy: Any, signature: Any, direction: str) -> bool:
     """Whether a transfer in ``direction`` would undo one this visit already made."""
     return OPPOSITE[direction] in _transfers(policy).get(memory_identity_of_signature(signature), ())
