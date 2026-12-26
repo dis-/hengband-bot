@@ -7,7 +7,7 @@ from hengbot import anti_magic_watch, casting_stat_drain, magic_absorption, mele
 from hengbot import approach_answer, fundraising_route, restock_wait, return_start
 from hengbot import me_power_success, ongoing_damage, safety_watch
 from hengbot import angband_cap, angband_hold, equipment_rules, item_identity
-from hengbot import home_full_dive, suppression_take
+from hengbot import holder_walk, home_full_dive, suppression_take
 from hengbot.item_identity import MemorySignatureList, MemorySignatures, same_memory
 from hengbot.item_reservation import reserved_item_command, reservation_verdict
 from hengbot.item_reservation import purchase_funded, reservation_decision, item_available
@@ -2953,7 +2953,9 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         # unchanged board that follows is the one the bot would have made.
         # Probes and terminal results finish one decision block.
         # Every envelope reaches final enforcement and claim recording.
-        for _decision_pass in (None,):
+        # One pass; another only after a pass released a town holder and has no key
+        # (holder_walk).  A claim is released once, so the open claims bound the passes.
+        for _decision_pass in range(1 + len(holder_walk.open_claims(self))):
             skill_request = self._skill_exp_request_key(snapshot)
             if skill_request is not None:
                 arbiter.observe(
@@ -3080,10 +3082,15 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                 )
             key = self._refuse_no_progress_cycle(snapshot, key)
             seam_input = (key, self.last_reason)
+            open_before = holder_walk.open_claims(self)
             procurement_key = self._town_procurement_decision(snapshot, key)
             if procurement_key is not None:
                 key = procurement_key
             town_visit_plan.note_seam(self, snapshot, seam_input, key)
+            if holder_walk.released_without_key(self, key, open_before):
+                # The game waits for a key: the release leaves this board to the other owners.
+                holder_walk.begin_again(self)
+                continue
             if (
                 self._town_blocked_reason
                 == "town:blocked:home-withdraw-failed-stock-present"
@@ -3402,6 +3409,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                       and snapshot.in_town
                       and self._fundraising_mode in {"mine", "scavenge"}):
                     self._post_fundraising_departure(snapshot)
+            break
         step_off = getattr(self, "_store_entrance_step_off", None)
         if (step_off is not None and step_off[0] == self._decision_sequence
                 and key not in DIRECTION_KEYS.values()):
@@ -5391,6 +5399,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                 # proves travel ended. A non-entrance cell therefore proves
                 # entry was not achieved. Release only the entry post and let the
                 # existing approach owner re-plan in this same decision.
+                interrupted_sequence = getattr(self._store_visit, "posted_sequence", None)
                 self._store_entry_posted_owner = None
                 if self._store_visit is not None:
                     self._store_visit.transition(StoreVisitPhase.APPROACHING)
@@ -5409,9 +5418,14 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                     ))
                 if step is not None:
                     self.last_reason = "store:entry-interrupted-replan"
-                    return self._shopping_approach_key(
+                    replan = self._shopping_approach_key(
                         snapshot, step, self.last_reason
                     )
+                    # The router's walk yields to a holder whose own walk this was: that owner
+                    # sends it again from its own rung below (holder_walk, n1-b life-472).
+                    if replan or not holder_walk.owns_interrupted_walk(
+                            self, interrupted_sequence):
+                        return replan
             else:
                 visit = self._store_visit
                 entry_observation_pending = bool(
