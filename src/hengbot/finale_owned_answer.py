@@ -13,8 +13,12 @@ again to its limit (cut, so never remembered), and paid that every visit -- n1-e
 
 * ``exact``: the remembered answer of the town's own key;
 * ``newest``: the newest remembered finale answer of this build whose chosen pieces are all owned;
-* ``kept``: the set kept from the last visit (``Memory.owned_best``), its pieces all owned;
-* ``none``: no set; the readiness judges the worn gear (angband_finale ``readiness``).
+* ``kept``: the set kept from the last visit (``Memory.owned_best``), its pieces all owned
+  (``kept_set``: one *Identified* since is the same piece); before ``newest`` while the preparation
+  phase runs, whose check step chose it: the phase's supplies are counted for one set;
+* ``none``: no set; the readiness judges the worn gear (angband_finale ``readiness``).  In a town
+  whose Angband recall is refused (finale_hold ``applies``) no dive follows and no background answer
+  comes: policy_equipment searches there.
 
 ``newest`` and ``kept`` can lack the last pickups until a later background answer has them.  They
 are never a set the character does not own: ``bind_owned_pieces`` counts the pieces, so one of two
@@ -46,14 +50,30 @@ def _piece_content(item_id: str) -> str:
     return item_id.split(":")[1] if ":" in item_id else item_id
 
 
-def bind_owned_pieces(piece_ids, items) -> tuple | None:
+def _read_since(old, new) -> bool:
+    """``new`` is the known piece ``old`` after its *Identify*: the kind, the enchantments and the
+    dice the same, every flag known before still there (its name and its id changed)."""
+    return (old.known and not old.fully_known and new.fully_known
+            and all(getattr(old, name) == getattr(new, name) for name in _UNREAD_SAME)
+            and set(old.known_flags) <= set(new.known_flags))
+
+
+_UNREAD_SAME = ("tval", "sval", "is_ego", "is_artifact", "to_h", "to_d", "to_a", "ac",
+                "damage_dice_num", "damage_dice_sides", "pval")
+
+
+def bind_owned_pieces(piece_ids, items, chosen=None) -> tuple | None:
     """One owned piece of ``items`` for each id, each piece used once: the same id, else an equal
-    piece wherever it lies now.  None when one is no longer owned."""
+    piece wherever it lies now, else (``chosen``: the pieces the ids named) the piece read since
+    (``_read_since``).  None when one is no longer owned."""
     left = {owned.id: owned for owned in items}
     found = [left.pop(piece, None) for piece in piece_ids]
     for index, piece in enumerate(piece_ids):
         if found[index] is None:
             equal = next((owned_id for owned_id in left if _piece_content(owned_id) == _piece_content(piece)), None)
+            if equal is None and chosen is not None:
+                equal = next((owned_id for owned_id, owned in left.items()
+                              if _read_since(chosen[index].item, owned.item)), None)
             if equal is None:
                 return None
             found[index] = left.pop(equal)
@@ -63,6 +83,29 @@ def bind_owned_pieces(piece_ids, items) -> tuple | None:
 def set_still_owned(entry, items) -> bool:
     """Every piece of the chosen set ``entry`` (EvaluatedLoadout) is in ``items``."""
     return bind_owned_pieces([owned.id for _slot, owned in entry.loadout.slots], items) is not None
+
+
+def kept_set(entry, items):
+    """The set ``entry`` kept from an earlier answer, bound to the pieces of ``items``, a piece
+    *Identified* since among them; None when one is no longer owned.
+
+    n1-a life-550 (2026-12-27 03:51:45, Chaos Warrior Lv50): the preparation's tidy step had begun
+    (99 Restore Mana for the chosen set's 72) when the ordinary identification read a scroll of
+    *Identify* on the bow of that set; the bow's id changed, every answer was dropped, the plan was
+    the worn ordinary set's (330 MP, 3 casts at 35%: 134) and the phase stopped as
+    ``supplies:not-at-home:75-40``."""
+    if entry is None:
+        return None
+    pieces = bind_owned_pieces([owned.id for _slot, owned in entry.loadout.slots], items,
+                               [owned for _slot, owned in entry.loadout.slots])
+    return None if pieces is None else _bound(entry, pieces)
+
+
+def _bound(entry, pieces):
+    if all(owned == piece for (_slot, owned), piece in zip(entry.loadout.slots, pieces)):
+        return entry
+    slots = tuple((slot, owned) for (slot, _), owned in zip(entry.loadout.slots, pieces))
+    return replace(entry, loadout=replace(entry.loadout, slots=slots))
 
 
 def newest_finale_set(search_memory, items):
@@ -79,8 +122,7 @@ def newest_finale_set(search_memory, items):
             continue
         pieces = None if best is None else bind_owned_pieces([piece for _slot, piece in best.loadout.slots], items)
         if pieces is not None:
-            slots = tuple((slot, owned) for (slot, _), owned in zip(best.loadout.slots, pieces))
-            return replace(best, loadout=replace(best.loadout, slots=slots))
+            return _bound(best, pieces)
     return None
 
 
@@ -88,7 +130,7 @@ def keep_visit_answer(policy, snapshot, preparation, search_memory, items) -> No
     """Keep the visit's set from ``preparation`` (warrior_optimization, asked ``memory_only``) or
     the fallbacks above.  A question blocked before its key (``search_memory.key`` None: the Home
     not scanned, say) changes nothing and is asked again, as a blocked search was."""
-    from hengbot import angband_finale  # import cycle
+    from hengbot import angband_finale, finale_prep  # import cycle
     held = angband_finale.memory(policy)
     if getattr(preparation.result, "best", None) is not None:
         angband_finale.keep_owned_best(policy, snapshot, preparation)
@@ -96,8 +138,11 @@ def keep_visit_answer(policy, snapshot, preparation, search_memory, items) -> No
         return
     if search_memory.key is None:
         return
-    best, source = newest_finale_set(search_memory, items), "newest"
-    if best is None and held.owned_best is not None and set_still_owned(held.owned_best, items):
-        best, source = held.owned_best, "kept"
+    kept = kept_set(held.owned_best, items)
+    best, source = kept if finale_prep.running(policy) else None, "kept"
+    if best is None:
+        best, source = newest_finale_set(search_memory, items), "newest"
+    if best is None:
+        best, source = kept, "kept"
     held.owned_best, held.owned_searched = best, True
     held.owned_source = "none" if best is None else source
