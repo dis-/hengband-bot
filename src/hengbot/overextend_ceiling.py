@@ -48,6 +48,17 @@ not another dungeon.
   supplies: back in town below the finale's counts the phase is not entered again and the 95F
   exploration goes on (finale_prep ``observe``); its dives are no evidence here (over_extension).
 
+- The gates met (coordinator 2026-12-26, n1-a life-550): the lowered cap is for a character a
+  depth row holds under Angband's 95F cap (angband_cap ``board_ceiling``: speed, max HP, level).
+  With every row met nothing names why the deeper floor cannot be used (owner 2026-11-19
+  「鉄獄50F以降は浅い階層へのフォールバックをやめる。」), so the cap is not lowered (``trip`` only
+  restarts the streak) and one lowered before is lifted (``settle``).  n1-a (Amberite
+  Chaos-Warrior Lv50, HP 1132, permanent +32) went from Angband 95F to 54F between 2026-12-26
+  05:15 and 19:22: from 10:57 on seven trips lowered the cap (84->74, 75->67, 74->67, 68->67,
+  72->67, 70->60, 64->54), each lifted once reached and tripped again a few floors deeper.  The
+  bound (the deepest reached less 20) came down with the saved depth the rule itself lowered: 67,
+  after a restart 52.
+
 Not changed: the floor's two-escape return (a *Destruction* still is no escape there), the 95F
 cap and the speed ceiling, the conquest target (angband_hold ``depth_gated`` reads the speed
 ceiling itself).
@@ -87,6 +98,12 @@ def _saved(snapshot) -> int:
         return 0
 
 
+def gates_met(policy, snapshot) -> bool:
+    """No depth row holds the character above Angband's 95F cap (angband_cap ``board_ceiling``)."""
+    from hengbot import angband_cap  # import cycle (angband_cap reads this module)
+    return angband_cap.board_ceiling(policy, snapshot) is None
+
+
 def applies(policy, snapshot) -> bool:
     """The town board's streak is this module's: a held character (angband_hold ``held``) whose
     target is Angband and whose streak has no guardian bounce (those keep the guardian valve)."""
@@ -103,6 +120,10 @@ def trip(policy, snapshot) -> bool:
     if getattr(policy, "_target_empty_dives", 0) < HELD_DIVE_LIMIT:
         return False
     policy._target_empty_dives = 0
+    if gates_met(policy, snapshot):
+        # Every depth row met: the streak names no gate the deeper floor asks (2026-12-26).
+        print("overextend-ceiling:gates-met", file=sys.stderr)
+        return False
     from hengbot import home_full_dive  # import cycle
     if home_full_dive.home_near_full(policy, snapshot):
         # A full Home's dives leave loot on the floor by rule (home_full_dive, 2026-12-22): what
@@ -128,14 +149,15 @@ def trip(policy, snapshot) -> bool:
 
 def settle(policy, snapshot) -> bool:
     """On a town board: lift the lowered cap once Angband's saved depth is at or above it, or the
-    character is no longer held, or the finale keeps Angband's depth (angband_finale
-    ``keeps_depth``: the conditions met, the phase or the expedition; the lift spares the Scroll of
+    character is no longer held, or every depth row is met (``gates_met``), or the finale keeps
+    Angband's depth (angband_finale ``keeps_depth``: the conditions met, the phase or the expedition; the lift spares the Scroll of
     Reset Recall, reset_recall ``wanted``).  True when lifted."""
     lowered = ceiling(policy)
     if lowered is None or not snapshot.in_town:
         return False
     from hengbot import angband_finale, angband_hold  # import cycle
     if (_saved(snapshot) > lowered and angband_hold.held(policy, snapshot)
+            and not gates_met(policy, snapshot)
             and not angband_finale.keeps_depth(policy)):
         return False
     setattr(policy, CEILING, 0)

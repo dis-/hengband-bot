@@ -44,6 +44,11 @@ evidence for the streak.
   (overextend_ceiling), so another dungeon's emergencies say nothing about Angband's depth and do
   not advance it.  Its haul still clears and its guardian bounce still advances (the guardian
   valve's evidence, as before).
+
+Coordinator 2026-12-26 (n1-a life-550): for a held character a dive whose return was started by
+something its depth did not cause (``UNRELATED_RETURNS``: the pack full, hunger, the light) does not
+advance the streak either -- what it kept was bounded by the slots it left town with, and the
+recall depth moves only for a dive the depth ended.  Its haul still clears.
 """
 
 from __future__ import annotations
@@ -55,6 +60,10 @@ from hengbot.policy_constants import OVEREXTEND_EMERGENCY_MIN, OVEREXTEND_LOOT_M
 # The dive in progress went down on the finale's expedition (a VISIT field beside ``_dive_dungeon``:
 # a process restarted mid-dive judges no dive, policy_observation).
 EXPEDITION = "_dive_expedition"
+
+# The return triggers (policy_town ``_should_start_town_return``) the dive's depth does not cause.
+# The supplies the escapes spend (recall, teleport, cures, *Destruction*) are not among them.
+UNRELATED_RETURNS = frozenset({"pack-full", "food-hungry", "light-low", "no-light", "light-empty"})
 
 
 def start_dive(policy) -> None:
@@ -74,14 +83,18 @@ def judge_dive(policy, snapshot=None, *, guardian_bounce: bool, dungeon_id: int 
     ended (``snapshot``: the town board that ended it)."""
     if getattr(policy, EXPEDITION, False):
         return
-    elsewhere = False
-    if snapshot is not None and dungeon_id is not None and dungeon_id != DUNGEON_ANGBAND:
+    # A held character's dive that says nothing about Angband's depth: another dungeon's, or one
+    # its depth did not end.
+    no_evidence = False
+    if snapshot is not None and dungeon_id is not None and (
+            dungeon_id != DUNGEON_ANGBAND
+            or getattr(policy, "_last_return_trigger", None) in UNRELATED_RETURNS):
         from hengbot import angband_hold  # import cycle (angband_hold -> alternate_lease)
-        elsewhere = angband_hold.held(policy, snapshot)
+        no_evidence = angband_hold.held(policy, snapshot)
     if getattr(policy, "_dive_kept_loot", 0) > OVEREXTEND_LOOT_MAX:
         policy._target_empty_dives = 0
         policy._guardian_bounce_dives = 0
-    elif not elsewhere and escape_count.dive_total(policy) >= OVEREXTEND_EMERGENCY_MIN:
+    elif not no_evidence and escape_count.dive_total(policy) >= OVEREXTEND_EMERGENCY_MIN:
         policy._target_empty_dives += 1
     elif guardian_bounce:
         # Uncounted, a guardian we cannot yet beat flip-flops town<->guardian
