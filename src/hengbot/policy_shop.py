@@ -57,7 +57,7 @@ from hengbot.never_dispose import never_disposed
 from hengbot import home_identify_backlog
 from hengbot import deep_detection_rod, finale_bm_tour, fundraising_route, restore_mana_target, teleport_away_carry
 from hengbot import item_fate, item_use_route, town_visit_plan
-from hengbot import fundraising_survival, mining_loadout, mining_oil_sale, slot_lending
+from hengbot import fundraising_survival, mining_loadout, mining_oil_sale, slot_lending, toolless_set
 from hengbot.magic_eater_devices import (
     drained_staple_relief, is_mana_food_ware, staple_surplus_for_sale,
 )
@@ -1469,6 +1469,8 @@ class ShopMixin(InStoreMixin):
             == snapshot.store.store_type
         ):
             return snapshot.store.store_type
+        # An open poverty set no digger can be had for yields to the Home sale or the dive.
+        toolless_set.settle(self, snapshot)
         if (
             snapshot.in_town
             and snapshot.player.class_id >= 0

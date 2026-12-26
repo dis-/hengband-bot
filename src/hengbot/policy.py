@@ -26,7 +26,7 @@ from hengbot.summoner_wait import hold_key, summoner_wait_decision, unfit_hold_p
 from hengbot import recall_stairs, refused_step, resist_alternatives, summoner_wait
 from hengbot import map_memory_record
 from hengbot import area_mapping, arena, deep_detection_rod, door_detect_cover, guardian_landing, armor_smith, ability_gear, bm_destruction_fund, consumable_policy, destruction_use, disenchant_avoid, dungeon_shop, status_cure, equipment_pack_loss, goal_route, once_quest_recall, quest25_battle, quest25_battle_record, quest_plan_record, quest_sweep_record, quest_find_exit, quest_force_rows, quest_no_teleport, finale_prep, quest_optional_carry, quest_one_turn_kill, quest_ranged_force, quest_room_sweep, quest_summoner_light, quest_target_search, recall_stockout_travel, resist_potion, sealed_loot, sealed_pocket, haste_read, hunt_target, immobile_ranged_kill, immobile_threat_memory, junk_destroy_now, magic_eater, meal, mapped_area, me_capability, me_powerful_activation, me_powers, me_ranged_first, me_staff_sequence, melee_effect, spare_gear, speed_dose, torch_release, summon_response, survival_preemption, teleport_follower, threat_tier_memory, threat_tiers, worsens_kill, town_last_stand, town_travel, trap_warning, tunnel_feasibility, unseen_strike, wilderness_exit, zul_trip, wand_tower_recharge
-from hengbot import amberite_curse, curse_cure, equipment_visit_journal, home_cap, home_cash_sale, floor_identify, me_capped_pickup, me_inn_refill
+from hengbot import amberite_curse, curse_cure, equipment_visit_journal, home_cap, home_cash_sale, home_claim_settlement, floor_identify, me_capped_pickup, me_inn_refill
 
 from collections import Counter, deque
 import random
@@ -6572,6 +6572,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                 self._set_town_store_attempted(
                     STORE_HOME, snapshot.turn, "identify-staff-reserve-terminal"
                 )
+                home_claim_settlement.note(self, snapshot)
                 self.last_reason = (
                     "home:identify-staff-reserve-no-pack-space"
                     if has_usable_staff
@@ -6604,6 +6605,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                     snapshot, STORE_HOME, goal_satisfied=False
                 )
                 self._set_town_store_attempted(STORE_HOME, snapshot.turn, "home-capture-complete")
+                home_claim_settlement.note(self, snapshot)
                 if (
                     home_already_unfulfilled
                     and self._home_knowledge_current
