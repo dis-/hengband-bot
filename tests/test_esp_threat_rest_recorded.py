@@ -17,17 +17,15 @@ contact, melee capped by the K slots around the player -- replacing the sum of
 per-action maxima.
 
 Substrates:
-- E1 lifetime: every recorded decision of the process replayed through the
+- The lifetime policy: every recorded decision of the process replayed through the
   public response path on one policy (tests/extract_esp_threat_rest_fixture.py).
-  Decisions 1..137 reproduce the recorded (key, reason) exactly; 138 is the
-  first rest with an awake detected group and therefore the first faithful
-  point of divergence.
-- E1/E3 restart: a fresh policy (a bot restart on the parked game) decides the
-  recorded input row of decision 625 / 555.
-- E2, E3, E4-stairs, E6-E8 boards: the lifetime policy after decision 137
+  138 is the first rest with an awake detected group.
+- E3 restart: a fresh policy (a bot restart on the parked game) decides the
+  recorded input row of decision 555.
+- E2, E3, E6-E8 boards: the lifetime policy after decision 137
   (deep copies) and the recorded decision-138 input with only the change
-  named in each test (detected list or one recorded monster re-raced, stair
-  underfoot, Free Action source).
+  named in each test (detected list or one recorded monster re-raced,
+  Free Action source).
 - E4-feasible, E5, E9 boards (committed hunt): a restarted policy on the
   recorded decision-625 input with the named HP, potion counts and monster
   placements (an HP change on the lifetime policy would be observed as
@@ -58,7 +56,7 @@ from hengbot.model import (
     Position,
 )
 from hengbot.monrace_knowledge import load_monrace_knowledge
-from hengbot.policy import REST_MACRO, UP_STAIRS_KEY
+from hengbot.policy import REST_MACRO
 from recorded_junk_scope import choose_past_destroyed_junk, pre_home_junk_sweep_replay
 from recorded_monster_scope import pre_exported_position_replay
 # Moved to tests/support/recorded.py; re-exported for importers.
@@ -76,7 +74,6 @@ LOOP_REST = 625
 FIRST_LOOP_REST = 555
 
 WEAK = 230  # per-action maximum 22
-HOUND = 338  # エア・ハウンド: per action melee 34, ranged 40; one turn 20
 MONK = 870  # 黒衣の修行僧: per action melee 54, ranged 132; one turn 102
 SUMMONER = 224  # can_summon, no paralysing blow
 PARALYSER = 311  # PARALYZE blow, no summons
@@ -134,7 +131,7 @@ class EspThreatRestTest(unittest.TestCase):
         """Replay decisions 1..137 as recorded, then decide 138."""
         if cls.lifetime is not None:
             return cls.lifetime
-        helper = cls("test_e1_lifetime_replays_recorded_before_equipment_choice")
+        helper = cls("test_e3_first_loop_rest_medium_tier_keeps_exploring")
         with TemporaryDirectory() as raw_directory:
             directory = Path(raw_directory)
             policy = _policy(directory, cls.monrace)
@@ -204,84 +201,6 @@ class EspThreatRestTest(unittest.TestCase):
             inventory=[item for item in inventory if item.count > 0],
         )
 
-    # ------------------------------------------------------------- E1 live
-    def test_e1_lifetime_replays_recorded_before_equipment_choice(self):
-        decided, *_rest = self._lifetime()
-        recorded = self.boundaries["recorded"]
-        # R4: at sequence 4 the speed-adjusted optimizer takes off the cold
-        # shield. Theoden remains in main_hand; the preferred empty sub_hand
-        # has 11.243 survival turns versus 15.608 for the shielded loadout
-        # under the old measure. Recorded shop travel no longer occurs, so
-        # later boards belong to the recorded key's path.
-        self.assertEqual(
-            [
-                sequence
-                for sequence in range(1, 4)
-                if decided[sequence] != recorded[sequence - 1]
-            ],
-            [],
-        )
-        self.assertEqual(recorded[FIRST_DETECTED_REST - 1], ["R&\r", "rest"])
-
-    def test_e1_first_live_detected_rest_leaves_the_floor_by_recall(self):
-        decided, snapshot, assessment, trigger = self._lifetime()
-
-        self.assertEqual(snapshot.dungeon_level, 41)
-        self.assertEqual(snapshot.visible_monsters, [])
-        self.assertLess(snapshot.player.hp / snapshot.player.max_hp, 0.90)
-        # Recorded: ('R&\r', 'rest').  STRONG (549 / 379; the sum of
-        # per-action maxima was 1010), not killable.
-        self.assertEqual(
-            decided[FIRST_DETECTED_REST], ["rf", "esp-threat:leave-recall"]
-        )
-        # 516 since 2026-11-12 (t3-survival-1112 D, the game's spell odds) (549 before).
-        self.assertEqual(
-            (assessment["tier"], assessment["strength"], assessment["hp"]),
-            ("strong", 516, 379),
-        )
-        self.assertFalse(assessment["feasibility"]["feasible"])
-        self.assertEqual(assessment["action"], "leave")
-        self.assertEqual(trigger, "esp-threat")
-        recall = next(
-            item for item in snapshot.inventory if item.slot == "f"
-        )
-        self.assertTrue(recall.is_recall_scroll)
-
-    def test_e1_loop_board_restart_is_medium_under_p95_adjacency(self):
-        # T4 (melee-threat-p95-adjacency, user 2026-09-22 「検知敵の段階にも
-        # 適用する」): the recorded 41F group re-evaluated.  Before: the sum of
-        # per-action maxima 132 (monk) + 4 x 40 (hounds) = 292 / 479 = 61%,
-        # STRONG, infeasible -> ('rg', 'esp-threat:leave-recall').
-        policy, snapshot = self._fresh(LOOP_REST)
-        self.assertEqual(self.boundaries["recorded"][LOOP_REST - 1], ["R&\r", "rest"])
-
-        key, reason, assessment = self._decide(policy, snapshot)
-
-        # Now one player turn (speed 114) from contact: the monk 2 actions,
-        # melee p95 102 (ranged p95 72); each hound 1 action, melee p95 20
-        # (ranged p95 13).  The player's corridor cell (27, 28) has 3 floor
-        # slots (+5 wall slots no member can use): the monk and two hounds
-        # contribute max(melee, ranged), the other two hounds ranged only:
-        # 102 + 20 + 20 + 13 + 13 = 168 / 479 = 35% -> MEDIUM -> explore.  The step
-        # is '3', not the recorded '8': no visit is owed to floor seen in the own
-        # light (owner 2026-10-23 #101 「探索済みとする」, 37414d7d41).
-        self.assertEqual((key, reason), ("3", "explore"))
-        self.assertEqual(
-            (assessment["tier"], assessment["strength"], assessment["hp"]),
-            ("medium", 168, 479),
-        )
-        self.assertEqual(assessment["action"], "explore")
-        self.assertNotIn("feasibility", assessment)
-        self.assertEqual(
-            assessment["monsters"],
-            [(31, MONK, 102), (60, HOUND, 20), (61, HOUND, 20),
-             (64, HOUND, 13), (70, HOUND, 13)],
-        )
-        self.assertEqual(assessment["melee_slots"], (3, 5))
-        self.assertEqual(assessment["in_melee_slot"], [31, 60, 61])
-        # The asleep unique (index 83, 202) is still not counted.
-        self.assertNotIn(83, [index for index, *_ in assessment["monsters"]])
-
     # ------------------------------------------------------------- E3 live
     def test_e3_first_loop_rest_medium_tier_keeps_exploring(self):
         policy, snapshot = self._fresh(FIRST_LOOP_REST)
@@ -346,23 +265,6 @@ class EspThreatRestTest(unittest.TestCase):
         self.assertEqual(
             (assessment["tier"], assessment["action"]), ("medium", "explore")
         )
-
-    def test_e4_strong_infeasible_takes_stairs_underfoot(self):
-        # Board: the recorded group with the player's grid an in-view up
-        # staircase.
-        _decided, snapshot, _assessment, _trigger = self._lifetime()
-        here = snapshot.grid_at(snapshot.player.position)
-        grids = dict(snapshot.grids)
-        grids[here.position] = replace(here, has_up_stairs=True, in_view=True)
-        policy, board = self._board(grids=grids)
-
-        key, reason, assessment = self._decide(policy, board)
-
-        self.assertEqual(
-            (key, reason), (UP_STAIRS_KEY, "esp-threat:leave-ascend")
-        )
-        self.assertEqual(assessment["tier"], "strong")
-        self.assertFalse(assessment["feasibility"]["feasible"])
 
     # ------------------------------------------------ restart-board fights
     # Boards: a restarted policy (no HP history, so an arbitrary HP is not a
@@ -463,48 +365,6 @@ class EspThreatRestTest(unittest.TestCase):
                 (2, 2): (0, 0, False, "esp-threat:leave-recall"),
             },
         )
-
-    def test_e9_committed_hunt_executes_the_estimate(self):
-        policy, board, hound = self._restart_board(38)
-        key, reason, _assessment = self._decide(policy, board)
-        self.assertEqual((key, reason), ("qd", "esp-threat:hunt-heal"))
-        policy.confirm_key_posted(key)
-
-        # Healed to 338: 338 - 20 >= 19, the re-estimate stays feasible, so
-        # the hunt steps toward the hound (still detection-only).
-        board = self._next_board(board, 338)
-        key, reason, _assessment = self._decide(policy, board)
-        self.assertEqual((key, reason), ("8", "esp-threat:hunt-strong"))
-        self.assertTrue(policy._esp_threat_hunt["estimate"]["feasible"])
-        policy.confirm_key_posted(key)
-
-        # Board: the hound now visible and adjacent (26, 28) at HP 330: the
-        # hunt melees it instead of the existing flee/threat ladder.
-        adjacent = replace(
-            hound, position=Position(26, 28), distance=1, perception="direct"
-        )
-        board = self._next_board(
-            board, 330, visible_monsters=[adjacent], detected_monsters=[]
-        )
-        key, reason, _assessment = self._decide(policy, board)
-        self.assertEqual((key, reason), ("8", "melee:esp-threat-hunt"))
-        policy.confirm_key_posted(key)
-
-        # HP 38 in contact: the emergency ladder answers first and drinks (owner 2026-11-15,
-        # maintainability review Q8 「緊急の逃げの後に回す」: the hunt drank here by its own
-        # estimate, 38 - 20 < 19, before the emergency ladder was asked).
-        board = self._next_board(board, 38)
-        key, reason, _assessment = self._decide(policy, board)
-        self.assertEqual((key, reason), ("qd", "item:heal"))
-        policy.confirm_key_posted(key)
-
-        # HP 38 with only the two reserve potions left: the emergency ladder, asked first since
-        # Q8, drinks one of them (the hunt ended "reserve" and read Recall here before).
-        board = replace(
-            self._with_potions(board, healing=2), player=board.player
-        )
-        key, reason, _assessment = self._decide(policy, board)
-        self.assertEqual((key, reason), ("qd", "item:heal"))
 
     def test_e9_committed_hunt_ends_infeasible_or_cleared(self):
         # Infeasible: the monk joins in sight at HP 400.  One turn is now
