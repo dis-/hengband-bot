@@ -13,8 +13,8 @@ from hengbot.policy_constants import FOOD_TYPE_MANA
 PACK_FULL_NO_ROOM = "pack-full-no-room"
 
 
-def preservable(policy, snapshot, item):
-    """A whole unneeded consumable/device, independent of current free slots.
+def _unneeded(policy, snapshot, item):
+    """A whole surplus consumable/device no owner works on (``preservable`` less the departure's need).
 
     A scroll the launcher enchant read consumes this visit is not surplus:
     the read comes first (q2-launcher-damage-buy-ammo-decision-20261102)."""
@@ -26,13 +26,67 @@ def preservable(policy, snapshot, item):
         and (item.is_potion or item.is_scroll or item.is_wand_staff
              or item.tval in {TVAL_ROD, TVAL_CAPTURE})
         and policy._entire_stack_is_surplus(snapshot, item)
-        and policy._carried_disposal_preserves_departure(snapshot, item, item.count)
         and policy._item_signature(item) not in policy._town_visit_purchases
         and not policy._identification_flow_owns(item)
         and not policy._disposal_protected_by_identification(item)
         and policy._junk_class(snapshot, item) is None
         and not launcher_enchant_scroll(policy, snapshot, item)
     )
+
+
+def preservable(policy, snapshot, item):
+    """A whole unneeded consumable/device, independent of current free slots."""
+    return (_unneeded(policy, snapshot, item)
+            and policy._carried_disposal_preserves_departure(snapshot, item, item.count))
+
+
+def identify_top_up_gives_way(policy, snapshot, item):
+    """The carried Identify staff stack ``item`` is only the top-up above the departure's floor, and
+    a dive supply on this visit's shelves needs the slot it holds.
+
+    An Identify staff has no retention row (item_fate reads it "home"); what keeps it in the pack
+    is the 20-charge target (policy_home ``_carried_disposal_preserves_departure``).  The departure
+    itself needs the least reserve (``_identify_staff_adequate``), while a supply below its own
+    adequacy (departure_leaf_classes ``TOP_UP``) stops the visit, so the supply comes first
+    (coordinator 2026-12-26).  Only the stack with the fewest charges gives way, only while the
+    charges left are adequate, and only until the supply fits: a pack that takes the supply
+    already, or that would refuse it without the stack too, keeps it.  It goes Home
+    (``find_deposit``), never to a store: a later visit takes it back for the top-up.
+
+    n1-a life-550 2026-12-26 14:02:35 (Lv50, 943,994 gold, pack 22 of 23, 14 Slime Molds: 8 of the
+    11 Rations' worth one trip eats): staves of 18 and 17 charges held two slots, neither could be
+    shelved or sold (either leaves less than 20), the General Store's 91 Rations at 1.0 lb were
+    refused as a new stack, and the visit stopped town:blocked:supply-load-retained:food_ready.
+    """
+    from dataclasses import replace
+    from hengbot.town_pack_budget import refuses_new_stack
+    if not (refuses_new_stack(snapshot) and _unneeded(policy, snapshot, item)):
+        return False
+    staves = [staff for staff in policy._carried_identify_staves(snapshot) if staff.charges > 0]
+    if item is not min(staves, default=None,
+                       key=lambda staff: (staff.charges * staff.count, staff.slot)):
+        return False
+    left = replace(snapshot, inventory=tuple(i for i in snapshot.inventory if i is not item))
+    if not policy._identify_staff_adequate(left, cache_fixed_quest_head=False):
+        return False
+    kinds = _dive_supplies_below_adequacy(policy, snapshot)
+    return bool(kinds) and any(
+        policy._supply_ware(snapshot, kind, store_type, ware)
+        and not policy._shelf_row_composable(snapshot, ware)
+        and policy._shelf_row_composable(left, ware)
+        for store_type, page in policy._visit_supplier_pages(snapshot).items()
+        for ware in page.items for kind in kinds)
+
+
+def _dive_supplies_below_adequacy(policy, snapshot):
+    """The ledger kinds of the mandatory supply leaves whose adequacy (``TOP_UP``) is unmet."""
+    from hengbot.departure_leaf_classes import TOP_UP
+    from hengbot.departure_readiness import readiness_table
+    from hengbot.town_pack_budget import MANDATORY_PURCHASE_LEAVES
+    table = readiness_table(policy, snapshot, pure=True)
+    return {row.kind for leaf in MANDATORY_PURCHASE_LEAVES
+            if not TOP_UP[leaf](policy, snapshot)
+            for row in table.leaves[leaf].items if row.kind is not None and row.short}
 
 
 def food_comes_first(policy, snapshot):
@@ -162,7 +216,8 @@ def find_deposit(policy, snapshot):
             or policy._home_is_full(snapshot)):
         return None
     return next((item for item in snapshot.inventory
-                 if preservable(policy, snapshot, item)
+                 if (preservable(policy, snapshot, item)
+                     or identify_top_up_gives_way(policy, snapshot, item))
                  and policy._item_signature(item) not in policy._home_rejected_deposits
                  and policy._item_signature(item) not in policy._home_pending_batch
                  and item.slot not in {policy._home_pending_slot,

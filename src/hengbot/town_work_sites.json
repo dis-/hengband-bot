@@ -24081,6 +24081,13 @@
     ],
     "delegation": "Selected child owns admission and observed effects; no independent success."
   },
+  "town_pack_headroom.py:_dive_supplies_below_adequacy": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "Selected child owns admission and observed effects; no independent success."
+  },
   "town_pack_headroom.py:_relief_route": {
     "classification": "adapter",
     "rows": [
@@ -24088,6 +24095,13 @@
       "sale",
       "sale-address",
       "store-approach"
+    ],
+    "delegation": "Selected child owns admission and observed effects; no independent success."
+  },
+  "town_pack_headroom.py:_unneeded": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
     ],
     "delegation": "Selected child owns admission and observed effects; no independent success."
   },
@@ -24126,6 +24140,13 @@
     "delegation": "Selected child owns admission and observed effects; no independent success."
   },
   "town_pack_headroom.py:find_sale": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "Selected child owns admission and observed effects; no independent success."
+  },
+  "town_pack_headroom.py:identify_top_up_gives_way": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"

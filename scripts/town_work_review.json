@@ -10808,6 +10808,39 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "town_pack_headroom.py:_unneeded": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Proactive town pack headroom and shared terminal relief (#47 / #119).",
+    "evidence": "Pure predicate: a whole surplus consumable or device no owner works on, shared by preservable and identify_top_up_gives_way; no command.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "Existing Home inventory, sale, consumption and route effect observers.",
+    "delegation": "Selected child owns admission and observed effects; no independent success."
+  },
+  "town_pack_headroom.py:identify_top_up_gives_way": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Proactive town pack headroom and shared terminal relief (#47 / #119).",
+    "evidence": "Pure predicate read by find_deposit only: the Identify staff stack with the fewest charges, while the charges left are adequate and a dive supply below its adequacy on this visit's shelves fits only without it (n1-a life-550 2026-12-26 14:02:35); no command.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "Existing Home inventory, sale, consumption and route effect observers.",
+    "delegation": "Selected child owns admission and observed effects; no independent success."
+  },
+  "town_pack_headroom.py:_dive_supplies_below_adequacy": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Proactive town pack headroom and shared terminal relief (#47 / #119).",
+    "evidence": "Pure read of the readiness table: the ledger kinds of the mandatory supply leaves below their TOP_UP adequacy; no command.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "Existing Home inventory, sale, consumption and route effect observers.",
+    "delegation": "Selected child owns admission and observed effects; no independent success."
+  },
   "town_pack_headroom.py:preservable": {
     "classification": "data",
     "rows": [
