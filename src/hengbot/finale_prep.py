@@ -32,21 +32,23 @@ keys come from ``town_key`` (the objectives ladder, before the ordinary town wor
               ammunition stack is deposited at the Home through the ordinary deposit route (the
               carry target is 0 from here: angband_finale ``no_ammunition``; the town need
               ``deposit`` routes the visit there while this step runs: ``ammo_routed``).  Done when
-              the pack holds no ammunition; a deposit the Home refused stops the phase as
+              the pack holds no ammunition (then ``tidy`` when the supplies' room is short and the
+              releases make it, else ``supplies``); a deposit the Home refused stops the phase as
               ``ammo:deposit-refused``.
-``tidy``      the melee finale's (supervisor 2026-12-05, before landing S3): the supplies step
+``tidy``      the pack's room (supervisor 2026-12-05, for the melee finale; coordinator 2026-12-26,
+              for every style by one rule): the supplies step
               takes new kinds into the pack one stack at a time, each beside the town's pack
               reserve (town_pack_budget ``home_take_fits``).  With too few free slots for them
-              (``room_short``) the pack stacks the descent does not carry (``releases``: not a
-              kind of the target's column, no spellbook, no magic device, none a departure row
-              needs) go to the Home through the ordinary deposit (the need ``deposit``:
+              (``room_short``) the pack stacks the expedition does not use (``releases``: finale_use
+              ``claim`` names no user of the stack, and no departure supply row
+              needs it) go to the Home through the ordinary deposit (the need ``deposit``:
               ``tidy_routed``; policy_home ``_find_home_deposit`` takes ``tidy_releases``), only
               as many as the Home can hold (merging into a Home stack, else into its free stacks
               under the game's 240).  Done when the room is there; ``tidy:deposit-refused``
               when the Home refused one.  When the Home cannot hold enough of them (n1-a
               life-546: 240 of 240 stacks) the check step ends the phase instead
               (``check:tidy-home-full:<short>``), and when the pack holds too few stacks the
-              descent does not carry (``check:tidy-pack-short:<short>``): the phase ends by name
+              expedition does not use (``check:tidy-pack-short:<short>``): the phase ends by name
               and the 95F exploration goes on.
 ``supplies``  takes the finale's counts out of the Home, one stack at a time (a Home errand of the
               phase's own purpose, routed by the need ``CATEGORY``; a census another Home take or
@@ -125,6 +127,7 @@ class Phase:
     in_town: bool | None = None         # the last board's side (None: no board yet)
     log: list = field(default_factory=list)  # [(sequence, step, note)] of this visit
     food_dropped: str | None = None     # the food step's wand on the floor: its inscription
+    packed: bool = False                # the pack made its room: the ordinary carry stays at Home
 
 
 def phase(policy) -> Phase:
@@ -160,7 +163,7 @@ def _go(policy, held: Phase, step: str, note: str = "") -> None:
 
 def _stop(policy, held: Phase, reason: str) -> None:
     held.stopped = reason
-    held.lifted = False
+    held.lifted = held.packed = False
     held.target = None
     errand = policy._home_errand
     if errand.request is not None and errand.request.purpose == PURPOSE:
@@ -170,6 +173,7 @@ def _stop(policy, held: Phase, reason: str) -> None:
 
 def _reset(held: Phase) -> None:
     held.step, held.since, held.target, held.lifted, held.stopped = IDLE, 0, None, False, None
+    held.packed = False
     held.log = []
     held.food_dropped = None
 
@@ -240,21 +244,30 @@ def _home_merges(policy, item) -> bool:
 
 
 def _release_candidates(policy, snapshot) -> list:
-    """The pack stacks the descent does not carry: no kind of the target's column, no spellbook,
-    no magic device (the Rods of Recall and Teleport Other are the descent's escapes; the
-    *Destruction* staves its uses), no equipment-transaction piece, and none a departure row needs
-    (policy_home ``_carried_disposal_preserves_departure``); the ones merging into a Home stack
+    """The pack stacks the expedition has no use for (coordinator 2026-12-26: finale_use ``claim``
+    names the user of every other), no equipment-transaction piece, and none a departure supply row
+    needs (policy_home ``_carried_disposal_keeps_supplies``); the ones merging into a Home stack
     first."""
-    from hengbot import angband_finale, destruction_means
-    from hengbot.model import TVAL_CRUSADE_BOOK, TVAL_LIFE_BOOK, TVAL_ROD, TVAL_STAFF, TVAL_WAND
-    kinds = set(angband_finale.phase_targets(policy, snapshot))
+    from hengbot import finale_use
     found = [item for item in snapshot.inventory
-             if (item.tval, item.sval) not in kinds and not destruction_means.is_item(item)
-             and not TVAL_LIFE_BOOK <= item.tval <= TVAL_CRUSADE_BOOK
-             and item.tval not in (TVAL_STAFF, TVAL_WAND, TVAL_ROD)
+             if finale_use.claim(policy, snapshot, item) is None
              and not policy._equipment_transaction_owns_item(item)
-             and policy._carried_disposal_preserves_departure(snapshot, item, item.count)]
+             and policy._carried_disposal_keeps_supplies(snapshot, item, item.count)]
     return sorted(found, key=lambda item: not _home_merges(policy, item))
+
+
+def packed(policy) -> bool:
+    """The pack made its room for the supplies: what the expedition does not use waits at Home
+    (finale_use ``left_behind``), the departure's Identify charges among it (policy_supply
+    ``_identify_staff_ready``)."""
+    held = getattr(policy, STATE, None)
+    return bool(held is not None and getattr(held, "packed", False))
+
+
+def _tidy(policy, snapshot, held: Phase, note: str = "") -> None:
+    """The tidy step, its deposits owed only while the room is short."""
+    held.packed = room_short(policy, snapshot) > 0
+    _go(policy, held, TIDY, note)
 
 
 def releases(policy, snapshot) -> list:
@@ -458,7 +471,15 @@ def set_missing(policy, snapshot, loadout, metrics) -> list:
     # 18/120 with sustain INT else 18/150, and water is scored, not required, both the
     # coordinator's of 2026-12-17): INT, CON and every required element (equipment_optimizer
     # ``FINALE_REQUIRED_RESISTANCES``), by name.
-    gates = finale_missing(EvaluatedLoadout(loadout, metrics))
+    entry = EvaluatedLoadout(loadout, metrics)
+    if finale_style.spell(snapshot):
+        # The same search's set, judged by the SPELL style's gates: resist blindness itself in place
+        # of the DEVICE's blindness-or-light, the INT line, the casts and the failure.
+        from hengbot import spell_finale  # import cycle
+        missing = [name for name in missing if name != "|".join(angband_finale.BLIND_OR_LITE)]
+        gates = spell_finale.set_gates(policy, snapshot, entry)
+    else:
+        gates = finale_missing(entry)
     return sorted(set(missing) | {gate for gate in gates if gate not in abilities})
 
 
@@ -514,9 +535,9 @@ def check_done(policy, snapshot) -> None:
             _stop(policy, held, "check:no-set")
         return
     missing = set_missing(policy, snapshot, best.loadout, best.metrics)
-    melee = finale_style.finale_style(snapshot) == finale_style.MELEE
+    keeps_ammo = not finale_style.device(snapshot)
     short = room_short(policy, snapshot)
-    if not missing and melee and len(releases(policy, snapshot)) < short:
+    if not missing and keeps_ammo and len(releases(policy, snapshot)) < short:
         # The tidy step cannot make the supplies' room.  Named by what binds: the Home holds too
         # few of the stacks the descent does not carry (n1-a life-546: 240 of 240 Home stacks),
         # or the pack holds too few such stacks at all (the same life's visit once the cap tidy
@@ -526,10 +547,10 @@ def check_done(policy, snapshot) -> None:
         missing = [f"{bound}:{short}"]
     if missing:
         _stop(policy, held, "check:" + ",".join(missing))
-    elif melee:
-        # The melee finale keeps its launcher and rounds (the opening shots, design 2): no
-        # ammunition step (supervisor 2026-12-05 stage S3); the pack's room first.
-        _go(policy, held, TIDY, "no-ammo-step")
+    elif keeps_ammo:
+        # The melee finale keeps its launcher and rounds (the opening shots, design 2), and the
+        # owner's 2026-11-23 deposit is the Magic-Eater's: no ammunition step; the pack's room first.
+        _tidy(policy, snapshot, held, "no-ammo-step")
     else:
         _go(policy, held, AMMO)
 
@@ -581,6 +602,7 @@ def observe(policy, snapshot, rows: dict | None) -> None:
             # recalled, and it died at 14:41:09).
             held.lifted = True
             held.log.append((policy._decision_sequence, DONE, "restart-on-finale-floor"))
+            held.packed = not finale_style.device(snapshot)
         if held.lifted:
             held.step = DONE  # the recall read: the expedition carries the mark
         elif held.step != DONE:
@@ -601,7 +623,7 @@ def observe(policy, snapshot, rows: dict | None) -> None:
         _stop(policy, held, f"{held.step}:step-limit")
         return
     if held.step == IDLE:
-        if (angband_finale.ready(rows["owned"]) and angband_finale.census_known(policy)
+        if (not angband_finale.unowned(rows) and angband_finale.census_known(policy)
                 and policy._equipment_transaction_session is None
                 and not snapshot.player.recalling):
             _go(policy, held, HOME)
@@ -610,7 +632,7 @@ def observe(policy, snapshot, rows: dict | None) -> None:
     if held.step == HOME:
         if not _home_current(policy):
             return
-        if not angband_finale.ready(rows["owned"]):
+        if angband_finale.unowned(rows):
             _stop(policy, held, "home:supplies-not-owned")
             return
         policy._angband_finale_feasibility = None
@@ -622,7 +644,12 @@ def observe(policy, snapshot, rows: dict | None) -> None:
     if held.step == AMMO:
         stacks = carried_ammo(snapshot)
         if not stacks:
-            _go(policy, held, SUPPLIES)
+            # A full pack stops the supplies' withdrawal: the same tidy step (coordinator 2026-12-26).
+            short = room_short(policy, snapshot)
+            if 0 < short <= len(releases(policy, snapshot)):
+                _tidy(policy, snapshot, held)
+            else:
+                _go(policy, held, SUPPLIES)
         elif ammo_refused(policy, snapshot):
             _deposit_refused(policy, held)
         return
@@ -654,7 +681,7 @@ def observe(policy, snapshot, rows: dict | None) -> None:
         if missing:
             _stop(policy, held, "swap:" + ",".join(missing))
             return
-        if carried_ammo(snapshot) and finale_style.finale_style(snapshot) != finale_style.MELEE:
+        if carried_ammo(snapshot) and finale_style.device(snapshot):
             # Owner 2026-11-23 「全て自宅に預ける」: no expedition with a round in the pack (the
             # ammunition step deposited them; nothing takes them out again: ``no_ammunition``).
             _stop(policy, held, "swap:ammo-carried")

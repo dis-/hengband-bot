@@ -635,17 +635,24 @@ def _hasted(policy, snapshot) -> bool:
     return haste_read.hasted(policy, snapshot)
 
 
-def _resistance_after(snapshot):
+def _resistance_after(snapshot, policy=None):
     """The board after the strongest carried resistance drink, or None.
+
+    A Potion of Resistance the finale's carry holds (healing_reserve ``withheld``) is not a drink:
+    the plan and the supply fight's key read this one answer.  Without ``policy`` no reserve is asked
+    (the pack alone); every deciding caller passes it.
 
     None too while the drink's opposition already runs (owner 2026-11-05 「効いている間は飲みま
     せん」, resist_potion): ``OPPOSITION_ABILITY`` is no game flag, so the running opposition is
     read where resist_potion and oneshot_breath read it, the status bar (``oneshot_breath.opposed``).
     n1-c life-214 (Angband 80F, 2026-11-16, 銀ライネル) drank three Potions of Resistance in a row
     from the supply fight while the first one's opposition ran, then died after the teleport."""
+    from hengbot import healing_reserve  # import cycle at load
     player = snapshot.player
     held = {item.sval for item in snapshot.inventory
-            if item.is_potion and item.aware and item.count > 0}
+            if item.is_potion and item.aware and item.count > 0
+            and not (item.sval == SV_POTION_RESISTANCE
+                     and policy is not None and healing_reserve.withheld(policy, snapshot, item))}
     if SV_POTION_RESISTANCE in held:
         added, elements = {OPPOSITION_ABILITY}, frozenset(oneshot_breath.FIVE)
     elif held & {SV_POTION_RESIST_HEAT, SV_POTION_RESIST_COLD}:
@@ -826,7 +833,7 @@ def _plan(policy, snapshot, projection, allowed, free, reserve, next_p95, hp, ma
     # Each board with its own next action and reserve: after the resistance drink the next
     # action is the resisted one (owner 2026-11-11 「耐性の薬を飲んだ後の予備」).
     boards = [(snapshot, 0, next_p95, reserve)]
-    if "resistance" in allowed and (after := _resistance_after(snapshot)) is not None:
+    if "resistance" in allowed and (after := _resistance_after(snapshot, policy)) is not None:
         after_p95 = projection.operational(after, 1, player_speed)
         boards.append((after, 1, after_p95, plan_reserve(max_hp, after_p95)))
     best, shortfall = None, None
@@ -886,7 +893,7 @@ def _supplies_held(policy, snapshot) -> set:
         held.add("charges")
     if _scroll_reads(snapshot):
         held.add("scrolls")
-    if _resistance_after(snapshot) is not None:
+    if _resistance_after(snapshot, policy) is not None:
         held.add("resistance")
     if any(policy._exact_potion_count(snapshot, sval) > 0 for sval in HEAL_AMOUNTS):
         held.add("healing")

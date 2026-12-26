@@ -3,7 +3,7 @@
 Owner 2026-12-16 (verbatim): 「n1-a 混沌の戦士(カオス)は最終戦を魔力の嵐で戦う方が条件を満たしやすい
 ことが多い。最終戦用の準備をしておいて」.  Supervisor 2026-12-16 (chaos-finale-mana-storm-1216, stage
 a): the Chaos Warrior's finale style is SPELL (finale_style), reported, its stock kept, its book
-bought and its spell learned; the 95F cap stays (finale_style ``ACTIVE_STYLES``).
+bought and its spell learned; below the 95F recall depth nothing is prepared.
 
 Recorded: the fixture of tests/test_n1a_550_exchange_loses_poison_1216_recorded.py
 (``n1a-550-exchange-loses-poison-1216``): n1-a life-550 (Amberite Chaos Warrior Lv40), the town
@@ -13,7 +13,7 @@ book anywhere; the Home's Restore Mana, *Healing* and Healing).
 
 Pins: (a) the record: a Chaos Warrior of the Chaos realm in town at Lv40 whose max MP (276) is
 the formula's with the board's armour weight (mana_storm ``max_mana``); (b) the style is SPELL and
-not played (the 95F cap stays);
+not preparing at Lv40;
 (c) the town board's report lists the book, the spell, the supplies and the provider
 (life_records ``finale_unmet``: on main the report is empty); (d) the Teleportation scrolls of the
 pack are kept for the carry (item_fate ``supply_kept``); (e) CONSTRUCTED (level raised, the fourth
@@ -105,10 +105,10 @@ class ChaosFinaleManaStorm550Test(unittest.TestCase):
                              for item in (*board.inventory, *policy._home_knowledge_items)))
 
     # (b) ------------------------------------------------------------------------------------
-    def test_b_style_spell_not_played(self):
+    def test_b_style_spell_not_preparing_below_95f(self):
         _policy, board = self.town()
         self.assertEqual(finale_style.finale_style(board), "spell")
-        self.assertFalse(finale_style.active(board))
+        self.assertTrue(finale_style.active(board))
         self.assertFalse(angband_finale.preparing(board))
 
     # (c) ------------------------------------------------------------------------------------
@@ -118,7 +118,7 @@ class ChaosFinaleManaStorm550Test(unittest.TestCase):
         self.assertIn("owned:book_chaos_4 0/1", unmet)
         self.assertIn("carried:book_chaos_4 0/1", unmet)
         self.assertIn("spell:mana_storm", unmet)
-        self.assertIn("battle_loop:spell preparation phase not implemented", unmet)
+        self.assertFalse(any(row.startswith("battle_loop:") for row in unmet))
         report = policy._angband_finale.report
         self.assertEqual(report["style"], "spell")
         self.assertFalse(report["ready"])

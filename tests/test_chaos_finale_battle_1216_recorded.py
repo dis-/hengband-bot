@@ -251,14 +251,14 @@ class DeviceFixtureClassAndSpellSwappedTest(unittest.TestCase):
             _key, reason = decide(self.policy, after)
         self.assertIn(reason, {battle.TELEPORT_REASON, battle.TELEPORT_STAFF_REASON})
 
-    def test_spell_not_played_without_its_preparation_phase(self):
-        """Part 5: SPELL joins ACTIVE_STYLES only with its preparation phase and every readiness
-        row met; the battle_loop row names the phase, not the (written) battle."""
+    def test_spell_is_played_with_its_preparation_phase(self):
+        """Coordinator 2026-12-25: SPELL joined ACTIVE_STYLES with its preparation phase; the
+        battle_loop row is met."""
         self.assertIs(getattr(spell_finale, "BATTLE_PROVIDER_IMPLEMENTED", None), True)
-        self.assertIs(getattr(spell_finale, "PREPARATION_IMPLEMENTED", None), False)
-        self.assertNotIn(finale_style.SPELL, finale_style.ACTIVE_STYLES)
+        self.assertIs(getattr(spell_finale, "PREPARATION_IMPLEMENTED", None), True)
+        self.assertIn(finale_style.SPELL, finale_style.ACTIVE_STYLES)
         row = spell_finale.readiness(self.policy, self.board())["battle_loop"]
-        self.assertEqual(row, {"ready": False, "reason": "spell preparation phase not implemented"})
+        self.assertEqual(row, {"ready": True, "reason": None})
 
     def test_swapped_overspend_reads_the_storm_plan(self):
         board = self.board()

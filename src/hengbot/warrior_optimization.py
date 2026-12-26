@@ -47,9 +47,9 @@ from hengbot.equipment_transaction_planner import (
 from hengbot.equipment_class_profile import EQUIPMENT_CLASS_PROFILES
 from hengbot.loadout_memory import ANSWER_MEMORY, ANSWER_SEARCH, search_key
 from hengbot.equipment_utility import with_destruction_means
-from hengbot import angband_cap, equipment_rules, finale_style
+from hengbot import angband_cap, caster_mana, equipment_rules, finale_style, mana_storm
 from hengbot.me_loadout_offense import (
-    attack_uses_as_read, finale_power_success, offense_inputs as magic_eater_offense_inputs,
+    attack_uses_as_read, offense_inputs as magic_eater_offense_inputs,
 )
 from hengbot.model import STAT_NAMES, InventoryItem, Snapshot, StoreItem
 from hengbot.monrace_knowledge import MonraceKnowledge
@@ -73,6 +73,7 @@ from hengbot.warrior_loadout_evaluator import (
     constitution_hp_bonus,
     constitution_with_bonus,
     evaluator_inputs_as_read,
+    finale_attack_figures,
     intelligence_with_bonus,
     max_hp_with_con_bonus,
 )
@@ -242,8 +243,10 @@ def finale_seed_loadouts(
         intelligence=lambda bonus: intelligence_with_bonus(inputs, bonus),
         constitution=lambda bonus: constitution_with_bonus(inputs, bonus),
         max_hp=lambda bonus: max_hp_with_con_bonus(inputs, bonus),
-        power_success=lambda bonus, flags: finale_power_success(
-            getattr(inputs, "magic_eater", None), bonus, flags),
+        power_success=lambda bonus, flags: finale_attack_figures(inputs, bonus, flags)[0],
+        spell_casts=lambda bonus, flags: finale_attack_figures(inputs, bonus, flags)[1],
+        **({} if inputs.storm is None
+           else {"intelligence_minimum": mana_storm.INT_LINE}),
     )
     band = depth if depth is not None else DEPTH_BANDS[0]
     # The band's abilities the gear must supply (the static requirements' own test), required of
@@ -1002,6 +1005,31 @@ def optimization_blockers(
     return tuple(blockers)
 
 
+def storm_inputs(snapshot: Snapshot, items: Iterable[OwnedEquipment],
+                 calibration: CharacterCalibration, storm_cost: int | None) -> mana_storm.StormInputs:
+    """The character's own Mana Storm figures, for the ``SPELL`` style's finale search."""
+    stats = loadout_natural_stats(calibration, snapshot.player)
+    adjustments = calibration.intrinsic_adjustments or (0,) * 6
+    return mana_storm.StormInputs(
+        level=snapshot.player.level, natural_int=stats[1], intrinsic_int=adjustments[1],
+        exp=mana_storm.proficiency_at(
+            storm_cost, dec_mana=caster_mana.TR_DEC_MANA in current_loadout(items).flags))
+
+
+def finale_left_out_ids(snapshot: Snapshot, items: Iterable[OwnedEquipment],
+                        calibration: CharacterCalibration | None,
+                        storm_cost: int | None) -> frozenset[str]:
+    """The pieces no finale set of the character's style may wear (mana_storm
+    ``cumbering_glove_ids``), out of the finale's search here and out of the best-case judgement's
+    field (best_case_gear ``finale_frontier``): one answer, so neither takes for the best a pair the
+    other leaves out."""
+    if calibration is None or not finale_style.spell(snapshot):
+        return frozenset()
+    items = tuple(items)
+    return mana_storm.cumbering_glove_ids(
+        items, storm_inputs(snapshot, items, calibration, storm_cost))
+
+
 def prepare_warrior_optimization(
     snapshot: Snapshot,
     items: tuple[OwnedEquipment, ...],
@@ -1026,6 +1054,7 @@ def prepare_warrior_optimization(
     destination_floor: int | None = None,
     gate_floor: int | None = None,
     haste_sustained: bool = False,
+    storm_cost: int | None = None,
     search_memory=None,
     memory_only: bool = False,
     knowledge_key: str | None = None,
@@ -1045,6 +1074,9 @@ def prepare_warrior_optimization(
     memory, and its answer is remembered under the key.  The memory never changes what the
     search computes: one question, one computation (owner 2026-11-24 and 2026-12-17).
     ``knowledge_key`` (warrior_optimizer_knowledge_key) spares the key the knowledge's digest.
+    ``storm_cost``: Mana Storm's mana on the last spell list (realm_spells ``cost``), read by a
+    ``SPELL`` character's finale search only: it asks that style's gates (mana_storm
+    ``StormInputs``) in the one finale rank; no ordinary search reads it.
     ``closure_time_cap`` and ``finale_search_seconds``: the search's limits (the background
     worker's are its own, loadout_worker).
 
@@ -1197,6 +1229,9 @@ def prepare_warrior_optimization(
         natural_wis=stats[2],
         intrinsic_wis=adjustments[2],
     )
+    if finale and finale_style.spell(snapshot):
+        inputs = replace(inputs, storm=storm_inputs(snapshot, items, calibration, storm_cost))
+        search_excluded_item_ids |= finale_left_out_ids(snapshot, items, calibration, storm_cost)
     evaluator = (
         evaluator_cache.get(inputs, encounters, offense_encounters)
         if evaluator_cache is not None

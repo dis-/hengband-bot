@@ -152,6 +152,16 @@ def _quest_over(snapshot: Any, quest_id: int) -> bool:
         QUEST_STATUS_REWARDED, QUEST_STATUS_FINISHED, QUEST_STATUS_FAILED, QUEST_STATUS_FAILED_DONE}
 
 
+def finale_reason(policy: Any, snapshot: Any, item: Any) -> str | None:
+    """The finale wears ``item``: the melee finale's resist curse, resist shards and telepathy pieces
+    (supervisor 2026-12-05, melee_finale ``gear_keep_reason``); the Mana Storm finale's chosen set
+    (coordinator 2026-12-25, spell_finale ``gear_keep_reason``).  ``keep_reason`` asks it for the
+    disposals, finale_use ``claim`` for the tidy step's deposits."""
+    from hengbot import melee_finale, spell_finale
+    return (melee_finale.gear_keep_reason(policy, snapshot, item)
+            or spell_finale.gear_keep_reason(policy, snapshot, item))
+
+
 def _keep_reason(policy: Any, snapshot: Any, item: Any) -> str | None:
     from hengbot import ability_sources, depth_gap_gear
     from hengbot.equipment_optimizer import q34_item_tagged
@@ -168,12 +178,9 @@ def _keep_reason(policy: Any, snapshot: Any, item: Any) -> str | None:
     gap = depth_gap_gear.keep_reason(policy, snapshot, item)
     if gap is not None:
         return gap
-    # The melee finale's resist curse, resist shards and telepathy pieces (supervisor 2026-12-05,
-    # melee_finale ``gear_keep_reason``).
-    from hengbot import melee_finale
-    melee = melee_finale.gear_keep_reason(policy, snapshot, item)
-    if melee is not None:
-        return melee
+    finale = finale_reason(policy, snapshot, item)
+    if finale is not None:
+        return finale
     if q34_item_tagged(item) and not _quest_over(snapshot, 34):
         return "quest-tagged"
     if policy._equipment_transaction_owns_item(item):

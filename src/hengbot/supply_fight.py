@@ -113,11 +113,12 @@ def _heal_key(policy, snapshot, result, target):
 
 
 def _resistance_key(policy, snapshot, target):
-    if _resistance_after(snapshot) is None:
+    from hengbot import healing_reserve  # import cycle at load
+    if _resistance_after(snapshot, policy) is None:
         return None
     for sval in (SV_POTION_RESISTANCE, SV_POTION_RESIST_HEAT, SV_POTION_RESIST_COLD):
         potion = policy._find_exact_potion(snapshot, sval)
-        if potion is not None:
+        if potion is not None and not healing_reserve.withheld(policy, snapshot, potion):
             return _spend(policy, snapshot, target, "quaff", potion, SUPPLY_RESIST_REASON)
     return None
 

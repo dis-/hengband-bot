@@ -130,6 +130,22 @@ def own_book(policy, snapshot, item) -> bool:
     return getattr(item, "tval", None) in own
 
 
+def expedition_book(policy, snapshot, item) -> bool:
+    """A book the 99F/100F expedition casts from (finale_use ``claim``): of the character's Chaos
+    realm those holding a spell of its ``learn_priority``, the only ones the bot casts (the escape,
+    Teleport Other, Word of Destruction, Mana Storm; the others are learned, never cast:
+    realm_spells ``CHAOS_LEARN_PRIORITY``); of its other realms every cast book.  A character whose
+    realms are not shown yet keeps every book."""
+    if getattr(policy, "_own_book_tvals", None) is None:
+        return True
+    if not own_cast_book(policy, snapshot, item):
+        return own_book(policy, snapshot, item)
+    return any(realm.book_tval == item.tval and (
+        realm.realm_id != realm_spells.REALM_CHAOS
+        or item.sval in {realm.by_id[spell_id].book for spell_id in realm.learn_priority})
+        for realm in realm_spells.realms_of(policy, snapshot))
+
+
 def _carried_books(snapshot, policy=None) -> list:
     """The kept-list keys (``list_key``: the sval, + 4 for a realm2 book) of the carried cast
     books of the character's realms (the Sorcery's without a policy)."""
@@ -479,7 +495,8 @@ def errand_wanted(policy, snapshot) -> bool:
 def home_missing(policy, snapshot, item) -> int:
     """1 when ``item`` is the Home's first copy of a cast book none of which is carried (the Home
     catalogue binder takes it out, as deep_detection_rod's rod)."""
-    if not own_cast_book(policy, snapshot, item):
+    from hengbot import finale_use  # import cycle
+    if not own_cast_book(policy, snapshot, item) or finale_use.left_behind(policy, snapshot, item):
         return 0
     home = [stock for stock in (getattr(policy, "_home_knowledge_items", ()) or ())
             if is_cast_book(stock) and stock.tval == item.tval and stock.sval == item.sval]

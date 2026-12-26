@@ -524,6 +524,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "angband_finale.py:owned_set": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "angband_finale.py:owned_share": {
     "classification": "data",
     "rows": [
@@ -602,6 +609,13 @@
     "delegation": "selected child; no independent success"
   },
   "angband_finale.py:town_recall_key": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "angband_finale.py:unowned": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -2032,7 +2046,28 @@
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "caster_mana.py:armour_weight": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "caster_mana.py:caster_mana": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "caster_mana.py:fills_arms": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "caster_mana.py:glove_penalty": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -5080,6 +5115,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "finale_use.py:claim": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "flight_recorder.py:_position": {
     "classification": "data",
     "rows": [
@@ -5352,6 +5394,13 @@
     "delegation": "selected child; no independent success"
   },
   "healing_reserve.py:owned": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "healing_reserve.py:prefer_cheaper": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -6769,6 +6818,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "item_need.py:finale_reason": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "item_need.py:keep_reason": {
     "classification": "data",
     "rows": [
@@ -7925,7 +7981,35 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "mana_storm.py:StormInputs.gear_figures": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "mana_storm.py:StormInputs.intelligence": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "mana_storm.py:armour_weight": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "mana_storm.py:board": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "mana_storm.py:cast_figures": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -7939,6 +8023,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "mana_storm.py:cumbering_glove_ids": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "mana_storm.py:failure": {
     "classification": "data",
     "rows": [
@@ -7946,7 +8037,28 @@
     ],
     "delegation": "selected child; no independent success"
   },
-  "mana_storm.py:figures": {
+  "mana_storm.py:int_index": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "mana_storm.py:max_mana": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "mana_storm.py:proficiency_at": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "mana_storm.py:projected": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -8931,13 +9043,6 @@
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
-  "me_ranged_first.py:_adjacent_options": {
-    "classification": "data",
-    "rows": [
-      "data/no-independent-credit"
-    ],
-    "delegation": "selected child; no independent success"
-  },
   "me_ranged_first.py:_aim": {
     "classification": "data",
     "rows": [
@@ -9028,13 +9133,6 @@
       "survival"
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
-  },
-  "me_ranged_first.py:best_expected": {
-    "classification": "data",
-    "rows": [
-      "data/no-independent-credit"
-    ],
-    "delegation": "selected child; no independent success"
   },
   "me_ranged_first.py:melee_refused_key": {
     "classification": "producer",
@@ -9414,6 +9512,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "melee_finale.py:_owned_best": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "melee_finale.py:black_market_units": {
     "classification": "data",
     "rows": [
@@ -9450,6 +9555,13 @@
     "delegation": "selected child; no independent success"
   },
   "melee_finale.py:owed": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "melee_finale.py:owned_set": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -12433,13 +12545,6 @@
       "survival"
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
-  },
-  "policy_combat.py:CombatMixin._engagement_is_winnable": {
-    "classification": "data",
-    "rows": [
-      "data/no-independent-credit"
-    ],
-    "delegation": "selected child; no independent success"
   },
   "policy_combat.py:CombatMixin._esp_threat_end_hunt": {
     "classification": "adapter",
@@ -21469,13 +21574,6 @@
     ],
     "delegation": "selected child; no independent success"
   },
-  "resist_potion.py:_drink": {
-    "classification": "producer",
-    "rows": [
-      "combat"
-    ],
-    "delegation": "row-specific selected operation; shared child rows remain shadow"
-  },
   "resist_potion.py:_held": {
     "classification": "data",
     "rows": [
@@ -21489,20 +21587,6 @@
       "survival"
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
-  },
-  "resist_potion.py:_verdict": {
-    "classification": "data",
-    "rows": [
-      "data/no-independent-credit"
-    ],
-    "delegation": "selected child; no independent success"
-  },
-  "resist_potion.py:_winnable_after_the_drink": {
-    "classification": "data",
-    "rows": [
-      "data/no-independent-credit"
-    ],
-    "delegation": "selected child; no independent success"
   },
   "resist_potion.py:drink_key": {
     "classification": "producer",
@@ -22411,6 +22495,27 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "spell_finale.py:_worn_dec_mana": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "spell_finale.py:gear_keep_reason": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "spell_finale.py:set_figures": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "spell_finale.py:shortage": {
     "classification": "data",
     "rows": [
@@ -22419,6 +22524,13 @@
     "delegation": "selected child; no independent success"
   },
   "spell_finale.py:storm_key": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "spell_finale.py:storm_plan": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -24911,6 +25023,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "warrior_loadout_evaluator.py:finale_attack_figures": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "warrior_loadout_evaluator.py:intelligence_with_bonus": {
     "classification": "data",
     "rows": [
@@ -25065,6 +25184,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "warrior_optimization.py:finale_left_out_ids": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "warrior_optimization.py:finale_seed_loadouts": {
     "classification": "data",
     "rows": [
@@ -25122,6 +25248,13 @@
     "delegation": "selected child; no independent success"
   },
   "warrior_optimization.py:prepare_warrior_optimization.search": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "warrior_optimization.py:storm_inputs": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"

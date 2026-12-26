@@ -1,4 +1,48 @@
 {
+  "finale_use.py:claim": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Names the finale consumer of a pack stack from the consumers' own modules, or None (finale_prep's tidy step deposits only an unclaimed stack); no command.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "item_need.py:finale_reason": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "The keep reason of a piece the melee or the Mana Storm finale wears, asked by keep_reason and finale_use; no command.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "warrior_optimization.py:storm_inputs": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "The character's own Mana Storm figures for the finale's equipment search; no command.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "warrior_optimization.py:finale_left_out_ids": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "The owned pieces no finale set of the character's style may wear, read by the finale search and the best-case judgement; no command.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
   "policy.py:HengbotPolicy._is_upstairs_target": {
     "classification": "data",
     "rows": [
@@ -16379,39 +16423,6 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
   },
-  "resist_potion.py:_verdict": {
-    "classification": "data",
-    "rows": [
-      "data/no-independent-credit"
-    ],
-    "delegation": "selected child; no independent success",
-    "context": "Dungeon-only: policy._choose_key and the plan floors ask resist_potion only when not in town.",
-    "admission": "_town_producer_entry / town_work.validate_emit",
-    "observer": "shadow-v1 (effect observers pending later slices)",
-    "evidence": "Pure judgement: the held Potion of Resistance and whether the fight is winnable after the drink, when an awake such enemy is in view at a material threat; None otherwise. No command."
-  },
-  "resist_potion.py:_winnable_after_the_drink": {
-    "classification": "data",
-    "rows": [
-      "data/no-independent-credit"
-    ],
-    "delegation": "selected child; no independent success",
-    "context": "Dungeon-only: policy._choose_key and the plan floors ask resist_potion only when not in town.",
-    "admission": "_town_producer_entry / town_work.validate_emit",
-    "observer": "shadow-v1 (effect observers pending later slices)",
-    "evidence": "Pure judgement: _engagement_is_winnable of the board with the opposition on; no command."
-  },
-  "resist_potion.py:_drink": {
-    "classification": "producer",
-    "rows": [
-      "combat"
-    ],
-    "delegation": "row-specific selected operation; shared child rows remain shadow",
-    "context": "Dungeon-only: policy._choose_key and the plan floors ask resist_potion only when not in town.",
-    "admission": "_town_producer_entry / town_work.validate_emit",
-    "observer": "shadow-v1 (effect observers pending later slices)",
-    "evidence": "The Potion of Resistance quaffed (reserved_item_command) under QUAFF_REASON. Called only by key and drink_key; no independent progress."
-  },
   "resist_potion.py:drink_key": {
     "classification": "producer",
     "rows": [
@@ -16455,39 +16466,6 @@
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "evidence": "Pure estimate of the expected melee damage per action against a race; no command."
-  },
-  "me_ranged_first.py:_adjacent_options": {
-    "classification": "data",
-    "rows": [
-      "data/no-independent-credit"
-    ],
-    "delegation": "selected child; no independent success",
-    "context": "Possible town/store context: retained conservatively; no module exclusion.",
-    "admission": "_town_producer_entry / town_work.validate_emit",
-    "observer": "shadow-v1 (effect observers pending later slices)",
-    "evidence": "Pure list of the ranged answers beside a target with their expected damage and their senders (and, while melee answers nothing beside it, the Magic-Eater's launcher last, owner 2026-11-12); the senders are reviewed producers (me_device_attacks.device_key, _fire_missile, _use). No command of its own."
-  },
-  "me_ranged_first.py:best_expected": {
-    "classification": "data",
-    "rows": [
-      "data/no-independent-credit"
-    ],
-    "delegation": "selected child; no independent success",
-    "context": "Possible town/store context: retained conservatively; no module exclusion.",
-    "admission": "_town_producer_entry / town_work.validate_emit",
-    "observer": "shadow-v1 (effect observers pending later slices)",
-    "evidence": "Pure estimate: the best expected damage per action against a monster; no command."
-  },
-  "policy_combat.py:CombatMixin._engagement_is_winnable": {
-    "classification": "data",
-    "rows": [
-      "data/no-independent-credit"
-    ],
-    "delegation": "selected child; no independent success",
-    "context": "Possible town/store context: retained conservatively; no module exclusion.",
-    "admission": "_town_producer_entry / town_work.validate_emit",
-    "observer": "shadow-v1 (effect observers pending later slices)",
-    "evidence": "Pure judgement: the turns to clear the hostiles at the player's best attack against the operational prediction over those turns and the current HP; no command."
   },
   "policy.py:HengbotPolicy._anti_teleport_takeoff_slot": {
     "classification": "data",
@@ -30648,6 +30626,14 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "spell_finale.py:gear_keep_reason": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the spell-finale-gear keep reason of a piece of the set the Mana Storm finale wears (item_need keep_reason; coordinator 2026-12-25)."
+  },
   "spell_finale.py:storm_key": {
     "classification": "data",
     "rows": [
@@ -30658,6 +30644,14 @@
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
+  },
+  "mana_storm.py:cumbering_glove_ids": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the owned gloves the Mana Storm finale's search leaves out (warrior_optimization; coordinator 2026-12-25)."
   },
   "mana_storm.py:board": {
     "classification": "data",
@@ -31481,5 +31475,148 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success",
     "evidence": "A predicate: the monster alone, from contact, cannot be won against or (not under the *Destruction* thrift) is beaten only with supplies; no key."
+  },
+  "angband_finale.py:owned_set": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Pure read: the set the read-only finale search chose from the owned gear (memory's owned_best), or None. No command of its own.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "caster_mana.py:armour_weight": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Pure sum: the armour weight update_max_mana counts for the class's profile on the given slots. No command of its own.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "caster_mana.py:caster_mana": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Pure table read: the class's mana profile (gloves, armour weight), or None. No command of its own.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "healing_reserve.py:prefer_cheaper": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Pure judgement: whether an ordinary rule asks the cheaper means before this Healing-family unit. No command of its own.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "mana_storm.py:StormInputs.gear_figures": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Pure estimate: Mana Storm's casts per full MP and failure with a loadout's INT bonus and flags. No command of its own.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "mana_storm.py:StormInputs.intelligence": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Pure arithmetic: the displayed INT with a loadout's INT bonus. No command of its own.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "mana_storm.py:armour_weight": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Pure sum: the armour weight update_max_mana counts for a Chaos Warrior on the worn equipment. No command of its own.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "mana_storm.py:proficiency_at": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Pure arithmetic: the least proficiency whose Mana Storm cost is the one the spell list showed. No command of its own.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "mana_storm.py:projected": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Pure estimate: Mana Storm's figures from the game's formulas for a level, INT and proficiency. No command of its own.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "melee_finale.py:_owned_best": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Pure read: the finale search's chosen set kept by angband_finale, for the melee style's report. No command of its own.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "spell_finale.py:set_figures": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Pure estimate: Mana Storm's plan with one owned set worn (INT, DEC_MANA, EASY_SPELL, gloves, weight). No command of its own.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "spell_finale.py:storm_plan": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Pure estimate: Mana Storm's plan with the owned set the finale wears, else the worn board's. No command of its own.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "warrior_loadout_evaluator.py:finale_attack_figures": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Pure estimate: the finale attack's success percent and Mana Storm's casts for a loadout's INT and flags. No command of its own.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
   }
 }

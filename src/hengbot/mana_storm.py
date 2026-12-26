@@ -35,7 +35,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from hengbot import realm_spells
+from hengbot import caster_mana, realm_spells
 from hengbot.policy_constants import speed_energy
 from hengbot.restore_mana_target import CARRY_FACTOR, TARGET_HP_SHARE, killed
 
@@ -146,8 +146,8 @@ class Figures:
                 "restore_mana_target": self.target, "restore_mana_carry": self.carry}
 
 
-def figures(level: int, max_mp: int, spell_cost: int, fail: int,
-            targets=tuple(TARGET_HP)) -> Figures:
+def cast_figures(level: int, max_mp: int, spell_cost: int, fail: int,
+                 targets=tuple(TARGET_HP)) -> Figures:
     """The plan for one character: casts per full MP, each target's Restore Mana for its HP times
     the margin, the plan and its carry (None when a full MP casts nothing or nets nothing)."""
     casts = max_mp // spell_cost if spell_cost > 0 else 0
@@ -165,37 +165,98 @@ def figures(level: int, max_mp: int, spell_cost: int, fail: int,
 
 
 def projected(level: int, index: int, exp: int = 0, *, dec_mana: bool = False,
+              easy_spell: bool = False,
               race_int_adj: int = AMBERITE_INT_ADJ, glove_cumbers: bool = False,
               armour_weight: int = 0) -> Figures:
-    """``figures`` from the formulas alone (the table, and the INT line's derivation)."""
-    return figures(level, max_mana(level, index, race_int_adj=race_int_adj,
-                                   glove_cumbers=glove_cumbers, armour_weight=armour_weight),
-                   cost(exp, dec_mana=dec_mana), failure(level, index, exp, dec_mana=dec_mana))
+    """``cast_figures`` from the formulas alone (the table, and the INT line's derivation)."""
+    return cast_figures(level, max_mana(level, index, race_int_adj=race_int_adj,
+                                        glove_cumbers=glove_cumbers, armour_weight=armour_weight),
+                        cost(exp, dec_mana=dec_mana),
+                        failure(level, index, exp, dec_mana=dec_mana, easy_spell=easy_spell))
+
+
+def proficiency_at(spell_cost: int | None, *, dec_mana: bool = False) -> int:
+    """The least proficiency whose cost is ``spell_cost`` or less, read from the cost the spell list
+    showed (no list shows the proficiency); 0 without a cost."""
+    if spell_cost is None:
+        return 0
+    return next((exp for exp in range(realm_spells.SPELL_EXP_MASTER + 1)
+                 if cost(exp, dec_mana=dec_mana) <= spell_cost), 0)
+
+
+@dataclass(frozen=True)
+class StormInputs:
+    """What a loadout does to Mana Storm: the character's own figures, for the finale's loadout
+    evaluator (warrior_loadout_evaluator, the ``SPELL`` style's place of the Magic-Eater's inputs)."""
+
+    level: int
+    natural_int: int
+    intrinsic_int: int
+    exp: int = 0
+
+    def intelligence(self, int_bonus: int) -> int:
+        from hengbot.warrior_equipment_evaluator import modify_stat_value  # import cycle
+        return modify_stat_value(self.natural_int, self.intrinsic_int + int_bonus)
+
+    def gear_figures(self, int_bonus: int, flags: frozenset, *, glove_cumbers: bool = False,
+                     armour_weight: int = 0) -> Figures:
+        """The figures with the gear's INT ``int_bonus`` and ``flags`` worn.  The loadout's order
+        reads the gloves (but ``cumbering_glove_ids``) and the armour weight nowhere (it sums INT and flags
+        only); ``set_figures`` counts them for the chosen set."""
+        return projected(self.level, int_index(self.intelligence(int_bonus)), self.exp,
+                         dec_mana=caster_mana.TR_DEC_MANA in flags,
+                         easy_spell=caster_mana.TR_EASY_SPELL in flags,
+                         glove_cumbers=glove_cumbers, armour_weight=armour_weight)
 
 
 # The INT line (supervisor 2026-12-16, derived here and pinned by tests/test_chaos_finale_mana_
 # storm_1216.py): at Lv50 with the proficiency at EXPERT (1400: cost 58; about 153 casts from 0 --
 # 15 anywhere, 38 deeper than 40F, 100 deeper than 45F -- which no rule casts yet) a full MP must
-# cast MIN_CASTS_PER_MP storms, and the failure must be at most MAX_FAILURE.  18/170 (index 32) is
+# cast INT_LINE_CASTS storms, and the failure must be at most MAX_FAILURE.  18/170 (index 32) is
 # the lowest INT doing both for an Amberite with no glove or weight penalty: 358 MP, 6 casts, 27%
 # failure; 18/160-169 has 344 MP, 5 casts, 30% (the Restore Mana plan 37 -> 30, the carry 74 -> 60).
 # Without the proficiency (cost 92, 3 casts) the line's plan is 61 and its carry 122: the
 # proficiency is half the plan.  The INT line is reported and gated on the worn board; the
 # readiness reads the board's own casts and failure too (the gloves and the armour weight count
 # there through ``max_mp``).
-MIN_CASTS_PER_MP = 6
+INT_LINE_CASTS = 6
 MAX_FAILURE = 30
 INT_LINE = 188            # 18/170 displayed
 INT_LINE_LABEL = "spell_int_18/170"
+# The casts per full MP the readiness asks (coordinator 2026-12-25; before, the line's 6).  No rule
+# practises the spell (coordinator 2026-12-17), so the character fights at proficiency 0: cost 92,
+# and the most MP an Amberite reaches (430, INT 18/220) casts 4; 6 needs 552.  The whole battle's
+# damage is the Restore Mana plan's (``cast_figures`` counts the real casts per potion: n1-a
+# life-550's owned set, 4 casts at 10%, plans 36 and carries 72), so this row bounds the tempo only.
+MIN_CASTS_PER_MP = 4
+# The readiness rows of the two (spell_finale ``spell_rows``) and the loadout's gates of the same
+# names (equipment_optimizer ``finale_gate_failures``).
+CASTS_GATE, FAILURE_GATE = "mana_storm_casts", "mana_storm_failure"
+
+
+def cumbering_glove_ids(items, storm: StormInputs) -> frozenset[str]:
+    """The owned gloves (equipment_optimizer ``OwnedEquipment`` ids) no set of the finale can wear:
+    they take a quarter of the MP (caster_mana ``glove_penalty``), and with them not even the highest
+    INT casts ``MIN_CASTS_PER_MP``.  The finale's search leaves them out (warrior_optimization): its
+    order sums INT and flags and never sees the MP a pair takes, so it chose ドラゴン・グローブ for
+    n1-a life-550 (322 MP, 3 casts) as a set meeting every gate, and the casts row of the set it
+    chose (spell_finale ``set_figures``) then kept the preparation from starting."""
+    gloves = frozenset(owned.id for owned in items if caster_mana.glove_penalty(owned.item))
+    if not gloves:
+        return gloves
+    dec_mana = any(caster_mana.TR_DEC_MANA in owned.item.known_flags for owned in items)
+    best = projected(storm.level, len(ADJ_MAG_MANA) - 1, storm.exp, dec_mana=dec_mana,
+                     glove_cumbers=True)
+    return frozenset() if best.casts >= MIN_CASTS_PER_MP else gloves
 
 
 def derived_int_line(race_int_adj: int = AMBERITE_INT_ADJ) -> int:
-    """The lowest displayed INT whose Lv50 EXPERT figures meet ``MIN_CASTS_PER_MP`` and
+    """The lowest displayed INT whose Lv50 EXPERT figures meet ``INT_LINE_CASTS`` and
     ``MAX_FAILURE`` (``INT_LINE`` is this for the Amberite)."""
     for value in range(18, 18 + 221):
         row = projected(realm_spells.PY_MAX_LEVEL, int_index(value), realm_spells.SPELL_EXP_EXPERT,
                         race_int_adj=race_int_adj)
-        if row.casts >= MIN_CASTS_PER_MP and row.fail <= MAX_FAILURE:
+        if row.casts >= INT_LINE_CASTS and row.fail <= MAX_FAILURE:
             return value
     return 18 + 220
 
@@ -227,6 +288,6 @@ def board(policy, snapshot) -> Figures:
     fail = realm_spells.unstunned_failure(policy, player, SPELL_ID)
     if fail is None:
         fail = failure(player.level, realm_spells._int_index(player) or 0)
-    return figures(player.level, int(getattr(player, "max_mp", 0) or 0), spell_cost, fail,
-                   remaining_targets(snapshot))
+    return cast_figures(player.level, int(getattr(player, "max_mp", 0) or 0), spell_cost, fail,
+                        remaining_targets(snapshot))
 

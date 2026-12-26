@@ -4,9 +4,12 @@ Owner 2026-12-16 (verbatim): 「n1-a 混沌の戦士(カオス)は最終戦を�
 ことが多い。最終戦用の準備をしておいて」.  Supervisor 2026-12-16 (chaos-finale-mana-storm-1216, stage
 a): the Chaos Warrior's finale (finale_style ``SPELL``) is the DEVICE plan with Mana Storm as the
 attack.  Its battle is written (angband_finale_battle ``_storm_key``, ``spell_out``); its
-preparation phase is not (``PREPARATION_IMPLEMENTED``), so the style is not played (finale_style
-``ACTIVE_STYLES``) and the readiness is never ready: the character explores under the 95F cap and
-fights in melee below it, exactly as before.
+preparation phase is the DEVICE's (finale_prep; coordinator 2026-12-25) with this module's rows,
+so the style is played (finale_style ``ACTIVE_STYLES``).  While a supply or a ``spell`` row is
+unmet (angband_finale ``unowned``) no step starts and no circuit holds the town for the spell:
+the character explores under the 95F cap and fights in melee below it.  From the 95F recall depth
+the ordinary holds of the preparation apply (angband_finale ``preparing``: no guardian or unique
+hunted, the Black Market's gold to the finale's supplies first).
 
 * ``candidate``: the SPELL style with the Serpent of Chaos alive, at any level -- the preparation
   starts now (the book is bought and learned from Lv42 / Lv45: realm_spell_book, realm_spells).
@@ -28,6 +31,8 @@ fights in melee below it, exactly as before.
   - ``battle_loop``: not ready while the preparation phase is not written (``PREPARATION_REASON``).
 * ``kept_supply`` (item_fate ``supply_kept``): a stack of the carry's kinds is never sold or
   destroyed while the rest of the owned stock (pack and Home) is short of its count, from now on.
+* ``gear_keep_reason`` (item_need ``keep_reason``): the pieces of the set the finale wears are never
+  sold, destroyed or spent on a fund.
 * ``reserve_due`` (healing_reserve ``finale_reserve``): the ordinary heals stop drinking the
   Healing family below the carry only once the finale is near -- Mana Storm learned, the fourth
   book owned and the 95F recall depth reached (coordinator 2026-12-16: before that the character
@@ -35,18 +40,18 @@ fights in melee below it, exactly as before.
 """
 from __future__ import annotations
 
-from hengbot import ability_sources, finale_style, mana_storm, realm_spells
+from hengbot import ability_sources, caster_mana, finale_style, mana_storm, realm_spells
 
-# The battle is written (angband_finale_battle ``_storm_key`` and ``spell_out``); the preparation
-# phase is not: finale_prep's check step searches the Rockets' rank and its ammunition and food
-# steps are the Magic-Eater's, so the style is not played and the ``battle_loop`` row names that.
+# The battle is written (angband_finale_battle ``_storm_key`` and ``spell_out``), and the
+# preparation phase (finale_prep, coordinator 2026-12-25).
 BATTLE_PROVIDER_IMPLEMENTED = True
-PREPARATION_IMPLEMENTED = False
+PREPARATION_IMPLEMENTED = True
 PREPARATION_REASON = "spell preparation phase not implemented"
 STORM_REASON = "angband-finale:mana-storm"   # angband_finale_battle ``_storm_key``
 BLIND_GATE = "resist_blind"   # ``board_missing``: in place of the DEVICE's blindness-or-light
 BOOK_ROW = "book_chaos_4"
 BOOK_COPIES = 1
+BOOK_KIND = (realm_spells.CHAOS.book_tval, mana_storm.BOOK)
 SERPENT_QUEST = 9          # lib/edit/quests 009_SerpentOfChaos
 CON_INDEX, INT_INDEX = 4, 1   # PlayerState.stat_use order (STR, INT, WIS, DEX, CON, CHR)
 
@@ -60,11 +65,46 @@ def candidate(snapshot) -> bool:
     return quest is None or quest.status not in angband_finale.DONE_STATUSES
 
 
+def _worn_dec_mana(snapshot) -> bool:
+    return any(caster_mana.TR_DEC_MANA in item.known_flags for item in snapshot.equipment)
+
+
+def set_figures(policy, snapshot, entry) -> mana_storm.Figures:
+    """The plan with the set ``entry`` (equipment_optimizer ``EvaluatedLoadout``) worn: its INT, its
+    DEC_MANA and EASY_SPELL, and the maximum MP after its gloves and armour weight (caster_mana),
+    at the proficiency the last spell list's cost shows; the remaining targets."""
+    player = snapshot.player
+    profile = caster_mana.caster_mana(player.class_id)
+    slots = tuple((slot, owned.item) for slot, owned in entry.loadout.slots)
+    flags = entry.loadout.flags | entry.metrics.finale_reading.intrinsic_flags
+    dec_mana = caster_mana.TR_DEC_MANA in flags
+    exp = mana_storm.proficiency_at(realm_spells.cost(policy, mana_storm.SPELL_ID),
+                                    dec_mana=_worn_dec_mana(snapshot))
+    row = mana_storm.projected(
+        player.level, mana_storm.int_index(entry.metrics.finale_reading.intelligence), exp,
+        dec_mana=dec_mana, easy_spell=caster_mana.TR_EASY_SPELL in flags,
+        glove_cumbers=any(slot == "arms" and caster_mana.glove_penalty(item)
+                          for slot, item in slots),
+        armour_weight=caster_mana.armour_weight(slots, profile))
+    return mana_storm.cast_figures(row.level, row.max_mp, row.cost, row.fail,
+                                   mana_storm.remaining_targets(snapshot))
+
+
+def storm_plan(policy, snapshot) -> mana_storm.Figures:
+    """The plan the preparation reads: the set the read-only search chose from the owned gear
+    (angband_finale ``owned_set``), which the finale wears, else the worn board's."""
+    from hengbot import angband_finale  # import cycle
+    best = angband_finale.owned_set(policy) if snapshot.in_town else None
+    if best is None or getattr(best.metrics, "finale_reading", None) is None:
+        return mana_storm.board(policy, snapshot)
+    return set_figures(policy, snapshot, best)
+
+
 def _carry(policy, snapshot) -> dict:
     """{kind: count}: the DEVICE carry and the plan's Restore Mana (None: not computable)."""
     from hengbot import angband_finale  # import cycle
     carry = dict(angband_finale.CARRY)
-    carry[angband_finale.RESTORE_MANA] = mana_storm.board(policy, snapshot).carry
+    carry[angband_finale.RESTORE_MANA] = storm_plan(policy, snapshot).carry
     return carry
 
 
@@ -147,12 +187,12 @@ def supply_rows(policy, snapshot, *, owned: bool = True) -> dict:
 
 
 def spell_rows(policy, snapshot) -> dict:
-    """The spell's conditions on this board (mana_storm ``board``)."""
-    figures = mana_storm.board(policy, snapshot)
+    """The spell's conditions, with the owned set the finale wears (``storm_plan``)."""
+    plan = storm_plan(policy, snapshot)
     rows = {"mana_storm": {"ready": realm_spells.learned(policy, mana_storm.SPELL_ID)},
-            "mana_storm_casts": _row(figures.casts, mana_storm.MIN_CASTS_PER_MP)}
-    rows["mana_storm_failure"] = {"measured": figures.fail, "required": mana_storm.MAX_FAILURE,
-                                  "ready": figures.fail <= mana_storm.MAX_FAILURE}
+            mana_storm.CASTS_GATE: _row(plan.casts, mana_storm.MIN_CASTS_PER_MP)}
+    rows[mana_storm.FAILURE_GATE] = {"measured": plan.fail, "required": mana_storm.MAX_FAILURE,
+                                     "ready": plan.fail <= mana_storm.MAX_FAILURE}
     realm = realm_spells.realm_of(policy, snapshot)
     if realm is None or realm.realm_id != realm_spells.REALM_CHAOS:
         rows["realm"] = {"ready": False}
@@ -165,12 +205,12 @@ def _stat(snapshot, index: int) -> int | None:
 
 
 def board_missing(policy, snapshot) -> list:
-    """The DEVICE gates the worn board misses (angband_finale ``board_missing``) with resist
+    """The DEVICE gates the worn board misses (angband_finale ``gear_missing``) with resist
     blindness in place of its blindness-or-light, CON 18/200 and the INT line."""
     from hengbot import angband_finale  # import cycle
     from hengbot.equipment_optimizer import FINALE_CON_GATE, FINALE_CON_MINIMUM
     either = "|".join(angband_finale.BLIND_OR_LITE)
-    missing = [name for name in angband_finale.board_missing(policy, snapshot) if name != either]
+    missing = [name for name in angband_finale.gear_missing(policy, snapshot) if name != either]
     # The cast command is refused while blind (cmd-spell.cpp:948), and Oberon casts BLIND and
     # BRAIN_SMASH (MonraceDefinitions.jsonc:52087, :52094; resisted only by resist blindness,
     # mspell-status.cpp:311, effect-player-spirit.cpp:119): the DEVICE's resist light in its
@@ -185,19 +225,42 @@ def board_missing(policy, snapshot) -> list:
     return sorted(missing)
 
 
+def set_gates(policy, snapshot, entry) -> set:
+    """The gates of the finale's rank the set ``entry`` misses (equipment_optimizer
+    ``finale_missing``), its casts and failure read with its gloves and armour weight
+    (``set_figures``), which the rank does not sum."""
+    from hengbot.equipment_optimizer import finale_missing
+    plan = set_figures(policy, snapshot, entry)
+    missing = set(finale_missing(entry)) - {mana_storm.CASTS_GATE, mana_storm.FAILURE_GATE}
+    if plan.casts < mana_storm.MIN_CASTS_PER_MP:
+        missing.add(mana_storm.CASTS_GATE)
+    if plan.fail > mana_storm.MAX_FAILURE:
+        missing.add(mana_storm.FAILURE_GATE)
+    return missing
+
+
 def readiness(policy, snapshot) -> dict:
-    """The rows on this board (record and report only: never ready before stage b)."""
+    """The rows on this board; ``equipment_owned`` as the DEVICE's (angband_finale
+    ``owned_missing``: the set the read-only search chose from the owned gear, else the worn)."""
+    from hengbot import angband_finale  # import cycle
     worn = board_missing(policy, snapshot)
+    chosen = angband_finale.owned_missing(policy, snapshot)
+    owned_gear = worn if chosen is None else chosen
     report = {
         "style": finale_style.SPELL,
         "owned": supply_rows(policy, snapshot),
         "carried": supply_rows(policy, snapshot, owned=False),
         "spell": spell_rows(policy, snapshot),
-        "equipment_owned": {"missing": list(worn), "ready": not worn, "judged": "worn"},
+        "equipment_owned": {"missing": list(owned_gear), "ready": not owned_gear,
+                            "judged": "worn" if chosen is None else "owned-search",
+                            # Which answer gave the set (finale_owned_answer ``SOURCES``).
+                            "source": angband_finale.memory(policy).owned_source,
+                            "best": (angband_finale.owned_figures(policy)
+                                     if chosen is not None else None)},
         "equipment_worn": {"missing": list(worn), "ready": not worn},
         "battle_loop": {"ready": PREPARATION_IMPLEMENTED,
                         "reason": None if PREPARATION_IMPLEMENTED else PREPARATION_REASON},
-        "figures": mana_storm.board(policy, snapshot).as_dict(),
+        "figures": storm_plan(policy, snapshot).as_dict(),
         "int_line": mana_storm.INT_LINE,
     }
     report["ready"] = ready(report)
@@ -222,6 +285,25 @@ def kept_supply(policy, snapshot, item) -> bool:
         return False
     count = carry[kind]
     return count is None or angband_finale.owned(policy, snapshot, kind) - item.count < count
+
+
+def gear_keep_reason(policy, snapshot, item) -> str | None:
+    """``spell-finale-gear``: a piece of the set the finale wears (angband_finale ``owned_set``: the
+    finale search's choice from the owned gear), wherever it lies, for item_need ``keep_reason`` --
+    the one answer every sale, destruction and fund asks -- as melee_finale ``gear_keep_reason`` is
+    for that style.  From the set's first search on (it is kept across the trips); None before it,
+    and while the finale is not near (angband_finale ``preparing``)."""
+    if snapshot is None or not getattr(item, "is_equipment", False) or not candidate(snapshot):
+        return None
+    from hengbot import angband_finale  # import cycle
+    best = angband_finale.owned_set(policy) if angband_finale.preparing(snapshot) else None
+    if best is None:
+        return None
+    from hengbot.equipment_optimizer import equipment_move_identity
+    identity = equipment_move_identity(item)
+    kept = any(equipment_move_identity(owned.item) == identity
+               for _slot, owned in best.loadout.slots)
+    return "spell-finale-gear" if kept else None
 
 
 def reserve_due(policy, snapshot) -> bool:

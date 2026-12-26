@@ -65,6 +65,7 @@ TVAL_WAND = 65
 # crown, cloak, the three armours, light, amulet.
 # The hand weapons (do_cmd_wield's DIGGING, HAFTED, POLEARM, SWORD).
 WEAPON_TVALS = frozenset({20, 21, 22, 23})
+TVAL_SHIELD, TVAL_RING = 34, 45
 SINGLE_SLOTS = {19: "bow", 30: "feet", 31: "arms", 32: "head", 33: "head", 35: "outer",
                 36: "body", 37: "body", 38: "body", 39: "light", 40: "neck"}
 
@@ -365,7 +366,9 @@ class TownVisit:
     def wear(self, raw, command, selector, answer=""):
         """``w`` a pack item into its one slot (the worn piece there to the pack), ``t`` a slot's
         piece to the pack.  DECLARED CONSTRUCTED: the slots one kind fills alone
-        (``SINGLE_SLOTS``) and the two hands' weapons (``_wield_weapon``); a ring, a shield or a
+        (``SINGLE_SLOTS``), a ring into the finger its prompt's answer names (cmd-equipment.cpp
+        :200-218, ``(`` the main one, ``)`` the other) and the two hands' weapons
+        (``_wield_weapon``), a shield beside one weapon (``_shield_slot``); a
         weight is not modelled."""
         if command == "w":
             item = self._pack_item(raw, selector)
@@ -373,6 +376,10 @@ class TownVisit:
                 self._wield_weapon(raw, item, answer)
                 return
             slot = SINGLE_SLOTS.get(item["tval"])
+            if item["tval"] == TVAL_RING:
+                slot, answer = {"(": "main_ring", ")": "sub_ring"}.get(answer), ""
+            elif item["tval"] == TVAL_SHIELD:
+                slot = self._shield_slot(raw)
             if slot is None or answer:
                 raise UnknownKey((command + selector + answer, item["name"],
                                   self.policy.last_reason))
@@ -456,6 +463,16 @@ class TownVisit:
     def _worn(raw, slot):
         return next((it for it in raw["equipment"] if it.get("slot") == slot), None)
 
+    def _shield_slot(self, raw):
+        """The hand a shield goes to without a prompt (object-info.cpp ``wield_slot``, the
+        SHIELD case of cmd-equipment.cpp do_cmd_wield): the one that holds no weapon; None (not
+        modelled) when both hold one or neither does."""
+        armed = {slot: (self._worn(raw, slot) or {}).get("tval") in WEAPON_TVALS
+                 for slot in ("main_hand", "sub_hand")}
+        if armed["main_hand"] == armed["sub_hand"]:
+            return None
+        return "sub_hand" if armed["main_hand"] else "main_hand"
+
     def _verify_equip_slot(self, raw, slot):
         """The hand left empty by a take-off (do_cmd_takeoff -> verify_equip_slot,
         cmd-item/cmd-equipment.cpp:394-395, action/weapon-shield.cpp:23-80): an emptied main hand
@@ -532,7 +549,7 @@ class TownVisit:
                 continue
             # A wield's prompt answer (the dual-wield question's ``y``/``n``) follows its selector
             # inside a store as outside (``reply``'s ``([wt])([a-zA-Z])([a-zA-Z]?)``).
-            wear = re.match(r"(w)([a-zA-Z])([yn]?)|(t)([a-zA-Z])()", rest)
+            wear = re.match(r"(w)([a-zA-Z])([yn()]?)|(t)([a-zA-Z])()", rest)
             if wear:
                 groups = wear.groups()
                 self.wear(raw, *(groups[:3] if groups[0] else groups[3:]))
@@ -709,7 +726,7 @@ class TownVisit:
             self._pack_item(following, inscribe.group(1))["inscription"] = inscribe.group(2)
             self.events.append(("inscribe", inscribe.group(1), inscribe.group(2)))
             return following
-        wear = re.fullmatch(r"([wt])([a-zA-Z])([a-zA-Z]?)", key)
+        wear = re.fullmatch(r"([wt])([a-zA-Z])([a-zA-Z()]?)", key)
         if wear:
             self.wear(following, *wear.groups())
             return following
