@@ -72,7 +72,8 @@ phase enters ``home`` and ``loadout`` only with no swap under way: the order of 
 changes under a swap (n1-b life-411 2026-11-20 22:29-22:32: a swap through Home failed half done
 when the order changed mid-visit).  A step that cannot complete stops the phase with a named reason
 (``stopped``): the visit goes on as the 95F exploration (no cap lift), and the next town visit may
-enter again.  The departure's read of the recall while a step before ``recall`` runs stops the phase
+enter again.  A supply short that a shop or the Black Market sells is no stop: the phase goes back to
+idle and the ordinary preparation buys it (``_lift_to_buy``).  The departure's read of the recall while a step before ``recall`` runs stops the phase
 (``departure_reached``): the town had nothing left to do for that step.
 """
 from __future__ import annotations
@@ -169,6 +170,25 @@ def _stop(policy, held: Phase, reason: str) -> None:
     if errand.request is not None and errand.request.purpose == PURPOSE:
         errand.cancel_unposted()
     _go(policy, held, STOPPED, reason)
+
+
+def _lift_to_buy(policy, held: Phase, names, note: str) -> bool:
+    """The supplies ``names`` are not owned and a shop or the Black Market sells each: the phase goes
+    back to idle instead of stopping (coordinator 2026-12-27).  The ordinary preparation buys them
+    within its gold or dives for it (finale_hold), and the phase enters again once they are owned.
+    A stop held the town while Angband's recall was refused (``finale-prep-stopped``: n1-a life-550
+    2026-12-27 03:52:08).  False (the caller's named stop) for a supply no shop sells, or one the
+    readiness counts as owned."""
+    from hengbot import angband_finale, finale_hold
+    short = angband_finale.unowned(angband_finale.memory(policy).report or {})
+    sold = finale_hold.TOWN_SUPPLIES | finale_hold.BLACK_MARKET_SUPPLIES
+    if not names or not set(names) <= sold & set(short):
+        return False
+    log = held.log
+    _reset(held)
+    held.log = log
+    held.log.append((policy._decision_sequence, IDLE, f"{note}:{','.join(names)}"))
+    return True
 
 
 def _reset(held: Phase) -> None:
@@ -632,8 +652,9 @@ def observe(policy, snapshot, rows: dict | None) -> None:
     if held.step == HOME:
         if not _home_current(policy):
             return
-        if angband_finale.unowned(rows):
-            _stop(policy, held, "home:supplies-not-owned")
+        if short := angband_finale.unowned(rows):
+            if not _lift_to_buy(policy, held, short, "home"):
+                _stop(policy, held, "home:supplies-not-owned")
             return
         policy._angband_finale_feasibility = None
         _go(policy, held, CHECK)
@@ -938,6 +959,7 @@ def town_key(policy, snapshot) -> str | None:
         return _food_key(policy, snapshot, held)
     if held.step != SUPPLIES or policy._home_errand.active:
         return None
+    from hengbot import angband_finale
     from hengbot.home_errand import HomeErrandRequest
     short = _short_stack(policy, snapshot)
     if short is None:
@@ -953,7 +975,8 @@ def town_key(policy, snapshot) -> str | None:
             # 2026-11-21 11:32:56: the full-home-sale take emptied the catalogue and the step
             # stopped as not-at-home with 98 Healing there): read it again first.
             return _read_home_key(policy, snapshot)
-        _stop(policy, held, f"supplies:not-at-home:{kind[0]}-{kind[1]}")
+        if not _lift_to_buy(policy, held, (angband_finale.SUPPLY_NAMES.get(kind, ""),), "supplies"):
+            _stop(policy, held, f"supplies:not-at-home:{kind[0]}-{kind[1]}")
         return None
     policy._file_home_errand(
         snapshot, HomeErrandRequest(policy._item_signature(stack), min(missing, stack.count),

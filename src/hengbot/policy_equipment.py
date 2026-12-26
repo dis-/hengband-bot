@@ -7,7 +7,7 @@ from hengbot import approach_answer, depth_gap_gear, destination_band_floor, hom
 from hengbot import equipment_rules, equipment_visit_journal, haste_sustain
 from hengbot import item_fate, town_pack_headroom
 from hengbot import suppression_take
-from hengbot import finale_owned_answer, loadout_memory
+from hengbot import finale_hold, finale_owned_answer, loadout_memory
 from hengbot.item_identity import display_signature
 from hengbot.equipment_class_profile import EQUIPMENT_CLASS_PROFILES
 from hengbot.item_reservation import reserved_item_command, reservation_verdict
@@ -2243,6 +2243,14 @@ class EquipmentMixin:
             if remembered:
                 finale_owned_answer.keep_visit_answer(
                     self, snapshot, owned_answer, memory["search_memory"], search_catalog)
+                if (angband_finale.memory(self).owned_source == "none"
+                        and finale_hold.applies(self, snapshot)):
+                    # Angband's recall refused (96F+): no dive follows, so no background answer
+                    # comes, and the worn gear's rows would stop the town (finale_owned_answer).
+                    angband_finale.keep_owned_best(self, snapshot, prepare_warrior_optimization(
+                        snapshot, search_catalog, self._monrace_knowledge,
+                        **{**optimizer_inputs, "loadout_report_path": None},
+                        finale=True, cap_lifted=True, **memory_inputs()))
             else:
                 angband_finale.keep_owned_best(self, snapshot, owned_answer)
         # The phase's check step ends on its search (no decision holds the swap after it), and
