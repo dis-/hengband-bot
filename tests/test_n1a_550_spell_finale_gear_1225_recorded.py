@@ -20,8 +20,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import mock
 
-from hengbot import (angband_finale, caster_mana, item_need, loadout_memory, loadout_worker, mana_storm,
-                     spell_finale, warrior_optimization)
+from hengbot import (angband_finale, best_case_gear, caster_mana, item_need, loadout_memory,
+                     loadout_worker, mana_storm, spell_finale, warrior_optimization)
 from hengbot.equipment_optimizer import finale_missing
 from hengbot.model import DUNGEON_ANGBAND
 from hengbot.speed_valuation import loadout_speed
@@ -140,6 +140,25 @@ class SpellFinaleGear1225Test(unittest.TestCase):
         # At a proficiency whose cost leaves 4 casts with them on, they are candidates.
         self.assertEqual(mana_storm.cumbering_glove_ids(
             self.catalog, mana_storm.StormInputs(50, 118, 0, exp=1400)), frozenset())
+
+    # TEST_FAKERY_LINT_ALLOW: recorded-mutated: an unread pair of gloves made of the recorded cast-cutting pair
+    def test_an_unread_pair_is_not_judged_against_gloves_the_finale_leaves_out(self):
+        """best_case_gear ``finale_frontier`` leaves out what the finale's search leaves out
+        (warrior_optimization ``finale_left_out_ids``, coordinator 2026-12-26): a best case that
+        casts is not dominated by ドラゴン・グローブ, which no finale set can wear."""
+        cutting = next(owned for owned in self.catalog if owned.item.name.startswith("ドラゴン・グローブ"))
+        dexterity = min(caster_mana.GLOVE_EXEMPT_PVAL_FLAGS)
+        unread = replace(cutting, id="home:unread~0", item=replace(
+            cutting.item, name="unread gloves", ac=0, to_a=0, pval=2, fully_known=True,
+            known_flags=frozenset({dexterity})))
+        job = {"snapshot": self.board, "items": (cutting, unread), "inputs": self.inputs}
+        left_out = warrior_optimization.finale_left_out_ids(
+            self.board, job["items"], self.inputs["calibration"], self.inputs["storm_cost"])
+        self.assertEqual(left_out, {cutting.id})
+        self.assertEqual(best_case_gear.finale_frontier(job, job["items"]), {unread.id})
+        # Without the shared answer the pair the finale never wears stood over it (sold unread).
+        with mock.patch.object(warrior_optimization, "finale_left_out_ids", lambda *_args: frozenset()):
+            self.assertEqual(best_case_gear.finale_frontier(job, job["items"]), {cutting.id})
 
     def test_the_ordinary_search_reads_no_storm(self):
         """Only the finale's search carries the storm's inputs: the exploration's order is as it was."""

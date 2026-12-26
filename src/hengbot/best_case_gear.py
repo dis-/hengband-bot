@@ -250,7 +250,10 @@ def finale_frontier(job: dict, items: tuple[OwnedEquipment, ...]) -> frozenset[s
                 | {TR_RES_CURSE, TR_RES_BLIND, TR_RES_LITE, TR_TELEPATHY, TR_SUST_INT,
                    finale_search.TR_DEC_MANA, finale_search.TR_EASY_SPELL}
                 | {ABILITY_FLAG[ability] for ability in required_abilities(DEPTH_BANDS[0])})
-    excluded = job["inputs"].get("search_excluded_item_ids", frozenset())
+    from hengbot.warrior_optimization import finale_left_out_ids
+    excluded = (job["inputs"].get("search_excluded_item_ids", frozenset())
+                | finale_left_out_ids(job["snapshot"], items, job["inputs"].get("calibration"),
+                                      job["inputs"].get("storm_cost")))
     # A best case no better than a read piece is dominated by it.
     legal = sorted((owned for owned in items
                     if owned.exploration_legal and owned.id not in excluded),

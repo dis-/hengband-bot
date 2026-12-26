@@ -1005,6 +1005,31 @@ def optimization_blockers(
     return tuple(blockers)
 
 
+def storm_inputs(snapshot: Snapshot, items: Iterable[OwnedEquipment],
+                 calibration: CharacterCalibration, storm_cost: int | None) -> mana_storm.StormInputs:
+    """The character's own Mana Storm figures, for the ``SPELL`` style's finale search."""
+    stats = loadout_natural_stats(calibration, snapshot.player)
+    adjustments = calibration.intrinsic_adjustments or (0,) * 6
+    return mana_storm.StormInputs(
+        level=snapshot.player.level, natural_int=stats[1], intrinsic_int=adjustments[1],
+        exp=mana_storm.proficiency_at(
+            storm_cost, dec_mana=caster_mana.TR_DEC_MANA in current_loadout(items).flags))
+
+
+def finale_left_out_ids(snapshot: Snapshot, items: Iterable[OwnedEquipment],
+                        calibration: CharacterCalibration | None,
+                        storm_cost: int | None) -> frozenset[str]:
+    """The pieces no finale set of the character's style may wear (mana_storm
+    ``cumbering_glove_ids``), out of the finale's search here and out of the best-case judgement's
+    field (best_case_gear ``finale_frontier``): one answer, so neither takes for the best a pair the
+    other leaves out."""
+    if calibration is None or not finale_style.spell(snapshot):
+        return frozenset()
+    items = tuple(items)
+    return mana_storm.cumbering_glove_ids(
+        items, storm_inputs(snapshot, items, calibration, storm_cost))
+
+
 def prepare_warrior_optimization(
     snapshot: Snapshot,
     items: tuple[OwnedEquipment, ...],
@@ -1205,11 +1230,8 @@ def prepare_warrior_optimization(
         intrinsic_wis=adjustments[2],
     )
     if finale and finale_style.spell(snapshot):
-        inputs = replace(inputs, storm=mana_storm.StormInputs(
-            level=player.level, natural_int=stats[1], intrinsic_int=adjustments[1],
-            exp=mana_storm.proficiency_at(
-                storm_cost, dec_mana=caster_mana.TR_DEC_MANA in current.flags)))
-        search_excluded_item_ids |= mana_storm.cumbering_glove_ids(items, inputs.storm)
+        inputs = replace(inputs, storm=storm_inputs(snapshot, items, calibration, storm_cost))
+        search_excluded_item_ids |= finale_left_out_ids(snapshot, items, calibration, storm_cost)
     evaluator = (
         evaluator_cache.get(inputs, encounters, offense_encounters)
         if evaluator_cache is not None
