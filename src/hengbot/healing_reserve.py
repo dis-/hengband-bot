@@ -16,7 +16,8 @@ Owner 2026-12-03 (verbatim): 「n1-cのプレイタイムを考えると体力�
     count, the ordinary rule does not drink it at all (it goes on as without a potion: rest, fight,
     the owner's 2026-10-03 teleport or recall; for blindness the absorbed Cure Light Wounds and the
     Cure Critical Wounds potion cure in its place).  The gate is the finale's carry (angband_finale
-    ``CARRY``: Healing 30, *Healing* 15, owner 2026-11-20 answer 2) for a Magic-Eater whose
+    ``CARRY``: Healing 30, *Healing* 15, owner 2026-11-20 answer 2, a missing Healing counted as one
+    more *Healing*: ``covered_counts``) for a Magic-Eater whose
     finale is not won (the Serpent's quest not done) while it prepares (the 95F recall depth) or
     stands on a 50F+ floor (deep_admission ``verdict``'s ``deep``, the 50F+ rules' one boundary),
     and the next fixed quest's ``heal_potions`` (its force, the count its entry and supplies
@@ -118,10 +119,11 @@ def finale_reserve(snapshot, policy=None) -> bool:
 
 def gate(policy, snapshot, kind) -> int:
     """The count of ``kind`` the next needed gate asks: the finale's carry (``finale_reserve``,
-    angband_finale ``carry_counts``), the next fixed quest's heal potions; the larger."""
+    angband_finale ``covered_counts``: the *Healing* standing for missing Healing are held as the
+    finale's too, coordinator 2026-12-27), the next fixed quest's heal potions; the larger."""
     if kind not in RESERVE_KINDS or (kind == RESISTANCE and not finale_style.spell(snapshot)):
         return 0
-    finale = (angband_finale.carry_counts(snapshot).get(kind, 0)
+    finale = (angband_finale.covered_counts(policy, snapshot).get(kind, 0)
               if finale_reserve(snapshot, policy) else 0)
     return finale if kind == RESISTANCE else max(finale, _quest_gate(policy, snapshot, kind))
 

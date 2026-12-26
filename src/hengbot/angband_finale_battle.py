@@ -1242,13 +1242,15 @@ def _refill_worth(policy, snapshot) -> bool:
 
 def _heal(policy, snapshot) -> str | None:
     """Owner 2026-11-20 Q3 「取り込んだ体力回復の方が優先度は上」: the absorbed Healing (a reliable
-    staff or rod, me_absorbed_substitutes), else a carried Potion of Healing."""
+    staff or rod, me_absorbed_substitutes), else a carried Potion of Healing, else (coordinator
+    2026-12-27: no Healing left is not no healing potion) a carried *Healing*."""
     from hengbot.me_absorbed_substitutes import item_cast_key
     key = item_cast_key(policy, snapshot, angband_finale.HEALING)
     if key is not None:
         policy.last_reason = ABSORBED_HEAL_REASON
         return key
-    return _quaff(policy, snapshot, angband_finale.HEALING, HEAL_REASON)
+    return (_quaff(policy, snapshot, angband_finale.HEALING, HEAL_REASON)
+            or _quaff(policy, snapshot, angband_finale.STAR_HEALING, STAR_HEAL_REASON))
 
 
 def _rod_list_fresh(policy, snapshot) -> bool:
@@ -1822,8 +1824,8 @@ def _recover_key(policy, snapshot, held: Battle) -> str | None:
 
     Owner 2026-11-21 (verbatim, LOCKED) 「99F 100Fでの休憩は許可していない。薬や取り込んだ体力回復の杖
     などで回復する指示である。」 and 2026-11-26 「満タンにしてから行動するべき」: any deficit takes the
-    absorbed Healing, else a Potion of Healing (``_heal``, Q3's order); with neither left it goes on
-    at once (no rest: the LOCKED line above).
+    absorbed Healing, else a Potion of Healing, else a *Healing* (``_heal``); with none left it goes
+    on at once (no rest: the LOCKED line above).
     The rests it replaced were cut short by every telepathy-sensed monster's move (n1-b life-411
     Angband 99F 2026-11-21 13:59: 29 rests, 1041 -> 1111 HP, then loop-detected)."""
     if not _safe(policy, snapshot):

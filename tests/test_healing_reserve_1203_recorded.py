@@ -198,7 +198,7 @@ class HealingReservePropertyTest(unittest.TestCase):
         for me, won, preparing, town, depth, quest in itertools.product(
                 (False, True), (False, True), (False, True), (False, True), (30, 49, 50, 84), (0, 10, 40)):
             snapshot = SimpleNamespace(in_town=town, dungeon_level=depth, floor_key=(1, depth, 0))
-            with self.subTest(me=me, won=won, preparing=preparing, town=town, depth=depth, quest=quest),                     mock.patch.object(healing_reserve.finale_style, "device", return_value=me),                     mock.patch.object(healing_reserve, "finale_won", return_value=won),                     mock.patch.object(finale, "preparing", return_value=preparing),                     mock.patch.object(finale, "carry_counts", return_value={kind: 30}),                     mock.patch.object(healing_reserve, "_quest_gate", return_value=quest):
+            with self.subTest(me=me, won=won, preparing=preparing, town=town, depth=depth, quest=quest),                     mock.patch.object(healing_reserve.finale_style, "device", return_value=me),                     mock.patch.object(healing_reserve, "finale_won", return_value=won),                     mock.patch.object(finale, "preparing", return_value=preparing),                     mock.patch.object(finale, "covered_counts", return_value={kind: 30}),                     mock.patch.object(healing_reserve, "_quest_gate", return_value=quest):
                 reserve = me and not won and (preparing or (not town and depth >= 50))
                 self.assertEqual(healing_reserve.gate(mock.Mock(), snapshot, kind),
                                  max(30 if reserve else 0, quest))
@@ -211,7 +211,7 @@ class HealingReservePropertyTest(unittest.TestCase):
         owned = {healing: 1, mana: 68}
         with mock.patch.object(finale, "preparing", return_value=True), \
                 mock.patch.object(finale, "restore_mana_carry", return_value=84), \
-                mock.patch.object(finale, "owned", side_effect=lambda _p, _s, kind: owned[kind]):
+                mock.patch.object(finale, "owned", side_effect=lambda _p, _s, kind: owned.get(kind, 0)):
             shares = {kind: finale.owned_share(mock.Mock(), mock.Mock(), kind) for kind in owned}
             self.assertLess(shares[healing], shares[mana])
             self.assertEqual(finale.owned_share(mock.Mock(), mock.Mock(), (TVAL_POTION, SV_POTION_CURE_CRITICAL)), 1.0)
