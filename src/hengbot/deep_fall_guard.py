@@ -86,6 +86,9 @@ from hengbot.policy_constants import (
 )
 
 SV_ROD_DETECT_TRAP = 0   # sv-definition/sv-rod-types.h (トラップ感知のロッド)
+# The carried devices ``key`` detects the traps with (finale_use asks it too).
+TRAP_DEVICES = frozenset({(TVAL_ROD, SV_ROD_DETECT_TRAP), (TVAL_ROD, SV_ROD_DETECTION),
+                          (TVAL_STAFF, SV_STAFF_DETECT_TRAP)})
 REASON = "deep-fall-guard"
 DETECT_REASON = f"{REASON}:detect-traps"
 ASCEND_REASON = f"{REASON}:ascend"

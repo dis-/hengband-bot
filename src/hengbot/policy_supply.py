@@ -2,7 +2,7 @@ from __future__ import annotations
 from hengbot import angband_finale, food_supply, home_take_admission, meal, pack_weight_answer
 from hengbot import combat_answer, destruction_use, goal_route, lamp_fuel, left_cells, me_capability, me_staff_sequence, random_quest_reserve, unseen_strike, wilderness_exit
 from hengbot import heroism_potion, home_supply_scan, optional_stock, quest_force_rows, quest_supply_gate, torch_release, town_pack_headroom
-from hengbot import home_identify_backlog, quest_board
+from hengbot import finale_prep, home_identify_backlog, quest_board
 from hengbot import blind_teleport_staff, casting_stat_drain, deep_detection_rod, deep_teleport, destruction_means, me_deep_launcher, realm_spell_book, realm_spells, teleport_away_carry
 from hengbot.threat_projection import _with_adjusted_speed
 from hengbot.monster_memory import UNSEEN_GAME_TURNS
@@ -893,7 +893,8 @@ class SupplyMixin:
             and bool(strategy.engagement_plan.get("carry_identify_staff"))
         )
         charges = self._total_identify_staff_charges(snapshot)
-        if self._identify_staff_replaced(snapshot):
+        # The finale's pack left its Identify staves at Home (finale_prep ``packed``).
+        if self._identify_staff_replaced(snapshot) or finale_prep.packed(self):
             return True
         if self._planned_depth() < STAFF_IDENTIFY_MIN_DEPTH:
             if not quest_requires_identify:

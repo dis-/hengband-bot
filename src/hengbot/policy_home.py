@@ -140,17 +140,24 @@ class HomeMixin:
     # An old checkpoint's or a test's dict is read into the container.
     _home_full_relief = ReliefAttribute()
 
-    def _carried_disposal_preserves_departure(self, snapshot, item, count) -> bool:
-        """Probe actual carried counts, including the Identify charge gate."""
+    def _carried_disposal_keeps_supplies(self, snapshot, item, count) -> bool:
+        """No departure supply row (the ledger's) falls short by ``count`` units less of ``item``."""
         probe = replace(snapshot, inventory=tuple(
             replace(i, count=i.count-count) if i is item else i
             for i in snapshot.inventory if i is not item or i.count > count))
         before = self._supply_ledger(snapshot, self._planned_depth())
         after = self._supply_ledger(probe, self._planned_depth())
-        if any(max(0, s.required_departure-s.count) >
-               max(0, before[k].required_departure-before[k].count)
-               for k, s in after.items()):
+        return not any(max(0, s.required_departure-s.count) >
+                       max(0, before[k].required_departure-before[k].count)
+                       for k, s in after.items())
+
+    def _carried_disposal_preserves_departure(self, snapshot, item, count) -> bool:
+        """Probe actual carried counts, including the Identify charge gate."""
+        if not self._carried_disposal_keeps_supplies(snapshot, item, count):
             return False
+        probe = replace(snapshot, inventory=tuple(
+            replace(i, count=i.count-count) if i is item else i
+            for i in snapshot.inventory if i is not item or i.count > count))
         if item.tval == TVAL_STAFF and item.sval == SV_STAFF_IDENTIFY:
             # The release plan may call weak staves surplus while replacing
             # them. Disposal must not manufacture a shortage/rebuy instead.
@@ -4662,12 +4669,13 @@ class HomeMixin:
     def _home_deposit_candidate(
         self, item: InventoryItem, snapshot: Snapshot | None = None
     ) -> bool:
+        if finale_prep.tidy_releases(self, snapshot, item):
+            # The finale's tidy step (coordinator 2026-12-26: to the Home, whatever its ordinary
+            # fate: the 知能の薬 of n1-a life-550's 17:44 town held the step's last slot).
+            return True
         # Owner 2026-11-13: what no consumer uses is sold or destroyed, never shelved.
         if snapshot is not None and item_use_route.surplus(self, snapshot, item):
             return False
-        if finale_prep.tidy_releases(self, snapshot, item):
-            # The melee finale's tidy step: the descent does not carry it (finale_prep).
-            return True
         if self._home_reserve_deposit_item(item):
             return True
         # Junk is destroyed, never shelved (#95 step 1b, owner 2026-10-20).

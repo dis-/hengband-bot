@@ -181,8 +181,9 @@ class MeleePhaseTest(unittest.TestCase):
         """The recorded 23-of-23 pack: the five new kinds of Oberon's column (the supplies step
         takes each into a new stack) and the town's reserve of 4 want 9 free slots.  Of the
         stacks the descent does not carry (i the Resistance potion, l *Remove Curse*, m *Enchant
-        Armour*, v the Orb, w the Halberd; no device: the Rods of Recall and Teleport Other stay)
-        three merge into Home stacks and the Home (240 stacks and more) takes no new one.  Five
+        Armour*, r and s the Staves of Identify, v the Orb, w the Halberd; the Rods of Recall and
+        Teleport Other stay: finale_use ``claim``, coordinator 2026-12-26)
+        three merge into Home stacks and the Home (240 stacks and more) takes no new one.  Seven
         such stacks for nine slots: even an empty Home could not make the room, so the check
         step ends the phase at once by the pack's bound, ``check:tidy-pack-short:9``, nothing
         lifted, the 95F exploration on."""
@@ -196,7 +197,7 @@ class MeleePhaseTest(unittest.TestCase):
                              ["i", "l", "m"])
             self.assertEqual([item.slot for item in
                               finale_prep._release_candidates(policy, self.board)],
-                             ["i", "l", "m", "v", "w"])
+                             ["i", "l", "m", "r", "s", "v", "w"])
             policy._angband_finale_feasibility = search(policy, self.board)
             finale_prep.check_done(policy, self.board)
             self.assertEqual((held.step, held.stopped),
