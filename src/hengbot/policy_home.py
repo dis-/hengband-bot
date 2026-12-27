@@ -7046,7 +7046,7 @@ class HomeMixin:
             self._deferred_home_item_sites = {}
         self._deferred_home_item_sites[signature] = site
 
-    def _release_unservable_home_latches(self) -> None:
+    def _release_unservable_home_latches(self, snapshot: Snapshot | None = None) -> None:
         """Clear the Home latches whose take Home can no longer serve.
 
         A latch routes Home ahead of the town plan for one queued take
@@ -7058,15 +7058,19 @@ class HomeMixin:
         """
         if ((self._home_pending_item is not None or self._home_pending_batch)
                 and self._home_atomic_withdraw_pending is None
-                and STORE_HOME in self._town_store_attempted
-                and self._town_store_blocked_under_applicable_bound(STORE_HOME)):
+                and ((STORE_HOME in self._town_store_attempted
+                      and self._town_store_blocked_under_applicable_bound(STORE_HOME))
+                     or (snapshot is not None
+                         and self._store_settled_for_visit(STORE_HOME, snapshot)))):
             # Home is closed for this visit (its pass closed unsatisfied, or full): no Home
             # page will serve a queued take again, and the departure's Home-settle rescue
             # walks back only while Home was not tried.  The takes are deferred for the
             # visit; what they were for is the supply leaves' (buy) or the next visit's.
             # n1-b life-411 2026-11-20 03:33: the Potion of Resistance take queued before
             # the shop bought it stayed pending behind a closed Home, and the visit stopped
-            # under town:blocked:unmet:home_pending_item_clear.
+            # under town:blocked:unmet:home_pending_item_clear.  A Home settled for the visit
+            # (``_store_settled_for_visit``) refuses the walk the same way (n1-a life-550
+            # 2026-12-27: the take routed every stop to the Home no route walked into).
             for signature in (self._home_pending_item, *self._home_pending_batch):
                 if signature is not None and signature not in self._deferred_home_items:
                     self._defer_home_item(signature, "home-closed-this-visit")
