@@ -25,18 +25,22 @@ logs of four lives against 162 Teleportation reads of that one life.
     means with the higher success first; a scroll never fails).
 
 The blind cast stays threat_escape.blind_teleport_key's (a scroll is never readable blind).
+
+The absorbed Rod of Recall (``absorbed_recall``, supervisor 2026-12-27, n1-d life-025) stands the
+same way where a rung reads Word of Recall in a dungeon: policy ``_recall_in_hand`` finds it last,
+after the scroll, the carried rod and the caster's spell.
 """
 
 from __future__ import annotations
 
 from hengbot import deep_teleport, me_absorbed_substitutes, me_capability, quest_no_teleport
 from hengbot.me_staff_sequence import cast_blocked
-from hengbot.model import SV_SCROLL_TELEPORT, TVAL_SCROLL, InventoryItem
+from hengbot.model import SV_SCROLL_TELEPORT, SV_SCROLL_WORD_OF_RECALL, TVAL_SCROLL, InventoryItem
 
 
 class AbsorbedMeans(InventoryItem):
-    """The absorbed Teleportation standing where a Teleportation scroll is read: the scroll's
-    tval/sval so the escape rules read it as that scroll; never a pack stack."""
+    """The absorbed Teleportation (Recall) standing where a Teleportation (Word of Recall) scroll
+    is read: the scroll's tval/sval so the rules read it as that scroll; never a pack stack."""
 
     @property
     def is_absorbed_means(self) -> bool:
@@ -106,12 +110,63 @@ def departure_urgent(policy, snapshot) -> bool:
     return bool(awake) and policy._predicted_damage(snapshot, awake, turns=1) > 0
 
 
-def absorbed_reliable(policy, snapshot) -> bool:
-    """The absorbed Teleportation's success now is at the reliability line or above."""
+def absorbed_reliable(policy, snapshot, ident=me_absorbed_substitutes.TELEPORTATION) -> bool:
+    """The absorbed power's (Teleportation's) success now is at the reliability line or above."""
     from hengbot import destruction_use  # import cycle
 
-    success = destruction_use.absorbed_success(policy, snapshot, me_absorbed_substitutes.TELEPORTATION)
+    success = destruction_use.absorbed_success(policy, snapshot, ident)
     return success is not None and success >= me_capability.RELIABLE_MIN_SUCCESS
+
+
+RECALL_NAME = "帰還のロッド（取り込み）"
+_RECALL_CAST = "_absorbed_recall_label"  # the label of the last absorbed Recall cast composed
+
+
+def absorbed_recall(policy, snapshot) -> AbsorbedMeans | None:
+    """The absorbed Rod of Recall as a dungeon's Word of Recall now, else None: a power the ``m``
+    command casts on this board (``cast_blocked``), charged, its success at or above the
+    reliability line (owner 2026-11-09).
+
+    In a dungeon only, as the carried rod (policy ``_recall_rod_means``): there the rod's
+    recall_player asks nothing but the recall-depth question the scroll's asks
+    (cmd-zaprod.cpp:86-92, scroll-read-executor.cpp:153-154), while on the surface it opens
+    choose_dungeon, which no cast answers.  A rod list a cast made stale counts no charge until it
+    is shown again (me_powers_refresh ``resume_read_key``, the next board's head, no game time)."""
+    from hengbot import me_device_attacks  # import cycle
+
+    power = me_absorbed_substitutes.RECALL
+    if (snapshot.dungeon_level <= 0 or cast_blocked(snapshot)
+            or power[0] in me_device_attacks.stale_kinds(policy)
+            or not me_capability.has(policy, snapshot, *power)
+            or me_capability.charges(policy, snapshot, *power) <= 0
+            or not absorbed_reliable(policy, snapshot, power)):
+        return None
+    return AbsorbedMeans(slot="absorbed:rod:3", name=RECALL_NAME, count=1, tval=TVAL_SCROLL,
+                         sval=SV_SCROLL_WORD_OF_RECALL, aware=True, known=True)
+
+
+def recall_cast(policy, snapshot) -> str | None:
+    """policy ``_read_key`` of ``absorbed_recall``: the rod cast under the rung's reason with the
+    suffix me_device_attacks_input answers its prompts for; its shown list is stale until read
+    again."""
+    from hengbot import me_device_attacks  # import cycle
+
+    reason = (policy.last_reason or "relocation").removesuffix(me_absorbed_substitutes.CAST_SUFFIX)
+    key = me_absorbed_substitutes.cast(policy, snapshot, me_absorbed_substitutes.RECALL, reason)
+    if key is not None:
+        setattr(policy, _RECALL_CAST, policy.last_reason)
+        me_device_attacks.mark_stale(policy, {me_absorbed_substitutes.RECALL[0]})
+    return key
+
+
+def recall_rung(policy) -> str | None:
+    """The rung whose Word of Recall the standing label cast as the absorbed rod, else None.  The
+    next decision's observers (the escape count, conquest_budget, the stuck streak) read the
+    previous decision's reason by its exact name: they read the scroll's."""
+    label = policy.last_reason
+    if not label or label != getattr(policy, _RECALL_CAST, None):
+        return None
+    return label.removesuffix(me_absorbed_substitutes.CAST_SUFFIX)
 
 
 def relocation_choice(policy, snapshot, teleport):

@@ -18,13 +18,15 @@ has no scroll-count leave of its own (``recall_below_teleports`` 0; QUEST_25 kee
  * no Potion of Healing or stronger is carried (quest_plan_base ``healing_potion_count`` 0), and
  * the teleports in hand -- the Teleportation scrolls plus the absorbed Staff of Teleportation's
    charges -- are down to ``LEAVE_TELEPORT_RESERVE``, and
- * a Scroll of Word of Recall can be read,
+ * a Word of Recall can be read or cast (policy ``_recall_in_hand``: the scroll, the carried rod,
+   the caster's spell, the absorbed rod),
 
 the floor is given up (quest_give_up ``leave_key``: the quest fails) and Recall is read at once, the
-reserve kept for its countdown.  Without a readable Recall nothing changes: a walk over this floor to
-the stair is no leave (owner 2026-11-19 「階段へ逃げず戦い続ける」).  n1-d life-012 won Quest 33 on
+reserve kept for its countdown.  With none of the four means nothing changes: a walk over this floor
+to the stair is no leave (owner 2026-11-19 「階段へ逃げず戦い続ける」).  n1-d life-012 won Quest 33 on
 2026-12-17 with no Healing, no Teleportation scroll and no Recall in the pack (its 01:46-01:51
-captures); with no Recall carried this leave does not touch such a run.
+captures).  Until 2026-12-27 "no Recall" was the pack's; the absorbed rod counts since n1-d life-025
+died there with one charged (supervisor 2026-12-27).
 
 On an 即死 board (coordinator 2026-12-26, n1e-027-q33-sweep-teleport-death-1226) the same leave asks no
 teleport count (``instant_death_leave_key``): no Healing left, the board 即死 (threat_tiers
@@ -50,7 +52,7 @@ from __future__ import annotations
 import math
 
 from hengbot import (
-    me_capability, me_device_attacks, quest_attempt_ledger, quest_entry_supply, quest_give_up,
+    me_absorbed_substitutes, me_capability, me_device_attacks, quest_attempt_ledger, quest_entry_supply, quest_give_up,
     quest_plan_base, threat_tiers,
 )
 from hengbot.policy_constants import REST_MACRO
@@ -126,7 +128,8 @@ def _leave(policy, snapshot, arm: str) -> str | None:
     setattr(policy, ATTRIBUTE, snapshot.floor_key)
     key = quest_give_up.leave_key(policy, snapshot, recall_reason=RECALL_REASON,
                                   stairs_reason=STAIRS_REASON, walk_reason=WALK_REASON)
-    if key is not None and policy.last_reason == RECALL_REASON:
+    if key is not None and policy.last_reason in (
+            RECALL_REASON, RECALL_REASON + me_absorbed_substitutes.CAST_SUFFIX):
         navigator = policy._quest_navigators.get(snapshot.floor_key[2])
         quest_attempt_ledger.note_leave_read(
             policy, snapshot, LEAVE_EVENT, arm=arm, phase=getattr(navigator, "sweep_stage", None),

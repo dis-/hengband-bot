@@ -651,6 +651,8 @@ REGISTRY = (
       "me_powers_refresh: me power refresh pending (no comment at its definition)"),
     S("_absorbed_teleport_casts", "relocation_means", LIFE,
       "relocation_means: (shown staff list's game turn, absorbed Teleportation casts composed since it) (casts_since_shown)"),
+    S("_absorbed_recall_label", "relocation_means", LIFE,
+      "relocation_means: the label of the last absorbed Recall cast composed (recall_rung)"),
     S("_me_power_resume_attempts", "me_powers_refresh", LIFE,
       "me_powers_refresh: kind -> (reads asked, decision sequence of the last) of the restarted process's absorbed-power list reads (resume_read_key)"),
     # realm_spells / realm_spell_book (owner 2026-11-26 「盗賊は魔法を使える」)
@@ -2678,6 +2680,8 @@ RESTART = {
     # anaguma ``_wall_passer_on_floor`` (n1c-248-anaguma-explore-loop-1223).
     "_anaguma_wall_passer_seen": Restart(MAY_BE_LOST, "anaguma",
                                          "the next board that shows the wall-passer reads it again"),
+    "_absorbed_recall_label": Restart(MAY_BE_LOST, "relocation_means",
+                                      "read once, by the decision after the cast"),
     # relocation_means ``casts_since_shown`` (n1c-246-enclosed-teleport-1222): counted against the
     # shown staff list, which is per process too; a restarted process reads the list again
     # (me_powers_refresh ``resume_read_key``) and counts from 0 against it.

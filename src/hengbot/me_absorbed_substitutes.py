@@ -26,8 +26,9 @@ from hengbot import me_capability, me_powers
 from hengbot.magic_eater_devices import power_command_refused
 from hengbot.me_staff_sequence import cast_blocked
 from hengbot.model import (
-    SV_ROD_CURING, SV_ROD_DETECTION, SV_ROD_HEALING, SV_ROD_TELEPORT_AWAY, SV_STAFF_CURE_LIGHT,
-    SV_STAFF_CURING, SV_STAFF_DETECT_EVIL, SV_STAFF_REMOVE_CURSE, SV_STAFF_TELEPORTATION, SV_WAND_TELEPORT_AWAY,
+    SV_ROD_CURING, SV_ROD_DETECTION, SV_ROD_HEALING, SV_ROD_RECALL, SV_ROD_TELEPORT_AWAY,
+    SV_STAFF_CURE_LIGHT, SV_STAFF_CURING, SV_STAFF_DETECT_EVIL, SV_STAFF_REMOVE_CURSE,
+    SV_STAFF_TELEPORTATION, SV_WAND_TELEPORT_AWAY,
 )
 
 
@@ -49,8 +50,9 @@ def _cast_power(ident: tuple) -> me_powers.Power:
 
 
 # The rods cast in place of an item that ask for no direction (baseitem-key.cpp
-# BaseitemKey::is_aiming_rod lists no Healing; cmd-magiceat.cpp asks get_aim_dir only for those).
-_UNAIMED_RODS = frozenset({SV_ROD_HEALING, 10})  # 10: SV_ROD_RESTORATION (sv-rod-types.h)
+# BaseitemKey::is_aiming_rod lists no Healing and no Recall; cmd-magiceat.cpp asks get_aim_dir only
+# for those).
+_UNAIMED_RODS = frozenset({SV_ROD_HEALING, SV_ROD_RECALL, 10})  # 10: SV_ROD_RESTORATION (sv-rod-types.h)
 
 
 # Cure Light Wounds, the blindness cure a blind player casts (status_cure.absorbed_cure_key).
@@ -71,6 +73,9 @@ DETECTION = (("rod", SV_ROD_DETECTION), ("staff", SV_STAFF_DETECT_EVIL))
 # Restoration (全復活, sv-rod-types.h SV_ROD_RESTORATION; cmd-zaprod.cpp restore_all_status), the
 # 99F/100F recovery's drained-stat cure (angband_finale_battle, owner 2026-11-21).
 RESTORATION = ("rod", 10)
+# Recall, the dungeon's Word of Recall once no scroll, carried rod or spell is left
+# (relocation_means ``absorbed_recall``, policy ``_recall_in_hand``).
+RECALL = ("rod", SV_ROD_RECALL)
 
 
 # The utility powers ``cast_key`` sends only when ``me_powers.settles``: me_powers' rows not cast at
@@ -89,7 +94,7 @@ def _build_powers() -> dict:
     powers[CURE_LIGHT] = _cast_power(CURE_LIGHT)
     powers[TELEPORTATION] = _cast_power(TELEPORTATION)
     powers[REMOVE_CURSE] = _cast_power(REMOVE_CURSE)
-    for ident in (*TELEPORT_AWAY, *DETECTION, RESTORATION):
+    for ident in (*TELEPORT_AWAY, *DETECTION, RESTORATION, RECALL):
         powers[ident] = _cast_power(ident)
     # Healing in the arena, where no potion works (arena.py); neither asks for a direction.
     # The staff's is also a ``cast`` row's (Q25, owner 2026-11-09), built above with its names.

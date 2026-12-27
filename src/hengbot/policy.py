@@ -11355,8 +11355,10 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             return takeoff
         from hengbot import relocation_means  # import cycle
         if relocation_means.is_absorbed_means(item):
-            # The absorbed Teleportation in the scroll's place: cast under the rung's reason with
-            # the suffix me_device_attacks_input answers its prompts for.
+            # The absorbed Teleportation or Recall in the scroll's place: cast under the rung's reason
+            # with the suffix me_device_attacks_input answers its prompts for.
+            if item.is_recall_scroll:
+                return relocation_means.recall_cast(self, snapshot)
             from hengbot import me_absorbed_substitutes
             reason = (self.last_reason or "relocation").removesuffix(me_absorbed_substitutes.CAST_SUFFIX)
             cast = me_absorbed_substitutes.cast(self, snapshot, me_absorbed_substitutes.TELEPORTATION, reason)
@@ -14834,12 +14836,19 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
     def _recall_in_hand(self, snapshot: Snapshot) -> InventoryItem | None:
         """What a recall read uses now, the finale's closure aside, else None: a carried scroll;
         with none, the dungeon's charged Rod of Recall (``_recall_rod_means``); else the caster's
-        Word of Recall (the supervisor 2026-11-27, ``_recall_spell_means``).  ``_read_key`` reads,
-        zaps or casts it.  The one answer of ``_find_recall_scroll``, the sensed T1 leave
-        (threat_tiers) and the tiers' escape means (threat_escape)."""
+        Word of Recall (the supervisor 2026-11-27, ``_recall_spell_means``); last, in a dungeon, a
+        Magic-Eater's absorbed Rod of Recall (relocation_means ``absorbed_recall``).  ``_read_key``
+        reads, zaps or casts it.  The one answer of ``_find_recall_scroll``, the sensed T1 leave
+        (threat_tiers) and the tiers' escape means (threat_escape).
+
+        n1-d life-025 (Quest 33, 2026-12-27 13:27:09): its Recall scrolls and Healing spent, 85
+        absorbed teleports to the death, the absorbed Recall charged (7 of 7, 96%) and unread."""
+        from hengbot import relocation_means  # import cycle
+
         return (self._first_item(snapshot, lambda it: it.is_recall_scroll)
                 or self._recall_rod_means(snapshot)
-                or self._recall_spell_means(snapshot))
+                or self._recall_spell_means(snapshot)
+                or relocation_means.absorbed_recall(self, snapshot))
 
     def _recall_rod_means(self, snapshot: Snapshot) -> InventoryItem | None:
         """The charged Rod of Recall as the dungeon's read once no scroll is left, else None.

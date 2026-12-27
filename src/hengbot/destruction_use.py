@@ -430,11 +430,11 @@ def breeder_comeback_recall_key(policy, snapshot) -> str | None:
     recall = policy._find_recall_scroll(snapshot)
     if recall is None:
         return None
+    policy.last_reason = BREEDER_COMEBACK_RECALL_REASON  # before the read: a cast adds its suffix
     key = policy._read_dungeon_recall_scroll_key(snapshot, recall)
     if key is None:
         return None
     return_start.start(policy)
-    policy.last_reason = BREEDER_COMEBACK_RECALL_REASON
     return key
 
 

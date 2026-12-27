@@ -231,6 +231,11 @@ class MagicEaterMenu:
             # teleported away): the executor answers n for every owner (owner 2026-11-06),
             # so the walk leaves it to that answer and resumes at the next screen.
             return None
+        if match.kind is ScreenKind.CONFIRM and executor._is_recall_depth_confirm(match.feature):
+            # Word of Recall (the caster's, or an absorbed Rod of Recall) on a floor shallower
+            # than the saved depth: the executor's own answer for every operation (its
+            # recall-depth rule), the one a scroll read there gets.
+            return None
         if match.kind is ScreenKind.COMMAND and self.command_ends(step, seen, operation):
             operation.continuations.pop(0)
             return None

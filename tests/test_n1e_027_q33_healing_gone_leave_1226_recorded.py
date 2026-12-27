@@ -58,7 +58,8 @@ RECALL_SVAL, SCROLL = 11, 70
 class Deciding:
     """DECLARED CONSTRUCTED: the restored policy of the module docstring."""
 
-    def __init__(self, test: unittest.TestCase):
+    def __init__(self, test: unittest.TestCase, absorbed_recall=True):
+        self.unlisted = () if absorbed_recall else ("帰還",)
         directory = tempfile.TemporaryDirectory()
         test.addCleanup(directory.cleanup)
         self.policy = _policy(Path(directory.name), MONRACE)
@@ -77,7 +78,7 @@ class Deciding:
             self.first = False
             _restore(navigator, CASE["navigator"])
             navigator.sweep_heal_next = False
-            policy._me_device_lists = {kind: (snapshot.turn - 1, tuple(rows))
+            policy._me_device_lists = {kind: (snapshot.turn - 1, tuple(row for row in rows if row["name"] not in self.unlisted))
                                        for kind, (_turn, rows) in CASE["me_device_lists"].items()}
         key = str(policy.choose_key(snapshot))
         policy.confirm_key_posted(key)
@@ -156,11 +157,15 @@ class TheLeaveTest(unittest.TestCase):
 
     # TEST_FAKERY_LINT_ALLOW: recorded-mutated: the life never ran out of Recall; the scroll is taken out of the recorded pack
     def test_without_a_recall_the_teleport_stays(self):
+        """None of the four means (supervisor 2026-12-27): no scroll, no carried rod, no spell and no
+        absorbed Rod of Recall.  The recorded lists hold one: with it the leave casts it."""
         raw = copy.deepcopy(BOARDS[HP_411])
         raw["inventory"] = [item for item in raw["inventory"]
                             if (item["tval"], item["sval"]) != (SCROLL, RECALL_SVAL)]
-        _snapshot, reason, key = Deciding(self).decide(raw)
+        _snapshot, reason, key = Deciding(self, absorbed_recall=False).decide(raw)
         self.assertEqual((reason, key), RECORDED[HP_411])
+        _snapshot, reason, _key = Deciding(self).decide(raw)
+        self.assertEqual(reason, quest_supply_leave.RECALL_REASON + ":absorbed-power")
 
 
 class TheCountdownTest(unittest.TestCase):
