@@ -24393,6 +24393,17 @@
     "delegation": "selected child; no independent success",
     "evidence": "The Scrolls of Recharging still to buy (angband_finale.shortage, owner 2026-11-26 「そろうまで出発しない（他の町も回る）」); no command."
   },
+  "finale_teleport_tour.py:_stat_shortages": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success",
+    "evidence": "{stat-restore category: 1} of the drained stats that hold the Mana Storm finale (supervisor 2026-12-27); no command."
+  },
   "finale_teleport_tour.py:shortages": {
     "classification": "data",
     "rows": [

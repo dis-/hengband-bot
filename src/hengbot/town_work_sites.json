@@ -2109,7 +2109,21 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "casting_stat_drain.py:_undrained_index": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "casting_stat_drain.py:departure_ready": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "casting_stat_drain.py:index_row": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -2138,6 +2152,13 @@
     "delegation": "selected child; no independent success"
   },
   "casting_stat_drain.py:retained_count": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "casting_stat_drain.py:stat_index_of": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -5067,6 +5088,13 @@
     "delegation": "selected child; no independent success"
   },
   "finale_teleport_tour.py:_shortage_costs": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "finale_teleport_tour.py:_stat_shortages": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -22538,6 +22566,13 @@
     "delegation": "selected child; no independent success"
   },
   "spell_finale.py:_worn_dec_mana": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "spell_finale.py:drain_held": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
