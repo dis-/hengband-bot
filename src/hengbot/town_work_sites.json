@@ -475,6 +475,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "angband_finale.py:covered_counts": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "angband_finale.py:destruction_scroll_short": {
     "classification": "data",
     "rows": [
