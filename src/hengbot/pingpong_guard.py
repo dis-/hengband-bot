@@ -17,7 +17,8 @@ sent it, from that cell toward this one) and the previous decision's owner (its 
 ``k * ROUND_TRIPS`` moves on the floor (the town included, a store not) are one round of ``k``
 moves repeated, the round a closed walk back to its first cell over at most
 ``CYCLE_MAX_CELLS`` cells -- A p->q, B q->p twice for two cells (k = 2), wander 1->2, wander
-2->3, retreat 3->2, wander 2->1 twice for three (n1-b life-401, k = 4) -- keyed by the round's
+2->3, retreat 3->2, wander 2->1 twice for three (n1-b life-401, k = 4), at most
+``CYCLE_MAX_MOVES`` moves (n1-a life-550, 2026-12-27: 8 moves over 5 cells) -- keyed by the round's
 owners in order (A, B, ...), the same reason more than once included (the shortest round is
 read first, so a two-cell alternation is read as before):
 
@@ -91,6 +92,8 @@ GIVE_UP_EVENT = "pingpong-give-up"
 GUARD_BOARDS = LOOP_WINDOW
 ROUND_TRIPS = 2
 CYCLE_MAX_CELLS = LOOP_MAX_DISTINCT
+# A closed walk over n cells takes at most 2(n - 1) moves (out along a line of cells and back).
+CYCLE_MAX_MOVES = 2 * (CYCLE_MAX_CELLS - 1)
 WALK_OFFSETS = {key: offset for offset, key in DIRECTION_KEYS.items()}
 
 
@@ -107,7 +110,7 @@ class Move:
 class Guard:
     floor_key: tuple | None = None
     last: Position | None = None               # where the previous board stood
-    moves: deque = field(default_factory=lambda: deque(maxlen=CYCLE_MAX_CELLS * ROUND_TRIPS))
+    moves: deque = field(default_factory=lambda: deque(maxlen=CYCLE_MAX_MOVES * ROUND_TRIPS))
     windows: dict = field(default_factory=dict)  # (A, B, ...) -> last decision of the round's window
     escalated: str | None = None               # this board's escalation event
     report: str | None = None                  # this board's event (decision log)
@@ -137,9 +140,9 @@ def _previous_rank(policy) -> int | None:
 
 
 def _round(moves) -> tuple | None:
-    """The round of ``k`` moves (2 <= k <= CYCLE_MAX_CELLS, the shortest first) that the last
+    """The round of ``k`` moves (2 <= k <= CYCLE_MAX_MOVES, the shortest first) that the last
     ``k * ROUND_TRIPS`` moves repeat, a closed walk back to its first cell (A may be B)."""
-    for k in range(2, CYCLE_MAX_CELLS + 1):
+    for k in range(2, CYCLE_MAX_MOVES + 1):
         if len(moves) < k * ROUND_TRIPS:
             return None
         tail = list(moves)[-k * ROUND_TRIPS:]

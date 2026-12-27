@@ -809,6 +809,11 @@ class NavigationMixin:
         destroyed = sealed_pocket.destroyed_leave_key(self, snapshot)
         if destroyed is not None:
             return destroyed
+        # On a floor the 99F/100F battle holds, its own way out of a sealed pocket (2026-12-27).
+        from hengbot import angband_finale_battle  # import cycle
+        pocket = angband_finale_battle.pocket_key(self, snapshot, melts_answer=False)
+        if pocket is not None:
+            return pocket
         if not quest_locked and self._nav_escape_steps < NAV_ESCAPE_STEP_LIMIT:
             self._nav_escape_steps += 1
             if deep_teleport.movement_refused(self, snapshot):

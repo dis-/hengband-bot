@@ -1238,10 +1238,10 @@ def used_now(policy, snapshot) -> bool:
             and memory.pending[:2] == (snapshot.floor_key, snapshot.turn))
 
 
-def retry_key(policy, snapshot, *, leaving, suffix="") -> str | None:
-    """The use again, leaving ``leaving``, on the decision whose ask falls back after a failed
-    use (``CAST_FAILED``: the board that showed it, or a later one when no rung asked there), in
-    place of the asking rung's fallback; else None and the fallback stands.
+def retry_key(policy, snapshot, **asked) -> str | None:
+    """The use again (``asked``: the arguments ``key`` was asked with), on the decision whose ask
+    falls back after a failed use (``CAST_FAILED``: the board that showed it, or a later one when
+    no rung asked there), in place of the asking rung's fallback; else None and the fallback stands.
 
     Owner 2026-11-14 「敵への対処以前に手段が尽きた時点で帰還させる。」 leaves the floor when the
     means are spent, not when one cast failed: n1-c life-227 (Angband 69-90F, 2026-11-30 23:19 -
@@ -1250,7 +1250,8 @@ def retry_key(policy, snapshot, *, leaving, suffix="") -> str | None:
     holding.  Asked by deep_teleport ``_substitute`` off the 即死 board (on the 即死 board the
     teleport is read first as before, owner 2026-11-14, 2026-11-16 「即死ならテレポートを先」), by
     the emergency ladder at its own use's place beside a follower and by
-    ``before_teleport_away`` (2026-12-06): n1-e life-002 (Angband 90F, 2026-12-06 00:59) failed the absorbed cast beside a follower (no
+    ``before_teleport_away`` (2026-12-06), and by the 99F/100F battle's way out of a sealed pocket
+    (angband_finale_battle ``pocket_key``, 2026-12-27): n1-e life-002 (Angband 90F, 2026-12-06 00:59) failed the absorbed cast beside a follower (no
     teleport counted), and the next board aimed Teleport Away at the follower alone and died to
     the unique left in view.  Every other rung keeps the fallback (the module docstring).
 
@@ -1270,7 +1271,7 @@ def retry_key(policy, snapshot, *, leaving, suffix="") -> str | None:
         return None
     # The failure's fallback (``_falls_back``) is this decision's, asked or not yet.
     memory.fell_back = memory.fallback = None
-    used = key(policy, snapshot, leaving=leaving, suffix=suffix)
+    used = key(policy, snapshot, **asked)
     if used is None:
         memory.fell_back = here  # the rest of the decision keeps the rung's own read
     return used

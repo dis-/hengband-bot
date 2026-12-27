@@ -146,7 +146,7 @@ from dataclasses import dataclass, field
 
 from hengbot import (
     area_mapping, door_detect_cover, hunt_target, left_cells, locked_doors, me_capability, me_powers,
-    retreat_enclosure, search_ban, search_coverage, walk_vetoes,
+    retreat_enclosure, sealed_pocket, search_ban, search_coverage, walk_vetoes,
 )
 from hengbot import game_messages
 from hengbot.item_reservation import reserved_item_command
@@ -861,6 +861,11 @@ def loop_key(policy, snapshot: Snapshot) -> str | None:
     door = _door_search_key(policy, snapshot, memory, routes)
     if door is not None:
         return door
+    if search_ban.banned(snapshot) and sealed_pocket.sealed_region(policy, snapshot) is not None:
+        # No walk leaves the region and no search may open it here: no lap to make, only the melt
+        # out (elsewhere the laps bring the door search round).  n1-a life-550 (Angband 99F,
+        # 2026-12-27): 8 steps over 5 cells, again and again until the loop detector stopped it.
+        return sealed_pocket.key(policy, snapshot)
     if memory.stops and any(memory.stop_radius.values()):
         wait = _redetect_wait(policy, snapshot, memory, _lap_left(policy, snapshot, memory))
         if wait:
