@@ -121,6 +121,8 @@ class Guard:
     routed: dict = field(default_factory=dict)
     # The town goals given up on this visit: (town id, target) (``town_route``).
     given_up: set = field(default_factory=set)
+    # The cells of the round escalated here while the player stands on them (``circled``).
+    circled: frozenset = frozenset()
 
 
 def _guard(policy, snapshot) -> Guard:
@@ -174,6 +176,8 @@ def observe(policy, snapshot) -> None:
     trips, record the winner's left cell (or escalate a pair seen before)."""
     guard = _guard(policy, snapshot)
     guard.report = guard.escalated = None
+    if snapshot.player.position not in getattr(guard, "circled", ()):  # restored checkpoints predate it
+        guard.circled = frozenset()
     guard.routed = {}
     if snapshot.store is not None:
         guard.last = None
@@ -213,6 +217,7 @@ def observe(policy, snapshot) -> None:
         if snapshot.in_town:
             _town_escalation(policy, snapshot, guard, round_, winner, names)
             return
+        guard.circled = frozenset(move.origin for move in round_)
         guard.report = guard.escalated = f"{ESCALATE_EVENT}:{label}"
         policy._nav_exhausted = True
         return
@@ -326,6 +331,23 @@ def report(policy) -> str | None:
     """This board's event for the decision log (``pingpong`` / ``pingpong-escalate``)."""
     guard = getattr(policy, MEMORY, None)
     return None if guard is None else guard.report
+
+
+def circled(policy, snapshot) -> bool:
+    """The player stands in a round this guard escalated (the same round twice on this floor visit),
+    and has neither left its cells nor destroyed the ground since (a *Destruction* forgets the
+    guard, monster_memory ``DESTRUCTION_FORGETS``): no walk leads out of here, whatever the map
+    shows beside it.
+
+    Asked by the 99F/100F battle's way out of a closed region (angband_finale_battle
+    ``pocket_key``) and by the search lap there (quest_target_search ``loop_key``).  The livelock
+    leave (``after_ladder``) answers nothing after a search walk: the walk itself takes the
+    ``_nav_exhausted`` mark off (quest_target_search ``_walk_key``) before that leave reads it.
+    n1-a life-550 (Angband 99F, 2026-12-28 07:19:16-07:19:23): escalated on 25209334 and 25209370,
+    and the lap walked on until the loop detector stopped the run."""
+    guard = getattr(policy, MEMORY, None)
+    return (guard is not None and guard.floor_key == snapshot.floor_key
+            and snapshot.player.position in getattr(guard, "circled", ()))
 
 
 def forget_floor_visit(policy) -> None:

@@ -2137,7 +2137,7 @@ def _lost_key(policy, snapshot) -> str | None:
 
 
 def pocket_key(policy, snapshot, *, melts_answer: bool = True) -> str | None:
-    """The way out of a region no walk leaves (sealed_pocket ``sealed_region``) with no Stone to
+    """The way out of a region no walk leaves (sealed_pocket ``sealed_region``, or below) with no Stone to
     Mud left, else None.
 
     Coordinator 2026-12-27 (decision A): the ordinary *Destruction* at the player, by the battle's
@@ -2156,21 +2156,39 @@ def pocket_key(policy, snapshot, *, melts_answer: bool = True) -> str | None:
     n1-a life-550 (Angband 99F, 2026-12-27 20:16-20:20, loop-detected twice): the teleport landed
     in the five-cell pocket (1,51) (1,52) (2,52) (2,53) (3,51) with five empty Wands of Stone to
     Mud, 20 staff charges of *Destruction* and the realm spell; the last-seen cell was dropped
-    ("no-melt") and the search lap circled the pocket until the loop detector stopped the run."""
-    from hengbot import sealed_pocket  # import cycle
+    ("no-melt") and the search lap circled the pocket until the loop detector stopped the run.
+
+    A region is closed too where the search has proved it by walking: the target shown nowhere and
+    the ping-pong guard escalated the same round of steps here (pingpong_guard ``circled``).
+    n1-a life-550 (Angband 99F, 2026-12-28 07:19:16-07:19:23, loop-detected): the battle's own
+    *Destruction* at (3,43) left eight floor cells the lap walked and a ninth, (8,43), beside
+    (8,44), (9,42) and (9,43), which the flash had forgotten.  Unknown ground leads on for
+    ``sealed_region``, but no walk of this floor goes to it (the lap walks known floor only, and
+    the generic exploration is not asked here, ``_lost_key``), so the lap went round again and
+    again.  The unknown ground alone is no test: every *Destruction* forgets the ground round the
+    player's light, and that test would cast again on each flash board."""
+    from hengbot import pingpong_guard, sealed_pocket  # import cycle
+    target = target_monster(snapshot)
     if (not applies(policy, snapshot) or snapshot.player.recalling
             or (melts_answer and sealed_pocket.melt_charges(policy, snapshot) > 0)
-            or sealed_pocket.sealed_region(policy, snapshot) is None):
+            or not (sealed_pocket.sealed_region(policy, snapshot) is not None
+                    or target is None and pingpong_guard.circled(policy, snapshot))):
         return None
     reread = _melt_reread_key(policy, snapshot)
     if reread is not None:
         return reread
-    held, target, here = battle(policy, snapshot), target_monster(snapshot), snapshot.player.position
+    held, here = battle(policy, snapshot), snapshot.player.position
+    out = None
     if target is None or game_distance(here, target.position) > destruction_use.WORST_RADIUS:
-        opened = _destroy(policy, snapshot, [here], POCKET_SUFFIX, retry=True, scroll=False)
-        if opened is not None:
-            return opened
-    return _teleport_away(policy, snapshot, held, target, rule="sealed-pocket")
+        out = _destroy(policy, snapshot, [here], POCKET_SUFFIX, retry=True, scroll=False)
+    if out is None:
+        out = _teleport_away(policy, snapshot, held, target, rule="sealed-pocket")
+    if out is not None:
+        # This is the leave: the guard's escalation asks no second one on this board
+        # (pingpong_guard ``after_ladder``), as sealed_pocket ``_spend_melt``.
+        policy._nav_exhausted = False
+        policy._nav_stall_count = 0
+    return out
 
 
 def _fight_key(policy, snapshot, held: Battle, target) -> str | None:
