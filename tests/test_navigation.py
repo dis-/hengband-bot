@@ -1212,7 +1212,7 @@ class NavigationInvariantTest(unittest.TestCase):
         for _ in range(COMBAT_OUTCOME_WINDOW + 1):
             policy.last_reason = "melee"
             policy._update_combat_outcome(fighting)
-            armed = armed or policy.last_reason == "combat:disengage-armed"
+            armed = armed or policy._fruitless_disengage_floor is not None
 
         self.assertFalse(armed)
         self.assertTrue(policy._combat_fruitful)

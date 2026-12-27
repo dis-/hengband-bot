@@ -327,9 +327,9 @@ def _fire_key(policy, snapshot, cell) -> str | None:
             if value > 0 and (best is None or value > best[0]):
                 best = (value, power)
     if best is not None:
-        key = me_device_attacks.device_target_key(policy, best[1], Position(*cell), snapshot)
-        policy.last_reason = OPEN_BURN_REASON
-        return key
+        # The key keeps the power's own reason: the menu executor compiles it under no other
+        # (me_device_attacks_input ``compile_device``).
+        return me_device_attacks.device_target_key(policy, best[1], Position(*cell), snapshot)
     for item in snapshot.inventory:
         kind = {TVAL_WAND: "wand", TVAL_ROD: "rod"}.get(item.tval)
         power = me_device_attacks.POWERS.get((kind, item.sval)) if kind else None

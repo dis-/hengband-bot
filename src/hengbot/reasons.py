@@ -470,7 +470,7 @@ _rows(WALK, "threat_tiers", "owner 2026-11-10 P2 「積極的に*破壊*で消�
       "by detection, to bring it into the *Destruction* radius; no escape", "sensed-t1:approach-destruction")
 _rows(WALK, ("policy_combat", "summoner_wait"), _RULE_WALK, "summoner:retreat")
 _rows(WALK, ("policy", "policy_combat", "policy_navigation", "attack_answer", "blind_strike"), _RULE_WALK,
-      "combat:disengage", "combat:disengage-", "combat:disengage-armed", "combat:disengage-clear-path",
+      "combat:disengage", "combat:disengage-", "combat:disengage-clear-path",
       "combat:disengage-cut-through", "combat:disengage-explore", "combat:disengage-hold",
       "combat:disengage-search-upstairs", "combat:disengage-seek-upstairs", "combat:disengage-step",
       "combat:disengage-wait", "combat:disengage-wait-recall", "combat:disengage-*")
