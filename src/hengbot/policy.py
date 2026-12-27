@@ -13346,6 +13346,13 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
     def _observe_star_remove_curse_reserve_inflight(
         self, snapshot: Snapshot
     ) -> None:
+        """Settle the reserve's purchase and deposit; the deposit is owed in town for every carried
+        *Remove Curse* no worn curse reads (supervisor 2026-12-27): bought, found in the dungeon or
+        carried across a restart (n1-b life-472 carried one through every dive).  Only the town
+        reads the scroll, and the Home's copy is taken out when a curse is worn."""
+        if snapshot.in_town and self._carried_star_remove_curse_count(snapshot):
+            self._star_remove_curse_reserve_deposit_pending = (
+                self._required_remove_curse_kind(snapshot) is None)
         buy_watch = self._star_remove_curse_reserve_buy_inflight
         if buy_watch is not None:
             signature, before_count = buy_watch

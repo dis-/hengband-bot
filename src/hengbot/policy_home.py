@@ -4628,6 +4628,8 @@ class HomeMixin:
         # block the explicitly owned reserve transfer that selected this item.
         if self._home_reserve_deposit_item(item):
             return min(item.count, 1)
+        if realm_spell_book.shelved(self, snapshot, item):
+            return item.count  # kept from every sale and destroy, not from the shelf
         # A staff stage 1 keeps at Home (me_staff_sequence.stows) goes whole
         # when only the sequence's own absorption hold keeps it; that hold
         # still keeps it from every sale and destroy.  Any other reservation
@@ -4697,6 +4699,10 @@ class HomeMixin:
         if snapshot is not None and item_use_route.surplus(self, snapshot, item):
             return False
         if self._home_reserve_deposit_item(item):
+            return True
+        if snapshot is not None and realm_spell_book.shelved(self, snapshot, item):
+            # Supervisor 2026-12-27: a book of the character's realms no expedition casts from
+            # waits at Home (its retention keeps it from the sale, not from the shelf).
             return True
         # Junk is destroyed, never shelved (#95 step 1b, owner 2026-10-20).
         if snapshot is not None and self._junk_class(snapshot, item) is not None:

@@ -30,6 +30,7 @@ from hengbot.model import STORE_BLACK, STORE_HOME
 from replay_town_arrival import cli_driver
 from support.town_arrival_fixture import load
 from support.town_visit_sim import TownVisit, post
+from test_n1b_472_pack_full_churn_1227_recorded import held_off
 
 FIXTURE = Path(__file__).with_name("fixtures") / "n1b-472-merge-take-repetition-1227"
 CYCLE_BREAK = "town:cycle-break"
@@ -41,6 +42,9 @@ class MergedTakeTest(unittest.TestCase):
     def setUpClass(cls):
         holder = TemporaryDirectory()
         cls.addClassCleanup(holder.cleanup)
+        # The recorded pack kept the books and scrolls the Home takes since 2026-12-27 (their visit is
+        # tests/test_n1b_472_pack_full_churn_1227_recorded.py); held off: this pins the merged take.
+        cls.enterClassContext(held_off())
         scratch = Path(holder.name)
         driver = cli_driver(scratch)
         policy, cls.journal, steps = load(FIXTURE, scratch, driver=driver)

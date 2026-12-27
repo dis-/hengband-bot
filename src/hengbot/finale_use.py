@@ -8,10 +8,6 @@ to the Home, as many as needed": deposited, never sold or destroyed.
 ``claim`` names the consumer of a stack on the expedition, asked of that consumer's own module; a
 stack nobody claims is releasable (finale_prep ``_release_candidates``).  The consumables the
 departure's supply table counts (food, Cure Critical, Recall) are guarded there by the table itself.
-
-``left_behind``: an unclaimed stack once the phase made its room (finale_prep ``packed``), until the
-next town: the ordinary carry (the Identify staves of the departure row, a book of the character's
-realm) does not take it out of the Home again.
 """
 from __future__ import annotations
 
@@ -52,9 +48,3 @@ def _device_used(snapshot, item, charges_are_food: bool) -> bool:
                 or teleport_away_carry.is_device(item) or blind_teleport_staff.is_staff(item)
                 or kind in deep_fall_guard.TRAP_DEVICES or kind == (TVAL_WAND, SV_WAND_STONE_TO_MUD)
                 or (charges_are_food and item.tval != TVAL_ROD))
-
-
-def left_behind(policy, snapshot, item) -> bool:
-    """``item`` stays at Home for the expedition under way (the module's docstring)."""
-    from hengbot import finale_prep
-    return finale_prep.packed(policy) and claim(policy, snapshot, item) is None

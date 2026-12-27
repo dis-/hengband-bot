@@ -21,6 +21,7 @@ import copy
 import io
 import json
 import lzma
+import os
 import unittest
 from dataclasses import replace
 from pathlib import Path
@@ -35,11 +36,14 @@ from hengbot.equipment_transaction_planner import (
     PHASE_EQUIP, EquipmentTransaction, EquipmentTransactionPlan,
 )
 from hengbot.equipment_transaction_session import EquipmentTransactionSession
+from hengbot.home_disposal import HOME_HISTORY_DIR_ENV
 from hengbot.model import TVAL_ROD, TVAL_STAFF, TVAL_WAND
+from hengbot.runtime_paths import RUNTIME_DIR_ENV
 from replay_town_arrival import cli_driver
 from support.town_arrival_fixture import load
 from support.town_visit_sim import TownVisit, post
 from test_n1a_550_spell_finale_gear_1225_recorded import FIXTURE as GEAR
+from test_n1b_472_pack_full_churn_1227_recorded import held_off
 
 FIXTURE = Path(__file__).with_name("fixtures") / "n1a-550-finale-tidy-1225"
 START = 17      # the board whose response lines bring the Home list
@@ -67,6 +71,9 @@ class FinaleTidy1225Test(unittest.TestCase):
         holder = TemporaryDirectory(ignore_cleanup_errors=True)
         cls.addClassCleanup(holder.cleanup)
         scratch = Path(holder.name)
+        # Its own Home history: one process-wide history refuses to shrink (home_disposal ``_save_history``).
+        cls.enterClassContext(mock.patch.dict(os.environ, {RUNTIME_DIR_ENV: holder.name,
+                                                           HOME_HISTORY_DIR_ENV: holder.name}))
         cls.driver = cli_driver(scratch)
         cls.policy, journal, steps = load(FIXTURE, scratch, driver=cls.driver)
         # The background search's answer remembered for the owned set (the gear test's).
@@ -75,10 +82,11 @@ class FinaleTidy1225Test(unittest.TestCase):
         cls.policy._loadout_memory_path = memory
         cls.enterClassContext(mock.patch.object(
             loadout_memory, "CODE_DIGEST", loadout_memory.read_entries(memory)[-1].parts["code"]))
-        for row, supply in steps[:START]:
-            board = supply()
-            cls.driver(cls.policy, board, quiet(cls.policy.choose_key, board))
-            post(cls.policy, row["key"])
+        with held_off():   # the recorded build's pack: its keys are posted (2026-12-27)
+            for row, supply in steps[:START]:
+                board = supply()
+                cls.driver(cls.policy, board, quiet(cls.policy.choose_key, board))
+                post(cls.policy, row["key"])
         cls.board = steps[START][1]()
         cls.raw = json.loads(journal[START]["line"])
         if "grid_map" not in cls.raw:   # a store's board repeats no map
@@ -158,7 +166,8 @@ class FinaleTidy1225Test(unittest.TestCase):
         held = finale_prep.phase(policy)
         with mock.patch.object(held, "packed", False):
             self.assertFalse(policy._identify_staff_ready(board))
-            self.assertEqual(realm_spell_book.home_missing(policy, board, book), 1)
+            # On no expedition either (realm_spell_book ``shelved``, 2026-12-27).
+            self.assertEqual(realm_spell_book.home_missing(policy, board, book), 0)
 
     # TEST_FAKERY_LINT_ALLOW: recorded-mutated: the simulated pack filled to 19 stacks, one probed
     def test_a_probed_stack_does_not_drop_the_swap(self):

@@ -27,6 +27,7 @@ from hengbot.model import STORE_ALCHEMIST, STORE_HOME
 from replay_town_arrival import cli_driver
 from support.town_arrival_fixture import load
 from support.town_visit_sim import TownVisit, post
+from test_n1b_472_pack_full_churn_1227_recorded import held_off
 
 FIXTURE = Path(__file__).with_name("fixtures") / "n1a-550-finale-supplies-short-1227"
 START = 19  # the first decision that differs
@@ -44,6 +45,9 @@ class FinaleSuppliesShort1227Test(unittest.TestCase):
     def setUp(self):
         holder = TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(holder.cleanup)
+        # The recorded pack kept the books and scrolls the Home takes since 2026-12-27; held off: this
+        # pins the Potion of Healing's take.
+        self.enterContext(held_off())
         self.scratch = Path(holder.name)
         self.driver = cli_driver(self.scratch)
         self.policy, self.journal, steps = load(FIXTURE, self.scratch, driver=self.driver)
