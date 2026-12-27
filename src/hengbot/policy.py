@@ -2555,6 +2555,8 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         self._calibration_dump_response = None
         self._calibration_unavailable_reason = None
         self._calibration_rejection = None
+        # What the last dump read (_calibration_inputs): the same board asks for no other.
+        self._calibration_answered_board = None
         # One identity per bot process: a persisted equipped record is
         # accepted only from this process (policies of one process agree).
         from hengbot.policy_calibration import process_calibration_session_id
