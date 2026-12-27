@@ -16,7 +16,7 @@ from hengbot.home_full_relief import adopt_saved as adopt_home_full_relief
 _RETAINED_CALIBRATION_NAMES = frozenset({
     "_calibration_dump_prepared", "_calibration_dump_pending",
     "_calibration_dump_response", "_calibration_unavailable_reason",
-    "_calibration_rejection", "_calibration_session_id",
+    "_calibration_rejection", "_calibration_session_id", "_calibration_answered_board",
 })
 
 
@@ -397,6 +397,9 @@ def normalize_policy_state(restored, *, restart=False):
         restored._calibration_dump_pending = None
         restored._calibration_dump_prepared = None
         restored._calibration_dump_response = None
+        # The calibration that dump gave is dropped with its process (_invalidate_foreign_calibration),
+        # so its answer is too: the new process asks once.
+        restored._calibration_answered_board = None
     if restart or not restored.__dict__.get("_calibration_session_id"):
         # A restored or upgraded policy belongs to this process's session.
         from hengbot.policy_calibration import process_calibration_session_id

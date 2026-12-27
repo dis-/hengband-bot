@@ -15,6 +15,8 @@ _PROCESS_SESSION_ID: str | None = None
 
 # ``CalibrationMixin._calibration_acquisition``'s answer for a calibration no dump can give.
 UNACQUIRABLE = "calibration-unacquirable:"
+# Its answer while the last dump, read at this very board, gave no calibration.
+ANSWERED = "calibration-refused:"
 # character_sheet ``temporary_bonuses``: the refusal of a dump whose board showed a timed effect
 # the sheet cannot subtract; it runs out with game time (``_calibration_reask_after_timed_effect``).
 TIMED_EFFECT_REFUSAL = "unknown-timed-effect:"
@@ -183,6 +185,7 @@ class CalibrationMixin:
         from hengbot.model import parse_snapshot
         from hengbot.protocol import ProtocolSchemaError, snapshot_protocol_version
         from hengbot.warrior_optimization import save_character_calibration
+        read_at = None if board is None else self._calibration_inputs(board, envelope)
         try:
             if pending.get("started_ns") is None:
                 raise CharacterSheetUnavailable("unprepared-character-dump")
@@ -224,8 +227,10 @@ class CalibrationMixin:
                       "character-response-unavailable:" + type(exc).__name__)
             self._calibration_unavailable_reason = reason
             self._calibration_rejection = (pending, reason)
+            self._calibration_answered_board = read_at
             equipment_target.invalidate_loadout_search(self)
             return
+        self._calibration_answered_board = read_at
         previous = self._character_calibration
         self._character_calibration = calibration
         self._character_calibration_loaded = True
@@ -303,9 +308,43 @@ class CalibrationMixin:
             self._character_calibration = None
             self._calibration_unavailable_reason = reason
             equipment_target.invalidate_loadout_search(self)
-            self.request_character_dump()
+            if not self._calibration_dump_answered(snapshot):
+                # The character changed since the last dump: that dump's answer is spent, whatever
+                # board comes back later.
+                self._calibration_answered_board = None
+                self.request_character_dump()
             return None
         return calibration
+
+    def _calibration_inputs(self, snapshot: Snapshot, envelope: dict | None = None) -> tuple:
+        """What a dump's calibration (character_sheet ``derive_equipped_calibration``) is derived
+        from or refused for, off the board: the same inputs give the same answer.  HP, gold,
+        position and turn are none of them.  ``envelope``: the C response the dump was read with,
+        whose timed effects the derivation reads instead of the board's."""
+        from hengbot.equipment_optimizer import equipment_identity
+        player = self.with_known_skill_exp(snapshot).player
+        effects = (player.status_bar or () if envelope is None else
+                   [row["key"] for row in envelope.get("player", {}).get("status_bar") or ()])
+        return (
+            player.race_id, player.class_id, player.personality_id, player.mimic_form, player.level,
+            player.max_hp, player.ac, player.printed_stat_cur_key, tuple(player.stat_use),
+            player.shield_skill, self._mutation_signature, tuple(sorted(effects)),
+            tuple((item.slot, item.known, item.is_cursed, equipment_identity(item))
+                  for item in snapshot.equipment),
+        )
+
+    def _calibration_dump_answered(self, snapshot: Snapshot) -> bool:
+        """Whether the last dump was read with this board's inputs (``_calibration_inputs``), so
+        another one gives the answer already held: the one bound on the requests the calibration
+        makes for itself.  The cadence (cli CharacterDumpCadence) asks regardless.
+
+        n1-a life-550 (2026-12-27 14:22:24-14:22:29, back from Angband 99F with the ring of Speed
+        and the amulet of Intelligence it wore forgotten): every dump was refused as
+        ``equipment-stat-modifiers-unknown`` and the finale's check step asked again on the same
+        board, 12 dumps at game turn 24958278 in place of the walk to the Home whose staff
+        identifies them, until loop-detected."""
+        answered = getattr(self, "_calibration_answered_board", None)
+        return answered is not None and answered == self._calibration_inputs(snapshot)
 
     def _calibration_reask_after_timed_effect(self, snapshot: Snapshot) -> None:
         """A dump refused for a timed effect is asked again once the board shows none
@@ -333,6 +372,9 @@ class CalibrationMixin:
         * ``timed-effect:<effects>``: the board shows a timed effect the sheet cannot subtract
           (character_sheet ``temporary_bonuses``), so a dump now is refused as
           ``unknown-timed-effect`` (the effect runs out with game time);
+        * ``calibration-refused:<why>``: the last dump was read at this very board and gave none
+          (``_calibration_dump_answered``); the next change of what it reads (a worn piece
+          identified or changed, a stat, the maximum HP, an effect) lets the next call ask;
         * ``calibration-unacquirable:<why>``: no dump file is configured, or the held calibration carries an
           intrinsic capability the evaluator does not model.
 
@@ -357,6 +399,8 @@ class CalibrationMixin:
             temporary_bonuses(frozenset(snapshot.player.status_bar or ()))
         except CharacterSheetUnavailable as exc:
             return "timed-effect:" + str(exc).rpartition(":")[2]
+        if self._calibration_dump_answered(snapshot):
+            return ANSWERED + str(self._calibration_unavailable_reason)
         self.request_character_dump()
         return None
 

@@ -1209,6 +1209,8 @@ REGISTRY = (
     S("town_teleport_refusal", "policy", LIFE,
       "policy: town teleport refusal (no comment at its definition)"),
     # policy_calibration
+    S("_calibration_answered_board", "policy_calibration", LIFE,
+      "What the last character dump read off the board (its calibration's or refusal's inputs)."),
     S("_calibration_dump_prepared", "policy_calibration", LIFE,
       "policy_calibration: calibration dump prepared (no comment at its definition)"),
     S("_calibration_dump_response", "policy_calibration", LIFE,
@@ -2661,6 +2663,10 @@ _ONCE = "the record's own once-per-process mark: a new process reads its record 
 _CACHE = "the record's own write cache: a new process writes its first record"
 
 RESTART = {
+    # policy_calibration ``_calibration_dump_answered`` (n1a-dump-loop-1227): the calibration that
+    # dump gave belongs to its process too.
+    "_calibration_answered_board": Restart(MAY_BE_LOST, "policy_calibration",
+                                           "a new process asks for one dump more"),
     # home_claim_settlement, toolless_set (n1b-fundraise-ascend-churn-1226).
     "_home_claim_settled": Restart(MAY_BE_LOST, "home_claim_settlement",
                                    "one more Home pass records it again"),

@@ -581,7 +581,10 @@ def _check_calibration(policy, snapshot, held) -> None:
     owner is asked for it (policy_calibration ``_calibration_acquisition``: the dump requested, which
     the periodic dump key posts in place of this decision's filler), and a calibration no dump can
     give stops the phase by name (``check:calibration-unacquirable:<why>``).  A timed effect the
-    sheet cannot read waits on the board until it runs out (the step's ``STEP_LIMIT`` bounds it).
+    sheet cannot read waits on the board until it runs out, and a dump refused at this board
+    (``calibration-refused:<why>``: a worn piece unidentified, say) waits for the ordinary town
+    work that changes it (the worn identification, before the town's end); the step's
+    ``STEP_LIMIT`` bounds both, the reason then in the phase's log.
 
     n1-c life-235 (2026-12-11 23:05:45-23:06:05, Zombie Magic-Eater Lv50, back from 99F): the
     calibration was refused for the timed resistances of the expedition's Potions of Resistance, the
@@ -640,6 +643,9 @@ def observe(policy, snapshot, rows: dict | None) -> None:
     from hengbot import angband_finale
     elapsed = policy._decision_sequence - held.since
     if held.step != IDLE and elapsed > STEP_LIMIT[held.step]:
+        if held.step == CHECK and policy._character_calibration is None:
+            held.log.append((policy._decision_sequence, CHECK,
+                             f"calibration:{policy._calibration_unavailable_reason}"))
         _stop(policy, held, f"{held.step}:step-limit")
         return
     if held.step == IDLE:
