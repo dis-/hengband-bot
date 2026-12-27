@@ -7,8 +7,11 @@ the 85 on landings where the three-turn prediction read 0; the staff held one ch
 
 Now (supervisor 2026-12-27):
 
-* the absorbed Rod of Recall is a dungeon's Recall, the last of policy ``_recall_in_hand``'s four
-  (relocation_means ``absorbed_recall``), so the 即死 board's leave (quest_supply_leave) reads it.
+* A: the absorbed Rod of Recall is a dungeon's Recall, the last of policy ``_recall_in_hand``'s four
+  (relocation_means ``absorbed_recall``), so the 即死 board's leave (quest_supply_leave) reads it;
+* B: below the low-HP walk line a board on which nothing acts on the player is rested on, or its planned
+  step taken (policy ``_low_hp_walk_gate``), not teleported from; and the absorbed Teleportation's landing
+  ends the unseen hit it left behind, as a scroll's does (policy_observation, owner 2026-10-03).
 
 Recorded: tests/fixtures/n1d-025-q33-quiet-teleports-1227
 (tests/extract_n1d_025_q33_quiet_teleports_1227_fixture.py).
@@ -33,11 +36,13 @@ from unittest import mock
 
 from hengbot import (
     deep_floor_checkpoint, deep_teleport, destruction_use, me_absorbed_substitutes, me_capability,
-    me_device_attacks, me_powers, no_ac_recall,
+    me_device_attacks, me_powers, no_ac_recall, once_quest_recall,
     quest_attempt_ledger, quest_plan_base, quest_supply_leave, relocation_means, threat_escape,
-    threat_tiers,
+    threat_projection, threat_tiers,
 )
-from hengbot.model import parse_snapshot
+from hengbot.model import Position, parse_snapshot
+from hengbot.policy import HengbotPolicy
+from hengbot.policy_constants import DIRECTION_KEYS, REST_MACRO
 from tests.support.recorded import _policy
 from tests.test_n1e_021_q33_walled_firing_1220_recorded import MONRACE, _restore
 
@@ -49,7 +54,7 @@ RECORDED = {row["turn"]: (row["reason"], row["key"]) for row in reversed(CASE["d
 SUFFIX = me_absorbed_substitutes.CAST_SUFFIX
 FIRST_GONE = 6813787
 RECALL_CAST = (quest_supply_leave.RECALL_REASON + SUFFIX, "mCd")
-SCROLL, RECALL_SVAL = 70, 11
+SCROLL, RECALL_SVAL, HEALING_SVAL, POTION = 70, 11, 37, 75
 
 
 class Deciding:
@@ -190,6 +195,129 @@ class TheAbsorbedRecallTest(unittest.TestCase):
         deciding = Deciding(self)
         deciding.policy.last_reason = deep_teleport.STUCK_RECALL_REASON + SUFFIX
         self.assertEqual(deep_floor_checkpoint.stuck_exit(deciding.policy), deep_teleport.STUCK_RECALL_REASON)
+
+
+class TheQuietBoardTest(unittest.TestCase):
+    """Below the 60% walk line (policy ``_low_hp_walk_gate``); without the absorbed Rod of Recall
+    where the board would leave by it."""
+
+    def acting(self, snapshot):
+        return [m for m in (*snapshot.visible_monsters, *snapshot.detected_monsters)
+                if m.hostile and not m.asleep]
+
+    def gated(self, raw, recall=False):
+        """(what the gate was asked last, snapshot, policy, reason, key)."""
+        deciding = Deciding(self, recall)
+        gate, asked = deciding.policy._low_hp_walk_gate, []
+
+        def spy(snapshot, key):
+            asked.append((deciding.policy.last_reason, key))
+            return gate(snapshot, key)
+
+        with mock.patch.object(deciding.policy, "_low_hp_walk_gate", spy):
+            snapshot, reason, key = deciding.decide(raw)
+        self.assertTrue(asked)
+        self.assertIn(asked[-1][1][:1], "12346789")
+        return asked[-1], snapshot, deciding.policy, (reason, key)
+
+    def test_a_landing_nothing_acts_on_is_rested_on(self):
+        self.assertEqual(RECORDED[6818279], ("emergency:teleport" + SUFFIX, "mAe"))
+        _planned, snapshot, policy, decision = self.gated(BOARDS[6818279])
+        self.assertFalse(threat_projection.acts_on_player(policy, snapshot, self.acting(snapshot)))
+        self.assertEqual(decision, ("rest", REST_MACRO))
+
+    def test_where_no_rest_is_taken_the_planned_step_goes_on(self):
+        """6818026, 6818028: a harmless ant in view.  6818276: nothing in view, a sensed awake monster
+        that would end the rest (supervisor 2026-12-26)."""
+        for turn, in_view in ((6818026, True), (6818028, True), (6818276, False)):
+            with self.subTest(turn=turn):
+                self.assertEqual(RECORDED[turn], ("emergency:teleport" + SUFFIX, "mAe"))
+                planned, snapshot, policy, decision = self.gated(BOARDS[turn])
+                self.assertEqual(any(m.hostile for m in snapshot.visible_monsters), in_view)
+                if not in_view:
+                    self.assertIsNotNone(policy._esp_threat_assess(snapshot)[0])
+                self.assertEqual(decision, planned)
+
+    # TEST_FAKERY_LINT_ALLOW: recorded-mutated: the recorded ant is put beside the player, asleep, and the gate asked with the recorded board's planned step
+    def test_a_sleeper_beside_the_player_is_passed_by(self):
+        (reason, key), snapshot, policy, _decision = self.gated(BOARDS[6818026])
+        here = snapshot.player.position
+        dy, dx = {name: step for step, name in DIRECTION_KEYS.items()}[key[:1]]
+        beside = Position(here.y - dy, here.x - dx)
+        snapshot = replace(snapshot, visible_monsters=list(
+            replace(m, position=beside, asleep=True) if m.hostile else m for m in snapshot.visible_monsters))
+        self.assertTrue(any(m.hostile and m.asleep for m in snapshot.visible_monsters))
+        policy.last_reason = reason
+        self.assertEqual((policy._low_hp_walk_gate(snapshot, key), policy.last_reason), (key, reason))
+
+    def test_no_recall_is_read_on_it(self):
+        (reason, key), snapshot, policy, _decision = self.gated(BOARDS[6818026])
+        policy.last_reason = reason
+        with mock.patch.object(once_quest_recall, "read_key", return_value="rz"):
+            self.assertEqual(policy._low_hp_walk_gate(snapshot, key), key)
+
+    # DECLARED CONSTRUCTED: the predicted damage, the unseen hit or the monster no step outruns is given to the recorded quiet board
+    def test_a_threatened_board_still_teleports(self):
+        for name, patched in (
+                ("damage", mock.patch.object(HengbotPolicy, "threat_prediction",
+                                             side_effect=HengbotPolicy.threat_prediction, autospec=True)),
+                ("unseen", mock.patch.object(once_quest_recall, "_hit_by_unseen", return_value=True)),
+                ("outrun", mock.patch.object(HengbotPolicy, "_low_hp_step_cannot_outrun", return_value=True))):
+            with self.subTest(name), patched as spy:
+                if name == "damage":
+                    real = spy.side_effect
+                    spy.side_effect = lambda *args, **kwargs: {
+                        **real(*args, **kwargs), "operational_total": 1}
+                _snapshot, reason, key = Deciding(self, False).decide(BOARDS[6818026])
+                self.assertEqual((reason, key), RECORDED[6818026])
+
+    # DECLARED CONSTRUCTED: a Potion of Healing is put into the recorded pack
+    def test_a_healing_potion_is_drunk_first(self):
+        raw = copy.deepcopy(BOARDS[6818026])
+        item = copy.deepcopy(next(item for item in raw["inventory"] if item["tval"] == POTION))
+        item.update(slot=chr(ord("a") + len(raw["inventory"])), sval=HEALING_SVAL, name="体力回復の薬",
+                    count=5, aware=True, known=True)
+        raw["inventory"].append(item)
+        _snapshot, _reason, key = Deciding(self, False).decide(raw)
+        self.assertEqual(key, "q" + item["slot"])
+
+
+class TheAbsorbedLandingTest(unittest.TestCase):
+    """The 14 ``sweep-teleport`` casts of 6814569-6814756 on landings nothing acted on: an unseen hit of an
+    earlier board (``_unseen_hit_pending_floor``, still set in the death's capture) made every landing read
+    as under attack, so ``quiet_rest_key`` stood aside."""
+
+    # TEST_FAKERY_LINT_ALLOW: recorded-mutated: the landing board's messages are given (none, or the failed cast's)
+    def landing(self, messages=()):
+        """6814576 with the hit carried, its teleport posted, then the landing 6814578."""
+        deciding = Deciding(self, False)
+        deciding.observe(BOARDS[6814576])
+        observed = deciding.policy._observe
+
+        def carried(snapshot, *args, **kwargs):
+            result = observed(snapshot, *args, **kwargs)
+            if snapshot.turn == 6814576:
+                deciding.policy._unseen_hit_pending_floor = snapshot.floor_key
+            return result
+
+        with mock.patch.object(deciding.policy, "_observe", carried):
+            snapshot, reason, key = deciding.decide(BOARDS[6814576])
+            self.assertEqual((reason, key), RECORDED[6814576])
+            self.assertEqual(deciding.policy._unseen_hit_pending_floor, snapshot.floor_key)
+            raw = copy.deepcopy(BOARDS[6814578])
+            raw["messages"] = list(messages)
+            _snapshot, reason, key = deciding.decide(raw)
+        return deciding.policy, reason, key
+
+    def test_the_landing_ends_the_hit_it_left_behind(self):
+        self.assertEqual(RECORDED[6814578], ("quest-strategy:sweep-teleport" + SUFFIX, "mAe"))
+        policy, reason, key = self.landing()
+        self.assertIsNone(policy._unseen_hit_pending_floor)
+        self.assertEqual((reason, key), ("rest", REST_MACRO))
+
+    def test_a_failed_cast_left_nothing(self):
+        policy, _reason, _key = self.landing(["呪文をうまく唱えられなかった！"])
+        self.assertIsNotNone(policy._unseen_hit_pending_floor)
 
 
 if __name__ == "__main__":

@@ -1331,11 +1331,20 @@ class ObservationMixin:
             # intact; a read whose teleport was blocked spends the scroll and
             # a later step moves one cell; a refused read followed by a
             # monster's teleport-to jumps with the stack intact.
-            spent = sum(
-                item.count
-                for item in snapshot.inventory
-                if item.tval == TVAL_SCROLL and item.sval == SV_SCROLL_TELEPORT
-            ) < read_count
+            # The absorbed Teleportation (``read_count`` None) spends no scroll: a cast the game
+            # did not report failed is the landing's.  Until 2026-12-27 its landing cleared
+            # nothing: n1-d life-025 (Quest 33) carried one unseen hit from teleport to teleport,
+            # and each quiet landing read as under attack and was teleported from again.
+            if read_count is None:
+                from hengbot import sealed_pocket  # import cycle
+                spent = not any(failure in message for failure in sealed_pocket.USE_FAILED_MESSAGES
+                                for message in map(game_messages.line_text, snapshot.messages))
+            else:
+                spent = sum(
+                    item.count
+                    for item in snapshot.inventory
+                    if item.tval == TVAL_SCROLL and item.sval == SV_SCROLL_TELEPORT
+                ) < read_count
             jumped = max(
                 abs(position.y - read_position.y),
                 abs(position.x - read_position.x),

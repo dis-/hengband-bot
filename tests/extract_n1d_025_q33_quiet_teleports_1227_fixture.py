@@ -28,9 +28,9 @@ CAPTURE = "captures/20261227-132711-exit-no-marker/policy-state.json.gz"
 OUTPUT = Path(__file__).with_name("fixtures") / "n1d-025-q33-quiet-teleports-1227"
 QUEST = 33
 # The first 即死 board with no Healing left and the quiet landing after it; two landings of the 40%
-# line chain with the cast that led to them; the quiet landings of the low-HP walk gate, the last
+# line chain with the cast that led to them; the quiet landings of the low-HP walk gate, 6818276
 # with a sensed awake monster that ends a rest.
-BOARDS = (6813787, 6813790, 6814576, 6814578, 6814581, 6818026, 6818028, 6818276)
+BOARDS = (6813787, 6813790, 6814576, 6814578, 6814581, 6818026, 6818028, 6818276, 6818279)
 PRESET = 9 | lzma.PRESET_EXTREME
 
 

@@ -1833,7 +1833,7 @@ REGISTRY = (
     S("_target_dungeon_reason", "policy_observation", LIFE,
       "Display-only (spectator, #47): why _target_dungeon_id holds its value."),
     S("_teleport_read_watch", "policy_observation", FLOOR,
-      "(floor, position, game turn, Teleportation scrolls carried) of a posted Teleportation read whose landing has not been observed yet;"),
+      "(floor, position, game turn, Teleportation scrolls carried; None for the absorbed power's cast) of a posted Teleportation whose landing has not been observed yet;"),
     S("_took_curse_damage", "policy_observation", LIFE,
       "policy_observation: took curse damage (no comment at its definition)"),
     S("_took_damage", "policy_observation", LIFE,
@@ -2669,6 +2669,10 @@ RESTART = {
     # dump gave belongs to its process too.
     "_calibration_answered_board": Restart(MAY_BE_LOST, "policy_calibration",
                                            "a new process asks for one dump more"),
+    # policy_observation (n1-d life-025, 2026-12-27: the absorbed cast is watched too).
+    "_teleport_read_watch": Restart(MAY_BE_LOST, "policy_observation",
+                                    "one landing unwatched: the pending unseen hit it left behind "
+                                    "is per process too"),
     # home_claim_settlement, toolless_set (n1b-fundraise-ascend-churn-1226).
     "_home_claim_settled": Restart(MAY_BE_LOST, "home_claim_settlement",
                                    "one more Home pass records it again"),

@@ -138,9 +138,13 @@ class HealingReserve1203RecordedTest(unittest.TestCase):
 
     def test_the_50f_reserve_keeps_the_potion_without_an_absorbed_healing(self):
         """Rule (b) before the 95F preparation (the 50F+ floor): no absorbed Healing castable, the
-        walk gate's heal goes on as without a potion; with ``withheld`` off it drinks as live."""
+        walk gate's heal goes on as without a potion; with ``withheld`` off it drinks as live.
+
+        41354660 read the Recall until 2026-12-27.  Its window's first board (41354621: hounds sensed
+        only, no damage predicted) lets the planned walk go on since (DECISIONS 2026-12-27, n1-d
+        life-025), so the *Destruction* and the Recall that take turns after it fall one board later."""
         none = ("absorbed_heal_key", lambda *args, **kwargs: None)
-        for quaff, answer in ((41354660, "re"), (41708307, "mA3")):
+        for quaff, answer in ((41354660, "mA3"), (41708307, "mA3")):
             with self.subTest(quaff=quaff):
                 self.assertEqual(self.replay(quaff, patches=(none,))[1], answer)
                 self.assertEqual(self.replay(quaff, patches=(none, ("withheld", lambda *args, **kwargs: False))),
