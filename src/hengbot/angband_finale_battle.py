@@ -329,7 +329,7 @@ class Battle:
     # in the circle is due (``_stalemate_destruction_key``).  Class defaults.
     waited_since: int | None = None
     blast: bool = False
-    # (game turn, boards, the target's cell the count began on) of the stalemate's holds in a row on a hurt target (``_hurt_hold_key``):
+    # (game turn, boards, the target's cell the count began on) of the stalemate's holds in a row (``_hurt_hold_key``):
     # the *Destruction* refused or the outflank's melt held back; at STALEMATE_BOARDS the teleport.
     # Cleared with the stalemate (``_end_stalemate``), by a step, melt or close-in, and when the
     # target moves on.  A class default: restored checkpoints predate it.
@@ -2609,7 +2609,9 @@ def _stalemate_destruction_key(policy, snapshot, held: Battle, target) -> str | 
     deletes no QUESTOR but heals it to full and teleports it (spells-floor.cpp), so the target
     lands somewhere on the floor, likely out of the rock.  Only while the target is unhurt
     (「まだ被害を与えていない今なら損が無い」: its health band unhurt, ``hp == max_hp``); a hurt one
-    is refused (``Battle.no_stand`` says so) and the hold below answers, bounded by
+    is refused (``Battle.no_stand`` says so).  A refusal -- the hurt target, a cast that cannot be
+    made, or an unhurt target out of the cast's reach with no walk to it (n1-c life-251, Angband 99F,
+    2026-12-27: Oberon behind a vault's permanent rock, 19 away) -- is the hold below, bounded by
     ``_hurt_hold_key`` (the teleport after ``STALEMATE_BOARDS`` refused boards in a row).
 
     The target within the staff's sure radius (destruction_use.GUARANTEED_RADIUS): the ordinary
@@ -2641,23 +2643,26 @@ def _stalemate_destruction_key(policy, snapshot, held: Battle, target) -> str | 
         held.trail_goal = None
         return used
     if sure:
-        return None  # the cast refused here (no charge, a confused head): the hold below
+        # The cast refused here (no charge, a confused head).
+        return _hurt_hold_key(policy, snapshot, held, target)
     aim = target.position
     step = _safe_step(policy, snapshot,
                       lambda position: game_distance(position, aim) >= STAND_MIN_DISTANCE
                       and destruction_use.in_sure_radius(snapshot, aim, centre=position),
                       avoid=_near_target(aim))
     if step is None:
-        return None
+        return _hurt_hold_key(policy, snapshot, held, target)
+    held.hurt_holds = None
     key = policy._step_toward(snapshot, step)
     policy.last_reason = STALEMATE_WALK_REASON
     return key
 
 
 def _hurt_hold_key(policy, snapshot, held: Battle, target) -> str | None:
-    """A hold of the stalemate that would wait without end on a hurt target: the stalemate's
-    *Destruction* refused for it (``_stalemate_destruction_key``: no wait cell, or the wait cell's
-    ``OUTFLANK_WAIT_GAME_TURNS`` past) or the outflank's melt held back (``_melt_move``).  Each game
+    """A hold of the stalemate that would wait without end: the stalemate's
+    *Destruction* refused (``_stalemate_destruction_key``: no wait cell, or the wait cell's
+    ``OUTFLANK_WAIT_GAME_TURNS`` past) or the outflank's melt held back for a hurt target
+    (``_melt_move``).  Each game
     turn's board counts once (``Battle.hurt_holds``), and a target more than one cell from where the
     count began starts it again (the stalemate's own measure, ``_stalemate_key``); at
     ``STALEMATE_BOARDS`` of them in a row the
@@ -2670,7 +2675,12 @@ def _hurt_hold_key(policy, snapshot, held: Battle, target) -> str | None:
     regenerates to unhurt and the stalemate's *Destruction* (no loss then) is cast instead.  n1-c
     life-221 (Angband 100F, 2026-11-24): the Serpent at 29700/30000 refused at 6261099 and
     6261102, regenerated and was taken in at 6261103.  n1-e life-010 (Angband 100F, 2026-12-12,
-    stall:angband-finale:hold) is the hold this bounds with the Serpent hurt."""
+    stall:angband-finale:hold) is the hold this bounds with the Serpent hurt.
+
+    An unhurt target too (coordinator 2026-12-27, decision B): n1-c life-251 (Angband 99F, 2026-12-27
+    20:11-20:22) held on 796 boards with Oberon unhurt, shown by telepathy 19 away behind a vault's
+    permanent rock, past the powered cast's sure radius and with no walk nearer; a hold without end is
+    the rest the owner forbade there (2026-11-21 「99F 100Fでの休憩は許可していない」)."""
     aim = (target.position.y, target.position.x)
     turn, boards, anchor = held.hurt_holds if held.hurt_holds is not None else (None, 0, aim)
     if max(abs(aim[0] - anchor[0]), abs(aim[1] - anchor[1])) > 1:
@@ -2680,7 +2690,8 @@ def _hurt_hold_key(policy, snapshot, held: Battle, target) -> str | None:
     held.hurt_holds = (snapshot.turn, boards, anchor)
     if boards < STALEMATE_BOARDS:
         return None
-    return _teleport_away(policy, snapshot, held, target, rule="stalemate-hurt")
+    return _teleport_away(policy, snapshot, held, target,
+                          rule="stalemate-hurt" if target.hp < target.max_hp else "stalemate-hold")
 
 
 def _melt_move(policy, snapshot, held: Battle, goal: Position, centre: Position,
