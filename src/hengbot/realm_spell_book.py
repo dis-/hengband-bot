@@ -131,19 +131,27 @@ def own_book(policy, snapshot, item) -> bool:
 
 
 def expedition_book(policy, snapshot, item) -> bool:
-    """A book the 99F/100F expedition casts from (finale_use ``claim``): of the character's Chaos
-    realm those holding a spell of its ``learn_priority``, the only ones the bot casts (the escape,
-    Teleport Other, Word of Destruction, Mana Storm; the others are learned, never cast:
-    realm_spells ``CHAOS_LEARN_PRIORITY``); of its other realms every cast book.  A character whose
-    realms are not shown yet keeps every book."""
+    """A book an expedition casts from (the pack's: ``shelved``; the 99F/100F's: finale_use
+    ``claim``): of the character's realms those holding a spell of ``learn_priority``, the only ones
+    the bot casts (the others are learned, never cast: realm_spells ``CHAOS_LEARN_PRIORITY``,
+    ``ARCANE_LEARN_PRIORITY``; the Sorcery's names a spell of each of its four books).  A character
+    whose realms are not shown yet keeps every book."""
     if getattr(policy, "_own_book_tvals", None) is None:
         return True
     if not own_cast_book(policy, snapshot, item):
         return own_book(policy, snapshot, item)
-    return any(realm.book_tval == item.tval and (
-        realm.realm_id != realm_spells.REALM_CHAOS
-        or item.sval in {realm.by_id[spell_id].book for spell_id in realm.learn_priority})
-        for realm in realm_spells.realms_of(policy, snapshot))
+    return any(realm.book_tval == item.tval
+               and item.sval in {realm.by_id[spell_id].book for spell_id in realm.learn_priority}
+               for realm in realm_spells.realms_of(policy, snapshot))
+
+
+def shelved(policy, snapshot, item) -> bool:
+    """A cast book of the character's realms no expedition casts from (``expedition_book``) waits at
+    Home: the Home deposit takes the whole stack and no take brings it out (``home_missing``); it
+    stays the character's own (``retained_count``, ``own_book``), never sold or destroyed.
+    Supervisor 2026-12-27 (n1-b life-472, Warrior-Mage: three of its six carried books held no spell
+    it casts, and the town could not send it out with the departure's free slots)."""
+    return own_cast_book(policy, snapshot, item) and not expedition_book(policy, snapshot, item)
 
 
 def _carried_books(snapshot, policy=None) -> list:
@@ -494,9 +502,9 @@ def errand_wanted(policy, snapshot) -> bool:
 
 def home_missing(policy, snapshot, item) -> int:
     """1 when ``item`` is the Home's first copy of a cast book none of which is carried (the Home
-    catalogue binder takes it out, as deep_detection_rod's rod)."""
-    from hengbot import finale_use  # import cycle
-    if not own_cast_book(policy, snapshot, item) or finale_use.left_behind(policy, snapshot, item):
+    catalogue binder takes it out, as deep_detection_rod's rod); none of a book that waits there
+    (``shelved``)."""
+    if not own_cast_book(policy, snapshot, item) or shelved(policy, snapshot, item):
         return 0
     home = [stock for stock in (getattr(policy, "_home_knowledge_items", ()) or ())
             if is_cast_book(stock) and stock.tval == item.tval and stock.sval == item.sval]

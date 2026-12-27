@@ -278,7 +278,7 @@ def _release_candidates(policy, snapshot) -> list:
 
 def packed(policy) -> bool:
     """The pack made its room for the supplies: what the expedition does not use waits at Home
-    (finale_use ``left_behind``), the departure's Identify charges among it (policy_supply
+    (finale_use ``claim``), the departure's Identify charges among it (policy_supply
     ``_identify_staff_ready``)."""
     held = getattr(policy, STATE, None)
     return bool(held is not None and getattr(held, "packed", False))

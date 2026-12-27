@@ -106,18 +106,19 @@ def kept(policy, snapshot) -> int:
 
 def filled_pack(policy, snapshot) -> bool:
     """The pack is full and this dive filled it (the one answer of the dive's pack-full return and
-    of its stairs): a kind holds more pack stacks than at the dive's start.
+    of its stairs): the town sent it out with the room its departure asks for.
 
-    A pack the town sent out full holds no stack the dive added, and a return would bring it back
-    to the town that let it leave so: n1-a life-546 2026-12-09 09:50-12:31 (build bot-32934685b),
-    23 of 23 stacks at every departure, ``return:recall`` under pack-full on the dive's first
-    decisions (dive_loot 0) about every 40 seconds for two and a half hours.  The dive goes on
-    with the pack as it is (full_pack_exchange judges a pickup on a full pack) and returns by its
-    other lines.  A dive without a recorded start (a policy restored from an older checkpoint)
-    reads a full pack as filled, as before.
+    A pack that started the dive with fewer free slots than ``MIN_TERMINAL_FREE_PACK_SLOTS`` left
+    by the forced departure (every other departure keeps them, policy_town
+    ``_town_pack_space_ready``): the town could not make the room, and a return brings the pack back
+    to that town.  n1-a life-546 2026-12-09 09:50-12:31 left with 23 of 23 stacks about every 40
+    seconds; n1-b life-472 2026-12-27 11:02-12:50 with 21 or 22, and one or two pickups ended 36 of
+    its 66 dives.  The dive goes on with the pack as it is (full_pack_exchange judges a pickup on a
+    full pack) and returns by its other lines.  A dive without a recorded start (a policy restored
+    from an older checkpoint) reads a full pack as filled.
     """
     from hengbot import home_full_dive
-    from hengbot.policy_constants import PACK_CAPACITY
+    from hengbot.policy_constants import MIN_TERMINAL_FREE_PACK_SLOTS, PACK_CAPACITY
     if len(snapshot.inventory) < PACK_CAPACITY:
         return False
     # While the Home is full the town cannot take the loot: the pack ends no dive and refuses no
@@ -128,7 +129,7 @@ def filled_pack(policy, snapshot) -> bool:
     started = getattr(policy, START_STACKS, None)
     if started is None:
         return True
-    return any(count > started.get(kind, 0) for kind, count in _stacks(snapshot).items())
+    return PACK_CAPACITY - sum(started.values()) >= MIN_TERMINAL_FREE_PACK_SLOTS
 
 
 def end(policy) -> None:

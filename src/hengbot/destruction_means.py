@@ -412,10 +412,17 @@ class Means:
 
     def retains(self, item, gate_open: bool) -> bool:
         """A carried *Destruction* item (policy_home's retention) stays in the pack: while the
-        departure wants uses (``gate_open``) a scroll, a staff of unknown charges and a charged
-        staff; an empty staff only for the stay's planned recharge (``retained_for_recharge``)."""
+        departure wants uses (``gate_open``) a staff of unknown charges, a charged staff, and a
+        scroll with no means carried beside it (``carried``) or counted by the character's finale
+        report (angband_finale ``has_report``: only the 99F/100F battle reads it); an empty staff
+        only for the stay's planned recharge (``retained_for_recharge``).  Supervisor 2026-12-27
+        (n1-b life-472: a scroll beside two charged staves held one of the pack's last slots)."""
         if self.retained_for_recharge(item):
             return True
+        if gate_open and is_scroll(item):
+            from hengbot import angband_finale  # import cycle
+
+            return not self.carried() or angband_finale.has_report(self.snapshot)
         return gate_open and (not known_staves((item,)) or bool(charged_staves((item,))))
 
     def recharge_covers(self) -> bool:

@@ -15,10 +15,10 @@ and the arrival board's recorded pack.
 DECLARED hand-given values:
 - the dungeon board is the arrival board (journal row 0) with ``town_flag`` False and ``floor_key`` Angband 59F
   (the arrival board is the only full board of that pack the checkpoint keeps);
-- the dive's start stacks (dive_haul ``START_STACKS``) are the board's stacks less one unidentified
-  stack, the last unidentified one (the 08:54 shape: the dive's one pickup, there a ring, made the
-  new stack; this pack holds no unidentified ring);
-- "the Home not full": the capacity fact (239, 240) and the census forgotten;
+- the dive's start stacks (dive_haul ``START_STACKS``) are the board's stacks less the last
+  MIN_TERMINAL_FREE_PACK_SLOTS (the town sent the dive out with the departure's room, 2026-12-27);
+- "the Home not full": the capacity fact (236, 240), past home_full_dive ``NEAR_FULL_ROWS``, and the
+  census forgotten;
 - the floor pile: one found item of the ring tval at a cell off the board's grids.
 Not verified here: the live dive after resume (the next floor's pickups, the other return lines).
 """
@@ -37,7 +37,7 @@ from unittest import mock
 from hengbot import dive_haul, home_full_dive, pack_full_room
 from hengbot.home_disposal import HOME_HISTORY_DIR_ENV
 from hengbot.model import Position, SV_STAFF_IDENTIFY, TVAL_RING, TVAL_STAFF
-from hengbot.policy_constants import PACK_CAPACITY
+from hengbot.policy_constants import MIN_TERMINAL_FREE_PACK_SLOTS, PACK_CAPACITY
 from hengbot.runtime_paths import RUNTIME_DIR_ENV
 from hengbot.town_arrival_checkpoint import JOURNAL_FILE, POLICY_FILE
 from replay_town_arrival import adopt_calibration, decisions, restore
@@ -75,15 +75,13 @@ class N1a550NoLootReturn1222Test(unittest.TestCase):
     def tearDownClass(cls):
         cls.holder.cleanup()
 
-    def _start_less_one_ring(self):
-        stacks = Counter((item.tval, item.sval) for item in self.board.inventory)
-        ring = next((item for item in reversed(self.board.inventory) if not item.known),
-                    self.board.inventory[-1])
-        stacks[(ring.tval, ring.sval)] -= 1
-        setattr(self.policy, dive_haul.START_STACKS, stacks)
+    def _start_with_room(self):
+        setattr(self.policy, dive_haul.START_STACKS, Counter(
+            (item.tval, item.sval)
+            for item in self.board.inventory[:-MIN_TERMINAL_FREE_PACK_SLOTS]))
 
     def _home_not_full(self):
-        return mock.patch.multiple(self.policy, _home_capacity_observation=(239, 240),
+        return mock.patch.multiple(self.policy, _home_capacity_observation=(236, 240),
                                    _home_knowledge_current=False)
 
     def test_recorded_shape(self):
@@ -92,11 +90,11 @@ class N1a550NoLootReturn1222Test(unittest.TestCase):
 
     def test_full_home_pack_full_ends_no_dive(self):
         # main: True (the pack-full return, and the stairs refused).
-        self._start_less_one_ring()
+        self._start_with_room()
         self.assertFalse(dive_haul.filled_pack(self.policy, self.board))
 
     def test_room_in_home_keeps_the_pack_full_return(self):
-        self._start_less_one_ring()
+        self._start_with_room()
         with self._home_not_full():
             self.assertFalse(self.policy._equipment_home_full(self.board))
             self.assertTrue(dive_haul.filled_pack(self.policy, self.board))

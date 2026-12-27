@@ -90,20 +90,24 @@ def drunk_at_once(item) -> bool:
 
 
 def drunk_at_once_purchase(snapshot, item) -> bool:
-    """A store's aware Restore potion of a drained stat the pack has none of: the town's
-    ``_stat_restore_quaff_key`` (policy_shop) drinks it on the next calm board, so, like
-    ``DRUNK_AT_ONCE_TAKES``, it may use the whole reserve and keeps no weight.
+    """A store's aware Restore potion of a drained stat, or of a drained experience, the pack has
+    none of: the town's ``_stat_restore_quaff_key`` / ``_experience_potion_quaff_key`` (policy_shop)
+    drinks it on the next calm board, so, like ``DRUNK_AT_ONCE_TAKES``, it may use the whole reserve
+    and keeps no weight.
 
     Coordinator 2026-12-21 (n1a-550-restore-stats-1221): n1-a life-550 with all six stats drained
     stood on the Alchemist's page (turn 13530722) with 4 free slots against the reserve's 4 and
     every Restore refused ``full-pack-nonstacking``; the drained STR had also lowered its weight
-    limit (adj_str_wgt 31 for 35, player-status-table.cpp)."""
+    limit (adj_str_wgt 31 for 35, player-status-table.cpp).  n1-b life-472 2026-12-27 11:25-12:51:
+    31% of its experience drained, 1 or 2 free slots, the Temple's Restore Life Levels (470-501
+    gold, 50,000 and more in the purse) wanted and refused so on every page."""
     from hengbot.model import RESTORE_POTION_SVAL_BY_STAT
     if getattr(item, "tval", None) != TVAL_POTION or not getattr(item, "aware", True):
         return False
     stats = [stat for stat in snapshot.player.drained_stats
              if RESTORE_POTION_SVAL_BY_STAT.get(stat) == item.sval]
-    return bool(stats) and not any(
+    drained = bool(stats) or (drunk_at_once(item) and bool(snapshot.player.exp_drained))
+    return drained and not any(
         carried.tval == TVAL_POTION and carried.sval == item.sval and getattr(carried, "aware", True)
         for carried in snapshot.inventory)
 

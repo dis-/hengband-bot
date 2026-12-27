@@ -488,7 +488,7 @@ REGISTRY = (
     S("_dive_start_units", "dive_haul", LIFE,
       "dive_haul: carried units by kind at the dive's start"),
     S("_dive_start_stacks", "dive_haul", LIFE,
-      "dive_haul: pack stacks by kind at the dive's start (filled_pack)"),
+      "dive_haul: pack stacks by kind at the dive's start (filled_pack: the free slots the town left)"),
     # door_detect_cover
     S("_door_detect_cover", "door_detect_cover", FLOOR,
       "door_detect_cover: the door detections of this floor visit (their walls count as searched)"),

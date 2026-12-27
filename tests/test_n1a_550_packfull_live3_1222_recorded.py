@@ -45,6 +45,7 @@ from hengbot.policy import staged_prompt_chain_matches
 from hengbot.runtime_paths import RUNTIME_DIR_ENV
 from hengbot.town_arrival_checkpoint import JOURNAL_FILE, POLICY_FILE
 from replay_town_arrival import adopt_calibration, cli_driver, decisions, restore
+from test_n1b_472_pack_full_churn_1227_recorded import unbought
 
 FIXTURE = Path(__file__).with_name("fixtures") / "n1a-550-packfull-live3-1222"
 TAKE_ROW = 23
@@ -90,6 +91,9 @@ class N1a550PackfullLive31222Test(unittest.TestCase):
         shape = mock.patch.object(pack_full_room, "armed", lambda *args: False)
         shape.start()
         cls.addClassCleanup(shape.stop)
+        # Since 2026-12-27 the drained experience's Restore Life Levels is bought without the pack
+        # reserve's room (town_pack_budget ``drunk_at_once_purchase``): the Temple trip is held off.
+        cls.enterClassContext(unbought())
         for index, (record, supply) in enumerate(decisions(policy, visit, runtime)):
             board = supply()
             if index == AFTER_ROW:
