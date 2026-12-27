@@ -58,6 +58,7 @@ from hengbot.policy_constants import (
     PROBE_LIMIT,
     RANGED_MAX_DISTANCE,
     READ_KEY,
+    REST_MACRO,
     STAFF_IDENTIFY_MIN_SUCCESS,
     STORE_RESTOCK_WAIT_TURNS,
     USE_STAFF_KEY,
@@ -502,8 +503,12 @@ class IdentificationMixin:
             return None
         if floor_chests:
             if player.hp < player.max_hp * CHEST_OPEN_MIN_HP_RATIO:
+                # The game's rest ("R&": as needed, ended by any disturbance) instead of one
+                # turn in place per decision while nothing hostile is in view.  n1-c life-251
+                # 2026-12-27 14:21 (dungeon 14 49F, HP 646/821, a zombie's slow regeneration):
+                # 154 single waits, 11 HP under the line, stopped as stall:chest:wait-health.
                 self.last_reason = "chest:wait-health"
-                return WAIT_KEY
+                return WAIT_KEY if snapshot.visible_monsters else REST_MACRO
             self._chest_position = min(
                 floor_chests,
                 key=lambda position: (
