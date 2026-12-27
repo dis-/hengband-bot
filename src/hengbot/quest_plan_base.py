@@ -26,6 +26,7 @@ from hengbot import (
     quest_room_light,
     speed_dose,
     status_cure,
+    threat_projection,
     walk_vetoes,
 )
 from hengbot.item_reservation import reserved_item_command
@@ -491,9 +492,8 @@ def quiet_rest_key(policy, snapshot, profile, plan, board) -> str | None:
     awake), and the absorbed staff and the six scrolls were spent in 18 seconds.  The HP below the line
     stays below it until something raises it, so the rung never cleared; the rest does."""
     if (snapshot.player.hp_ratio > float(profile.abort_conditions["hp_ratio"])
-            or _healing_potion(policy, snapshot) is not None or board.hit_by_unseen):
-        return None
-    if policy.threat_prediction(snapshot, list(board.acting), turns=3)["operational_total"] > 0:
+            or _healing_potion(policy, snapshot) is not None
+            or threat_projection.acts_on_player(policy, snapshot, board.acting)):
         return None
     return _rest(policy, snapshot, plan, board)
 

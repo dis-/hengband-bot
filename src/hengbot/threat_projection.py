@@ -244,6 +244,17 @@ def unseen_correction(policy, snapshot, hostiles) -> int:
     return unseen_loss(policy, snapshot)
 
 
+def acts_on_player(policy, snapshot, acting) -> bool:
+    """Something acts on the player within three of his turns: ``threat_prediction`` of ``acting``
+    reads damage, or an unseen attacker hits him (once_quest_recall ``_hit_by_unseen``).  The one
+    answer of a below-the-line board that may be rested on instead of left (quest_plan_base
+    ``quiet_rest_key``, quest_supply_leave ``countdown_key``, policy ``_low_hp_walk_gate``)."""
+    from hengbot import once_quest_recall  # import cycle
+
+    return (once_quest_recall._hit_by_unseen(policy, snapshot)
+            or policy.threat_prediction(snapshot, list(acting), turns=3)["operational_total"] > 0)
+
+
 def unseen_loss(policy, snapshot) -> int:
     """The loss an unseen attacker is evidenced to deal a player turn (``unseen_correction``'s
     gating without its visible hostiles), else 0: the largest one of ``unseen_pressure``, this

@@ -167,10 +167,6 @@ class SpellMenu(MagicEaterMenu):
                 and isinstance(operation.continuations[0], SpellStep) else None)
         if step is None:
             return None
-        if match.kind is ScreenKind.CONFIRM and executor._is_recall_depth_confirm(match.feature):
-            # Word of Recall on a floor shallower than the saved depth: the executor's own
-            # answer for every operation (its recall-depth rule).
-            return None
         if (match.kind is ScreenKind.DUNGEON_CHOICE and step.purpose == "cast"
                 and step.stage != "target"):
             # A surface recall the key carried no destination for: cancel the chooser

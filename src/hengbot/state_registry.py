@@ -651,6 +651,8 @@ REGISTRY = (
       "me_powers_refresh: me power refresh pending (no comment at its definition)"),
     S("_absorbed_teleport_casts", "relocation_means", LIFE,
       "relocation_means: (shown staff list's game turn, absorbed Teleportation casts composed since it) (casts_since_shown)"),
+    S("_absorbed_recall_label", "relocation_means", LIFE,
+      "relocation_means: the label of the last absorbed Recall cast composed (recall_rung)"),
     S("_me_power_resume_attempts", "me_powers_refresh", LIFE,
       "me_powers_refresh: kind -> (reads asked, decision sequence of the last) of the restarted process's absorbed-power list reads (resume_read_key)"),
     # realm_spells / realm_spell_book (owner 2026-11-26 「盗賊は魔法を使える」)
@@ -1831,7 +1833,7 @@ REGISTRY = (
     S("_target_dungeon_reason", "policy_observation", LIFE,
       "Display-only (spectator, #47): why _target_dungeon_id holds its value."),
     S("_teleport_read_watch", "policy_observation", FLOOR,
-      "(floor, position, game turn, Teleportation scrolls carried) of a posted Teleportation read whose landing has not been observed yet;"),
+      "(floor, position, game turn, Teleportation scrolls carried; None for the absorbed power's cast) of a posted Teleportation whose landing has not been observed yet;"),
     S("_took_curse_damage", "policy_observation", LIFE,
       "policy_observation: took curse damage (no comment at its definition)"),
     S("_took_damage", "policy_observation", LIFE,
@@ -2667,6 +2669,10 @@ RESTART = {
     # dump gave belongs to its process too.
     "_calibration_answered_board": Restart(MAY_BE_LOST, "policy_calibration",
                                            "a new process asks for one dump more"),
+    # policy_observation (n1-d life-025, 2026-12-27: the absorbed cast is watched too).
+    "_teleport_read_watch": Restart(MAY_BE_LOST, "policy_observation",
+                                    "one landing unwatched: the pending unseen hit it left behind "
+                                    "is per process too"),
     # home_claim_settlement, toolless_set (n1b-fundraise-ascend-churn-1226).
     "_home_claim_settled": Restart(MAY_BE_LOST, "home_claim_settlement",
                                    "one more Home pass records it again"),
@@ -2678,6 +2684,8 @@ RESTART = {
     # anaguma ``_wall_passer_on_floor`` (n1c-248-anaguma-explore-loop-1223).
     "_anaguma_wall_passer_seen": Restart(MAY_BE_LOST, "anaguma",
                                          "the next board that shows the wall-passer reads it again"),
+    "_absorbed_recall_label": Restart(MAY_BE_LOST, "relocation_means",
+                                      "read once, by the decision after the cast"),
     # relocation_means ``casts_since_shown`` (n1c-246-enclosed-teleport-1222): counted against the
     # shown staff list, which is per process too; a restarted process reads the list again
     # (me_powers_refresh ``resume_read_key``) and counts from 0 against it.

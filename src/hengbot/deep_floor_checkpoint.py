@@ -54,7 +54,7 @@ def stuck_exit(policy) -> str | None:
     """The stuck exit this decision made, or None: a Recall read by the stuck ladder or the
     destroyed circle, or a town return they or the explored dead end started."""
     from hengbot import deep_teleport, explored_floor, sealed_pocket  # import cycle
-    reason = policy.last_reason or ""
+    reason = (policy.last_reason or "").removesuffix(deep_teleport.CAST_SUFFIX)
     if reason in (deep_teleport.STUCK_RECALL_REASON, sealed_pocket.RECALL_REASON):
         return reason
     trigger = getattr(policy, "_last_return_trigger", None)

@@ -495,12 +495,12 @@ def _recall_key(policy, snapshot, reason: str) -> str | None:
     recall = policy._find_recall_scroll(snapshot)
     if recall is None:
         return None
+    policy.last_reason = reason  # before the read: the absorbed rod's cast adds its suffix
     key = policy._read_dungeon_recall_scroll_key(snapshot, recall)
     if key is None:
         return None
     policy._stuck_escape_streak = 0
     return_start.start(policy)
-    policy.last_reason = reason
     if reason == RECALL_REASON:
         # Owner 2026-11-23 「帰還を読んでから待つ間に拾う」: the wait's pickup (deep_recall_loot).
         deep_recall_loot.note_read(policy, snapshot)

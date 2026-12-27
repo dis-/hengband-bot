@@ -7728,6 +7728,17 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         # (status_cure.poison_tick_only, 2026-11-26: the Zombie was never poisoned).
         tick_only = (once_quest_recall.tick_is_no_threat(self, snapshot)
                      or status_cure.poison_tick_only(self, snapshot))
+        # Supervisor 2026-12-27: where nothing acts on the player (no damage predicted within three
+        # turns, no unseen attacker) a teleport or a Recall buys nothing and lands somewhere
+        # unscouted: the board heals, else rests where a rest is taken, else the planned step goes on.
+        # An awake summoner, puller or faster monster in view keeps the escape (owner 2026-11-06).
+        # n1-d life-025 (Quest 33, 2026-12-27): its absorbed Teleportation went on such landings.
+        from hengbot import threat_projection  # import cycle
+        planned = self.last_reason
+        quiet = low and not self._low_hp_step_cannot_outrun(snapshot, hostiles) and (
+            not threat_projection.acts_on_player(self, snapshot, [
+                m for m in (*snapshot.visible_monsters, *snapshot.detected_monsters)
+                if m.hostile and not m.asleep]))
         if low:
             threatened = bool(hostiles) or bool(
                 [m for m in snapshot.detected_monsters if m.hostile]
@@ -7753,17 +7764,18 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                 return used
             # Owner 2026-11-14 (line_of_fire): the read below counts when a threat it weighed
             # has a line of fire, or the damage that reached the player stands for one.
-            line_of_fire.note(
-                self, snapshot, line_of_fire.known_causes(snapshot),
-                proof=getattr(self, "_took_damage", False) and not tick_only)
-            scroll = self._escape_scroll(snapshot) if threatened else None
+            if not quiet:
+                line_of_fire.note(
+                    self, snapshot, line_of_fire.known_causes(snapshot),
+                    proof=getattr(self, "_took_damage", False) and not tick_only)
+            scroll = self._escape_scroll(snapshot) if threatened and not quiet else None
             if scroll is not None:
                 return self._issue_emergency_consumable(
                     snapshot, scroll,
                     "emergency:teleport" if scroll.is_teleport_scroll
                     else "emergency:phase",
                 )
-            recall_read = once_quest_recall.read_key(self, snapshot)
+            recall_read = None if quiet else once_quest_recall.read_key(self, snapshot)
             if recall_read is not None:
                 return recall_read
             # No escape: the heal that loses to the next turn still beats a walk.
@@ -7771,7 +7783,8 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             if potion is not None and not healing_reserve.withheld(self, snapshot, potion):
                 self.last_reason = "item:heal"
                 return reserved_item_command(self, snapshot, "quaff", potion)
-        if (adjacent_answer := combat_answer.adjacent_attack(self, snapshot, adjacent, "melee")) is not None:
+        if not quiet and (adjacent_answer := combat_answer.adjacent_attack(
+                self, snapshot, adjacent, "melee")) is not None:
             return adjacent_answer.key
         if low and not tick_only:
             answer = combat_answer.unseen_attacker_key(
@@ -7804,12 +7817,18 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             and not _finale_forbids_rest(self, snapshot)
             # A rest a loss broke is not sent again while the loss goes on (ongoing_damage).
             and not ongoing_damage.ongoing(self, snapshot)
+            # The rest rung's own refusal (ladder_rest): an awake sensed monster that would end it, a
+            # summoner on its way in (supervisor 2026-12-26).
+            and (not quiet or self._esp_threat_assess(snapshot)[0] is None)
         ):
             self.last_reason = "rest"
             return REST_MACRO
         # A loss that goes on and would kill: the heal before the idle turn (ongoing_damage).
         if (heal := ongoing_damage.heal_key(self, snapshot)) is not None:
             return heal
+        if quiet and not player.confused:  # confused, the wait below: the step would stumble
+            self.last_reason = planned
+            return key
         # Owner 2026-11-07: the down staircase underfoot before the WAIT.
         if (down := self._down_stairs_underfoot_key(
                 snapshot, DOWN_STAIRS_LAST_RESORT_REASON)) is not None:
@@ -10636,6 +10655,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             self._q2_blue_recovery_perceived.clear()
         read_binding = self._read_binding
         board = self._decision_input_snapshot
+        from hengbot import me_absorbed_substitutes  # import cycle
         self._confirm_optional_equipment_failure_departure(board, key)
         if (
             key.startswith(READ_KEY)
@@ -10659,6 +10679,10 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                     and item.sval == SV_SCROLL_TELEPORT
                 ),
             )
+        elif (key == me_absorbed_substitutes.POWERS[me_absorbed_substitutes.TELEPORTATION].key
+              and board is not None and not board.in_town):
+            # The absorbed Teleportation's landing is one too; it spends no scroll.
+            self._teleport_read_watch = (board.floor_key, board.player.position, board.turn, None)
         if (
             self._quest_strategy_recovery_pickup_prepared
             and key == getattr(
@@ -11355,8 +11379,10 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             return takeoff
         from hengbot import relocation_means  # import cycle
         if relocation_means.is_absorbed_means(item):
-            # The absorbed Teleportation in the scroll's place: cast under the rung's reason with
-            # the suffix me_device_attacks_input answers its prompts for.
+            # The absorbed Teleportation or Recall in the scroll's place: cast under the rung's reason
+            # with the suffix me_device_attacks_input answers its prompts for.
+            if item.is_recall_scroll:
+                return relocation_means.recall_cast(self, snapshot)
             from hengbot import me_absorbed_substitutes
             reason = (self.last_reason or "relocation").removesuffix(me_absorbed_substitutes.CAST_SUFFIX)
             cast = me_absorbed_substitutes.cast(self, snapshot, me_absorbed_substitutes.TELEPORTATION, reason)
@@ -14834,12 +14860,19 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
     def _recall_in_hand(self, snapshot: Snapshot) -> InventoryItem | None:
         """What a recall read uses now, the finale's closure aside, else None: a carried scroll;
         with none, the dungeon's charged Rod of Recall (``_recall_rod_means``); else the caster's
-        Word of Recall (the supervisor 2026-11-27, ``_recall_spell_means``).  ``_read_key`` reads,
-        zaps or casts it.  The one answer of ``_find_recall_scroll``, the sensed T1 leave
-        (threat_tiers) and the tiers' escape means (threat_escape)."""
+        Word of Recall (the supervisor 2026-11-27, ``_recall_spell_means``); last, in a dungeon, a
+        Magic-Eater's absorbed Rod of Recall (relocation_means ``absorbed_recall``).  ``_read_key``
+        reads, zaps or casts it.  The one answer of ``_find_recall_scroll``, the sensed T1 leave
+        (threat_tiers) and the tiers' escape means (threat_escape).
+
+        n1-d life-025 (Quest 33, 2026-12-27 13:27:09): its Recall scrolls and Healing spent, 85
+        absorbed teleports to the death, the absorbed Recall charged (7 of 7, 96%) and unread."""
+        from hengbot import relocation_means  # import cycle
+
         return (self._first_item(snapshot, lambda it: it.is_recall_scroll)
                 or self._recall_rod_means(snapshot)
-                or self._recall_spell_means(snapshot))
+                or self._recall_spell_means(snapshot)
+                or relocation_means.absorbed_recall(self, snapshot))
 
     def _recall_rod_means(self, snapshot: Snapshot) -> InventoryItem | None:
         """The charged Rod of Recall as the dungeon's read once no scroll is left, else None.

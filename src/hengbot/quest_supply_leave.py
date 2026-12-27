@@ -18,13 +18,15 @@ has no scroll-count leave of its own (``recall_below_teleports`` 0; QUEST_25 kee
  * no Potion of Healing or stronger is carried (quest_plan_base ``healing_potion_count`` 0), and
  * the teleports in hand -- the Teleportation scrolls plus the absorbed Staff of Teleportation's
    charges -- are down to ``LEAVE_TELEPORT_RESERVE``, and
- * a Scroll of Word of Recall can be read,
+ * a Word of Recall can be read or cast (policy ``_recall_in_hand``: the scroll, the carried rod,
+   the caster's spell, the absorbed rod),
 
 the floor is given up (quest_give_up ``leave_key``: the quest fails) and Recall is read at once, the
-reserve kept for its countdown.  Without a readable Recall nothing changes: a walk over this floor to
-the stair is no leave (owner 2026-11-19 「階段へ逃げず戦い続ける」).  n1-d life-012 won Quest 33 on
+reserve kept for its countdown.  With none of the four means nothing changes: a walk over this floor
+to the stair is no leave (owner 2026-11-19 「階段へ逃げず戦い続ける」).  n1-d life-012 won Quest 33 on
 2026-12-17 with no Healing, no Teleportation scroll and no Recall in the pack (its 01:46-01:51
-captures); with no Recall carried this leave does not touch such a run.
+captures).  Until 2026-12-27 "no Recall" was the pack's; the absorbed rod counts since n1-d life-025
+died there with one charged (supervisor 2026-12-27).
 
 On an 即死 board (coordinator 2026-12-26, n1e-027-q33-sweep-teleport-death-1226) the same leave asks no
 teleport count (``instant_death_leave_key``): no Healing left, the board 即死 (threat_tiers
@@ -37,8 +39,9 @@ answer to a summon and the 1-turn 即死 rung, whose teleports are what it repla
 Healing left, or off the 即死 boards, the owner's 2026-11-19 rule is as it was.
 
 While the recall counts down (``countdown_key``) the plan neither walks, assaults nor sweeps: on a
-board where something acts on the player (``threatened``) the plan's escape teleports (quest_plan_base
-``_below_line``, ``line`` False: the absorbed power first, then a scroll, then a potion if one is left);
+board where something acts on the player (threat_projection ``acts_on_player``) the plan's escape
+teleports (quest_plan_base ``_below_line``, ``line`` False: the absorbed power first, then a scroll, then
+a potion if one is left);
 on a quiet board the player rests, else waits.  Off an 即死 board the leave keeps its place under the 1-turn 即死 rung.
 
 Record only: a leave that read the Recall leaves its row in quest-attempts.jsonl (``LEAVE_EVENT``,
@@ -50,8 +53,8 @@ from __future__ import annotations
 import math
 
 from hengbot import (
-    me_capability, me_device_attacks, quest_attempt_ledger, quest_entry_supply, quest_give_up,
-    quest_plan_base, threat_tiers,
+    me_absorbed_substitutes, me_capability, me_device_attacks, quest_attempt_ledger, quest_entry_supply, quest_give_up,
+    quest_plan_base, threat_projection, threat_tiers,
 )
 from hengbot.policy_constants import REST_MACRO
 
@@ -126,7 +129,8 @@ def _leave(policy, snapshot, arm: str) -> str | None:
     setattr(policy, ATTRIBUTE, snapshot.floor_key)
     key = quest_give_up.leave_key(policy, snapshot, recall_reason=RECALL_REASON,
                                   stairs_reason=STAIRS_REASON, walk_reason=WALK_REASON)
-    if key is not None and policy.last_reason == RECALL_REASON:
+    if key is not None and policy.last_reason in (
+            RECALL_REASON, RECALL_REASON + me_absorbed_substitutes.CAST_SUFFIX):
         navigator = policy._quest_navigators.get(snapshot.floor_key[2])
         quest_attempt_ledger.note_leave_read(
             policy, snapshot, LEAVE_EVENT, arm=arm, phase=getattr(navigator, "sweep_stage", None),
@@ -156,21 +160,12 @@ def counting_down(policy, snapshot) -> bool:
             and quest_give_up.given_up(policy, snapshot))
 
 
-def threatened(policy, snapshot, acting) -> bool:
-    """Something acts on the player within three of his turns (``threat_prediction``), or an unseen
-    attacker hits him."""
-    from hengbot import once_quest_recall
-
-    return (once_quest_recall._hit_by_unseen(policy, snapshot)
-            or policy.threat_prediction(snapshot, list(acting), turns=3)["operational_total"] > 0)
-
-
 def countdown_key(policy, snapshot, profile, navigator, acting) -> str | None:
     """The board while this leave's Recall counts down (module docstring): the escape when threatened,
     else the rest, else the wait of a given-up floor (quest_sweep_end ``give_up_key``)."""
     from hengbot import quest_find_exit, quest_sweep_end
 
-    if threatened(policy, snapshot, acting):
+    if threat_projection.acts_on_player(policy, snapshot, acting):
         escaped = quest_plan_base._below_line(policy, snapshot, profile, navigator, line=False)
         if escaped is not None:
             # The escape answers a carried unseen hit too.  Only a scroll's landing clears that mark in

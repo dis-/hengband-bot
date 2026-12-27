@@ -73,9 +73,9 @@ def key(policy, snapshot) -> str | None:
         if recall is not None and policy._can_read_scrolls(snapshot):
             from hengbot import return_start
             return_start.start(policy, RECALL_TRIGGER)
+            policy.last_reason = RECALL_REASON  # before the read: a cast adds its suffix
             key = policy._read_dungeon_recall_scroll_key(snapshot, recall)
             if key is not None:
-                policy.last_reason = RECALL_REASON
                 return key
     closers = _closers(policy, snapshot)
     if closers:

@@ -1588,9 +1588,12 @@ def drop_standing_label(policy) -> None:
     decision left names none of this decision's keys: its producer sets it again with each key
     it composes.  n1-c life-221 2026-11-24 16:56 walked ``7`` toward the Armoury under the
     previous decision's ``ranged:magic-eater-device`` (the rod had killed its target) and the
-    device compiler refused the step at admission (owner halt ``stuck-prompt``)."""
+    device compiler refused the step at admission (owner halt ``stuck-prompt``).  An absorbed
+    Recall's label leaves its rung's bare reason, as the scroll read there leaves it
+    (relocation_means ``recall_rung``)."""
+    from hengbot import relocation_means  # import cycle
     if menu_owned_label(policy.last_reason):
-        policy.last_reason = ""
+        policy.last_reason = relocation_means.recall_rung(policy) or ""
 
 
 def decision_reason(policy, key) -> str | None:
