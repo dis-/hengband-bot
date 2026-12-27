@@ -668,7 +668,9 @@ def _hunt_target_unseen(ctx, power):
     effect reveals its race, and every earlier use that would have revealed it
     is at least its radius away (again only after moving the detection radius,
     as the mapping row) or the latest of them is HUNT_REDETECT_GAME_TURNS old
-    (owner 2026-11-02, hunt_target)."""
+    (owner 2026-11-02, hunt_target), or a cast stop of the 99F/100F search asks it now
+    (quest_target_search ``cast_stop_due``, 2026-12-27)."""
+    from hengbot import quest_target_search  # import cycle
     policy = ctx.policy
     race = hunt_target.unseen_race(policy, ctx.snapshot)
     if race is None:
@@ -676,7 +678,8 @@ def _hunt_target_unseen(ctx, power):
     flags = hunt_target.race_flags(policy, race)
     if not hunt_target.REVEALS[power.effect](flags):
         return False
-    return redetect_due(ctx.snapshot, ctx.snapshot.player.position, _revealing_uses(ctx, flags))
+    return (redetect_due(ctx.snapshot, ctx.snapshot.player.position, _revealing_uses(ctx, flags))
+            or quest_target_search.cast_stop_due(policy, ctx.snapshot))
 
 
 def _quest_remaining_unseen(ctx, power):

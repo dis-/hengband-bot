@@ -2111,7 +2111,7 @@ def _detect_key(policy, snapshot, held: Battle) -> str | None:
 
 def _lost_key(policy, snapshot) -> str | None:
     """「感知で回る」 (owner 2026-11-21) inside the battle: the target shown nowhere and no last-seen
-    cell kept, the quest search's lap with its detections (the absorbed one at its spacing, me_powers
+    cell kept, the quest search's lap with its detections (their spacing or a cast stop, me_powers
     ``hunt-target-unseen``; a carried one, quest_target_search ``detection_key``), and once that lap
     covered the floor without the target, the stairs that regenerate it.  Never the generic
     exploration, search or wander (owner 2026-11-23, the 99F waste: 89% of the floor's time)."""

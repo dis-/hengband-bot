@@ -55,7 +55,9 @@ without it, when it is in view lit or inside the light radius.  A cast stop (dra
 radius beyond telepathy's) is not seen by standing on it while the search spacing has not come
 (owner 2026-11-08, Q1 「待って唱える」: 「その地点で間隔が来るまで休んで待ち、唱えてから次の地点へ行く。」):
 the player rests there (``REDETECT_WAIT_REASON``) until it comes, the rows cast, and the cast
-covers the stop; a cast due but not made leaves it seen on arrival.  A cast's actual reach is what
+covers the stop; a cast due but not made leaves it seen on arrival.  On a floor of the 99F/100F battle
+no rest is made (angband_finale_battle ``forbids_rest``, owner 2026-11-21): the cast stop's cast is made
+without the spacing (``cast_stop_due``), and with none ready the lap goes on.  A cast's actual reach is what
 counts (owner the same day, Q2 「数えない」: 「今のまま半径30で地点を決める。安全で強力発動を使えた時は、
 覆えた分を後から済みに数える。」): the stops are drawn for the plain radius, and a powerful cast is
 credited at its own (me_powers._cast_radius, 3/2), so the stops it covered are seen.  With every stop seen the next
@@ -136,7 +138,8 @@ which cast an absorbed power first): only a means that can show this race
 (hunt_target.REVEALS), the carried Rod of Detection before the Staff of Detect Evil.  Again
 under the owner's search spacing of 2026-11-02 (me_powers.redetect_due): every earlier cast
 that could have shown the race is at least its radius away, or the latest is
-HUNT_REDETECT_GAME_TURNS old.  Nothing is bought or kept for it.
+HUNT_REDETECT_GAME_TURNS old; or a cast stop of the 99F/100F battle's search asks it now
+(``cast_stop_due``).  Nothing is bought or kept for it.
 """
 
 from __future__ import annotations
@@ -483,6 +486,33 @@ def _seen_now(snapshot: Snapshot, stop: Position, left, radius: int) -> bool:
         grid.lit or game_distance(here, stop) <= (snapshot.light_radius or 0))
 
 
+def _on_cast_stop(policy, snapshot: Snapshot, memory: Memory, left) -> bool:
+    """The player stands on a stop drawn for a cast's radius (beyond telepathy's), not seen yet, with
+    grids of it not covered (``left``)."""
+    here = snapshot.player.position
+    radius = memory.stop_radius.get(here, 0)
+    return (here in memory.stops and here not in memory.seen
+            and radius > search_coverage.walk_radius(policy, snapshot)
+            and bool(search_coverage.disc_left(left, (here.y, here.x), radius)))
+
+
+def cast_stop_due(policy, snapshot: Snapshot) -> bool:
+    """On a floor of the 99F/100F battle, the cast of the cast stop the player stands on is due
+    whatever the search spacing (me_powers ``redetect_due``), once a lap at each stop.
+
+    Coordinator 2026-12-27 (decision W), on the owner's 2026-11-21 「99F 100Fでの休憩は許可していない」 and
+    2026-11-23 「サーチ禁止。必要なら感知」.  n1-a life-550 (Angband 99F, 2026-12-27 20:13-20:20): the
+    waits for the spacing (``_redetect_wait``) took 47,017 of 49,190 game turns, a Rod of Detection
+    ready on 1,333 of their 1,339 boards."""
+    from hengbot import angband_finale_battle  # import cycle
+    if not (angband_finale_battle.forbids_rest(policy, snapshot) and searching(policy, snapshot)):
+        return False
+    memory, here = _memory(policy, snapshot), snapshot.player.position
+    return (_on_cast_stop(policy, snapshot, memory, _lap_left(policy, snapshot, memory))
+            and not any(centre == (here.y, here.x)
+                        for centre, _ in _cast_centres(policy, snapshot, memory)))
+
+
 def _redetect_wait(policy, snapshot: Snapshot, memory: Memory, left) -> int:
     """The game turns to wait on the cast stop the player stands on before its cast is due, else 0.
 
@@ -492,13 +522,16 @@ def _redetect_wait(policy, snapshot: Snapshot, memory: Memory, left) -> int:
     target and the search spacing (me_powers.redetect_due, the rows' and the carried casts) has not
     come: the player waits there (``loop_key`` asks this before the stop is marked seen on
     arrival).  Once the spacing has come the rows (or ``detection_key``) cast above the loop; a due cast that is not made (a failure, an unusable
-    device) leaves the stop seen on arrival as before, so the wait never outlives the spacing."""
-    here = snapshot.player.position
-    radius = memory.stop_radius.get(here, 0)
-    if (here not in memory.stops or here in memory.seen
-            or radius <= search_coverage.walk_radius(policy, snapshot)
-            or not search_coverage.disc_left(left, (here.y, here.x), radius)):
+    device) leaves the stop seen on arrival as before, so the wait never outlives the spacing.
+
+    Never on a floor of the 99F/100F battle (angband_finale_battle ``forbids_rest``, owner 2026-11-21
+    「99F 100Fでの休憩は許可していない」): the cast is made without the spacing (``cast_stop_due``), and
+    with nothing ready the lap goes on."""
+    from hengbot import angband_finale_battle  # import cycle
+    if (angband_finale_battle.forbids_rest(policy, snapshot)
+            or not _on_cast_stop(policy, snapshot, memory, left)):
         return 0
+    here = snapshot.player.position
     race = hunt_target.unseen_race(policy, snapshot)
     if race is None or not held_cast_radius(policy, snapshot):
         return 0
@@ -957,7 +990,7 @@ def detection_key(policy, snapshot: Snapshot) -> str | None:
     if carried is None or memory.failed.get(here, 0) >= me_powers.FAILURES_PER_PLACE:
         return None
     earlier = [*memory.casts, *me_powers.revealing_casts(policy, snapshot, flags)]
-    if not me_powers.redetect_due(snapshot, here, earlier):
+    if not me_powers.redetect_due(snapshot, here, earlier) and not cast_stop_due(policy, snapshot):
         return None
     used = reserved_item_command(policy, snapshot, carried[1], carried[0])
     if used is None:
