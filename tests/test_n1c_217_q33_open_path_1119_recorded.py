@@ -25,7 +25,8 @@ DECLARED CONSTRUCTED: the policy is n1-c life-217's town arrival of the same day
 (tests/fixtures/quest32-one-turn-kill-1119/n1c-217, tests/test_quest33_alignment_split ``recorded``),
 which holds the Stone to Mud and fire powers absorbed; the kill lines of the Its, Dagons and Bokrugs
 are set on the navigator (the seeded restart record held them); for the opening the navigator holds
-every lure start of the first board as spent, and the player is put on the opening's origin.
+every lure start of the first board as spent, and the player is put on the opening's origin, its wall
+shown (the first board, taken at [20,48], does not show it).
 """
 import tests  # noqa: F401 -- isolate runtime files for a bare-module run
 
@@ -33,16 +34,20 @@ import copy
 import gzip
 import json
 import unittest
+from dataclasses import replace
 from pathlib import Path
 
 from hengbot import (
+    me_device_attacks,
     quest_alignment_split,
     quest_lure_approach,
     quest_plan_base,
     quest_room_sweep,
     quest_wait_placement,
+    sealed_pocket,
 )
-from hengbot.model import parse_snapshot
+from hengbot.me_menu_uses import compile_menu_key
+from hengbot.model import Position, parse_snapshot
 from hengbot.quest_plan_base import _navigator
 from tests.test_quest33_alignment_split import BOKRUG, DAGON, GACHAPIN, IT, QUEEN, QUEST, quest_dir, recorded
 
@@ -117,6 +122,7 @@ class N1c217Q33OpenPathTest(unittest.TestCase):
             cell for cell in seen if navigator.battlefield.terrain.get(cell) in quest_lure_approach._STAND
             and any(read.comes(row, cell) for row in lure))
 
+    # TEST_FAKERY_LINT_ALLOW: recorded-mutated: the board of the origin shows the wall the player sees from there
     def test_with_no_start_the_wall_that_turns_the_gachapin_is_melted(self):
         snapshot, navigator = self.board(self.case["board"])
         read, lure, queens, starts = self.spent_starts(snapshot, navigator)
@@ -132,6 +138,10 @@ class N1c217Q33OpenPathTest(unittest.TestCase):
         self.assertEqual(quest_lure_approach._openings(self.policy, snapshot, navigator, read, mover, (22, 47),
                                                        False, True), [WALL])
         there, navigator = self.board(self.case["board"], origin)
+        # Stone to Mud is aimed at a wall the board shows (sealed_pocket ``opens``).
+        granite = next(grid for grid in there.grids.values()
+                       if grid.known and grid.wall and sealed_pocket.melts(self.policy, grid))
+        there = replace(there, grids={**there.grids, Position(*WALL): replace(granite, position=Position(*WALL))})
         navigator.lure_spent = starts
         quest_room_sweep.walk_key(self.policy, there)
         self.assertTrue(self.policy.last_reason.startswith(quest_lure_approach.OPEN_MELT_REASON))
@@ -142,7 +152,10 @@ class N1c217Q33OpenPathTest(unittest.TestCase):
         self.assertTrue(quest_lure_approach._can_burn(self.policy, snapshot))
         key = quest_lure_approach._fire_key(self.policy, snapshot, (24, 51))
         self.assertTrue(key.endswith("@24,51"))
-        self.assertEqual(self.policy.last_reason, quest_lure_approach.OPEN_BURN_REASON)
+        # The power keeps its own reason: under another one the executor would send the raw characters.
+        self.assertEqual(self.policy.last_reason, me_device_attacks.DEVICE_REASON)
+        self.assertEqual(compile_menu_key(key, self.policy.last_reason)[1][0].goal, (24, 51))
+        self.assertIsNone(compile_menu_key(key, quest_lure_approach.OPEN_BURN_REASON))
 
 
 if __name__ == "__main__":

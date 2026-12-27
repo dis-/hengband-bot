@@ -6,6 +6,7 @@ from hengbot.policy_constants import ESP_THREAT_HEAL_REASON, ESP_THREAT_LEAVE_PR
 from hengbot.summoner_wait import wait_expired
 from hengbot import deep_fall_guard, drop_hunt, escape_count, finale_prep, fled_floor_stairs, healing_reserve, ongoing_damage, rest_disturbance, return_start
 from hengbot import anaguma, attack_expectation, quest_summoner_light, me_ranged_first, blind_strike, damaging_ground, esp_tier_hold, glass_reach, breeder_area_attack, combat_answer, confuser_contact, breeder_floor_record, destruction_use, breeder_quest, breeder_stalemate, deep_teleport, haste_read, immobile_ranged_kill, immobile_threat_memory, line_of_fire, mining_loadout, once_quest_recall, paralyzer_contact, quest25_battle, quest_find_exit, quest_no_teleport, quest_room_sweep, quest_summon_answer, return_yield, sleeper_reach_memory, speed_dose, status_breeder_avoid, status_cure, summoner_loot, survival_preemption, teleport_follower, threat_projection, threat_tiers, town_last_stand, unseen_strike, worsens_kill
+import sys
 from collections import Counter, deque
 from dataclasses import dataclass, replace
 from heapq import heappop, heappush
@@ -2253,8 +2254,15 @@ class CombatMixin:
             self._fruitless_disengage_decisions = self._escape_state.budgets[
                 "fruitless-disengage"
             ]
+            # The observer runs after the decision: ``last_reason`` names the producer of the key
+            # already chosen, and the executor answers that key's prompts by it (n1-d life-027
+            # 2026-12-27: the Powerful Activation confirm, unowned, stopped the bot).  The arming
+            # is recorded as the trigger of the return it starts, never as the decision's reason.
             return_start.start(self)
-            self.last_reason = "combat:disengage-armed"
+            if self._last_return_trigger is None:
+                return_start.set_trigger(self, "combat:disengage-armed")
+            print(f"<fruitless-combat> disengage armed: turn={snapshot.turn} floor={snapshot.floor_key} "
+                  f"after={reason}", file=sys.stderr, flush=True)
     def _fruitless_fight_is_winnable(
         self, snapshot: Snapshot, hostiles: list[MonsterState]
     ) -> bool:
