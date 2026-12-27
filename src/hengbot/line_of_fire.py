@@ -46,6 +46,8 @@ be the only one).  The readings, by name:
 - ``player_reaches``: ``player_projectable`` to a monster; to one in the player's view, a grid
   only the map memory shows does not stop it (the view is the line of sight: a wall only the
   memory keeps on it is stale, as ``danger`` reads a monster in view).
+- ``player_line_shown``: ``player_reaches``, and for a monster out of the player's view every grid
+  on the path known (an unknown grid stops it: a wall the board does not show stops the shot).
 - ``cell_exposed``: a monster's line of fire to a cell the player may stand on (the
   ``player_reaches`` reading for a monster in view, else ``danger``'s), for the 99F/100F walks.
 - ``player_path``: the player's own bolt path itself (``player_projectable``'s), for an aim
@@ -241,6 +243,10 @@ READERS = {
         "the 99F/100F powered Rocket at the target's grid: a ball aimed at a grid flies the bolt "
         "path to it (owner 2026-11-20 「岩石溶解を使って射線を通す」); a target in view has the line "
         "whatever the map memory says (n1-b life-416 100F, 2026-11-24 05:24)",
+    ("angband_finale_battle", "_fight_key", "player_line_shown"):
+        "the 99F/100F Mana Storm at a target known by telepathy or detection alone: cast only down a "
+        "line the board shows (coordinator 2026-12-27; n1-a life-550 99F: 32 casts at Oberon through "
+        "five unshown grids, none arrived)",
     ("angband_finale_battle", "_exposed", "cell_exposed"):
         "the 99F/100F battle's walks and melts keep out of a strong non-target's line of fire "
         "(owner 2026-11-24 「射線を通さないように近づくないし待つのがただしい」; the target's own "
@@ -259,6 +265,8 @@ READERS = {
         "cell the player may stand on",
     ("line_of_fire", "player_reaches", "player_projectable"):
         "a monster out of the player's view: the player's own projection over the board",
+    ("line_of_fire", "player_line_shown", "player_reaches"):
+        "the player's own projection, before its grids are asked to be known",
     ("line_of_fire", "player_projectable", "player_path"):
         "the player's bolt path ends on the target",
     # player_path: the grids the player's own bolt passes (glass stops it).
@@ -334,6 +342,7 @@ SIDES = {
     ("line_of_fire", "cell_exposed"): "compose",
     ("line_of_fire", "player_reaches"): "compose",
     ("line_of_fire", "player_projectable"): "compose",
+    ("line_of_fire", "player_line_shown"): "compose",
     ("glass_reach", "passing_abilities"): "danger",
     ("trap_warning", "_monster_could_warn"): "danger",
     ("policy_combat", "_ranged_scroll_lock_threats"): "danger",
@@ -573,6 +582,29 @@ def player_reaches(policy, snapshot, monster) -> bool:
         here, monster.position, MONSTER_SPELL_MAX_RANGE,
         lambda position: not _memory_only(policy, snapshot, position)
         and policy._stops_player_projection(snapshot, position))
+    return bool(path) and path[-1] == monster.position
+
+
+def player_line_shown(policy, snapshot, monster) -> bool:
+    """``player_reaches``, and the board knows every grid the path passes: for a monster out of the
+    player's view (telepathy, detection) an unknown grid stops it, for the wall it may hold stops the
+    shot and the board shows nothing of it.  A monster in view has the line of sight.
+
+    n1-a life-550 (Angband 99F, 2026-12-27 07:40:43-48, loop-detected): at (23,39) Oberon was shown by
+    telepathy at (11,27), 17 away on the diagonal; (22,38)-(17,33) were floor and (16,32)-(12,28)
+    unknown.  ``player_reaches`` read the line open and 32 Mana Storms were cast at him: no hit
+    message, his health band unhurt on every board."""
+    if not player_reaches(policy, snapshot, monster):
+        return False
+    here = snapshot.player.position
+    if _in_view(snapshot, monster) or monster.position == here:
+        return True
+
+    def closed(position) -> bool:
+        grid = snapshot.grid_at(position)
+        return (grid is None or not grid.known
+                or policy._stops_player_projection(snapshot, position))
+    path = projection_path(here, monster.position, MONSTER_SPELL_MAX_RANGE, closed)
     return bool(path) and path[-1] == monster.position
 
 
