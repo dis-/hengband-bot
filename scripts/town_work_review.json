@@ -26583,6 +26583,17 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "angband_finale_battle.py:pocket_key": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon only: answers None unless angband_finale_battle.applies (Angband 99F/100F with the readiness latched).",
+    "evidence": "The way out of a sealed pocket with no Stone to Mud left: the ordinary *Destruction* at the player (_destroy, no scroll), else the battle's own teleport (_teleport_away) (coordinator 2026-12-27). Called from angband_finale_battle.key, _fight_key and _lost_key and policy_navigation._navigation_livelock_key.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "angband_finale_battle.py:_hurt_hold_key": {
     "classification": "dungeon-only",
     "rows": [

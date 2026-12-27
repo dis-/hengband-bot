@@ -127,6 +127,9 @@ CLEAR_SUFFIX = f":{REASON}-clear"
 ESCAPE_SUFFIX = f":{REASON}-instead-of-teleport"
 # The same blast on the 即死 board by a *Destruction* that cannot fail (owner 2026-12-19).
 SURE_SUFFIX = f":{REASON}-sure-instead-of-teleport"
+# The ordinary *Destruction* at the player that opens a sealed pocket with no melt left
+# (``pocket_key``).
+POCKET_SUFFIX = f":{REASON}-sealed-pocket"
 SWEEP_WALK_REASON = f"{REASON}:sweep-walk"
 MAP_REASON = f"{REASON}:map"
 HASTE_REASON = f"{REASON}:haste"
@@ -1363,19 +1366,24 @@ def _within(snapshot, monsters, radius) -> list:
     return [monster for monster in monsters if game_distance(here, monster.position) <= radius]
 
 
-def _destroy(policy, snapshot, subjects, suffix, *, powerful=False, sure=False) -> str | None:
+def _destroy(policy, snapshot, subjects, suffix, *, powerful=False, sure=False,
+             retry=False, scroll=True) -> str | None:
     """destruction_use's use on ``subjects`` (its gates: a clear head, a floor it touches);
     ``sure``: destruction_use ``key``'s means that cannot fail this turn, the device's battle's
-    scroll included (owner 2026-12-19 「破壊の巻物を決戦に持ち込み」)."""
+    scroll included (owner 2026-12-19 「破壊の巻物を決戦に持ち込み」); ``retry``: asked again after a
+    failed cast (destruction_use ``retry_key``); ``scroll`` False: no scroll is a means."""
     subject_list = list(subjects)
 
     def in_range(_policy, _snapshot, _target):
         return bool(subject_list)
     # The melee finale's table carries *Destruction* scrolls (melee_finale_table SUPPLIES): read
     # one where no staff or absorbed power answers.  The device's battle reads none, as before.
-    return destruction_use.key(policy, snapshot, in_range=in_range, suffix=suffix,
-                               powerful=powerful, scroll=not finale_style.device(snapshot),
-                               sure=sure)
+    asked = dict(in_range=in_range, suffix=suffix, powerful=powerful,
+                 scroll=scroll and not finale_style.device(snapshot), sure=sure)
+    used = destruction_use.key(policy, snapshot, **asked)
+    if used is None and retry:
+        used = destruction_use.retry_key(policy, snapshot, **asked)
+    return used
 
 
 def uncovered(policy, snapshot) -> set:
@@ -2103,7 +2111,7 @@ def _detect_key(policy, snapshot, held: Battle) -> str | None:
 
 def _lost_key(policy, snapshot) -> str | None:
     """「感知で回る」 (owner 2026-11-21) inside the battle: the target shown nowhere and no last-seen
-    cell kept, the quest search's lap with its detections (the absorbed one at its spacing, me_powers
+    cell kept, the quest search's lap with its detections (their spacing or a cast stop, me_powers
     ``hunt-target-unseen``; a carried one, quest_target_search ``detection_key``), and once that lap
     covered the floor without the target, the stairs that regenerate it.  Never the generic
     exploration, search or wander (owner 2026-11-23, the 99F waste: 89% of the floor's time)."""
@@ -2119,7 +2127,45 @@ def _lost_key(policy, snapshot) -> str | None:
     carried = quest_target_search.detection_key(policy, snapshot)
     if carried is not None:
         return carried
-    return quest_target_search.loop_key(policy, snapshot)
+    looped = quest_target_search.loop_key(policy, snapshot)
+    return looped if looped is not None else pocket_key(policy, snapshot, melts_answer=False)
+
+
+def pocket_key(policy, snapshot, *, melts_answer: bool = True) -> str | None:
+    """The way out of a region no walk leaves (sealed_pocket ``sealed_region``) with no Stone to
+    Mud left, else None.
+
+    Coordinator 2026-12-27 (decision A): the ordinary *Destruction* at the player, by the battle's
+    own means and order but the scroll (``_destroy``) -- destroy_area (spells-floor.cpp) turns about half of the
+    circle's grids to floor, and permanent rock stays -- so the fight goes on with the Teleportation
+    kept for its escapes (the owner's order 「*破壊*>テレポートアウェイ>戦闘」); a failed cast is cast
+    again (destruction_use ``retry_key``).  With no such means usable, or the target shown inside
+    the circle (``_escape_destruction_key``'s test, within ``WORST_RADIUS``), the battle's own
+    Teleportation (owner 2026-11-05 「*破壊*後全方位壁なら岩石溶解で脱出」, the teleport where it
+    cannot): the one case a sealed pocket reads the battle's scroll (``keeps_scrolls``).
+
+    ``melts_answer``: a Stone to Mud charge in hand leaves the board to the battle's melts; False
+    for an asker whose melts already answered None.  An absorbed list that may have charged again
+    is read first (``_melt_reread_key``).
+
+    n1-a life-550 (Angband 99F, 2026-12-27 20:16-20:20, loop-detected twice): the teleport landed
+    in the five-cell pocket (1,51) (1,52) (2,52) (2,53) (3,51) with five empty Wands of Stone to
+    Mud, 20 staff charges of *Destruction* and the realm spell; the last-seen cell was dropped
+    ("no-melt") and the search lap circled the pocket until the loop detector stopped the run."""
+    from hengbot import sealed_pocket  # import cycle
+    if (not applies(policy, snapshot) or snapshot.player.recalling
+            or (melts_answer and sealed_pocket.melt_charges(policy, snapshot) > 0)
+            or sealed_pocket.sealed_region(policy, snapshot) is None):
+        return None
+    reread = _melt_reread_key(policy, snapshot)
+    if reread is not None:
+        return reread
+    held, target, here = battle(policy, snapshot), target_monster(snapshot), snapshot.player.position
+    if target is None or game_distance(here, target.position) > destruction_use.WORST_RADIUS:
+        opened = _destroy(policy, snapshot, [here], POCKET_SUFFIX, retry=True, scroll=False)
+        if opened is not None:
+            return opened
+    return _teleport_away(policy, snapshot, held, target, rule="sealed-pocket")
 
 
 def _fight_key(policy, snapshot, held: Battle, target) -> str | None:
@@ -2165,6 +2211,9 @@ def _fight_key(policy, snapshot, held: Battle, target) -> str | None:
         flanked = _outflank_key(policy, snapshot, held, target)
         if flanked is not None:
             return flanked
+    pocket = pocket_key(policy, snapshot)
+    if pocket is not None:
+        return pocket
     closed = _close_in_key(policy, snapshot, target)
     if closed is not None:
         held.still = held.hurt_holds = None
@@ -2795,6 +2844,10 @@ def key(policy, snapshot) -> str | None:
         if stood is not None:
             held.shut_boards = 0
             return stood
+    # Before the approach, which would give the last-seen cell up for want of a melt.
+    pocket = pocket_key(policy, snapshot)
+    if pocket is not None:
+        return pocket
     approach = _approach_key(policy, snapshot, held)
     if approach is not None:
         return approach

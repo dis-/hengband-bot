@@ -1091,6 +1091,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "angband_finale_battle.py:pocket_key": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "angband_finale_battle.py:shunned.compute": {
     "classification": "dungeon-only",
     "rows": [
