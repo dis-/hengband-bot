@@ -46,7 +46,9 @@ Who reads what here:
   keeps (policy_home), takes from Home and buys (policy_supply, policy_shop).
 * ``weight_limit``: the pack's limit under answer 3 (policy_home ``_inventory_overweight``).
 * ``carry_counts``: the counted supplies of this character, the Scrolls of Recharging of a race
-  that eats device charges among them (owner 2026-11-26, ``RECHARGING``).
+  that eats device charges among them (owner 2026-11-26, ``RECHARGING``).  ``healing_cover``: the
+  surplus *Healing* standing for missing Healing, the one answer every reader of "is there enough
+  Healing" asks (``supply_row``, ``covered_counts``; coordinator 2026-12-27).
 * ``small_floor_key``: the gameplay option always_small_floor (option-types-table.cpp:199,
   floor-info.cpp:1116) set with the pref command ``"`` (cmd-dump.cpp do_cmd_pref,
   interpret-pref-file.cpp ``Y:<option>``: a GAMEPLAY option, no game time) before the descent.
@@ -312,13 +314,54 @@ def _row(measured: int, required: int | None) -> dict:
             "ready": required is not None and measured >= required}
 
 
+def healing_cover(policy, snapshot, count) -> int:
+    """The Potions of Healing the character does not own that its surplus *Healing* stand for, one
+    for one: the *Healing* above its own count among those ``count`` counts (``owned``, or
+    ``carried``), up to the Healing short of the count in the pack and the Home.  The one answer
+    of "is there enough Healing" for the DEVICE and the SPELL finale (coordinator 2026-12-27);
+    never the reverse, and Life stands for neither.
+
+    *Healing* is the same effect with four times the hit points (quaff-effects.cpp:128-131:
+    cure_critical_wounds 300 and 1200).  n1-a life-550 (2026-12-27 02:25-03:35) owned 27 of the 30
+    Healing and 54 of the 15 *Healing*, every other row met, and dived 33 times to Angband 95F.
+
+    0 for the melee table: its *Healing* counts are provisional and differ by target
+    (melee_finale_table ``SUPPLIES``), and the style is not played."""
+    if _melee(snapshot):
+        return 0
+    counts = carry_counts(snapshot)
+    short = counts[HEALING] - owned(policy, snapshot, HEALING)
+    return max(0, min(short, count(STAR_HEALING) - counts[STAR_HEALING]))
+
+
+def covered_counts(policy, snapshot) -> dict:
+    """``carry_counts`` with the Healing short moved to the surplus *Healing* owned
+    (``healing_cover``): what is loaded, kept and still owed of each kind."""
+    counts = carry_counts(snapshot, policy)
+    cover = healing_cover(policy, snapshot, lambda kind: owned(policy, snapshot, kind))
+    if cover:
+        counts[HEALING] -= cover
+        counts[STAR_HEALING] += cover
+    return counts
+
+
+def supply_row(policy, snapshot, kind, required: int | None, count) -> dict:
+    """The readiness row of a supply counted by ``count``: ``measured`` is the kind's own count,
+    ``cover`` (where there is one) the *Healing* standing for missing Healing."""
+    row = _row(count(kind), required)
+    cover = healing_cover(policy, snapshot, count) if kind == HEALING else 0
+    if cover:
+        row.update(cover=cover, ready=row["measured"] + cover >= required)
+    return row
+
+
 def supply_rows(policy, snapshot, count) -> dict:
     """The supplies counted by ``count`` (``carried`` or ``owned``) and the absorbed Stone to
-    Mud (owner 2026-11-20 Q7), each ``{measured, required, ready}``."""
+    Mud (owner 2026-11-20 Q7), each ``{measured, required, ready}`` (``supply_row``)."""
     from hengbot import me_capability
     rows = {SUPPLY_NAMES[RESTORE_MANA]: _row(count(RESTORE_MANA), restore_mana_carry(policy, snapshot))}
     for kind, target in carry_counts(snapshot).items():
-        rows[SUPPLY_NAMES[kind]] = _row(count(kind), target)
+        rows[SUPPLY_NAMES[kind]] = supply_row(policy, snapshot, kind, target, count)
     rows["stone_to_mud"] = _row(me_capability.count(policy, snapshot, *STONE_TO_MUD),
                                 STONE_TO_MUD_COUNT)
     return rows
@@ -662,7 +705,7 @@ def carry_target(policy, snapshot, item) -> int | None:
         return finale_prep.FOOD_WANDS
     if kind == RESTORING:
         return RESTORING_CARRY
-    return CARRY.get(kind)
+    return covered_counts(policy, snapshot).get(kind) if kind in CARRY else None
 
 
 def shortage(policy, snapshot, kind) -> int:
@@ -679,7 +722,7 @@ def shortage(policy, snapshot, kind) -> int:
         from hengbot import melee_finale  # import cycle
         return melee_finale.shortage(policy, snapshot, kind)
     target = (restore_mana_carry(policy, snapshot) if kind == RESTORE_MANA
-              else carry_counts(snapshot).get(kind))
+              else covered_counts(policy, snapshot).get(kind))
     return max(0, (target or 0) - owned(policy, snapshot, kind))
 
 
@@ -699,7 +742,7 @@ def owned_share(policy, snapshot, kind) -> float:
     if kind not in BLACK_MARKET_KINDS:
         return 1.0
     target = (restore_mana_carry(policy, snapshot) if kind == RESTORE_MANA
-              else carry_counts(snapshot).get(kind))
+              else covered_counts(policy, snapshot).get(kind))
     if not target:
         return 1.0
     return min(1.0, owned(policy, snapshot, kind) / target)
@@ -880,12 +923,12 @@ def town_recall_key(policy, snapshot, key) -> str | None:
 
 def phase_targets(policy, snapshot) -> dict:
     """The counts the preparation phase's supplies step takes out of the Home (finale_prep
-    ``_short_stack``): ``carry_counts`` and the Restore Mana's computed carry, for the ``SPELL``
-    style its book too; a melee character's are its table's column alone (melee_finale
-    ``carry_counts``)."""
+    ``_short_stack``): ``covered_counts`` (the Healing owned, the shortfall as extra *Healing*) and
+    the Restore Mana's computed carry, for the ``SPELL`` style its book too; a melee character's
+    are its table's column alone (melee_finale ``carry_counts``)."""
     if _melee(snapshot):
         return carry_counts(snapshot, policy)
-    targets = {**carry_counts(snapshot), RESTORE_MANA: restore_mana_carry(policy, snapshot) or 0}
+    targets = {**covered_counts(policy, snapshot), RESTORE_MANA: restore_mana_carry(policy, snapshot) or 0}
     if finale_style.spell(snapshot):
         from hengbot import spell_finale  # import cycle
         targets[spell_finale.BOOK_KIND] = spell_finale.BOOK_COPIES

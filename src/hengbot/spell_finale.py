@@ -17,7 +17,8 @@ hunted, the Black Market's gold to the finale's supplies first).
   heartbeat's ``finale_unmet`` lists its unmet rows, life_records):
   - ``owned`` / ``carried``: the DEVICE carry (angband_finale ``CARRY``: Healing 30, *Healing* 15,
     Resistance 20, Teleportation 40), the Restore Mana of the Mana Storm plan's carry (mana_storm
-    ``board``), and the fourth book ``book_chaos_4`` (one copy);
+    ``board``), and the fourth book ``book_chaos_4`` (one copy); a missing Healing is stood for by
+    a surplus *Healing* (angband_finale ``healing_cover``);
   - ``spell``: ``mana_storm`` learned, ``mana_storm_casts`` per full MP (at least
     mana_storm ``MIN_CASTS_PER_MP``) and ``mana_storm_failure`` (at most ``MAX_FAILURE``) on this
     board -- the board's ``max_mp`` holds the gloves that cumber spells and the armour above the
@@ -179,9 +180,10 @@ def supply_rows(policy, snapshot, *, owned: bool = True) -> dict:
     from hengbot import angband_finale  # import cycle
     rows = {}
     for kind, count in _carry(policy, snapshot).items():
-        measured = (angband_finale.owned(policy, snapshot, kind) if owned
-                    else angband_finale.carried(snapshot, kind))
-        rows[angband_finale.SUPPLY_NAMES[kind]] = _row(measured, count)
+        rows[angband_finale.SUPPLY_NAMES[kind]] = angband_finale.supply_row(
+            policy, snapshot, kind, count,
+            lambda kind: (angband_finale.owned(policy, snapshot, kind) if owned
+                          else angband_finale.carried(snapshot, kind)))
     rows[BOOK_ROW] = _row(_book_count(policy, snapshot, owned=owned), BOOK_COPIES)
     return rows
 
@@ -275,7 +277,8 @@ def ready(report: dict) -> bool:
 
 def kept_supply(policy, snapshot, item) -> bool:
     """A stack of the carry's kinds the count needs: without it the rest of the owned stock (pack
-    and Home) is short of the count (a Restore Mana plan not computable keeps every one)."""
+    and Home) is short of the count (a Restore Mana plan not computable keeps every one).  The
+    *Healing* standing for missing Healing are counted (angband_finale ``healing_cover``)."""
     if snapshot is None or not getattr(item, "aware", True) or not candidate(snapshot):
         return False
     from hengbot import angband_finale  # import cycle
@@ -284,6 +287,9 @@ def kept_supply(policy, snapshot, item) -> bool:
     if kind not in carry:
         return False
     count = carry[kind]
+    if kind == angband_finale.STAR_HEALING:
+        count += angband_finale.healing_cover(
+            policy, snapshot, lambda kind: angband_finale.owned(policy, snapshot, kind))
     return count is None or angband_finale.owned(policy, snapshot, kind) - item.count < count
 
 

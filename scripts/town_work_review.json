@@ -1,4 +1,15 @@
 {
+  "angband_finale.py:covered_counts": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "carry_counts with the Healing short moved to the surplus *Healing* owned (healing_cover), {kind: count}; changes only its own copy of the counts; no command.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
   "finale_use.py:claim": {
     "classification": "data",
     "rows": [

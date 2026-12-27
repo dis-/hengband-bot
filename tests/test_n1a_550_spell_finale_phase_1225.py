@@ -69,7 +69,8 @@ class SpellFinalePhase1225Test(unittest.TestCase):
         return targets
 
     def test_the_recorded_town_waits_for_its_supplies_and_is_not_held(self):
-        """The real rows: the gear and the spell are ready, three supplies are short of the carry,
+        """The real rows: the gear and the spell are ready, two supplies are short of the carry (24
+        *Healing* over their 15 stand for the 10 Healing missing, coordinator 2026-12-27),
         so no step starts and the 95F exploration goes on (a Teleportation short: the ordinary
         departure, not the Black Markets' circuit)."""
         self.assertTrue(angband_finale.preparing(self.board))
@@ -78,7 +79,7 @@ class SpellFinalePhase1225Test(unittest.TestCase):
         self.assertEqual({name: (row["measured"], row["required"]) for name, row in report["spell"].items()
                           if not row["ready"]}, {})
         self.assertTrue(report["equipment_owned"]["ready"])
-        self.assertEqual(set(finale_hold.short_rows(self.town)), {"healing", "resistance", "teleport"})
+        self.assertEqual(set(finale_hold.short_rows(self.town)), {"resistance", "teleport"})
         self.assertFalse(angband_finale.supplied(self.town))
         self.assertEqual(finale_prep.phase(self.town).step, finale_prep.IDLE)
         self.assertFalse(finale_hold.black_market_due(self.town, self.board))
@@ -109,7 +110,8 @@ class SpellFinalePhase1225Test(unittest.TestCase):
             zip(reversed(SLOTS), targets.items()) if count])
         town._home_knowledge_items = tuple(
             item for item in town._home_knowledge_items
-            if (item.tval, item.sval) not in angband_finale.home_kept(carried))
+            if (item.tval, item.sval) not in angband_finale.home_kept(carried)
+            and (item.tval, item.sval) not in targets)  # taken out: owned once, in the pack
         angband_finale.observe(town, carried)
         # An Amberite eats no charges: no food step.
         self.assertEqual(held.step, finale_prep.LOADOUT, held.log)

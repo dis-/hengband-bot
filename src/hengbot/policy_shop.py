@@ -1388,7 +1388,7 @@ class ShopMixin(InStoreMixin):
         # Keep Home first until the take posts, confirms, or its bounded
         # failure path visibly abandons it to the purchase fallback.
         if snapshot.in_town:
-            self._release_unservable_home_latches()
+            self._release_unservable_home_latches(snapshot)
         if snapshot.in_town and (
             self._home_digger_withdraw_pending
             or (
@@ -6669,7 +6669,11 @@ class ShopMixin(InStoreMixin):
         ends the count.  n1-a life-537 2026-11-25 23:09 (a refused ammo take, '9' off the
         entrance and '1' back on 26 times) and n1-a life-545 2026-11-27 03:11 (a refused staff
         take, home:leave-for-pending-withdraw 34 times) entered the Home at one state each time
-        until town:blocked:stage-deadline:home; the shops' rule exempted the Home."""
+        until town:blocked:stage-deadline:home; the shops' rule exempted the Home.
+
+        An entry for a queued take no earlier entry at this state was for (``_untried_home_takes``)
+        is that take's first, not counted: the takes tried are kept with the count, so each take
+        gets one."""
         ledger = self._town_visit_ledger
         store = snapshot.store
         if store is None or store.store_type != STORE_HOME:
@@ -6684,11 +6688,26 @@ class ShopMixin(InStoreMixin):
                 rounds.pop(STORE_HOME, None)
             return
         ledger.home_page_open = True
-        count = previous[1] + 1 if previous is not None and previous[0] == state else 1
-        rounds[STORE_HOME] = (state, count)
+        same = previous is not None and previous[0] == state
+        untried = self._untried_home_takes(previous) if same else frozenset(self._queued_home_takes())
+        count = previous[1] + (not untried) if same else 1
+        rounds[STORE_HOME] = (state, count, untried.union(*previous[2:]) if same else untried)
         if count >= OBSERVED_WITHOUT_OPERATION_LIMIT:
             print(f"<observed-without-operation> store={STORE_HOME} entries={count} "
                   "settled for this visit after this entry", flush=True)
+
+    def _queued_home_takes(self) -> tuple:
+        """The takes queued for the next Home entry."""
+        if not self._home_withdrawal_queued:
+            return ()
+        return tuple(signature for signature in (self._home_pending_item, *self._home_pending_batch)
+                     if signature is not None)
+
+    def _untried_home_takes(self, entered: tuple) -> frozenset:
+        """The queued takes no entry of ``entered`` (``_note_home_entry``'s record at one state)
+        was for: the queue is filed on the open page and the take made at the next entry, so the
+        entries before it say nothing of it."""
+        return frozenset(self._queued_home_takes()).difference(*entered[2:])
 
     @staticmethod
     def _home_state_changed(entry: tuple, state: tuple) -> bool:
@@ -6723,6 +6742,12 @@ class ShopMixin(InStoreMixin):
             if snapshot is None:
                 return True
             if snapshot.store is not None and snapshot.store.store_type == STORE_HOME:
+                return False
+            if self._untried_home_takes(entered):
+                # n1-a life-550 2026-12-27 10:02:39: the second entry queued the Potion of
+                # Healing's take and left for it; settled, the Home refused the walk back while
+                # the take kept every other stop waiting, the Alchemist's among them:
+                # town:blocked:finale-supplies-short with 20,203 gold and two scrolls to buy.
                 return False
             return (snapshot.player.gold, tuple(repr(item) for item in snapshot.inventory)) \
                 == entered[0][:2]
