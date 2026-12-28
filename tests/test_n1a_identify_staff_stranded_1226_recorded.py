@@ -15,6 +15,13 @@ target, so no deposit offered them, while the departure itself needs 5 charges.
    visit, a shelf without food, or food for one trip keep
    both staves; with free slots the Home identification runs with the same keys with and without the
    rule.
+4. The same visit with the deposits of 2026-12-27 (the *Remove Curse*), simulated from the board before
+   the Home list is read: the process has not read the Home yet, so its list (``~9``) comes before the
+   space deposit (policy ``outside-scan``), the deposit is made and the stop is not reached.
+
+In 1 to 3 the deposits of 2026-12-27 (the uncast books, the *Remove Curse*, the *Destruction* scroll
+beside a means) are held off (DECLARED): they make the room first, and these pin the rule for a pack
+they leave alone.
 """
 import tests  # noqa: F401 -- isolate runtime files for a bare-module run
 
@@ -34,10 +41,12 @@ from hengbot.departure_readiness import readiness_table
 from replay_town_arrival import cli_driver
 from support.town_arrival_fixture import load
 from support.town_visit_sim import TownVisit, UnknownKey, post
+from test_n1b_472_pack_full_churn_1227_recorded import held_off
 
 FIXTURE = Path(__file__).with_name("fixtures") / "n1a-550-identify-staff-stranded-1226"
 STOP = "town:blocked:supply-load-retained:food_ready"
 START = 10        # the first board outside after the General Store's page
+UNREAD_HOME = 5   # the board whose recorded key reads the Home list
 GENERAL = 0
 STAFF = "鑑定の杖"
 RATION = "食料"
@@ -45,26 +54,31 @@ TOUR = "town:cross-town-bm-tour"
 LIMIT = 45
 
 
+def deposits_held_off(case):
+    held = held_off()
+    (case.addClassCleanup if isinstance(case, type) else case.addCleanup)(held.close)
+
+
 def quiet(call, *args):
     with contextlib.redirect_stdout(io.StringIO()):
         return call(*args)
 
 
-def arrive(case):
-    """(policy, journal, board at START, a TownVisit factory, the rows that differ from the journal)."""
+def arrive(case, start=START):
+    """(policy, journal, board at ``start``, a TownVisit factory, the rows that differ from the journal)."""
     holder = TemporaryDirectory()
     (case.addClassCleanup if isinstance(case, type) else case.addCleanup)(holder.cleanup)
     scratch = Path(holder.name)
     driver = cli_driver(scratch)
     policy, journal, steps = load(FIXTURE, scratch, driver=driver)
     differ = []
-    for index, (row, supply) in enumerate(steps[:START]):
+    for index, (row, supply) in enumerate(steps[:start]):
         board = supply()
         key = driver(policy, board, quiet(policy.choose_key, board))
         if (key, policy.last_reason) != (row["key"], row["reason"]):
             differ.append((index, row["key"], row["reason"], key, policy.last_reason))
         post(policy, row["key"])
-    board = steps[START][1]()
+    board = steps[start][1]()
     answer = [entry for row in journal[:START + 1] for entry in map(json.loads, row["inputs"])
               if entry.get("type") == "knowledge" and "items" in entry.get("knowledge", {})][-1]
     pages = json.loads(lzma.decompress((FIXTURE / "pages.json.xz").read_bytes()))
@@ -88,6 +102,7 @@ def step(visit):
 class StrandedStaffTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        deposits_held_off(cls)
         cls.policy, cls.journal, cls.board, visit, cls.differ = arrive(cls)
         policy, board = cls.policy, cls.board
         cls.staves = policy._carried_identify_staves(board)
@@ -201,6 +216,7 @@ class HomeIdentificationControlTest(unittest.TestCase):
             return run
 
     def test_identification_runs_as_before(self):
+        deposits_held_off(self)
         with_rule = self.drive(town_pack_headroom.identify_top_up_gives_way)
         without = self.drive(lambda *_args: False)
         self.assertEqual(with_rule.rows, without.rows)
@@ -209,6 +225,30 @@ class HomeIdentificationControlTest(unittest.TestCase):
                          if event[0] != "deposit" and "耐劣化の指輪" in str(event)], with_rule.rows)
         self.assertFalse([event for event in with_rule.events
                           if event[0] == "deposit" and STAFF in str(event)])
+
+
+class UnreadHomeTest(unittest.TestCase):
+    def test_the_home_list_is_read_before_the_deposit(self):
+        policy, journal, _board, visit, differ = arrive(self, UNREAD_HOME)
+        self.assertEqual(differ, [])
+        self.assertFalse(policy._equipment_catalog.home_scan_complete)
+        run = visit(json.loads(journal[UNREAD_HOME]["line"]))
+        left = None
+        for _ in range(LIMIT):
+            left = step(run)
+            if left:
+                break
+        story = (left, run.rows, run.events)
+        self.assertFalse([reason for _key, reason in run.rows
+                          if "town:blocked" in reason or "scan-incomplete" in reason], story)
+        # The first decision is the recorded one: the Home list.
+        self.assertEqual(run.rows[0], (journal[UNREAD_HOME]["key"], journal[UNREAD_HOME]["reason"]))
+        self.assertEqual(run.rows[0][1], "home:request-knowledge-scan")
+        self.assertIn(("deposit", "*解呪*の巻物", 1), run.events, story)
+        self.assertTrue([event for event in run.events if event[:3] == ("buy", GENERAL, RATION)], story)
+        # The visit reaches its recall, or the tour before it (its inn leg is not simulated).
+        self.assertTrue(left is True or str(left).startswith(TOUR), story)
+        self.assertEqual(run.refusals, [])
 
 
 if __name__ == "__main__":
