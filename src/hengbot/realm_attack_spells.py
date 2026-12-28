@@ -163,6 +163,19 @@ def castable(policy, snapshot) -> list:
     return [each for each in spells if realm_spells.cost(policy, each[0].spell_id) <= mana]
 
 
+def mana_short(policy, snapshot, target) -> bool:
+    """An attack spell that hurts ``target`` waits for mana only: above the reserve the current mana
+    does not pay it and the full bar does."""
+    if realm_spells.realm_of(policy, snapshot) is None:
+        return False
+    player = snapshot.player
+    reserve = mana_reserve(policy, snapshot, snapshot.dungeon_level)
+    flags = me_device_attacks.race_flags(policy, target)
+    return any(player.mp - reserve < realm_spells.cost(policy, spell.spell_id) <= player.max_mp - reserve
+               and me_device_attacks.use_value(power, success, player.level, flags, target.hp) > 0
+               for spell, power, success in held(policy, snapshot))
+
+
 # -- the ranged weighing's rows ------------------------------------------------------------------
 
 def _burns_loot(policy, snapshot, power, target) -> bool:

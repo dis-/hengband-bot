@@ -14,7 +14,9 @@ The leave (``leave_key``), the same for every plan that gives up:
  2. the return to town is started (return_start, trigger ``quest-unviable``, the unviable-quest
     return's own name);
  3. Word of Recall is read (once_quest_recall.read_key, ``deliberate``): no walk over the floor;
- 4. with no readable scroll the floor's up stair or quest exit is walked to and taken.
+ 4. with no readable scroll the floor's up stair or quest exit is walked to and taken; on a plan
+    with throwing stands by the plan's own route, which keeps off the cells beside its live fixed
+    targets (``_exit_step``).
 
 Two plans use it: Q34's opening light that cannot be met (quest_opening_light) and the room sweep
 whose stops, hunt and wake have nothing left to do (quest_sweep_end).  Each passes its own reasons.
@@ -49,11 +51,26 @@ def leave_key(policy, snapshot, *, recall_reason: str, stairs_reason: str, walk_
     if here is not None and _way_out(here):
         policy.last_reason = stairs_reason
         return UP_STAIRS_KEY
-    step = policy._nearest_goal_step(snapshot, _way_out)
+    step = _exit_step(policy, snapshot)
     if step is None:
         return None
     policy.last_reason = walk_reason
     return policy._step_toward(snapshot, step)
+
+
+def _exit_step(policy, snapshot):
+    """The first step to the nearest way out.  n1-b life-474 (Q34, 2026-12-28 21:04:44, CL4, HP 64/79):
+    the plain route's first step from the stand [11,11] was [10,11], beside the death sword at [9,11]
+    (speed +20, up to 90 a turn of blows), and the character died there."""
+    profile = policy.approved_quest_strategy(snapshot.floor_key[2])
+    if profile is None or not profile.engagement_plan.get("throwing_points"):
+        return policy._nearest_goal_step(snapshot, _way_out)
+    here = snapshot.player.position
+    exits = sorted((grid.position for grid in snapshot.grids.values() if _way_out(grid)),
+                   key=lambda cell: (here.distance_to(cell), cell.y, cell.x))
+    return next((step for cell in exits
+                 if (step := policy._quest_strategy_route_step(snapshot, profile, cell)) is not None),
+                None)
 
 
 def _way_out(grid) -> bool:

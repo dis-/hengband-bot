@@ -9,6 +9,9 @@ the list observed empty -- the rest is the stand's answer (owner 2026-11-25 ã€Œä
 taken below full HP too, since the rest is what restores it.  Past them the stand gives the quest
 up (magic_eater ``planned_throw_key``).
 
+A realm caster rests its mana back at the stand by the same count (``mana_rest_key``, n1-b lives 473
+and 474, 2026-12-28).
+
 n1-b life-453 (Mindflayer Magic-Eater CL6, 2026-12-11 05:09:43): the 17 uses spent on the cloaker
 and two death swords and the 20 torches thrown at the second (IM_FIRE, AC 40: one hit), HP 67/86
 on [9,9] with the sword wounded at [11,9]; the single rest waited for full HP and never came, the
@@ -83,17 +86,39 @@ def recharge_decision(policy, snapshot, profile, target, *, armed=True):
 
 
 def _counted_rest(policy, snapshot, profile, target):
-    """One of the floor's counted rests for a stand with nothing else to fire, else None."""
+    """The counted rest (``_take_rest``) that gives the absorbed wands their uses back, else None."""
     from hengbot import me_device_attacks
+
+    if not _take_rest(policy, snapshot, profile, target):
+        return None
+    policy._q34_recharge_pending = (snapshot.turn, frozenset(snapshot.messages))
+    me_device_attacks.mark_stale(policy, {"wand"})
+    return REST_KEY
+
+
+def mana_rest_key(policy, snapshot, profile, target):
+    """The counted rest of a caster whose attack spells answer ``target`` but for the mana now
+    (realm_attack_spells ``mana_short``), else None."""
+    from hengbot import realm_attack_spells
+    from hengbot.quest_absorbed_attack import RECHARGE_REASON
+
+    if (not realm_attack_spells.mana_short(policy, snapshot, target)
+            or not _take_rest(policy, snapshot, profile, target)):
+        return None
+    policy.last_reason = RECHARGE_REASON
+    return REST_KEY
+
+
+def _take_rest(policy, snapshot, profile, target) -> bool:
+    """Count one of the floor's rests for a stand with nothing else to fire; False when they are
+    spent or the board does not let one be taken."""
     from hengbot.quest_absorbed_attack import RECHARGE_REST_LIMIT
 
     rests = dict(getattr(policy, "_final_target_recharge_rests", None) or {})
     count = rests.get(snapshot.floor_key, 0)
     if count >= RECHARGE_REST_LIMIT or not safe_to_recharge(
             policy, snapshot, profile, target, full_hp=False):
-        return None
+        return False
     rests[snapshot.floor_key] = count + 1
     policy._final_target_recharge_rests = rests
-    policy._q34_recharge_pending = (snapshot.turn, frozenset(snapshot.messages))
-    me_device_attacks.mark_stale(policy, {"wand"})
-    return REST_KEY
+    return True
