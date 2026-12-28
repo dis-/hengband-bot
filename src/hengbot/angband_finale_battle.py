@@ -330,8 +330,9 @@ class Battle:
     waited_since: int | None = None
     blast: bool = False
     # (game turn, boards, the target's cell the count began on) of the stalemate's holds in a row (``_hurt_hold_key``):
-    # the *Destruction* refused or the outflank's melt held back; at STALEMATE_BOARDS the teleport.
-    # Cleared with the stalemate (``_end_stalemate``), by a step, melt or close-in, and when the
+    # the *Destruction* refused, the outflank's melt held back, or the target lost with no search left
+    # (the player's own cell then); at STALEMATE_BOARDS the teleport.
+    # Cleared with the stalemate (``_end_stalemate``), by a step (the search's too), melt or close-in, and when the
     # target moves on.  A class default: restored checkpoints predate it.
     hurt_holds: tuple | None = None
     # The battle's last melt, (game turn, (y, x) aimed at), and the cells a melt was aimed at that
@@ -822,6 +823,12 @@ def _wait_key(policy, snapshot, held: Battle) -> str:
         detected = _detect_key(policy, snapshot, held)
         if detected is not None:
             return detected
+    # The target lost and the search silent too (``_lost_key`` was asked above): nothing on this
+    # board comes to change it, so the wait is counted (``_hurt_hold_key``).
+    if lost(policy, snapshot):
+        away = _hurt_hold_key(policy, snapshot, held, None)
+        if away is not None:
+            return away
     policy.last_reason = HOLD_REASON
     return WAIT_KEY
 
@@ -2133,6 +2140,8 @@ def _lost_key(policy, snapshot) -> str | None:
     if carried is not None:
         return carried
     looped = quest_target_search.loop_key(policy, snapshot)
+    if looped is not None:
+        battle(policy, snapshot).hurt_holds = None  # the search goes on: no hold in a row
     return looped if looped is not None else pocket_key(policy, snapshot, melts_answer=False)
 
 
@@ -2703,8 +2712,17 @@ def _hurt_hold_key(policy, snapshot, held: Battle, target) -> str | None:
     An unhurt target too (coordinator 2026-12-27, decision B): n1-c life-251 (Angband 99F, 2026-12-27
     20:11-20:22) held on 796 boards with Oberon unhurt, shown by telepathy 19 away behind a vault's
     permanent rock, past the powered cast's sure radius and with no walk nearer; a hold without end is
-    the rest the owner forbade there (2026-11-21 「99F 100Fでの休憩は許可していない」)."""
-    aim = (target.position.y, target.position.x)
+    the rest the owner forbade there (2026-11-21 「99F 100Fでの休憩は許可していない」).
+
+    ``target`` None: the target lost (``lost``) and the search with nothing to answer (``_wait_key``;
+    coordinator 2026-12-28), counted on the player's own cell.  n1-a life-550 (Angband 99F, 2026-12-28
+    10:57:42-10:58:47): the teleport landed at (5,193), the last-seen cell (6,99) was dropped
+    ("no-melt"), and the search drew no lap (one stop covers the ground a walk reaches, quest_target_search
+    ``loop_key``) in a region that is not sealed (unmapped ground beside it), so neither the lap nor
+    ``pocket_key`` answered on 501 boards.  Where the teleport lands the full detection is cast and
+    the search draws its lap on other ground."""
+    aim = ((target.position.y, target.position.x) if target is not None
+           else (snapshot.player.position.y, snapshot.player.position.x))
     turn, boards, anchor = held.hurt_holds if held.hurt_holds is not None else (None, 0, aim)
     if max(abs(aim[0] - anchor[0]), abs(aim[1] - anchor[1])) > 1:
         boards, anchor = 1, aim
@@ -2713,8 +2731,9 @@ def _hurt_hold_key(policy, snapshot, held: Battle, target) -> str | None:
     held.hurt_holds = (snapshot.turn, boards, anchor)
     if boards < STALEMATE_BOARDS:
         return None
-    return _teleport_away(policy, snapshot, held, target,
-                          rule="stalemate-hurt" if target.hp < target.max_hp else "stalemate-hold")
+    rule = ("stalemate-unseen" if target is None
+            else "stalemate-hurt" if target.hp < target.max_hp else "stalemate-hold")
+    return _teleport_away(policy, snapshot, held, target, rule=rule)
 
 
 def _melt_move(policy, snapshot, held: Battle, goal: Position, centre: Position,
