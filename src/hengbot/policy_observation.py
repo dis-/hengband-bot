@@ -195,6 +195,13 @@ class ObservationMixin:
                 self._home_visit.reset_epoch()
             self._unknown_lantern_departure_refilled = False
             self._abandoned_quest_carry_requirements.clear()
+            if previous_floor is not None and previous_floor[1] > 0:
+                # The supplier circuit is one town stay's: its towns were tried, or closed by a
+                # refused fare, for that stay (policy_shop ``_cross_town_shopping_key``).  The
+                # ordinary recall read forgot it, the forced departure did not: n1-b life-472's
+                # towns, the last closed at 767 gold on 2026-12-28 11:08:34, still read as tried
+                # five dives later, with 4,902 gold at 11:13:57.
+                self._cross_town_shopping = None
         self._town_was_in_town = snapshot.in_town
         if previous_floor is None and snapshot.in_town and snapshot.player.recalling:
             self._startup_town_recall = True
