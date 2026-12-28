@@ -2480,6 +2480,7 @@ RESET_BY = {
         "a set that only grows for the life (policy._finish_morivant_full_identify adds)"
     )),
     "_nav_stall_count": Reset((
+        "angband_finale_battle.pocket_key",
         "deep_detection_rod.key",
         "deep_teleport.livelock_key",
         "destruction_use._restart_progress_marks",
