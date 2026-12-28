@@ -567,10 +567,11 @@ _rows(None, "status_cure", _RULE_ATTACK + " (blind, an unseen blow on the board)
 _rows(None, "status_cure", _RULE_ATTACK + " (confusion cures undone by a faster confuser)",
       "confused:fight-through", attack=True)
 _rows(None, ("policy_combat", "policy", "magic_eater", "me_device_attacks", "me_q1_torch", "breeder_area_attack",
-             "policy_quest", "quest25_battle", "summon_response", "policy_supply"), _RULE_ATTACK,
+             "policy_quest", "quest25_battle", "summon_response", "policy_supply",
+             "realm_attack_spells"), _RULE_ATTACK,
       "ranged:fire", "ranged:fire-offset", "ranged:fire-target", "ranged:aim-wand", "ranged:throw-oil",
       "ranged:throw-torch", "ranged:magic-eater-device", "ranged:magic-eater-powerful",
-      "ranged:breeder-area", "ranged:breeder-area:*",
+      "ranged:breeder-area", "ranged:breeder-area:*", "ranged:realm-spell:*",
       "quest-strategy:melee", "quest-strategy:q2-fire", "quest-strategy:q2-melee-corpse-attack",
       "quest-strategy:ranged-fire", "quest-strategy:ranged-fire:magic-eater",
       "quest-strategy:ranged-light-area", "quest-strategy:ranged-light-area:absorbed-power",

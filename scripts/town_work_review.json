@@ -13602,6 +13602,28 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
   },
+  "realm_attack_spells.py:_cast": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Supervisor 2026-12-28: an attack spell's cast key (realm_spells.cast_key) with its reason ranged:realm-spell:*; composed only for the ranged weighing (me_ranged_first), no offer of its own.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "realm_attack_spells.py:sole_stack": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Supervisor 2026-12-28: pure helper, the one carried stack of rounds the pack keeps beside the attack spells (owner 2026-12-28 「本当に矢は要るのか？」), else None; no command.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
   "realm_spells.py:destruction_cast_key": {
     "classification": "data",
     "rows": [

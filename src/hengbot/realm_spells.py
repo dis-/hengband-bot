@@ -262,12 +262,15 @@ class Realm:
     escape_order: tuple[int, ...]
     destruction: int | None = None
     # The study's first pass (``realm_spell_book.study_choice``: every realm's priority spells
-    # before any realm's rest); () takes ``learn_order`` whole.
+    # before any realm's attack spells and rest); () takes ``learn_order`` whole.
     learn_priority: tuple[int, ...] = ()
     # Teleport Other's id (the occasion row ``_rows`` builds for a realm that has one).
     teleport_other: int | None = None
     # The realm as a class's realm2 (``SECOND_REALM_OFFSET`` on every id).
     second: bool = False
+    # The spells cast at a target (realm_attack_spells ``ATTACKS``), the strongest first: the study's
+    # second pass.
+    attack: tuple[int, ...] = ()
 
     @property
     def by_id(self) -> dict:
@@ -285,7 +288,8 @@ def _as_second(realm: Realm, aptitude: dict) -> Realm:
                  tuple(map(shift, realm.learn_order)),
                  {sval: shift(spell_id) for sval, spell_id in realm.escape_spells.items()},
                  tuple(map(shift, realm.escape_order)), shift(realm.destruction),
-                 tuple(map(shift, realm.learn_priority)), shift(realm.teleport_other), True)
+                 tuple(map(shift, realm.learn_priority)), shift(realm.teleport_other), True,
+                 tuple(map(shift, realm.attack)))
 
 
 SORCERY = Realm(REALM_SORCERY, TVAL_SORCERY_BOOK, SPELLS, {PLAYER_CLASS_ROGUE: -2}, CAST_BOOKS,
@@ -293,18 +297,19 @@ SORCERY = Realm(REALM_SORCERY, TVAL_SORCERY_BOOK, SPELLS, {PLAYER_CLASS_ROGUE: -
 # The Chaos Warrior's study order (supervisor 2026-12-14): the escape, the *Destruction*, the
 # Teleport Away, then Mana Storm (supervisor 2026-12-16, chaos-finale-mana-storm-1216: the finale's
 # attack, finale_style SPELL, learned at the first slot once Lv45 and the fourth book allow it), then
-# the rest of the four books in book order.  Below 95F it casts only the first three: its ordinary
-# fight is melee (class_roles WARRIOR_PLAY_CLASSES); the other spells are learned (the study needs one
-# per new slot) but not cast.
+# the attack spells (``CHAOS_ATTACK``, strongest first; owner 2026-12-28 「本当に矢は要るのか？」), then the
+# rest of the four books in book order (learned, the study needs one per new slot, but not cast).
 CHAOS_LEARN_PRIORITY = (CHAOS_TELEPORT_SELF, CHAOS_WORD_OF_DESTRUCTION, CHAOS_TELEPORT_OTHER,
                         CHAOS_MANA_STORM)
+# Magic Rocket, Fire Ball, Doom Bolt, Fire Bolt, Mana Burst, Magic Missile.
+CHAOS_ATTACK = (21, 12, 11, 5, 4, 0)
 CHAOS = Realm(REALM_CHAOS, TVAL_CHAOS_BOOK, CHAOS_SPELLS, {PLAYER_CLASS_CHAOS_WARRIOR: 0},
               (0, 1, 2, 3),
               CHAOS_LEARN_PRIORITY + tuple(spell.spell_id for spell in CHAOS_SPELLS
                                            if spell.spell_id not in CHAOS_LEARN_PRIORITY),
               {SV_SCROLL_TELEPORT: CHAOS_TELEPORT_SELF}, (CHAOS_TELEPORT_SELF,),
               destruction=CHAOS_WORD_OF_DESTRUCTION, learn_priority=CHAOS_LEARN_PRIORITY,
-              teleport_other=CHAOS_TELEPORT_OTHER)
+              teleport_other=CHAOS_TELEPORT_OTHER, attack=CHAOS_ATTACK)
 # The Warrior-Mage's realm2 Chaos (owner 2026-12-22, the supervisor's choice): the Chaos Warrior's
 # escape, Teleport Other and Word of Destruction at ids + 32, aptitude -1
 # (ClassMagicDefinitions.jsonc WARRIOR_MAGE CHAOS: no aptitude_as_second, no overrides, so the second
@@ -314,7 +319,7 @@ CHAOS_SECOND = _as_second(
     Realm(REALM_CHAOS, TVAL_CHAOS_BOOK, CHAOS_SPELLS, {}, (0, 1, 2, 3), CHAOS.learn_order,
           CHAOS.escape_spells, CHAOS.escape_order, CHAOS_WORD_OF_DESTRUCTION,
           (CHAOS_TELEPORT_SELF, CHAOS_WORD_OF_DESTRUCTION, CHAOS_TELEPORT_OTHER),
-          CHAOS_TELEPORT_OTHER),
+          CHAOS_TELEPORT_OTHER, attack=CHAOS_ATTACK),
     {PLAYER_CLASS_WARRIOR_MAGE: -1})
 
 
@@ -326,8 +331,9 @@ def _arcane(spell_id, tag, names, level, mana, difficulty) -> Spell:
 # (WARRIOR_MAGE ARCANE names none: magic-reader.cpp:445 「省略時は段階 0」).  The base rows of
 # lib/edit/SpellDefinitions.jsonc realm ARCANE.  All four books are sold (articles-on-sale.cpp
 # MAGIC :463-471 and BOOK :507-510 at random, ARCANE_BOOK 0 regularly at MAGIC :76 and BOOK :90).
-# Stage 1 casts only the two escapes: Blink for a Phase Door scroll and Teleport for a
-# Teleportation scroll (after the Chaos Teleport Self, ``realms_of``'s order).  The detections, the
+# The bot casts the two escapes, Blink for a Phase Door scroll and Teleport for a Teleportation
+# scroll (after the Chaos Teleport Self, ``realms_of``'s order), and Zap (``ARCANE_ATTACK``).
+# The detections, the
 # map, the identification, the recall and Teleport Level are Sorcery-id slots (``is_sorcery``): not
 # mapped yet.
 ARCANE_SPELLS = (
@@ -366,12 +372,14 @@ ARCANE_SPELLS = (
 )
 ARCANE_BLINK, ARCANE_TELEPORT = 4, 19
 ARCANE_LEARN_PRIORITY = (ARCANE_BLINK, ARCANE_TELEPORT)
+ARCANE_ATTACK = (0,)   # Zap
 ARCANE = Realm(REALM_ARCANE, TVAL_ARCANE_BOOK, ARCANE_SPELLS, {PLAYER_CLASS_WARRIOR_MAGE: 0},
                (0, 1, 2, 3),
                ARCANE_LEARN_PRIORITY + tuple(spell.spell_id for spell in ARCANE_SPELLS
                                              if spell.spell_id not in ARCANE_LEARN_PRIORITY),
                {SV_SCROLL_TELEPORT: ARCANE_TELEPORT, SV_SCROLL_PHASE_DOOR: ARCANE_BLINK},
-               (ARCANE_TELEPORT, ARCANE_BLINK), learn_priority=ARCANE_LEARN_PRIORITY)
+               (ARCANE_TELEPORT, ARCANE_BLINK), learn_priority=ARCANE_LEARN_PRIORITY,
+               attack=ARCANE_ATTACK)
 # The realm1 tables by realm id, the realm2 tables by realm id, and every table in the cast order
 # ``realms_of`` keeps (a Warrior-Mage: its Chaos before its Arcane, so the Chaos Teleport Self is
 # its Teleportation and Word of Destruction its *Destruction*; the Arcane Blink its Phase Door).

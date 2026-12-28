@@ -16,7 +16,7 @@ answer an adjacent hostile call this through combat_answer (owner 2026-11-04
 「4つとも比べる順にする」 added the no-wait rewrite, the ESP hunt, the unseen
 choke and the disengage); apart from the absorbed attack powers, quest floors
 keep their reviewed strategies (me_q1_torch, q34 missiles) and every other
-class keeps melee or its launcher, whichever is worth more (``adjacent_shot``) -- except
+class keeps melee, its launcher or its attack spells, whichever is worth more (``adjacent_shot``) -- except
 against breeders, where every class first weighs its area attacks by the damage to the whole
 group (breeder_area_attack).
 
@@ -44,13 +44,21 @@ nothing there (owner 2026-11-01 21h 「近接できない時だけ使う」), an
 shot is worth more than the blow (supervisor 2026-12-25 reads that rule as 「近接の方が良い答えで
 ない時」: ``adjacent_shot``).
 
+A caster's attack spells (realm_attack_spells ``options``, owner 2026-12-28 「n1-bは攻撃呪文を潤沢に持つ
+キャラクタだが本当に矢は要るのか？」) are weighed where the absorbed powers are, under the same score: over
+the launcher's shot at a distant target, and beside one with the shot against the blow
+(``adjacent_shot``) or, while melee answers nothing, in the order's place.
+
 Each weighing reads its figures per 10 game turns (owner 2026-11-19 「攻撃力の判定を1行動あたり
 ではなく、10ゲームターンあたりのダメージで評価して」, ``_timed``: attack_expectation.per_10_game_turns
 at the board's speed).  Every candidate here takes one player action at the same speed, so the
 order and every choice are the per-action ones.
 """
 
-from hengbot import attack_expectation, breeder_area_attack, line_of_fire, me_device_attacks
+from hengbot import (
+    attack_expectation, breeder_area_attack, class_roles, line_of_fire, me_device_attacks,
+    realm_attack_spells,
+)
 from hengbot.item_reservation import reserved_item_command
 from hengbot.magic_eater import MISSILE_REASON
 from hengbot.magic_eater_devices import PLAYER_CLASS_MAGIC_EATER, power_command_refused
@@ -69,6 +77,13 @@ ATTACK_WAND_SVALS = frozenset(
     if ("wand", sval) in me_device_attacks.POWERS)
 TVAL_LIGHT = 39
 SV_LIGHT_TORCH = 0
+
+
+def weighs_powers(policy, snapshot) -> bool:
+    """The character has a ranged answer that needs no rounds: the Magic-Eater's absorbed powers, or
+    an attack spell castable now (realm_attack_spells ``castable``)."""
+    return (class_roles.casts_absorbed_powers(snapshot.player.class_id)
+            or bool(realm_attack_spells.castable(policy, snapshot)))
 
 
 def applies(snapshot, *, quest_floor: bool = False) -> bool:
@@ -214,7 +229,7 @@ def _missile_option(policy, snapshot, target, direction, send):
 
 def _fixed_options(policy, snapshot, target, direction, *, torch=True, quest_floor=False) -> list:
     """(expected damage per action, key sender) of the fixed order's answers along ``direction``."""
-    options = []
+    options = realm_attack_spells.options(policy, snapshot, target, direction)
     # 2026-10-31: an absorbed attack power stronger than Magic Missile, on
     # quest floors too, except quest 1 where D17 throws torches first.
     if snapshot.floor_key[2] != 1:
@@ -288,7 +303,8 @@ def _clear_projection(policy, snapshot, target) -> bool:
 def _grid_options(policy, snapshot, target, *, quest_floor=False) -> list:
     """Off the eight rays: the absorbed powers aimed at ``target``'s cell (``@y,x``)."""
     direction = _aim(snapshot, target)
-    options = []
+    options = realm_attack_spells.options(policy, snapshot, target, direction,
+                                          f"@{target.position.y},{target.position.x}")
 
     def send(power):
         if not power.aimed:
@@ -321,9 +337,12 @@ def _offset_options(policy, snapshot, target, aim, *, quest_floor=False) -> list
     drew ``ranged:fire-offset`` 67/turn arrows while the absorbed staff of Power (207) and the
     Fire Bolt rod (57) were never weighed: this branch answered None (owner 2026-11-12
     「射撃と取り込んだ魔法道具は常に威力比較して期待値の高い方を使用する」)."""
+    direction = _aim(snapshot, target)
+    if not class_roles.casts_absorbed_powers(snapshot.player.class_id):
+        return realm_attack_spells.options(policy, snapshot, target, direction,
+                                           f"@{aim.y},{aim.x}", past_target=True)
     if snapshot.floor_key[2] == 1:
         return []
-    direction = _aim(snapshot, target)
 
     def reaches(power) -> bool:
         return not (power.aimed and power.shape in me_device_attacks.TARGETABLE_SHAPES)
@@ -347,8 +366,8 @@ def _offset_options(policy, snapshot, target, aim, *, quest_floor=False) -> list
 
 
 def stronger_than_launcher_key(policy, snapshot, target, ammo, thrown=None) -> str | None:
-    """The Magic-Eater's answer to a distant ``target`` the launcher is about to shoot,
-    when it is stronger; None fires the launcher.
+    """The Magic-Eater's or the caster's (``weighs_powers``) answer to a distant ``target`` the
+    launcher is about to shoot, when it is stronger; None fires the launcher.
 
     Owner 2026-11-12 「射撃と取り込んだ魔法道具は常に威力比較して期待値の高い方を使用
     する。敵の耐性、射撃の命中率、魔法の成功率まで考慮すること。」: the launcher's
@@ -366,25 +385,27 @@ def stronger_than_launcher_key(policy, snapshot, target, ammo, thrown=None) -> s
     flask of oil, attack_expectation.thrown_item), else nothing, and any damaging answer is
     used: until 2026-11-19 a Magic-Eater with no rounds never cast its absorbed attack powers
     at a distant enemy on an ordinary floor (the ranged rung returned before asking here)."""
-    if snapshot.player.class_id != PLAYER_CLASS_MAGIC_EATER:
+    if not weighs_powers(policy, snapshot):
         return None
     return _device_over(policy, snapshot, target, ammo, thrown=thrown)
 
 
 def quest_device_key(policy, snapshot, target, ammo) -> str | None:
-    """The Magic-Eater's answer to a distant ``target`` of a quest's ranged plan (Q2, Q22, Q31):
+    """The Magic-Eater's or the caster's answer to a distant ``target`` of a quest's ranged plan
+    (Q2, Q22, Q31):
     as ``stronger_than_launcher_key``, and without ``ammo`` (no launcher or rounds: the devices
     covered the quest's rounds, owner 2026-11-18 「魔道具術師は魔法道具の力で読む」) any answer
     that deals some damage.  The absorbed Magic Missile is one of them on the quest floor too
     (``applies``' quest-floor rule keeps the reviewed strategies elsewhere): the quest's
     requirement counted its charges where it meets the per-shot figure (quest_ranged_force)."""
-    if snapshot.player.class_id != PLAYER_CLASS_MAGIC_EATER:
+    if not weighs_powers(policy, snapshot):
         return None
     return _device_over(policy, snapshot, target, ammo, quest_floor=True)
 
 
 def off_ray_key(policy, snapshot, target) -> str | None:
-    """The Magic-Eater's answer to a distant ``target`` off the eight rays (a quest plan's shot,
+    """The Magic-Eater's or the caster's answer to a distant ``target`` off the eight rays (a quest
+    plan's shot,
     quest_plan_base._shot), else None (the launcher's rung).
 
     ``attack_key`` aims by direction, and a direction off the eight rays flies past the
@@ -399,7 +420,7 @@ def off_ray_key(policy, snapshot, target) -> str | None:
     get_aim_dir's aim at random and blindness hides the cell: neither aims here.  A breeder
     beside the target or the player keeps the group's area attack first, as ``attack_key``."""
     player = snapshot.player
-    if player.class_id != PLAYER_CLASS_MAGIC_EATER or player.confused or player.blind:
+    if not weighs_powers(policy, snapshot) or player.confused or player.blind:
         return None
     beside = [monster for monster in snapshot.visible_monsters if monster.distance <= 1]
     if (group := breeder_area_attack.key(policy, snapshot, [target, *beside])) is not None:
@@ -441,7 +462,8 @@ def _adjacent_options(policy, snapshot, target, direction, *, quest_floor=False)
     absorbed attack against (quest_absorbed_attack ``counts``).
 
     While melee answers nothing beside ``target`` (attack_expectation.melee_answers_none_of),
-    the Magic-Eater's launcher comes last (owner 2026-11-01 21h 「近接できない時だけ使う」:
+    the Magic-Eater's or the caster's launcher comes last (owner 2026-11-01 21h
+    「近接できない時だけ使う」:
     beside a hostile the bow is used only then; owner 2026-11-12: weighed with the rest).
     exec_shoot refuses no adjacent target (shoot.cpp:557-566 refuses only the player's
     own grid)."""
@@ -463,10 +485,11 @@ def _adjacent_options(policy, snapshot, target, direction, *, quest_floor=False)
             if torch is not None:
                 options.append((attack_expectation.torch_throw(policy, snapshot, target, torch),
                                 lambda: _use(policy, snapshot, "throw", torch, direction, TORCH_REASON)))
-    if (snapshot.player.class_id == PLAYER_CLASS_MAGIC_EATER
-            and attack_expectation.melee_answers_none_of(policy, snapshot, [target])
-            and (shot := _shot_option(policy, snapshot, target, direction)) is not None):
-        options.append(shot)
+    if (weighs_powers(policy, snapshot)
+            and attack_expectation.melee_answers_none_of(policy, snapshot, [target])):
+        options += realm_attack_spells.options(policy, snapshot, target, direction)
+        if (shot := _shot_option(policy, snapshot, target, direction)) is not None:
+            options.append(shot)
     return attack_expectation.effective(options)
 
 
@@ -481,8 +504,9 @@ def _shot_option(policy, snapshot, target, direction) -> tuple | None:
 
 
 def adjacent_shot(policy, snapshot, target, direction) -> tuple | None:
-    """May ``target``, beside the player, be shot while the game allows the blow?  The launcher's
-    option when its expected damage per action is strictly larger than the blow's, else None.
+    """May ``target``, beside the player, be shot while the game allows the blow?  The larger of the
+    launcher's option and the best attack spell's (realm_attack_spells ``options``) when its expected
+    damage per action is strictly larger than the blow's, else None.
 
     The one answer to that question, every class (supervisor 2026-12-25, narrowing owner 2026-11-01
     21h 「近接できない時だけ使う」 to 「近接の方が良い答えでない時」).  n1-b life-472 (Warrior-Mage
@@ -499,7 +523,10 @@ def adjacent_shot(policy, snapshot, target, direction) -> tuple | None:
     won, and the rounds are not counted there."""
     if snapshot.floor_key[2] != 0 or attack_expectation.melee_answers_none_of(policy, snapshot, [target]):
         return None
-    shot = _shot_option(policy, snapshot, target, direction)
+    ranged = realm_attack_spells.options(policy, snapshot, target, direction)[:1]
+    if (launched := _shot_option(policy, snapshot, target, direction)) is not None:
+        ranged.insert(0, launched)   # max() keeps the first of equal scores: the shot
+    shot = max(ranged, key=lambda option: option[0], default=None)
     blow = min(attack_expectation.melee_against(policy, snapshot, target.race_id, through_aura=True),
                max(target.hp, 0))
     if shot is None or _timed(policy, snapshot, shot[0]) <= _timed(policy, snapshot, blow):

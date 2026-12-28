@@ -1857,8 +1857,9 @@ class CombatMixin:
         chosen = self._ranged_projectile(snapshot)
         # The Magic-Eater's absorbed attack powers need no rounds (owner 2026-11-12
         # 「射撃と取り込んだ魔法道具は常に威力比較して期待値の高い方を使用する」): with nothing to
-        # fire or throw it still weighs them (me_ranged_first.stronger_than_launcher_key).
-        devices = player.class_id == PLAYER_CLASS_MAGIC_EATER
+        # fire or throw it still weighs them (me_ranged_first.stronger_than_launcher_key), and so
+        # does a caster its attack spells (owner 2026-12-28, realm_attack_spells).
+        devices = me_ranged_first.weighs_powers(self, snapshot)
         if chosen is None and not devices:
             return None
         kind, projectile, reason = chosen if chosen is not None else (None, None, None)
@@ -1899,8 +1900,8 @@ class CombatMixin:
         if projectile is None:
             target = None  # nothing to fire or throw: the victim's device answer below
         if target is not None:
-            # Owner 2026-11-12: the Magic-Eater's absorbed power or carried wand when its
-            # expected damage per action beats the shot (me_ranged_first).
+            # Owner 2026-11-12: the Magic-Eater's absorbed power or carried wand, or the caster's
+            # attack spell, when its expected damage per action beats the shot (me_ranged_first).
             device = me_ranged_first.stronger_than_launcher_key(self, snapshot, target, ammo, thrown)
             if device is not None:
                 return device

@@ -78,7 +78,10 @@ COMPOSERS = frozenset({
     "realm_spells:means_cast_key",
 })
 # ... and the producers whose gate the lint's call resolution cannot see, with where it is.
-PRODUCERS_GATED_ELSEWHERE = frozenset()
+PRODUCERS_GATED_ELSEWHERE = frozenset({
+    # The rows it sends are realm_attack_spells ``castable`` ones: ``held`` asks realm_spells ``success``.
+    "realm_attack_spells:_cast",
+})
 
 
 def _fresh() -> dict:

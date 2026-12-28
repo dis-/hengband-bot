@@ -555,6 +555,21 @@ def owned_uses(policy, snapshot) -> int:
     return means.power_uses + staves
 
 
+def spell_uses_to_hold(policy, snapshot, depth: int) -> int:
+    """The *Destruction* spell's casts the mana keeps at ``depth``: the depth table's uses
+    (policy_constants.required_destruction_uses) the known carried staves do not hold, at least one.
+
+    Supervisor 2026-12-28 (realm-attack-spells-1228): the attack spells (realm_attack_spells
+    ``mana_reserve``) share the mana ``spell_uses`` counts, and one cast kept beside charged staves
+    leaves ``power_uses`` above 0, so an attack cast never turns ``thrift_holds`` on."""
+    from hengbot.policy_constants import required_destruction_uses
+
+    means = Means(policy, snapshot)
+    staves = (sum(map(stack_charges, means.kept_staves(snapshot.inventory)))
+              if means.staff_reliable else 0)
+    return max(1, required_destruction_uses(depth) - staves)
+
+
 def thrift_holds(policy, snapshot) -> bool:
     """The *Destruction* thrift: the character's uses are staff charges alone, some are owned,
     and none is spare -- the owned uses (``owned_uses``) are not above the depth table's count for
