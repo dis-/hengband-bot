@@ -5993,7 +5993,13 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
                 self._equipment_mutation.state.name == "IDLE"
                 or self._equipment_mutation.goal == "transaction-apply"
             )
-            and not self._town_space_deposit_actionable(snapshot)
+            # The space deposit goes before a renewed list, never before this process's first one:
+            # the open page of an unread Home only leaves (home:scan-incomplete-open-page), and two
+            # such entries settle the Home for the visit, so the deposit is never made (n1-a
+            # life-550 2026-12-26 14:02 with the *Remove Curse* deposit of 2026-12-27, simulated:
+            # town:blocked:supply-load-retained:food_ready).
+            and not (self._equipment_catalog.home_scan_complete
+                     and self._town_space_deposit_actionable(snapshot))
             and not self._defer_town_errand("home-scan", "outside-scan")
         ):
             if self._home_errand.needs_knowledge:
