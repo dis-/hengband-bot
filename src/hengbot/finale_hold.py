@@ -27,8 +27,9 @@ character preparing the finale (``applies``), the town's departure is this modul
 
 * the preparation phase running (finale_prep): wait for it; its steps and their limits are its own,
   and once it lifts the cap the refusal ends and the ordinary departure reads the recall;
-* the Teleportation scrolls or (owner 2026-11-26) the Scrolls of Recharging of a race that eats
-  device charges short (the supplies the town's shops sell, store/articles-on-sale.cpp): the
+* the Teleportation scrolls, (owner 2026-11-26) the Scrolls of Recharging of a race that eats
+  device charges or (supervisor 2026-12-27) the Restore potion of a stat whose drain holds the
+  Mana Storm finale short (the supplies the town's shops sell, store/articles-on-sale.cpp): the
   other towns' circuit and its night at the inn
   (finale_teleport_tour, owner 2026-11-20 「4つの街を回ってテレポートの巻物を買い足す」
   「一周する毎に宿屋で一泊する」); short of the gold for them (finale_teleport_tour ``funds_short``),
@@ -60,15 +61,16 @@ preparation phase idle and only supplies the Black Market sells short, the circu
 """
 from __future__ import annotations
 
-from hengbot import finale_style
+from hengbot import finale_style, spell_finale
 from hengbot.model import DUNGEON_ANGBAND
 from hengbot.policy_constants import WAIT_KEY
 
 RETURN_TRIGGER = "angband-finale:relay"
 # The supply rows the town's shops can fill (angband_finale ``SUPPLY_NAMES``): the Teleportation
 # and (owner 2026-11-26 「そろうまで出発しない（他の町も回る）」) the Scrolls of Recharging, both
-# bought by the other towns' circuit (finale_teleport_tour) when this town's shelves are short.
-TOWN_SUPPLIES = frozenset({"teleport", "recharging"})
+# bought by the other towns' circuit (finale_teleport_tour) when this town's shelves are short; the
+# Restore potion of a stat whose drain holds the Mana Storm finale too (supervisor 2026-12-27).
+TOWN_SUPPLIES = frozenset({"teleport", "recharging", *spell_finale.DRAIN_ROWS.values()})
 # The rows the Black Markets' circuit fills (finale_bm_tour, owner 2026-11-23 and 2026-11-24):
 # angband_finale BLACK_MARKET_SUPPLIES, the supplies no town store sells.
 BLACK_MARKET_SUPPLIES = frozenset({"healing", "star_healing", "resistance", "restore_mana"})
@@ -136,7 +138,7 @@ def _stop(policy, snapshot, reason: str) -> str | None:
 def short_rows(policy) -> list:
     """The names of the finale's supplies not owned (pack and Home: the readiness angband_finale
     measured on this town board, its ``unowned``: a Mana Storm finale's unmet spell rows among
-    them, which no shop fills).  The equipment conditions are the phase's check step's (its
+    them, of which the shops fill the drained stats' alone).  The equipment conditions are the phase's check step's (its
     search over the owned gear, Home included; a set short of them stops the phase by name): the
     worn gear of an ordinary visit is no measure of them."""
     from hengbot import angband_finale  # import cycle

@@ -45,6 +45,12 @@ restock), so the circuit carries a second category, ``RECHARGING_CATEGORY``, sup
 Alchemist alone (policy_town ``_cross_town_supplier_types``): ``due`` when either supply is short
 after its own suppliers were tried, the expedition blocks on the short ones, and each town's own
 rungs (``tail:angband-finale``, ``tail:angband-finale-recharging``) buy there.
+
+Supervisor 2026-12-27 (n1a-finale-drained-stat-1227): the Restore potion of a stat whose drain
+holds the Mana Storm finale (spell_finale ``DRAIN_ROWS``) with none carried is the circuit's too,
+under the expedition's own category ``stat-restore:<stat>`` (policy_town
+``_cross_town_shortages``).  The Alchemist sells it (store/articles-on-sale.cpp), the town's
+ordinary restore buys it there and drinks it.
 """
 from __future__ import annotations
 
@@ -53,9 +59,9 @@ from typing import Any
 
 from dataclasses import dataclass, field
 
-from hengbot import angband_finale
+from hengbot import angband_finale, finale_style, spell_finale
 from hengbot.me_inn_refill import InnRefillStay
-from hengbot.model import STORE_ALCHEMIST, STORE_GENERAL
+from hengbot.model import RESTORE_POTION_SVAL_BY_STAT, STORE_ALCHEMIST, STORE_GENERAL, TVAL_POTION
 from hengbot.policy_constants import CROSS_TOWN_SHOPPING_RESERVE
 from hengbot.policy_types import CrossTownShoppingExpedition
 from hengbot.recall_stockout_travel import fare
@@ -63,6 +69,7 @@ from hengbot.recall_stockout_travel import fare
 CATEGORY = "teleport"  # the expedition's category (policy_town _cross_town_shortages)
 RECHARGING_CATEGORY = "recharging"  # the Scrolls of Recharging's (owner 2026-11-26)
 CATEGORIES = (CATEGORY, RECHARGING_CATEGORY)
+STAT_CATEGORY = "stat-restore:"  # + the stat: the Restore potion's (policy_town's own category)
 RECHARGING_SUPPLIERS = (STORE_ALCHEMIST,)  # store/articles-on-sale.cpp: the Alchemist alone
 STATE = "_finale_teleport_tour"  # True while the expedition is this circuit's
 FALLBACK = "depart"
@@ -101,7 +108,8 @@ def circuit(policy: Any) -> CrossTownShoppingExpedition | None:
     """The expedition when it travels for the finale's Teleportation."""
     expedition = getattr(policy, "_cross_town_shopping", None)
     if (expedition is None or not getattr(policy, STATE, False)
-            or not set(CATEGORIES) & set(expedition.blocking_categories)):
+            or not any(category in CATEGORIES or category.startswith(STAT_CATEGORY)
+                       for category in expedition.blocking_categories)):
         return None
     return expedition
 
@@ -117,15 +125,24 @@ def recharging_shortage(policy: Any, snapshot: Any) -> int:
     return angband_finale.shortage(policy, snapshot, angband_finale.RECHARGING)
 
 
+def _stat_shortages(policy: Any, snapshot: Any) -> dict:
+    """One Restore potion for each stat whose drain holds the Mana Storm finale, none carried."""
+    if not (finale_style.spell(snapshot) and angband_finale.preparing(snapshot)):
+        return {}
+    return {STAT_CATEGORY + stat: 1 for stat in spell_finale.drain_held(snapshot.player)
+            if policy._carried_restore_potion(snapshot, stat) is None}
+
+
 def shortages(policy: Any, snapshot: Any) -> dict:
     """{category: still to buy} of the circuit's short supplies."""
     found = {CATEGORY: shortage(policy, snapshot),
-             RECHARGING_CATEGORY: recharging_shortage(policy, snapshot)}
+             RECHARGING_CATEGORY: recharging_shortage(policy, snapshot),
+             **_stat_shortages(policy, snapshot)}
     return {category: missing for category, missing in found.items() if missing > 0}
 
 
 def _suppliers(category: str) -> tuple:
-    return RECHARGING_SUPPLIERS if category == RECHARGING_CATEGORY else SUPPLIERS
+    return SUPPLIERS if category == CATEGORY else RECHARGING_SUPPLIERS
 
 
 def due(policy: Any, snapshot: Any) -> bool:
@@ -147,7 +164,10 @@ def _category_cost(policy: Any, category: str, missing: int) -> int:
     """``missing`` of a category at the cheapest remembered price, else its base price."""
     observed = policy._observed_departure_prices.get(category)
     if observed is None:
-        kind = angband_finale.RECHARGING if category == RECHARGING_CATEGORY else angband_finale.TELEPORT
+        if category.startswith(STAT_CATEGORY):
+            kind = (TVAL_POTION, RESTORE_POTION_SVAL_BY_STAT[category.removeprefix(STAT_CATEGORY)])
+        else:
+            kind = angband_finale.RECHARGING if category == RECHARGING_CATEGORY else angband_finale.TELEPORT
         base = policy._baseitem_costs.get(kind, 0)
         if not base and category == RECHARGING_CATEGORY:
             base = angband_finale.RECHARGING_BASE_COST

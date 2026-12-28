@@ -23,6 +23,10 @@ hunted, the Black Market's gold to the finale's supplies first).
     mana_storm ``MIN_CASTS_PER_MP``) and ``mana_storm_failure`` (at most ``MAX_FAILURE``) on this
     board -- the board's ``max_mp`` holds the gloves that cumber spells and the armour above the
     weight limit, so they count here and nowhere else; ``realm`` when the realm is not Chaos;
+    ``int_undrained`` and ``con_undrained`` (``DRAIN_ROWS``, supervisor 2026-12-27): the stat's table
+    index is not lowered by a drain (casting_stat_drain ``index_row``) -- the town's ordinary restore
+    answers it before the phase starts, this town's shelves empty the other towns' circuit
+    (finale_teleport_tour); a drain inside the index, or of WIS, holds nothing;
   - ``equipment_worn`` / ``equipment_owned``: the DEVICE gates on the worn board (angband_finale
     ``board_missing``: the 99F depth abilities with telepathy and the required resistances, speed
     +25, the *Destruction* means, resist curse; resist blindness itself, ``BLIND_GATE``: the cast
@@ -41,7 +45,7 @@ hunted, the Black Market's gold to the finale's supplies first).
 """
 from __future__ import annotations
 
-from hengbot import ability_sources, caster_mana, finale_style, mana_storm, realm_spells
+from hengbot import ability_sources, casting_stat_drain, caster_mana, finale_style, mana_storm, realm_spells
 
 # The battle is written (angband_finale_battle ``_storm_key`` and ``spell_out``), and the
 # preparation phase (finale_prep, coordinator 2026-12-25).
@@ -55,6 +59,8 @@ BOOK_COPIES = 1
 BOOK_KIND = (realm_spells.CHAOS.book_tval, mana_storm.BOOK)
 SERPENT_QUEST = 9          # lib/edit/quests 009_SerpentOfChaos
 CON_INDEX, INT_INDEX = 4, 1   # PlayerState.stat_use order (STR, INT, WIS, DEX, CON, CHR)
+# The stats the finale does not lift with while a drain lowers their table index (``spell_rows``).
+DRAIN_ROWS = {"int": "int_undrained", "con": "con_undrained"}
 
 
 def candidate(snapshot) -> bool:
@@ -188,6 +194,12 @@ def supply_rows(policy, snapshot, *, owned: bool = True) -> dict:
     return rows
 
 
+def drain_held(player) -> dict:
+    """{stat: its unmet row} of the ``DRAIN_ROWS`` stats whose drain lowers their table index."""
+    rows = {stat: casting_stat_drain.index_row(player, stat) for stat in DRAIN_ROWS}
+    return {stat: row for stat, row in rows.items() if not row["ready"]}
+
+
 def spell_rows(policy, snapshot) -> dict:
     """The spell's conditions, with the owned set the finale wears (``storm_plan``)."""
     plan = storm_plan(policy, snapshot)
@@ -195,6 +207,8 @@ def spell_rows(policy, snapshot) -> dict:
             mana_storm.CASTS_GATE: _row(plan.casts, mana_storm.MIN_CASTS_PER_MP)}
     rows[mana_storm.FAILURE_GATE] = {"measured": plan.fail, "required": mana_storm.MAX_FAILURE,
                                      "ready": plan.fail <= mana_storm.MAX_FAILURE}
+    for stat, name in DRAIN_ROWS.items():
+        rows[name] = casting_stat_drain.index_row(snapshot.player, stat)
     realm = realm_spells.realm_of(policy, snapshot)
     if realm is None or realm.realm_id != realm_spells.REALM_CHAOS:
         rows["realm"] = {"ready": False}

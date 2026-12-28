@@ -1311,7 +1311,12 @@ def _restore_potion(policy, snapshot) -> str | None:
     against the 85% the fight began with; no Restoration rod and no mushroom, and the pack's
     Potion of Restore Intelligence was never drunk, since this recovery looked only at the rod
     and the mushroom."""
-    drained = snapshot.player.drained_stats
+    from hengbot import casting_stat_drain  # import cycle
+    # A drain that leaves INT's or CON's table index changes no figure: the potion waits for one that
+    # lowers it (casting_stat_drain ``index_row``, supervisor 2026-12-27).
+    player = snapshot.player
+    drained = [stat for stat in player.drained_stats if stat not in RESTORE_POTION_FIRST
+               or not casting_stat_drain.index_row(player, stat)["ready"]]
     order = [stat for stat in RESTORE_POTION_FIRST if stat in drained]
     order += [stat for stat in drained if stat not in RESTORE_POTION_FIRST]
     for stat in order:

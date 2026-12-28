@@ -47,7 +47,9 @@ from __future__ import annotations
 from typing import Any
 
 from hengbot.class_roles import casts_absorbed_powers
-from hengbot.model import STORE_BLACK, SV_POTION_RESTORE_CON, SV_POTION_RESTORE_INT, TVAL_POTION
+from hengbot.model import (
+    STAT_NAMES, STORE_BLACK, SV_POTION_RESTORE_CON, SV_POTION_RESTORE_INT, TVAL_POTION,
+)
 from hengbot.policy_constants import RELIABLE_MIN_SUCCESS_PERCENT, STORE_MAINTENANCE_INTERVAL_TURNS
 
 # The Magic-Eater's spell stat (ClassMagicDefinitions.jsonc MAGIC_EATER "magic_status": "INT").
@@ -69,7 +71,8 @@ RESERVE = 2
 # never required -- the same retention, Home take and regular shop's top-up as ``RESERVE``, no
 # departure leaf and no tour.  n1-e life-013 (Angband 100F, 2026-12-17, death) had INT drained 19
 # times and CON 14 times (max HP 1128 -> 915) on the Serpent's floor with one Restore Intelligence
-# carried and no Restore Constitution; the Alchemist sells both (store/articles-on-sale.cpp).
+# carried and no Restore Constitution; the Alchemist sells both (store/articles-on-sale.cpp).  The
+# Mana Storm finale carries the same (supervisor 2026-12-27): INT sets its failure and MP, CON the HP.
 FINALE_RESERVE = {SV_POTION_RESTORE_INT: 3, SV_POTION_RESTORE_CON: 2}
 # The state of the last town board (``observe``): {"turn": game turn} when the character stood in
 # the town ``unreliable`` with no Restore Intelligence carried, else None.
@@ -100,11 +103,23 @@ def stat_index_of(value: int) -> int:
     return 37
 
 
-def _undrained_index(player: Any) -> int | None:
-    from hengbot.me_power_success import INT
-    if len(player.stat_top) <= INT or player.stat_top[INT] <= 0:
+def _undrained_index(player: Any, stat: str = CASTING_STAT) -> int | None:
+    at = STAT_NAMES.index(stat)
+    if len(player.stat_top) <= at or player.stat_top[at] <= 0:
         return None
-    return stat_index_of(int(player.stat_top[INT]))
+    return stat_index_of(int(player.stat_top[at]))
+
+
+def index_row(player: Any, stat: str) -> dict:
+    """``stat``'s table index on the board against its undrained one, as a readiness row.  Every
+    table the stat feeds (adj_mag_stat, adj_mag_fail and adj_mag_mana of INT, adj_con_mhp of CON)
+    reads the index, so a drain inside it (INT 243 of 248: both 37) changes no figure and is
+    ready, as is a board with no undrained value (an emitter before protocol 3)."""
+    undrained = _undrained_index(player, stat) if stat in player.drained_stats else None
+    if undrained is None:
+        return {"ready": True}
+    now = stat_index_of(int(player.stat_use[STAT_NAMES.index(stat)]))
+    return {"measured": now, "required": undrained, "ready": now >= undrained}
 
 
 def _held(policy: Any) -> dict[str, list[tuple[str, int, dict | None]]]:
@@ -196,14 +211,13 @@ def return_due(policy: Any, snapshot: Any) -> bool:
 
 
 def reserve(snapshot: Any, sval: int) -> int:
-    """The Restore potions of ``sval`` a Magic-Eater carries: ``FINALE_RESERVE`` while the finale
-    is prepared (angband_finale ``preparing``), else ``RESERVE`` of Restore Intelligence."""
-    if not applies(snapshot):
-        return 0
-    from hengbot import angband_finale  # import cycle
-    if angband_finale.preparing(snapshot):
+    """The Restore potions of ``sval`` carried: ``FINALE_RESERVE`` while the finale is prepared
+    (angband_finale ``preparing``) by a style whose attack reads INT (the Magic-Eater's; the Mana
+    Storm's, supervisor 2026-12-27), else a Magic-Eater's ``RESERVE`` of Restore Intelligence."""
+    from hengbot import angband_finale, finale_style  # import cycle
+    if (applies(snapshot) or finale_style.spell(snapshot)) and angband_finale.preparing(snapshot):
         return FINALE_RESERVE.get(sval, 0)
-    return RESERVE if sval == SV_POTION_RESTORE_INT else 0
+    return RESERVE if applies(snapshot) and sval == SV_POTION_RESTORE_INT else 0
 
 
 def _reserved_kind(snapshot: Any, item: Any) -> int:
