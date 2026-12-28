@@ -55,19 +55,29 @@ class AdjacentBowRecordedTest(unittest.TestCase):
         return [monster for monster in board.visible_monsters
                 if monster.hostile and here.distance_to(monster.position) == 1]
 
-    def test_the_stalled_blows_become_shots(self):
-        policy, board, key = self.decide(self.boards["stop"])
-        (target,) = self.beside(board)
-        arrows = policy._matching_ammo(board)
-        shot = attack_expectation.launcher_shot(policy, board, target, arrows)
-        blow = attack_expectation.melee(policy, board, target)
-        self.assertGreater(shot, 5 * blow)
-        self.assertEqual(policy.last_reason, "ranged:fire")
-        self.assertEqual(key[-1], policy._direction_key(board.player.position, target.position))
+    @staticmethod
+    def drained(raw):
+        # TEST_FAKERY_LINT_ALLOW: recorded-mutated: the stop board without mana
+        raw = dict(raw)
+        raw["player"] = {**raw["player"], "mp": 0}
+        return raw
 
-    def test_without_arrows_the_blow_goes_on(self):
+    def test_the_stalled_blows_become_ranged_answers(self):
+        """Its attack spell (realm_attack_spells, 2026-12-28); without mana, the shot."""
+        for raw, reason in ((self.boards["stop"], "ranged:realm-spell:mana-burst"),
+                            (self.drained(self.boards["stop"]), "ranged:fire")):
+            policy, board, key = self.decide(raw)
+            (target,) = self.beside(board)
+            arrows = policy._matching_ammo(board)
+            shot = attack_expectation.launcher_shot(policy, board, target, arrows)
+            blow = attack_expectation.melee(policy, board, target)
+            self.assertGreater(shot, 5 * blow)
+            self.assertEqual(policy.last_reason, reason)
+            self.assertEqual(key[-1], policy._direction_key(board.player.position, target.position))
+
+    def test_without_arrows_and_mana_the_blow_goes_on(self):
         # TEST_FAKERY_LINT_ALLOW: recorded-mutated: the stop board with its ammunition removed
-        raw = dict(self.boards["stop"])
+        raw = self.drained(self.boards["stop"])
         raw["inventory"] = [item for item in raw["inventory"] if item["tval"] not in (16, 17, 18)]
         policy, _board, key = self.decide(raw)
         self.assertEqual((len(key), policy.last_reason), (1, "melee"))

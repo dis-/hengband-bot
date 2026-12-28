@@ -26,7 +26,7 @@ def claim(policy, snapshot, item) -> str | None:
     if item.is_recall_scroll or item.is_recall_rod:
         return "recall"
     if item.is_spellbook:
-        return "cast-book" if realm_spell_book.expedition_book(policy, snapshot, item) else None
+        return "cast-book" if realm_spell_book.finale_book(policy, snapshot, item) else None
     if kind == speed_dose.POTION:
         return "haste"          # angband_finale_battle ``_fight_key``
     if item.tval == TVAL_POTION and item.sval in RESTORE_POTION_SVAL_BY_STAT.values():

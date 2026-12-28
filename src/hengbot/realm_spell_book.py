@@ -27,7 +27,7 @@ Owner 2026-11-26 (verbatim): 「盗賊は魔法を使える。無視する戦略
 
 from __future__ import annotations
 
-from hengbot import game_messages, realm_spells
+from hengbot import game_messages, realm_attack_spells, realm_spells
 from hengbot.model import STORE_BLACK, STORE_BOOK, STORE_MAGIC
 from hengbot.policy_constants import (
     CHARACTER_DUMP_MACRO, HOME_CHARACTER_DUMP_MACRO, SKILL_KNOWLEDGE_MACRO,
@@ -130,12 +130,11 @@ def own_book(policy, snapshot, item) -> bool:
     return getattr(item, "tval", None) in own
 
 
-def expedition_book(policy, snapshot, item) -> bool:
-    """A book an expedition casts from (the pack's: ``shelved``; the 99F/100F's: finale_use
-    ``claim``): of the character's realms those holding a spell of ``learn_priority``, the only ones
-    the bot casts (the others are learned, never cast: realm_spells ``CHAOS_LEARN_PRIORITY``,
-    ``ARCANE_LEARN_PRIORITY``; the Sorcery's names a spell of each of its four books).  A character
-    whose realms are not shown yet keeps every book."""
+def finale_book(policy, snapshot, item) -> bool:
+    """A book the 99F/100F battle casts from (finale_use ``claim``): of the character's realms those
+    holding a spell of ``learn_priority`` (the others are learned: realm_spells
+    ``CHAOS_LEARN_PRIORITY``, ``ARCANE_LEARN_PRIORITY``; the Sorcery's names a spell of each of its
+    four books).  A character whose realms are not shown yet keeps every book."""
     if getattr(policy, "_own_book_tvals", None) is None:
         return True
     if not own_cast_book(policy, snapshot, item):
@@ -143,6 +142,18 @@ def expedition_book(policy, snapshot, item) -> bool:
     return any(realm.book_tval == item.tval
                and item.sval in {realm.by_id[spell_id].book for spell_id in realm.learn_priority}
                for realm in realm_spells.realms_of(policy, snapshot))
+
+
+def expedition_book(policy, snapshot, item) -> bool:
+    """A book an expedition casts from (the pack's: ``shelved``): the ``finale_book`` ones and those
+    of an attack spell it casts (realm_attack_spells ``book_cast_from``), but on the finale's
+    expedition, which casts no attack spell of them and made its room of the others (finale_prep
+    ``packed``)."""
+    from hengbot import finale_prep  # import cycle
+
+    return finale_book(policy, snapshot, item) or (
+        not finale_prep.packed(policy)
+        and realm_attack_spells.book_cast_from(policy, snapshot, item))
 
 
 def shelved(policy, snapshot, item) -> bool:
@@ -218,8 +229,10 @@ def study_choice(policy, snapshot) -> tuple[int, int] | None:
     carried = set(_carried_books(snapshot, policy))
     # Every realm's priority spells (``Realm.learn_priority``) before any realm's rest: a
     # Warrior-Mage learns its Chaos Teleport Self, Word of Destruction and Teleport Other and its
-    # Arcane Blink and Teleport first (the class's spell slots are shared by both realms).
+    # Arcane Blink and Teleport first (the class's spell slots are shared by both realms), then the
+    # attack spells (``Realm.attack``).
     passes = ([(realm, realm.learn_priority) for realm in realms]
+              + [(realm, realm.attack) for realm in realms]
               + [(realm, realm.learn_order) for realm in realms])
     for realm, order in passes:
         for spell_id in order:

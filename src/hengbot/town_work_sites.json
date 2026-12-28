@@ -21104,6 +21104,20 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "realm_attack_spells.py:_cast": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "realm_attack_spells.py:sole_stack": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "realm_spell_book.py:_home_count": {
     "classification": "data",
     "rows": [

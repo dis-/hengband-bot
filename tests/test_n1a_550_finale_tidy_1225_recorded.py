@@ -166,8 +166,8 @@ class FinaleTidy1225Test(unittest.TestCase):
         held = finale_prep.phase(policy)
         with mock.patch.object(held, "packed", False):
             self.assertFalse(policy._identify_staff_ready(board))
-            # On no expedition either (realm_spell_book ``shelved``, 2026-12-27).
-            self.assertEqual(realm_spell_book.home_missing(policy, board, book), 0)
+            # An ordinary expedition casts its Magic Rocket (realm_attack_spells, 2026-12-28).
+            self.assertEqual(realm_spell_book.home_missing(policy, board, book), 1)
 
     # TEST_FAKERY_LINT_ALLOW: recorded-mutated: the simulated pack filled to 19 stacks, one probed
     def test_a_probed_stack_does_not_drop_the_swap(self):

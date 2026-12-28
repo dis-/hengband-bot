@@ -273,6 +273,8 @@ READERS = {
     ("me_ranged_first", "_clear_projection", "player_path"):
         "an absorbed power aimed at a monster's cell off the eight rays: the path reaches the "
         "cell with no other body first (glass stops it, n1-c life-216 Glass castle 60F)",
+    ("realm_attack_spells", "_burns_loot", "player_path"):
+        "the grids an attack spell's item-destroying MANA beam passes: a known pile there stops it",
     ("policy_combat", "_offset_fire_aim", "player_path"):
         "the shot at a victim past a nearer body: the victim before the aim on the arrow's path "
         "(n1-c life-216 Glass castle 60F, 2026-11-18: an LOS-only path through glass)",
@@ -352,6 +354,7 @@ SIDES = {
     ("policy_combat", "_immobile_summoner_key"): "danger",
     ("policy_combat", "_immobile_summoner_zone_key"): "danger",
     ("policy_combat", "_ranged_attack_key"): "action",
+    ("realm_attack_spells", "_burns_loot"): "action",
     ("policy_combat", "_offset_spell_reach"): "danger",
     ("policy_combat", "_summoner_may_summon_at"): "danger",
     ("policy_combat", "_note_summoner_counter_targets"): "danger",

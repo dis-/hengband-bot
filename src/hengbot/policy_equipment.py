@@ -2,7 +2,7 @@ from __future__ import annotations
 from hengbot.class_roles import plays_as_warrior
 from hengbot.home_full_relief import relief_of
 from hengbot import ability_sources, deep_climb, equipment_target, game_messages, home_cap
-from hengbot import angband_finale, anti_magic_watch, finale_prep, mana_storm, realm_spells
+from hengbot import angband_finale, anti_magic_watch, finale_prep, mana_storm, realm_attack_spells, realm_spells
 from hengbot import approach_answer, depth_gap_gear, destination_band_floor, home_pass_charge, home_take_admission, item_need, launcher_upgrade, spare_gear
 from hengbot import equipment_rules, equipment_visit_journal, haste_sustain
 from hengbot import item_fate, town_pack_headroom
@@ -4757,7 +4757,11 @@ class EquipmentMixin:
         )
         if launcher is None:
             return frozenset()
-        return self._ammo_plan(snapshot, AMMO_CARRY_TARGET, launcher).kept_slots
+        kept = self._ammo_plan(snapshot, AMMO_CARRY_TARGET, launcher).kept_slots
+        if snapshot.in_town and (sole := realm_attack_spells.sole_stack(self, snapshot, launcher)) is not None:
+            # The plain rounds beside it go Home (``_ammo_procurement_target`` buys none).
+            kept &= {sole.slot}
+        return kept
 
     def _is_wanted_jewelry(self, snapshot: Snapshot, item: InventoryItem) -> bool:
         # Keep a ring / amulet in the pack (do NOT stash it at Home) while it could
