@@ -260,3 +260,12 @@ def room_work_key(policy: Any, board: Any) -> str | None:
         policy._home_identify_room_epoch = (epoch, walked + 1)
         print(f"<home-identify-backlog> room-work cause=home-identify take={take}", flush=True)
     return key
+
+
+def dive_does_without(policy: Any, snapshot: Any, item: Any) -> bool:
+    """Whether this dive can do without the *Identify* scrolls ``item`` (departure_shed): a charged
+    Staff of Identify is carried for the finds, no carried piece waits for the scroll, and the Home
+    has room, so its backlog needs no working stack (``source_available`` still finds the Home's)."""
+    return (is_star_identify(item) and not policy._home_is_full(snapshot)
+            and any(staff.charges > 0 for staff in policy._carried_identify_staves(snapshot))
+            and not any(policy._identification_flow_owns(piece) for piece in snapshot.inventory))

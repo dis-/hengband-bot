@@ -4,7 +4,7 @@ from hengbot.home_full_relief import relief_of
 from hengbot import equipment_target, pack_full_room, magic_absorption, store_potion_stock, store_settlement
 from hengbot.quest_strategies import heal_potion_svals
 from hengbot.item_identity import same_memory
-from hengbot import equipment_rules, finale_bm_tour, finale_descent, finale_hold, finale_prep, finale_teleport_tour
+from hengbot import departure_shed, equipment_rules, finale_bm_tour, finale_descent, finale_hold, finale_prep, finale_teleport_tour
 from hengbot import angband_finale, home_take_admission, overweight_departure
 from hengbot import suppression_take
 from hengbot import deep_climb, departure_leaf_classes, dive_floor, dive_haul, fled_floor_stairs, fundraising_route, home_claim_settlement, return_start
@@ -6852,25 +6852,35 @@ class TownMixin:
 
     def _record_visit_departure(self, snapshot, cause, minimum, outcome, method, depth, closed_work):
         free = PACK_CAPACITY - len(snapshot.inventory)
+        self._record_departure_event(snapshot, {
+            "cause": cause,
+            "class": "H" if outcome == "hard_stop" else "V", "outcome": outcome,
+            "minimum": minimum,
+            "closed_work_under_five": [cause] if free < MIN_FREE_PACK_SLOTS else [],
+            "closed_work": closed_work,
+            "entry_method": method, "destination_depth": depth,
+            "worn_kit_ids": [equipment_identity(item) for item in snapshot.equipment],
+        })
+        print(f"<keep-running> {outcome} cause={cause} free={free} method={method}", flush=True)
+
+    def _record_departure_event(self, snapshot, fields):
+        """One row of keep-running-events.jsonl: the free slots and the visit's shed beside
+        ``fields``.  Its writers: the visit's forced end above, and every dive's first board
+        (departure_shed ``record_dive_start``)."""
         record = {
             "time": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
             "process_session_id": f"{os.getpid()}:{self._calibration_session_id}",
             "build": os.environ.get("HENGBOT_BUILD_VERSION", __version__),
             "turn": snapshot.turn, "character_level": snapshot.player.level,
-            "visit_epoch": self._town_visit_epoch, "cause": cause,
-            "class": "H" if outcome == "hard_stop" else "V", "outcome": outcome,
-            "minimum": minimum, "free_pack_slots": free,
-            "closed_work_under_five": [cause] if free < MIN_FREE_PACK_SLOTS else [],
-            "closed_work": closed_work,
-            "entry_method": method, "destination_depth": depth,
-            "worn_kit_ids": [equipment_identity(item) for item in snapshot.equipment],
+            "visit_epoch": self._town_visit_epoch,
+            "free_pack_slots": PACK_CAPACITY - len(snapshot.inventory),
+            "shed": departure_shed.visit_shed(self), **fields,
         }
         path = runtime_path("keep-running-events.jsonl")
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("a", encoding="utf-8") as stream:
             stream.write(json.dumps(record, ensure_ascii=False) + "\n")
             stream.flush()
-        print(f"<keep-running> {outcome} cause={cause} free={free} method={method}", flush=True)
 
     def _release_lost_visit_departure(self, snapshot: Snapshot) -> bool:
         """Hand a committed departure whose minimum no longer holds back.

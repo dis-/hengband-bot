@@ -8,7 +8,8 @@ dives were ended for ``pack-full`` by the first one or two pickups.
 1. The visit of 12:48:13, simulated from its second board (tests/support/town_visit_sim.py, DECLARED
    CONSTRUCTED: the stores' observable effects only; the Home's list is the next visit's; the trips to
    other towns are held off), shelves the three carried books that hold no spell the character casts,
-   the *Remove Curse* and the *Destruction* scroll, and leaves by the ordinary departure.
+   and the *Remove Curse*, the *Destruction* scroll only while the pack is still short of the
+   departure's slots (departure_shed, 2026-12-28), and leaves by the ordinary departure.
 2. The recorded visit, the shelving and the potion of 3. held off (DECLARED), leaves with 22 of 23 as
    it did; the recorded board after the pickup that filled the pack starts no return.
 3. The recorded tour of the next visit, its shelving held off (DECLARED), buys the Temple's Restore
@@ -28,16 +29,16 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import mock
 
-from hengbot import (angband_finale, armor_smith, bm_tour, dive_haul, realm_spell_book,
+from hengbot import (armor_smith, bm_tour, departure_shed, dive_haul, realm_spell_book,
                      town_pack_budget, wand_tower_recharge)
-from hengbot.destruction_means import Means, is_scroll
+from hengbot.destruction_means import Means, dive_does_without, is_scroll
 from hengbot.home_disposal import HOME_HISTORY_DIR_ENV
 from hengbot.model import (STORE_TEMPLE, SV_POTION_RESTORE_EXP, TVAL_ARCANE_BOOK, TVAL_ARROW,
                            TVAL_CHAOS_BOOK, TVAL_POTION, parse_snapshot)
 from hengbot.policy import HengbotPolicy
 from hengbot.policy_constants import (MIN_FREE_PACK_SLOTS, MIN_TERMINAL_FREE_PACK_SLOTS,
                                       PACK_CAPACITY)
-from hengbot.runtime_paths import RUNTIME_DIR_ENV
+from hengbot.runtime_paths import RUNTIME_DIR_ENV, runtime_path
 from replay_town_arrival import cli_driver
 from support import town_visit_sim
 from support.town_arrival_fixture import load
@@ -59,8 +60,7 @@ def kinds(items):
 
 
 def held_off():
-    """The build's pack: the books, the *Remove Curse* and the *Destruction* scroll stay carried."""
-    retains = Means.retains
+    """The build's pack: the books and the *Remove Curse* stay carried, and nothing is shed."""
     observe = HengbotPolicy._observe_star_remove_curse_reserve_inflight
 
     def unowed(policy, snapshot):
@@ -72,8 +72,7 @@ def held_off():
     stack.enter_context(mock.patch.object(realm_spell_book, "shelved", lambda *_args: False))
     stack.enter_context(mock.patch.object(
         HengbotPolicy, "_observe_star_remove_curse_reserve_inflight", unowed))
-    stack.enter_context(mock.patch.object(Means, "retains", lambda means, item, gate_open: (
-        retains(means, item, gate_open) or (gate_open and is_scroll(item)))))
+    stack.enter_context(mock.patch.object(departure_shed, "_shed", lambda *_args: []))
     return stack
 
 
@@ -161,7 +160,7 @@ class TownMakesRoomTest(_Base):
             self.assertTrue(town.run(120), (town.rows, town.events))
         left = kinds(town.raw["inventory"])
         self.assertLessEqual(CAST_BOOKS, left)
-        self.assertFalse((UNCAST_BOOKS | {STAR_REMOVE_CURSE, STAR_DESTRUCTION}) & left, town.events)
+        self.assertFalse((UNCAST_BOOKS | {STAR_REMOVE_CURSE}) & left, town.events)
         # The standing kit leaves the departure's slots; the visit's own errands with the new room
         # (two empty staves taken for a recharge, *Identify* scrolls) may use one of them.
         self.assertGreaterEqual(PACK_CAPACITY - len(left & kinds(arrival["inventory"])),
@@ -175,17 +174,16 @@ class TownMakesRoomTest(_Base):
                          & {event[-2] for event in town.events if event[0] in ("sell", "destroy")})
         self.assertEqual(town.refusals, [])
 
-    def test_the_scroll_stays_without_a_means_and_with_the_finale(self):
+    def test_the_scroll_is_spared_only_beside_a_means(self):
         policy, _journal, steps = self.load("visit")
         board = steps[0][1]()
         scroll = next(item for item in board.inventory if is_scroll(item))
         means = Means(policy, board)
         self.assertTrue(means.carried())
-        self.assertFalse(means.retains(scroll, True))
+        self.assertTrue(means.retains(scroll, True))
+        self.assertTrue(dive_does_without(policy, board, scroll))
         with mock.patch.object(Means, "carried", lambda _means: False):
-            self.assertTrue(means.retains(scroll, True))
-        with mock.patch.object(angband_finale, "has_report", lambda _snapshot: True):
-            self.assertTrue(means.retains(scroll, True))
+            self.assertFalse(dive_does_without(policy, board, scroll))
 
 
 class DiveGoesOnTest(_Base):
@@ -207,6 +205,11 @@ class DiveGoesOnTest(_Base):
         self.assertEqual(row["over_extension"]["last_return_trigger"], "pack-full")
         self.assertFalse(policy.last_reason.startswith("return:"), (key, policy.last_reason))
         self.assertFalse(dive_haul.filled_pack(policy, board))
+        # The dive's first board wrote the free slots it left the town with (departure_shed).
+        rows = [json.loads(line) for line in runtime_path(
+            "keep-running-events.jsonl").read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([(row["free_pack_slots"], row["shed"]) for row in rows
+                          if row["outcome"] == "dive-start"], [(1, [])])
         # The same pack in a dive the town sent out with the departure's room is a filled one.
         roomy = copy.copy(policy._dive_start_stacks)
         for kind in list(roomy)[:MIN_TERMINAL_FREE_PACK_SLOTS]:

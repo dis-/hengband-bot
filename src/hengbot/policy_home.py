@@ -1,7 +1,7 @@
 from __future__ import annotations
 from hengbot.class_roles import plays_as_warrior
 from hengbot import equipment_target
-from hengbot import angband_finale, finale_prep, food_supply
+from hengbot import angband_finale, departure_shed, finale_prep, food_supply
 from hengbot import quest_optional_carry
 from hengbot.item_identity import (
     MemorySignatures, display_signature,
@@ -4629,6 +4629,8 @@ class HomeMixin:
     def _home_deposit_quantity(self, snapshot: Snapshot, item: InventoryItem) -> int:
         if finale_prep.tidy_releases(self, snapshot, item):
             return item.count  # the melee finale's tidy step: the whole stack (finale_prep)
+        if departure_shed.releases_item(self, snapshot, item):
+            return item.count  # the pack's room: a stack this dive can do without
         # This purchase belongs in Home's one-scroll reserve. Ordinary pack
         # retention protects recent purchases from sale/disposal, but must not
         # block the explicitly owned reserve transfer that selected this item.
@@ -6308,6 +6310,7 @@ class HomeMixin:
             return None
         for signature in pending_by_signature:
             home_round_trip.note(self, signature, home_round_trip.DEPOSIT)
+        departure_shed.note_deposits(self, snapshot, pending_by_signature)
         home_identification.note_deposits(self, snapshot, pending_by_signature)
         self._home_entry_operation_posted = True
         self._home_atomic_deposit_pending = (
@@ -6438,6 +6441,7 @@ class HomeMixin:
             return None
         for signature in pending_by_signature:
             home_round_trip.note(self, signature, home_round_trip.DEPOSIT)
+        departure_shed.note_deposits(self, snapshot, pending_by_signature)
         home_identification.note_deposits(self, snapshot, pending_by_signature)
         operation_key = "".join(operations) + LEAVE_STORE_KEY
         self._home_entry_operation_posted = True
@@ -6668,7 +6672,11 @@ class HomeMixin:
             and self._item_signature(organization) not in self._home_rejected_deposits
         ):
             return organization
-        return find_deposit(self, snapshot) if organization is None else None
+        surplus = find_deposit(self, snapshot) if organization is None else None
+        if surplus is not None:
+            return surplus
+        # Last: the room the departure still lacks (owner 2026-12-28), read on the whole pack.
+        return next(iter(departure_shed.shed_stacks(self, weight_board or snapshot)), None)
 
     def _observe_home_history(self, snapshot: Snapshot) -> None:
         """Persist only a Home command whose inventory delta confirms success."""

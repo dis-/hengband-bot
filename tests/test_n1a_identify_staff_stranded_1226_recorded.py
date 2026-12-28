@@ -18,9 +18,11 @@ target, so no deposit offered them, while the departure itself needs 5 charges.
 4. The same visit with the deposits of 2026-12-27 (the *Remove Curse*), simulated from the board before
    the Home list is read: the process has not read the Home yet, so its list (``~9``) comes before the
    space deposit (policy ``outside-scan``), the deposit is made and the stop is not reached.
+5. The same start with the pack's shed of 2026-12-28 (departure_shed): the visit leaves with three free
+   slots, every stack left refused by its owner.
 
-In 1 to 3 the deposits of 2026-12-27 (the uncast books, the *Remove Curse*, the *Destruction* scroll
-beside a means) are held off (DECLARED): they make the room first, and these pin the rule for a pack
+In 1 to 3 the deposits of 2026-12-27 (the uncast books, the *Remove Curse*) and that shed are held off
+(DECLARED): they make the room first, and these pin the rule for a pack
 they leave alone.
 """
 import tests  # noqa: F401 -- isolate runtime files for a bare-module run
@@ -36,7 +38,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from hengbot import bm_tour, departure_leaf_classes, item_fate, town_pack_headroom
+from hengbot import bm_tour, departure_leaf_classes, departure_shed, item_fate, town_pack_headroom
 from hengbot.departure_readiness import readiness_table
 from replay_town_arrival import cli_driver
 from support.town_arrival_fixture import load
@@ -248,6 +250,36 @@ class UnreadHomeTest(unittest.TestCase):
         self.assertTrue([event for event in run.events if event[:3] == ("buy", GENERAL, RATION)], story)
         # The visit reaches its recall, or the tour before it (its inn leg is not simulated).
         self.assertTrue(left is True or str(left).startswith(TOUR), story)
+        self.assertEqual(run.refusals, [])
+
+
+class ShedFirstTest(unittest.TestCase):
+    def test_the_room_is_made_before_the_stop(self):
+        policy, journal, _board, visit, differ = arrive(self, UNREAD_HOME)
+        self.assertEqual(differ, [])
+        run = visit(json.loads(journal[UNREAD_HOME]["line"]))
+        left = None
+        for _ in range(LIMIT):
+            left = step(run)
+            if left:
+                break
+        if isinstance(left, str) and left.startswith(TOUR):
+            bm_tour._close(bm_tour.record(policy), "test-not-simulated")
+            for _ in range(5):
+                left = step(run)
+                if left:
+                    break
+        story = (left, run.rows, run.events)
+        self.assertTrue(left is True or "recall" in str(left), story)
+        self.assertFalse([reason for _key, reason in run.rows if "town:blocked" in reason], story)
+        for name in ("*破壊*の巻物", "*解呪*の巻物"):
+            self.assertTrue([event for event in run.events if event[:2] == ("deposit", name)], story)
+        self.assertEqual(len([event for event in run.events
+                              if event[0] == "deposit" and STAFF in str(event)]), 1, story)
+        # One free slot on arrival; three deposits and the bought food leave three.  The target is
+        # five, but no owner gives up another stack, so the visit departs as before.
+        self.assertEqual(23 - len(run.raw["inventory"]), 3, story)
+        self.assertEqual(departure_shed._dispensable(policy, run.board), [])
         self.assertEqual(run.refusals, [])
 
 

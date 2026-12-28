@@ -40,6 +40,30 @@ def preservable(policy, snapshot, item):
             and policy._carried_disposal_preserves_departure(snapshot, item, item.count))
 
 
+def _without_least_identify_staff(policy, snapshot, item):
+    """``snapshot`` without the Identify staff stack ``item``, or None unless it is the carried one
+    with the fewest charges and the charges left are the departure's least reserve
+    (``_identify_staff_adequate``)."""
+    from dataclasses import replace
+    if not _unneeded(policy, snapshot, item):
+        return None
+    staves = [staff for staff in policy._carried_identify_staves(snapshot) if staff.charges > 0]
+    if item is not min(staves, default=None,
+                       key=lambda staff: (staff.charges * staff.count, staff.slot)):
+        return None
+    left = replace(snapshot, inventory=tuple(i for i in snapshot.inventory if i is not item))
+    return left if policy._identify_staff_adequate(left, cache_fixed_quest_head=False) else None
+
+
+def dive_does_without(policy, snapshot, item):
+    """Whether this dive can do without the Identify staff ``item`` (departure_shed): another
+    carried one identifies (coordinator 2026-12-28).  The 20-charge target gives way for the visit
+    that shed it (departure_shed ``identify_target_gives_way``)."""
+    left = _without_least_identify_staff(policy, snapshot, item)
+    return left is not None and any(
+        staff.charges > 0 for staff in policy._carried_identify_staves(left))
+
+
 def identify_top_up_gives_way(policy, snapshot, item):
     """The carried Identify staff stack ``item`` is only the top-up above the departure's floor, and
     a dive supply on this visit's shelves needs the slot it holds.
@@ -58,16 +82,11 @@ def identify_top_up_gives_way(policy, snapshot, item):
     shelved or sold (either leaves less than 20), the General Store's 91 Rations at 1.0 lb were
     refused as a new stack, and the visit stopped town:blocked:supply-load-retained:food_ready.
     """
-    from dataclasses import replace
     from hengbot.town_pack_budget import refuses_new_stack
-    if not (refuses_new_stack(snapshot) and _unneeded(policy, snapshot, item)):
+    if not refuses_new_stack(snapshot):
         return False
-    staves = [staff for staff in policy._carried_identify_staves(snapshot) if staff.charges > 0]
-    if item is not min(staves, default=None,
-                       key=lambda staff: (staff.charges * staff.count, staff.slot)):
-        return False
-    left = replace(snapshot, inventory=tuple(i for i in snapshot.inventory if i is not item))
-    if not policy._identify_staff_adequate(left, cache_fixed_quest_head=False):
+    left = _without_least_identify_staff(policy, snapshot, item)
+    if left is None:
         return False
     kinds = _dive_supplies_below_adequacy(policy, snapshot)
     return bool(kinds) and any(

@@ -413,16 +413,10 @@ class Means:
     def retains(self, item, gate_open: bool) -> bool:
         """A carried *Destruction* item (policy_home's retention) stays in the pack: while the
         departure wants uses (``gate_open``) a staff of unknown charges, a charged staff, and a
-        scroll with no means carried beside it (``carried``) or counted by the character's finale
-        report (angband_finale ``has_report``: only the 99F/100F battle reads it); an empty staff
-        only for the stay's planned recharge (``retained_for_recharge``).  Supervisor 2026-12-27
-        (n1-b life-472: a scroll beside two charged staves held one of the pack's last slots)."""
+        scroll (a town short of pack room sheds it beside a means: ``dive_does_without``); an empty
+        staff only for the stay's planned recharge (``retained_for_recharge``)."""
         if self.retained_for_recharge(item):
             return True
-        if gate_open and is_scroll(item):
-            from hengbot import angband_finale  # import cycle
-
-            return not self.carried() or angband_finale.has_report(self.snapshot)
         return gate_open and (not known_staves((item,)) or bool(charged_staves((item,))))
 
     def recharge_covers(self) -> bool:
@@ -644,3 +638,11 @@ def violations(policy, snapshot) -> tuple:
         if (exact and answer != definition) or (answer and not definition):
             broken.append(name)
     return tuple(broken)
+
+
+def dive_does_without(policy, snapshot, item) -> bool:
+    """Whether this dive can do without the *Destruction* scrolls ``item`` (departure_shed): a means
+    is carried (``Means.carried``: a scroll is no means of the gate, owner 2026-11-04), so only the
+    99F/100F battle reads them (owner 2026-12-19 「破壊の巻物を決戦に持ち込み」), whose preparation
+    takes them from the Home (angband_finale ``home_kept``) and is not running here."""
+    return is_scroll(item) and Means(policy, snapshot).carried()
