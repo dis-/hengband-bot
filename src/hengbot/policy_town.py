@@ -5693,6 +5693,12 @@ class TownMixin:
         # expire first (STORE_RETRY_TURNS) when the shelves were seen several waits ago.
         cure_waiting = (self._town_restock_wait_until is not None
                         and restock_wait.wait_ware(self) == restock_wait.CURE)
+        def reopen(stores):
+            # The visit's plan holds the shops as completed stops, and their pages seen before the
+            # restock say no shop sells it (``_supply_store_obtainable``).
+            for store in stores:
+                self._town_supplier_stock.pop(store, None)
+                self._rearm_town_store_for_new_work(store)
         if not self._cure_critical_ready(snapshot) and (cure_waiting or cure_tried()):
             if not self._start_fundraising(snapshot, fundraising_route.DEPARTURE_SHORTAGE):
                 released = self._retry_after_store_restock(snapshot, cure_stores, ware=restock_wait.CURE)
@@ -5701,12 +5707,23 @@ class TownMixin:
                         # Still known sold out, so no route goes there: the wait goes on.
                         self._retry_after_store_restock(snapshot, cure_stores, ware=restock_wait.CURE)
                     else:
-                        # The visit's plan holds both shops as completed stops, and their pages seen
-                        # before the restock say no shop sells it (``_supply_store_obtainable``).
-                        for store in cure_stores:
-                            self._town_supplier_stock.pop(store, None)
-                            self._rearm_town_store_for_new_work(store)
+                        reopen(cure_stores)
             return
+        if not self._cure_critical_ready(snapshot):
+            # No wait runs and a shelf seen is past its restock window (``_shelf_evidence_page``): it
+            # is no longer known sold out, so no wait begins on it, while its remembered page, which
+            # no window ends, still says it does not sell the potion, so no route goes there either.
+            # Look again; a shelf still without the potion is tried and the wait begins.  n1-b
+            # life-472 2026-12-28 10:44:18 and 11:13:57: hungry in the wait, it bought a Ration, and
+            # a confirmed purchase of any ware ends the wait (policy ``_choose_key``); it stopped
+            # town:blocked:survival:cure_critical_ready.
+            expired = [store for store in cure_stores
+                       if store in self._town_supplier_stock
+                       and self._shelf_evidence_page(snapshot, store) is None
+                       and not self._shelf_stop_tried(snapshot, store, "cure-critical")]
+            if expired:
+                reopen(expired)
+                return
         if self._retry_processed_home_identification(snapshot) or self._start_identification_fundraising(snapshot):
             return
         self._town_restock_wait_until = None
