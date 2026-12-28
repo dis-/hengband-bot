@@ -12,7 +12,7 @@ from hengbot.quest_opening_readiness import q34_readiness_rejection_key, release
 
 from hengbot.item_reservation import reserved_item_command, decision_memo
 from hengbot.magic_eater import absorb_key, planned_throw_key
-from hengbot import quest_hold_owner, quest_opening_light
+from hengbot import quest_give_up, quest_hold_owner, quest_opening_light, quest_sweep_end
 from hengbot import breeder_area_attack, breeder_quest, guardian_viable_memo, locked_doors, me_q1_torch, me_ranged_first, once_quest_recall, quest25_battle, quest_absorbed_attack, quest_early_sweep, quest_find_exit, quest_firing_cells, quest_force_rows, quest_light_areas, quest_one_turn_kill, quest_opening_away, quest_value, quest_ranged_force, quest_room_sweep, quest_summon_answer, quest_summoner_light, quest_sweep_repeat, quest_sweep_target, quest_target_search, random_quest_reserve, speed_dose, threat_tiers, town_travel, tunnel_feasibility
 from hengbot.me_absorbed_substitutes import CAST_SUFFIX as ABSORBED_CAST_SUFFIX, carry_cast_key
 from hengbot.me_capability import Carry, replaced_by_absorbed, replacing_charges
@@ -4032,6 +4032,13 @@ class QuestMixin(OpeningRouteMixin):
                 f"quest:blocked:q2-hunt-priority-{target.race_id}"
             )
             return WAIT_KEY
+
+        # The floor given up at a throwing stand (magic_eater ``planned_throw_key``): the leave, not
+        # the plan's walk back to the stand (n1-b life-473, 2026-12-28: a three-step loop).
+        if profile.quest_id == 34 and quest_give_up.given_up(self, snapshot):
+            left = quest_sweep_end.give_up_key(self, snapshot)
+            if left is not None:
+                return left
 
         if combat_hostiles:
             next_throw_plan = next(

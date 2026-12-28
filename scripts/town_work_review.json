@@ -29791,6 +29791,30 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "q34_recharge.py:mana_rest_key": {
+    "classification": "dungeon-only",
+    "rows": [
+      "quest-service"
+    ],
+    "context": "Excluded by active quest floor predicate; see evidence.",
+    "evidence": "Q34 throwing-stand counted rest (R100) of a realm caster whose attack spell waits for mana, called only from magic_eater.planned_throw_key with no torch carried (n1-b lives 473/474 2026-12-28); bounded by quest_absorbed_attack.RECHARGE_REST_LIMIT per floor."
+  },
+  "magic_eater.py:_q34_spell_key": {
+    "classification": "dungeon-only",
+    "rows": [
+      "quest-service"
+    ],
+    "context": "Excluded by active quest floor predicate; see evidence.",
+    "evidence": "Q34 realm caster's attack spell at the approved fixed-target stand, called only from magic_eater.planned_throw_key (n1-b lives 473/474 2026-12-28)."
+  },
+  "quest_give_up.py:_exit_step": {
+    "classification": "data",
+    "evidence": "2026-12-28 (n1-b life-474): pure helper, the first step of the given-up quest floor's leave to its way out; a position, no key; quest_give_up.leave_key sends the walk."
+  },
+  "realm_attack_spells.py:options": {
+    "classification": "data",
+    "evidence": "2026-12-28: the castable attack spells' (expected damage, sender) rows for a weighing (me_ranged_first, magic_eater._q34_spell_key); no command and no offer of its own."
+  },
   "quest_absorbed_attack.py:final_target_recharge_key": {
     "classification": "dungeon-only",
     "rows": [

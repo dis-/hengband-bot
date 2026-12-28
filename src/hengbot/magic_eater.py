@@ -93,8 +93,37 @@ def q34_missile_key(policy, snapshot, profile, target, direction, *, armed=True)
     return "mBp" + direction
 
 
+def _expect_kill(policy, snapshot, profile, target) -> None:
+    """Remember the target and the experience shown before this attack: a gain on the next board
+    while the target vanishes is player-visible proof of the kill."""
+    policy._quest_strategy_throw_exp[profile.quest_id] = (
+        (target.race_id, target.position.y, target.position.x), snapshot.player.exp)
+
+
+def _q34_spell_key(policy, snapshot, profile, target, torch, direction):
+    """A realm caster's attack spell at Q34's stand, when it is worth more per action than the torch
+    in hand (realm_attack_spells ``options`` against attack_expectation ``torch_throw``: the success
+    rate, the hit chance and the target's immunities); None leaves the turn to the torch.
+
+    n1-b life-473 (Warrior-Mage CL1, 2026-12-28) threw 21 torches at the cloaker without a hit and
+    life-474 18 at the first death sword for two, Magic Missile learned and the mana unspent."""
+    if profile.quest_id != 34:
+        return None
+    from hengbot import attack_expectation, realm_attack_spells
+
+    options = realm_attack_spells.options(policy, snapshot, target, direction)
+    if not options:
+        return None
+    thrown = 0 if torch is None else attack_expectation.torch_throw(policy, snapshot, target, torch)
+    if (attack_expectation.per_10_game_turns(policy, snapshot, options[0][0])
+            <= attack_expectation.per_10_game_turns(policy, snapshot, thrown)):
+        return None
+    _expect_kill(policy, snapshot, profile, target)
+    return options[0][1]()
+
+
 def planned_throw_key(policy, snapshot, profile, planned_throw, torch, *, suffix):
-    """Share the approved stand and kill evidence between missiles and torches."""
+    """Share the approved stand and kill evidence between missiles, spells and torches."""
     from hengbot.model import Position
     from hengbot.policy_constants import WAIT_KEY
     from hengbot.item_reservation import reserved_item_command
@@ -119,22 +148,23 @@ def planned_throw_key(policy, snapshot, profile, planned_throw, torch, *, suffix
                             armed=torch is not None)
     if magic is not None:
         return magic
+    spell = _q34_spell_key(policy, snapshot, profile, target_monster, torch, suffix)
+    if spell is not None:
+        return spell
     if torch is not None:
         policy.last_reason = "quest-strategy:throw-torch"
-        # Remember the target and the experience shown before this
-        # throw: a gain on the next board while the target vanishes
-        # is player-visible proof of the kill.
-        policy._quest_strategy_throw_exp[profile.quest_id] = (
-            (target_monster.race_id, target_monster.position.y,
-             target_monster.position.x),
-            snapshot.player.exp,
-        )
+        _expect_kill(policy, snapshot, profile, target_monster)
         return (
             reserved_item_command(policy, snapshot, "throw", torch, suffix=suffix)
         )
     if profile.quest_id == 34:
+        from hengbot.q34_recharge import mana_rest_key
+
+        rest = mana_rest_key(policy, snapshot, profile, target_monster)
+        if rest is not None:
+            return rest
         # Nothing to throw (none carried, none on the stand: the caller's pickup comes first)
-        # and no missile or counted rest left (q34_recharge): the quest is given up as the
+        # and no missile, spell or counted rest left (q34_recharge): the quest is given up as the
         # sweep's end gives it up (quest_sweep_end ``give_up_key``, quest_give_up; a failed Q34
         # loses the Ring of Warning only, quest_opening_light).  n1-b life-453 2026-12-11.
         from hengbot import quest_sweep_end
