@@ -26671,13 +26671,24 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "angband_finale_battle.py:_hold_key": {
+    "classification": "dungeon-only",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon only: angband_finale_battle.key answers only on Angband 99F/100F with the readiness latched (applies), or on Angband 95F-98F for the small-floor option (_small_floor refuses the town).",
+    "evidence": "The one place the battle answers its hold: counted by the stalemate's count (_count_hold) unless the caller names its own bound; at STALEMATE_BOARDS the stalemate's *Destruction* (_stalemate_destruction_key), else the battle's teleport (_hurt_hold_key) (coordinator 2026-12-28).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "angband_finale_battle.py:_hurt_hold_key": {
     "classification": "dungeon-only",
     "rows": [
       "survival"
     ],
     "context": "Dungeon only: angband_finale_battle.key answers only on Angband 99F/100F with the readiness latched (applies), or on Angband 95F-98F for the small-floor option (_small_floor refuses the town).",
-    "evidence": "The stalemate's hold (a refused *Destruction*, hurt target or not) counted per board; at STALEMATE_BOARDS refused boards in a row the battle's own teleport (_teleport_away) answers (owner 2026-11-20 teleport away and repeat). Called only from _stalemate_destruction_key and _melt_move inside the battle.",
+    "evidence": "The stalemate's hold (a refused *Destruction*, hurt target or not) counted per board; at STALEMATE_BOARDS refused boards in a row the battle's own teleport (_teleport_away) answers (owner 2026-11-20 teleport away and repeat). Called only from _stalemate_destruction_key and _hold_key inside the battle.",
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"

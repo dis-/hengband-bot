@@ -593,12 +593,12 @@ def _melt_exposes(policy, snapshot, wall: Position) -> bool:
         policy, snapshot, snapshot.player.position, (wall,))
 
 
-def _out_of_line_key(policy, snapshot, held: Battle) -> str | None:
+def _out_of_line_key(policy, snapshot, held: Battle, *, bound: str | None = None) -> str | None:
     """No walk or melt is left that keeps out of the strong non-targets' lines of fire: step out
     of their lines when standing in one, else wait where no line reaches (never a rest, owner
     2026-11-21 「99F 100Fでの休憩は許可していない」), the full detection asked again every
     ``SHUN_DETECT_EVERY`` boards.  None while no such monster is known (the walks' own answers
-    stand)."""
+    stand).  ``bound``: the caller's end of the wait (``_hold_key``)."""
     if not shunned(policy, snapshot):
         return None
     here = snapshot.player.position
@@ -620,7 +620,7 @@ def _out_of_line_key(policy, snapshot, held: Battle) -> str | None:
                     parent[neighbour] = position
                     queue.append(neighbour)
         return None
-    return _wait_key(policy, snapshot, held)
+    return _wait_key(policy, snapshot, held, bound=bound)
 
 
 AROUND_MELT_COST = 3  # a wall to melt (or an unknown grid) on the way around, against a step's 1
@@ -798,7 +798,42 @@ def _note_survey(snapshot, held: Battle) -> None:
     held.surveys = (*held.surveys, (here.y, here.x, _known_cells(snapshot, here)))
 
 
-def _wait_key(policy, snapshot, held: Battle) -> str:
+def _hold_key(policy, snapshot, held: Battle, *, bound: str | None = None) -> str:
+    """The one place the battle answers its hold (``HOLD_REASON``): every such board is counted by
+    the stalemate's count (``_count_hold``), whatever led to it, and at ``STALEMATE_BOARDS`` the
+    answers of a stalemate come in their order -- the *Destruction* with the target in the circle
+    where its rules allow it (``_stalemate_destruction_key``, the target shown), else the battle's
+    Teleportation (``_hurt_hold_key``).  The hold goes on only where neither can be used.
+
+    ``bound`` names the caller's own end of the wait instead (not counted): the last wall kept
+    (``LAST_WALL_HOLD``), an open stand (``OPEN_STAND_WAIT``), the exit side's wait cell
+    (``OUTFLANK_WAIT_GAME_TURNS``), the stalemate before its answer (``Battle.still``, the same number of
+    boards), the way shut by strong non-targets (``shut_out``) and the leave's
+    Word of Recall counting down.
+
+    Coordinator 2026-12-28 (one count for every hold, not one path at a time).  n1-a life-550 (Angband
+    99F, 18:17:39-18:17:55, stationary:exhausted:angband-finale:hold, the third form of the day): at
+    (9,97) Oberon was shown by telepathy at (9,78), unhurt, 19 away; the stand (9,75) beyond him
+    was drawn on every board for a way around that needs a melt, and given up on the same board with
+    no Stone to Mud left ("around-melt-unavailable").  ``_stalemate_key`` read the stand drawn as
+    no stalemate, so neither count was made on 120 boards.  The stand was remembered floor the board did
+    not show (the policy state at the stop): with it unknown, the stalemate's own count runs."""
+    from hengbot.policy_constants import WAIT_KEY
+    if bound is None:
+        target = target_monster(snapshot)
+        if _count_hold(snapshot, held, target):
+            if target is not None:
+                held.blast = True  # the stalemate declared (kept through the walk to the circle)
+                left = _stalemate_destruction_key(policy, snapshot, held, target)
+            else:
+                left = _hurt_hold_key(policy, snapshot, held, None)
+            if left is not None:
+                return left
+    policy.last_reason = HOLD_REASON
+    return WAIT_KEY
+
+
+def _wait_key(policy, snapshot, held: Battle, *, bound: str | None = None) -> str:
     """The battle keeps the board when none of its moves answers: a wait (never a rest, owner
     2026-11-21 「99F 100Fでの休憩は許可していない」), the full detection asked again every
     ``SHUN_DETECT_EVERY`` boards while the target is shown nowhere.  The tactic's own rules (the
@@ -812,8 +847,9 @@ def _wait_key(policy, snapshot, held: Battle) -> str:
     fighting Yog-Sothoth, no stand open and no nearer cell to close in to (STAND_MIN_DISTANCE),
     the battle answered None; the generic explore, breakout:seek-frontier and
     livelock:stone-to-mud answered and alternated with the battle's own approach between (40,52)
-    and (41,51) until the loop detector stopped the run."""
-    from hengbot.policy_constants import WAIT_KEY
+    and (41,51) until the loop detector stopped the run.
+
+    The wait itself is ``_hold_key``'s, counted there unless ``bound`` names its end."""
     reread = _melt_reread_key(policy, snapshot)
     if reread is not None:
         return reread
@@ -823,14 +859,7 @@ def _wait_key(policy, snapshot, held: Battle) -> str:
         detected = _detect_key(policy, snapshot, held)
         if detected is not None:
             return detected
-    # The target lost and the search silent too (``_lost_key`` was asked above): nothing on this
-    # board comes to change it, so the wait is counted (``_hurt_hold_key``).
-    if lost(policy, snapshot):
-        away = _hurt_hold_key(policy, snapshot, held, None)
-        if away is not None:
-            return away
-    policy.last_reason = HOLD_REASON
-    return WAIT_KEY
+    return _hold_key(policy, snapshot, held, bound=bound)
 
 
 def _melt_reread_key(policy, snapshot) -> str | None:
@@ -1022,7 +1051,6 @@ def _leave_key(policy, snapshot, held: Battle, target, *, cornered: bool) -> str
     left, the battle then walked to the Serpent's last-seen cell, fired Rockets and drank
     *Healing* beside it until it died at 5216592, 88 game turns after the read."""
     from hengbot.me_absorbed_substitutes import TELEPORTATION, cast
-    from hengbot.policy_constants import WAIT_KEY
     player = snapshot.player
     held.stand = None
     if cornered:
@@ -1052,8 +1080,7 @@ def _leave_key(policy, snapshot, held: Battle, target, *, cornered: bool) -> str
     cleared = _clear_key(policy, snapshot, held)
     if cleared is not None:
         return cleared
-    policy.last_reason = HOLD_REASON
-    return WAIT_KEY
+    return _hold_key(policy, snapshot, held, bound="recall: the countdown")
 
 
 def _leave_step(policy, snapshot, target) -> Position | None:
@@ -1722,7 +1749,6 @@ def _stand_key(policy, snapshot, held: Battle, target) -> str | None:
     The stand is the one owner of the battle's destination while it is held: this answers a key
     for it, or drops it (``held.stand`` None) before answering None, so no later rung (the
     close-in, the approach) walks the player away from a stand this walks back to."""
-    from hengbot.policy_constants import WAIT_KEY
     aim = (target.position.y, target.position.x)
     here = (snapshot.player.position.y, snapshot.player.position.x)
     stand = held.stand
@@ -1795,8 +1821,7 @@ def _stand_key(policy, snapshot, held: Battle, target) -> str | None:
             # never opened.
             if stand.held < LAST_WALL_HOLD:
                 stand.held += 1
-                policy.last_reason = HOLD_REASON
-                return WAIT_KEY
+                return _hold_key(policy, snapshot, held, bound="last wall: LAST_WALL_HOLD boards")
             held.refused.add((stand.cell, aim))
             _give_up(snapshot, held, stand.cell, "last-wall-opens-line")
             held.stand = None
@@ -1824,12 +1849,13 @@ def _stand_key(policy, snapshot, held: Battle, target) -> str | None:
             return _stand_key(policy, snapshot, held, target)
         return melted
     if stand.held >= OPEN_STAND_WAIT:
+        # Not drawn again for the target on this cell: the wait's bound would start over there.
+        held.refused.add((stand.cell, aim))
         _give_up(snapshot, held, stand.cell, "open-wait-limit")
         held.stand = None
         return None
     stand.held += 1
-    policy.last_reason = HOLD_REASON
-    return WAIT_KEY
+    return _hold_key(policy, snapshot, held, bound="open stand: OPEN_STAND_WAIT boards")
 
 
 # -- the board ------------------------------------------------------------------------------
@@ -1998,8 +2024,10 @@ def _shut_out_key(policy, snapshot, held: Battle) -> str | None:
             if recall is not None:
                 held.recall_why = _recall_record(policy, snapshot)
                 return recall
-    out = _out_of_line_key(policy, snapshot, held)
-    return out if out is not None else _wait_key(policy, snapshot, held)
+    # The count above ends this wait; past it, with no recall read, the hold is counted.
+    bound = None if shut_out(policy, snapshot) else "shut-out: SHUN_DETECT_EVERY boards"
+    out = _out_of_line_key(policy, snapshot, held, bound=bound)
+    return out if out is not None else _wait_key(policy, snapshot, held, bound=bound)
 
 
 def shut_out(policy, snapshot) -> bool:
@@ -2262,11 +2290,15 @@ def _fight_key(policy, snapshot, held: Battle, target) -> str | None:
     flanked = _stalemate_key(policy, snapshot, held, target)
     if flanked is not None:
         return flanked
+    # The stalemate's own count bounds its boards up to its answer (``Battle.still``); the refusals
+    # after it are the hold's (``_hurt_hold_key``: "The count starts at the refusal").
+    bound = ("stalemate: STALEMATE_BOARDS boards"
+             if held.still is not None and not held.blast else None)
     if guarded:
-        out = _out_of_line_key(policy, snapshot, held)
+        out = _out_of_line_key(policy, snapshot, held, bound=bound)
         if out is not None:
             return out
-    return _wait_key(policy, snapshot, held)
+    return _wait_key(policy, snapshot, held, bound=bound)
 
 
 def _shot_key(policy, snapshot, held: Battle, target) -> str | None:
@@ -2556,14 +2588,13 @@ def _stalemate_key(policy, snapshot, held: Battle, target) -> str | None:
     1000 boards until the server halted it."""
     aim = (target.position.y, target.position.x)
     if _candidates(policy, snapshot, aim) and _choose_stand(policy, snapshot, aim) is not None:
-        held.still = held.hurt_holds = None
+        held.still = None  # the hold's own count goes on (``_hold_key``): the stand may be given up
         return None
     anchor = held.still[0] if held.still is not None else None
     if anchor is not None and max(abs(aim[0] - anchor[0]), abs(aim[1] - anchor[1])) <= 1:
         boards = held.still[1] + 1
     else:
         anchor, boards = aim, 1
-        held.hurt_holds = None  # the target moved on: no stalemate to bound (``_hurt_hold_key``)
     held.still = (anchor, boards)
     if boards < STALEMATE_BOARDS:
         return None
@@ -2573,7 +2604,12 @@ def _stalemate_key(policy, snapshot, held: Battle, target) -> str | None:
         held.blast = True
         return _stalemate_destruction_key(policy, snapshot, held, target)
     held.outflank = ((plan[0].y, plan[0].x), (plan[1].y, plan[1].x), aim, plan[2])
-    return _outflank_key(policy, snapshot, held, target)
+    flanked = _outflank_key(policy, snapshot, held, target)
+    if flanked is not None:
+        return flanked
+    # No move of the plan can be made: as with no wait cell.
+    held.blast = True
+    return _stalemate_destruction_key(policy, snapshot, held, target)
 
 
 def _outflank_key(policy, snapshot, held: Battle, target) -> str | None:
@@ -2602,7 +2638,8 @@ def _outflank_key(policy, snapshot, held: Battle, target) -> str | None:
             blasted = _stalemate_destruction_key(policy, snapshot, held, target)
             if blasted is not None:
                 return blasted
-        return _wait_key(policy, snapshot, held)
+        return _wait_key(policy, snapshot, held, bound=(
+            None if held.blast else "wait cell: OUTFLANK_WAIT_GAME_TURNS"))
     held.waited_since = None
     centre = target.position if target is not None else Position(*aim)
     if melt:
@@ -2690,11 +2727,25 @@ def _stalemate_destruction_key(policy, snapshot, held: Battle, target) -> str | 
     return key
 
 
+def _count_hold(snapshot, held: Battle, target) -> bool:
+    """Count this board in ``Battle.hurt_holds`` (once a game turn): the holds in a row with the target
+    within one cell of where the count began (the player's own cell while it is shown nowhere).
+    True at ``STALEMATE_BOARDS`` of them."""
+    aim = ((target.position.y, target.position.x) if target is not None
+           else (snapshot.player.position.y, snapshot.player.position.x))
+    turn, boards, anchor = held.hurt_holds if held.hurt_holds is not None else (None, 0, aim)
+    if max(abs(aim[0] - anchor[0]), abs(aim[1] - anchor[1])) > 1:
+        boards, anchor = 1, aim
+    elif turn != snapshot.turn:
+        boards += 1
+    held.hurt_holds = (snapshot.turn, boards, anchor)
+    return boards >= STALEMATE_BOARDS
+
+
 def _hurt_hold_key(policy, snapshot, held: Battle, target) -> str | None:
     """A hold of the stalemate that would wait without end: the stalemate's
     *Destruction* refused (``_stalemate_destruction_key``: no wait cell, or the wait cell's
-    ``OUTFLANK_WAIT_GAME_TURNS`` past) or the outflank's melt held back for a hurt target
-    (``_melt_move``).  Each game
+    ``OUTFLANK_WAIT_GAME_TURNS`` past), or a hold counted out (``_hold_key``).  Each game
     turn's board counts once (``Battle.hurt_holds``), and a target more than one cell from where the
     count began starts it again (the stalemate's own measure, ``_stalemate_key``); at
     ``STALEMATE_BOARDS`` of them in a row the
@@ -2721,15 +2772,7 @@ def _hurt_hold_key(policy, snapshot, held: Battle, target) -> str | None:
     ``loop_key``) in a region that is not sealed (unmapped ground beside it), so neither the lap nor
     ``pocket_key`` answered on 501 boards.  Where the teleport lands the full detection is cast and
     the search draws its lap on other ground."""
-    aim = ((target.position.y, target.position.x) if target is not None
-           else (snapshot.player.position.y, snapshot.player.position.x))
-    turn, boards, anchor = held.hurt_holds if held.hurt_holds is not None else (None, 0, aim)
-    if max(abs(aim[0] - anchor[0]), abs(aim[1] - anchor[1])) > 1:
-        boards, anchor = 1, aim
-    elif turn != snapshot.turn:
-        boards += 1
-    held.hurt_holds = (snapshot.turn, boards, anchor)
-    if boards < STALEMATE_BOARDS:
+    if not _count_hold(snapshot, held, target):
         return None
     rule = ("stalemate-unseen" if target is None
             else "stalemate-hurt" if target.hp < target.max_hp else "stalemate-hold")
@@ -2744,8 +2787,8 @@ def _melt_move(policy, snapshot, held: Battle, goal: Position, centre: Position,
     melted on the next board), else the melt of the wall.  A melt that would open the target's
     line on the player where it stands is not made before the wait cell is reached (先手, owner
     2026-11-21 LOCKED 「溶かした時に先手を取られて何も出来ず離脱している場面が問題」), nor one that
-    opens a strong non-target's line (``_melt_exposes``): the battle holds instead -- for a hurt
-    ``target`` bounded by ``_hurt_hold_key``.  None when no way is left or no melt can be cast."""
+    opens a strong non-target's line (``_melt_exposes``): the battle holds instead (counted,
+    ``_hold_key``).  None when no way is left or no melt can be cast."""
     here = snapshot.player.position
     _costs, parent = _melt_costs(policy, snapshot, _near_target(centre))
     if goal not in parent:
@@ -2762,10 +2805,6 @@ def _melt_move(policy, snapshot, held: Battle, goal: Position, centre: Position,
         return key
     if (_opens_line(policy, snapshot, here, first, centre)
             or _melt_exposes(policy, snapshot, first)):
-        if target is not None and target.hp < target.max_hp:
-            away = _hurt_hold_key(policy, snapshot, held, target)
-            if away is not None:
-                return away
         return _wait_key(policy, snapshot, held)
     melted = _battle_melt(policy, snapshot, first)
     if melted is not None:
