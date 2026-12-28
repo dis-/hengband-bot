@@ -811,11 +811,13 @@ def heal_credit(amount: int, max_hp: int, next_p95: int) -> int:
 
 
 def _heal_doses(policy, snapshot, next_p95: int, max_hp: int) -> list:
-    """The carried healing doses' credits, the largest first (quaff-effects.cpp:128-133)."""
+    """The carried healing doses' credits, the largest first (quaff-effects.cpp:128-133).  A potion
+    the reserve holds back is no dose (healing_reserve ``drinkable``), as ``_resistance_after``."""
+    from hengbot import healing_reserve  # import cycle at load
     doses = []
     for sval, amount in HEAL_AMOUNTS.items():
         if (credit := heal_credit(amount, max_hp, next_p95)) > 0:
-            doses.extend([credit] * policy._exact_potion_count(snapshot, sval))
+            doses.extend([credit] * healing_reserve.drinkable(policy, snapshot, sval))
     doses.sort(reverse=True)
     return doses
 
@@ -890,6 +892,7 @@ def _plan(policy, snapshot, projection, allowed, free, reserve, next_p95, hp, ma
 
 def _supplies_held(policy, snapshot) -> set:
     """The plan categories with something to spend; a prefix adding none repeats the last one."""
+    from hengbot import healing_reserve  # import cycle at load
     held = set()
     if speed_dose.spare(policy, snapshot) > 0 and not _hasted(policy, snapshot):
         held.add("speed")
@@ -906,7 +909,7 @@ def _supplies_held(policy, snapshot) -> set:
         held.add("scrolls")
     if _resistance_after(snapshot, policy) is not None:
         held.add("resistance")
-    if any(policy._exact_potion_count(snapshot, sval) > 0 for sval in HEAL_AMOUNTS):
+    if any(healing_reserve.drinkable(policy, snapshot, sval) > 0 for sval in HEAL_AMOUNTS):
         held.add("healing")
     return held
 
