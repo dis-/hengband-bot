@@ -489,6 +489,9 @@ REGISTRY = (
       "dive_haul: carried units by kind at the dive's start"),
     S("_dive_start_stacks", "dive_haul", LIFE,
       "dive_haul: pack stacks by kind at the dive's start (filled_pack: the free slots the town left)"),
+    # departure_shed
+    S("_departure_shed", "departure_shed", LIFE,
+      "departure_shed: (owner, item name) of the stacks this town visit shed; cleared at the dive's start"),
     # door_detect_cover
     S("_door_detect_cover", "door_detect_cover", FLOOR,
       "door_detect_cover: the door detections of this floor visit (their walls count as searched)"),
@@ -2757,6 +2760,10 @@ RESTART = {
     # pack-full return as before the field); the next dive's start records them again.
     "_dive_start_stacks": Restart(MAY_BE_LOST, "dive_haul",
                                   "a new process reads a full pack as filled until the next dive starts"),
+    # departure_shed: a new process in the same visit may top the Identify staff up again (a slot
+    # the shed then gives back) and its dive-start row lacks the earlier shed.
+    "_departure_shed": Restart(MAY_BE_LOST, "departure_shed",
+                               "empty in a new process: the Identify charge target holds again"),
     # guardian_bounce_fallback: the guardian switch's waits of this visit; a new process counts
     # afresh (at most SWITCH_WAITS more waits before its mining set).
     "_guardian_switch_waits": Restart(MAY_BE_LOST, "guardian_bounce_fallback",

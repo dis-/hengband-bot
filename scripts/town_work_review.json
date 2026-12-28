@@ -10819,6 +10819,50 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "departure_shed.py:_dispensable": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Proactive town pack headroom and shared terminal relief (#47 / #119).",
+    "evidence": "Pure selector (owner 2026-12-28): the carried stacks whose owner answers that the dive can do without them (dive_does_without), in the shed order; no command.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "Existing Home inventory, sale, consumption and route effect observers.",
+    "delegation": "Selected child owns admission and observed effects; no independent success."
+  },
+  "departure_shed.py:_shed": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Proactive town pack headroom and shared terminal relief (#47 / #119).",
+    "evidence": "Pure selector (owner 2026-12-28): the first of _dispensable, as many as the free slots lack and the Home holds; no command, the ordinary Home deposit composes the key.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "Existing Home inventory, sale, consumption and route effect observers.",
+    "delegation": "Selected child owns admission and observed effects; no independent success."
+  },
+  "departure_shed.py:shed_stacks": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Proactive town pack headroom and shared terminal relief (#47 / #119).",
+    "evidence": "Pure selector read by _find_home_deposit_on and _home_deposit_quantity (releases_item): _shed without the owners' names; no command.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "Existing Home inventory, sale, consumption and route effect observers.",
+    "delegation": "Selected child owns admission and observed effects; no independent success."
+  },
+  "town_pack_headroom.py:_without_least_identify_staff": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Proactive town pack headroom and shared terminal relief (#47 / #119).",
+    "evidence": "Pure board value shared by dive_does_without and identify_top_up_gives_way: the board without the Identify staff with the fewest charges while the rest is adequate, else None; no command.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "Existing Home inventory, sale, consumption and route effect observers.",
+    "delegation": "Selected child owns admission and observed effects; no independent success."
+  },
   "town_pack_headroom.py:_unneeded": {
     "classification": "data",
     "rows": [

@@ -24,13 +24,17 @@ again until the gold or the pack changes), as it was not into a full Home (2026-
    stores' observable effects only) until it leaves the town: the food reaches its target, the
    visit goes on with its other work and no decision names a stop; the town's own work ends in the
    inn walk to the next town (the key the simulator does not answer).  Since DECISIONS 2026-12-25 D3
-   the visit first sells the finished quest's {Q34} sword, and the walk is the Black Market tour's
-   instead of the cross-town shopping's: the same town.
+   the visit first sells the finished quest's {Q34} sword.  The walk is the cross-town shopping's (a
+   Recall scroll short here): the recorded circuit, its three towns tried in an earlier stay, is
+   forgotten on the arrival since 2026-12-28 (n1b-cure-critical-stop-1228); until then it was the
+   Black Market tour's, to the same town.
 
 DECLARED CONSTRUCTED:
 * the simulation's first board is row 16's recorded store page with the grid map of row 15's
   board (the same town, three game turns before; an open store page carries no map);
 * the Home list of the simulation is the last one the visit read (row 12's answer).
+* the deposits of 2026-12-27 and the pack's shed of 2026-12-28 (departure_shed) are held off: the
+  recorded build did not make them, and row 10 would make one more deposit.
 """
 import tests  # noqa: F401 -- isolate runtime files for a bare-module run
 
@@ -47,6 +51,7 @@ from hengbot.model import STORE_GENERAL, STORE_HOME
 from replay_town_arrival import cli_driver
 from support.town_arrival_fixture import load
 from support.town_visit_sim import TownVisit, UnknownKey, post
+from test_n1b_472_pack_full_churn_1227_recorded import held_off
 
 FIXTURE = Path(__file__).with_name("fixtures") / "n1a-550-food-short-1223"
 SHELF_ROW = 16      # decision 77183: the General Store's page
@@ -57,7 +62,7 @@ STOP = "town:blocked:survival:food_ready"
 BUY_RATIONS = "pc2\r\r"  # buy item c (食料, 3 gold) x2 on the open page
 RATION = (80, 35)
 LIMIT = 600
-LEAVING = "town:cross-town-bm-tour:travel-0"
+LEAVING = "town:cross-town-shopping:travel-0"
 STOPPING = ("livelock", "halt", "stage-deadline", "town:blocked", "town:stop", "deadline")
 
 
@@ -77,6 +82,7 @@ def _replay(scratch: Path):
 class N1a550FoodShort1223RecordedTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        cls.addClassCleanup(held_off().close)
         holder = TemporaryDirectory()
         cls.addClassCleanup(holder.cleanup)
         scratch = Path(holder.name)

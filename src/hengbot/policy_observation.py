@@ -4,7 +4,7 @@ from hengbot import ability_sources, game_messages, haste_sustain, loot_memory, 
 from hengbot import drop_seek, dropper_spare, equipment_target, hunted_fetch
 from hengbot import approach_answer, deep_stairs, home_claim_settlement, mining_loadout, return_start, unwieldable_digger
 from hengbot import guardian_bounce_fallback, guardian_landing, guardian_rumor, heal_offset, quest_attempt_ledger, quest_entry_supply, quest_plan_record, warning_cell_record
-from hengbot import alternate_dungeon_record, angband_cap, conquest_budget, angband_hold, alternate_lease,destruction_loot, destruction_use, dive_floor, dive_haul, escape_count, disenchant_avoid, fallback_depth_floor, fled_floor_stairs, floor_visit_memory, q2_kill_credit, quest_force_rows, blind_strike, breeder_floor_record, breeder_stalemate, dark_recall, hunt_target, immobile_threat_memory, lamp_fuel, left_cells, line_of_fire, oneshot_breath, over_extension, retreat_enclosure, retreat_veto_life, sleeper_loot_block, sleeper_reach_memory, status_cure, summon_response, summoner_wait, threat_tiers, town_end_mining
+from hengbot import alternate_dungeon_record, departure_shed, angband_cap, conquest_budget, angband_hold, alternate_lease,destruction_loot, destruction_use, dive_floor, dive_haul, escape_count, disenchant_avoid, fallback_depth_floor, fled_floor_stairs, floor_visit_memory, q2_kill_credit, quest_force_rows, blind_strike, breeder_floor_record, breeder_stalemate, dark_recall, hunt_target, immobile_threat_memory, lamp_fuel, left_cells, line_of_fire, oneshot_breath, over_extension, retreat_enclosure, retreat_veto_life, sleeper_loot_block, sleeper_reach_memory, status_cure, summon_response, summoner_wait, threat_tiers, town_end_mining
 import json
 
 from hengbot.town_hold import (
@@ -527,6 +527,7 @@ class ObservationMixin:
                     else snapshot.dungeon_level,
                 )
                 dive_haul.start(self, snapshot)
+                departure_shed.record_dive_start(self, snapshot)
                 escape_count.start_dive(self)
                 over_extension.start_dive(self)
                 # Set by _should_start_town_return when THIS dive's return

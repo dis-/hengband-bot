@@ -258,22 +258,17 @@ def room_short(policy, snapshot) -> int:
                - free_slots(snapshot))
 
 
-def _home_merges(policy, item) -> bool:
-    from hengbot.pack_carry import _merges
-    return any(_merges(stack, item) for stack in policy._home_knowledge_items or ())
-
-
 def _release_candidates(policy, snapshot) -> list:
     """The pack stacks the expedition has no use for (coordinator 2026-12-26: finale_use ``claim``
     names the user of every other), no equipment-transaction piece, and none a departure supply row
     needs (policy_home ``_carried_disposal_keeps_supplies``); the ones merging into a Home stack
     first."""
-    from hengbot import finale_use
+    from hengbot import departure_shed, finale_use
     found = [item for item in snapshot.inventory
              if finale_use.claim(policy, snapshot, item) is None
              and not policy._equipment_transaction_owns_item(item)
              and policy._carried_disposal_keeps_supplies(snapshot, item, item.count)]
-    return sorted(found, key=lambda item: not _home_merges(policy, item))
+    return sorted(found, key=lambda item: not departure_shed.home_merges(policy, item))
 
 
 def packed(policy) -> bool:
@@ -292,20 +287,10 @@ def _tidy(policy, snapshot, held: Phase, note: str = "") -> None:
 
 def releases(policy, snapshot) -> list:
     """The stacks the tidy deposits: as many of ``_release_candidates`` as ``room_short`` asks
-    and the Home holds (a merging one takes no Home stack; the others its free stacks)."""
-    from hengbot.home_cap import HOME_CAPACITY
-    short = room_short(policy, snapshot)
-    free = HOME_CAPACITY - len(policy._home_knowledge_items or ())
-    chosen = []
-    for item in _release_candidates(policy, snapshot):
-        if len(chosen) >= short:
-            break
-        if not _home_merges(policy, item):
-            if free <= 0:
-                continue
-            free -= 1
-        chosen.append(item)
-    return chosen
+    and the Home holds (departure_shed ``chosen``, the pack-room shed's one choice)."""
+    from hengbot import departure_shed
+    return departure_shed.chosen(policy, _release_candidates(policy, snapshot),
+                                 room_short(policy, snapshot))
 
 
 def tidy_releases(policy, snapshot, item) -> bool:

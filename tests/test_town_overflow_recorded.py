@@ -112,8 +112,10 @@ class TownOverflowRecordedTest(unittest.TestCase):
         policy._home_deposit_abandoned = True
         self.assertFalse(policy._town_space_deposit_actionable(board))
         policy._home_deposit_abandoned = False
+        # The five restore potions, and the two spare Identify staves (slot o) the town sheds for
+        # the pack's room since 2026-12-28 (departure_shed).
         policy._home_rejected_deposits.update(
-            policy._item_signature(i) for i in board.inventory[3:8]
+            policy._item_signature(i) for i in (*board.inventory[3:8], board.inventory[14])
         )
         self.assertFalse(policy._town_space_deposit_actionable(board))
 

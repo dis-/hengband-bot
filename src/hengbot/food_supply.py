@@ -165,3 +165,20 @@ def procurement_order(wares) -> list:
     n1-b life-427 bought 24 Jerky at 10616865 with Rations and Waybread on the General Store's
     page, through a purchase row that took the page's first food)."""
     return [ware for ware in wares if procurement_food(ware, wares)]
+
+
+def dive_does_without(policy, snapshot, item) -> bool:
+    """Whether this dive can do without the food stack ``item`` (departure_shed): the smaller of two,
+    and the rest feeds the dive (policy ``_food_adequate``).  A hungry character eats it instead
+    (the town's meal, the strongest food first); it is not eaten here above that, since a Waybread
+    (7500) on a normal stomach (up to 10000) can pass the gorged line (15000)."""
+    from dataclasses import replace
+    if food_value(item) <= 0 or not item.aware or snapshot.player.hungry:
+        return False
+    others = [other for other in snapshot.inventory
+              if other is not item and food_value(other) > 0 and other.aware]
+    if not others or any(carried_food_value((other,)) < carried_food_value((item,))
+                         for other in others):
+        return False
+    return policy._food_adequate(replace(
+        snapshot, inventory=tuple(i for i in snapshot.inventory if i is not item)))

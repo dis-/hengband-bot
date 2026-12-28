@@ -157,3 +157,10 @@ def damage_ammo_purchase(snapshot, launcher, wares, minimum: float, rounds: int,
          and after >= minimum),
         None,
     )
+
+
+def dive_does_without(policy, snapshot, item) -> bool:
+    """Whether the dive can do without the ammunition stack ``item`` (departure_shed): no.  The plan
+    keeps the second stack for its rounds (``ammo_carry_plan``), not as a spare of the first
+    (coordinator 2026-12-28: n1-a life-550's 51 Arrows beside 29 Seeker Arrows stay)."""
+    return False
