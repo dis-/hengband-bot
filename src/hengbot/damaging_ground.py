@@ -54,6 +54,15 @@ towards the other door (45,187), and from (48,180), where a wall hid the ウル�
 time, until the loop guard.  Unseen, the held door also looked the nearer safe cell to the step
 off itself, so the goal across is kept rather than chosen afresh.
 
+The hazard ground given up is taken back where it is what shuts the player in (``reopen``): no
+frontier and no stair is left without crossing it, and safe ground lies across.  n1-c life-253
+(Angband 38F, random quest 45, 2026-12-28 14:41:29): the hunt walked onto shallow lava after a
+fleeing orc, the step off crossed to the safe cell (15,142), and on it the lava round that cell
+was given up.  The explore, the loot walk and the stairs all kept off it, the idle fallback
+leaves a quest floor by nothing, and it waited there until the stationary bound stopped the bot.
+A restart, which forgets the give-up, walked straight out over the lava.  Where no safe ground
+lies across, the give-up stays: the walk out would be stepped back (n1-b life-367 above).
+
 A *Destruction* use stays (destruction_use ``used_now``: its ``key`` answered the decision),
 whichever rung asked it, as the teleport read it stands in for stays: owner 2026-11-04
 「強敵からのテレポートによる逃走に代わり*破壊*を使用する」, and 50F+ 2026-11-14 「当てはまらない時は
@@ -258,7 +267,8 @@ def _step_off(policy, snapshot, *, adjacent_only: bool):
     step = _back_step(policy, snapshot, occupied, adjacent_only=adjacent_only)
     if step is not None and entry is not None:
         # No crossing: the walk is given up here for the floor visit.
-        policy._claim_engagement_avoid_cells(_hazard_ground(policy, snapshot), owner=STEP_REASON)
+        policy._claim_engagement_avoid_cells(_hazard_ground(policy, snapshot), snapshot=snapshot,
+                                             owner=STEP_REASON)
     return step
 
 
@@ -358,7 +368,42 @@ def _safe_ground(policy, snapshot) -> None:
     given_up = _given_up(policy, snapshot)
     policy._hazard_given_up = policy._hazard_crossing = None
     if given_up:
-        policy._claim_engagement_avoid_cells(given_up, owner=STEP_REASON)
+        policy._claim_engagement_avoid_cells(given_up, snapshot=snapshot, owner=STEP_REASON)
+
+
+def reopen(policy, snapshot) -> bool:
+    """Take back the hazard ground given up on this floor where it alone shuts the player in and
+    safe ground lies across it (the module docstring); whether it was taken back.  Asked where
+    the explore found nothing (policy_navigation ``_explore_step``)."""
+    from hengbot import engagement_avoid_seal, left_cells  # import cycle
+
+    if snapshot.in_town or snapshot.player.recalling or hurts_here(policy, snapshot):
+        return False
+    cells = left_cells.claimed_by(policy, snapshot, STEP_REASON)
+    if not cells or not engagement_avoid_seal.claim_encloses(policy, snapshot, cells):
+        return False
+    occupied = _occupied(snapshot)
+    side = _left_ground(policy, snapshot, snapshot.player.position, occupied)
+    if not _safe_across(policy, snapshot, side, occupied):
+        return False
+    left_cells.take_back(policy, snapshot, STEP_REASON)
+    return True
+
+
+def _safe_across(policy, snapshot, side, occupied) -> bool:
+    """Whether a walk over the hazard alone from the safe cells ``side`` reaches safe ground."""
+    seen, queue = set(side), deque(side)
+    while queue:
+        for cell in policy._walkable_neighbors(snapshot, queue.popleft(), allow_damaging=True):
+            grid = snapshot.grids.get(cell)
+            if cell in seen or grid is None or _held(grid, occupied):
+                continue
+            if _safe(policy, grid, occupied):
+                return True
+            seen.add(cell)
+            if hurts_at(policy, snapshot, cell):
+                queue.append(cell)
+    return False
 
 
 def leave_first(decide):

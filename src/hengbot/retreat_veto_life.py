@@ -110,10 +110,22 @@ def _lift(policy, snapshot, life: Life, ended: set) -> None:
         if not keys:
             del life.owners[cell]
             lifted.add(cell)
-    lifted &= policy._engagement_owned_avoid_cells
+    _release_cells(policy, snapshot, lifted)
+
+
+def _release_cells(policy, snapshot, cells: set) -> None:
+    lifted = cells & policy._engagement_owned_avoid_cells
     if lifted:
         policy._engagement_owned_avoid_cells -= lifted
         policy._refresh_warning_avoidance(snapshot, released_cells=lifted)
+
+
+def take_back(policy, snapshot, cells) -> None:
+    """Lift the vetoes of ``cells``, whose one claimant takes them back (left_cells ``take_back``)."""
+    life = _life(policy)
+    for cell in cells:
+        life.owners.pop(cell, None)
+    _release_cells(policy, snapshot, set(cells))
 
 
 def forget_floor_visit(policy) -> None:
