@@ -39,10 +39,15 @@ def claim(policy, snapshot, item) -> str | None:
 
 
 def _device_used(snapshot, item, charges_are_food: bool) -> bool:
-    """The battle's detections and map, the escapes, the wall breach, a MANA race's food."""
+    """The battle's detections and map, the escapes, the wall breach, a MANA race's food.  A wand or
+    staff known to be empty answers none of them (n1-a life-550 2026-12-29: five empty Wands of
+    Stone to Mud held the slot of the Scrolls of *Destruction*); a MANA race recharges its food."""
     from hengbot import (area_mapping, blind_teleport_staff, deep_fall_guard, quest_target_search,
                          teleport_away_carry)
     from hengbot.model import SV_WAND_STONE_TO_MUD
+    if (item.tval in (TVAL_WAND, TVAL_STAFF) and item.known and item.charges <= 0
+            and not charges_are_food):
+        return False
     kind = (item.tval, item.sval)
     return bool(kind in quest_target_search.CARRIED_DETECTION or kind in area_mapping.CARRIED
                 or teleport_away_carry.is_device(item) or blind_teleport_staff.is_staff(item)

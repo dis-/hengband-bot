@@ -249,13 +249,31 @@ def _new_kinds(policy, snapshot) -> int:
                if target > 0 and angband_finale.carried(snapshot, kind) <= 0)
 
 
-def room_short(policy, snapshot) -> int:
-    """The pack slots the supplies step lacks: one per new kind beside the town's pack reserve
-    (town_pack_budget ``MIN_TERMINAL_FREE_PACK_SLOTS``, the reserve ``home_take_fits`` keeps)."""
+def _slots_short(policy, snapshot, kinds: int) -> int:
+    """The pack slots ``kinds`` new stacks lack beside the town's pack reserve (town_pack_budget
+    ``MIN_TERMINAL_FREE_PACK_SLOTS``, the reserve ``home_take_fits`` keeps)."""
     from hengbot.policy_constants import MIN_TERMINAL_FREE_PACK_SLOTS
     from hengbot.town_pack_budget import free_slots
-    return max(0, _new_kinds(policy, snapshot) + MIN_TERMINAL_FREE_PACK_SLOTS
-               - free_slots(snapshot))
+    return max(0, kinds + MIN_TERMINAL_FREE_PACK_SLOTS - free_slots(snapshot))
+
+
+def room_short(policy, snapshot) -> int:
+    """The pack slots the supplies step lacks: one per new kind."""
+    return _slots_short(policy, snapshot, _new_kinds(policy, snapshot))
+
+
+def room_wanted(policy, snapshot) -> int:
+    """``room_short`` with the kinds taken without a readiness counted too (angband_finale
+    ``home_kept``: the Scrolls of *Destruction*, the Mushrooms of Restoring), where the Home holds
+    one and the pack none.  What the tidy releases; only ``room_short`` ends the phase.
+
+    n1-a life-550 2026-12-29 04:19: the scrolls waited at Home since the pack-room shed of 03:09,
+    the room was made for the *Healing* and the Restore Mana alone, and the supplies step held the
+    town for a fifth slot (town:blocked:repetition)."""
+    from hengbot import angband_finale
+    kept = sum(1 for kind in angband_finale.home_kept(snapshot)
+               if angband_finale.carried(snapshot, kind) <= 0 and _home_stacks(policy, kind))
+    return _slots_short(policy, snapshot, _new_kinds(policy, snapshot) + kept)
 
 
 def _release_candidates(policy, snapshot) -> list:
@@ -281,16 +299,16 @@ def packed(policy) -> bool:
 
 def _tidy(policy, snapshot, held: Phase, note: str = "") -> None:
     """The tidy step, its deposits owed only while the room is short."""
-    held.packed = room_short(policy, snapshot) > 0
+    held.packed = room_wanted(policy, snapshot) > 0
     _go(policy, held, TIDY, note)
 
 
 def releases(policy, snapshot) -> list:
-    """The stacks the tidy deposits: as many of ``_release_candidates`` as ``room_short`` asks
+    """The stacks the tidy deposits: as many of ``_release_candidates`` as ``room_wanted`` asks
     and the Home holds (departure_shed ``chosen``, the pack-room shed's one choice)."""
     from hengbot import departure_shed
     return departure_shed.chosen(policy, _release_candidates(policy, snapshot),
-                                 room_short(policy, snapshot))
+                                 room_wanted(policy, snapshot))
 
 
 def tidy_releases(policy, snapshot, item) -> bool:
@@ -316,12 +334,16 @@ def tidy_routed(policy, snapshot) -> bool:
 
 
 def tidy_done(policy, snapshot, held) -> None:
-    """The room made: the supplies step.  A refused deposit ends the phase by name; otherwise the
-    deposits go on (the check step found the Home able to hold enough of them; ``STEP_LIMIT``
-    bounds the step)."""
-    if room_short(policy, snapshot) <= 0:
+    """The room made: the supplies step.  The kinds taken without a readiness (``room_wanted``) wait
+    only for the deposits there are.  A refused deposit the supplies need ends the phase by name;
+    otherwise the deposits go on (the check step found the Home able to hold enough of them;
+    ``STEP_LIMIT`` bounds the step)."""
+    refused = tidy_refused(policy, snapshot)
+    if room_wanted(policy, snapshot) <= 0 or (
+            room_short(policy, snapshot) <= 0
+            and (refused or not releases(policy, snapshot))):
         _go(policy, held, SUPPLIES)
-    elif tidy_refused(policy, snapshot):
+    elif refused:
         _deposit_refused(policy, held)
 
 
@@ -657,8 +679,8 @@ def observe(policy, snapshot, rows: dict | None) -> None:
         stacks = carried_ammo(snapshot)
         if not stacks:
             # A full pack stops the supplies' withdrawal: the same tidy step (coordinator 2026-12-26).
-            short = room_short(policy, snapshot)
-            if 0 < short <= len(releases(policy, snapshot)):
+            given = releases(policy, snapshot)
+            if given and room_short(policy, snapshot) <= len(given):
                 _tidy(policy, snapshot, held)
             else:
                 _go(policy, held, SUPPLIES)
@@ -740,14 +762,19 @@ def _kept_stack(policy, snapshot):
     """(kind, Home stack, count, addressable) of the first kind taken with no readiness behind it
     (angband_finale ``home_kept``: every Mushroom of Restoring, owner 2026-11-21; the Scrolls of
     *Destruction* up to five, owner 2026-12-19) the pack holds short of its count with a stack in
-    the current Home catalogue, else None: none at Home is no shortage."""
+    the current Home catalogue, else None: none at Home is no shortage, and neither is one the pack
+    has no room for once the tidy gave what it could (``home_take_fits``, the errand's own
+    admission: a take it refuses is never filed, and the step waited for it: ``room_wanted``)."""
     from hengbot import angband_finale
+    from hengbot.town_pack_budget import home_take_fits
     for kind, carry in angband_finale.home_kept(snapshot).items():
         missing = carry - angband_finale.carried(snapshot, kind)
         found = _home_stacks(policy, kind) if missing > 0 and policy._home_knowledge_current else []
         if found:
             index, item = found[0]
-            return kind, item, min(missing, item.count), index < policy._home_knowledge_valid_before
+            count = min(missing, item.count)
+            if home_take_fits(snapshot, item, count, policy=policy):
+                return kind, item, count, index < policy._home_knowledge_valid_before
     return None
 
 
