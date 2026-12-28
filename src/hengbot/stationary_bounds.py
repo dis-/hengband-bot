@@ -31,10 +31,10 @@ where the producer already counts its holds in decisions.  The values and why:
 * ``combat:avoid-unprofitable-unique-wait`` (the same function's last wait, renamed by
   ``_unprofitable_unique_disengage_key``): ``FRUITLESS_DISENGAGE_LIMIT`` decisions, the bound its
   un-renamed twin ``combat:disengage-wait`` has in ``policy.ESCAPE_BUDGETED_WAIT_LIMITS``.
-* ``angband-finale:hold`` (angband_finale_battle._stand_key): ``FINALE_HOLD_MAX_DECISIONS`` -- one
+* ``angband-finale:hold`` (angband_finale_battle._hold_key): ``FINALE_HOLD_MAX_DECISIONS`` -- one
   stand's longest wait (``OPEN_STAND_WAIT``, longer than ``LAST_WALL_HOLD``) for each stand the
-  battle tries (``STAND_ROUTE_TRIES``).  A stand dropped after its wait is not refused, so the same
-  cell could be chosen again without end; the per-stand bounds stay as they are.
+  battle tries (``STAND_ROUTE_TRIES``).  Every other hold is counted by the battle itself, which leaves at
+  ``STALEMATE_BOARDS``, or names its own bound (``_hold_key``).
 * ``angband-finale:melee-cover-wait`` (melee_finale_battle._cover_key): ``MELEE_COVER_WAIT_MAX_GAME_TURNS``
   -- twice the melee battle's own covered wait (``COVER_WAIT_GAME_TURNS``, after which it reshapes,
   detects or teleports) and 100 game turns of slack (supervisor 2026-12-05, stage S4).
