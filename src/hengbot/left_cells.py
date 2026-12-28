@@ -207,6 +207,22 @@ def lift(policy, owner: str) -> None:
     registry.sealed = None
 
 
+def claimed_by(policy, snapshot, owner: str) -> frozenset:
+    """The engagement claim's cells that ``owner`` alone left on this floor visit."""
+    registry = _registry(policy, snapshot)
+    return frozenset(cell for cell in policy._engagement_owned_avoid_cells
+                     if registry.owners.get(cell) == {owner})
+
+
+def take_back(policy, snapshot, owner: str) -> None:
+    """``owner`` takes back its own claim (``claimed_by``); a cell another owner left too stays."""
+    cells = claimed_by(policy, snapshot, owner)
+    owners = _registry(policy, snapshot).owners
+    for cell in cells:
+        del owners[cell]
+    retreat_veto_life.take_back(policy, snapshot, cells)
+
+
 def who_left(policy, cell: Position) -> frozenset:
     """The owners that left ``cell`` on this floor visit (diagnostics)."""
     registry = getattr(policy, MEMORY, None)

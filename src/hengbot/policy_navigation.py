@@ -6,7 +6,7 @@ from itertools import count
 from hengbot import deep_detection_rod, deep_fall_guard, deep_turnback, destruction_means, loot_memory, finale_descent, means_spent_loop, mining_loadout, return_start, ring_band
 from hengbot import departure_leaf_classes, destroyed_ground, dive_haul, unrevealed_frontier
 from hengbot import recall_stairs
-from hengbot import area_mapping, cross_rules, dive_floor, door_detect_cover, walk_vetoes, dungeon_shop, combat_answer, dark_recall, deep_teleport, fled_floor_stairs, immobile_threat_memory, left_cells, locked_doors, loot_frontier, mapped_area, me_powers, quest_find_exit, sealed_pocket, trap_warning, tunnel_feasibility, unseen_strike
+from hengbot import area_mapping, cross_rules, damaging_ground, dive_floor, door_detect_cover, walk_vetoes, dungeon_shop, combat_answer, dark_recall, deep_teleport, fled_floor_stairs, immobile_threat_memory, left_cells, locked_doors, loot_frontier, mapped_area, me_powers, quest_find_exit, sealed_pocket, trap_warning, tunnel_feasibility, unseen_strike
 from hengbot.town_hold import (
     ENTRANCE_OWNERS as CLAIM_ENTRANCE_OWNERS,
     EXPLORE_GOAL_OWNERS as CLAIM_EXPLORE_GOAL_OWNERS,
@@ -1795,6 +1795,9 @@ class NavigationMixin:
         path = (loot_frontier.explore_path(self, snapshot, avoided)
                 or self._plan_explore_path(snapshot) or self._plan_explore_path_pass(
                     snapshot, allow_damaging=True, through=self._explore_past_monster_cells(snapshot)))
+        # Hazard ground given up on this floor that alone shuts the player in is walked again.
+        if not path and damaging_ground.reopen(self, snapshot):
+            path = self._plan_explore_path(snapshot)
         if not path:
             return None
         self._explore_path = path[1:]

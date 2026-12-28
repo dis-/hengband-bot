@@ -27,10 +27,12 @@ from hengbot.model import Position
 
 
 def _way_on(policy, snapshot, start: Position, closed: frozenset, *,
-            retreat_vetoes: bool = True) -> bool:
+            retreat_vetoes: bool = True, lifted: frozenset = frozenset(),
+            allow_damaging: bool | None = None) -> bool:
     """Whether a walk from ``start`` avoiding the vetoes and ``closed`` reaches a remembered
     frontier or a stair the stuck walk would take (immobile_ranged_kill's way-on reading).
-    Without ``retreat_vetoes`` the retreats' own vetoes are walked over.
+    Without ``retreat_vetoes`` the retreats' own vetoes are walked over, and so are the
+    ``lifted`` cells.  ``allow_damaging`` is ``_walkable_neighbors``'s.
 
     A Word of Recall counting down in the dungeon is the way on wherever the player stands: no
     veto seals it in (retreat_enclosure's ``sealed_in_key`` reads the same, None while
@@ -50,13 +52,15 @@ def _way_on(policy, snapshot, start: Position, closed: frozenset, *,
     avoid = policy._engagement_avoid_cells
     if not retreat_vetoes:
         avoid = avoid - policy._engagement_owned_avoid_cells
+    if lifted:
+        avoid = avoid - lifted
     seen = {start}
     queue = deque([start])
     while queue:
         position = queue.popleft()
         if position in stairs or policy._is_remembered_frontier(snapshot, position):
             return True
-        for neighbor in policy._walkable_neighbors(snapshot, position):
+        for neighbor in policy._walkable_neighbors(snapshot, position, allow_damaging=allow_damaging):
             if neighbor not in seen and neighbor not in avoid and neighbor not in closed:
                 seen.add(neighbor)
                 queue.append(neighbor)
@@ -91,6 +95,16 @@ def route_veto_encloses(policy, snapshot) -> bool:
     closed = frozenset(policy._walk_veto(snapshot)) - {here}
     return (not _way_on(policy, snapshot, here, closed)
             and _way_on(policy, snapshot, here, closed - route))
+
+
+def claim_encloses(policy, snapshot, cells: frozenset) -> bool:
+    """Whether the claimed ``cells`` are what leaves the player no way on, damaging ground walked
+    over as the explore's last pass does: none avoiding every veto, and one with them lifted
+    (every other veto kept)."""
+    here = snapshot.player.position
+    closed = frozenset(policy._walk_veto(snapshot)) - {here}
+    return (not _way_on(policy, snapshot, here, closed, allow_damaging=True)
+            and _way_on(policy, snapshot, here, closed - cells, lifted=cells, allow_damaging=True))
 
 
 def seals(policy, snapshot, cell: Position, step: Position) -> bool:
