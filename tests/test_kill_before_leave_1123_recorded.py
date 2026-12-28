@@ -30,8 +30,9 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest import mock
 
-from hengbot import amberite_curse, destruction_use, me_capability, threat_tiers
+from hengbot import amberite_curse, destruction_use, healing_reserve, me_capability, threat_tiers
 from hengbot.model import SV_STAFF_DESTRUCTION, parse_snapshot
 from hengbot.monrace_knowledge import load_monrace_knowledge
 from tests.support.recorded import EDIT, _policy
@@ -78,12 +79,21 @@ def _replay(fixture, last):
 
 
 class LoneGoodDropT2RecordedTest(unittest.TestCase):
-    """Decision 1: ウンゴリアント is fought, not erased."""
+    """Decision 1: ウンゴリアント is fought, not erased, while the Healing her T2 rests on may be drunk.
+
+    DECLARED CONSTRUCTED: the finale's reserve (healing_reserve, 2026-12-03, later than the board) is
+    off; under it the plan counts none of the Healing and she reads T1 (n1c-253-death-74f-1228)."""
 
     @classmethod
     def setUpClass(cls):
-        cls.key, cls.reason, cls.kept, cls.lone, _prepared, cls.board = _replay(
-            UNGOLIANT_FIXTURE, UNGOLIANT_USE)
+        with mock.patch.object(healing_reserve, "gate", return_value=0):
+            cls.key, cls.reason, cls.kept, cls.lone, _prepared, cls.board = _replay(
+                UNGOLIANT_FIXTURE, UNGOLIANT_USE)
+
+    def test_under_the_reserve_she_is_no_t2(self):
+        """The board as recorded: a Magic-Eater at 95F below the finale's 30 Healing."""
+        lone = _replay(UNGOLIANT_FIXTURE, UNGOLIANT_USE)[3]
+        self.assertIsNone(lone)
 
     def test_the_lone_t2_good_drop_unique_is_read(self):
         self.assertIsNotNone(self.lone)

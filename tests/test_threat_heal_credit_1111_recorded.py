@@ -16,9 +16,11 @@ heroism / berserk) covers the fear spell; the blindness exclusion stays.
 Recorded: tests/fixtures/n1b-370-wyrm-t1-1111.json.gz (tests/extract_n1b_370_wyrm_fixture.py), the
 board the decision read, driven through the real ``threat_tiers.assess`` / ``tiered``.  The
 ヴェノム・ワーム casts SCARE and BLIND and the character resists neither, so the owner's own
-exclusion keeps this very board T1 -- now with the reason recorded and a winning plan behind it
-(supply_margin +225).  DECLARED CONSTRUCTED: the boards that add ``resist_fear`` / ``resist_blind``,
-a Potion of Heroism, the heroism status or a wounded health band to the recorded board, and the
+exclusion of the fear keeps this very board T1 (telepathy answers the blindness since the owner's
+2026-11-19 decision) -- now with the reason recorded and a winning plan behind it
+(supply_margin +37).  DECLARED CONSTRUCTED: the boards that add ``resist_fear`` / ``resist_blind``,
+a Potion of Heroism, the heroism status or a wounded health band to the recorded board, the boards that
+take its telepathy away or lower its HP, and the
 blow unit boards.
 """
 import tests  # noqa: F401 -- isolate runtime files for a bare-module run
@@ -30,9 +32,10 @@ import json
 import unittest
 from dataclasses import replace
 from pathlib import Path
+from unittest import mock
 
 from hengbot.policy import ConservativePolicy  # noqa: F401 -- first: the plan modules import in a cycle
-from hengbot import fear_cover, spectator_threat, threat_tiers
+from hengbot import fear_cover, healing_reserve, spectator_threat, threat_tiers
 from hengbot.dungeon_knowledge import load_dungeon_knowledge
 from hengbot.model import parse_snapshot
 from hengbot.monrace_knowledge import load_monrace_knowledge
@@ -45,6 +48,8 @@ SHA256 = "9cd2d1c85720e25de2f949f388329c1f6c8dbe82b068f12719d5a6f970b34548"
 EDIT = Path("C:/hengband/lib/edit")
 WYRM, WYRM_INDEX = 1196, 4
 COVERED = frozenset({"resist_fear", "resist_blind"})
+# Owner 2026-11-19: telepathy, which this Magic-Eater has, stands in for rBlind (resist_alternatives).
+TELEPATHY = frozenset({"telepathy"})
 
 
 def setUpModule():
@@ -54,13 +59,18 @@ def setUpModule():
     CASE = json.loads(gzip.decompress(raw))
     RACES = load_monrace_knowledge(EDIT / "MonraceDefinitions.jsonc")
     DUNGEONS = load_dungeon_knowledge(EDIT / "DungeonDefinitions.jsonc")
+    # The finale's reserve of Healing (healing_reserve, 2026-12-03) is later than these boards'
+    # rules and lets this Magic-Eater's plan count none of them: off here, the credit is what is tested.
+    reserve = mock.patch.object(healing_reserve, "gate", return_value=0)
+    reserve.start()
+    unittest.addModuleCleanup(reserve.stop)
 
 
 def board_raw():
     return json.loads(CASE["board"])
 
 
-def setup(raw=None, abilities=frozenset(), status_bar=None):
+def setup(raw=None, abilities=frozenset(), status_bar=None, without=frozenset(), hp=None):
     """(a fresh policy primed on the board, the board) -- the run's own skill rows as zero."""
     raw = board_raw() if raw is None else raw
     policy = HengbotPolicy(monrace_knowledge=dict(RACES), dungeon_knowledge=dict(DUNGEONS))
@@ -70,8 +80,10 @@ def setup(raw=None, abilities=frozenset(), status_bar=None):
                                                              {"id": 3, "exp": 0}]}})
     board = parse_snapshot(copy.deepcopy(raw), RACES)
     player = board.player
-    if abilities:
-        player = replace(player, abilities=player.abilities | abilities)
+    if abilities or without:
+        player = replace(player, abilities=(player.abilities | abilities) - without)
+    if hp is not None:
+        player = replace(player, hp=hp)
     if status_bar is not None:
         player = replace(player, status_bar=tuple(status_bar))
     return policy, replace(board, player=player)
@@ -102,31 +114,38 @@ class RecordedWyrmTest(unittest.TestCase):
         self.assertEqual(recorded["threat_tiers"]["supply_margin"], -452)
         self.assertEqual(recorded["threat_tiers"]["next_action_p95"], 272)
 
-    def test_recorded_board_wins_on_hp_but_fear_and_blindness_keep_it_t1(self):
+    def test_recorded_board_wins_on_hp_but_fear_keeps_it_t1(self):
         policy, board = setup()
         result = threat_tiers.tiered(policy, board, threat_tiers.engagement(policy, board))
         self.assertEqual(result.tier, threat_tiers.T1)
-        self.assertEqual(result.t2_withheld, (fear_cover.FEAR_WITHHELD, fear_cover.BLIND_WITHHELD))
+        self.assertEqual(result.t2_withheld, (fear_cover.FEAR_WITHHELD,))
         self.assertIsNone(result.supply_plan)
-        # Every supply now wins: the margin is the winning plan's (was -452).
-        self.assertEqual(result.supply_margin, 225)
-        self.assertEqual(result.as_dict()["t2_withheld"], ["fear-spell", "blind-spell"])
+        # Every supply now wins (was -452); by the Resistance alone, 597 - 96 - 464, since the projection
+        # of the incoming damage fell after 2026-11-11 (576 over 17 turns then, 464 over 16 now).
+        self.assertEqual(result.supply_margin, 37)
+        self.assertEqual(result.as_dict()["t2_withheld"], ["fear-spell"])
         self.assertTrue(threat_tiers.cannot_win(result, board.player.hp))
 
-    def test_covered_board_is_t2_with_resistance_and_one_healing(self):
+    def test_covered_board_is_t2_with_resistance(self):
         """DECLARED CONSTRUCTED: the recorded board with rFear and rBlind."""
         policy, board = setup(abilities=COVERED)
         result = threat_tiers.tiered(policy, board, threat_tiers.engagement(policy, board))
+        self.assertEqual((result.tier, result.t2_withheld), (threat_tiers.T2, ()))
+        plan = result.supply_plan
+        self.assertEqual((plan.turns, plan.resistance, plan.heals, plan.speed_doses), (16, 1, (), 0))
+        self.assertEqual((plan.incoming, plan.capacity), (464, 597))
+        # The resisted board's own reserve: its next action (the poison breath x 0.12), not 272.
+        self.assertEqual((plan.reserve, result.reserve), (96, 272))
+
+    def test_a_lower_hp_adds_one_healing(self):
+        """DECLARED CONSTRUCTED: the same board at HP 500, which the Resistance alone does not win:
+        the plan adds one Healing, credited its full 300."""
+        policy, board = setup(abilities=COVERED, hp=500)
+        result = threat_tiers.tiered(policy, board, threat_tiers.engagement(policy, board))
         self.assertEqual(result.tier, threat_tiers.T2)
-        self.assertEqual(result.t2_withheld, ())
         plan = result.supply_plan
         self.assertEqual(plan.categories, threat_tiers.PLAN_ORDER)  # the healing prefix
-        self.assertEqual((plan.turns, plan.resistance, plan.heals, plan.speed_doses),
-                         (17, 1, (300,), 0))
-        self.assertEqual((plan.incoming, plan.capacity), (576, 897))
-        # The resisted board's own reserve: its next action (the poison breath x 0.12), not 272.
-        self.assertEqual(plan.reserve, 96)
-        self.assertEqual(result.reserve, 272)
+        self.assertEqual((plan.turns, plan.resistance, plan.heals, plan.capacity), (17, 1, (300,), 800))
 
 
 class HealCreditTest(unittest.TestCase):
@@ -202,13 +221,14 @@ class FearCoverTest(unittest.TestCase):
         self.assertEqual((result.tier, result.t2_withheld), (threat_tiers.T1, ("fear-spell",)))
 
     def test_blind_caster_without_rblind_stays_t1(self):
-        policy, board = setup(abilities=frozenset({"resist_fear"}))
+        """DECLARED CONSTRUCTED: rFear, no telepathy."""
+        policy, board = setup(abilities=frozenset({"resist_fear"}), without=TELEPATHY)
         result = threat_tiers.assess(policy, board)
         self.assertEqual((result.tier, result.t2_withheld), (threat_tiers.T1, ("blind-spell",)))
 
     def test_a_carried_heroism_covers_the_fear(self):
         """DECLARED CONSTRUCTED: one Potion of Heroism added; the blindness still withholds."""
-        policy, board = setup(with_heroism(board_raw()))
+        policy, board = setup(with_heroism(board_raw()), without=TELEPATHY)
         self.assertTrue(fear_cover.fear_covered(policy, board))
         self.assertEqual(threat_tiers.assess(policy, board).t2_withheld, ("blind-spell",))
         policy, board = setup(with_heroism(board_raw()), abilities=frozenset({"resist_blind"}))
@@ -218,7 +238,7 @@ class FearCoverTest(unittest.TestCase):
         for bar in (("heroism",), ("berserk",), ("resist_fear",)):
             policy, board = setup(status_bar=bar)
             self.assertTrue(fear_cover.fear_covered(policy, board), bar)
-        policy, board = setup(status_bar=("haste",))
+        policy, board = setup(status_bar=("haste",), without=TELEPATHY)
         self.assertFalse(fear_cover.fear_covered(policy, board))
         self.assertFalse(fear_cover.blind_covered(board))
 
@@ -238,10 +258,10 @@ class FearCoverTest(unittest.TestCase):
         policy, board = setup()
         result = threat_tiers.tiered(policy, board, threat_tiers.engagement(policy, board))
         judgement = spectator_threat.monster_judgement(result, WYRM_INDEX)
-        self.assertEqual(judgement["t2_withheld"], ["fear-spell", "blind-spell"])
+        self.assertEqual(judgement["t2_withheld"], ["fear-spell"])
         facts = threat_tiers.facts(policy, board)
         self.assertEqual(spectator_threat.engagement_judgement(facts)["t2_withheld"],
-                         ["fear-spell", "blind-spell"])
+                         ["fear-spell"])
 
 
 if __name__ == "__main__":

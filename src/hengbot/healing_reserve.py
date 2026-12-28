@@ -160,6 +160,28 @@ def withheld(policy, snapshot, item) -> bool:
             and prefer_cheaper(policy, snapshot, item))
 
 
+def drinkable(policy, snapshot, sval: int) -> int:
+    """The carried potions of ``sval`` a fight may count and drink: those ``withheld`` lets go one
+    after another, i.e. every one where the reserve does not hold, else the stock owned above the
+    gate's count.  The supply fight's plan (threat_projection ``_heal_doses``) reads it: withheld,
+    the plan goes on as without the potion.  (On the 即死 board, where the fight would drink its dose,
+    the reserve gives way, but the escape answers there first.)
+
+    n1-c life-253 (zombie Magic-Eater Lv40, Angband 74F, 2026-12-28): 10 Healing owned of the
+    finale's 30, none drinkable, and the plan won only by counting four of them (T2), so the bot
+    meleed 『サウロンのロ』 instead of the T1 answer."""
+    carried = policy._exact_potion_count(snapshot, sval)
+    potion = policy._find_exact_potion(snapshot, sval) if carried else None
+    if potion is None:
+        return 0
+    kind = _kind(potion)
+    target = gate(policy, snapshot, kind)
+    above = owned(policy, snapshot, kind) - target
+    if target <= 0 or above >= carried or not prefer_cheaper(policy, snapshot, potion):
+        return carried
+    return max(0, above)
+
+
 def absorbed_heal_key(policy, snapshot, item, reason: str = ABSORBED_HEAL_REASON) -> str | None:
     """The absorbed power cast in place of ``item`` (me_capability's ``cast`` rows for its kind: the
     staff's Healing, else the rod's, each ``reliable``), blind too (the ``m`` command refuses
