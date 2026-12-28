@@ -2047,7 +2047,8 @@ REGISTRY = (
     # policy_town
     S("_cross_town_shopping", "policy_town", VISIT,
       "policy_town: the supplier circuit of the town stay (its towns, the tried ones, the leg "
-      "chosen); the first town board after a dungeon forgets it (policy_observation, 2026-12-28)"),
+      "chosen); the first town board after a dungeon forgets it once every town is tried "
+      "(policy_observation, 2026-12-28)"),
     S("_decision_claim_needs", "policy_town", DECISION,
       "(decision_sequence, board, needs) of the last claims evaluation."),
     S("_device_identify_fail_streak", "policy_town", VISIT,

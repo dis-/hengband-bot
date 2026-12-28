@@ -200,8 +200,12 @@ class ObservationMixin:
                 # refused fare, for that stay (policy_shop ``_cross_town_shopping_key``).  The
                 # ordinary recall read forgot it, the forced departure did not: n1-b life-472's
                 # towns, the last closed at 767 gold on 2026-12-28 11:08:34, still read as tried
-                # five dives later, with 4,902 gold at 11:13:57.
-                self._cross_town_shopping = None
+                # five dives later, with 4,902 gold at 11:13:57.  A circuit with a town still to ask
+                # goes on: the same character's, untried, was forgotten at 20:55:47; a new one was
+                # refused for the Restore potions' price, and it dived to 95F with 0 Cure Critical.
+                circuit = self._cross_town_shopping
+                if circuit is not None and set(circuit.candidate_order) <= set(circuit.tried_towns):
+                    self._cross_town_shopping = None
         self._town_was_in_town = snapshot.in_town
         if previous_floor is None and snapshot.in_town and snapshot.player.recalling:
             self._startup_town_recall = True
