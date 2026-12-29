@@ -1301,7 +1301,11 @@ class HomeMixin:
         visit stopped as town:blocked:survival:teleport_ready.  The relief resumes on the next
         board once the page's purchase is made (or the entry leaves without it).  A ware the
         relief has already taken out keeps its own sale (it is not yielded).
-        """
+
+        A supply the finale's hold waits for (policy_shop ``_angband_finale_shelf_purchase``) is
+        such a minimum: without it Angband's departure is a stop.  n1-a life-550 2026-12-29
+        12:51 (simulated on from the stop): the Alchemist's page, left for the tidy's take
+        between the Recall and the last Teleportation scroll, counted as tried."""
         store = snapshot.store
         relief = relief_of(self)
         if (store is None or store.store_type == STORE_HOME
@@ -1309,7 +1313,9 @@ class HomeMixin:
                                             or relief.carried))):
             return False
         operation = self._departure_blocking_page_operation(snapshot)
-        return operation is not None and operation.get("op") == "buy"
+        if operation is not None and operation.get("op") == "buy":
+            return True
+        return self._angband_finale_shelf_purchase(snapshot, store.items) is not None
 
     def _home_full_relief_take_filed(self) -> bool:
         """The relief's filed Home take of its chosen sale/destroy ware.
