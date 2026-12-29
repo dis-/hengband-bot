@@ -2196,20 +2196,20 @@ def pocket_key(policy, snapshot, *, melts_answer: bool = True) -> str | None:
     ("no-melt") and the search lap circled the pocket until the loop detector stopped the run.
 
     A region is closed too where the search has proved it by walking: the target shown nowhere and
-    the ping-pong guard escalated the same round of steps here (pingpong_guard ``circled``).
-    n1-a life-550 (Angband 99F, 2026-12-28 07:19:16-07:19:23, loop-detected): the battle's own
+    a whole lap ended with part of the floor out of its reach (quest_target_search
+    ``closed_by_walking``).  n1-a life-550 (Angband 99F, 2026-12-28 07:19:16-07:19:23, loop-detected): the battle's own
     *Destruction* at (3,43) left eight floor cells the lap walked and a ninth, (8,43), beside
     (8,44), (9,42) and (9,43), which the flash had forgotten.  Unknown ground leads on for
     ``sealed_region``, but no walk of this floor goes to it (the lap walks known floor only, and
     the generic exploration is not asked here, ``_lost_key``), so the lap went round again and
     again.  The unknown ground alone is no test: every *Destruction* forgets the ground round the
     player's light, and that test would cast again on each flash board."""
-    from hengbot import pingpong_guard, sealed_pocket  # import cycle
+    from hengbot import quest_target_search, sealed_pocket  # import cycle
     target = target_monster(snapshot)
     if (not applies(policy, snapshot) or snapshot.player.recalling
             or (melts_answer and sealed_pocket.melt_charges(policy, snapshot) > 0)
             or not (sealed_pocket.sealed_region(policy, snapshot) is not None
-                    or target is None and pingpong_guard.circled(policy, snapshot))):
+                    or target is None and quest_target_search.closed_by_walking(policy, snapshot))):
         return None
     reread = _melt_reread_key(policy, snapshot)
     if reread is not None:

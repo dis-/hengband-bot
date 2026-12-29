@@ -149,7 +149,7 @@ from dataclasses import dataclass, field
 
 from hengbot import (
     area_mapping, door_detect_cover, hunt_target, left_cells, locked_doors, me_capability, me_powers,
-    pingpong_guard, retreat_enclosure, sealed_pocket, search_ban, search_coverage, walk_vetoes,
+    retreat_enclosure, sealed_pocket, search_ban, search_coverage, walk_vetoes,
 )
 from hengbot import game_messages
 from hengbot.item_reservation import reserved_item_command
@@ -216,6 +216,7 @@ class Memory:
     lap_turn: int = 0                          # the game turn this lap was drawn on
     unreached: int = 0                         # floor grids no walkable cell of this lap covers
     toward_done: tuple | None = None           # the reach whose door round toward them was done
+    closed: frozenset = frozenset()            # the ground a whole lap proved closed (``closed_by_walking``)
 
 
 def _memory(policy, snapshot: Snapshot) -> Memory:
@@ -294,9 +295,37 @@ def restart_finale_lap(policy, snapshot: Snapshot) -> None:
     sweeps.cover.clear()
     sweeps.start_turn = sweeps.count = 0
     memory.stops, memory.seen, memory.goal, memory.lap_turn = (), set(), None, 0
+    memory.closed = frozenset()
     ledger = getattr(policy, "_exploration_ledger", None)
     if ledger is not None and ledger.floor_key == snapshot.floor_key:
         ledger.search_sweep_turn = ledger.search_sweeps = 0
+
+
+def closed_by_walking(policy, snapshot: Snapshot) -> bool:
+    """On a floor of the 99F/100F battle, the player stands on ground a whole lap proved closed: every
+    stop was reached without the target shown, some of the floor lies out of the reach of every
+    cell the lap could walk to (``Memory.unreached``: the coverage can never be completed from here)
+    and the next lap's draw reaches no more of it than the last did (``loop_key``).  No lap from here
+    finds a target that stays out there, however long the round is and whatever unknown ground lies
+    beside it (the lap walks known floor only, and the generic exploration is not asked on these
+    floors).  It ends off those cells, with the target shown (``restart_finale_lap``) or once a
+    *Destruction* flashed (``forget_floor_visit``).
+
+    Asked by the battle's way out of a closed region (angband_finale_battle ``pocket_key``) and by
+    the lap itself.  n1-a life-550 (Angband 99F, 2026-12-29 07:27-08:33): 30,138 of 30,991
+    decisions were laps, some over 10 and 29 cells for minutes on end, while Oberon healed whole;
+    the ping-pong guard, which this test read before, sees no round longer than ten steps."""
+    memory = getattr(policy, MEMORY, None)
+    return (memory is not None and memory.floor == snapshot.floor_key
+            and snapshot.player.position in memory.closed)
+
+
+def forget_floor_visit(policy) -> None:
+    """A *Destruction* remade the ground (monster_memory ``DESTRUCTION_FORGETS``): what a lap proved
+    of it before is no proof now."""
+    memory = getattr(policy, MEMORY, None)
+    if memory is not None:
+        memory.closed = frozenset()
 
 
 def _routes(policy, snapshot: Snapshot) -> dict:
@@ -895,11 +924,11 @@ def loop_key(policy, snapshot: Snapshot) -> str | None:
     if door is not None:
         return door
     if search_ban.banned(snapshot) and (sealed_pocket.sealed_region(policy, snapshot) is not None
-                                        or pingpong_guard.circled(policy, snapshot)):
+                                        or closed_by_walking(policy, snapshot)):
         # No walk leaves the region and no search may open it here: no lap to make, only the melt
         # out (elsewhere the laps bring the door search round).  n1-a life-550 (Angband 99F,
         # 2026-12-27): 8 steps over 5 cells, again and again until the loop detector stopped it.
-        # The same where the lap was seen going round (pingpong_guard ``circled``, 2026-12-28).
+        # The same where a whole lap proved the region closed (``closed_by_walking``).
         return sealed_pocket.key(policy, snapshot)
     if memory.stops and any(memory.stop_radius.values()):
         wait = _redetect_wait(policy, snapshot, memory, _lap_left(policy, snapshot, memory))
@@ -910,7 +939,14 @@ def loop_key(policy, snapshot: Snapshot) -> str | None:
         goal = _sweep_goal(policy, snapshot, memory, routes)
     if goal is None:
         memory.laps += bool(memory.stops)
+        # The lap walked whole (not one whose stops a teleport left behind), and what it could not
+        # reach.
+        walked, short = bool(memory.stops) and memory.seen.issuperset(memory.stops), memory.unreached
         stops = _draw(policy, snapshot, memory, routes)
+        if search_ban.banned(snapshot) and walked and short and memory.unreached >= short:
+            memory.closed = memory.walked
+            memory.stops, memory.seen, memory.goal = (), set(), None
+            return sealed_pocket.key(policy, snapshot)
         # One stop: all the ground is in sight of one place, so there is nothing to circle.
         # The last lap's goal is spent with it: a goal kept would outlive the redraw and be
         # walked to again, though the player stands on it (n1-b life-332, 11-07 00:25).

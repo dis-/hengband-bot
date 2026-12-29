@@ -7,13 +7,14 @@ silent.  The ping-pong guard saw the round (25209294) and escalated it (25209334
 livelock leave answered nothing, for the lap's own step had taken the exhausted mark off, and the
 lap walked on until the loop detector stopped the run.  Coordinator 2026-12-28: decision A
 (the ordinary *Destruction* at the player, else the battle's Teleportation) answers a region the
-search has proved closed by walking, too.
+search has proved closed by walking, too.  2026-12-29: the proof is one whole lap (quest_target_search
+``closed_by_walking``), no longer the guard's escalation, so the answer comes before 25209334.
 
 The record: ``fixtures/n1a-550-search-lap-1228`` (every board of the capture, and the keys, reasons
 and guard events of its decisions).  DECLARED: the policy is the town arrival's of
 ``n1a-550-finale-requirement-1227`` with the finale's preparation marked done; the battle starts in
 its battle phase on the first board; the recorded key and reason are what each board before the
-escalation sent (the replayed lap, without the floor's earlier map, may draw other stops)."""
+closing one sent (the replayed lap, without the floor's earlier map, may draw other stops)."""
 import copy
 import gzip
 import json
@@ -52,6 +53,7 @@ class ClosedByWalking(unittest.TestCase):
             if row["type"] == "spell_list":
                 realm_spells.observe_list(cls.policy, row)
             elif row["type"] == "player_turn" and row["turn"] < ESCALATED:
+                before = copy.deepcopy(cls.policy) if row["turn"] > FLASHED else cls.policy
                 board = sealed_record.parsed(cls.policy, row)
                 if not began:
                     sealed_record.began(cls.policy, board)
@@ -59,21 +61,25 @@ class ClosedByWalking(unittest.TestCase):
                 cls.answers[board.turn] = sealed_record.answer(cls.policy, board)
                 # DECLARED: what the record sent on this board is what was sent.
                 sent = cls.sent.get(board.turn)
+                cls.before = before
                 if sent is not None and sent["key"]:
                     cls.policy.last_reason = sent["reason"]
                     pingpong_guard.note_emitted(cls.policy, board, sent["key"])
+                if cls.answers[board.turn] == OPENED:
+                    cls.closing = row
+                    break
 
-    def at_escalation(self, change=None):
-        """(a copy of the policy before the escalation's board, that board)."""
-        policy, row = copy.deepcopy(self.policy), copy.deepcopy(self.rows[ESCALATED])
+    def at_the_close(self, change=None):
+        """(a copy of the policy before the board that closed the region, that board)."""
+        policy, row = copy.deepcopy(self.before), copy.deepcopy(self.closing)
         if change is not None:
             change(row)
         return policy, sealed_record.parsed(policy, row)
 
     def next_board(self, policy, messages):
-        """DECLARED CONSTRUCTED: the escalation's board again, two turns on, showing ``messages``."""
-        row = copy.deepcopy(self.rows[ESCALATED])
-        row["turn"], row["messages"] = ESCALATED + 2, messages
+        """DECLARED CONSTRUCTED: the closing board again, two turns on, showing ``messages``."""
+        row = copy.deepcopy(self.closing)
+        row["turn"], row["messages"] = row["turn"] + 2, messages
         return sealed_record.parsed(policy, row)
 
     def test_the_record(self):
@@ -86,7 +92,7 @@ class ClosedByWalking(unittest.TestCase):
                                   25209370: "pingpong-escalate"})
 
     def test_the_region_is_open_only_to_destroyed_ground(self):
-        policy, board = self.at_escalation()
+        policy, board = self.at_the_close()
         board = policy._with_grid_memory(board)
         self.assertIsNone(sealed_pocket.sealed_region(policy, board))
         self.assertEqual(sealed_pocket.melt_charges(policy, board), 0)
@@ -95,56 +101,54 @@ class ClosedByWalking(unittest.TestCase):
         self.assertEqual(unknown, {(8, 44), (9, 42), (9, 43)})
         self.assertLessEqual(unknown, destroyed_ground.cells(policy, board))
 
-    def test_the_escalated_round_is_answered_by_the_destruction(self):
-        policy, board = self.at_escalation()
+    def test_the_first_whole_round_is_answered_by_the_destruction(self):
+        policy, board = self.at_the_close()
         self.assertEqual(sealed_record.answer(policy, board), OPENED)
-        self.assertTrue(pingpong_guard.report(policy).startswith("pingpong-escalate:"))
 
-    def test_nothing_is_cast_before_the_escalation(self):
-        """The flash board, whose region ends at forgotten ground on every side, among them."""
-        self.assertIn(FLASHED, self.answers)
-        self.assertNotIn(OPENED[1], {reason for _key, reason in self.answers.values()})
+    def test_nothing_is_cast_on_the_flash_board(self):
+        """Its region ends at forgotten ground on every side; only a lap walked whole closes one."""
+        self.assertNotEqual(self.answers[FLASHED], OPENED)
+        self.assertLess(FLASHED, self.closing["turn"])
+        self.assertLess(self.closing["turn"], ESCALATED)
 
     def test_the_search_makes_no_lap(self):
         """The search's own ask (``_lost_key``, the melee battle's too)."""
-        policy, board = self.at_escalation()
-        pingpong_guard.observe(policy, board)
+        policy, board = self.at_the_close()
+        quest_target_search.observe(policy, board)
         board = policy._with_grid_memory(board)
         self.assertIsNone(quest_target_search.loop_key(policy, board))
 
     def test_a_failed_cast_is_cast_again(self):
         # DECLARED CONSTRUCTED: the next board
-        policy, board = self.at_escalation()
+        policy, board = self.at_the_close()
         self.assertEqual(sealed_record.answer(policy, board), OPENED)
         failed = self.next_board(policy, ["呪文をうまく唱えられなかった！"])
         self.assertEqual(sealed_record.answer(policy, failed), OPENED)
 
     def test_the_flash_ends_it(self):
         # DECLARED CONSTRUCTED: the next board (the same walls; the flash alone is read)
-        policy, board = self.at_escalation()
+        policy, board = self.at_the_close()
         self.assertEqual(sealed_record.answer(policy, board), OPENED)
         flashed = self.next_board(policy, [LANDED])
         self.assertNotEqual(sealed_record.answer(policy, flashed)[1], OPENED[1])
-        self.assertFalse(pingpong_guard.circled(policy, flashed))
+        self.assertFalse(quest_target_search.closed_by_walking(policy, flashed))
 
     def test_off_the_rounds_cells_it_ends(self):
         # DECLARED CONSTRUCTED: the next board's player cell
-        policy, board = self.at_escalation()
-        pingpong_guard.observe(policy, board)
-        self.assertTrue(pingpong_guard.circled(policy, board))
-        row = copy.deepcopy(self.rows[ESCALATED])
-        row["turn"], row["player"]["y"], row["player"]["x"] = ESCALATED + 2, 8, 43
+        policy, board = self.at_the_close()
+        self.assertEqual(sealed_record.answer(policy, board), OPENED)
+        self.assertTrue(quest_target_search.closed_by_walking(policy, board))
+        row = copy.deepcopy(self.closing)
+        row["turn"], row["player"]["y"], row["player"]["x"] = row["turn"] + 2, 12, 60
         away = sealed_record.parsed(policy, row)
-        pingpong_guard.observe(policy, away)
-        pingpong_guard.observe(policy, board)
-        self.assertFalse(pingpong_guard.circled(policy, board))
+        self.assertFalse(quest_target_search.closed_by_walking(policy, away))
 
     def test_with_no_destruction_usable_the_battle_teleports(self):
         # DECLARED CONSTRUCTED: the MP and the staves of *Destruction*
         def bare(row):
             row["player"]["mp"] = 0
             row["inventory"] = [item for item in row["inventory"] if "*破壊*の杖" not in item["name"]]
-        policy, board = self.at_escalation(bare)
+        policy, board = self.at_the_close(bare)
         key, reason = sealed_record.answer(policy, board)
         self.assertEqual((key[0], reason), ("r", TELEPORT))
         self.assertIn("sealed-pocket", angband_finale_battle.battle(policy, board).escape["rules"])
@@ -160,10 +164,10 @@ class ClosedByWalking(unittest.TestCase):
                                         if monster["race_id"] == sealed_record.OBERON))
             oberon["y"], oberon["x"] = row["player"]["y"], row["player"]["x"] + 19
             row["detected_monsters"] = [oberon]
-        policy, board = self.at_escalation(shown)
+        policy, board = self.at_the_close(shown)
         self.assertIsNotNone(angband_finale_battle.target_monster(board))
-        pingpong_guard.observe(policy, board)
-        self.assertTrue(pingpong_guard.circled(policy, board))
+        policy = copy.deepcopy(self.policy)
+        self.assertTrue(quest_target_search.closed_by_walking(policy, board))
         board = policy._with_grid_memory(board)
         self.assertIsNone(angband_finale_battle.pocket_key(policy, board))
 

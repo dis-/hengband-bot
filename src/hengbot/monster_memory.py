@@ -116,6 +116,7 @@ DESTRUCTION_FORGETS = (
     Forgotten("_hunt_target_memory", "hunt_target", "visit"),
     Forgotten("_left_cells", "left_cells", "visit"),
     Forgotten("_pingpong_guard", "pingpong_guard", "visit"),
+    Forgotten("_quest_target_search", "quest_target_search", "visit"),
     Forgotten("_oneshot_breath_visit", "oneshot_breath", "keys"),
     Forgotten("_retreat_veto_life", "retreat_veto_life", "keys"),
     Forgotten("_summon_response_memory", "summon_response", "keys"),
