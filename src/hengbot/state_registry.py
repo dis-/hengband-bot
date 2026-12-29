@@ -2196,7 +2196,7 @@ REGISTRY = (
       "quest_supply_leave.ATTRIBUTE: the quest floor given up once its Healing and teleports were spent, or its Healing on an 即死 board"),
     # quest_target_search
     S("_quest_target_search", "quest_target_search", LIFE,
-      "quest_target_search: quest target search (no comment at its definition)"),
+      "quest_target_search: the target search of this floor; a *Destruction* drops only its proof of a closed region.", destruction=True),
     # recall_wait_reach
     S("_recall_wait_clock", "recall_wait_reach", FLOOR,
       "the running Recall countdown's read turn and the last board, for the wait's reach"),
