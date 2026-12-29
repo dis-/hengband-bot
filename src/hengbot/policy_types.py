@@ -466,11 +466,12 @@ class TownVisitLedger:
     )
     pending_nonhome_effect_observation: set[int] = field(default_factory=set)
     # The observe-and-leave rounds of a shop at one gold and pack ((gold, pack), count), and the
-    # shops settled by them for the visit (store -> (gold, turn) at the settlement): every route
-    # that walks into a shop reads the settlement (policy_shop ``_store_settled_for_visit``); it
-    # holds until the purse grows or the shelf can have turned over, not on a message.
+    # shops settled by them for the visit (store -> (gold, turn, free pack slots) at the settlement,
+    # (gold, turn) in a checkpoint before 2026-12-29): every route that walks into a shop reads the
+    # settlement (policy_shop ``_store_settled_for_visit``); it holds until the purse or the free
+    # slots grow or the shelf can have turned over, not on a message.
     observed_without_operation: dict[int, tuple[object, int]] = field(default_factory=dict)
-    observed_settled: dict[int, tuple[int, int]] = field(default_factory=dict)
+    observed_settled: dict[int, tuple[int, ...]] = field(default_factory=dict)
     # The shops a page left without an operation settled for one purpose ((store, purpose) ->
     # ((gold, pack), turn, reason)), and the wares settled for one purpose at every shop
     # ((purpose, sale identity) -> reason): store_settlement, the one writer and reader.

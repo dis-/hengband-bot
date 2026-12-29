@@ -2,7 +2,8 @@ from __future__ import annotations
 from hengbot.class_roles import plays_as_warrior
 from hengbot import home_full_relief
 from hengbot.home_full_relief import relief_of
-from hengbot.town_pack_budget import home_take_fits, identify_staff_take_room, incoming_slots, purchase_fits, room_assumed, survival_food_fits
+from hengbot.town_pack_budget import (free_slots, home_take_fits, identify_floor_reserve_use, identify_staff_take_room, incoming_slots,
+                                      purchase_fits, room_assumed, supply_floor_reserve_use, survival_food_fits)
 from hengbot.item_identity import display_signature, sale_identity, sale_identity_of_signature
 from hengbot.item_identity import same_memory
 from hengbot import angband_finale, food_supply
@@ -2429,6 +2430,14 @@ class ShopMixin(InStoreMixin):
                     "wrapper-no-procurement-need",
                     wrapper_fallthrough="no-procurement-need",
                 )
+            if self._must_have_past_closed_home(snapshot, item):
+                self._home_procurement_probe = None
+                self._home_procurement_fallthrough = "must-have-home-given-up"
+                return self._record_home_gate(
+                    snapshot, item, ProcurementHomeGate.ALLOW_PURCHASE,
+                    "wrapper-must-have-home-given-up",
+                    wrapper_fallthrough="must-have-home-given-up",
+                )
             identity = self._item_signature(candidate)
             self._home_procurement_probe = item_class
             self._home_pending_item = identity
@@ -2446,6 +2455,26 @@ class ShopMixin(InStoreMixin):
         self._home_procurement_probe = None
         self._home_procurement_fallthrough = "fresh-catalogue-absence"
         return self._record_home_gate(snapshot, item, ProcurementHomeGate.ALLOW_PURCHASE, "wrapper-fresh-catalogue-absence", wrapper_fallthrough="fresh-catalogue-absence")
+
+    def _home_given_up_this_visit(self) -> bool:
+        """Whether this visit gave the Home up: the purchase gate's one reading of the latch."""
+        return STORE_HOME in self._town_store_attempted
+
+    def _must_have_past_closed_home(self, snapshot: Snapshot, item: StoreItem) -> bool:
+        """Whether ``item`` is bought from the shelf in hand although the Home holds its kind: the
+        dive's own need (a departure supply, food among them, below its departure count, or the
+        Identify staff below its floor: the leaves that may fill the pack's reserve), and this visit
+        gave the Home up.
+
+        n1-b life-476 2026-12-29 12:54: 3 of a trip's 5 Rations carried, 32,045 gold, 99 Rations on
+        the General Store's page and four free slots; the Home held the Elvish Waybread the visit
+        before had shed (departure_shed, 12:49), so the page sent the purchase to a Home already
+        given up (identify-staff-reserve-terminal), and the visit stopped
+        town:blocked:survival:food_ready.
+        """
+        return self._home_given_up_this_visit() and max(
+            identify_floor_reserve_use(self, snapshot, item),
+            supply_floor_reserve_use(self, snapshot, item)) > 0
 
     def _home_digger_untakeable(self, snapshot: Snapshot, item: StoreItem) -> bool:
         """Whether the digger ``item`` is bought without asking Home first: no Home digger is one
@@ -2565,7 +2594,7 @@ class ShopMixin(InStoreMixin):
             ):
                 return self._record_home_gate(snapshot, item, ProcurementHomeGate.BLOCKED, "evaluate-stale-town-blocked")
             if (
-                STORE_HOME in self._town_store_attempted
+                self._home_given_up_this_visit()
                 or self._town_store_blocked_under_applicable_bound(STORE_HOME, need="procurement")
                 or self._town_visit_ledger.approach_fails[STORE_HOME]
                 >= self._town_store_visit_limit(STORE_HOME)
@@ -2654,6 +2683,11 @@ class ShopMixin(InStoreMixin):
                 return self._record_home_gate(
                     snapshot, item, ProcurementHomeGate.ALLOW_PURCHASE,
                     "evaluate-home-stock-not-worthwhile",
+                )
+            if self._must_have_past_closed_home(snapshot, item):
+                return self._record_home_gate(
+                    snapshot, item, ProcurementHomeGate.ALLOW_PURCHASE,
+                    "evaluate-must-have-home-given-up",
                 )
             return self._record_home_gate(snapshot, item, ProcurementHomeGate.HOME_FIRST, "evaluate-candidate-home-first")
         return self._record_home_gate(snapshot, item, ProcurementHomeGate.ALLOW_PURCHASE, "evaluate-no-candidate")
@@ -6668,7 +6702,8 @@ class ShopMixin(InStoreMixin):
             # Settled in its own ledger, not the message-released refusal
             # (``nonhome_attempted_without_effect``): a new message on the next board released
             # that one, and the town plan's stop never read it (n1-b life-424 2026-11-29).
-            ledger.observed_settled[store.store_type] = (snapshot.player.gold, snapshot.turn)
+            ledger.observed_settled[store.store_type] = (
+                snapshot.player.gold, snapshot.turn, free_slots(snapshot))
             print(f"<observed-without-operation> store={store.store_type} rounds={count} "
                   "settled for this visit", flush=True)
 
@@ -6745,8 +6780,13 @@ class ShopMixin(InStoreMixin):
 
         The one give-up answer every route reads (``_store_observed_unavailable``, the town
         plan's stop included, and the observed-shop continuation).  It is released only by what
-        can change the page's answer: more gold than at the settlement, or a shelf that can have
-        turned over (STORE_RESTOCK_WAIT_TURNS since the settlement).
+        can change the page's answer: more gold than at the settlement, more free pack slots, or a
+        shelf that can have turned over (STORE_RESTOCK_WAIT_TURNS since the settlement).
+
+        The free slots: n1-b life-476 2026-12-29 14:10 came home hungry with 23 of 23 stacks and no
+        food; the General Store's 99 Rations had no slot, two rounds settled the shop, the Home then
+        took the pack to 19 stacks, and the visit stopped town:blocked:survival:food_ready beside a
+        shelf whose every food fitted.
 
         The Home (``_note_home_entry``) has no restock: it is settled after its second entry at
         one state, not while its page is open (that visit runs), and not at a gold or pack that
@@ -6776,7 +6816,11 @@ class ShopMixin(InStoreMixin):
         settled = ledger.observed_settled.get(store_type)
         if settled is None:
             return False
-        gold, turn = settled
+        gold, turn, *room = settled
+        if snapshot is not None and room and free_slots(snapshot) > room[0]:
+            # The record stays: at this room two fruitless rounds settle the shop again
+            # (``_note_observed_without_operation``), so each settlement needs a freer pack.
+            return False
         if snapshot is not None and (snapshot.player.gold > gold
                                      or snapshot.turn - turn >= STORE_RESTOCK_WAIT_TURNS):
             ledger.observed_settled.pop(store_type, None)
