@@ -724,9 +724,14 @@ def _realm_holding(policy, snapshot, spell_id: int, realm_id: int) -> Realm | No
 
 def cast_blocked(policy, snapshot) -> bool:
     """What refuses the cast command, or a state the bot does not cast in: blindness, no light on
-    the own grid and confusion (do_cmd_cast, as policy._can_read_scrolls), paralysis, a shop."""
+    the own grid and confusion (do_cmd_cast, as policy._can_read_scrolls), paralysis, a shop,
+    and berserk rage: the game refuses ``m`` before the book question with no turn spent
+    (io/input-key-processor.cpp:457 「狂戦士化していて頭が回らない！」, every class but the
+    Berserker, which has no realm).  n1-b life-476 (2026-12-30 05:18, dungeon 12 42F) asked the
+    Fire Ball twelve times under it and stopped at loop-detected."""
     player = snapshot.player
     return (snapshot.store is not None or player.paralyzed
+            or "berserk" in (player.status_bar or ())
             or not policy._can_read_scrolls(snapshot))
 
 
