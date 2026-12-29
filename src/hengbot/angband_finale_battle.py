@@ -295,6 +295,10 @@ class Battle:
     # no step of that walk enters one again.  Class defaults.
     trail_goal: tuple | None = None
     trail: set = field(default_factory=set)
+    # The nearest the close-in has stood to ``close_goal`` (the target's cell) (``_close_bound``):
+    # its walk goes only to a cell nearer than that.  Class defaults.
+    close_goal: tuple | None = None
+    close_best: int | None = None
     # 「攻撃を受けてHPが800を下回ったとき」 still holds (``_observe``): an attack took the HP below
     # TELEPORT_BELOW and no board since showed it at TELEPORT_BELOW or more; cleared by the teleport.
     # A class default: restored checkpoints predate it.
@@ -2722,7 +2726,7 @@ def _stalemate_destruction_key(policy, snapshot, held: Battle, target) -> str | 
         held.stand = None
         held.last_seen = None
         held.detect_due = True
-        held.trail_goal = None
+        held.trail_goal = held.close_goal = None
         return used
     if sure:
         # The cast refused here (no charge, a confused head).
@@ -2834,20 +2838,44 @@ def _close_in_key(policy, snapshot, target) -> str | None:
     2026-11-23 21:08, seq 160-176): Oberon detected 19 cells away with every ray in forgotten
     ground, the stand answered None and the generic hunt walked the player beside him; at
     distance 1 the battle had to teleport (seq 177).  None only when neither has a step; the
-    ladder below answers then."""
+    ladder below answers then.
+
+    The walk's goal is a cell nearer than the nearest the close-in has stood to the target's cell
+    (``_close_bound``), not nearer than this board's cell: the walk to it may step away first (the
+    way around a strong non-target's line of fire), and "nearer than here" then names the cell
+    just left.  Standing farther than that nearest, the greedy line (``_line_key``, nearer than
+    here) is not asked -- it would step back.  Owner 2026-11-13 「交互に逆へ歩くループは根から防ぐ」.
+    n1-c life-255 (Angband 100F, 2026-12-29 23:27, turns 4759694-4759715, livelock-exhausted): the
+    Serpent shown at (12,81) beside Jormungand (12,80, shunned); at (10,70), 12 away, the nearer
+    cell was (9,71), 11 away; at (9,71) the walk to a cell under 11 began through (10,70) or
+    (8,70), where (9,71) was the nearer cell again: eleven boards on the three cells."""
     here = snapshot.player.position
     aim = target.position
     distance = game_distance(here, aim)
+    bound = _close_bound(battle(policy, snapshot), aim, distance)
     def nearer(position) -> bool:
         grid = snapshot.grids.get(position)
         return (grid is not None and grid.known and grid.passable
-                and STAND_MIN_DISTANCE <= game_distance(position, aim) < distance)
+                and STAND_MIN_DISTANCE <= game_distance(position, aim) < bound)
     step = _route_step(policy, snapshot, nearer)
     if step is not None:
         key = policy._step_toward(snapshot, step)
         policy.last_reason = APPROACH_REASON
         return key
+    if distance > bound:
+        return None
     return _line_key(policy, snapshot, aim, keep=STAND_MIN_DISTANCE, target=target)
+
+
+def _close_bound(held: Battle, aim: Position, distance: int) -> int:
+    """The distance the close-in's next cell must be under: the nearest it has stood to ``aim``
+    (``Battle.close_best``), this board's ``distance`` noted; a target on another cell starts
+    anew."""
+    cell = (aim.y, aim.x)
+    if held.close_goal != cell or held.close_best is None:
+        held.close_goal, held.close_best = cell, distance
+    held.close_best = min(held.close_best, distance)
+    return held.close_best
 
 
 def _storm_stays_near(policy, snapshot, target) -> bool:
@@ -3034,6 +3062,7 @@ def _restart(held: Battle) -> None:
     held.hit_below = False
     held.refused.clear()
     held.trail_goal = None  # the walk from here starts a new trail (``_left_cells``)
+    held.close_goal = None  # and the close-in a new nearest (``_close_bound``)
     held.shut_boards = 0
     _end_stalemate(held)
 
