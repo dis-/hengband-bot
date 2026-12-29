@@ -55,7 +55,7 @@ from hengbot import home_pass_charge, overweight_departure
 from hengbot import ability_gear, approach_answer, approach_walk, consumable_policy, me_capability, me_device_policy, me_staff_sequence, zul_trip
 from hengbot.never_dispose import never_disposed
 from hengbot import home_identify_backlog
-from hengbot import deep_detection_rod, finale_bm_tour, fundraising_route, restore_mana_target, teleport_away_carry
+from hengbot import deep_detection_rod, finale_bm_tour, finale_teleport_tour, fundraising_route, restore_mana_target, teleport_away_carry
 from hengbot import item_fate, item_use_route, town_visit_plan
 from hengbot import fundraising_survival, mining_loadout, mining_oil_sale, slot_lending, toolless_set
 from hengbot.magic_eater_devices import (
@@ -1512,6 +1512,7 @@ class ShopMixin(InStoreMixin):
             else:
                 self._town_terminal_transitions(snapshot)
         live_needs = self._enumerate_live_store_claims(snapshot)
+        ledger_blocked |= self._settled_plan_stops(snapshot, live_needs)
         if self._town_blocked_reason == "repetition":
             blocking = {
                 need.category
@@ -2004,7 +2005,12 @@ class ShopMixin(InStoreMixin):
                 cause="no-unobtainable-shortage",
             )
             return None
-        if self._cross_town_shopping_hold(snapshot):
+        # The finale's circuit asks for its leg once its ``due`` has tried this town's suppliers:
+        # the hold below, which counts a shelf by the ordinary purse, would keep it in a town no
+        # owner shops in again (finale_hold's no-leg stop).
+        if (self._cross_town_shopping_hold(snapshot)
+                and not (finale_teleport_tour.circuit(self) is not None
+                         and finale_teleport_tour.due(self, snapshot))):
             expedition = self._cross_town_shopping
             if expedition.target_town_id is None:
                 return None
@@ -4451,11 +4457,7 @@ class ShopMixin(InStoreMixin):
         # 40 above the ledger's own Teleportation, like the Heroism (never the Black Market's).
         # Only the quantity of a ledger buy counted them: with the ledger's count met, every
         # Alchemist was left with 99 on its shelf (n1-c life-217 2026-11-21 03:49-03:50, 23 of 40).
-        finale = next((it for it in items
-                       if (it.is_teleport_scroll or angband_finale.is_recharging(it))
-                       and store.store_type != STORE_BLACK
-                       and (it.tval, it.sval) not in excluded_classes
-                       and self._angband_finale_purchase_units(snapshot, it) > 0), None)
+        finale = self._angband_finale_shelf_purchase(snapshot, items, excluded_classes)
         if finale is not None:
             return finale
         black_market_optional = self._black_market_optional_purchase(snapshot)
@@ -4722,6 +4724,26 @@ class ShopMixin(InStoreMixin):
         if reserve is None:
             return 0
         return min(shortage, item.count, max(0, (snapshot.player.gold - reserve) // item.price))
+
+    def _settled_plan_stops(self, snapshot: Snapshot, needs) -> set[int]:
+        """The stores of ``needs`` settled for this visit: no stops of the town plan.  No route
+        walks into one (``_shopping_approach_step``), and the plan answers with its first stop, so
+        it held every stop behind it.  n1-a life-550 2026-12-29 12:51:17: the settled Home came
+        first, the Alchemist with the finale's last Teleportation scroll second, and the town
+        stopped on town:blocked:finale-supplies-short with 30,994 gold."""
+        return {store for store in {need.store_type for need in needs}
+                if self._store_settled_for_visit(store, snapshot)}
+
+    def _angband_finale_shelf_purchase(self, snapshot: Snapshot, items,
+                                       excluded_classes=frozenset()) -> StoreItem | None:
+        """The open shelf's first ware of the finale's town supplies this gold buys
+        (``_angband_finale_purchase_units``); never the Black Market's."""
+        if snapshot.store is None or snapshot.store.store_type == STORE_BLACK:
+            return None
+        return next((it for it in items
+                     if (it.is_teleport_scroll or angband_finale.is_recharging(it))
+                     and (it.tval, it.sval) not in excluded_classes
+                     and self._angband_finale_purchase_units(snapshot, it) > 0), None)
 
     def _angband_finale_errand_store(self, snapshot: Snapshot) -> int | None:
         """The store visited for the finale's Teleportation scrolls (the Alchemist, then the

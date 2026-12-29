@@ -33,6 +33,8 @@ DECLARED CONSTRUCTED:
 * the simulation's first board is row 16's recorded store page with the grid map of row 15's
   board (the same town, three game turns before; an open store page carries no map);
 * the Home list of the simulation is the last one the visit read (row 12's answer).
+* rows 0-15 are replayed with the settled Home still a stop of the town plan, as in the recorded
+  build (``_settled_plan_stops``, 2026-12-29: row 15 would walk to the Magic shop first);
 * the deposits of 2026-12-27 and the pack's shed of 2026-12-28 (departure_shed) are held off: the
   recorded build did not make them, and row 10 would make one more deposit.
 """
@@ -45,9 +47,11 @@ import lzma
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest import mock
 
 from hengbot import food_supply, town_pack_headroom
 from hengbot.model import STORE_GENERAL, STORE_HOME
+from hengbot.policy import HengbotPolicy
 from replay_town_arrival import cli_driver
 from support.town_arrival_fixture import load
 from support.town_visit_sim import TownVisit, UnknownKey, post
@@ -71,7 +75,8 @@ def _replay(scratch: Path):
     policy, journal, steps = load(FIXTURE, scratch, driver=driver)
     for row, supply in steps[:SHELF_ROW]:
         board = supply()
-        with contextlib.redirect_stdout(io.StringIO()):
+        with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(
+                HengbotPolicy, "_settled_plan_stops", lambda *_args: set()):
             key = driver(policy, board, policy.choose_key(board))
         assert (key, policy.last_reason) == (row["key"], row["reason"]), (
             row["row"], key, policy.last_reason)

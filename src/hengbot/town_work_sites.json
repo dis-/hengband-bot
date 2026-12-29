@@ -5157,6 +5157,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "finale_teleport_tour.py:_cost_here": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "finale_teleport_tour.py:_end": {
     "classification": "data",
     "rows": [
@@ -5179,6 +5186,13 @@
     "delegation": "selected child; no independent success"
   },
   "finale_teleport_tour.py:_stat_shortages": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "finale_teleport_tour.py:_suppliers": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -15678,6 +15692,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "policy_shop.py:ShopMixin._angband_finale_shelf_purchase": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "policy_shop.py:ShopMixin._atomic_shop_transaction_key": {
     "classification": "producer",
     "rows": [
@@ -16838,6 +16859,13 @@
     "delegation": "selected child; no independent success"
   },
   "policy_town.py:TownMixin._cross_town_item_categories": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "policy_town.py:TownMixin._cross_town_shelf_evidence": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"

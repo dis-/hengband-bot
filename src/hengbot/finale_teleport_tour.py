@@ -178,9 +178,20 @@ def _category_cost(policy: Any, category: str, missing: int) -> int:
     return ceil(missing / units) * price
 
 
+def _cost_here(policy: Any, snapshot: Any, category: str, missing: int) -> int:
+    """``missing`` of a category at the price this town's shelves show, which is what the purchase
+    rung pays; with none on them, ``_category_cost``.  The remembered price is the cheapest ever
+    seen: one discounted scroll sold for 13 answered "affordable" with 47 gold to spare in front of
+    the Outpost's 42 at 53 (n1-a life-550 2026-12-29 13:43:19)."""
+    prices = [price for store in _suppliers(category)
+              for price, _units in policy._cross_town_shelf_evidence(snapshot, store, category) or ()
+              if price > 0]
+    return missing * min(prices) if prices else _category_cost(policy, category, missing)
+
+
 def _shortage_costs(policy: Any, snapshot: Any) -> dict:
-    """{category: the scrolls short at the cheapest remembered price} (the expedition's funds rule)."""
-    return {category: _category_cost(policy, category, missing)
+    """{category: the scrolls short at ``_cost_here``} (the expedition's funds rule)."""
+    return {category: _cost_here(policy, snapshot, category, missing)
             for category, missing in shortages(policy, snapshot).items()}
 
 
@@ -198,8 +209,8 @@ def funds_short(policy: Any, snapshot: Any) -> bool:
     town's shelf nor another town's can make progress (n1-c life-231 2026-12-06 01:07:13).
 
     The purchase rung buys them from the gold above the full departure resupply only (policy_shop
-    ``_angband_finale_purchase_units``, owner 2026-10-08): with that gold below one unit at the
-    cheapest remembered price, the Alchemist with 31 on its shelf sold none and the errand never
+    ``_angband_finale_purchase_units``, owner 2026-10-08): with that gold below one unit
+    (``_cost_here``), the Alchemist with 31 on its shelf sold none and the errand never
     routed to the General Store (``_angband_finale_errand_store``'s own funds rule), so ``due``
     never held.  A circuit this trip ``start`` ended for the gold (``_end`` ``funds``) is short
     the same way while the gold is below its requirement and the next leg's fare."""
@@ -213,12 +224,12 @@ def funds_short(policy: Any, snapshot: Any) -> bool:
     if reserve is None:
         return False  # the reserve's price unknown: no verdict (the rung buys nothing either)
     spare = snapshot.player.gold - reserve
-    return all(spare < _category_cost(policy, category, 1) for category in short)
+    return all(spare < _cost_here(policy, snapshot, category, 1) for category in short)
 
 
 def funds_needed(policy: Any, snapshot: Any) -> int:
     """The gold that buys every short unit above the full departure resupply (the purchase
-    rung's rule) at the cheapest remembered price, or the ended circuit's requirement and next
+    rung's rule) at ``_cost_here``, or the ended circuit's requirement and next
     fare, the larger: the target of the finale's gold line (finale_bm_tour ``funds_key``)."""
     reserve = policy._full_departure_resupply_reserve(snapshot) or 0
     needed = reserve + sum(_shortage_costs(policy, snapshot).values())
@@ -242,12 +253,17 @@ def start(policy: Any, snapshot: Any) -> bool:
     if expedition is None:
         costs = _shortage_costs(policy, snapshot)
         cost = sum(costs.values())
+        # What the next town's purchase rung keeps (the Black Market circuit's own rule,
+        # finale_bm_tour ``_funds_needed``): below it a paid leg ends before a shelf that sells
+        # nothing (n1-a life-550 2026-12-29 13:43:12: 500 of 3,851 gold paid, 3,304 kept).
+        reserve = max(policy._full_departure_resupply_reserve(snapshot) or 0,
+                      CROSS_TOWN_SHOPPING_RESERVE)
         expedition = CrossTownShoppingExpedition(
             trigger_town_id=current,
             blocking_categories=tuple(costs) or (CATEGORY,),
             shortage_costs=costs or {CATEGORY: 0},
-            reserve=CROSS_TOWN_SHOPPING_RESERVE,
-            required_gold=cost + CROSS_TOWN_SHOPPING_RESERVE,
+            reserve=reserve,
+            required_gold=cost + reserve,
             candidate_order=policy._cross_town_candidate_order(snapshot),
         )
     if current not in expedition.tried_towns:

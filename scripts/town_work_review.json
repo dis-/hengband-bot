@@ -24282,6 +24282,28 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
   },
+  "policy_town.py:TownMixin._cross_town_shelf_evidence": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the prices and units of a ware on a local shelf seen or remembered; the finale circuit's price reads it (2026-12-29).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "policy_shop.py:ShopMixin._angband_finale_shelf_purchase": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Data/selector result; no independent command or effect credit. pure helper: the open shelf's first ware _angband_finale_purchase_units buys; the purchase rung and the Home relief's yield read it (2026-12-29).",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
   "policy_shop.py:ShopMixin._angband_finale_purchase_units": {
     "classification": "data",
     "rows": [
@@ -24590,6 +24612,17 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success",
     "evidence": "Ends the circuit: clears the expedition, the circuit's flag, marks the trip tried and records why; no key."
+  },
+  "finale_teleport_tour.py:_cost_here": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success",
+    "evidence": "A category's scrolls short at the price this town's shelves show, else _category_cost; no command."
   },
   "finale_teleport_tour.py:_category_cost": {
     "classification": "data",
