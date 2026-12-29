@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass, field
 from time import monotonic
-from typing import Callable, Iterable, Iterator, Mapping
+from typing import Callable, Iterable, Iterator, Mapping, NamedTuple
 
 from hengbot import caster_mana
 from hengbot.equipment_encounters import BRANDS, SLAYS
@@ -330,7 +330,7 @@ def _deduplicate_slot_copies(
 
 
 def _pval_total(loadout: Loadout, flag: int) -> int:
-    return sum(item.item.pval for _, item in loadout.slots if flag in item.flags)
+    return loadout.pval_total(flag)
 
 
 def _acid_armor_count(loadout: Loadout) -> int:
@@ -416,6 +416,82 @@ def _is_current_partial(
     return True
 
 
+def _flag_mask(flags: Iterable[int]) -> int:
+    """``flags`` as one integer, bit n for flag n: a union is ``|``, a superset test one ``&``."""
+    mask = 0
+    for flag in flags:
+        mask |= 1 << flag
+    return mask
+
+
+_BENEFICIAL_MASK = _flag_mask(BENEFICIAL_GEAR_FLAGS)
+_EVALUATOR_MASK = _flag_mask(WARRIOR_EVALUATOR_FLAGS)
+
+
+class _GearEntry(NamedTuple):
+    """One partial loadout with its ``_gear_state`` reading, carried from stage to stage."""
+
+    loadout: Loadout
+    vector: tuple[int, ...]
+    flags: int  # every flag of the pieces (``_flag_mask``)
+    kind: tuple[object, ...]  # the reading's exact parts: hand mode, a light worn, the launcher
+
+    @classmethod
+    def read(cls, loadout: Loadout, mana_class_id=None) -> "_GearEntry":
+        key, vector = _gear_state(loadout, mana_class_id)
+        return cls(loadout, vector, _flag_mask(loadout.flags), (key[0], key[2], key[3]))
+
+
+def _nondominated(entries: list[_GearEntry], is_current) -> list[_GearEntry]:
+    """The entries of one group no earlier-sorted entry dominates, and the current partial.
+
+    A dominates B when A has every beneficial flag of B and no axis of A's vector is lower; two
+    entries of a group never hold the same flags and vector (``_compress_entries`` keeps one per
+    reading), so a dominator is always strictly better.  The vectors are packed, each axis in a
+    field of its own with a spare top bit: ``(a | guards) - b`` keeps every spare bit exactly
+    when no axis of a is lower, one subtraction in place of a comparison per axis (n1-b life-476
+    2026-12-29: the pairwise tests were most of the gear stages' seconds).
+    """
+    # If A dominates B, A has either more beneficial flags or the same flag
+    # set and a lexicographically no-worse numeric vector. This order therefore
+    # guarantees every possible dominator is visited first; no later entry can
+    # invalidate an existing frontier member.
+    entries.sort(
+        key=lambda entry: (
+            -(entry.flags & _BENEFICIAL_MASK).bit_count(),
+            tuple(-value for value in entry.vector),
+        )
+    )
+    lows = tuple(map(min, zip(*(entry.vector for entry in entries))))
+    highs = tuple(map(max, zip(*(entry.vector for entry in entries))))
+    width = max(high - low for low, high in zip(lows, highs)).bit_length() + 1
+    guards = 0
+    for _ in lows:
+        guards = guards << width | 1 << (width - 1)
+    frontier: list[_GearEntry] = []
+    packed_by_flags: dict[int, list[int]] = {}
+    for entry in entries:
+        flags = entry.flags & _BENEFICIAL_MASK
+        packed = 0
+        for value, low in zip(entry.vector, lows):
+            packed = packed << width | value - low
+        dominated = False
+        for other_flags, others in packed_by_flags.items():
+            if other_flags & flags != flags:
+                continue
+            for other in others:
+                if (other - packed) & guards == guards:
+                    dominated = True
+                    break
+            if dominated:
+                break
+        if dominated and not is_current(entry.loadout):
+            continue
+        frontier.append(entry)
+        packed_by_flags.setdefault(flags, []).append(packed | guards)
+    return frontier
+
+
 def _compress_states(
     states: Iterable[Loadout],
     *,
@@ -424,101 +500,72 @@ def _compress_states(
     current_item_ids: frozenset[str],
     mana_class_id=None,
 ) -> tuple[tuple[Loadout, ...], bool]:
-    equivalent: dict[tuple[object, ...], Loadout] = {}
-    vectors: dict[tuple[object, ...], tuple[int, ...]] = {}
-    for state in states:
-        key, vector = _gear_state(state, mana_class_id)
+    kept, truncated = _compress_entries(
+        (_GearEntry.read(state, mana_class_id) for state in states),
+        processed_slots=processed_slots,
+        current_by_slot=current_by_slot,
+        current_item_ids=current_item_ids,
+    )
+    return tuple(entry.loadout for entry in kept), truncated
+
+
+def _compress_entries(
+    entries: Iterable[_GearEntry],
+    *,
+    processed_slots: tuple[str, ...],
+    current_by_slot: dict[str, str],
+    current_item_ids: frozenset[str],
+) -> tuple[list[_GearEntry], bool]:
+    equivalent: dict[tuple[object, ...], _GearEntry] = {}
+    for entry in entries:
+        key = (entry.kind, entry.flags & _EVALUATOR_MASK, entry.vector)
         incumbent = equivalent.get(key)
         if incumbent is None or _prefer_representative(
-            state, incumbent, current_item_ids
+            entry.loadout, incumbent.loadout, current_item_ids
         ):
-            equivalent[key] = state
-            vectors[key] = vector
+            equivalent[key] = entry
 
-    groups: dict[
-        tuple[object, ...],
-        list[tuple[Loadout, tuple[int, ...], frozenset[int]]],
-    ] = (
-        defaultdict(list)
-    )
-    for key, state in equivalent.items():
-        flags = key[1]
-        groups[(key[0], flags - BENEFICIAL_GEAR_FLAGS, key[2], key[3])].append(
-            (state, vectors[key], flags.intersection(BENEFICIAL_GEAR_FLAGS))
-        )
+    groups: dict[tuple[object, ...], list[_GearEntry]] = defaultdict(list)
+    for key, entry in equivalent.items():
+        groups[(entry.kind, key[1] & ~_BENEFICIAL_MASK)].append(entry)
 
-    result: list[Loadout] = []
-    for entries in groups.values():
-        # If A dominates B, A has either more beneficial flags or the same flag
-        # set and a lexicographically no-worse numeric vector. This order therefore
-        # guarantees every possible dominator is visited first; no later entry can
-        # invalidate an existing frontier member.
-        entries.sort(
-            key=lambda entry: (
-                -len(entry[2]),
-                tuple(-value for value in entry[1]),
-            )
-        )
-        frontier: list[tuple[Loadout, tuple[int, ...], frozenset[int]]] = []
-        for state, vector, beneficial in entries:
-            is_current = _is_current_partial(state, processed_slots, current_by_slot)
-            if not is_current and any(
-                other_beneficial.issuperset(beneficial)
-                and all(left >= right for left, right in zip(other_vector, vector))
-                and (
-                    other_beneficial > beneficial
-                    or any(
-                        left > right for left, right in zip(other_vector, vector)
-                    )
-                )
-                for _, other_vector, other_beneficial in frontier
-            ):
-                continue
-            frontier.append((state, vector, beneficial))
-        result.extend(state for state, _, _ in frontier)
+    def is_current(state: Loadout) -> bool:
+        return _is_current_partial(state, processed_slots, current_by_slot)
+
+    result: list[_GearEntry] = []
+    for group in groups.values():
+        result.extend(_nondominated(group, is_current))
     if len(result) <= MAX_GEAR_STATES_PER_PROFILE:
-        return tuple(result), False
+        return result, False
 
-    def stable_key(state: Loadout) -> tuple[str, ...]:
-        return tuple(sorted(state.item_ids))
+    # Each state's key once: a state and its two rings swapped share one, and the last of them
+    # is the one the rankings read.
+    keys = [tuple(sorted(entry.loadout.item_ids)) for entry in result]
+    last_by_key = {key: entry for key, entry in zip(keys, result)}
+    ranked = [last_by_key[key] for key in keys]
+    flags = [entry.flags & _BENEFICIAL_MASK for entry in ranked]
 
-    selected: dict[tuple[str, ...], Loadout] = {}
-    for state in result:
-        if _is_current_partial(state, processed_slots, current_by_slot):
-            selected[stable_key(state)] = state
+    selected: dict[tuple[str, ...], _GearEntry] = {}
+    for key, entry in zip(keys, result):
+        if is_current(entry.loadout):
+            selected[key] = entry
 
-    vectors_by_id = {
-        stable_key(state): _gear_state(state, mana_class_id)[1]
-        for state in result
-    }
-    flags_by_id = {
-        stable_key(state): state.flags.intersection(BENEFICIAL_GEAR_FLAGS)
-        for state in result
-    }
-    vector_width = len(next(iter(vectors_by_id.values())))
-    rankings: list[list[Loadout]] = []
-    for index in range(vector_width):
-        rankings.append(
-            sorted(
-                result,
-                key=lambda state: (
-                    -vectors_by_id[stable_key(state)][index],
-                    -len(flags_by_id[stable_key(state)]),
-                    stable_key(state),
-                ),
-            )
-        )
-    for flag in sorted(set().union(*flags_by_id.values())):
-        rankings.append(
-            sorted(
-                (state for state in result if flag in flags_by_id[stable_key(state)]),
-                key=lambda state: (
-                    tuple(-value for value in vectors_by_id[stable_key(state)]),
-                    -len(flags_by_id[stable_key(state)]),
-                    stable_key(state),
-                ),
-            )
-        )
+    # Every ranking breaks its ties by the flag count, then the key: sorted by those once, the
+    # stable sorts below only order by the axis (or, for a flag, by the whole vector).
+    by_tie_break = sorted(
+        range(len(result)), key=lambda index: (-flags[index].bit_count(), keys[index]))
+    rankings: list[list[int]] = [
+        sorted(by_tie_break, key=lambda index: -ranked[index].vector[axis])
+        for axis in range(len(ranked[0].vector))
+    ]
+    by_vector = sorted(
+        by_tie_break, key=lambda index: tuple(-value for value in ranked[index].vector))
+    owned_flags = 0
+    for mask in flags:
+        owned_flags |= mask
+    for flag in range(owned_flags.bit_length()):
+        if owned_flags >> flag & 1:
+            rankings.append([index for index in by_vector if flags[index] >> flag & 1])
 
     rank = 0
     while len(selected) < MAX_GEAR_STATES_PER_PROFILE:
@@ -526,17 +573,17 @@ def _compress_states(
         for ranking in rankings:
             if rank >= len(ranking):
                 continue
-            state = ranking[rank]
-            key = stable_key(state)
+            index = ranking[rank]
+            key = keys[index]
             if key not in selected:
-                selected[key] = state
+                selected[key] = result[index]
                 added = True
                 if len(selected) >= MAX_GEAR_STATES_PER_PROFILE:
                     break
         if not added and all(rank + 1 >= len(ranking) for ranking in rankings):
             break
         rank += 1
-    return tuple(selected.values()), True
+    return list(selected.values()), True
 
 
 def _slot_choices(
@@ -555,6 +602,23 @@ def _slot_choices(
     return candidates if required else (None, *candidates)
 
 
+def _with_piece(entry: _GearEntry, piece: _GearEntry, empty: _GearEntry) -> _GearEntry:
+    """``entry`` with one more piece, whose own reading (worn alone) is ``piece``.
+
+    Every axis of ``_gear_state`` is a sum over the pieces (the light's quality and the
+    launcher's enchantments have one slot each), so the reading is the two added, less the
+    ``empty`` one; read from the whole loadout again it cost every stage the pieces so far.
+    """
+    loadout = Loadout((*entry.loadout.slots, *piece.loadout.slots), entry.loadout.hand_mode)
+    return _GearEntry(
+        loadout,
+        tuple([worn + added - bare for worn, added, bare
+               in zip(entry.vector, piece.vector, empty.vector)]),
+        entry.flags | piece.flags,
+        (entry.kind[0], entry.kind[1] or piece.kind[1], entry.kind[2] or piece.kind[2]),
+    )
+
+
 def _gear_states(
     legal: tuple[OwnedEquipment, ...],
     *,
@@ -566,30 +630,12 @@ def _gear_states(
     required_flags: frozenset[int],
     mana_class_id=None,
 ) -> tuple[tuple[Loadout, ...], bool]:
-    states = (Loadout((), hand_mode),)
+    empty = _GearEntry.read(Loadout((), hand_mode), mana_class_id)
+    states = [empty]
     processed: tuple[str, ...] = ()
     truncated = False
+    required_mask = _flag_mask(required_flags)
     for slot in GEAR_STAGES:
-        expanded: list[Loadout] = []
-        for state in states:
-            main_ring = state.item_at(SLOT_MAIN_RING)
-            for candidate in _slot_choices(
-                slot,
-                legal,
-                pinned,
-                required=require_light and slot == SLOT_LIGHT,
-            ):
-                if (
-                    slot == SLOT_SUB_RING
-                    and candidate is not None
-                    and main_ring is not None
-                    and candidate.id == main_ring.id
-                ):
-                    continue
-                slots = state.slots
-                if candidate is not None:
-                    slots = (*slots, (slot, candidate))
-                expanded.append(Loadout(slots, hand_mode))
         processed = (*processed, slot)
         remaining_slots = GEAR_STAGES[len(processed):]
         future_flags: set[int] = set()
@@ -607,20 +653,38 @@ def _gear_states(
                 )
             ):
                 future_flags.update(item.flags)
-        expanded = [
-            state
-            for state in expanded
-            if required_flags.issubset(state.flags.union(future_flags))
+        missing = required_mask & ~_flag_mask(future_flags)
+        pieces = [
+            None if candidate is None else _GearEntry.read(
+                Loadout(((slot, candidate),), hand_mode), mana_class_id)
+            for candidate in _slot_choices(
+                slot,
+                legal,
+                pinned,
+                required=require_light and slot == SLOT_LIGHT,
+            )
         ]
-        states, stage_truncated = _compress_states(
+        expanded: list[_GearEntry] = []
+        for state in states:
+            main_ring = state.loadout.item_at(SLOT_MAIN_RING) if slot == SLOT_SUB_RING else None
+            for piece in pieces:
+                if (
+                    piece is not None
+                    and main_ring is not None
+                    and piece.loadout.slots[0][1].id == main_ring.id
+                ):
+                    continue
+                grown = state if piece is None else _with_piece(state, piece, empty)
+                if grown.flags & missing == missing:
+                    expanded.append(grown)
+        states, stage_truncated = _compress_entries(
             expanded,
             processed_slots=processed,
             current_by_slot=current_by_slot,
             current_item_ids=current_item_ids,
-            mana_class_id=mana_class_id,
         )
         truncated = truncated or stage_truncated
-    return states, truncated
+    return tuple(entry.loadout for entry in states), truncated
 
 
 @dataclass

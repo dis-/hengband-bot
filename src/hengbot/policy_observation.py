@@ -21,6 +21,7 @@ from hengbot.quest_strategies import StrategyProfile, class_throwing_items, lowe
 from hengbot.policy_types import TownVisitLedger
 from hengbot.town_visit import floor_holds, is_fresh_visit, town_holds
 from hengbot.warrior_optimization import character_intrinsic_flags
+from hengbot.item_reservation import decision_memo
 from hengbot.equipment_optimizer import equipment_identity
 from hengbot.unwanted_kinds import own_book_tvals
 from hengbot import me_powers, town_pack_budget, upkeep_substitute
@@ -1628,8 +1629,14 @@ class ObservationMixin:
         2026-10-31 「Q1の要求値を下げ、受注可能にする」); False reads the full
         requirement the owner lowers from.
         """
-        force = quest_force_rows.resolve(
-            self, snapshot, self._strategy_force_unlowered(snapshot, profile))
+        # The rows are measured once a decision for one board and profile: the pack's retention asks
+        # them for every stack of every selector (n1-c life-255 2026-12-29: 110,000 times in 49 keys).
+        # The profile is kept with its answer, so its id is not another's meanwhile.
+        _profile, resolved = decision_memo(
+            self, "strategy-force-rows", snapshot, id(profile),
+            lambda: (profile, quest_force_rows.resolve(
+                self, snapshot, self._strategy_force_unlowered(snapshot, profile))))
+        force = dict(resolved)
         carry = getattr(self, "_quest_carry_lowered", None) if lowered else None
         if carry is not None and carry[0] == profile.quest_id:
             force = lower_carries(force, carry[1])

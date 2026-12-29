@@ -53,7 +53,7 @@ ADJ_WIS_SAV = (
 
 
 def _pval_total(loadout: "Loadout", flag: int) -> int:
-    return sum(item.item.pval for _, item in loadout.slots if flag in item.flags)
+    return loadout.pval_total(flag)
 
 
 def gear_terms(

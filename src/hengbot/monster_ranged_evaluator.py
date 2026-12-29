@@ -43,6 +43,11 @@ TR_INVULN_ARROW = 145
 TR_IM_DARK = 157
 TR_IM_LITE = 163
 
+# Every flag this module reads (they are all named above).
+RANGED_READ_FLAGS = frozenset(
+    value for name, value in tuple(globals().items()) if name.startswith("TR_")
+) | {OPPOSITION_FLAG}
+
 
 @dataclass(frozen=True)
 class RangedAbilityResult:
@@ -1464,30 +1469,37 @@ def evaluate_warrior_ranged_defense(
     encounters: tuple[EncounterTarget, ...],
     blind: bool = False,
     selection_context: SpellSelectionContext | None = None,
+    selection_memo: dict | None = None,
 ) -> WarriorRangedDefenseResult:
     """Aggregate static ranged exposure over ordinary depth encounters.
 
     Ability choice is uniform because the exact smart-monster selector depends
     on runtime distance, terrain, monster HP and learned player defenses.  The
     result remains explicitly incomplete until that context is supplied.
+
+    ``selection_memo`` (the caller's, for one ``encounters`` and ``selection_context``) keeps each
+    encounter's ability selection, which no loadout changes.
     """
     expected_damage = 0.0
     energy_weighted = 0.0
     status: dict[str, float] = {}
     resource: dict[str, float] = {}
     unsupported: set[str] = set()
-    for encounter in encounters:
+    selection_memo = {} if selection_memo is None else selection_memo
+    for index, encounter in enumerate(encounters):
         monster = encounter.knowledge
         abilities = tuple(sorted(monster.abilities))
         if not abilities or monster.spell_frequency <= 0:
             continue
         if selection_context is None and "STUPID" not in monster.flags:
             unsupported.add("smart-spell-selection-context")
-        selection = (
-            ability_selection_probabilities(monster, selection_context)
-            if selection_context is not None
-            else {ability: 1.0 / len(abilities) for ability in abilities}
-        )
+        selection = selection_memo.get(index)
+        if selection is None:
+            selection = selection_memo[index] = (
+                ability_selection_probabilities(monster, selection_context)
+                if selection_context is not None
+                else {ability: 1.0 / len(abilities) for ability in abilities}
+            )
         attempt_probability = monster.spell_frequency / 100.0
         fail_rate = max(0, 25 - (monster.level + 3) // 4)
         for ability, selection_probability in selection.items():

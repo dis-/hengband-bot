@@ -10,7 +10,7 @@ from hengbot.quest_entry_requirements import allows_overweight, allows_overweigh
 from hengbot.policy_opening import OpeningRouteMixin
 from hengbot.quest_opening_readiness import q34_readiness_rejection_key, released as q34_opening_released
 
-from hengbot.item_reservation import reserved_item_command, decision_memo
+from hengbot.item_reservation import reserved_item_command, decision_memo, decision_view
 from hengbot.magic_eater import absorb_key, planned_throw_key
 from hengbot import quest_give_up, quest_hold_owner, quest_opening_light, quest_sweep_end
 from hengbot import breeder_area_attack, breeder_quest, guardian_viable_memo, locked_doors, me_q1_torch, me_ranged_first, once_quest_recall, quest25_battle, quest_absorbed_attack, quest_early_sweep, quest_find_exit, quest_firing_cells, quest_force_rows, quest_light_areas, quest_one_turn_kill, quest_opening_away, quest_value, quest_ranged_force, quest_room_sweep, quest_summon_answer, quest_summoner_light, quest_sweep_repeat, quest_sweep_target, quest_target_search, random_quest_reserve, speed_dose, threat_tiers, town_travel, tunnel_feasibility
@@ -5863,17 +5863,26 @@ class QuestMixin(OpeningRouteMixin):
                 grids = snapshot.grids
                 if snapshot.store is not None and not grids:
                     grids = self._remembered_grids
-                specials = frozenset(
-                    grid.building_special
-                    for grid in grids.values()
-                    if grid.building_special
-                )
+                specials = self._grids_building_specials(grids)
             cache[identity] = (snapshot, specials)
         if specials:
             return quest_id in specials
         if self._town_map_active(snapshot):
             return bool(self._town_map.quest_building_positions(quest_id))
         return False
+
+    def _grids_building_specials(self, grids) -> frozenset[int]:
+        """The building specials on ``grids``, read once a decision for one map: every probe board of
+        a Home piece is a new snapshot over the same map."""
+        kept = decision_view(self, "building-specials")
+        found = None if kept is None else kept.get(id(grids))
+        if found is None:
+            found = (grids, frozenset(
+                grid.building_special for grid in grids.values() if grid.building_special))
+            # The policy's own map memory grows in place; a board's map does not.
+            if kept is not None and grids is not self._remembered_grids:
+                kept[id(grids)] = found
+        return found[1]
 
     def _fixed_quest_entrance_positions(
         self, snapshot: Snapshot, quest_id: int

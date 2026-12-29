@@ -292,7 +292,7 @@ def expected_weapon_dice_damage(
 
 
 def _pval_total(loadout: Loadout, flag: int) -> int:
-    return sum(owned.item.pval for _, owned in loadout.slots if flag in owned.flags)
+    return loadout.pval_total(flag)
 
 
 def _distributed_bonus(loadout: Loadout, hand_slot: str, attribute: str) -> int:

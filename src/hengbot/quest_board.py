@@ -45,7 +45,13 @@ def shared(policy: Any, snapshot: Any) -> Any:
     from hengbot import mining_loadout  # import cycle (it reads the policy)
     if mining_loadout.hands_lent(policy, snapshot):
         return snapshot
-    # The first board stays in ``boards``, so the ids of what it holds are not used again.
-    key = (tuple(id(getattr(snapshot, name)) for name in _OTHER_FIELDS),
-           tuple(id(stack) for stack in snapshot.inventory if stack.tval not in UNREAD_TVALS))
-    return boards.setdefault(key, snapshot)
+    # The first board stays in ``boards``, so the ids of what it holds are not used again; so does
+    # every board already asked about, whose key is made once (the retention asks one board tens of
+    # thousands of times a town decision: n1-b life-476 2026-12-29).
+    keys = decision_view(policy, "quest-board-keys")
+    kept = keys.get(id(snapshot))
+    if kept is None:
+        kept = keys[id(snapshot)] = (snapshot, (
+            tuple(id(getattr(snapshot, name)) for name in _OTHER_FIELDS),
+            tuple(id(stack) for stack in snapshot.inventory if stack.tval not in UNREAD_TVALS)))
+    return boards.setdefault(kept[1], snapshot)
