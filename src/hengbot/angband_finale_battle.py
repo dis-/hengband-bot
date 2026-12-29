@@ -2850,6 +2850,24 @@ def _close_in_key(policy, snapshot, target) -> str | None:
     return _line_key(policy, snapshot, aim, keep=STAND_MIN_DISTANCE, target=target)
 
 
+def _storm_stays_near(policy, snapshot, target) -> bool:
+    """The Mana Storm battle casts at a target within ``TELEPORT_WITHIN`` instead of teleporting for
+    the distance alone (coordinator 2026-12-29, the reading of the owner's 2026-11-20 「対象が距離2
+    より近づいたとき」 for the SPELL style only): the cast is available (the line shown, the MP, the
+    book), the recall is not counting down and the board is not the 即死 board (deep_teleport
+    ``instant_death_in_fire``: the target's next actions, its blows with its spells).  The battle's
+    other leaves are asked beside this one in ``key`` and are not changed.
+
+    n1-a life-550 (Angband 100F, 2026-12-29 19:58-20:02): 22 of 35 teleports were for the Serpent of
+    Chaos (speed +45, KILL_WALL) within 2 cells, for 25 casts in the whole battle."""
+    from hengbot import deep_teleport, line_of_fire, spell_finale  # import cycle
+    return (finale_style.finale_style(snapshot) == finale_style.SPELL
+            and not leaving(policy, snapshot)
+            and line_of_fire.player_line_shown(policy, snapshot, target)
+            and spell_finale.storm_key(policy, snapshot, target.position) is not None
+            and not deep_teleport.instant_death_in_fire(policy, snapshot))
+
+
 def key(policy, snapshot) -> str | None:
     """The finale's answer on this board, else None (the ladder below)."""
     small = _small_floor(policy, snapshot)
@@ -2876,9 +2894,11 @@ def key(policy, snapshot) -> str | None:
         healed = _quaff(policy, snapshot, angband_finale.STAR_HEALING, STAR_HEAL_REASON)
         if healed is not None:
             return healed
+    near = distance is not None and distance <= TELEPORT_WITHIN
+    storm = near and _storm_stays_near(policy, snapshot, target)
     escape_due = (held.summoned
                   or (player.hp < TELEPORT_BELOW and (held.attacked or held.hit_below))
-                  or (distance is not None and distance <= TELEPORT_WITHIN)
+                  or (near and not storm)
                   or crowded(policy, snapshot, target))
     if escape_due:
         blast = _escape_destruction_key(policy, snapshot, held, target, distance)
@@ -2904,7 +2924,7 @@ def key(policy, snapshot) -> str | None:
         banked = _bank_food_key(policy, snapshot)
         if banked is not None:
             return banked
-    if held.phase == SWEEP:
+    if held.phase == SWEEP and not storm:
         swept = _sweep_key(policy, snapshot, held)
         if swept is not None:
             return swept
@@ -2915,6 +2935,9 @@ def key(policy, snapshot) -> str | None:
         banked = _bank_food_key(policy, snapshot)
         if banked is not None:
             return banked
+    if storm:  # no sweep, map or other blast beside the target: the cast
+        held.shut_boards = 0
+        return _fight_key(policy, snapshot, held, target)
     # The full detection where the teleport landed (after the recovery's heal, which the
     # owner's 2026-11-20 line puts first) and on the last-seen cell (owner 2026-11-23).
     if held.detect_due and target is None and held.phase != SWEEP:
