@@ -18,6 +18,8 @@ from hengbot import realm_spells
 from test_n1b_472_realm_attack_spells_1228_recorded import FIRE_BALL, ON_RAY, RecordedShotsTest
 
 
+# TEST_FAKERY_LINT_ALLOW: recorded-mutated: the life-472 board with the status bar's berserk entry
+# added is the constructed board the module docstring declares.
 def _berserk(raw) -> None:
     raw["player"]["status_bar"] = list(raw["player"].get("status_bar") or []) + [{"key": "berserk"}]
 
