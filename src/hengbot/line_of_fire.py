@@ -247,6 +247,9 @@ READERS = {
         "the 99F/100F Mana Storm at a target known by telepathy or detection alone: cast only down a "
         "line the board shows (coordinator 2026-12-27; n1-a life-550 99F: 32 casts at Oberon through "
         "five unshown grids, none arrived)",
+    ("angband_finale_battle", "_storm_stays_near", "player_line_shown"):
+        "the same Mana Storm at a target within 2 cells: the battle stays beside it only for a cast "
+        "``_fight_key`` makes (coordinator 2026-12-29; n1-a life-550 100F)",
     ("angband_finale_battle", "_exposed", "cell_exposed"):
         "the 99F/100F battle's walks and melts keep out of a strong non-target's line of fire "
         "(owner 2026-11-24 「射線を通さないように近づくないし待つのがただしい」; the target's own "
@@ -373,6 +376,7 @@ SIDES = {
     ("angband_finale_battle", "_opens_line"): "action",
     ("angband_finale_battle", "_wait_cell_fits"): "action",
     ("angband_finale_battle", "_fight_key"): "action",
+    ("angband_finale_battle", "_storm_stays_near"): "action",
     ("angband_finale_battle", "_exposed"): "danger",
     ("angband_finale_battle", "_leave_exposed"): "danger",
     ("melee_finale_battle", "_exposed_to"): "danger",
