@@ -212,6 +212,7 @@ def town_key(policy, snapshot) -> str | None:
     """The town's departure while ``applies``: the preparation, the circuit, or a named stop."""
     from hengbot import angband_finale, finale_prep, finale_teleport_tour  # import cycle
     held = finale_prep.phase(policy)
+    finale_prep.stop_refused_swap(policy)
     if held.step == finale_prep.STOPPED:
         return _stop(policy, snapshot, f"{STOPPED}:{held.stopped}")
     if held.step in finale_prep.STEPS:

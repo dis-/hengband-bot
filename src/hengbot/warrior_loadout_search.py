@@ -1359,7 +1359,13 @@ def _forced_two_handed(item: OwnedEquipment) -> bool:
 
 
 def _finale_ring_choices(legal, pinned, relevant, order) -> list[_Choice]:
-    """The two ring slots as one choice: none, each ring, each pair (a pinned ring kept)."""
+    """The two ring slots as one choice: none, each ring, each pair (a pinned ring kept).
+
+    A pair is one choice whichever hand wears which ring, so it is written with a worn ring in the
+    slot it is worn in.  Written in the ids' order, n1-a life-550's finale set (2026-12-30
+    00:26:14) moved its worn Ring of Speed to the other hand to take the Home's second one: both
+    rings off at once, two slots over the pack's reserve (pack-space-required:2), and the finale's
+    swap step waited for it until town:blocked:repetition."""
     if SLOT_MAIN_RING in pinned and SLOT_SUB_RING in pinned:
         return [_finale_choice(((SLOT_MAIN_RING, pinned[SLOT_MAIN_RING]),
                                 (SLOT_SUB_RING, pinned[SLOT_SUB_RING])), None, relevant,
@@ -1376,9 +1382,11 @@ def _finale_ring_choices(legal, pinned, relevant, order) -> list[_Choice]:
                 continue
             if main is None and sub is not None:
                 continue
-            arrangements = [(main, sub)]
+            crossed = main is not None and sub is not None and (
+                main.equipped_slot == SLOT_SUB_RING or sub.equipped_slot == SLOT_MAIN_RING)
+            arrangements = [(sub, main) if crossed else (main, sub)]
             if pinned:
-                arrangements.append((sub, main))
+                arrangements.append(arrangements[0][::-1])
             for first, second in arrangements:
                 if SLOT_MAIN_RING in pinned and first is not pinned[SLOT_MAIN_RING]:
                     continue
