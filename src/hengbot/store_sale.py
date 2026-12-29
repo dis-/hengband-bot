@@ -93,13 +93,34 @@ def _value_knowledge():
 
 def _named_definition(item, definitions):
     # Strip inscriptions: text there is player input, not an item identity.
-    name = without_trailing_block(item.name)
+    return _definition_named(
+        without_trailing_block(item.name), item.tval, item.sval, _Table(definitions))
+
+
+class _Table:
+    """One of ``_value_knowledge``'s lists as a cache key: the list itself, by identity."""
+
+    __slots__ = ("rows",)
+
+    def __init__(self, rows):
+        self.rows = rows
+
+    def __eq__(self, other):
+        return self.rows is other.rows
+
+    def __hash__(self):
+        return id(self.rows)
+
+
+@lru_cache(maxsize=2048)
+def _definition_named(name, tval, sval, table):
+    """The entry of the longest label in ``name``: every label is searched, so once a name."""
     matches = []
-    for entry in definitions:
-        if 'slot' in entry and entry['slot'] != EGO_SLOTS.get(item.tval):
+    for entry in table.rows:
+        if 'slot' in entry and entry['slot'] != EGO_SLOTS.get(tval):
             continue
         kind = entry.get("base_item")
-        if kind and (kind["type_value"], kind["subtype_value"]) != (item.tval, item.sval):
+        if kind and (kind["type_value"], kind["subtype_value"]) != (tval, sval):
             continue
         # Game 664240d477 dropped trailing spaces from a few lib/edit names
         # (「『死神ももえ』 」, "The Orb of Fate "); compare names stripped.

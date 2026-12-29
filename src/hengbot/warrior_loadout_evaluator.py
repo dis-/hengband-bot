@@ -22,6 +22,7 @@ from hengbot.me_loadout_offense import (
     survival_factor,
 )
 from hengbot.monster_ranged_evaluator import (
+    RANGED_READ_FLAGS,
     SpellSelectionContext,
     WarriorRangedDefenseResult,
     evaluate_warrior_ranged_defense,
@@ -30,6 +31,7 @@ from hengbot.policy_constants import speed_energy
 from hengbot.saving_throw import loadout_saving
 from hengbot.warrior_defense_evaluator import (
     TR_SPEED,
+    BlowReadings,
     WarriorDefenseInputs,
     WarriorDefenseResult,
     evaluate_warrior_defense,
@@ -153,7 +155,7 @@ class WarriorLoadoutResult:
 
 
 def _pval_total(loadout: Loadout, flag: int) -> int:
-    return sum(item.item.pval for _, item in loadout.slots if flag in item.flags)
+    return loadout.pval_total(flag)
 
 
 def constitution_hp_bonus(constitution: int, level: int) -> int:
@@ -434,13 +436,14 @@ class CachedWarriorLoadoutEvaluator:
         defense = self._defense.get(defense_key)
         if defense is None:
             defense = evaluate_warrior_defense(
-                loadout, defense_inputs, self.encounters
+                loadout, defense_inputs, self.encounters,
+                self._blow_readings_table(),
             )
             self._defense[defense_key] = defense
 
         flags = loadout.flags | self.inputs.defense.intrinsic_flags
         player_hp = loadout_max_hp(loadout, self.inputs)
-        ranged_key = (flags, player_hp, defense_inputs.saving_skill)
+        ranged_key = (flags & RANGED_READ_FLAGS, player_hp, defense_inputs.saving_skill)
         ranged = self._ranged.get(ranged_key)
         if ranged is None:
             ranged = evaluate_warrior_ranged_defense(
@@ -449,6 +452,7 @@ class CachedWarriorLoadoutEvaluator:
                 player_hp=player_hp,
                 encounters=self.encounters,
                 selection_context=self.inputs.spell_selection,
+                selection_memo=self.__dict__.setdefault("_selection_memo", {}),
             )
             self._ranged[ranged_key] = ranged
 
@@ -480,6 +484,19 @@ class CachedWarriorLoadoutEvaluator:
         return _combine_warrior_results(
             loadout, self.inputs, melee, defense, ranged, *cached, heal,
             armour=armour)
+
+    def _blow_readings_table(self) -> BlowReadings:
+        # An evaluator restored from a checkpoint has none (``__getstate__``).
+        found = self.__dict__.get("_blow_readings")
+        if found is None:
+            found = self._blow_readings = BlowReadings(self.encounters)
+        return found
+
+    def __getstate__(self) -> dict:
+        """The intermediate tables are not written to the arrival checkpoints: they are refilled
+        by the first questions."""
+        return {name: value for name, value in self.__dict__.items()
+                if name not in {"_blow_readings", "_selection_memo"}}
 
     def _offense_armour(self) -> ArmourMix:
         """The offense encounters' armour mix.  An evaluator restored from a checkpoint pickled

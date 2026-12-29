@@ -54,6 +54,15 @@ TR_VUL_ELEC = 154
 TR_VUL_FIRE = 155
 TR_RES_TIME = 143
 
+# Every flag this module reads (they are all named above): what a set's other flags are changes no
+# defense result.
+DEFENSE_READ_FLAGS = frozenset(
+    value for name, value in tuple(globals().items()) if name.startswith("TR_"))
+# calc_blow_inertia: the damage is reduced for a player this fast or faster.
+INERTIA_RESISTED_SPEED = 130
+# The blows whose damage and side effects read the armour class; every other one reads the flags.
+ARMOUR_READ_EFFECTS = frozenset({"HURT", "SUPERHURT", "SHATTER"})
+
 PROTECTOR_TVALS = frozenset({30, 31, 32, 33, 34, 35, 36, 37, 38})
 
 # Exact average hit chance makes a few AC points dominate whole-loadout
@@ -145,7 +154,7 @@ class WarriorDefenseResult:
 
 
 def _pval_total(loadout: Loadout, flag: int) -> int:
-    return sum(item.item.pval for _, item in loadout.slots if flag in item.flags)
+    return loadout.pval_total(flag)
 
 
 def loadout_armor_class(loadout: Loadout, inputs: WarriorDefenseInputs) -> int:
@@ -262,12 +271,14 @@ def _acid_armor_probability(loadout: Loadout) -> float:
 def warrior_defense_signature(
     loadout: Loadout, inputs: WarriorDefenseInputs
 ) -> tuple[object, ...]:
-    """Return every loadout-dependent input consumed by defense evaluation."""
-    flags = loadout.flags | inputs.intrinsic_flags
+    """Return every loadout-dependent input consumed by defense evaluation, and nothing else: a
+    figure it does not read (a slay, two points of speed on the same side of the INERTIA test)
+    made the same result again under another key."""
+    flags = (loadout.flags | inputs.intrinsic_flags) & DEFENSE_READ_FLAGS
     return (
         loadout_armor_class(loadout, inputs),
         flags,
-        inputs.base_speed + _pval_total(loadout, TR_SPEED),
+        inputs.base_speed + _pval_total(loadout, TR_SPEED) >= INERTIA_RESISTED_SPEED,
         _acid_armor_probability(loadout),
     )
 
@@ -457,7 +468,7 @@ def expected_blow_hp_damage(
             adjusted = _random_scaled_damage(damage, 4, 9)
         elif blow.effect == "TIME" and TR_RES_TIME in flags:
             adjusted = _random_scaled_damage(damage, 4, 9)
-        elif blow.effect == "INERTIA" and speed >= 130:
+        elif blow.effect == "INERTIA" and speed >= INERTIA_RESISTED_SPEED:
             adjusted = _random_scaled_damage(damage, 4, 9)
         elif blow.effect == "CHAOS" and TR_RES_CHAOS in flags:
             adjusted = _chaos_resisted_damage(damage)
@@ -473,23 +484,63 @@ def expected_blow_hp_damage(
     return total / outcomes
 
 
+class BlowReadings:
+    """Each blow's damage and side effects by what they read, for one tuple of ``encounters``.
+
+    The armour class (``ARMOUR_READ_EFFECTS``) or the flags and the saving throw; ACID reads the
+    armour's share of acid too, INERTIA the speed.  The blows are numbered once and a reading holds
+    one list by that number; equal answers are one object: the background worker's searches meet
+    thousands of flag sets under a 1 GiB ceiling (loadout_worker)."""
+
+    __slots__ = ("rows", "size", "tables", "answers")
+
+    def __init__(self, encounters: tuple[EncounterTarget, ...]) -> None:
+        numbers: dict[tuple, int] = {}
+        self.rows = [
+            (encounter, [
+                (blow, numbers.setdefault(
+                    (encounter.knowledge.level, blow.method, blow.effect, blow.dice_num,
+                     blow.dice_sides), len(numbers)))
+                for blow in encounter.knowledge.blows])
+            for encounter in encounters]
+        self.size = len(numbers)
+        self.tables: dict[tuple, list] = {}
+        self.answers: dict[tuple, tuple] = {}
+
+    def table(self, *reading) -> list:
+        found = self.tables.get(reading)
+        if found is None:
+            found = self.tables[reading] = [None] * self.size
+        return found
+
+    def shared(self, damage: float, status: dict, resource: dict) -> tuple:
+        return self.answers.setdefault(
+            (damage, tuple(status.items()), tuple(resource.items())), (damage, status, resource))
+
+
 def evaluate_warrior_defense(
     loadout: Loadout,
     inputs: WarriorDefenseInputs,
     encounters: tuple[EncounterTarget, ...],
+    blow_readings: BlowReadings | None = None,
 ) -> WarriorDefenseResult:
+    """``blow_readings`` (the caller's, made from the same ``encounters``) keeps the blows' answers
+    from loadout to loadout."""
     armor_class = loadout_armor_class(loadout, inputs)
-    flags = loadout.flags | inputs.intrinsic_flags
+    flags = (loadout.flags | inputs.intrinsic_flags) & DEFENSE_READ_FLAGS
     speed = inputs.base_speed + _pval_total(loadout, TR_SPEED)
     acid_probability = _acid_armor_probability(loadout)
+    readings = BlowReadings(encounters) if blow_readings is None else blow_readings
+    by_armour = readings.table("AC", armor_class)
+    by_flags = readings.table("FLAGS", flags, inputs.saving_skill)
     expected = 0.0
     energy_weighted = 0.0
     unsupported: set[str] = set()
     status_exposure: dict[str, float] = {}
     resource_exposure: dict[str, float] = {}
-    for encounter in encounters:
+    for encounter, blows in readings.rows:
         race = encounter.knowledge
-        for blow in race.blows:
+        for blow, number in blows:
             if blow.effect not in MODELLED_HP_EFFECTS:
                 unsupported.add(blow.effect or "NONE")
             hit_probability = monster_melee_hit_chance(
@@ -499,23 +550,38 @@ def evaluate_warrior_defense(
                 * EQUIPMENT_HIT_AVOIDANCE_AC_NUMERATOR
                 // EQUIPMENT_HIT_AVOIDANCE_AC_DENOMINATOR,
             )
-            blow_damage = encounter.weight * hit_probability * expected_blow_hp_damage(
-                blow,
-                monster_level=race.level,
-                armor_class=armor_class,
-                flags=flags,
-                acid_armor_probability=acid_probability,
-                speed=speed,
-            )
+            if blow.effect in ARMOUR_READ_EFFECTS:
+                table = by_armour
+            elif blow.effect == "ACID":
+                table = readings.table("ACID", flags, inputs.saving_skill, acid_probability)
+            elif blow.effect == "INERTIA":
+                table = readings.table(
+                    "INERTIA", flags, inputs.saving_skill, speed >= INERTIA_RESISTED_SPEED)
+            else:
+                table = by_flags
+            reading = table[number]
+            if reading is None:
+                reading = table[number] = readings.shared(
+                    expected_blow_hp_damage(
+                        blow,
+                        monster_level=race.level,
+                        armor_class=armor_class,
+                        flags=flags,
+                        acid_armor_probability=acid_probability,
+                        speed=speed,
+                    ),
+                    *_blow_side_effect_exposure(
+                        blow,
+                        monster_level=race.level,
+                        armor_class=armor_class,
+                        flags=flags,
+                        saving_skill=inputs.saving_skill,
+                    ),
+                )
+            hp_damage, status, resource = reading
+            blow_damage = encounter.weight * hit_probability * hp_damage
             expected += blow_damage
             energy_weighted += blow_damage * speed_energy(race.speed)
-            status, resource = _blow_side_effect_exposure(
-                blow,
-                monster_level=race.level,
-                armor_class=armor_class,
-                flags=flags,
-                saving_skill=inputs.saving_skill,
-            )
             occurrence_weight = encounter.weight * hit_probability
             for name, value in status.items():
                 status_exposure[name] = status_exposure.get(name, 0.0) + occurrence_weight * value

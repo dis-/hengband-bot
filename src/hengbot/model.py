@@ -870,10 +870,13 @@ BAD_PSEUDO_FEELINGS = frozenset({"broken", "terrible", "worthless", "cursed"})
 LIGHT_RADIUS_BY_FLAG = ((77, 1), (122, 2), (123, 3))  # TR_LITE_1/2/3
 DARKNESS_RADIUS_BY_FLAG = ((124, 1), (125, 2), (126, 3))  # TR_LITE_M1/M2/M3
 TR_DARK_SOURCE = 146
+_RADIUS_FLAGS = frozenset(flag for flag, _ in (*LIGHT_RADIUS_BY_FLAG, *DARKNESS_RADIUS_BY_FLAG))
 
 
 def flag_light_radius(flags: frozenset[int]) -> int:
     """The radius ``flags`` add (ItemEntity::get_lite_radius without the ego)."""
+    if _RADIUS_FLAGS.isdisjoint(flags):
+        return 0
     radius = -sum(value for flag, value in DARKNESS_RADIUS_BY_FLAG if flag in flags)
     if TR_DARK_SOURCE not in flags:
         radius += sum(value for flag, value in LIGHT_RADIUS_BY_FLAG if flag in flags)

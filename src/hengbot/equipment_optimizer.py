@@ -450,6 +450,68 @@ class HandConfiguration:
         return "empty"
 
 
+class _LoadoutReading:
+    """The sums and unions over one loadout's pieces, each made on its first question."""
+
+    __slots__ = ("loadout", "_by_slot", "_item_ids", "_flags", "_non_ring_flags", "_pvals")
+
+    def __init__(self, loadout: "Loadout") -> None:
+        self.loadout = loadout
+        self._by_slot = self._item_ids = self._flags = None
+        self._non_ring_flags = self._pvals = None
+
+    def by_slot(self) -> dict[str, OwnedEquipment]:
+        if self._by_slot is None:
+            # The first piece of a slot stands (``setdefault``).
+            found: dict[str, OwnedEquipment] = {}
+            for name, item in self.loadout.slots:
+                found.setdefault(name, item)
+            self._by_slot = found
+        return self._by_slot
+
+    def item_ids(self) -> frozenset[str]:
+        if self._item_ids is None:
+            self._item_ids = frozenset([item.id for _, item in self.loadout.slots])
+        return self._item_ids
+
+    def flags(self) -> frozenset[int]:
+        if self._flags is None:
+            self._flags = frozenset().union(*[item.item.known_flags for _, item in self.loadout.slots])
+        return self._flags
+
+    def non_ring_flags(self) -> frozenset[int]:
+        if self._non_ring_flags is None:
+            self._non_ring_flags = frozenset().union(*[
+                item.item.known_flags for name, item in self.loadout.slots if name not in RING_SLOTS])
+        return self._non_ring_flags
+
+    def pval_total(self, flag: int) -> int:
+        if self._pvals is None:
+            totals: dict[int, int] = {}
+            for _, owned in self.loadout.slots:
+                pval = owned.item.pval
+                if pval:
+                    for each in owned.item.known_flags:
+                        totals[each] = totals.get(each, 0) + pval
+            self._pvals = totals
+        return self._pvals.get(flag, 0)
+
+
+# The reading of the loadout asked last.  The search evaluates one loadout at a time and asks its
+# flags, slots and pval sums tens of times (n1-b life-476 2026-12-29: 55,296 sets, half of a 28 s
+# town decision).  One reading only, and none kept on the loadouts: a search holds every set it
+# compares, and a flag set on each of them is hundreds of MB.
+_last_reading: _LoadoutReading | None = None
+
+
+def _reading_of(loadout: "Loadout") -> _LoadoutReading:
+    global _last_reading
+    reading = _last_reading
+    if reading is None or reading.loadout is not loadout:
+        reading = _last_reading = _LoadoutReading(loadout)
+    return reading
+
+
 @dataclass(frozen=True)
 class Loadout:
     slots: tuple[tuple[str, OwnedEquipment], ...]
@@ -458,25 +520,22 @@ class Loadout:
     @property
     def non_ring_flags(self) -> frozenset[int]:
         """The flags of the pieces outside the ring slots (``RING_EXCLUDED_ABILITIES``)."""
-        result: set[int] = set()
-        for name, item in self.slots:
-            if name not in RING_SLOTS:
-                result.update(item.flags)
-        return frozenset(result)
+        return _reading_of(self).non_ring_flags()
 
     def item_at(self, slot: str) -> OwnedEquipment | None:
-        return next((item for name, item in self.slots if name == slot), None)
+        return _reading_of(self).by_slot().get(slot)
 
     @property
     def item_ids(self) -> frozenset[str]:
-        return frozenset(item.id for _, item in self.slots)
+        return _reading_of(self).item_ids()
 
     @property
     def flags(self) -> frozenset[int]:
-        result: set[int] = set()
-        for _, item in self.slots:
-            result.update(item.flags)
-        return frozenset(result)
+        return _reading_of(self).flags()
+
+    def pval_total(self, flag: int) -> int:
+        """The sum of the pvals of the pieces with ``flag``."""
+        return _reading_of(self).pval_total(flag)
 
 
 def light_source_quality(loadout: Loadout) -> int:
@@ -1491,7 +1550,7 @@ FINALE_IMMUNITY_ELEMENT = {40: 48, 41: 49, 42: 50, 43: 51, 157: 55, 163: 54}
 
 
 def _stat_bonus(loadout: Loadout, flag: int) -> int:
-    return sum(item.item.pval for _, item in loadout.slots if flag in item.flags)
+    return loadout.pval_total(flag)
 
 
 # Owner 2026-11-21 「過剰な加速よりもまず知力を十分上げることを優先して」 and 「成功率95%まで」: the
