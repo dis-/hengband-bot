@@ -54,6 +54,11 @@ _GRID_TERRAIN_NAMES = (
     "up_stairs",
     "wall",
 )
+# The Pattern (TerrainDefinitions.jsonc PATTERN_START, PATTERN_1-4, PATTERN_END, PATTERN_OLD,
+# PATTERN_EXIT, PATTERN_CORRUPTED).  The board sends its MOVE flag, but pattern_seq
+# (floor/pattern-walk.cpp) refuses a step onto it from outside, with no turn passing, except onto
+# the start, which asks to walk it whole, and the exit.  The bot does not walk the Pattern.
+PATTERN_TERRAIN_IDS = frozenset(range(65, 74))
 _GRID_SIDECAR_NAMES = {
     "m": "monster_index",
     "o": "object_count",
@@ -927,7 +932,7 @@ class StoreState:
 class GridState:
     position: Position
     known: bool
-    passable: bool
+    passable: bool  # the player can walk onto it: MOVE terrain that is not the Pattern
     wall: bool
     has_monster: bool
     has_down_stairs: bool
@@ -980,6 +985,13 @@ class GridState:
         (granite/veins carry the wall flag; rubble does not) and clears quickly
         (tunnel power 10). We tunnel through it with 'T'+direction."""
         return self.can_dig and not self.wall and not self.passable
+
+    @property
+    def crossable(self) -> bool:
+        """Open ground for a projection and for a flying monster: ``passable``, and the Pattern,
+        which stops the player's walk only (it has PROJECTION, and monster_can_cross_terrain,
+        monster-info.cpp, lets a CAN_FLY monster over it)."""
+        return self.passable or (self.known and self.terrain_id in PATTERN_TERRAIN_IDS)
 
     @property
     def is_descent(self) -> bool:
@@ -1183,16 +1195,17 @@ def _grid_state_from_record(grid_data: Mapping[str, Any]) -> GridState:
         terrain.get("los", terrain.get("move", False))
     )
     door = known and _as_bool(terrain.get("door", False))
+    terrain_id = int(grid_data.get("terrain_id", -1))
     return GridState(
         position=pos,
         known=known,
-        passable=move,
+        passable=move and terrain_id not in PATTERN_TERRAIN_IDS,
         wall=known and _as_bool(terrain.get("wall", False)),
         has_monster=known and monster_index > 0,
         has_down_stairs=known and _as_bool(terrain.get("down_stairs", False)),
         has_up_stairs=known and _as_bool(terrain.get("up_stairs", False)),
         unsafe=known and _as_bool(flags.get("unsafe", False)),
-        terrain_id=int(grid_data.get("terrain_id", -1)),
+        terrain_id=terrain_id,
         is_closed_door=door and not move,
         is_door=door,
         trap=known and _as_bool(terrain.get("trap", False)),

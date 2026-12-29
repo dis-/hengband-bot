@@ -62,7 +62,7 @@ A monster ``r`` grids from the blast centre (a breath: dist_to_line from the
 ray) takes ``(dam + r) / (r + 1)`` (effect-monster.cpp
 make_description_of_affecred_monster); the falloff is applied to the damage
 after resistance (an approximation: the game reduces before resisting).
-Walls are the board's impassable grids; an unknown grid blocks.
+Walls are the board's grids not ``crossable``; an unknown grid blocks.
 
 The decision (``key``): the best area option is used only when its group
 score is strictly larger than the best one-target answer the caller could
@@ -144,7 +144,7 @@ class Means:
 def _blocker(snapshot):
     def blocks(pos: Position) -> bool:
         grid = snapshot.grids.get(pos)
-        return grid is None or not grid.passable
+        return grid is None or not grid.crossable
     return blocks
 
 
