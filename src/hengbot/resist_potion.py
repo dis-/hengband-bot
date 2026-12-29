@@ -41,6 +41,8 @@ from hengbot import ability_sources
 from hengbot import destruction_use, healing_reserve, me_ranged_first, threat_tiers
 from hengbot.item_reservation import reserved_item_command
 from hengbot.model import SV_POTION_RESISTANCE, TVAL_POTION
+from hengbot.monster_ranged_evaluator import ABILITY_ATTRIBUTE
+from hengbot.oneshot_breath import ELEMENT_OF
 from hengbot.policy_constants import OPPOSITION_ABILITY
 
 
@@ -58,6 +60,8 @@ ELEMENTS = tuple(
     Element(f"resist_{name}", name, frozenset({f"BR_{name.upper()}", f"BA_{name.upper()}"}))
     for name in ("acid", "elec", "fire", "cold", "pois")
 )
+# The evaluator's attribute -> the element of the potion that lowers it.
+ATTACK_ELEMENT = {**ELEMENT_OF, "ICE": "cold"}
 
 
 def _held(snapshot):
@@ -79,6 +83,36 @@ def covered(player) -> bool:
     bar = player.status_bar
     return bar is not None and all(
         element.bar in bar or element.immunity in player.immunities for element in ELEMENTS)
+
+
+def covered_against_shown(policy, snapshot) -> bool:
+    """「効いている間は飲みません」 on a board of the 99F/100F battle: every element that an awake
+    hostile on the board (seen or detected) attacks with by a breath, ball or bolt is on the bar or
+    immune.  Nuclear waste reads the poison layers and the ice bolt the cold ones
+    (player-status-resist.cpp calc_nuke_damage_rate; effect-player-resist-hurt.cpp).  A race the
+    bot does not know asks for all five (``covered``); no bar to read is not covered.
+
+    n1-a life-550 (Angband 100F, 2026-12-29 19:58-20:02): 15 potions in one battle, 8 of them for a
+    lapsed fire, cold or electricity while poison, the only one of the five the Serpent of Chaos
+    (BR_NUKE) meets, still ran."""
+    player = snapshot.player
+    bar = player.status_bar
+    if bar is None:
+        return False
+    if covered(player):
+        return True
+    for monster in (*snapshot.visible_monsters, *snapshot.detected_monsters):
+        if not monster.hostile or monster.asleep:
+            continue
+        knowledge = policy._monrace_knowledge.get(monster.race_id)
+        if knowledge is None:
+            return False
+        for ability in knowledge.abilities:
+            element = ATTACK_ELEMENT.get(ABILITY_ATTRIBUTE.get(ability))
+            if (element is not None and f"resist_{element}" not in bar
+                    and element not in player.immunities):
+                return False
+    return True
 
 
 def quaff_key(policy, snapshot, reason: str) -> str | None:

@@ -188,7 +188,7 @@ class OnePlace(unittest.TestCase):
             "_resurvey_key", "_stand_key", "_stalemate_destruction_key", "pocket_key",
             "_close_in_key", "_survey_key", "_stalemate_key")}
         with mock.patch("hengbot.haste_read.hasted", return_value=True), \
-                mock.patch("hengbot.resist_potion.covered", return_value=True), \
+                mock.patch("hengbot.resist_potion.covered_against_shown", return_value=True), \
                 mock.patch("hengbot.line_of_fire.player_reaches", return_value=False):
             return self.asked(
                 lambda: battle._fight_key(self.policy, self.board(1), self.held, self.target),

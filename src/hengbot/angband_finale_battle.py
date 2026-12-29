@@ -2247,7 +2247,7 @@ def _fight_key(policy, snapshot, held: Battle, target) -> str | None:
         dose = speed_dose.key(policy, snapshot, HASTE_REASON)
         if dose is not None:
             return dose
-    if not resist_potion.covered(snapshot.player):
+    if not resist_potion.covered_against_shown(policy, snapshot):
         drink = resist_potion.quaff_key(policy, snapshot, RESIST_REASON)
         if drink is not None:
             return drink
