@@ -5292,7 +5292,7 @@ class CombatMixin:
                         through_walls
                         or grid is None
                         or not grid.known
-                        or grid.passable
+                        or grid.crossable
                         or grid.is_door
                     ):
                         seen.add(cell)
@@ -5382,7 +5382,7 @@ class CombatMixin:
                         through_walls
                         or grid is None
                         or not grid.known
-                        or grid.passable
+                        or grid.crossable
                         or grid.is_door
                     ):
                         seen.add(cell)

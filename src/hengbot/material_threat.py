@@ -70,4 +70,4 @@ def may_multiply_next_turn(policy, snapshot, monster) -> bool:
 
 def _enterable(snapshot, cell, through_walls: bool) -> bool:
     grid = snapshot.grid_at(cell)
-    return through_walls or grid is None or not grid.known or grid.passable
+    return through_walls or grid is None or not grid.known or grid.crossable
