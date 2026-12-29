@@ -604,6 +604,20 @@ def _check_calibration(policy, snapshot, held) -> None:
         _stop(policy, held, f"check:{answer}")
 
 
+def stop_refused_swap(policy) -> None:
+    """The town's departure asked while the swap step waits (finale_hold ``town_key``): a rest of the
+    swap only the pack's room refuses, with no exchange under way, stops the phase by the planner's
+    own blocker (``swap:pack-space-required:<slots>``).  No town work is left to make that room;
+    n1-a life-550 (2026-12-30 00:26-00:27) waited for it until town:blocked:repetition."""
+    from hengbot import equipment_target
+    held = getattr(policy, STATE, None)
+    if held is None or held.step != SWAP or policy._equipment_transaction_session is not None:
+        return
+    blockers = equipment_target.loadout_target_blockers(policy)
+    if blockers and all(blocker.startswith("pack-space-required:") for blocker in blockers):
+        _stop(policy, held, f"{SWAP}:{blockers[0]}")
+
+
 def departure_reached(policy, snapshot) -> None:
     """The town's Word of Recall read while a step before ``recall`` runs: the town had nothing
     left to do for that step, so the phase stops and the 95F departure goes on."""
