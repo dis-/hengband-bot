@@ -23629,13 +23629,6 @@
     ],
     "delegation": "selected child; no independent success"
   },
-  "threat_tiers.py:_strong_from_contact": {
-    "classification": "data",
-    "rows": [
-      "data/no-independent-credit"
-    ],
-    "delegation": "selected child; no independent success"
-  },
   "threat_tiers.py:_with_path_memo": {
     "classification": "data",
     "rows": [
@@ -23761,6 +23754,13 @@
       "survival"
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "threat_tiers.py:strong_from_contact": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
   },
   "threat_tiers.py:supply_fight_key": {
     "classification": "producer",

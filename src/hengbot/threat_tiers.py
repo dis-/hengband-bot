@@ -872,11 +872,12 @@ APPROACH_REASON = SENSED_LEAVE_PREFIX + "approach-destruction"
 STRONG_ON_THE_WAY = (T1, T2)
 
 
-def _strong_from_contact(policy, snapshot, monster, *, thrifty: bool) -> bool:
+def strong_from_contact(policy, snapshot, monster, *, thrifty: bool) -> bool:
     """``monster`` on its own, judged from contact, cannot be won against, or (not under the
     *Destruction* thrift) is beaten only with supplies (``STRONG_ON_THE_WAY``): the one reading of
     a 強敵 a use is made for though it is not the T1 gone to (``on_the_way``,
-    ``closing_summoner_destruction_key``)."""
+    ``closing_summoner_destruction_key``), of the finale's strong non-targets
+    (angband_finale_battle ``shunned``) and of 「他の強敵」 (``lone_good_drop_t2``)."""
     reading = tiered(policy, snapshot, [monster], contact=True)
     return cannot_win(reading, snapshot.player.hp) or (
         not thrifty and reading.tier in STRONG_ON_THE_WAY)
@@ -901,7 +902,7 @@ def closing_summoner_destruction_key(policy, snapshot, summoners) -> str | None:
     thrifty = destruction_means.thrift_holds(policy, snapshot)
     leaving = [monster for monster in summoners
                if not destruction_use.spares(policy, snapshot, monster)
-               and _strong_from_contact(policy, snapshot, monster, thrifty=thrifty)]
+               and strong_from_contact(policy, snapshot, monster, thrifty=thrifty)]
     if not leaving or not destruction_use.usable(policy, snapshot, leaving=leaving):
         return None
     return destruction_use.loot_then_use(policy, snapshot, leaving).key
@@ -930,7 +931,7 @@ def on_the_way(policy, snapshot, targets) -> list:
                 or not destruction_use.in_sure_radius(snapshot, monster)
                 or destruction_use.spares(policy, snapshot, monster)):
             continue
-        if _strong_from_contact(policy, snapshot, monster, thrifty=thrifty):
+        if strong_from_contact(policy, snapshot, monster, thrifty=thrifty):
             met.append(monster)
     return met
 
@@ -1527,12 +1528,8 @@ def lone_good_drop_t2(policy, snapshot, hostiles, raw: Assessment | None = None)
         return None
     if tiered(policy, snapshot, [target], contact=True).tier != T2:
         return None
-    hp = snapshot.player.hp
     for other in hostiles:
-        if other.index == target.index:
-            continue
-        reading = tiered(policy, snapshot, [other], contact=True)
-        if reading.tier in STRONG_ON_THE_WAY or cannot_win(reading, hp):
+        if other.index != target.index and strong_from_contact(policy, snapshot, other, thrifty=False):
             return None
     return target
 

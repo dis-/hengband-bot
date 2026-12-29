@@ -18014,11 +18014,21 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         status-cure potions are deliberately NOT part of the ledger.  Every
         finder requires ``aware`` — an unidentified copy cannot be
         deliberately read, so it is not a supply; food and stairs are not
-        consumable supplies either."""
+        consumable supplies either.
+
+        A Recall in hand counts where the finale closes its read too (finale_prep
+        ``recall_closed`` refuses the use, not the supply), and so does the absorbed
+        Teleportation the escapes cast now (relocation_means ``absorbed_teleportation``), at the
+        reliability line (``absorbed_reliable``).
+        n1-d life-028 (Angband 100F, 2026-12-29 03:20:53): 10 Recall scrolls and 65 absorbed
+        teleports in hand read as nothing left, and the stand walk answered its warning 'y'."""
+        from hengbot import relocation_means  # import cycle
         return (
             self._find_teleport_scroll(snapshot) is None
             and self._find_phase_scroll(snapshot) is None
-            and self._find_recall_scroll(snapshot) is None
+            and self._recall_in_hand(snapshot) is None
+            and (relocation_means.absorbed_teleportation(self, snapshot) is None
+                 or not relocation_means.absorbed_reliable(self, snapshot))
         )
 
     def _claim_engagement_avoid_cells(
