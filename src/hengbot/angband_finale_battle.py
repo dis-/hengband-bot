@@ -496,7 +496,12 @@ def shunned(policy, snapshot) -> list:
     other than the floor's target by race (``others``: Oberon on 99F, the Serpent on 100F are never
     in it; the target's line is the tactic's own, 先手 and the stand), known by sight, telepathy or
     detection, with a ranged attack or a summon (what a line of fire carries), strong alone from
-    contact (threat_tiers ``STRONG_ON_THE_WAY``: T1, or T2 -- beaten only with supplies)."""
+    contact (threat_tiers ``strong_from_contact``: T1, T2 -- beaten only with supplies --, or a tier
+    left undecided for its cost that cannot be won, owner 2026-11-08 「勝てないと分かれば離脱」).
+
+    n1-d life-028 (Angband 100F, 2026-12-29 03:20:52-53): Morgoth alone read no tier ("cost") on
+    all his boards and was never in it; the stand (38,24) was drawn on his own column beside the
+    Serpent, the walk entered both lines at (42,20), and his spells and a breath killed."""
     from hengbot import threat_tiers
     from hengbot.item_reservation import decision_memo
 
@@ -505,8 +510,7 @@ def shunned(policy, snapshot) -> list:
         for monster in others(snapshot):
             if monster.max_ranged_damage <= 0 and not monster.can_summon:
                 continue
-            reading = threat_tiers.tiered(policy, snapshot, [monster], contact=True)
-            if reading.tier in threat_tiers.STRONG_ON_THE_WAY:
+            if threat_tiers.strong_from_contact(policy, snapshot, monster, thrifty=False):
                 found.append(monster)
         return tuple(found)
     return list(decision_memo(policy, "angband_finale_battle.shunned", snapshot, None, compute))
@@ -541,16 +545,23 @@ def _battle_veto(policy, snapshot) -> frozenset:
       strong-monster ranges, left out (the target's would keep the battle off the monster it must
       give a line to, 「サーペントには射線を通さなければならない」; the others' are their line of fire,
       ``_exposed``);
-    * ``_unseen_attack_area_veto`` -- an unseen attacker's area: kept.
+    * ``_unseen_attack_area_veto`` -- an unseen attacker's area: kept;
+    * the cells a weapon warning was refused on (policy ``_warning_step_refused``): kept, else the
+      walk chose one again and ``_step_toward`` answered its wait (warning:blocked-step).
 
     The ground's own harm (damaging terrain, traps, lava) is the walk's step test
-    (``_walkable_neighbors`` with ``allow_damaging=False``, policy ``_step_toward``'s warning
-    gate), not this veto, and is unchanged.  n1-c life-221 (Angband 100F, 2026-11-24 08:51): the
-    1156 vetoed cells left no way from (29,60) to the three stands south of the Serpent at
-    (29,48); the battle held 120 boards and stopped (stationary:exhausted)."""
+    (``_walkable_neighbors`` with ``allow_damaging=False``), not this veto, and is unchanged.
+    n1-c life-221 (Angband 100F, 2026-11-24 08:51): the 1156 vetoed cells left no way from
+    (29,60) to the three stands south of the Serpent at (29,48); the battle held 120 boards and
+    stopped (stationary:exhausted)."""
     from hengbot import left_cells
-    return frozenset(left_cells.refused(policy, snapshot)) | frozenset(
-        policy._unseen_attack_area_veto(snapshot))
+    from hengbot.item_reservation import decision_memo
+    warned = decision_memo(
+        policy, "angband_finale_battle.warned", snapshot, None,
+        lambda: frozenset(cell for cell in snapshot.grids
+                          if policy._warning_step_refused(snapshot, cell)))
+    return (frozenset(left_cells.refused(policy, snapshot))
+            | frozenset(policy._unseen_attack_area_veto(snapshot)) | warned)
 
 
 def _safe_step(policy, snapshot, is_goal, *, avoid=frozenset()) -> Position | None:
@@ -2094,9 +2105,11 @@ def _line_key(policy, snapshot, goal: Position, *, keep: int = 0, target=None,
         # Equal game distances (its halved minor axis) are told apart by the straight line.
         line = (goal.y - cell.y) ** 2 + (goal.x - cell.x) ** 2
         if cell in walkable:
-            # A cell the walk left (``_left_cells``), or one in a strong non-target's line of fire
-            # (``_exposed``, owner 2026-11-24 「射線を通さないように近づく」).
-            if cell not in avoid and not (guarded and _exposed(policy, snapshot, cell)):
+            # A cell the walk left (``_left_cells``), one a weapon warning was refused on, or one in
+            # a strong non-target's line of fire (``_exposed``, owner 2026-11-24
+            # 「射線を通さないように近づく」).
+            if (cell not in avoid and not policy._warning_step_refused(snapshot, cell)
+                    and not (guarded and _exposed(policy, snapshot, cell))):
                 options.append((nearer, line, 0, cell.y, cell.x))
             continue
         grid = snapshot.grids.get(cell)
