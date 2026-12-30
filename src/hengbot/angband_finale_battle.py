@@ -39,7 +39,8 @@ The per-board order (``key``), the first that answers wins:
     target used (angband_finale ``restore_mana_overspent``), with the teleports down to the
     reserve kept for the recall's countdown (``teleports_out``: scrolls plus absorbed Staff of
     Teleportation charges at ``LEAVE_TELEPORT_RESERVE`` or fewer; owner 2026-11-21, the reserve
-    coordinator 2026-12-17),
+    coordinator 2026-12-17), with no Potion of Healing or *Healing* and no absorbed Healing left
+    (``heals_out``, supervisor 2026-12-31),
     or hungry with nothing to eat (``starving_out``, owner 2026-11-21 「空腹で死ぬ前に帰還する
     ように修正」), or with no way to the target's last-seen cell out of a strong non-target's
     lines of fire after the wait out of them (``shut_out``, coordinator 2026-12-12), and nowhere
@@ -1025,6 +1026,23 @@ def teleports_out(policy, snapshot) -> bool:
     return left is not None and left <= LEAVE_TELEPORT_RESERVE
 
 
+def heals_out(policy, snapshot) -> bool:
+    """The leave for want of heals (supervisor 2026-12-31, the battle floor's half of the owner's
+    2026-11-25 (b)-5 「回復の薬が尽きたら帰還する」): no Potion of Healing and no *Healing* carried
+    (finale_descent ``healing_spent``, the descent's and the relay floor's own line), and no charge
+    left of the absorbed Healing that ``_heal`` casts before them.  A list a Restore Mana made
+    stale counts as charges until it is read again, as in ``teleports_out``.
+
+    n1-e life-035 (Angband 100F, 2026-12-31): the last *Healing* was drunk at turn 7055319; the
+    battle teleported and walked back with nothing to heal by until the death at 7056354."""
+    from hengbot import finale_descent  # import cycle
+    if not finale_descent.healing_spent(snapshot):
+        return False
+    stale = me_device_attacks.stale_kinds(policy)
+    return not any(row.power[0] in stale or me_capability.charges(policy, snapshot, *row.power) > 0
+                   for row in me_capability.cast_rows(policy, snapshot, angband_finale.HEALING))
+
+
 def _recall(policy, snapshot) -> str | None:
     """Word of Recall under the directive's two cases (once_quest_recall.read_key, deliberate:
     this rule decided the leave)."""
@@ -1145,6 +1163,8 @@ def recall_permitted(policy, snapshot) -> bool:
         # Owner 2026-11-21 (LOCKED) 「100Fへ降りる前に巻物を補給する」 and its addition: with no
         # scroll and no absorbed staff charge left, recall and resupply (finale_prep in town).
         or teleports_out(policy, snapshot)
+        # Supervisor 2026-12-31: no healing potion of either kind left (``heals_out``).
+        or heals_out(policy, snapshot)
         # Owner 2026-11-21 (LOCKED) 「空腹で死ぬ前に帰還するように修正」: hungry with nothing to eat.
         or starving_out(policy, snapshot)
         # Coordinator 2026-12-12: no way to the target out of the strong non-targets' lines
@@ -3136,6 +3156,7 @@ def _recall_record(policy, snapshot) -> tuple:
     cases = (("quest-done", angband_finale.quest_done(snapshot)),
              ("restore-mana-overspent", angband_finale.restore_mana_overspent(policy, snapshot)),
              ("teleports-out", teleports_out(policy, snapshot)),
+             ("heals-out", heals_out(policy, snapshot)),
              ("starving-out", starving_out(policy, snapshot)),
              ("shut-out", shut_out(policy, snapshot)),
              ("spell-out", spell_out(policy, snapshot)),
