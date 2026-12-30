@@ -105,7 +105,6 @@ class StormTooClose(unittest.TestCase):
                 battle.key(policy, board)
             self.assertEqual(policy.last_reason, battle.TELEPORT_REASON, field)
 
-    # TEST_FAKERY_LINT_ALLOW: recorded-mutated: the recorded board's MP lowered below a cast
     def test_the_restore_mana_in_the_teleports_place(self):
         """DECLARED CONSTRUCTED on 26501661 (the Serpent adjacent, the Restore Mana of the record in
         the pack): the MP below a cast.  Coordinator 2026-12-30: the quaff there, not the
