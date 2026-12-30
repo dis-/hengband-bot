@@ -19,7 +19,8 @@ own quantity where it is a count, but the count holds only what the definition c
 | policy_equipment._optimizer_destruction_means | the absorbed power, else the owned staff per loadout |
 |                                               | at the definition's skill (``staff_gate``)           |
 | destruction_use.usable / key (the means part) | the absorbed cast, else a reliable carried staff     |
-| ``departure_carried`` (the 50F+ arrivals)     | ``carried``: the definition without the Home staves  |
+| ``departure_carried`` (the 50F+ arrivals)     | ``carried``: the definition without the Home's       |
+|                                               | staves and spell book                                |
 
 ``supplies(item)`` is the definition's test of one item: the departure's purchase, the Home-first
 take and their quantities count only an item that adds a means (a staff the worn loadout makes
@@ -63,6 +64,7 @@ STAFF = (TVAL_STAFF, SV_STAFF_DESTRUCTION)
 POWER = ("staff", SV_STAFF_DESTRUCTION)
 STAFF_LEVEL = 50             # BaseitemDefinitions.jsonc id 307
 HOME_STAFF = "_destruction_home_staves"  # the last complete Home catalogue's known staves
+HOME_BOOK = "_destruction_home_books"    # ... and its books of the *Destruction* spell
 
 
 # -- the kinds --------------------------------------------------------------------
@@ -116,6 +118,38 @@ def staff_home_known(policy, snapshot) -> tuple:
 def staff_home_items(policy, snapshot) -> tuple:
     """The Home's charged staves, in town only (``staff_home_known``)."""
     return charged_staves(staff_home_known(policy, snapshot))
+
+
+def spell_books(policy, snapshot, items) -> tuple:
+    """The stacks of ``items`` that are the book of the realm's *Destruction* spell."""
+    from hengbot import realm_spells
+
+    kind = realm_spells.destruction_book(policy, snapshot)
+    return () if kind is None else tuple(
+        item for item in items if (item.tval, item.sval) == kind and item.aware and item.count > 0)
+
+
+def home_spell_book(policy, snapshot):
+    """The Home's book of the *Destruction* spell, in town only and as the Home's staves are known
+    (the page knowledge, else the last complete catalogue's: ``HOME_BOOK``), else None.  A book no
+    expedition takes out (realm_spell_book ``shelved``) is none."""
+    if not snapshot.in_town:
+        return None
+    from hengbot import realm_spell_book
+
+    books = (spell_books(policy, snapshot, getattr(policy, "_home_knowledge_items", ()))
+             if getattr(policy, "_home_knowledge_current", False)
+             else getattr(policy, HOME_BOOK, ()) or ())
+    return next((book for book in books
+                 if not realm_spell_book.shelved(policy, snapshot, book)), None)
+
+
+def observe_home(policy, snapshot) -> None:
+    """A complete Home catalogue in town: keep its known staves and *Destruction* spell books."""
+    if snapshot.in_town and getattr(policy, "_home_knowledge_current", False):
+        items = getattr(policy, "_home_knowledge_items", ())
+        setattr(policy, HOME_STAFF, known_staves(items))
+        setattr(policy, HOME_BOOK, spell_books(policy, snapshot, items))
 
 
 # -- the recharge (owner 2026-11-28 「盗賊が破壊の杖をチャージして使い回せるようにして」) ----------
@@ -268,7 +302,22 @@ class Means:
         """The Chaos Warrior's Word of Destruction casts (realm_spells ``destruction_spell_uses``:
         reliable at 80%+, the mana above the escape reserve; supervisor 2026-12-14, owner
         「n1-aは魔道具術師以外を選択する必要がある」): counted wherever the absorbed power's
-        charges are (``power_uses``), regenerating as they do."""
+        charges are (``power_uses``), regenerating as they do.
+
+        In town the Home's copy of its book counts as a Home staff does (owner 2026-11-15: the
+        50F+ destination opens, the departure takes it): n1-a life-550 (2026-12-30 18:43) came back
+        without [カオス秘術], 47 copies at Home and three empty staves in the pack; the gear search
+        read "no means", every band from 69F down to 50F was no-set, and the 49F band's melee set
+        gave up the abilities the 80F funds dive asks.  ``carried_spell_uses`` leaves it out."""
+        from hengbot import realm_spells
+
+        return realm_spells.destruction_spell_uses(
+            self.policy, self.snapshot,
+            book_owned=home_spell_book(self.policy, self.snapshot) is not None)
+
+    @cached_property
+    def carried_spell_uses(self) -> int:
+        """``spell_uses`` with the book in the pack: what the character takes with him."""
         from hengbot import realm_spells
 
         return realm_spells.destruction_spell_uses(self.policy, self.snapshot)
@@ -277,6 +326,16 @@ class Means:
     def power_uses(self) -> int:
         """The regenerating uses: the absorbed power's charges and the spell's casts."""
         return self.absorbed_charges + self.spell_uses
+
+    @cached_property
+    def carried_power_uses(self) -> int:
+        return self.absorbed_charges + self.carried_spell_uses
+
+    def home_book_take(self, item) -> bool:
+        """The Home's ``item`` is the book whose spell is the means once taken out: the departure
+        waits for it (``carried``)."""
+        return (self.carried_spell_uses <= 0 < self.spell_uses
+                and bool(spell_books(self.policy, self.snapshot, (item,))))
 
     @cached_property
     def staff_owned(self) -> bool:
@@ -433,7 +492,8 @@ class Means:
     def depth_gate(self) -> bool:
         """destruction_use.holds_means, the definition: the absorbed power at 80%+ with a charge
         or the Chaos Warrior's Word of Destruction at 80%+ with its mana (``power_uses``), or a
-        charged staff at 80%+ carried or (town) in the Home; a scroll is no means."""
+        charged staff at 80%+; the staff and the spell's book are carried or (town) in the Home;
+        a scroll is no means."""
         return self.power_uses > 0 or self.staff_means
 
     def carried(self) -> bool:
@@ -445,7 +505,7 @@ class Means:
         the town's ``depth_gate`` counts a Home staff so the 50F+ destination opens and the
         departure takes it (owner 2026-11-15); what lands at 50F+ is what is carried, so every
         town-to-dungeon arrival at 50F+ asks this one (``departure_carried``)."""
-        return self.power_uses > 0 or (
+        return self.carried_power_uses > 0 or (
             self.staff_reliable and self.carried_charged_staff is not None)
 
     def departure_uses(self) -> int:
@@ -454,7 +514,7 @@ class Means:
         the charges); a scroll counts nothing.  More than 0 only when ``depth_gate`` holds."""
         carried = (sum(stack_charges(item) for item in self.kept_staves(self.snapshot.inventory))
                    if self.staff_reliable else 0)
-        return carried + self.power_uses
+        return carried + self.carried_power_uses
 
     def owns_staff(self) -> bool:
         """destruction_use.owns_charged_staff: the definition's staff part (``staff_means``)."""

@@ -463,6 +463,8 @@ REGISTRY = (
     # destruction_means
     S("_destruction_home_staves", "destruction_means", LIFE,
       "the last complete Home catalogue's known *Destruction* staves (charged and empty)"),
+    S("_destruction_home_books", "destruction_means", LIFE,
+      "the last complete Home catalogue's books of the realm's *Destruction* spell"),
     # destruction_use
     S("_destruction_use_memory", "destruction_use", LIFE,
       "destruction_use: destruction use memory (no comment at its definition)"),
@@ -3102,6 +3104,8 @@ RESTART = {
     # next complete catalogue; an older checkpoint's charged list still reads (staff_home_items).
     "_destruction_home_staves": Restart(REBUILT, "destruction_means",
                                         "the next complete Home catalogue writes it again"),
+    "_destruction_home_books": Restart(REBUILT, "destruction_means",
+                                       "the next complete Home catalogue writes it again"),
     # strategy_profile.for_run: cli reads the instance's strategy-profile.json again at start.
     "_instance_profile": Restart(PERSISTED, "strategy_profile",
                                  "configuration, not state: the file is read again at start"),

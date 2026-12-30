@@ -863,18 +863,20 @@ def map_radius(spell_id: int) -> int | None:
 
 
 def known_reliable(policy, snapshot, spell_id: int, min_success: int, *,
-                   stunned: bool = True, realm_id: int = REALM_SORCERY) -> bool:
+                   stunned: bool = True, realm_id: int = REALM_SORCERY,
+                   book_owned: bool = False) -> bool:
     """The standing part of ``castable``: a caster of ``realm_id`` (``realm_of``; the Sorcery by
     default, whose ids every Sorcery rule passes) that learned the spell, carries its book, and
     casts it at ``min_success`` or better (under this board's stun unless ``stunned`` is False; 0
     under a worn anti-magic, ``success``).  Neither the mana of the moment nor the moment's
-    blindness or confusion is read."""
+    blindness or confusion is read.  ``book_owned``: the caller holds the book elsewhere (the
+    Home's, destruction_means ``home_spell_book``), so the pack is not asked for it."""
     realm = _realm_holding(policy, snapshot, spell_id, realm_id)
     if realm is None:
         return False
     spell = realm.by_id[spell_id]
     if (not learned(policy, spell_id) or cost(policy, spell_id) is None
-            or spell_book_letter(snapshot, spell) is None):
+            or not (book_owned or spell_book_letter(snapshot, spell) is not None)):
         return False
     rate = success(policy, snapshot, spell_id, stunned=stunned)
     return rate is not None and rate >= min_success
@@ -1284,25 +1286,35 @@ def spell_key(ctx, *, only: str | None = None) -> str | None:
 # miscast Chaos spell may also cast wild magic (cmd-spell.cpp:1122: randint1(100) < spell_id, 13%
 # of the failures of this spell id 14): the line keeps the failures at 20% or below.
 
-def destruction_spell(policy, snapshot) -> Spell | None:
+def _destruction_realm(policy, snapshot) -> Realm | None:
+    return next((each for each in realms_of(policy, snapshot) if each.destruction is not None),
+                None)
+
+
+def destruction_book(policy, snapshot) -> tuple[int, int] | None:
+    """(tval, sval) of the book the realm's *Destruction* spell is cast from, else None."""
+    realm = _destruction_realm(policy, snapshot)
+    return None if realm is None else (realm.book_tval, realm.by_id[realm.destruction].book)
+
+
+def destruction_spell(policy, snapshot, *, book_owned: bool = False) -> Spell | None:
     """The realm's *Destruction* spell (``Realm.destruction``) when the character casts it at
-    RELIABLE_MIN_SUCCESS under this board's stun (``known_reliable``: learned, its book carried,
-    no worn anti-magic); else None.  The mana of the moment is not read."""
-    realm = next((each for each in realms_of(policy, snapshot) if each.destruction is not None),
-                 None)
+    RELIABLE_MIN_SUCCESS under this board's stun (``known_reliable``: learned, its book carried --
+    or ``book_owned`` --, no worn anti-magic); else None.  The mana of the moment is not read."""
+    realm = _destruction_realm(policy, snapshot)
     if realm is None:
         return None
     if not known_reliable(policy, snapshot, realm.destruction, RELIABLE_MIN_SUCCESS,
-                          realm_id=realm.realm_id):
+                          realm_id=realm.realm_id, book_owned=book_owned):
         return None
     return realm.by_id[realm.destruction]
 
 
-def destruction_spell_uses(policy, snapshot) -> int:
+def destruction_spell_uses(policy, snapshot, *, book_owned: bool = False) -> int:
     """The casts of the *Destruction* spell the mana pays above the escape reserve
     (``escape_reserve``): in the dungeon the current mana, in town the maximum (a rest or the inn
     refills it, as the absorbed power's inn refill); 0 without a reliable spell."""
-    spell = destruction_spell(policy, snapshot)
+    spell = destruction_spell(policy, snapshot, book_owned=book_owned)
     mana = None if spell is None else cost(policy, spell.spell_id)
     if not mana:
         return 0
