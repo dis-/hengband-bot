@@ -241,7 +241,8 @@ REGISTRY = (
     # fundraising_route
     S("_fundraising_cause", "fundraising_route", LIFE,
       "The cause the open mining set was opened for (open_set); toolless_set ends only a gold "
-      "errand's set (n1-b life-472 2026-12-26)"),
+      "errand's or, for the Home's cash wares, a departure shortage's set (n1-b life-472 "
+      "2026-12-26, life-476 2026-12-30)"),
     # breeder_floor_record
     S("_breeder_breakthrough_floor", "breeder_floor_record", FLOOR,
       "breeder_floor_record: breeder breakthrough floor (no comment at its definition)"),

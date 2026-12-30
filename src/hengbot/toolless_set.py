@@ -11,8 +11,11 @@ cannot leave keeps the scavenge of the Yeek cave's first floor (owner 2026-10-23
 
 ``settle`` ends the set already open; fundraising_route ``dives`` (POVERTY) and the cash sale's
 ``pending`` (policy ``_start_fundraising``) refuse to open it again on the same answers, so the
-set cannot alternate between open and closed.  A set opened for another cause (a stock-out, the
-departure's own shortage, a refused landing, the town end's cycle) is not a gold errand's and stays.
+set cannot alternate between open and closed.  A set opened for another cause (a stock-out, a
+refused landing, the town end's cycle) is not a gold errand's and stays.  The Home's sale comes
+first whether or not a digger can be had, and for the departure's own shortage too (owner
+2026-12-21): n1-b life-476 2026-12-30 21:00-22:29 scavenged 1F 24 times in a ``departure-shortage``
+set for some 134 gold a trip.
 
 n1-b life-472 2026-12-26 17:47-18:34: 1,161 gold, two diggers and some 30,000 gold of rings at
 Home, 4 free slots.  The town scavenged 1F without a digger, 1F sent it back, 17 times.
@@ -27,6 +30,11 @@ from hengbot.policy_constants import STORE_GENERAL
 # The causes of a set opened for the plain gold: unrecorded (a set older than the record) and a
 # restarted process's own read of an open set ask the question again as poverty.
 GOLD_CAUSES = frozenset({None, fundraising_route.POVERTY, fundraising_route.RESUME})
+# The causes whose open set yields to the Home's cash wares: policy ``_start_fundraising``, their
+# opening, waits on the same sale (home_cash_sale ``pending``), so a set closed here is not reopened
+# while a ware is left.  The departure's shortage dives for nothing while gold is short
+# (fundraising_route ``dives``), so only the sale ends its set.
+SALE_CAUSES = GOLD_CAUSES | {fundraising_route.DEPARTURE_SHORTAGE}
 
 
 def toolless(policy: Any, snapshot: Any) -> bool:
@@ -43,9 +51,10 @@ def toolless(policy: Any, snapshot: Any) -> bool:
         for item in page.items)
 
 
-def _gold_errand(policy: Any) -> bool:
-    """The open set is the plain poverty's: no stock-out, landing or town-end plan owns it."""
-    return bool(getattr(policy, "_fundraising_cause", None) in GOLD_CAUSES
+def _gold_errand(policy: Any, causes: frozenset = GOLD_CAUSES) -> bool:
+    """The open set is the plain poverty's (or one of ``causes``): no stock-out, landing or town-end
+    plan owns it."""
+    return bool(getattr(policy, "_fundraising_cause", None) in causes
                 and not policy._identify_staff_mining_plan
                 and not policy._recall_stockout_mining_plan
                 and getattr(policy, "_supply_stockout_gold_target", None) is None
@@ -54,16 +63,18 @@ def _gold_errand(policy: Any) -> bool:
 
 
 def settle(policy: Any, snapshot: Any) -> bool:
-    """End the open poverty set no tool can be had for (True when it ended)."""
+    """End the open gold set the Home's cash wares answer, or the poverty set no tool can be had for
+    (True when it ended)."""
     if (policy._fundraising_mode not in home_cash_sale.MINING_MODES
             or snapshot.store is not None
             or policy._home_atomic_withdraw_pending is not None
             or policy._home_atomic_deposit_pending is not None
-            or not _gold_errand(policy) or not toolless(policy, snapshot)):
+            or not _gold_errand(policy, SALE_CAUSES)):
         return False
     with policy._outside_fundraising():
         sells = home_cash_sale.pending(policy, snapshot)
-    if not sells and not fundraising_route.dive_can_leave(policy, snapshot):
+    if not sells and not (_gold_errand(policy) and toolless(policy, snapshot)
+                          and fundraising_route.dive_can_leave(policy, snapshot)):
         return False
     print(f"<mining-set-closed> toolless next={'home-sale' if sells else 'dive'} "
           f"gold={snapshot.player.gold} turn={snapshot.turn}", flush=True)

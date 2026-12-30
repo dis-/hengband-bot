@@ -9,7 +9,8 @@ verbatim: 「必要なものは買う。本当に資金枯渇したら採掘で�
 The cash wares (``ware``), Home stock only:
 
 * a high-value realm book (``_is_high_value_book``, the third and fourth books, the policy's own
-  "valuable town-sale loot");
+  "valuable town-sale loot"); of the character's own realms, the copies past the Home's keep
+  (home_supply_cap ``spare_book_units``);
 * clearly unneeded jewelry (``unneeded_jewelry``): a known non-artifact ring or amulet the owner's
   ranking does not keep (item_fate.gear_tier: outside its slot's kept ranks), carrying none of the
   abilities a loadout may need (``KEPT_FLAGS``).  Anything in doubt stays on the shelf.
@@ -24,9 +25,10 @@ artifacts, survival supplies and *Destruction* staves keep their rules.
 """
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
-from hengbot import item_fate, pack_weight_answer
+from hengbot import home_supply_cap, item_fate, pack_weight_answer
 from hengbot.item_reservation import decision_memo
 from hengbot.policy_constants import FUNDRAISING_START_GOLD
 
@@ -94,12 +96,23 @@ def due(policy: Any, snapshot: Any) -> bool:
                 and _state(policy)["ended"] != policy._town_visit_epoch)
 
 
+def _sale_candidate(policy: Any, snapshot: Any, item: Any) -> tuple | None:
+    """The Home sale's candidate for the cash ware ``item`` the pack can carry: the whole row, else
+    for the own realm's spare books the units past the Home's keep (home_supply_cap
+    ``spare_book_units``), as many as the pack's weight admits."""
+    result = policy._home_full_sale_candidate(snapshot, item)
+    if result is not None:
+        return result if pack_weight_answer.weight_addition_admitted(policy, snapshot, item) else None
+    units = next((units for units in range(home_supply_cap.spare_book_units(policy, snapshot, item), 0, -1)
+                  if pack_weight_answer.weight_addition_admitted(policy, snapshot, item, quantity=units)), 0)
+    return policy._home_full_sale_candidate(snapshot, replace(item, count=units)) if units else None
+
+
 def wares(policy: Any, snapshot: Any, stock: Any) -> list:
     """``(sale candidate, item)`` of the cash wares in ``stock``, most valuable first."""
     rows = [(result, item) for item in stock
             if ware(policy, snapshot, item)
-            and (result := policy._home_full_sale_candidate(snapshot, item)) is not None
-            and pack_weight_answer.weight_addition_admitted(policy, snapshot, item)]
+            and (result := _sale_candidate(policy, snapshot, item)) is not None]
     return sorted(rows, key=lambda entry: (-item_fate.sale_value(policy, entry[0][0]),
                                            policy._item_signature(entry[0][0])))
 
