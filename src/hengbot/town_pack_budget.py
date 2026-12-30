@@ -639,10 +639,16 @@ def destruction_staff_reserve_use(policy, snapshot, item) -> int:
     for the dive's loot, a dive that never reaches the floors the staff opens.  n1-a life-546
     (Rogue Lv50, 14.7M gold) lost its last staff on 2026-12-06 and held 22-23 of 23 slots at every
     visit after (tests/test_n1a_546_staff_acquire_1211_recorded.py): a staff shelved at the Black
-    Market was refused against the four-slot reserve (``purchase_fits``)."""
-    if policy is None or getattr(item, "tval", None) != TVAL_STAFF:
+    Market was refused against the four-slot reserve (``purchase_fits``).  The Home's book of the
+    *Destruction* spell none is carried of (destruction_means ``home_book_take``) is the same
+    missing means: the 50F+ departure waits for its take."""
+    if policy is None:
         return 0
     from hengbot import destruction_means, destruction_use
+    if destruction_means.Means(policy, snapshot).home_book_take(item):
+        return MIN_TERMINAL_FREE_PACK_SLOTS
+    if getattr(item, "tval", None) != TVAL_STAFF:
+        return 0
     if not destruction_means.is_staff(item) or destruction_use.holds_means(policy, snapshot):
         return 0
     return MIN_TERMINAL_FREE_PACK_SLOTS

@@ -7711,6 +7711,7 @@ class HomeMixin:
                 or item.is_digging_tool
                 # The departure leaf ``destruction_carried`` (policy_town) waits for it.
                 or self._supplies_destruction(snapshot, item)
+                or destruction_means.Means(self, snapshot).home_book_take(item)
                 # The recall read's Tower trip recharges it (wand_tower_recharge).
                 or destruction_means.Means(self, snapshot).home_recharge_take_now(item) > 0
                 or any(
@@ -7760,20 +7761,22 @@ class HomeMixin:
                 move_identity not in carried_identities
                 and move_identity not in queued_new_identities
             )
-            if needs_slot:
-                blocking = departure_blocking_shortage(candidate)
-                if not (home_take_fits(snapshot, candidate, candidate.count, policy=self,
-                                       batch_slots=len(queued_new_identities) + 1)
-                        if blocking else len(queued_new_identities) < reserved_free_slots):
-                    if blocking:
-                        make_room_for_home_take(self, snapshot)
-                    continue
             quantity = self._home_procurement_units(
                 snapshot, candidate,
                 self._home_take_missing(snapshot, candidate),
             )
             if quantity <= 0:
                 continue
+            if needs_slot:
+                blocking = departure_blocking_shortage(candidate)
+                # The units taken, not the Home's stack: one book of 47 (n1-a life-550
+                # 2026-12-30) was refused by the weight of all of them.
+                if not (home_take_fits(snapshot, candidate, quantity, policy=self,
+                                       batch_slots=len(queued_new_identities) + 1)
+                        if blocking else len(queued_new_identities) < reserved_free_slots):
+                    if blocking:
+                        make_room_for_home_take(self, snapshot)
+                    continue
             if not home_take_admission.admit(self, snapshot, candidate, quantity):
                 # The executor would refuse and release it, and this binder would bind it
                 # again on the next decision (n1-a life-545 2026-11-27 03:11).  A refused
