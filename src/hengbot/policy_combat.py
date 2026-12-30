@@ -1994,7 +1994,7 @@ class CombatMixin:
                 abs(monster.position.x - player.position.x),
             )) <= RANGED_MAX_DISTANCE
             and not self._sleeper_beyond_ranged_reach(monster, distance)
-            and line_of_fire.projectable(self, snapshot, player.position, monster.position)
+            and line_of_fire.player_projectable(self, snapshot, player.position, monster.position)
             for monster in hostiles
         )
         if not targetable_hostile or unwoken:

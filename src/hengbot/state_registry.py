@@ -2124,6 +2124,11 @@ REGISTRY = (
       "policy_town: town store positions (no comment at its definition)"),
     S("_town_visit_entrances", "policy_town", LIFE,
       "Shape metadata can flicker between interleaved surface snapshots."),
+    # proven_stops
+    S("_proven_stops", "proven_stops", FLOOR,
+      "The unknown grids the player's silent casts proved closed to its projection, the silent casts "
+      "counted toward the next proof and the cast just sent (n1-b life-476, 2026-12-30).",
+      destruction=True),
     # purchase_source_journal
     S("_purchase_source_branch", "purchase_source_journal", LIFE,
       "Record only: the branch the last _next_purchase answered from (legacy order, an errand), read by _shop_purchase_key for the purchase-source journal (review 2026-11-23 (b)-6)."),
@@ -2925,6 +2930,8 @@ RESTART = {
     "_melee_landed_unhurt": Restart(MAY_BE_LOST, "melee_effect",
                                     "a new process measures the landed blows again: up to "
                                     "FUTILE_LANDED more blows that do nothing"),
+    "_proven_stops": Restart(MAY_BE_LOST, "proven_stops",
+                             "a new process proves a closed line again: PROOF_CASTS more casts"),
     "_upkeep_substitute": Restart(MAY_BE_LOST, "upkeep_substitute",
                                   "a new process starts its decision sequence again; the first "
                                   "board reads no substitute and counts the stuck streak as before"),
