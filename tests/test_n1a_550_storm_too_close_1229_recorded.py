@@ -16,7 +16,7 @@ from pathlib import Path
 from unittest import mock
 
 import tests.test_n1a_550_finale_sealed_pocket_1227_recorded as pocket
-from hengbot import angband_finale_battle as battle
+from hengbot import angband_finale, angband_finale_battle as battle
 from hengbot import finale_style, realm_spells, spell_finale
 
 RECORD = Path(__file__).with_name("fixtures") / "n1a-550-storm-too-close-1229" / "state.jsonl.gz"
@@ -25,6 +25,7 @@ SERPENT = 862  # MonraceDefinitions.jsonc
 CASTS = (26499496, 26500005, 26500137, 26500207, 26501168, 26501661, 26502297, 26502401)
 NO_LINE = (26499282, 26499881, 26500376, 26500663, 26501541, 26501787)  # behind rock
 RECALLING = 26503374
+RESTORE_MANA = tuple(angband_finale.RESTORE_MANA)  # (tval, sval)
 
 
 class StormTooClose(unittest.TestCase):
@@ -84,9 +85,12 @@ class StormTooClose(unittest.TestCase):
         cast, the 即死 board, a hit below 800, a summon.  The recorded recall's countdown too."""
         turn = 26501661
 
-        def dry(row):  # DECLARED CONSTRUCTED: the MP
+        def dry(row):  # DECLARED CONSTRUCTED: the MP, and no Restore Mana in the pack
             row["player"]["mp"] = 10
-        self.assertEqual(self.answer(turn, dry)[1], battle.TELEPORT_REASON)
+            row["inventory"] = [item for item in row["inventory"]
+                                if (item.get("tval"), item.get("sval")) != RESTORE_MANA]
+        # No stay there: the leave for want of a cast (``spell_out``) reads Word of Recall.
+        self.assertEqual(self.answer(turn, dry)[1], battle.RECALL_REASON)
         with mock.patch("hengbot.deep_teleport.instant_death_in_fire", return_value=True):
             self.assertEqual(self.answer(turn)[1], battle.TELEPORT_REASON)
         self.assertEqual(self.answer(RECALLING)[1], battle.TELEPORT_REASON)
@@ -100,6 +104,16 @@ class StormTooClose(unittest.TestCase):
                     mock.patch("hengbot.haste_read.hasted", return_value=True):
                 battle.key(policy, board)
             self.assertEqual(policy.last_reason, battle.TELEPORT_REASON, field)
+
+    def test_the_restore_mana_in_the_teleports_place(self):
+        """DECLARED CONSTRUCTED on 26501661 (the Serpent adjacent, the Restore Mana of the record in
+        the pack): the MP below a cast.  Coordinator 2026-12-30: the quaff there, not the
+        teleport for the distance alone (n1-a life-550 100F 12:30-12:32, 15 such teleports)."""
+        def dry(row):  # DECLARED CONSTRUCTED: the MP
+            row["player"]["mp"] = 10
+        self.assertTrue(any((item.get("tval"), item.get("sval")) == RESTORE_MANA
+                            for item in self.rows[26501661]["inventory"]))
+        self.assertEqual(self.answer(26501661, dry)[1], battle.RESTORE_MANA_REASON)
 
     def test_the_device_battle_is_unchanged(self):
         policy, board = self.started(26501661)

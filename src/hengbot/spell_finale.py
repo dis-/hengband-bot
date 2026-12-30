@@ -154,17 +154,33 @@ def storm_key(policy, snapshot, cell) -> str | None:
     """``m`` + the fourth book + Mana Storm's letter + ``@y,x`` at ``cell``; None when the spell is
     not learned, the book is not carried, a worn anti-magic or the cast command refuses, or the MP
     is short of the cost, or the floor refuses the magic commands (magic_absorption)."""
+    if mana_short(policy, snapshot) or not _storm_castable(policy, snapshot):
+        return None
+    return realm_spells.cast_key(snapshot, mana_storm.SPELL_ID, f"@{cell.y},{cell.x}",
+                                 realm_id=realm_spells.REALM_CHAOS)
+
+
+def _storm_castable(policy, snapshot) -> bool:
+    """``storm_key``'s refusals but the MP: learned, the book carried, no anti-magic, the cast
+    command and the floor's magic commands not refused."""
     from hengbot import magic_absorption  # import cycle
     if (magic_absorption.refused_here(snapshot)
             or not realm_spells.learned(policy, mana_storm.SPELL_ID)
             or realm_spells.cast_blocked(policy, snapshot)
-            or realm_spells.anti_magic_worn(snapshot) or mana_short(policy, snapshot)):
-        return None
+            or realm_spells.anti_magic_worn(snapshot)):
+        return False
     spell = realm_spells.realm_spell(realm_spells.REALM_CHAOS, mana_storm.SPELL_ID)
-    if realm_spells.spell_book_letter(snapshot, spell) is None:
-        return None
-    return realm_spells.cast_key(snapshot, mana_storm.SPELL_ID, f"@{cell.y},{cell.x}",
-                                 realm_id=realm_spells.REALM_CHAOS)
+    return realm_spells.spell_book_letter(snapshot, spell) is not None
+
+
+def storm_after_refill(policy, snapshot) -> bool:
+    """Mana Storm is one carried Restore Mana away: only the MP refuses the cast
+    (``_storm_castable``) and a Potion of Restore Mana is in the pack (the whole MP for a caster,
+    spells-status.cpp:487-494).  The battle's stay beside the target reads this with ``storm_key``
+    (angband_finale_battle ``_storm_stays_near``)."""
+    from hengbot import angband_finale  # import cycle
+    return (mana_short(policy, snapshot) and _storm_castable(policy, snapshot)
+            and angband_finale.carried(snapshot, angband_finale.RESTORE_MANA) > 0)
 
 
 def _row(measured: int, required: int | None) -> dict:
