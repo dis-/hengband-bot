@@ -26,9 +26,14 @@ and the later battle read them from here.
 * The targets regenerate (hp-mp-regenerator.cpp:165-189, the melee design memo's section 1):
   1/100 of the maximum HP each 100 game turns, twice with REGENERATE (both have it).
 * The Restore Mana collected: the DEVICE plan's margin (restore_mana_target ``TARGET_HP_SHARE``
-  1.5 of the remaining targets' HP, owner 2026-11-20, and the carry ``CARRY_FACTOR`` 2, owner
-  2026-11-21) over the net damage of one full MP: its casts at the success rate, less the target's
-  regeneration over those casts and the quaff.
+  1.5 of the remaining targets' HP, owner 2026-11-20) over the net damage of one full MP: its
+  casts at the success rate, less the target's regeneration over those casts and the quaff.  The
+  carry is the plan itself (``STORM_CARRY_FACTOR`` 1, coordinator 2026-12-30), not the DEVICE
+  plan's double: n1-a life-550's four 100F fights (finale-fights.jsonl, 2026-12-28..30) ended on
+  the teleport reserve after 5, 5, 7 and 9 Restore Mana (the 99F kill took 13), while the double
+  (46 against 39 owned)
+  held the character in town and on funds dives for 9 hours and ten Black Market laps that
+  bought none.
 """
 from __future__ import annotations
 
@@ -37,7 +42,10 @@ from dataclasses import dataclass
 
 from hengbot import caster_mana, realm_spells
 from hengbot.policy_constants import speed_energy
-from hengbot.restore_mana_target import CARRY_FACTOR, TARGET_HP_SHARE, killed
+from hengbot.restore_mana_target import TARGET_HP_SHARE, killed
+
+# The Mana Storm's carry over its plan (the module text: the plan itself).
+STORM_CARRY_FACTOR = 1
 
 SPELL_ID = realm_spells.CHAOS_MANA_STORM
 SPELL = realm_spells.realm_spell(realm_spells.REALM_CHAOS, SPELL_ID)
@@ -137,7 +145,7 @@ class Figures:
     damage: int
     potions: dict          # {race_id: Restore Mana plan for that target}
     target: int | None     # the plan (both remaining targets): ceil(sum)
-    carry: int | None      # CARRY_FACTOR x the plan
+    carry: int | None      # STORM_CARRY_FACTOR x the plan
 
     def as_dict(self) -> dict:
         return {"level": self.level, "max_mp": self.max_mp, "cost": self.cost, "fail": self.fail,
@@ -161,7 +169,7 @@ def cast_figures(level: int, max_mp: int, spell_cost: int, fail: int,
     if not targets:
         target = 0
     return Figures(level, max_mp, spell_cost, fail, casts, hit, potions, target,
-                   None if target is None else CARRY_FACTOR * target)
+                   None if target is None else STORM_CARRY_FACTOR * target)
 
 
 def projected(level: int, index: int, exp: int = 0, *, dec_mana: bool = False,
