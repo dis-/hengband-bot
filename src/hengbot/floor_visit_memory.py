@@ -122,6 +122,7 @@ VISIT_MEMORIES = (
     # (the quest entry supplies are ``KEPT``).
     ("_deep_recall_loot_read", None, "deep_recall_loot"),
     ("_recall_wait_unknown_step", None, "recall_wait_unknown_path"),
+    ("_proven_stops", None, "proven_stops"),
 )
 
 # The memories that keep the floor key on purpose, or that the floor change forgets already

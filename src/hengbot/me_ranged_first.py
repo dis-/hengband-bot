@@ -57,7 +57,7 @@ order and every choice are the per-action ones.
 
 from hengbot import (
     attack_expectation, breeder_area_attack, class_roles, line_of_fire, me_device_attacks,
-    realm_attack_spells,
+    proven_stops, realm_attack_spells,
 )
 from hengbot.item_reservation import reserved_item_command
 from hengbot.magic_eater import MISSILE_REASON
@@ -430,7 +430,9 @@ def off_ray_key(policy, snapshot, target) -> str | None:
 
 def _device_over(policy, snapshot, target, ammo, *, quest_floor=False, thrown=None) -> str | None:
     """The first answer that reaches ``target`` and out-damages the launcher's shot of ``ammo``,
-    without rounds the throw of ``thrown`` (neither: 0)."""
+    without rounds the throw of ``thrown`` (neither: 0).  A cast aimed at a cell is noted: a board
+    that stays silent after it says the unknown grids on its way are closed (proven_stops)."""
+    aim = target.position
     if policy._ranged_target(snapshot, [target]) is target:
         options = _fixed_options(policy, snapshot, target, _aim(snapshot, target), torch=False,
                                  quest_floor=quest_floor)
@@ -451,6 +453,9 @@ def _device_over(policy, snapshot, target, ammo, *, quest_floor=False, thrown=No
         if _timed(policy, snapshot, score) <= launcher:
             return None
         if (key := send()) is not None:
+            if "@" in key:
+                proven_stops.aimed(policy, snapshot, target, line_of_fire.player_path(
+                    policy, snapshot, snapshot.player.position, aim, RANGED_MAX_DISTANCE))
             return key
     return None
 

@@ -96,7 +96,7 @@ amberite_curse ``struck`` (inline)                   visible, or in the ``danger
 
 from __future__ import annotations
 
-from hengbot import cross_rules, glass_reach
+from hengbot import cross_rules, glass_reach, proven_stops
 from hengbot.model import Position
 from hengbot.policy_constants import MONSTER_SPELL_MAX_RANGE
 from hengbot.projection_path import projection_path
@@ -180,8 +180,9 @@ READERS = {
         "(n1-a life-547 2026-12-15)",
     ("policy_combat", "_immobile_summoner_zone_key", "projectable"):
         "whether a remembered status breeder's zone line (the same as the zone's) covers the player",
-    ("policy_combat", "_ranged_attack_key", "projectable"):
-        "the player's shot has a target a line projects to (from the player to the monster)",
+    ("policy_combat", "_ranged_attack_key", "player_projectable"):
+        "the player's shot has a target its own bolt path reaches (what ``*`` lists, target_able): the "
+        "reading the spells and the offset shot weigh, a line proved closed included (proven_stops)",
     ("policy_combat", "_offset_spell_reach", "projectable"):
         "a monster's cast at the player or a grid beside it (adjacent_grid_check)",
     ("policy_combat", "_summoner_may_summon_at", "projectable"):
@@ -276,6 +277,9 @@ READERS = {
     ("me_ranged_first", "_clear_projection", "player_path"):
         "an absorbed power aimed at a monster's cell off the eight rays: the path reaches the "
         "cell with no other body first (glass stops it, n1-c life-216 Glass castle 60F)",
+    ("me_ranged_first", "_device_over", "player_path"):
+        "the grids the cast sent at a cell passes before the target: what a silent board proves closed "
+        "(proven_stops ``aimed``)",
     ("realm_attack_spells", "_burns_loot", "player_path"):
         "the grids an attack spell's item-destroying MANA beam passes: a known pile there stops it",
     ("policy_combat", "_offset_fire_aim", "player_path"):
@@ -381,6 +385,7 @@ SIDES = {
     ("angband_finale_battle", "_leave_exposed"): "danger",
     ("melee_finale_battle", "_exposed_to"): "danger",
     ("me_ranged_first", "_clear_projection"): "action",
+    ("me_ranged_first", "_device_over"): "action",
     ("policy_combat", "_offset_fire_aim"): "action",
     ("sealed_pocket", "opens"): "action",
     ("quest_firing_cells", "reach"): "action",
@@ -670,12 +675,14 @@ def player_path(policy, snapshot, source: Position, target: Position, max_range:
     n1-c life-216 (Glass castle 60F, 2026-11-18 01:10, loop-detected): from (8,163), behind
     the glass wall at (9,165), summoner:ranged-kill:named-caster fired 40 crossbow bolts
     at the 死の騎士 and the summoners beyond along a line of sight read as the arrow's path
-    (policy ``_offset_fire_aim``); each bolt stopped on the glass."""
-    return projection_path(
+    (policy ``_offset_fire_aim``); each bolt stopped on the glass.
+
+    Unknown grids this floor visit's silent casts proved closed end the path (proven_stops ``cut``)."""
+    return proven_stops.cut(policy, snapshot, projection_path(
         source, target, max_range,
         lambda position: position not in opened
         and policy._stops_player_projection(snapshot, position),
-    )
+    ))
 
 
 def fire_reaches(policy, snapshot, monster, cell: Position) -> bool:
