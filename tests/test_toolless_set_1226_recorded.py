@@ -28,12 +28,14 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest import mock
 
-from hengbot import fundraising_route, home_cash_sale, home_claim_settlement, toolless_set
+from hengbot import (departure_shed, fundraising_route, home_cash_sale, home_claim_settlement,
+                     toolless_set)
 from hengbot.model import parse_snapshot
 from hengbot.policy import staged_prompt_chain_matches
-from hengbot.policy_constants import STORE_HOME, STORE_MAGIC
+from hengbot.policy_constants import STORE_BLACK, STORE_HOME, STORE_MAGIC
 from replay_town_arrival import cli_driver
 from support.town_arrival_fixture import load
+from test_n1b_472_pack_full_churn_1227_recorded import held_off
 
 FIXTURES = Path(__file__).with_name("fixtures")
 N1B = FIXTURES / "n1b-472-toolless-set-1226"
@@ -69,9 +71,15 @@ class Visit:
             post(self.policy, recorded["key"])
 
 
+def unshed():
+    """The departure's shed of 2026-12-28 alone held off (the n1-a visit made no other deposit)."""
+    return mock.patch.object(departure_shed, "_shed", lambda *_args: [])
+
+
 @contextlib.contextmanager
-def visit(fixture):
-    with TemporaryDirectory(ignore_cleanup_errors=True) as raw:
+def visit(fixture, deposits=held_off):
+    # The recorded build made none of the deposits of 2026-12-27 and 2026-12-28 (``held_off``).
+    with TemporaryDirectory(ignore_cleanup_errors=True) as raw, deposits():
         yield Visit(fixture, Path(raw))
 
 
@@ -144,10 +152,19 @@ class ToollessSetTest(unittest.TestCase):
             board = replayed.steps[0][1]()
             policy._fundraising_mode = None
             self.assertTrue(fundraising_route.open_set(
-                policy, board, fundraising_route.DEPARTURE_SHORTAGE))
-            self.assertEqual(policy._fundraising_cause, fundraising_route.DEPARTURE_SHORTAGE)
+                policy, board, fundraising_route.IDENTIFICATION_RETRY))
+            self.assertEqual(policy._fundraising_cause, fundraising_route.IDENTIFICATION_RETRY)
             self.assertFalse(toolless_set.settle(policy, board))
             self.assertEqual(policy._fundraising_mode, "prepare")
+            # The departure's own shortage yields to the Home's wares (n1-b life-476 2026-12-30)
+            # and stays once the sale has ended: it does not turn into a dive.
+            policy._fundraising_cause = fundraising_route.DEPARTURE_SHORTAGE
+            ended = policy._home_cash_sale["ended"]
+            policy._home_cash_sale["ended"] = policy._town_visit_epoch
+            self.assertFalse(toolless_set.settle(policy, board))
+            policy._home_cash_sale["ended"] = ended
+            self.assertTrue(toolless_set.settle(policy, board))
+            self.assertIsNone(policy._fundraising_mode)
 
     def test_the_floor_keeps_the_scavenge_the_town_chose(self):
         with visit(N1B) as replayed:
@@ -167,9 +184,12 @@ class ToollessSetTest(unittest.TestCase):
 
 class HomeClaimSettlementTest(unittest.TestCase):
     def test_the_same_pack_and_home_are_not_walked_again_in_the_next_town(self):
-        with visit(N1A) as replayed:
+        with visit(N1A, unshed) as replayed:
             policy = replayed.policy
-            rows = list(replayed.rows(43))
+            rows, stores = [], []
+            for row in replayed.rows(43):
+                rows.append(row)
+                stores.append(policy._shopping_approach_store_type)
             live = [row[0] for row in rows]
             self.assertEqual(live[32]["reason"], "home:identify-staff-reserve-no-pack-space")
             self.assertEqual(live[34]["reason"], "shop:approach")       # back to the Home
@@ -177,7 +197,8 @@ class HomeClaimSettlementTest(unittest.TestCase):
             self.assertEqual(live[42]["key"], HOME_WALK)                # the next town: again
             self.assertEqual(rows[32][2], live[32]["reason"])
             # The rest of the town's work instead, without the Home.
-            self.assertEqual(rows[33][1:3], ("R300\r", "town:wait-restock:magic"))
+            # (Since the plan leaves a settled Home out, 2026-12-29, the walk to the Black Market.)
+            self.assertEqual((rows[33][2], stores[33]), ("shop:approach", STORE_BLACK))
             self.assertNotEqual(rows[42][1], HOME_WALK)
             self.assertEqual(rows[42][2], "shop:travel")
             self.assertIn(STORE_HOME, policy._town_store_attempted)

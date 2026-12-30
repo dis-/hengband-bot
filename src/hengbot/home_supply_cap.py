@@ -131,8 +131,36 @@ def _pack_wants(policy: Any, snapshot: Any, row: Any) -> bool:
 def restock_take(policy: Any, snapshot: Any, probe: Any, item: Any) -> bool:
     """A Home row past its kind's keep (``past_keep``) that the retention reserves only for the
     pack's shortfall (``shortfall_only`` on ``probe``, the pack with the row): the relief may
-    choose it, and its take is released from the shortfall (``release``)."""
-    return past_keep(policy, snapshot, item) and shortfall_only(policy, probe, item)
+    choose it, and its take is released from the shortfall (``release``).  So are the own realm's
+    spare third and fourth books the cash sale takes (``spare_book_part``)."""
+    return (spare_book_part(policy, snapshot, item)
+            or (past_keep(policy, snapshot, item) and shortfall_only(policy, probe, item)))
+
+
+def spare_book_units(policy: Any, snapshot: Any, item: Any) -> int:
+    """The copies of ``item``'s Home row past the kind's keep (``keep_amount``: ``BOOK_SPARES``), for
+    the third and fourth books of the character's own realms; 0 for anything else.
+
+    A part of the row: the retention keeps a copy of any stack it is asked about, so the whole row
+    never read as surplus, however many copies it held.  n1-b life-476 2026-12-30: 12 of
+    [カオス魔導] (cost 25,000) and 29 of [秘術大全] at Home while it scavenged 1F with 93 gold.  A row
+    named like a carried stack is left alone (``_carried_name``: the take is addressed by name)."""
+    from hengbot import realm_spell_book
+    if (not policy._home_knowledge_current or not policy._is_high_value_book(item)
+            or not realm_spell_book.own_book(policy, snapshot, item)
+            or _carried_name(policy, snapshot, item)):
+        return 0
+    keep = keep_amount(policy, snapshot, item)
+    if keep is None:
+        return 0
+    home = sum(stack.count for stack in policy._home_knowledge_items if _same_kind(item)(stack))
+    return max(0, min(item.count, home - keep))
+
+
+def spare_book_part(policy: Any, snapshot: Any, item: Any) -> bool:
+    """``item`` (a Home row's probe, its count the units to sell) lies wholly past the keep of its
+    kind's spare books (``spare_book_units``)."""
+    return 0 < item.count <= spare_book_units(policy, snapshot, item)
 
 
 def release(policy: Any, snapshot: Any, relief: Any, signature: Any) -> None:

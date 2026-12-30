@@ -52,7 +52,7 @@ from dataclasses import replace
 from hengbot.policy_instore import InStoreMixin
 from hengbot import launcher_upgrade
 from hengbot import finale_prep, optional_stock, quest_optional_carry
-from hengbot import home_pass_charge, overweight_departure
+from hengbot import home_pass_charge, home_supply_cap, overweight_departure
 from hengbot import ability_gear, approach_answer, approach_walk, consumable_policy, me_capability, me_device_policy, me_staff_sequence, zul_trip
 from hengbot.never_dispose import never_disposed
 from hengbot import home_identify_backlog
@@ -5298,7 +5298,7 @@ class ShopMixin(InStoreMixin):
             has_exact_tag = self._item_has_sale_tag(item, digit)
             # Other @ inscriptions may be command bindings owned outside sale
             # policy.  Never overwrite them merely to make a batch possible.
-            if not self._sale_tag_bindable(item):
+            if not self._sale_tag_admitted(snapshot, item):
                 # The refusal is the item's, not this shop's: no store can compose its sale this
                 # visit (store_settlement ``settle_item``, read by every sale planner and by the
                 # relief that carries it, policy_home ``_home_full_sell_taken_key``).
@@ -5374,13 +5374,23 @@ class ShopMixin(InStoreMixin):
         item so the optimizer may weigh it).  That producer then left the store
         to write it back and the sale re-entered to tag it again, until the
         livelock stop (n1-b life-397 2026-11-14 19:24, an unselected
-        (トランプ) トライデント at the Weaponsmith).  The tag keeps the '.'.
+        (トランプ) トライデント at the Weaponsmith).  The tag keeps the '.'.  A command binding
+        (a cast book's ``@mg!k``) is kept in front of the tag: the game looks at every ``@`` of an
+        inscription (inventory/inventory-util.cpp get_tag).
         """
+        if not ShopMixin._sale_tag_bindable(item):
+            return f"{item.inscription}@{tag}"
         suppressed = (
             "." in item.inscription if item.inscription
             else random_teleport_is_suppressed(item)
         )
         return f"@{tag}." if suppressed else f"@{tag}"
+
+    def _sale_tag_admitted(self, snapshot: Snapshot, item: InventoryItem) -> bool:
+        """The composer may tag ``item``: ``_sale_tag_bindable``, or the spare books the relief took
+        out of the Home to sell (home_supply_cap ``released``), tagged beside their binding."""
+        return self._sale_tag_bindable(item) or (
+            self._is_high_value_book(item) and home_supply_cap.released(self, snapshot, item))
 
     @classmethod
     def _sale_tag_bindable(cls, item) -> bool:
