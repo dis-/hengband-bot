@@ -2887,12 +2887,19 @@ def _storm_stays_near(policy, snapshot, target) -> bool:
     other leaves are asked beside this one in ``key`` and are not changed.
 
     n1-a life-550 (Angband 100F, 2026-12-29 19:58-20:02): 22 of 35 teleports were for the Serpent of
-    Chaos (speed +45, KILL_WALL) within 2 cells, for 25 casts in the whole battle."""
+    Chaos (speed +45, KILL_WALL) within 2 cells, for 25 casts in the whole battle.
+
+    With the MP below a cast and a Restore Mana carried the stay holds too (coordinator 2026-12-30;
+    ``_storm_key`` quaffs it there, then casts): n1-a life-550 (100F, 2026-12-30 12:30-12:32) cast
+    2 to 4 times on each arrival, then with the MP out teleported for the distance alone (17 of 36
+    teleports named ``too-close``, 15 of them nothing else) and walked back: 21 casts and 4
+    Restore Mana in 920 actions, less than the Serpent regenerated."""
     from hengbot import deep_teleport, line_of_fire, spell_finale  # import cycle
     return (finale_style.finale_style(snapshot) == finale_style.SPELL
             and not leaving(policy, snapshot)
             and line_of_fire.player_line_shown(policy, snapshot, target)
-            and spell_finale.storm_key(policy, snapshot, target.position) is not None
+            and (spell_finale.storm_key(policy, snapshot, target.position) is not None
+                 or spell_finale.storm_after_refill(policy, snapshot))
             and not deep_teleport.instant_death_in_fire(policy, snapshot))
 
 
