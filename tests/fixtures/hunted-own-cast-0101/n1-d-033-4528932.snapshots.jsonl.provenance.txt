@@ -1,0 +1,3 @@
+# Source: server ~/hengbot-soak/n1-d/life-033/jsonlog/snapshots (read-only), the player_turn boards of turns 4528929 (Angband 89F, a Ring of Speed {未鑑定} at (21,55) in found_items, 12 off on a cell not on the map, an awake T1 18 off that threatens now) and 4528932 (the bot's own *Destruction* flash, the ring gone from found_items), 2026-12-31, one line each.
+# sha256 (uncompressed original bytes): b397176179133d7da4272af947b30b01366c6f7d3af83e579f759aa0e72d23ff
+# Fixture gzip decompresses byte-for-byte to the source.

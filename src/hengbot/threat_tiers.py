@@ -857,9 +857,9 @@ def sensed_t1_destruction_key(policy, snapshot) -> str | None:
     # The approach's use and the one on a T1 the 11-08 rule does not leave (asleep, or the player
     # outside its sensing radius) wait for no blow: the remembered floor items are kept out of
     # its circle first (destruction_loot, owner 2026-11-17 「価値の高い品は先に拾ってから撃つ」).
-    answer = destruction_use.loot_then_use(
-        policy, snapshot, leaving,
-        loot=approaching or not _sensed_strong(policy, snapshot, leave=True)[1])
+    closing = () if approaching else tuple(_sensed_strong(policy, snapshot, leave=True)[1])
+    answer = destruction_use.loot_then_use(policy, snapshot, leaving, loot=not closing,
+                                           closing=closing)
     if approaching:
         _remember_answer(policy, snapshot, answer, targets)
     return answer.key

@@ -77,7 +77,10 @@ The line (short keys: ~15,000 arrivals per life stay under ``SIZE_BUDGET_BYTES``
   From that build ``fe`` needs the pickup (the pack's count of the kind rose, or the game's pickup
   line) on the pile's cell, and a later level of the same depth starts the counts afresh
   (floor_visit_memory ``VISIT_MEMORIES``; until then a level entered by Recall carried the last
-  one's piles).
+  one's piles).  Only where a non-urgent *Destruction* was held for one (hunted-item-own-cast-0101,
+  hunted_fetch ``before_cast``): ``cs`` the piles held for, ``cf`` of them fetched, ``ce`` of them
+  erased after all, ``ch`` / ``cm`` the decisions held by a fetch step / a step off, ``cw`` why the
+  visit's holds ended (the gate's reasons, ``bound``, ``no-route``, ``no-cell``).
 - ``ds`` (supervisor 2026-12-16, drop_seek: the walk to a good dropper known by detection), on every
   line from that build, zeros too: ``st`` walks started, ``re`` reached (in view or beside the
   player), ``ki`` the started ones killed, ``ab`` abandoned, ``why`` {reason: count} of the

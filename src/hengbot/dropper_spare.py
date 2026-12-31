@@ -127,17 +127,17 @@ def _subjects(snapshot, leaving) -> list:
     return [monster for monster in leaving if monster.index in shown]
 
 
-def _move_key(policy, snapshot, memory, leaving, droppers) -> str | None:
-    """(a): the step to a cell within ``MOVE_STEPS`` the use spares the droppers from (the
-    module's docstring), the committed one first; None with none."""
+def spare_step(policy, snapshot, leaving, positions, place) -> tuple:
+    """(the cell within ``MOVE_STEPS`` from which the use spares ``positions``, the first step to
+    it): the committed ``place`` first; (None, None) with none.  Asked for the good droppers here
+    and for the hunted items by hunted_fetch ``before_cast``."""
     from hengbot import destruction_loot, destruction_use  # import cycle
 
     subjects = _subjects(snapshot, leaving)
     if not subjects:
-        return None
+        return None, None
     here = snapshot.player.position
-    keep = [*destruction_use.spared_positions(policy, snapshot),
-            *(monster.position for monster in droppers)]
+    keep = [*destruction_use.spared_positions(policy, snapshot), *positions]
     powered = destruction_use.powered_available(policy, snapshot)
     survives = {}
 
@@ -151,17 +151,22 @@ def _move_key(policy, snapshot, memory, leaving, droppers) -> str | None:
             survives[steps] = destruction_loot.survivable(policy, snapshot, cell)
         return survives[steps]
 
-    place = memory["place"]
     if place is not None and place != here and good(place):
         found = policy._nearest_goal_and_step(snapshot, lambda grid: grid.position == place)
     else:
         found = policy._nearest_goal_and_step(snapshot, lambda grid: good(grid.position))
-    if found is None:
-        memory["place"] = None
+    return found if found is not None else (None, None)
+
+
+def _move_key(policy, snapshot, memory, leaving, droppers) -> str | None:
+    """(a): the step to a cell within ``MOVE_STEPS`` the use spares the droppers from (the
+    module's docstring), the committed one first; None with none."""
+    memory["place"], step = spare_step(policy, snapshot, leaving,
+                                       [monster.position for monster in droppers], memory["place"])
+    if step is None:
         return None
-    memory["place"] = found[0]
     policy.last_reason = "dropper-spare:move"
-    return policy._step_toward(snapshot, found[1])
+    return policy._step_toward(snapshot, step)
 
 
 def _end(memory, why: str) -> None:

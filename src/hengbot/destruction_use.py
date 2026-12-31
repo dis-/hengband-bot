@@ -1164,7 +1164,7 @@ class LootThenUse:
 
 
 def loot_then_use(policy, snapshot, leaving, *, loot=True, use=True, suffix="",
-                  spare=True) -> LootThenUse:
+                  spare=True, closing=()) -> LootThenUse:
     """The one entry of the uses that wait for no blow (the maintainability review 1118 (a)-6):
     the floor items out of the circle first (destruction_loot ``key``, owner 2026-11-17
     「価値の高い品は先に拾ってから撃つ」), then the use that leaves ``leaving`` (``key``).
@@ -1178,10 +1178,18 @@ def loot_then_use(policy, snapshot, leaving, *, loot=True, use=True, suffix="",
     the use (destruction_loot ``holds``): neither key, and the caller answers without the use.
     A good dropper the bot would fight in the circle (dropper_spare, fit-dropper-spared-1222) gets
     the step to a cell that spares it, or holds the use for its fight; ``spare`` False (the 11-08
-    leave's use, retreat_enclosure's sealers) casts as before.
+    leave's use, retreat_enclosure's sealers) casts as before.  A hunted item in the circle is
+    fetched, or stepped off from, before all of these under the hunted fetch's own safety gate
+    (hunted_fetch ``before_cast``, hunted-item-own-cast-0101; not with ``spare`` False);
+    ``closing``: the T1s of the 11-08 leave among ``leaving``, for that gate.
     The answer says which it was, for the callers' own bookkeeping after a use."""
-    from hengbot import deep_t1_verdict, destruction_loot  # import cycle
+    from hengbot import deep_t1_verdict, destruction_loot, hunted_fetch  # import cycle
 
+    # hunted-item-own-cast-0101 (supervisor 2027-01-01): asked under every verdict; the gate, not
+    # ``loot_first``, says whether a T1 can act on the player now.
+    if spare and (held := hunted_fetch.before_cast(policy, snapshot, leaving, use=use,
+                                                   closing=closing)) is not None:
+        return LootThenUse(held, False)
     # Coordinator 2026-12-01 (deep_t1_verdict): with a 50F+ T1 that can act known, nothing is
     # fetched before the use (n1-c life-224: about 38 decisions of fetching while the sleeper it
     # had come within the sensing radius of woke unseen).  Else as below.  Where only the

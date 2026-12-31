@@ -66,8 +66,9 @@ CROWD_SEEN = 20
 CROWD_IN_FIRE = 5
 CROWD_LOW_HP = 0.8
 # The arrival line's ``hf`` parts summed (hunted_fetch ``report``; ``er`` / ``ep`` / ``eb`` / ``vn``
-# from hunted-fetch-abandon-1222 on).
-HUNTED_PARTS = ("kn", "fe", "ab", "er", "ep", "eb", "vn")
+# from hunted-fetch-abandon-1222 on; ``cs`` / ``cf`` / ``ce`` / ``ch`` / ``cm``: the uses held for a
+# hunted item, from hunted-item-own-cast-0101 on, only where one was held).
+HUNTED_PARTS = ("kn", "fe", "ab", "er", "ep", "eb", "vn", "cs", "cf", "ce", "ch", "cm")
 _FILE = re.compile(r"^(?:(?P<slot>.+?)-)?(?P<life>life-\d+)-arrivals\.jsonl$")
 
 
@@ -277,6 +278,8 @@ class Group:
         hunted = line.get("hf") or {}
         if "er" in hunted:
             self.sums["hf.fk"] += hunted.get("kn", 0)
+        if hunted.get("cw"):
+            self.tables["hunted cast held end"][hunted["cw"]] += 1
         if hunted.get("ab"):
             # hunted-fetch-abandon-1222: the erased and vanished ones apart from the reason the
             # fetch last declined (they were not left at the leave).
@@ -387,6 +390,15 @@ def metrics(group: Group) -> dict:
     for label, part in (("hunted erased by own cast %", "er"), ("hunted erased beside a monster %", "eb"),
                         ("hunted vanished %", "vn")):
         out[label] = _share(group.sums[f"hf.{part}"], fated, 5) if fated else None
+    # hunted-item-own-cast-0101: the hunted items a non-urgent *Destruction* was held for, and what
+    # became of them (the rest: left on the floor, or taken by a monster).
+    held = group.sums["hf.cs"]
+    out["hunted cast held"] = (held, None, held, held < 5) if hunted_seen else None
+    for label, part in (("hunted cast held then fetched %", "cf"),
+                        ("hunted cast held then erased %", "ce")):
+        out[label] = _share(group.sums[f"hf.{part}"], held, 5) if held else None
+    out["hunted cast held decisions each"] = (
+        ((group.sums["hf.ch"] + group.sums["hf.cm"]) / held, None, held, held < 5) if held else None)
     droppers = group.sums["gd.n"]
     out["good droppers per floor"] = ((droppers / group.counts["gd"], None, group.counts["gd"],
                                        group.counts["gd"] < MIN_FLOORS) if group.counts["gd"] else None)

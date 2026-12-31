@@ -49,6 +49,23 @@ was asked in front of, unchanged:
   radius, where the game moves them toward the player whatever the line of sight
   (monster-processor.cpp:701 decide_process_continue: ``cdis <= aaf`` processes it).
 
+4. ``before_cast`` (hunted-item-own-cast-0101, supervisor 2027-01-01) is asked by destruction_use
+   ``loot_then_use``, the one entry of the *Destruction* uses that wait for no blow, before the
+   use: a hunted item in the circle of the use due is fetched first where this gate and a safe
+   route allow; else the player steps to a cell near by whose circle still covers the use's
+   monster and not the item (dropper_spare ``spare_step``); else the use is made as before.  The
+   urgent uses (the emergency rungs, 即死, the 11-08 leave's own, the retreat's sealers) never ask
+   it, a T1 that threatens now makes the gate refuse, and here the awake hostiles that are no T1
+   are read as well (``_crowd_refuses``).  Bound: destruction_loot ``HUNT_DECISIONS_MAX`` (40, its
+   own hold of a use for a hunt pile) held decisions a floor visit, and the first refusal after
+   a held one ends the holds of the visit.
+   Measured (Angband 80-90F below permanent +25, 9,090 floors since 2026-12-22): of 357 hunted
+   items known 165 were erased by the bot's own *Destruction*, 99 of them with no refusal of this
+   gate on record.  Of 57 casts that erased a ring or an amulet there (n1-d life-033, n1-b
+   life-476, replayed), 34 came from the sensed T1 rules with no T1 threatening: they stand above
+   the objectives layer where ``key`` is asked, skipped every item while a T1 that can act was
+   known anywhere (deep_t1_verdict ``loot_first``), or knew no way over the mapped cells.
+
 On the route (``safe_route``) a cell is refused when a known T1 (t1_spell_range ``known_t1s``: shown
 asleep or awake, and the remembered ones) is within ``CONTACT`` of it, when a T1 of ``leaving``
 (or of ``lined``) has a line to it (line_of_fire ``projectable``, the unknown grids open), or when the casts at
@@ -66,6 +83,8 @@ last ask declined.
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from hengbot import hunt_items
 from hengbot.deep_admission import DEEP_FLOOR_DEPTH
 from hengbot.model import game_distance
@@ -76,13 +95,17 @@ SENSED_REASON = REASON + ":sensed-held"
 VERDICT_REASON = REASON + ":verdict-held"
 STUCK_REASON = REASON + ":stuck-held"
 COUNTDOWN_REASON = REASON + ":countdown"
+# The fetch and the step off in front of a non-urgent *Destruction* (``before_cast``).
+CAST_REASON = REASON + ":cast-held"
+CAST_MOVE_REASON = REASON + ":cast-moved"
 # A route cell this near a known T1 is refused (the cell beside it and the next: a step from it).
 CONTACT = 2
 # The plans of one ask (each keeps off the cells the last one was refused on).
 ROUTE_PLANS = 6
 # {"floor", "known": set, "fetched": set, "why": str, "steps": int, "stopped": str | None,
 #  "shown": {index: position}, "nearer": set of indices, "present": the last found items' hunted
-#  piles, "erased" / "powered" / "beside" / "vanished": sets of piles (``_gone``), "held": int}
+#  piles, "erased" / "powered" / "beside" / "vanished": sets of piles (``_gone``), "held": int,
+#  "cast": ``before_cast``'s holds (``_cast_scene``), absent before the first}
 # Forgotten on every floor change (floor_visit_memory ``VISIT_MEMORIES``): the floor key is the
 # same for every level of one depth.
 MEMORY = "_hunted_fetch_memory"
@@ -280,6 +303,44 @@ def step_refusal(policy, snapshot, hostiles, leaving=()) -> str | None:
     return None if blocked is None else "block:" + blocked
 
 
+def _crowd_refuses(policy, snapshot, route) -> bool:
+    """The awake hostiles shown (seen or sensed), T1 or not, make ``route`` a walk not to begin or
+    go on in place of a use that would remove them (``before_cast``): the floor items' own
+    arithmetic (destruction_loot ``survivable``, the walk, the pickup and the cast) fails, or their
+    p95 damage read with the player on the next cell or halfway (one action), or on the item (the
+    pickup and the cast), with the plan's reserve, reaches the HP.  Asked on every board, so no
+    step is taken into such a cell.
+
+    n1-e life-023 (Angband 88F, 5521465): the ring at (25,26), and 17 awake beholders 16 to 27 off
+    out of view west of the player.  None is a T1, so the gate read nothing; walked over that
+    board, the row to the ring went from a next-action p95 of 66 to the instant-death board (867)
+    in seven steps."""
+    from hengbot import destruction_loot
+    from hengbot.threat_projection import plan_reserve
+
+    wait = destruction_loot.PICKUP_ACTIONS + destruction_loot.CAST_ACTIONS
+    if not destruction_loot.survivable(policy, snapshot, route[-1], extra_turns=wait):
+        return True
+    awake = [monster for monster in (*snapshot.visible_monsters, *snapshot.detected_monsters)
+             if monster.hostile and not monster.asleep]
+    if not awake:
+        return False
+    player = snapshot.player
+    for cell, turns in ((route[0], 1), (route[len(route) // 2], 1), (route[-1], wait)):
+        moved = {monster.index: replace(monster, distance=game_distance(cell, monster.position))
+                 for monster in awake}
+        board = replace(
+            snapshot, player=replace(player, position=cell),
+            visible_monsters=[moved.get(monster.index, monster)
+                              for monster in snapshot.visible_monsters],
+            detected_monsters=[moved.get(monster.index, monster)
+                               for monster in snapshot.detected_monsters])
+        damage = policy._predicted_damage(board, list(moved.values()), turns=turns)
+        if damage + plan_reserve(player.max_hp, damage) >= player.hp:
+            return True
+    return False
+
+
 def _declined(memory, snapshot, why: str) -> None:
     memory["why"] = why
     memory["declined"] = (snapshot.turn, why)
@@ -288,11 +349,12 @@ def _declined(memory, snapshot, why: str) -> None:
 
 
 def key(policy, snapshot, hostiles=None, *, leaving=(), lined=(), max_path_distance=None,
-        reason=REASON) -> str | None:
+        reason=REASON, crowd=False) -> str | None:
     """The pickup of, the step toward, or the map toward a hunted item (the module's docstring),
     else None.  ``leaving``: the T1s of the leave this ask stands in front of (each must stay put,
     none may have a line to a route cell); ``lined``: T1s that may move (the deep verdict's acting
-    ones, the gate reads their approach) but may have no line to a route cell either."""
+    ones, the gate reads their approach) but may have no line to a route cell either; ``crowd``:
+    the awake hostiles shown are read as well (``_crowd_refuses``)."""
     found = piles(policy, snapshot)
     if not found:
         return None
@@ -316,6 +378,9 @@ def key(policy, snapshot, hostiles=None, *, leaving=(), lined=(), max_path_dista
             mapped = _map_key(policy, snapshot) if max_path_distance is None else None
             _declined(memory, snapshot, "no-route")
             return mapped
+        if crowd and _crowd_refuses(policy, snapshot, route):
+            _declined(memory, snapshot, "crowd")
+            return None
     answer = hunt_items.walk_key(policy, snapshot, hostiles, max_path_distance=max_path_distance,
                                  reason=reason, kill_drops_too=False, only=found, avoid=avoid)
     if answer is None:
@@ -324,6 +389,95 @@ def key(policy, snapshot, hostiles=None, *, leaving=(), lined=(), max_path_dista
     memory["why"] = ""
     memory["steps"] += 1
     return answer
+
+
+def _cast_scene(memory) -> dict:
+    """``before_cast``'s part of the visit's memory: "open" the piles the held use would delete
+    (None: no use is held), "turn" the last held decision's game turn, "place" the committed cell
+    of a step off, "ended" the reason the visit's holds are over, "saved" the piles held for,
+    "fetch" / "move" the held decisions by their answer, "scenes"."""
+    return memory.setdefault("cast", {"open": None, "turn": None, "place": None, "ended": None,
+                                      "saved": set(), "fetch": 0, "move": 0, "scenes": 0})
+
+
+def before_cast(policy, snapshot, leaving, *, use=True, closing=()) -> str | None:
+    """The answer in place of a *Destruction* that waits for no blow (the module docstring's 4):
+    the fetch of a hunted item its circle would delete, else the step to a cell that spares it,
+    else None and the caller's use or walk goes on.
+
+    ``leaving``: the use's monsters; ``use`` False: no use is due (the remembered approach with no
+    target shown); ``closing``: the awake T1s with the player inside their sensing radius (the
+    11-08 leave's, each must stay put).  A hold begins only where the use is due with a hunted pile
+    in its worst circle.  Begun, it goes on while no use is due, so the approach does not step back
+    toward its T1 between two steps of the fetch; where the use is due again with every hunted
+    pile out of its circle, the use is made.  Any other end closes the holds of the floor visit
+    (destruction_loot ``HUNT_DECISIONS_MAX``, the gate, no route and no cell left), so a hold is
+    not begun again."""
+    from hengbot import (angband_finale, destruction_loot, destruction_use, recall_wait_reach,
+                         t1_spell_range)
+
+    found = piles(policy, snapshot)
+    if not found or snapshot.floor_key[2] or angband_finale.on_finale_floor(snapshot):
+        return None
+    scene = _cast_scene(_visit(policy, snapshot))
+    if scene["ended"] is not None:
+        return None
+    if scene["open"] is not None and not scene["open"] & found:
+        scene["open"] = scene["place"] = None  # picked up, or given up by the hunt's walk
+    leaving = list(leaving or ())
+    here = snapshot.player.position
+    if use and destruction_use.usable(policy, snapshot, leaving=leaving):
+        radius = destruction_use.worst_radius(policy, snapshot, leaving)
+        exposed = frozenset(pile for pile in found if game_distance(here, pile) <= radius)
+        if not exposed:
+            scene["open"] = scene["place"] = None
+            return None
+    elif scene["open"] is None:
+        return None
+    else:
+        exposed = scene["open"] & found
+    if (scene["fetch"] + scene["move"] >= destruction_loot.HUNT_DECISIONS_MAX
+            and scene["turn"] != snapshot.turn):
+        scene["open"], scene["ended"] = None, "bound"
+        return None
+    reach = (recall_wait_reach.max_path_distance(policy, snapshot)
+             if snapshot.player.recalling else None)
+    how = "fetch"
+    answer = key(policy, snapshot, leaving=tuple(closing),
+                 lined=tuple(t1_spell_range.acting_t1s(policy, snapshot)),
+                 max_path_distance=reach, reason=CAST_REASON, crowd=True)
+    if answer is None:
+        how = "move"
+        answer = _cast_move(policy, snapshot, scene, leaving, exposed, closing)
+    if answer is None:
+        if scene["open"] is not None:
+            scene["open"], scene["ended"] = None, _visit(policy, snapshot)["why"] or "no-cell"
+        return None
+    if scene["open"] is None:
+        scene["scenes"] += 1
+    if scene["turn"] != snapshot.turn:
+        scene[how] += 1
+    scene["open"] = (scene["open"] or frozenset()) | exposed
+    scene["saved"] |= exposed
+    scene["turn"] = snapshot.turn
+    return answer
+
+
+def _cast_move(policy, snapshot, scene, leaving, exposed, closing) -> str | None:
+    """The step toward a cell from which the use reaches a monster of ``leaving`` and spares the
+    ``exposed`` piles (dropper_spare ``spare_step``), with no awake hostile in view and the gate
+    clear; None with none."""
+    from hengbot import dropper_spare
+
+    if (any(monster.hostile and not monster.asleep for monster in snapshot.visible_monsters)
+            or refusal(policy, snapshot, closing) is not None):
+        return None
+    scene["place"], step = dropper_spare.spare_step(policy, snapshot, leaving, exposed,
+                                                    scene["place"])
+    if step is None:
+        return None
+    policy.last_reason = CAST_MOVE_REASON
+    return policy._step_toward(snapshot, step)
 
 
 def stuck_goals(policy, snapshot) -> frozenset:
@@ -348,13 +502,23 @@ def report(policy, snapshot) -> dict | None:
     last ask declined ("" when it was walking or never declined); ``er`` of ``ab`` erased by the
     bot's own *Destruction* (``ep`` of them by the powered use, ``eb`` with a monster beside the
     pile), ``vn`` gone from the found items otherwise (a monster's pickup or an element; the
-    erased and vanished ones are no longer left at the leave)."""
+    erased and vanished ones are no longer left at the leave).  Once ``before_cast`` held a use:
+    ``cs`` the piles held for, ``cf`` of them fetched, ``ce`` of them erased after all, ``ch`` /
+    ``cm`` the decisions held by a fetch step / a step off, ``cw`` why the visit's holds ended."""
     memory = getattr(policy, MEMORY, None)
     if memory is None or memory.get("floor") != tuple(snapshot.floor_key) or not memory["known"]:
         return None
     known, fetched = len(memory["known"]), len(memory["fetched"])
     erased = memory["erased"] - memory["fetched"]
-    return {"kn": known, "fe": fetched, "ab": known - fetched,
-            "why": memory["stopped"] or memory["why"], "er": len(erased),
-            "ep": len(erased & memory["powered"]), "eb": len(erased & memory["beside"]),
-            "vn": len(memory["vanished"] - memory["fetched"] - erased)}
+    out = {"kn": known, "fe": fetched, "ab": known - fetched,
+           "why": memory["stopped"] or memory["why"], "er": len(erased),
+           "ep": len(erased & memory["powered"]), "eb": len(erased & memory["beside"]),
+           "vn": len(memory["vanished"] - memory["fetched"] - erased)}
+    scene = memory.get("cast")
+    if scene is not None and scene["saved"]:
+        saved = scene["saved"]
+        out |= {"cs": len(saved), "cf": len(saved & memory["fetched"]), "ce": len(saved & erased),
+                "ch": scene["fetch"], "cm": scene["move"]}
+        if scene["ended"] is not None:
+            out["cw"] = scene["ended"]
+    return out
