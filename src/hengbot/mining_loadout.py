@@ -54,6 +54,7 @@ from __future__ import annotations
 
 from hengbot import slot_lending
 from hengbot.equipment_mutation import EquipmentMutationResult
+from hengbot.equipment_optimizer import equipment_move_identity
 from hengbot.policy_constants import FLEE_HP_RATIO
 from hengbot.town_pack_budget import free_slots
 
@@ -259,6 +260,27 @@ def off_hand_weapon_beside_digger(policy, snapshot):
             or sub.is_cursed or sub.is_broken or policy._blocks_teleport(sub)):
         return None
     return sub
+
+
+def spare_digger_debts(snapshot, owned) -> list:
+    """The ``(move identity, slot)`` debts of ``owned`` that a carried digging tool names while the
+    main hand holds a combat weapon: no hand waits for them, so nothing restores them.
+
+    An equipment swap records each piece it takes off, to wear it again if the swap fails.  A
+    digger comes off for good: the mining set wields its own (``_wield_digging_tool_key``), and
+    beside the combat weapon it only costs that weapon its two-handed grip
+    (cmd-item/cmd-equipment.cpp:302 asks for an empty sub hand) or adds the two-weapon penalty.
+    With the main hand empty the debt stands (the digger may be the only thing to wield), and a
+    digger that is not carried is not answered here (deposited: the deposit released the debt;
+    gone: the restore terminal names it).  n1-c life-257 2026-12-31 12:11:11: both shovels off, the
+    Lochaber Axe held in both hands, the last shovel's deposit refused because the set keeps one
+    (retain-reserved), and the bot stopped owing that shovel to the sub hand."""
+    main = worn_in_slot(snapshot, "main_hand")
+    if main is None or not main.is_melee_weapon or main.is_digging_tool:
+        return []
+    diggers = {equipment_move_identity(item)
+               for item in snapshot.inventory if item.is_digging_tool}
+    return [debt for debt in owned if debt[0] in diggers and debt[1] in HANDS]
 
 
 def empty_main_hand_weapon(policy, snapshot):
