@@ -31205,6 +31205,17 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
   },
+  "fundraising_route.py:departure_paid": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Read only by fundraising_route.dives (the DEPARTURE_SHORTAGE cause under the gold line), which open_set and toolless_set.settle ask.",
+    "evidence": "n1b-476-gold-drain-churn-1231: n1-b life-476 2026-12-31 08:32-09:42 scavenged 1F with 2,735 gold against a missing departure of 2,422 (policy_shop _required_departure_supply_reserve). A bool; no command or independent credit.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
   "fundraising_route.py:dive_can_leave": {
     "classification": "data",
     "rows": [

@@ -26,7 +26,8 @@ The causes are of two kinds:
   rumor that names the destination, the town end's unmet conditions, an identification the
   equipment gate waits on).  They keep the mining set only while gold is what is short
   (``town_end_dive.gold_short``: under the fundraising's own start, or the purse refuses a seen
-  shelf row of a short supply).
+  shelf row of a short supply; the departure's shortage only until the purse pays it,
+  ``departure_paid``).
 
 The one rule (coordinator 2026-12-19, owner 2026-11-25 「帰還の深さ50F以上は決戦以外の資金集めも
 潜る（1F採掘しない）」 and 2026-11-30 「採掘が使えなければ出発（止まらない）」): a character whose
@@ -111,11 +112,27 @@ def dive_can_leave(policy: Any, snapshot: Any) -> bool:
     return bool(policy._recall_adequate(snapshot))
 
 
+def departure_paid(policy: Any, snapshot: Any) -> bool:
+    """The purse above the fare home pays everything the ordinary departure still lacks (policy_shop
+    ``_required_departure_supply_reserve``, the one cost of the unmet supplies, read outside the
+    set): no 1F gold is needed to leave.  False while a price is unknown.
+
+    The full shortage, not the dive's own lines: n1-b life-476 2026-12-31 08:25-08:31 left with its
+    Word of Recall near the line, landed on Angband 95F seven times for some 30 seconds each, spent
+    the scrolls and had 956 gold left."""
+    from hengbot.item_reservation import purse_pays
+    with policy._outside_fundraising():
+        cost = policy._required_departure_supply_reserve(snapshot, quest_carry=False)
+    return cost is not None and purse_pays(policy, snapshot, cost)
+
+
 def dives(policy: Any, snapshot: Any, cause: str) -> bool:
     """``cause`` is answered by the ordinary departure's dive, never the 1F mining set (the one
     rule, module docstring): the recall depth is ``DIVE_RECALL_DEPTH`` or deeper, and the cause is
     an errand's gold, or gold is not short and the dive can leave (``dive_can_leave``; a
-    ``TIME_PASS_CAUSES`` set is kept while it cannot).  At any recall depth the plain poverty
+    ``TIME_PASS_CAUSES`` set is kept while it cannot).  The departure's own shortage
+    (``DEPARTURE_SHORTAGE``) lacks no gold either once the purse pays it (``departure_paid``),
+    under the fundraising's start as well.  At any recall depth the plain poverty
     whose digger cannot be had dives too, once its dive can leave (toolless_set).  A restarted process's open set
     (``RESUME``) and a call with no board (nothing to read the purse on) keep the set."""
     if cause not in CAUSES:
@@ -132,7 +149,7 @@ def dives(policy: Any, snapshot: Any, cause: str) -> bool:
         return True
     from hengbot import town_end_dive  # town_end_dive reads the town's ledger
     if town_end_dive.gold_short(policy, snapshot):
-        return False
+        return cause == DEPARTURE_SHORTAGE and departure_paid(policy, snapshot)
     return cause not in TIME_PASS_CAUSES or dive_can_leave(policy, snapshot)
 
 
