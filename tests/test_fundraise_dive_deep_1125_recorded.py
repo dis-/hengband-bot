@@ -17,7 +17,8 @@ Recorded:
   poverty set at 1,264 gold (tests/fixtures/fundraising-set-end-counter-20261002.jsonl.gz, row 5,
   test_fundraising_set_end_counter_recorded).
 
-DECLARED CONSTRUCTED: the deep board's gold lowered to 1,000 for the poverty set (it held 42,504);
+DECLARED CONSTRUCTED: the deep board's gold lowered to 1,000 for the poverty set (it held 42,504), and its
+Word of Recall stack lowered to 1 for the departure's own lack;
 the deep board's recall depths lowered to 49 and the shallow one's raised to 50 at the boundary
 (``test_the_boundary_is_50f``); the errands' owners are asked at their gold step (the private
 ``_fundraise`` of me_staff_sequence, q2_tower_recharge and zul_trip, the one place each opens its
@@ -52,12 +53,16 @@ MONRACE = load_monrace_knowledge(EDIT / "MonraceDefinitions.jsonc")
 
 
 class FundraiseDiveDeep1125RecordedTest(unittest.TestCase):
-    def deep(self, *, gold=None, depth=None):
+    def deep(self, *, gold=None, depth=None, recall=None):
         scratch = TemporaryDirectory()
         self.addCleanup(scratch.cleanup)
         raw = copy.deepcopy(DEEP)
         if gold is not None:
             raw["player"]["gold"] = gold  # DECLARED CONSTRUCTED (module docstring)
+        if recall is not None:
+            for item in raw["inventory"]:
+                if item["name"].startswith("帰還の詔の巻物"):
+                    item["count"] = recall  # DECLARED CONSTRUCTED (module docstring)
         if depth is not None:
             raw["progress"]["dungeon_recall_depths"] = {
                 key: min(int(value), depth)
@@ -113,9 +118,13 @@ class FundraiseDiveDeep1125RecordedTest(unittest.TestCase):
 
         self.assertEqual(policy._fundraising_mode, "prepare")
 
-    def test_the_departure_s_own_lack_keeps_the_set(self):
-        # No dive leaves town while the departure itself is short (an open question to the owner).
+    def test_the_departure_s_own_lack_keeps_the_set_the_purse_cannot_pay(self):
+        # 2026-12-31 (tests/test_departure_paid_1231_recorded.py): the lack is a gold shortage only
+        # while it costs more than the purse; the recorded pack lacks nothing.
         policy, board = self.deep(gold=1000)
+        self.assertFalse(policy._start_fundraising(board, fundraising_route.DEPARTURE_SHORTAGE))
+        policy, board = self.deep(gold=1000, recall=1)
+        self.assertGreater(policy._required_departure_supply_reserve(board, quest_carry=False), 1000)
 
         self.assertTrue(policy._start_fundraising(board, fundraising_route.DEPARTURE_SHORTAGE))
 

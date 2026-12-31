@@ -580,6 +580,13 @@ def reserved_item_command(policy, snapshot, kind, item, owner=None, *, address=N
     return key + suffix if key is not None else None
 
 
+def purse_pays(policy, snapshot, cost, *, keep: int = 0) -> bool:
+    """Whether the gold above the Outpost return fare (and ``keep``) pays ``cost``: the one comparison
+    of ``purchase_funded``, also for a sum no single shelf row holds (fundraising_route
+    ``departure_paid``)."""
+    return cost <= snapshot.player.gold - policy._outpost_return_fare(snapshot) - keep
+
+
 def purchase_funded(policy, snapshot, item, quantity, *, keep: int = 0) -> bool:
     """Whether the purse pays ``quantity`` of the shelf row ``item``: the composer's one test.
 
@@ -594,12 +601,12 @@ def purchase_funded(policy, snapshot, item, quantity, *, keep: int = 0) -> bool:
     ``keep``: gold a want of lower rank leaves on top of the fare (casting_stat_drain's reserve
     top-up leaves the departure resupply's, 2026-12-05).
     """
-    fare = policy._outpost_return_fare(snapshot)
     # A split wand stack rounds charges in purchase-order.cpp; its actual
     # price may exceed the exported full-stack unit price. Without an
     # exact price, that partial purchase cannot spend a reserved fare.
-    return not (quantity <= 0 or item.price * quantity > snapshot.player.gold - fare - keep
-                or (fare and item.tval == TVAL_WAND and quantity < item.count))
+    return not (quantity <= 0 or not purse_pays(policy, snapshot, item.price * quantity, keep=keep)
+                or (item.tval == TVAL_WAND and quantity < item.count
+                    and policy._outpost_return_fare(snapshot)))
 
 
 def store_item_key(policy, snapshot, kind, item, owner, *, quantity, address=None):
