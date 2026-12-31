@@ -834,8 +834,13 @@ class ShopMixin(InStoreMixin):
         (store_potion_stock), while a finale supply only the Black Market sells is short
         (finale_bm_tour ``supplies_first``: the gold is the shortfall's).  n1-a life-550
         2026-12-31 10:14-10:36 bought three Restore Wisdom at 48,807 each, a few hundred at the
-        Alchemist, with the Potions of Healing at 143,000 short."""
+        Alchemist, with the Potions of Healing at 143,000 short.
+
+        Only until this visit has tried the Alchemist (the ``stat-restore`` errand of policy_town
+        goes there while it is untried): a shelf found empty leaves the Black Market's potion as
+        before, so a drained stat is not carried into the dungeon (owner 2026-12-21)."""
         return (snapshot.store is not None and snapshot.store.store_type == STORE_BLACK
+                and STORE_ALCHEMIST not in self._town_store_attempted
                 and store_potion_stock.can_stock_potion(STORE_ALCHEMIST, {sval})
                 and finale_bm_tour.supplies_first(self, snapshot))
 
