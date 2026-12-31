@@ -860,10 +860,8 @@ def sensed_t1_destruction_key(policy, snapshot) -> str | None:
     answer = destruction_use.loot_then_use(
         policy, snapshot, leaving,
         loot=approaching or not _sensed_strong(policy, snapshot, leave=True)[1])
-    if answer.used and approaching and _reached(snapshot, targets):
-        forget_approach(policy)
-    elif approaching:
-        _remember_loot_step(policy, snapshot, answer, targets)
+    if approaching:
+        _remember_answer(policy, snapshot, answer, targets)
     return answer.key
 
 
@@ -944,11 +942,6 @@ def destruction_leaving(policy, snapshot, targets) -> list:
     if not met:
         return list(targets)
     return [monster for monster in targets if destruction_use.in_sure_radius(snapshot, monster)] + met
-
-
-def _reached(snapshot, targets) -> bool:
-    """A target is inside the sure radius: the use covers it, and the approach ends."""
-    return any(destruction_use.in_sure_radius(snapshot, monster) for monster in targets)
 
 
 def _seen_and_projectable(policy, snapshot, monster) -> bool:
@@ -1147,14 +1140,7 @@ def approach_key(policy, snapshot, strong) -> str | None:
     # The remembered floor items out of the circle first (destruction_loot, owner 2026-11-17).
     answer = destruction_use.loot_then_use(policy, snapshot,
                                            destruction_leaving(policy, snapshot, targets))
-    if answer.used:
-        if _reached(snapshot, targets):
-            forget_approach(policy)
-        else:
-            # A strong monster on the way was the use's subject: the targets are still gone to.
-            setattr(policy, APPROACH_MEMORY, (snapshot.floor_key, snapshot.turn, tuple(targets)))
-    else:
-        _remember_loot_step(policy, snapshot, answer, targets)
+    _remember_answer(policy, snapshot, answer, targets)
     if answer.key is not None:
         return answer.key
     # The walk goes to the monster the use asks about (``approach_subject``), not to the
@@ -1188,12 +1174,16 @@ def approach_key(policy, snapshot, strong) -> str | None:
 APPROACH_MEMORY = "_sensed_approach_memory"
 
 
-def _remember_loot_step(policy, snapshot, answer, targets, *, turn=None) -> None:
-    """destruction_loot's place walk or fetch answered for the approach (``answer`` from
-    destruction_use ``loot_then_use``, not the use): that step is the approach's own, so it is
-    remembered as the approach's walk is (``APPROACH_MEMORY``), and on the next board the plan is
-    asked again by ``remembered_approach_key`` though the T1 reading is lost there; it holds
-    until the use is made or the plan ends by destruction_loot's own bounds.
+def _remember_answer(policy, snapshot, answer, targets, *, turn=None) -> None:
+    """The use, or destruction_loot's place walk or fetch, answered for the approach (``answer``
+    from destruction_use ``loot_then_use``): it is the approach's own, so it is remembered as the
+    approach's walk is (``APPROACH_MEMORY``), and on the next board ``remembered_approach_key``
+    asks again though the T1 reading is lost there; it holds until the use lands on a target
+    (``forget_destroyed``) or the plan ends by destruction_loot's own bounds.
+
+    The use ends the approach when it lands, not when its key is sent: n1-c life-259 (Angband 46F,
+    2026-12-31 17:38, loop-detected) failed the powered cast (4440229, 81% a cast) with the
+    approach already forgotten, and the rest's step-out walked away from the cell it was cast on.
 
     n1-c life-221 (Angband 80F, 2026-11-23 11:42, livelock:recall-escape): at (11,96) the sensed
     group read T1, the approach owned it, and destruction_loot stepped '6' toward its clean place
@@ -1201,7 +1191,7 @@ def _remember_loot_step(policy, snapshot, answer, targets, *, turn=None) -> None
     more, no approach was remembered (only the walk and the use were), and explore stepped '4'
     straight back.  n1-b life-416 (Angband 95F, 2026-11-23 15:13): the same with the fetch toward
     the pile at (13,66), '3' from (10,63) and explore's '7' back, until the livelock's Recall."""
-    if answer.key is None or answer.used:
+    if answer.key is None:
         return
     setattr(policy, APPROACH_MEMORY, (snapshot.floor_key, snapshot.turn if turn is None else turn,
                                       tuple(targets)))
@@ -1221,6 +1211,29 @@ def approach_committed(policy, snapshot) -> bool:
     return (memory is not None and memory[0] == snapshot.floor_key
             and snapshot.turn - memory[1] <= UNSEEN_GAME_TURNS
             and destruction_use.approach_gates(policy, snapshot))
+
+
+def approach_unseen(policy, snapshot) -> tuple[int, frozenset]:
+    """(the turn the approach last saw a target, the races of its targets not shown on this board
+    that the use reaches from this cell at their last cell: destruction_use ``approach_cell``);
+    the races empty with no approach under way.  me_powers ``_approach_target_unseen`` reads it.
+
+    Supervisor 2026-12-31 (one answer for one T1 on one board: the approach goes on to its cast,
+    and the step-out of a rest, remembered_t1_wait, answers only once the approach has ended).
+    n1-c life-259 (Zombie Magic-Eater, no telepathy, Angband 46F, 2026-12-31 17:38,
+    loop-detected): the rest's Detect Evil showed 手のドルジ (race 748, NEVER_MOVE) at (14,9), the
+    approach walked to (23,23), 17 off, inside the powered circle's 18, and was dropped there with
+    nothing shown; the rest there became the step out of the same monsters' spell range, whose
+    end cell's Detect Evil started the approach again."""
+    memory = getattr(policy, APPROACH_MEMORY, None)
+    if memory is None or memory[0] != snapshot.floor_key:
+        return 0, frozenset()
+    shown = {monster.index for monster in (*snapshot.visible_monsters, *snapshot.detected_monsters)}
+    spared = destruction_use.spared_positions(policy, snapshot)
+    powered = destruction_use.powered_available(policy, snapshot)
+    return memory[1], frozenset(
+        monster.race_id for monster in memory[2] if monster.index not in shown
+        and destruction_use.approach_cell(snapshot, monster, spared, powered=powered))
 
 
 def approach_has_step(policy, snapshot) -> bool:
@@ -1306,10 +1319,7 @@ def remembered_approach_key(policy, snapshot) -> str | None:
             and monster not in held]
     answer = destruction_use.loot_then_use(policy, snapshot, leaving, loot=bool(leaving or lost),
                                            use=bool(leaving))
-    if answer.used and _reached(snapshot, seen + held):
-        forget_approach(policy)
-    elif not answer.used:
-        _remember_loot_step(policy, snapshot, answer, current, turn=snapshot.turn if seen else turn)
+    _remember_answer(policy, snapshot, answer, current, turn=snapshot.turn if seen else turn)
     if answer.key is not None:
         return answer.key
     # The same walk as ``approach_key``'s: to the monster the use asks about, at its last cell;
@@ -1319,6 +1329,15 @@ def remembered_approach_key(policy, snapshot) -> str | None:
         return None
     step = destruction_use.walk_step(policy, snapshot, approach_subject(policy, snapshot, list(current)))
     if step is None:
+        # On the use's cell with its target not shown: the detection that shows it again, for the
+        # use on the next board (``approach_unseen``).  With none to make, or the target not where
+        # it was, the approach ends.
+        from hengbot import me_powers  # import cycle
+        detected = destruction_use.detect_then_retry(
+            policy, snapshot,
+            lambda: me_powers.power_key(policy, snapshot, me_powers.APPROACH_UNSEEN))
+        if detected is not None:
+            return detected
         forget_approach(policy)
         return None
     setattr(policy, APPROACH_MEMORY, (floor, snapshot.turn if seen else turn, current))
@@ -1682,10 +1701,8 @@ def facts(policy, snapshot) -> dict:
 def forget_destroyed(policy, keys) -> None:
     """The monsters a *Destruction* deleted (``keys``: (index, race)) leave this memory
     (owner 2026-11-15, maintainability review Q6 「全部から消す」; monster_memory
-    ``DESTRUCTION_FORGETS``)."""
+    ``DESTRUCTION_FORGETS``): a use that deleted a target ends the approach (the others are
+    sensed anew); one on a strong monster met on the way leaves the targets still gone to."""
     memory = getattr(policy, APPROACH_MEMORY, None)
-    if memory is None:
-        return
-    floor, turn, targets = memory
-    kept = tuple(target for target in targets if (target.index, target.race_id) not in keys)
-    setattr(policy, APPROACH_MEMORY, (floor, turn, kept) if kept else None)
+    if memory is not None and any((target.index, target.race_id) in keys for target in memory[2]):
+        forget_approach(policy)

@@ -28,6 +28,10 @@ its sensing wakes and comes).  In its place:
    danger reaches the HP (recall_wait_teleport ``withheld``);
 3. with neither, the rest or the wait as before (nothing is stopped, MAINTAINABILITY.md 2).
 
+An approach to *Destruction* under way answers first: its walk, its detection on the use's cell and
+its cast are no rest (threat_tiers ``remembered_approach_key``, supervisor 2026-12-31, n1-c life-259
+46F), so the step out answers only once the approach has ended.
+
 No new number: the HP is compared with the danger the 50F+ zone reads.
 """
 from __future__ import annotations

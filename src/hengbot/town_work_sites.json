@@ -3648,6 +3648,13 @@
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "destruction_use.py:detect_then_retry": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "destruction_use.py:holds_means": {
     "classification": "data",
     "rows": [

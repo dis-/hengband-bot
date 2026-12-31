@@ -28565,6 +28565,17 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "destruction_use.py:detect_then_retry": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Dungeon only: asked by threat_tiers.remembered_approach_key alone, behind destruction_use.approach_gates.",
+    "evidence": "2026-12-31: the detection the sensed-T1 approach makes on the use's cell where its target is not shown (me_powers approach-target-unseen, once a cell since the target was last seen); after a failed cast it spends the failure's fallback, bounded by me_powers.FAILURES_PER_PLACE failures in a row on the floor; no town errand and no effect credit.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
   "destruction_use.py:retry_key": {
     "classification": "data",
     "rows": [
