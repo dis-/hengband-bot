@@ -2987,6 +2987,13 @@ class EquipmentMixin:
                 for owned in self._equipment_transaction_owned_items
                 if owned not in equipped
             ]
+            if snapshot is not None:
+                spare = mining_loadout.spare_digger_debts(
+                    snapshot, self._equipment_transaction_owned_items)
+                self._equipment_transaction_owned_items = [
+                    owned for owned in self._equipment_transaction_owned_items
+                    if owned not in spare
+                ]
             pack_identities = {
                 equipment_move_identity(item)
                 for item in observed_inventory
@@ -3077,9 +3084,9 @@ class EquipmentMixin:
             self._equipment_transaction_restore_terminal = None
             if not restore_actions:
                 self._equipment_transaction_session = None
+                if not missing:
+                    self._equipment_transaction_restoring = False
                 if self._equipment_transaction_route_terminal_pending:
-                    if not missing:
-                        self._equipment_transaction_restoring = False
                     self._close_equipment_route_repeat(snapshot, session)
                 if missing:
                     self._equipment_transaction_restore_terminal = (
@@ -3237,6 +3244,16 @@ class EquipmentMixin:
         self._declare_non_discardable("equipment-txn")
         if self._equipment_transaction_session is None:
             self._abandon_blocked_equipment_transaction(snapshot)
+            if not self._equipment_transaction_owned_items:
+                # The rebuild settled every debt and no piece is missing (a missing one stays
+                # owed and sets the terminal below).  The stop's meaning, a slot that would
+                # depart empty for a lost piece, does not hold: the departure's own checks read
+                # the worn kit (n1-c life-257 2026-12-31, mining_loadout ``spare_digger_debts``).
+                self._offer_execution_no_step(
+                    producer="equipment-txn", work_id="equipment:town-owner",
+                    cause="no-transaction-debt",
+                )
+                return None
         if self._equipment_transaction_restore_terminal is not None:
             self.last_reason = self._equipment_transaction_restore_terminal
             key = LEAVE_STORE_KEY if snapshot.store is not None else WAIT_KEY
