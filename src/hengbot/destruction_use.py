@@ -1262,19 +1262,46 @@ def retry_key(policy, snapshot, **asked) -> str | None:
     me_powers ``FAILURES_PER_PLACE`` (owner 2026-10-31 「最大5回まで同じ場所で試す」), so a cast
     that keeps failing ends in the rung's Recall."""
     memory = getattr(policy, MEMORY, None)
-    failed = getattr(memory, "failed_casts", None)
-    here = (snapshot.floor_key, snapshot.turn)
-    if (failed is None or failed[0] != snapshot.floor_key
-            or failed[1] >= me_powers.FAILURES_PER_PLACE
-            or (getattr(memory, "fell_back", None) != here
-                and memory.fallback != snapshot.floor_key)):
+    if not _failure_due(memory, snapshot) or not _failure_retried(memory, snapshot):
         return None
     # The failure's fallback (``_falls_back``) is this decision's, asked or not yet.
     memory.fell_back = memory.fallback = None
     used = key(policy, snapshot, **asked)
     if used is None:
-        memory.fell_back = here  # the rest of the decision keeps the rung's own read
+        # The rest of the decision keeps the rung's own read.
+        memory.fell_back = (snapshot.floor_key, snapshot.turn)
     return used
+
+
+def _failure_due(memory, snapshot) -> bool:
+    """The last use's failure has its fallback on this decision (``_falls_back``), asked or not yet."""
+    return memory is not None and (
+        getattr(memory, "fell_back", None) == (snapshot.floor_key, snapshot.turn)
+        or memory.fallback == snapshot.floor_key)
+
+
+def _failure_retried(memory, snapshot) -> bool:
+    """The failed casts in a row on this floor (``CAST_FAILED``) are still tried again: at least one,
+    fewer than me_powers ``FAILURES_PER_PLACE`` (``retry_key``'s bound)."""
+    failed = getattr(memory, "failed_casts", None)
+    return (failed is not None and failed[0] == snapshot.floor_key
+            and failed[1] < me_powers.FAILURES_PER_PLACE)
+
+
+def detect_then_retry(policy, snapshot, detect) -> str | None:
+    """``detect()``: the detection the approach asks where its target is not shown (threat_tiers
+    ``remembered_approach_key``).  After a failed cast it is the approach's own answer to the
+    failure, so the fallback is spent on it and the board it shows is asked for the use again;
+    None where the failure is not retried (``_failure_retried``, ``retry_key``'s bound) or
+    nothing detects."""
+    memory = getattr(policy, MEMORY, None)
+    due = _failure_due(memory, snapshot)
+    if due and not _failure_retried(memory, snapshot):
+        return None
+    detected = detect()
+    if detected is not None and due:
+        memory.fell_back = memory.fallback = None
+    return detected
 
 
 def usable(policy, snapshot, *, leaving=None) -> bool:

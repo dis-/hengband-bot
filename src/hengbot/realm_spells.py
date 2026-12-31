@@ -1141,10 +1141,10 @@ def _rows():
         # Not "quest-remaining-unseen": its trigger serves the Magic-Eater's own rows.
         Power("spell", DETECT_MONSTERS, names(DETECT_MONSTERS), "detect-monsters", DETECT_RAD, 10,
               ("new-floor", "before-rest", "hunt-target-unseen", "deep-explore-redetect",
-               me_powers.UNDETECTED_BEFORE_UTILITY),
+               me_powers.UNDETECTED_BEFORE_UTILITY, me_powers.APPROACH_UNSEEN),
               preferred=(("spell", DETECTION_TRUE),)),
         Power("spell", DETECTION_TRUE, names(DETECTION_TRUE), "detect-all", DETECT_RAD, 10,
-              ("hunt-target-unseen", "deep-undetected-step")),
+              ("hunt-target-unseen", "deep-undetected-step", me_powers.APPROACH_UNSEEN)),
         # cmd-spell sorcery Detect Doors and Traps: detect_traps, detect_doors, detect_stairs.
         Power("spell", DETECT_DOORS_TRAPS, names(DETECT_DOORS_TRAPS), "detect-doors-traps",
               DETECT_RAD, 20,

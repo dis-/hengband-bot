@@ -176,6 +176,9 @@ MAP_AREA = "map-area"    # the effect whose area mapped_area reads
 # Asked by deep_t1_verdict before a leave read only from remembered T1s' assumed approach
 # (``REDETECT_REASON``, coordinator 2026-12-08): the Rod of Detection's cast, the fresh board decides.
 DEEP_T1_REDETECT = "deep-t1-redetect"
+# Asked by threat_tiers ``remembered_approach_key`` on the *Destruction* cell its walk reached,
+# the monster it went to not shown (supervisor 2026-12-31, n1-c life-259).
+APPROACH_UNSEEN = "approach-target-unseen"
 
 DETECT_RAD = 30          # spell/spells-util.h DETECT_RAD_DEFAULT / DETECT_RAD_MAP
 LITE_RADIUS = 2          # cmd-usestaff.cpp lite_area(..., 2)
@@ -259,13 +262,13 @@ POWERS = (
     Power("staff", SV_STAFF_DETECT_EVIL, POWER_NAMES[SV_STAFF_DETECT_EVIL],
           "detect-evil", DETECT_RAD, 10,
           ("new-floor", "before-rest", "hunt-target-unseen", "deep-explore-redetect",
-           "quest-remaining-unseen", "undetected-before-utility"),
+           "quest-remaining-unseen", "undetected-before-utility", APPROACH_UNSEEN),
           preferred=(("rod", SV_ROD_DETECTION),)),
     Power("rod", SV_ROD_DETECTION, devices()[(TVAL_ROD, SV_ROD_DETECTION)].names,
           "detect-all", DETECT_RAD, 10, ("hunt-target-unseen", "quest-remaining-unseen",
                                          "deep-undetected-step", wall_digger_sound.DETECT_TRIGGER,
                                          "deep-monsters-undetected",
-                                         DEEP_T1_REDETECT),
+                                         DEEP_T1_REDETECT, APPROACH_UNSEEN),
           powerful="when-safe"),
     # Owner 2026-11-22 「害の無い敵の横でも唱える」 (as the mapping's 「脅威でなければ感知する」).
     Power("staff", SV_STAFF_DETECT_TRAP, POWER_NAMES[SV_STAFF_DETECT_TRAP],
@@ -680,6 +683,22 @@ def _hunt_target_unseen(ctx, power):
         return False
     return (redetect_due(ctx.snapshot, ctx.snapshot.player.position, _revealing_uses(ctx, flags))
             or quest_target_search.cast_stop_due(policy, ctx.snapshot))
+
+
+def _approach_target_unseen(ctx, power):
+    """A monster the approach to *Destruction* went to is in the use's reach from this cell but not
+    shown (threat_tiers ``approach_unseen``), this row's effect reveals its race, and no use that
+    reveals it landed on this cell since the approach last saw one of its targets: a detection
+    lasts one board, so the one that started the walk does not show the target where it ends."""
+    from hengbot import threat_tiers  # import cycle
+    seen, races = threat_tiers.approach_unseen(ctx.policy, ctx.snapshot)
+    for race in races:
+        flags = hunt_target.race_flags(ctx.policy, race)
+        if hunt_target.REVEALS[power.effect](flags) and not any(
+                position == ctx.position and turn > seen
+                for position, _radius, turn in _revealing_uses(ctx, flags)):
+            return True
+    return False
 
 
 def _quest_remaining_unseen(ctx, power):
@@ -1126,6 +1145,7 @@ TRIGGERS = {trigger.name: trigger for trigger in (
             takes_fallback=False),
     Trigger(DEEP_T1_REDETECT, frozenset({DEEP_T1_REDETECT}), lambda ctx, power: True,
             takes_fallback=False),
+    Trigger(APPROACH_UNSEEN, frozenset({APPROACH_UNSEEN}), _approach_target_unseen),
     Trigger("fight-unhasted", frozenset({FIGHT}), _fight_unhasted),
     Trigger("deep-arrival-unhasted", frozenset({FLOOR}), _deep_arrival_unhasted),
     # Owner 2026-11-05 named 周辺感知: its Door/Stairs fallback does not map.
