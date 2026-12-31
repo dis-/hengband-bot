@@ -5871,6 +5871,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "home_identify_backlog.py:purchase_wanted": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "home_identify_backlog.py:relief_take_key": {
     "classification": "producer",
     "rows": [
@@ -14073,6 +14080,13 @@
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "policy_home.py:HomeMixin._home_capacity_fact": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "policy_home.py:HomeMixin._home_catalog_identification_source": {
     "classification": "data",
     "rows": [
@@ -14313,6 +14327,13 @@
       "home-relief"
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "policy_home.py:HomeMixin._home_is_full": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
   },
   "policy_home.py:HomeMixin._home_knowledge_await_key": {
     "classification": "producer",

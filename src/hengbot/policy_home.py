@@ -3168,6 +3168,7 @@ class HomeMixin:
             if item.tval == TVAL_SCROLL
             and item.sval == SV_SCROLL_STAR_REMOVE_CURSE
         )
+        home_identify_backlog.keep_seen(self)
         self._home_knowledge_scan_inflight = False
         self._home_scan_item_count = len(items)
         self._home_errand.observe_knowledge(True)
@@ -6320,6 +6321,7 @@ class HomeMixin:
             home_round_trip.note(self, signature, home_round_trip.DEPOSIT)
         departure_shed.note_deposits(self, snapshot, pending_by_signature)
         home_identification.note_deposits(self, snapshot, pending_by_signature)
+        home_identify_backlog.note_deposits(self, snapshot, pending_by_signature)
         self._home_entry_operation_posted = True
         self._home_atomic_deposit_pending = (
             tuple(
@@ -6451,6 +6453,7 @@ class HomeMixin:
             home_round_trip.note(self, signature, home_round_trip.DEPOSIT)
         departure_shed.note_deposits(self, snapshot, pending_by_signature)
         home_identification.note_deposits(self, snapshot, pending_by_signature)
+        home_identify_backlog.note_deposits(self, snapshot, pending_by_signature)
         operation_key = "".join(operations) + LEAVE_STORE_KEY
         self._home_entry_operation_posted = True
         self._home_atomic_deposit_pending = (

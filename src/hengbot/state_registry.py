@@ -1852,6 +1852,8 @@ REGISTRY = (
       "pack_full_room.sale: (town visit epoch, signatures of the stacks sold for the pack-full shape)"),
     S("_home_identify_room_epoch", "home_identify_backlog", LIFE,
       "home_identify_backlog.room_work_key: (town visit epoch, walks back to the Home in that visit)"),
+    S("_home_star_identify_seen", "home_identify_backlog", LIFE,
+      "home_identify_backlog.SEEN: the last Home catalogue, or a deposit after it, held *Identify*"),
     S("_town_visit_epoch", "policy_observation", LIFE,
       "policy_observation: town visit epoch (no comment at its definition)"),
     S("_town_visit_ledger", "policy_observation", LIFE,
@@ -2716,6 +2718,8 @@ RESTART = {
     # back once more in the same visit; the take's admission and the pack budget still bound it.
     "_home_identify_room_epoch": Restart(MAY_BE_LOST, "home_identify_backlog",
                                          "one more walk back to the Home in the same visit"),
+    "_home_star_identify_seen": Restart(MAY_BE_LOST, "home_identify_backlog",
+                                        "read again by the next Home catalogue"),
     # policy_town ``_outpost_fare_recovery_key`` (n1a-550-outpost-fare-1221): asked on every town
     # board away from the Outpost while the purse is under TOWN_TELEPORT_COST (policy.py).  In an
     # inn town the next process finds the same failed sale (no surplus, nothing above the
