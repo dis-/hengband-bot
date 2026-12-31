@@ -3321,6 +3321,12 @@ class TownMixin:
             )
         return key
 
+    def _alchemist_untried(self) -> bool:
+        """This visit has not tried the Alchemist yet: the ``stat-restore`` errand still goes
+        there, and the Black Market's restore potion waits for it (policy_shop
+        ``_restore_potion_waits_for_alchemist``)."""
+        return STORE_ALCHEMIST not in self._town_store_attempted
+
     @reservation_query
     def _town_need_candidates(self, snapshot: Snapshot) -> list[TownNeed]:
         """Mechanically evaluate the predicates backing the town need registry."""
@@ -3673,7 +3679,7 @@ class TownMixin:
             and STORE_HOME not in self._town_store_attempted
         ):
             add(STORE_HOME, "procurement-home-first", "home-first")
-        if self._needs_stat_restore(snapshot) and STORE_ALCHEMIST not in self._town_store_attempted:
+        if self._needs_stat_restore(snapshot) and self._alchemist_untried():
             add(STORE_ALCHEMIST, "stat-restore")
         experience_supplier = self._experience_restore_supplier(snapshot)
         if experience_supplier is not None:

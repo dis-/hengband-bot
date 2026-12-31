@@ -840,7 +840,7 @@ class ShopMixin(InStoreMixin):
         goes there while it is untried): a shelf found empty leaves the Black Market's potion as
         before, so a drained stat is not carried into the dungeon (owner 2026-12-21)."""
         return (snapshot.store is not None and snapshot.store.store_type == STORE_BLACK
-                and STORE_ALCHEMIST not in self._town_store_attempted
+                and self._alchemist_untried()
                 and store_potion_stock.can_stock_potion(STORE_ALCHEMIST, {sval})
                 and finale_bm_tour.supplies_first(self, snapshot))
 
