@@ -15,7 +15,7 @@ view the pre-combat layer chose (ladder_pre_combat.MiningViews).
 """
 from __future__ import annotations
 
-from hengbot import combat_answer, destruction_use, disenchant_avoid, immobile_threat_memory, me_ranged_first, once_quest_recall, paralyzer_contact, teleport_follower, threat_tiers, town_last_stand, walkout_stairs
+from hengbot import combat_answer, destruction_use, disenchant_avoid, drop_seek, immobile_threat_memory, me_ranged_first, once_quest_recall, paralyzer_contact, teleport_follower, threat_tiers, town_last_stand, walkout_stairs
 from functools import partial
 from hengbot.deep_admission import DEEP_FLOOR_DEPTH
 from hengbot.dungeon_ladder import PASS
@@ -326,6 +326,17 @@ def key(
             for monster in summoners
         )
     ):
+        # Supervisor 2027-01-01 (dropper-walk-loss-0101): not from a dropper the bot fights, as the
+        # emergency ladder's escape (drop_hunt ``covers``).  Only the droppers are shot at: at n1-c
+        # life-259 turn 6277871 (Angband 78F) the ranged rung below chose a sleeping ogre.  With
+        # no shot, or a hostile beside the player, the retreat answers as before.
+        if not strategic_adjacent and drop_seek.fight_first(policy, snapshot, corridor_threats):
+            shot = policy._town_producer_entry("_ranged_attack_key#3", lambda: policy._ranged_attack_key(
+                snapshot, disenchant_avoid.not_avoided(policy, snapshot, corridor_threats), []
+            ))
+            if shot is not None:
+                drop_seek.note_shot(policy, snapshot)
+                return shot
         current = snapshot.grid_at(player.position)
         if current is not None and policy._is_upstairs_target(snapshot, current) and not policy._quest_floor_exit_locked(snapshot):
             policy._defer_descent(snapshot)

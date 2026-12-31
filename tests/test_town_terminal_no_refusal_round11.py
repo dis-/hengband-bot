@@ -45,7 +45,10 @@ class NoRefusalDeclarationTest(unittest.TestCase):
         # 2026-10-31 dungeon-only rungs: the Greater Hell-Beast mining abort and
         # the D45 re-arm of a combat hand the digger swap left empty.
         dungeon_1031 = {'_mining_unbeatable_unique_abort_key', '_mining_loadout_rollback_key'}
-        classified = EXPECTED | round12 | round13 | round14 | round15 | dungeon_1031
+        # Dungeon-only rungs: the shot at a dropper before the summoner retreat (2027-01-01) and the
+        # exit from an immobile summoner's sight, declared since without its row here.
+        dungeon_0101 = {'_ranged_attack_key#3', '_immobile_summoner_exit_key'}
+        classified = EXPECTED | round12 | round13 | round14 | round15 | dungeon_1031 | dungeon_0101
         self.assertEqual(set(tt.NO_REFUSAL_REASONS), classified)
         self.assertEqual({name for name, decl in tt.TERMINALS.items()
                           if decl.mode == tt.NO_REFUSAL}, classified)

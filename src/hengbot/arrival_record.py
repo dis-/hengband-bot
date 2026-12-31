@@ -86,7 +86,9 @@ The line (short keys: ~15,000 arrivals per life stay under ``SIZE_BUDGET_BYTES``
   player), ``ki`` the started ones killed, ``ab`` abandoned, ``why`` {reason: count} of the
   abandons (``unfit``, ``gone``, ``not-there``, ``no-route``, ``no-walk``, ``no-progress``, ``budget``,
   ``returning``, hunted_fetch's gate reasons).  A target still walked to when the line closes is
-  in ``st`` and in no other count.
+  in ``st`` and in no other count.  From dropper-walk-loss-0101 (2027-01-01) on: ``rs`` the times a
+  walk paused on an ``unfit`` board started again (``unfit`` counts the ones that did not), ``rx``
+  the shots fired at a board the summoner retreat would have answered (drop_seek ``fight_first``).
 - ``fs`` (fit-dropper-spared-1222, dropper_spare: a non-urgent *Destruction* that would erase a good
   dropper the bot would fight), only once not empty: ``s`` scenes, ``m`` decisions answered by a
   step to a cell that spares the dropper, ``h`` decisions the use was held for the fight (in view)

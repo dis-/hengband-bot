@@ -457,7 +457,7 @@ REGISTRY = (
       "the floor visit's walk to the hunt piles before and during a Recall: its decisions (WALK_DECISIONS_MAX) and the piles stood on and not taken (supervisor 2026-11-28)."),
     # drop_seek
     S("_drop_seek_memory", "drop_seek", FLOOR,
-      "the floor visit's walk to a detected good dropper: the target walked to, its best distance and stall, the decisions spent (hunt_items.WALK_DECISIONS_MAX), the targets ended (reached, abandoned with the reason) and the counts the arrival line reads (supervisor 2026-12-16)."),
+      "the floor visit's walk to a detected good dropper: the target walked to, its best distance and stall, the decisions spent (hunt_items.WALK_DECISIONS_MAX), the targets ended (reached, abandoned with the reason), the ones paused on an unfit board with their shortest route (supervisor 2027-01-01) and the counts the arrival line reads (supervisor 2026-12-16)."),
     # hunted_fetch
     S("_hunted_fetch_memory", "hunted_fetch", FLOOR,
       "the floor visit's hunted items (known, fetched), the reason the last ask declined, the fetch's steps and its stop, the shown monsters' cells of the last board (supervisor 2026-12-15), and the *Destruction* uses held for them (before_cast: the held decisions, HUNT_DECISIONS_MAX, and why the holds ended; supervisor 2027-01-01)."),

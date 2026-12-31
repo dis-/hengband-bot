@@ -42,7 +42,8 @@ A unique is judged the same: one that passes is a target, one that does not keep
 
 What a target changes (the callers ask here): the 2026-11-09 leave keeps it (threat_tiers
 ``kill_before_leave``), the emergency ladder's exposed-summoner escape does not fire for it
-(policy_combat).  A use of *Destruction* that waits for no blow spares a good dropper drop_seek
+(policy_combat), and the summoner retreat lets a shot at it go first (ladder_combat, drop_seek
+``fight_first``).  A use of *Destruction* that waits for no blow spares a good dropper drop_seek
 would fight (dropper_spare, fit-dropper-spared-1222: in view, detected or remembered; a step to a
 cell that spares it, else the use held for the fight), within ``HOLD_DECISIONS_MAX`` decisions a
 floor visit.  The fight is the existing combat ladder's.  The 即死 board and the emergency

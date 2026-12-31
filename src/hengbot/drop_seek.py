@@ -50,8 +50,19 @@ the floor visit but not in view is walked to while drop_hunt would fight it in v
 - the route (hunted_fetch ``safe_route``): to a cell beside the dropper, the cells near or in line
   of a known T1 refused, over unmapped cells (recall_wait_unknown_path, the loot goal left unset).
 
+An ``unfit`` board (the test fails on the walk's own target) pauses the walk, it does not end it
+(supervisor 2027-01-01, dropper-walk-loss-0101; ``_pause``): the test reads this board's HP, MP,
+speed and company, and 414 of the 1,119 walks abandoned from 2026-12-22 to 2027-01-01 ended on one
+such board (n1-d life-033, Angband 90F, 4529548-4529567: passed at 11 cells, failed for three
+boards, passed again at 8, 6 and 5 cells, no walk).  The walk starts again when the dropper passes
+again and its safe route is shorter than the shortest one the walk had (``_nearer``).  Owner
+2026-11-13 (no loop walking toward and away): each start needs a shorter route than the last, so a
+pass/unfit flicker with another owner's step away between them cannot repeat, and the visit's
+steps stay within ``hunt_items.WALK_DECISIONS_MAX``.  A paused dropper that is not nearer leaves
+the turn to the next candidate.
+
 The walk ends (``_end``), the reason kept, and is never started again for that monster on the
-visit: ``reached`` (in view, or beside the player), ``unfit`` (the test fails on a later board),
+visit: ``reached`` (in view, or beside the player),
 ``gone`` (the memory forgot it), ``not-there`` (the player beside its last shown cell, it not
 shown), ``no-route``, ``no-walk``,
 ``no-progress`` (no shorter route for ``STALL_DECISIONS`` decisions), the gate's reason, ``returning``,
@@ -67,7 +78,9 @@ Nothing here changes when *Destruction* is used.
 
 ``seek_observe`` (every decision, policy_observation) keeps the memory and the visit's counts the
 arrival line reads (``ds``, arrival_record ``note_drop_seek``): walks started, reached, the started
-ones killed (a kill line naming the race), and the abandons by reason.
+ones killed (a kill line naming the race), the abandons by reason (a walk paused and not started
+again is an ``unfit`` one), the walks started again, and the shots fired where the summoner
+retreat would have gone (``fight_first``).
 """
 
 from __future__ import annotations
@@ -87,6 +100,7 @@ DROP_SEEK = monster_memory.DROP_SEEK
 # ``_hunt_step``: ``progress["steps"] >= HUNT_RANGE`` cools a target that does not come nearer).
 STALL_DECISIONS = HUNT_RANGE
 REACHED = "reached"
+UNFIT = "unfit"  # paused, not ended (``_pause``)
 # The walk's own target out of sight ends: its memory forgot it (its cell seen empty, its kill
 # line, *Destruction*, or monster_memory's window ``UNSEEN_GAME_TURNS``) -- GONE; or the player
 # stands beside its last shown cell and it is not shown, the cell not seen empty (an invisible
@@ -95,7 +109,8 @@ GONE = "gone"
 NOT_THERE = "not-there"
 # {"floor", "walking": key | None, "best": int, "stall": int, "steps": int, "stopped": str | None,
 #  "ended": {key: reason}, "started": set, "reached": set, "killed": set, "names": {key: name},
-#  "why": Counter of the started walks' abandon reasons,
+#  "paused": {key: the shortest route its walk had}, "restarted": int, "shots": int,
+#  "why": Counter of the started walks' abandon reasons (a paused one: "unfit"),
 #  "verdicts": {key: (turn, sign, (hp, mp, speed), bool)}}
 MEMORY = "_drop_seek_memory"
 
@@ -105,7 +120,8 @@ def _seek_visit(policy, snapshot) -> dict:
     if memory is None or memory.get("floor") != tuple(snapshot.floor_key):
         memory = {"floor": tuple(snapshot.floor_key), "walking": None, "best": 0, "stall": 0,
                   "steps": 0, "stopped": None, "ended": {}, "started": set(), "reached": set(),
-                  "killed": set(), "names": {}, "why": Counter(), "verdicts": {}}
+                  "killed": set(), "names": {}, "why": Counter(), "verdicts": {},
+                  "paused": {}, "restarted": 0, "shots": 0}
         setattr(policy, MEMORY, memory)
     return memory
 
@@ -166,6 +182,39 @@ def _end(memory, key, why: str) -> None:
         memory["walking"] = None
     if key in memory["started"] and why != REACHED:
         memory["why"][why] += 1
+
+
+def _pause(memory, key) -> None:
+    """``key``'s walk stops on an ``unfit`` board (the module's docstring): counted an abandon
+    until it starts again."""
+    memory["walking"] = None
+    memory["paused"][key] = memory["best"]
+    if key in memory["started"]:
+        memory["why"][UNFIT] += 1
+
+
+def _resume(memory, key) -> None:
+    """``key``'s paused walk goes on: its ``unfit`` abandon is taken back."""
+    del memory["paused"][key]
+    if key in memory["started"]:
+        memory["restarted"] += 1
+        memory["why"][UNFIT] -= 1
+        if not memory["why"][UNFIT]:
+            del memory["why"][UNFIT]
+
+
+def fight_first(policy, snapshot, summoners) -> bool:
+    """The awake summoners the summoner retreat would leave (ladder_combat) are all droppers the bot
+    fights: hunt targets, the emergency ladder's own exemption (drop_hunt ``covers``), and each
+    still passes with its company (``fit``), so once its summons turn the fight the retreat answers
+    as before (supervisor 2027-01-01, dropper-walk-loss-0101)."""
+    return (drop_hunt.covers(policy, snapshot, summoners)
+            and all(fit(policy, snapshot, monster) for monster in summoners))
+
+
+def note_shot(policy, snapshot) -> None:
+    """A shot answered a board the summoner retreat would have (``fight_first``; ``ds`` ``rx``)."""
+    _seek_visit(policy, snapshot)["shots"] += 1
 
 
 def known(policy, snapshot) -> dict:
@@ -307,28 +356,49 @@ def seek_key(policy, snapshot, hostiles=None) -> str | None:
                 memory["stopped"] = why
         return None
     candidates = _candidates(policy, snapshot, memory)
-    target = _target(policy, snapshot, memory, candidates)
+    target = _target(policy, snapshot, memory, candidates, hostiles)
     if target is None:
         return None
     return _seek_step(policy, snapshot, memory, hostiles, target)
 
 
-def _target(policy, snapshot, memory, candidates):
-    """The dropper walked to: the walk's own while it still passes, else the nearest that does."""
+def _nearer(policy, snapshot, memory, hostiles, monster) -> bool:
+    """``monster``'s walk may start: it was not paused, or its safe route is shorter now than the
+    shortest one the paused walk had (the module's docstring)."""
+    best = memory["paused"].get((monster.index, monster.race_id))
+    if best is None:
+        return True
+    # The route ends beside the monster, so it is never shorter than the distance less one.
+    if snapshot.player.position.distance_to(monster.position) - 1 >= best:
+        return False
+    route, _avoid = hunted_fetch.safe_route(
+        policy, snapshot, hostiles, _goals(snapshot, monster), (), None)
+    return bool(route) and len(route) < best
+
+
+def _target(policy, snapshot, memory, candidates, hostiles):
+    """The dropper walked to: the walk's own while it still passes, else the nearest that does and
+    whose walk may start (``_nearer``)."""
     walking = memory["walking"]
     if walking is not None:
         current = next((monster for monster in candidates
                         if (monster.index, monster.race_id) == walking), None)
         if current is not None and _fit(policy, snapshot, memory, current):
             return current
-        _end(memory, walking, "unfit" if current is not None else GONE)
-    return next((monster for monster in candidates if _fit(policy, snapshot, memory, monster)), None)
+        if current is not None:
+            _pause(memory, walking)
+        else:
+            _end(memory, walking, GONE)
+    return next((monster for monster in candidates if _fit(policy, snapshot, memory, monster)
+                 and _nearer(policy, snapshot, memory, hostiles, monster)), None)
 
 
 def _seek_step(policy, snapshot, memory, hostiles, target) -> str | None:
     from hengbot import recall_wait_unknown_path  # import cycle
 
     key = (target.index, target.race_id)
+    if key in memory["paused"]:
+        _resume(memory, key)
     goals = _goals(snapshot, target)
     route, avoid = hunted_fetch.safe_route(policy, snapshot, hostiles, goals, (), None)
     if not route:
@@ -358,12 +428,13 @@ def _seek_step(policy, snapshot, memory, hostiles, target) -> str | None:
 def seek_report(policy, snapshot) -> dict | None:
     """The arrival line's counts of this floor visit (``ds``, written on every 50F+ line, zeros
     too): ``st`` walks started, ``re`` reached, ``ki`` started ones killed, ``ab`` abandoned,
-    ``why`` the abandons by reason."""
+    ``why`` the abandons by reason, ``rs`` the times a paused walk started again, ``rx`` the shots
+    where the summoner retreat would have gone (``fight_first``)."""
     if not _seek_applies(snapshot):
         return None
     memory = getattr(policy, MEMORY, None)
     if memory is None or memory.get("floor") != tuple(snapshot.floor_key):
-        return {"st": 0, "re": 0, "ki": 0, "ab": 0, "why": {}}
+        return {"st": 0, "re": 0, "ki": 0, "ab": 0, "why": {}, "rs": 0, "rx": 0}
     return {"st": len(memory["started"]), "re": len(memory["reached"]),
             "ki": len(memory["killed"]), "ab": sum(memory["why"].values()),
-            "why": dict(memory["why"])}
+            "why": dict(memory["why"]), "rs": memory["restarted"], "rx": memory["shots"]}
