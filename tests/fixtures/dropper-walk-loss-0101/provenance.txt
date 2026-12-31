@@ -1,0 +1,14 @@
+# Source of the three *.snapshots.jsonl.gz: server ~/hengbot-soak/n1-c/life-259/jsonlog/snapshots
+# (read-only, copied 2027-01-01), whole player_turn lines, unchanged, the lines between left out.
+# n1-c-259-78f-retreat: Angband 78F, turns 6277809 6277813 6277871 6277876 6277881 6277885.
+#   sha256 (uncompressed) ee375503ecd3d1284fb92b8b1d5c4a2f5d94ac0560bc23511808508d37bb492a
+# n1-c-259-79f-company: Angband 79F, turn 5714150.
+#   sha256 (uncompressed) cf0dbdd8c527337bb0fd2ad5b5eed5195983fa1401057f51765142edbcb74d16
+# n1-c-259-79f-walk: Angband 79F, turns 6366313 6366317 6366322 6366327 6366329 6366941 6367083 6367087
+#   6367092 6367098 6367102 6367106 6367111 6367114 6367117.
+#   sha256 (uncompressed) 461125f6bbcb7a246577a9986b9dbc30e0723e0ebb73a5e65527b9f559512c32
+# The live answers named in tests/test_dropper_walk_loss_0101_recorded.py: the same life's
+# bot-decisions.jsonl.
+# n1-c-259-me-device-lists.json.xz: the absorbed-power lists (policy ``_me_device_lists``: kind ->
+# [turn, rows]) of the same life's policy checkpoint of 2027-01-01 (later turns than the boards'),
+# written as JSON.  n1-c-259.character-calibration.json: the same life's file copied with it.

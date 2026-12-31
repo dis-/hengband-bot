@@ -236,6 +236,10 @@ class Group:
                 self.sums[f"ds.{part}"] += seek.get(part, 0)
             for why, count in (seek.get("why") or {}).items():
                 self.tables["drop seek abandon reason"][why] += count
+            if "rs" in seek:  # dropper-walk-loss-0101 on
+                self.counts["ds.rs"] += 1
+                for part in ("rs", "rx"):
+                    self.sums[f"ds.{part}"] += seek[part]
         if new:
             self.per_floor("powered", line.get("dp", 0))
             self.per_floor("ordinary", casts - line.get("dp", 0))
@@ -428,6 +432,12 @@ def metrics(group: Group) -> dict:
     for label, part in (("drop seek reached %", "re"), ("drop seek killed %", "ki"),
                         ("drop seek abandoned %", "ab")):
         out[label] = _share(group.sums[f"ds.{part}"], started) if group.counts["ds"] else None
+    out["drop seek unfit %"] = (_share(group.tables["drop seek abandon reason"]["unfit"], started)
+                                if group.counts["ds"] else None)
+    for label, part in (("drop seek restarts per floor", "rs"),
+                        ("shots before summoner retreat per floor", "rx")):
+        out[label] = ((group.sums[f"ds.{part}"] / group.counts["ds.rs"], None, group.counts["ds.rs"],
+                       group.counts["ds.rs"] < MIN_FLOORS) if group.counts["ds.rs"] else None)
     steps = group.sums["sv"] + group.sums["sn"]
     out["steps on walked cells %"] = _share(group.sums["sv"], steps) if group.counts["jw"] else None
     out["recall-ended floors %"] = _share(group.tables["end"]["recall"], group.floors)

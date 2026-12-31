@@ -88,6 +88,18 @@ class DropSeekMetrics1216Test(unittest.TestCase):
         self.assertEqual(group["tables"]["drop seek abandon reason"],
                          {"no-progress": 1, "t1-in-fire": 1})
 
+    def test_the_restarts_and_the_shots_before_the_retreat(self):
+        # dropper-walk-loss-0101: only the lines that carry ``rs``/``rx`` are the rates' floors.
+        lines = _lines() + [
+            _line(6, W0 + 18000, 86, ds={"st": 1, "re": 0, "ki": 0, "ab": 0, "why": {}, "rs": 2, "rx": 0}),
+            _line(7, W0 + 21600, 86, ds={"st": 1, "re": 0, "ki": 0, "ab": 1, "why": {"unfit": 1},
+                                         "rs": 0, "rx": 3})]
+        self.path.write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
+        metrics = self.result()["metrics"]
+        self.assertEqual(metrics["drop seek restarts per floor"]["value"], 1.0)
+        self.assertEqual(metrics["shots before summoner retreat per floor"]["value"], 1.5)
+        self.assertEqual(round(metrics["drop seek unfit %"]["value"], 1), 16.7)   # 1 of 6 started
+
     def test_the_rule_lint_knows_the_new_rows(self):
         spec = importlib.util.spec_from_file_location(
             "deep_metrics_rule_lint", ROOT / "scripts" / "deep_metrics_rule_lint.py")
@@ -95,7 +107,9 @@ class DropSeekMetrics1216Test(unittest.TestCase):
         spec.loader.exec_module(lint)
         names = lint.metric_names()
         for name in ("good droppers killed per hour", "drop seek started per floor",
-                     "drop seek reached %", "drop seek killed %", "drop seek abandoned %"):
+                     "drop seek reached %", "drop seek killed %", "drop seek abandoned %",
+                     "drop seek unfit %", "drop seek restarts per floor",
+                     "shots before summoner retreat per floor"):
             self.assertIn(name, names)
 
 
@@ -135,7 +149,7 @@ class DropSeekRecord1216Test(unittest.TestCase):
                          equipment=[], equipment_observed=True)
         policy = SimpleNamespace()
         counts = drop_seek.seek_report(policy, board)
-        self.assertEqual(counts, {"st": 0, "re": 0, "ki": 0, "ab": 0, "why": {}})
+        self.assertEqual(counts, {"st": 0, "re": 0, "ki": 0, "ab": 0, "why": {}, "rs": 0, "rx": 0})
         arrivals = arrival_record.Arrivals()
         arrivals.open = {"t": 1000}
         arrivals.note_drop_seek(counts)

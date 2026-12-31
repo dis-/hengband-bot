@@ -3992,6 +3992,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "drop_seek.py:_nearer": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "drop_seek.py:_seek_step": {
     "classification": "producer",
     "rows": [

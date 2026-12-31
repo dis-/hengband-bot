@@ -30848,6 +30848,17 @@
     ],
     "evidence": "Supervisor 2026-12-16: the one walk step of drop_seek.seek_key toward the target's neighbour cells over hunted_fetch.safe_route; ends the walk on no route, no progress or no step."
   },
+  "drop_seek.py:_nearer": {
+    "context": "Dungeon only: drop_seek._seek_applies holds (not in town, dungeon_level >= 50); asked by drop_seek._target; town never reaches it.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success",
+    "evidence": "Data/selector result; no independent command or effect credit. pure predicate: drop_seek._nearer says whether a paused walk's safe route (hunted_fetch.safe_route) is shorter than its shortest one; no key, no send seam (dropper-walk-loss-0101, supervisor 2027-01-01)."
+  },
   "drop_seek.py:_target": {
     "context": "Possible town/store context: retained conservatively; no module exclusion.",
     "admission": "_town_producer_entry / town_work.validate_emit",

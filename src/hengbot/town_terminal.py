@@ -1820,6 +1820,7 @@ NO_REFUSAL_REASONS = {
     '_paralyzer_prevention_key': 'tactical survival/combat: not a town errand; src/hengbot/policy_combat.py:2406',
     '_ranged_attack_key#1': 'tactical survival/combat: not a town errand; src/hengbot/policy_combat.py:1231',
     '_ranged_attack_key#2': 'tactical survival/combat: not a town errand; src/hengbot/policy_combat.py:1231',
+    '_ranged_attack_key#3': 'tactical survival/combat: not a town errand; src/hengbot/ladder_combat.py (summoner retreat)',
     '_summoner_ranged_kill_key': 'tactical survival/combat: not a town errand; src/hengbot/policy.py:12686',
     '_town_random_teleport_suppression_key': 'tactical survival/combat: not a town errand; src/hengbot/policy_town.py:5442',
     '_unseen_retreat_key': 'tactical survival/combat: not a town errand; src/hengbot/policy_supply.py:1777',

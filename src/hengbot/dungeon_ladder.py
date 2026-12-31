@@ -215,6 +215,8 @@ LADDER = (
         *I("flee:wait"),
         # Owner 2026-11-08: inside an awake T1 hostile's sensing radius, leave (never rest).
         *D("threat_tiers.sensed_t1_leave_key"),
+        # Supervisor 2027-01-01: a dropper it fights is shot before the summoner retreat.
+        *E("_ranged_attack_key#3"),
         *I("summoner:stairs-quest-fail|summoner:stairs", "summoner:retreat"),
         *E("_fundraising_combat_equipment_key"),
         *D("combat_answer.adjacent_attack", "disenchant_avoid.retreat_key"),

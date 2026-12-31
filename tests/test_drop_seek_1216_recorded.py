@@ -21,6 +21,10 @@ DECLARED CONSTRUCTED:
 * the skill experience is primed as tests/test_drop_hunt_1128_recorded.py does;
 * (b), (c), (e) add a monster or a found item to the recorded board (each says what);
 * (d) raises the town return latch (``_returning_to_town``) on one board.
+
+(a), (c), (d), (e) ask drop_seek and hunted_fetch themselves on the detection board (``seek_on``):
+since then the approach to *Destruction* on a sensed T1 (threat_tiers ``approach_key``), a rung
+above them, answers it first through ``choose_key`` (``destruction-loot:fetch-frontier``).
 """
 import tests  # noqa: F401 -- isolate live runtime files
 
@@ -107,8 +111,10 @@ class DropSeek1216RecordedTest(unittest.TestCase):
 
     def test_a_walks_to_the_nearest_detected_dropper_it_would_fight(self):
         policy, raw = self.replay_to(DETECTED)
-        board, key, reason = self.decide(policy, raw)
-        self.assertEqual(reason, drop_seek.REASON)      # live: explore '1'
+        board = self.board(policy, raw)
+        _merged, key = self.seek_on(policy, board)
+        self.assertIsNotNone(key)      # live: explore '1'
+        self.assertEqual(policy.last_reason, drop_seek.REASON)
         walking = self.memory(policy)["walking"]
         droppers = self.droppers(policy, board)
         self.assertIn(walking, droppers)
@@ -151,14 +157,14 @@ class DropSeek1216RecordedTest(unittest.TestCase):
                                                            drake.position.x + 1))
         board = replace(board, detected_monsters=[*board.detected_monsters, twin])
         self.assertTrue(drop_hunt.fight_holds(policy, board, drake))   # alone it is fought
-        _board, _key, _reason = self.decide(policy, raw, board)
+        self.seek_on(policy, board)
         memory = self.memory(policy)
         self.assertIs(memory["verdicts"][(drake.index, drake.race_id)][3], False)
         self.assertNotIn(memory["walking"], {(drake.index, 1202), (twin.index, 1202)})
 
     def test_d_an_abandoned_dropper_is_not_walked_to_again_on_the_visit(self):
         policy, raw = self.replay_to(DETECTED)
-        self.decide(policy, raw)
+        self.seek_on(policy, self.board(policy, raw))
         first = self.memory(policy)["walking"]
         self.assertIsNotNone(first)
         later = [raw for raw in self.raws if raw["turn"] > DETECTED]
@@ -196,8 +202,13 @@ class DropSeek1216RecordedTest(unittest.TestCase):
                         found_item_ids={**(board.found_item_ids or {}), ring: ({"sval": 31},)},
                         found_item_names={**(board.found_item_names or {}),
                                           ring: ("スピードの指輪 {未鑑定}",)})
-        _board, _key, reason = self.decide(policy, raw, board)
-        self.assertTrue(reason.startswith(hunted_fetch.REASON), reason)
+        # The objectives layer asks hunted_fetch before drop_seek (ladder_objectives).
+        merged = policy._with_grid_memory(board)
+        policy._build_grid_index(merged)
+        hunted_fetch.observe(policy, merged)
+        self.assertIsNotNone(hunted_fetch.key(policy, merged))
+        # The unmapped cell is mapped first (hunted_fetch ``_map_key``).
+        self.assertEqual(policy.last_reason, "me-power:loot-enclosure:map-area")
         self.assertEqual(self.memory(policy)["started"], set())
 
     def seek_on(self, policy, board):
@@ -225,7 +236,10 @@ class DropSeek1216RecordedTest(unittest.TestCase):
                                                drop_seek._company(policy, low, target)))
         _merged, key = self.seek_on(policy, low)
         self.assertIsNone(key)
-        self.assertEqual(self.memory(policy)["ended"].get(walking), "unfit")
+        # Paused, not ended (supervisor 2027-01-01, dropper-walk-loss-0101).
+        self.assertIn(walking, self.memory(policy)["paused"])
+        self.assertNotIn(walking, self.memory(policy)["ended"])
+        self.assertEqual(self.memory(policy)["why"], {"unfit": 1})
         self.assertIsNone(self.memory(policy)["walking"])
 
     def test_g_a_no_fight_read_at_low_hp_is_read_again_after_the_hp_came_back(self):
