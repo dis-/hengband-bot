@@ -31477,6 +31477,17 @@
     "delegation": "selected child; no independent success",
     "evidence": "pure helper: the search_memory/knowledge_key keywords of prepare_warrior_optimization (a fresh loadout_memory.SearchMemory each call, or none without the memory file); returns a callable of a dict, never a game key or command."
   },
+  "home_identify_backlog.py:purchase_wanted": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Read by policy_shop's identify:full rung and legacy pick on a shop page, and by policy_town's Alchemist need for the retried full identifications.",
+    "evidence": "A full identification is owed and neither the pack nor this town's Home (the current catalogue, else as last seen) holds *Identify* (n1-a life-550 2026-12-31 12:09); no command or independent credit.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
   "home_identify_backlog.py:retained_count": {
     "classification": "data",
     "rows": [

@@ -18,7 +18,7 @@ from hengbot.town_pack_budget import (admit_route_piles, explicit_pickup_cells, 
                                       home_take_fits, native_travel_fits, refused_piles)
 from hengbot import destruction_use, ability_gear, consumable_policy, me_capability, town_pack_headroom
 from hengbot import item_use_route
-from hengbot import guardian_bounce_fallback, guardian_rumor, home_identification, home_pass_charge, town_end_mining, town_travel, unwieldable_digger
+from hengbot import guardian_bounce_fallback, guardian_rumor, home_identification, home_identify_backlog, home_pass_charge, town_end_mining, town_travel, unwieldable_digger
 from hengbot import recall_wait_reach, status_cure, unseen_strike, walkout_dig
 from hengbot import combat_answer, disenchant_avoid
 from hengbot import random_quest_reserve, search_ban
@@ -3938,7 +3938,8 @@ class TownMixin:
                 snapshot,
                 full=self._identification_need == "full"
             )
-            source_first = source is None and STORE_ALCHEMIST not in self._town_store_attempted
+            source_first = (source is None and STORE_ALCHEMIST not in self._town_store_attempted
+                            and not home_identify_backlog.home_serves(self, snapshot))
             if source_first:
                 add(STORE_ALCHEMIST, "identification-source", "before-withdrawal")
             if (
@@ -3974,9 +3975,8 @@ class TownMixin:
 
         if (
             self._identification_need is None
-            and self._full_identification_purchase_wanted()
+            and home_identify_backlog.purchase_wanted(self, snapshot)
             and STORE_ALCHEMIST not in self._town_store_attempted
-            and self._carried_identification_source(snapshot, full=True) is None
             and self._identification_source_obtainability(snapshot, full=True)
             != "unavailable"
         ):
@@ -5588,6 +5588,9 @@ class TownMixin:
         if self._identification_need is not None:
             plan = self._town_errand_plan
             exhausted = set(plan.completed_this_visit) | set(plan.blocked_this_visit) if plan is not None else set()
+            if home_identify_backlog.home_serves(self, snapshot):
+                self._rearm_town_store_for_new_work(STORE_HOME)
+                return
             if STORE_ALCHEMIST not in self._town_store_attempted and STORE_ALCHEMIST not in exhausted:
                 return
             source_obtainability = self._identification_source_obtainability(

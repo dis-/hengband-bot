@@ -128,6 +128,63 @@ def source_available(policy: Any, snapshot: Any, *, full: bool) -> str | None:
     return None
 
 
+# Whether the last complete Home catalogue, or a deposit of the bot after it, held *Identify*.
+SEEN = "_home_star_identify_seen"
+
+
+def keep_seen(policy: Any) -> None:
+    """A complete Home catalogue was adopted (policy_home ``_adopt_home_catalogue``)."""
+    setattr(policy, SEEN, bool(home_stock(policy)))
+
+
+def note_deposits(policy: Any, snapshot: Any, signatures) -> None:
+    """A posted Home deposit carries *Identify* (beside departure_shed ``note_deposits``)."""
+    if any(is_star_identify(item) and policy._item_signature(item) in signatures
+           for item in snapshot.inventory):
+        setattr(policy, SEEN, True)
+
+
+def home_holds(policy: Any, snapshot: Any) -> bool:
+    """This town's Home holds *Identify*: by the current catalogue, else as last seen (``SEEN``).
+
+    Any Home mutation discards the catalogue (policy_home ``_invalidate_home_observation``) until
+    the next ``~9``."""
+    if not policy._current_town_has_home(snapshot):
+        return False
+    if policy._home_knowledge_current:
+        return bool(home_stock(policy))
+    return bool(getattr(policy, SEEN, False))
+
+
+def home_serves(policy: Any, snapshot: Any) -> bool:
+    """The live need is *Identify* and the Home holds it: the Home's take answers the need
+    (policy_home ``_queue_home_identification_source``), not the Alchemist.
+
+    Not a full Home, whose working stack ``room_work_key`` takes, and not a Home this visit has
+    no attempt left for (policy_shop ``_rearm_town_store_for_new_work`` refuses it): the need then
+    goes to the Alchemist and its deferral."""
+    visit = getattr(policy, "_home_visit", None)
+    return (policy._identification_need == "full" and home_holds(policy, snapshot)
+            and not policy._home_is_full(snapshot)
+            and (visit is None or visit.attempts_used < visit.attempt_limit)
+            and policy._home_claim_uncomposable_signature is None)
+
+
+def purchase_wanted(policy: Any, snapshot: Any) -> bool:
+    """The one answer to "does a shop's *Identify* serve this character": a full identification is
+    owed, the pack holds no scroll and the Home does not answer (a live need: ``home_serves``; the
+    backlog alone: ``home_holds`` with room, a full Home's stack being ``room_work_key``'s).
+
+    n1-a life-550 2026-12-31 12:09-12:12: the departure's shed put the scrolls at Home, the
+    Alchemist's buy asked the pack alone (the rung, a stale Home) and bought them again, four
+    times in one visit (19 scrolls, 32,387 gold) with 339 on the Home's shelves."""
+    if (not policy._full_identification_purchase_wanted()
+            or policy._carried_identification_source(snapshot, full=True) is not None):
+        return False
+    if policy._identification_need == "full":
+        return not home_serves(policy, snapshot)
+    return policy._home_is_full(snapshot) or not home_holds(policy, snapshot)
+
 
 def first_home_stack(policy: Any, item: Any, stock: list) -> bool:
     """``item`` is a row of the Home's first *Identify* stack's kind: the take is asked by kind.
@@ -264,8 +321,11 @@ def room_work_key(policy: Any, board: Any) -> str | None:
 
 def dive_does_without(policy: Any, snapshot: Any, item: Any) -> bool:
     """Whether this dive can do without the *Identify* scrolls ``item`` (departure_shed): a charged
-    Staff of Identify is carried for the finds, no carried piece waits for the scroll, and the Home
-    has room, so its backlog needs no working stack (``source_available`` still finds the Home's)."""
+    Staff of Identify is carried for the finds, no carried piece waits for the scroll, no errand
+    took it for a Home piece (``_identification_need``: n1-a life-550 2026-12-31 11:37:53-11:38:00
+    took one scroll out and shelved it four times), and the Home has room, so its backlog needs no
+    working stack (``source_available`` still finds the Home's)."""
     return (is_star_identify(item) and not policy._home_is_full(snapshot)
+            and policy._identification_need != "full"
             and any(staff.charges > 0 for staff in policy._carried_identify_staves(snapshot))
             and not any(policy._identification_flow_owns(piece) for piece in snapshot.inventory))

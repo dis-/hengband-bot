@@ -7,7 +7,7 @@ from hengbot.town_pack_budget import (free_slots, home_take_fits, identify_floor
 from hengbot.item_identity import display_signature, sale_identity, sale_identity_of_signature
 from hengbot.item_identity import same_memory
 from hengbot import angband_finale, food_supply
-from hengbot import home_take_admission, pack_weight_answer, sale_progress, store_settlement
+from hengbot import home_take_admission, pack_weight_answer, sale_progress, store_potion_stock, store_settlement
 from hengbot.shop_purchase_dispatch import next_purchase_key, past_unbindable_sale
 from hengbot.equipment_route_handoff import equipment_route_key, refuses_route
 from hengbot.town_pack_headroom import acquisition_waits
@@ -829,6 +829,16 @@ class ShopMixin(InStoreMixin):
             for stat in snapshot.player.drained_stats
         )
 
+    def _restore_potion_waits_for_alchemist(self, snapshot: Snapshot, sval: int) -> bool:
+        """The Black Market's restore potion is left to the Alchemist, whose table lists all six
+        (store_potion_stock), while a finale supply only the Black Market sells is short
+        (finale_bm_tour ``supplies_first``: the gold is the shortfall's).  n1-a life-550
+        2026-12-31 10:14-10:36 bought three Restore Wisdom at 48,807 each, a few hundred at the
+        Alchemist, with the Potions of Healing at 143,000 short."""
+        return (snapshot.store is not None and snapshot.store.store_type == STORE_BLACK
+                and store_potion_stock.can_stock_potion(STORE_ALCHEMIST, {sval})
+                and finale_bm_tour.supplies_first(self, snapshot))
+
     def _restore_potion_purchase(self, snapshot: Snapshot) -> StoreItem | None:
         store = snapshot.store
         if store is None:
@@ -838,6 +848,8 @@ class ShopMixin(InStoreMixin):
             if self._carried_restore_potion(snapshot, stat) is not None:
                 continue  # already carry one to quaff; do not buy a second
             sval = RESTORE_POTION_SVAL_BY_STAT.get(stat)
+            if self._restore_potion_waits_for_alchemist(snapshot, sval):
+                continue
             item = next(
                 (
                     it
@@ -3439,11 +3451,11 @@ class ShopMixin(InStoreMixin):
             rationale="destruction-gate",
         ))
         add(rung("identify:normal", "identify", lambda: self._identification_need == "normal" and self._carried_identification_source(snapshot, full=False) is None, lambda i: i.tval == TVAL_SCROLL and i.sval == SV_SCROLL_IDENTIFY))
-        add(rung("identify:full", "star-identify", lambda: self._full_identification_purchase_wanted() and home_identify_backlog.source_available(self, snapshot, full=True) is None, lambda i: i.tval == TVAL_SCROLL and i.sval == SV_SCROLL_STAR_IDENTIFY))
+        add(rung("identify:full", "star-identify", lambda: home_identify_backlog.source_available(self, snapshot, full=True) is None and home_identify_backlog.purchase_wanted(self, snapshot), lambda i: i.tval == TVAL_SCROLL and i.sval == SV_SCROLL_STAR_IDENTIFY))
         for stat in snapshot.player.drained_stats:
             sval = RESTORE_POTION_SVAL_BY_STAT.get(stat)
             if sval is not None:
-                add(rung(f"restore:{stat}", "restore", lambda s=sval: not any(i.tval == TVAL_POTION and i.sval == s and i.aware for i in snapshot.inventory), lambda i, s=sval: i.tval == TVAL_POTION and i.sval == s))
+                add(rung(f"restore:{stat}", "restore", lambda s=sval: not self._restore_potion_waits_for_alchemist(snapshot, s) and not any(i.tval == TVAL_POTION and i.sval == s and i.aware for i in snapshot.inventory), lambda i, s=sval: i.tval == TVAL_POTION and i.sval == s))
         add(rung("restore:proactive", "restore", lambda: True, lambda i: i.tval == TVAL_POTION and i.sval in set(RESTORE_POTION_SVAL_BY_STAT.values())))
         add(rung("experience:restore-life-levels", "restore-life-levels", lambda: self._experience_restore_purchase_wanted(snapshot), lambda i: i.tval == TVAL_POTION and i.sval == SV_POTION_RESTORE_EXP))
         if strategy is not None:
@@ -4288,10 +4300,8 @@ class ShopMixin(InStoreMixin):
                 self._identification_need is None
                 and self._full_identification_purchase_wanted()
             )
-            if self._carried_identification_source(
-                snapshot,
-                full=full
-            ) is None:
+            if (home_identify_backlog.purchase_wanted(self, snapshot) if full
+                    else self._carried_identification_source(snapshot, full=False) is None):
                 # No identify source in hand yet: buy one here if this store sells
                 # it. If it does not, fall through rather than abandoning the trip.
                 wanted_sval = SV_SCROLL_STAR_IDENTIFY if full else SV_SCROLL_IDENTIFY
