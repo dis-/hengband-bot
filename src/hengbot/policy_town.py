@@ -37,7 +37,7 @@ from hengbot.item_reservation import (
     outpost_fare_sale,
 )
 from hengbot.item_reservation import reserved_item_command, reservation_verdict, item_available
-from hengbot.item_reservation import purchase_funded
+from hengbot.item_reservation import purchase_funded, purse_pays
 from types import SimpleNamespace
 
 from hengbot.town_hold import (
@@ -5435,13 +5435,36 @@ class TownMixin:
         observed = self._town_visit_ledger.shelf_observations.get((store_type, category))
         if observed is not None:
             return observed
+        return self._remembered_shelf_rows(
+            snapshot, self._effective_town_id(snapshot), store_type, category)
+
+    def _remembered_shelf_rows(
+        self, snapshot: Snapshot, town: int, store_type: int, category: str
+    ) -> tuple | None:
+        """``(price, units)`` of ``category`` on the page ``store_type`` of ``town`` last showed,
+        less what was bought from it since; None once the shelf can have restocked."""
         pages = self._in_store_attribute("_shelf_evidence").get("pages", {})
-        record = pages.get((self._effective_town_id(snapshot), store_type))
+        record = pages.get((town, store_type))
         if record is None or not self._shelf_evidence_valid(record, snapshot.turn):
             return None
         page = self._shelf_page_after_trades(record)
         return tuple((item.price, max(1, item.count)) for item in page.items
                      if category in self._cross_town_item_categories(item))
+
+    def _cross_town_known_sold_out(
+        self, snapshot: Snapshot, town: int, categories: list[str]
+    ) -> bool:
+        """Whether every supplier of ``categories`` in the other town ``town`` was seen without one
+        the purse pays, and cannot have restocked since (``_remembered_shelf_rows``)."""
+        for category in categories:
+            suppliers = [store for store in self._cross_town_supplier_types(snapshot, category)
+                         if store != STORE_HOME]
+            rows = [self._remembered_shelf_rows(snapshot, town, store, category)
+                    for store in suppliers]
+            if not rows or any(row is None or any(purse_pays(self, snapshot, price) for price, _ in row)
+                               for row in rows):
+                return False
+        return True
 
     def _cross_town_local_shortfall(
         self, snapshot: Snapshot, category: str, quantity: int
@@ -5685,7 +5708,9 @@ class TownMixin:
             (not self._food_ready(snapshot), STORE_MAGIC if snapshot.player.food_type == FOOD_TYPE_MANA else STORE_GENERAL),
             (not self._light_ready(snapshot), STORE_GENERAL),
             (not self._teleport_ready(snapshot), STORE_ALCHEMIST),
-            (not self._identify_staff_ready(snapshot), STORE_MAGIC),
+            # A provision (departure_leaf_classes) waits behind Cure Critical: its wait, asked first,
+            # would hold the one wait of the visit (n1-b life-476 2027-01-01: 16 of 20 charges).
+            (not self._identify_staff_ready(snapshot) and self._cure_critical_ready(snapshot), STORE_MAGIC),
         )
         for missing, store_type in shortages:
             if missing and store_type in self._town_store_attempted:
@@ -5702,12 +5727,7 @@ class TownMixin:
         # expire first (STORE_RETRY_TURNS) when the shelves were seen several waits ago.
         cure_waiting = (self._town_restock_wait_until is not None
                         and restock_wait.wait_ware(self) == restock_wait.CURE)
-        def reopen(stores):
-            # The visit's plan holds the shops as completed stops, and their pages seen before the
-            # restock say no shop sells it (``_supply_store_obtainable``).
-            for store in stores:
-                self._town_supplier_stock.pop(store, None)
-                self._rearm_town_store_for_new_work(store)
+        reopen = self._reopen_supply_shops
         if not self._cure_critical_ready(snapshot) and (cure_waiting or cure_tried()):
             if not self._start_fundraising(snapshot, fundraising_route.DEPARTURE_SHORTAGE):
                 released = self._retry_after_store_restock(snapshot, cure_stores, ware=restock_wait.CURE)
@@ -5736,6 +5756,14 @@ class TownMixin:
         if self._retry_processed_home_identification(snapshot) or self._start_identification_fundraising(snapshot):
             return
         self._town_restock_wait_until = None
+
+    def _reopen_supply_shops(self, stores) -> None:
+        """Let ``stores`` be visited again after a restock: the visit's plan holds the shops as
+        completed stops, and their pages seen before the restock say no shop sells the ware
+        (``_supply_store_obtainable``)."""
+        for store in stores:
+            self._town_supplier_stock.pop(store, None)
+            self._rearm_town_store_for_new_work(store)
 
     def _find_town_organization_surplus(
         self, snapshot: Snapshot

@@ -5918,6 +5918,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
             self._outpost_fare_recovering = False
             self._outpost_fare_dive = False
         if (snapshot.in_town and snapshot.store is None
+                and self._cross_town_circuit_under_way(snapshot)
                 and self._cross_town_quest_hold(snapshot)
                 and not self._cross_town_shopping_hold(snapshot)):
             # Local suppliers are exhausted. Finish the admitted circuit's

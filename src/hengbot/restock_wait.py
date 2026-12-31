@@ -44,16 +44,28 @@ The Cure Critical Wounds wait (policy_town ``_town_terminal_transitions``) uses 
 and was dropped as an unneeded recall wait: n1-c life-250 2026-12-25 09:38:06, 1 potion of 10, sold
 out, 58,518 gold, recall adequate, stopped town:blocked:departure-unsatisfiable.  The wait records
 its ware (``wait_ware``).  The cure's answers after the supplier circuit has no town left (policy_town
-``_town_restock_wait_key`` ``circuit_asked``) and under the same stage bound (``wait_bound_left``);
-its price is not asked.  It runs to its own release, which opens both shops to the
+``_town_restock_wait_key`` ``circuit_asked``) and under the same stage bound (``wait_bound_left``).
+It runs to its own release, which opens both shops to the
 errand plan again; the wait ends in the purchase, or in the town end's stop when the bound is spent.
+
+The town end itself begins the wait for any sold-out supply before it stops on it
+(``supply_town_end_key``, supervisor 2027-01-01), whatever kept the shop router from beginning it.
 """
 from __future__ import annotations
 
 from typing import Any
 
-from hengbot.model import STORE_ALCHEMIST, STORE_TEMPLE
+from hengbot.fundraising_survival import known_price
+from hengbot.item_reservation import purse_pays
+from hengbot.model import STORE_ALCHEMIST, STORE_HOME, STORE_TEMPLE
 from hengbot.town_visit_plan import stage_of, stage_room
+
+# The departure leaves a shop's restock can meet, waited for at the town end
+# (``supply_town_end_key``).  The Identify staff and the curse's cure are waived there
+# (departure_leaf_classes), never waited for.
+RECALL_LEAF = "recall_departure_ready"
+SUPPLY_LEAVES = frozenset({
+    RECALL_LEAF, "food_ready", "light_ready", "teleport_ready", "cure_critical_ready"})
 
 RECALL_STORES = (STORE_TEMPLE, STORE_ALCHEMIST)
 # The wares a wait is told apart by (``wait_ware``).
@@ -103,15 +115,68 @@ def town_end_key(policy: Any, board: Any) -> str | None:
     return policy._recall_restock_key(board)
 
 
-def cure_town_end_key(policy: Any, board: Any, conditions) -> str | None:
-    """The installed Cure Critical wait in place of the town end's stop on that leaf alone, or None.
+def supply_town_end_key(policy: Any, board: Any, conditions) -> str | None:
+    """The restock wait in place of the town end's stop on sold-out supplies (``SUPPLY_LEAVES``)
+    alone, or None.  The town end's rescues (departure_rescues ``cross-town``) have asked the
+    supplier circuit by then.
 
-    n1-c life-250 2026-12-25 13:26:31 (town:blocked:survival:cure_critical_ready): every other town
-    tried, 1 potion of 10.  The town end's rescues (departure_rescues ``cross-town``) have asked the
-    supplier circuit by then."""
-    if tuple(conditions) != ("cure_critical_ready",) or wait_ware(policy) != CURE:
+    It begins the wait where the shop router did not, and ends it as the router does.  The router
+    (policy_town ``_town_terminal_transitions``) answers one owner a board, and an item to identify
+    comes before every supply: n1-b life-476 2027-01-01 06:43:04, a full identification pending that
+    the Home's *Identify* was to serve (home_identify_backlog ``home_serves``), so it returned before
+    Cure Critical (1 of 10, 62,020 gold, both shops sold out) and the visit stopped 3 seconds later
+    under town:blocked:survival:cure_critical_ready."""
+    from hengbot import departure_rescues  # import cycle
+    leaves = tuple(conditions)
+    if not leaves or not SUPPLY_LEAVES.issuperset(leaves):
         return None
-    return policy._town_restock_wait_key(board, circuit_asked=True)
+    if RECALL_LEAF in leaves:
+        # Its own cycle; the other supplies follow once it is met.
+        return town_end_key(policy, board)
+    if "food_ready" in leaves and board.player.hungry:
+        return None
+    supplies = [supply for leaf in leaves
+                for supply in departure_rescues.short_supplies(policy, board, leaf)]
+    if not supplies or not wait_bound_left(policy) or not _wait_can_supply(policy, board, supplies):
+        return None
+
+    def not_known_sold_out() -> list:
+        return [store for _kind, category, stores in supplies for store in stores
+                if store != STORE_HOME and not policy._shelf_stop_tried(board, store, category)]
+
+    reopened = not_known_sold_out()
+    if not reopened:
+        stores = tuple(dict.fromkeys(
+            store for _kind, _category, suppliers in supplies for store in suppliers
+            if store != STORE_HOME))
+        ware = CURE if any(category == CURE for _kind, category, _stores in supplies) else None
+        released = policy._retry_after_store_restock(board, stores, ware=ware)
+        reopened = [] if released is None else not_known_sold_out()
+        if not reopened:
+            if released is not None:
+                # The window ended and the shelves still cannot have turned over: the wait goes on.
+                policy._retry_after_store_restock(board, stores, ware=ware)
+            print(f"<restock-before-stop> leaves={','.join(leaves)} "
+                  f"until={policy._town_restock_wait_until} gold={board.player.gold}", flush=True)
+            return policy._town_restock_wait_key(board, circuit_asked=True)
+    policy._reopen_supply_shops(reopened)
+    return departure_rescues.first_approach(policy, board, reopened)
+
+
+def _wait_can_supply(policy: Any, board: Any, supplies) -> bool:
+    """Whether a turnover can end in each supply's purchase: the purse pays its known price, and no
+    shelf offers it now (a ware refused for the pack, the load or the churn is refused after the
+    turnover too)."""
+    for _kind, category, stores in supplies:
+        known = known_price(policy, category)
+        if known is not None and not purse_pays(policy, board, known[0]):
+            return False
+        for store in stores:
+            rows = (None if store == STORE_HOME
+                    else policy._cross_town_shelf_evidence(board, store, category))
+            if any(purse_pays(policy, board, price) for price, _units in rows or ()):
+                return False
+    return True
 
 
 def wait_ware(policy: Any) -> str | None:

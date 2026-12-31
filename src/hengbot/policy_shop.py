@@ -1998,9 +1998,38 @@ class ShopMixin(InStoreMixin):
                    for town in expedition.candidate_order)
         )
 
+    def _renew_cross_town_circuit(self, snapshot: Snapshot) -> None:
+        """Make the circuit held at the return from the dungeon this stay's: it starts from this
+        town and asks every other one again.  What the last stay saw of their shelves still counts
+        while it can stand (``_cross_town_known_sold_out``, read at the leg).
+
+        n1-b life-476 2027-01-01 06:43:07 (town:blocked:survival:cure_critical_ready): the circuit
+        opened in town 2 at 06:40:56 ended bought in town 3 with towns 0 and 1 tried, and the forced
+        departure kept it.  A dive later, back in town 3 with none of 10, it read those two as tried,
+        added town 3 and had no town left; town 2, where it began, was not among its towns."""
+        circuit = self._cross_town_shopping
+        circuit.trigger_town_id = self._effective_town_id(snapshot)
+        circuit.candidate_order = self._cross_town_candidate_order(snapshot) or circuit.candidate_order
+        circuit.tried_towns = []
+        circuit.target_town_id = None
+
+    def _cross_town_circuit_under_way(self, snapshot: Snapshot) -> bool:
+        """Whether this stay's circuit has chosen or made a leg.  One renewed at the return
+        (``_renew_cross_town_circuit``) has not: the town's own shops and Home come first, as before
+        a new circuit's first leg."""
+        circuit = self._cross_town_shopping
+        return circuit is not None and (
+            circuit.target_town_id is not None or bool(circuit.tried_towns)
+            or circuit.trigger_town_id != self._effective_town_id(snapshot))
+
     @claims(ClaimOwner.CROSS_TOWN)
     def _cross_town_shopping_key(self, snapshot: Snapshot) -> str | None:
         """The supplier circuit's next leg.
+
+        Each other town gets at most one leg a stay: ``tried_towns`` only grows within it.  A town
+        whose suppliers were seen sold out and cannot have restocked since is tried without a leg
+        (``_cross_town_known_sold_out``), so from stay to stay a town is asked again only once its
+        shelf can have changed.
 
         A town of the circuit is tried when its shelves answered (the hold below is over in it),
         never by the arrival alone: a leg taken home before a shop was seen leaves its town to
@@ -2101,8 +2130,14 @@ class ShopMixin(InStoreMixin):
         if (expedition.target_town_id is None and current in expedition.candidate_order
                 and current not in expedition.tried_towns):
             expedition.tried_towns.append(current)
+        # The finale's circuit loops by its own rule (finale_teleport_tour, an inn's night a loop).
+        wanted = ([] if finale_teleport_tour.circuit(self) is not None
+                  else [category for category, _ in self._cross_town_circuit_short(snapshot)])
         for next_town in expedition.candidate_order:
             if next_town in expedition.tried_towns or next_town == current:
+                continue
+            if wanted and self._cross_town_known_sold_out(snapshot, next_town, wanted):
+                expedition.tried_towns.append(next_town)
                 continue
             expedition.target_town_id = next_town
             key = self._town_teleport_key(snapshot, next_town, producer="cross-town", reason="town:cross-town-shopping")

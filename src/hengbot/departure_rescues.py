@@ -222,28 +222,36 @@ def _approach(policy: Any, board: Any, store: int) -> str | None:
     return key
 
 
-def _supplier_stores(policy: Any, board: Any, leaf: str) -> list[int]:
-    """The suppliers of ``leaf``'s short supply this visit has not tried."""
+def short_supplies(policy: Any, board: Any, leaf: str) -> list[tuple[str, str, tuple[int, ...]]]:
+    """``(ledger kind, need category, suppliers)`` of each ledger supply ``leaf`` is short of."""
     from hengbot.departure_readiness import readiness_table
     from hengbot.town_terminal import SUPPLY_KIND_BY_CATEGORY
+    ledger = policy._supply_ledger(board, policy._planned_depth())
+    short = []
+    for kind in readiness_table(policy, board).leaf_kinds(leaf):
+        status = ledger.get(kind)
+        if status is None or status.count >= status.required_departure:
+            continue
+        category = next((each for each, value in SUPPLY_KIND_BY_CATEGORY.items()
+                         if value == kind), kind)
+        short.append((kind, category, tuple(status.stores)))
+    return short
+
+
+def _supplier_stores(policy: Any, board: Any, leaf: str) -> list[int]:
+    """The suppliers of ``leaf``'s short supply this visit has not tried."""
     if leaf in SUPPLY_LEAVES_STORES:
         stores = list(SUPPLY_LEAVES_STORES[leaf])
         categories = {store: SUPPLY_LEAVES_CATEGORIES[leaf] for store in stores}
         kinds: dict[int, str | None] = {store: None for store in stores}
     else:
-        ledger = policy._supply_ledger(board, policy._planned_depth())
         stores, categories, kinds = [], {}, {}
-        for kind in readiness_table(policy, board).leaf_kinds(leaf):
-            status = ledger.get(kind)
-            if status is None or status.count >= status.required_departure:
-                continue
+        for kind, category, suppliers in short_supplies(policy, board, leaf):
             if policy._supply_purchase_gap(board, kind):
                 # Priced above the gold or out of stock everywhere: the town
                 # end's mining cycle answers it, not another walk.
                 continue
-            category = next((each for each, value in SUPPLY_KIND_BY_CATEGORY.items()
-                             if value == kind), kind)
-            for store in status.stores:
+            for store in suppliers:
                 if store not in stores:
                     stores.append(store)
                     categories[store] = category
@@ -272,7 +280,12 @@ def _store_may_supply(policy: Any, board: Any, leaf: str, store: int, kind: str 
 
 
 def _supplier_visit(policy: Any, board: Any, leaf: str) -> str | None:
-    for store in _supplier_stores(policy, board, leaf):
+    return first_approach(policy, board, _supplier_stores(policy, board, leaf))
+
+
+def first_approach(policy: Any, board: Any, stores: Any) -> str | None:
+    """The walk to the first of ``stores`` this board can reach, or None."""
+    for store in stores:
         key = _approach(policy, board, store)
         if key is not None:
             return key
