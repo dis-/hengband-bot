@@ -1,0 +1,8 @@
+# n1-d-033-me-device-lists.json.xz: the absorbed-power lists (policy ``_me_device_lists``: kind ->
+# [turn, rows]) of n1-d life-033's latest policy checkpoint on the server
+# (~/hengbot-soak/n1-d/life-033/, read-only, 2027-01-01; checkpoint sha256
+# 4d026b2a2489a15cec544547d4a4327eac49ba57dd7fe5aa511bdf171a5f09a1), written as JSON (xz).  Their
+# turns are later than the boards': the test sets them to the board's turn (DECLARED CONSTRUCTED in
+# tests/test_hunted_own_cast_0101_recorded.py).
+# n1-d-033.character-calibration.json: the same life's character-calibration.json as copied with
+# that checkpoint.

@@ -40,7 +40,7 @@ import unittest
 from unittest import mock
 
 from hengbot import arrival_record, deep_t1_verdict, destruction_loot, destruction_use, life_records
-from hengbot import hunt_items, me_capability
+from hengbot import hunt_items, hunted_fetch, me_capability
 from hengbot.model import SV_STAFF_DESTRUCTION, Position, parse_snapshot
 from hengbot.monrace_knowledge import load_monrace_knowledge
 from tests.support.recorded import EDIT, _policy
@@ -264,10 +264,30 @@ class HeldForAnUnreachableHuntedPileTest(_Board411):
     way reaches -- the ring on (10,111), CAPTURED, 8 from the player and 21 from the T1, made a
     Ring of Speed (CONSTRUCTED ``_speed_ring``) -- is not cast while every shown hostile sleeps
     out of view (CONSTRUCTED ``_all_asleep``: the captured board shows 16 awake ones, test (c)
-    casts there); the hunt's own bound (``HUNT_DECISIONS_MAX``, 40) ends the hold."""
+    casts there); the hunt's own bound (``HUNT_DECISIONS_MAX``, 40) ends the hold.
+
+    Since 2027-01-01 (hunted-item-own-cast-0101) hunted_fetch ``before_cast`` is asked first and
+    fetches this ring over the cells not on the map, asleep or awake board alike (the first
+    test: the 16 awake ones are no T1 and the walk survives them).  The hold here is what answers
+    where it declines: DECLARED CONSTRUCTED, the other tests run with it declining."""
+
+    def setUp(self):
+        super().setUp()
+        self.before_cast = hunted_fetch.before_cast
+        patcher = mock.patch.object(hunted_fetch, "before_cast", return_value=None)
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def board(self, raw):
         return _speed_ring(_all_asleep(raw))
+
+    def test_the_ring_is_fetched_over_cells_not_on_the_map(self):
+        for name, raw in (("asleep", self.board(self.boards[STEP_BOARD])),
+                          ("awake", _speed_ring(self.boards[STEP_BOARD]))):
+            with self.subTest(name), mock.patch.object(hunted_fetch, "before_cast", self.before_cast):
+                policy = self.policy_before(STEP_BOARD)
+                _board, _key, reason = self.decide(policy, raw)
+                self.assertEqual(reason, hunted_fetch.CAST_REASON)
 
     def test_the_use_is_held_and_the_approach_goes_on(self):
         policy = self.policy_before(STEP_BOARD)

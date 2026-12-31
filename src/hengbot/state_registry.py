@@ -460,7 +460,7 @@ REGISTRY = (
       "the floor visit's walk to a detected good dropper: the target walked to, its best distance and stall, the decisions spent (hunt_items.WALK_DECISIONS_MAX), the targets ended (reached, abandoned with the reason) and the counts the arrival line reads (supervisor 2026-12-16)."),
     # hunted_fetch
     S("_hunted_fetch_memory", "hunted_fetch", FLOOR,
-      "the floor visit's hunted items (known, fetched), the reason the last ask declined, the fetch's steps and its stop, and the shown monsters' cells of the last board (supervisor 2026-12-15)."),
+      "the floor visit's hunted items (known, fetched), the reason the last ask declined, the fetch's steps and its stop, the shown monsters' cells of the last board (supervisor 2026-12-15), and the *Destruction* uses held for them (before_cast: the held decisions, HUNT_DECISIONS_MAX, and why the holds ended; supervisor 2027-01-01)."),
     # destruction_means
     S("_destruction_home_staves", "destruction_means", LIFE,
       "the last complete Home catalogue's known *Destruction* staves (charged and empty)"),

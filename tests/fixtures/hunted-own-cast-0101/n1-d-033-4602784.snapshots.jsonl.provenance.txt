@@ -1,0 +1,3 @@
+# Source: server ~/hengbot-soak/n1-d/life-033/jsonlog/snapshots (read-only), the player_turn boards of turns 4602781 (Angband 90F, an amulet 流木のアミュレット at (41,120) in found_items, 18 off on a cell not on the map, no T1 acting, no monster in view) and 4602784 (the bot's own absorbed powered *Destruction* flash, the amulet gone from found_items), 2026-12-31, one line each.
+# sha256 (uncompressed original bytes): 12c9554f3f874a80831db8e79fd77a52c7abf32b95be1600e918d2b7af5cb0e2
+# Fixture gzip decompresses byte-for-byte to the source.
