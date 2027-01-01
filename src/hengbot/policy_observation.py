@@ -204,9 +204,12 @@ class ObservationMixin:
                 # five dives later, with 4,902 gold at 11:13:57.  A circuit with a town still to ask
                 # goes on: the same character's, untried, was forgotten at 20:55:47; a new one was
                 # refused for the Restore potions' price, and it dived to 95F with 0 Cure Critical.
+                # It goes on as this stay's own (``_renew_cross_town_circuit``).
                 circuit = self._cross_town_shopping
                 if circuit is not None and set(circuit.candidate_order) <= set(circuit.tried_towns):
                     self._cross_town_shopping = None
+                elif circuit is not None:
+                    self._renew_cross_town_circuit(snapshot)
         self._town_was_in_town = snapshot.in_town
         if previous_floor is None and snapshot.in_town and snapshot.player.recalling:
             self._startup_town_recall = True

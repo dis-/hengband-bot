@@ -8,8 +8,8 @@
   "gate_ware_wait.py:town_end_key": {
     "policy._town_restock_wait_key(board) @ ": 1
   },
-  "restock_wait.py:cure_town_end_key": {
-    "policy._town_restock_wait_key(board, circuit_asked=True) @ ": 1
+  "restock_wait.py:supply_town_end_key": {
+    "policy._town_restock_wait_key(board, circuit_asked=True) @ If:body:not reopened / If:body:not reopened": 1
   },
   "breeder_quest.py:abandon_key": {
     "policy._breeder_breakthrough_key(snapshot, hostiles) @ ": 1

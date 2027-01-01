@@ -3086,12 +3086,14 @@ def town_end_key(policy: Any, board: Any) -> str:
         wait = gate_ware_wait.town_end_key(policy, board, end.conditions)
         if wait is not None:
             return wait
-        # So does Cure Critical, after the rescues asked the other towns (restock_wait).
-        wait = restock_wait.cure_town_end_key(policy, board, end.conditions)
-        if wait is not None:
-            return wait
     load_retained = (end.kind not in FORCED_KINDS
                      and supply_load_retained(policy, board, end) is not None)
+    if end.kind not in FORCED_KINDS and not load_retained:
+        # So does a sold-out supply, after the rescues asked the other towns (restock_wait).  One the
+        # load refuses is refused after a restock too.
+        wait = restock_wait.supply_town_end_key(policy, board, end.conditions)
+        if wait is not None:
+            return wait
     if load_retained:
         # The free-strategy slots sell a carried artifact no depth band selects (coordinator
         # 2026-12-12, surplus_artifact_sale) before the load's stop.

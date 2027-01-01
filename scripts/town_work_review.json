@@ -20158,6 +20158,39 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "departure_rescues.py:_approach": {
+    "classification": "producer",
+    "rows": [
+      "store-approach"
+    ],
+    "context": "Town only: the walk to a supplier's entrance for the town end's rescues and its restock wait.",
+    "evidence": "Returns the store router's own approach key for the store, or None; no command of its own.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "departure_rescues.py:first_approach": {
+    "classification": "producer",
+    "rows": [
+      "store-approach"
+    ],
+    "context": "Town only: the first supplier the board can reach, asked by _supplier_visit and restock_wait.supply_town_end_key.",
+    "evidence": "supervisor 2027-01-01 (n1b-476-cure-critical-stop-0101): the first non-None _approach key of the given stores; no command of its own.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "departure_rescues.py:short_supplies": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Town only: the ledger supplies a departure leaf is short of, read by _supplier_stores and restock_wait.supply_town_end_key.",
+    "evidence": "supervisor 2027-01-01 (n1b-476-cure-critical-stop-0101): pure helper, (ledger kind, need category, suppliers) of each short supply; no key or offer.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
   "departure_rescues.py:_equipment_transfer": {
     "classification": "producer",
     "rows": [
@@ -24278,6 +24311,17 @@
     ],
     "context": "Possible town/store context: retained conservatively; no module exclusion.",
     "evidence": "An absorbed attack power cast through Powerful Activation (damage, radius); no command.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
+  "policy_town.py:TownMixin._remembered_shelf_rows": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "The remembered shelf rows of a ware in one town, read by _cross_town_shelf_evidence and _cross_town_known_sold_out.",
+    "evidence": "supervisor 2027-01-01 (n1b-476-cure-critical-stop-0101): pure helper, the prices and units on the last seen page while the shelf cannot have restocked, else None; no key or offer.",
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
@@ -29062,13 +29106,14 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
-  "restock_wait.py:cure_town_end_key": {
+  "restock_wait.py:supply_town_end_key": {
     "classification": "producer",
     "rows": [
-      "restock"
+      "restock",
+      "store-approach"
     ],
-    "context": "Town only: the town end before the cure_critical_ready stop, after its rescues asked the supplier circuit.",
-    "evidence": "coordinator 2026-12-25 (cure-restock-wait-kept-1225, n1-c life-250 13:26:31 town:blocked:survival:cure_critical_ready): None unless cure_critical_ready is the end's only condition and the installed restock wait is Cure Critical's (restock_wait.wait_ware); then policy._town_restock_wait_key's RESTOCK_WAIT_MACRO, None when the buy stage has no room for a cycle; no key or offer of its own.",
+    "context": "Town only: the town end before the stop on sold-out supplies (restock_wait.SUPPLY_LEAVES), after its rescues asked the supplier circuit.",
+    "evidence": "supervisor 2027-01-01 (n1b-476-cure-critical-stop-0101, n1-b life-476 06:43:07 town:blocked:survival:cure_critical_ready), before it cure_town_end_key (2026-12-25): None unless every condition is a supply leaf a restock can meet; then restock_wait.town_end_key for the Word of Recall, else policy._retry_after_store_restock over the short supplies' shops and policy._town_restock_wait_key's RESTOCK_WAIT_MACRO, or the store router's approach (departure_rescues.first_approach) to a shop that can have restocked; None when the buy stage has no room for a cycle, the purse does not pay the ware or a shelf offers it now; no key or offer of its own.",
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "row-specific selected operation; shared child rows remain shadow"
@@ -29106,7 +29151,7 @@
     "rows": [
       "data/no-independent-credit"
     ],
-    "context": "Read by the restock wait's owners: restock_wait.recall_wait_installed and cure_town_end_key, policy_town._town_restock_wait_key and _town_terminal_transitions, gate_ware_wait.town_end_key.",
+    "context": "Read by the restock wait's owners: restock_wait.recall_wait_installed, policy_town._town_restock_wait_key and _town_terminal_transitions, gate_ware_wait.town_end_key.",
     "evidence": "coordinator 2026-12-25 (cure-restock-wait-kept-1225): the recorded ware of the installed restock wait or None; writes nothing, no key, reason or offer.",
     "admission": "_town_producer_entry / town_work.validate_emit",
     "observer": "shadow-v1 (effect observers pending later slices)",

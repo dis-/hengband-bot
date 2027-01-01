@@ -3089,6 +3089,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "departure_rescues.py:_approach": {
+    "classification": "producer",
+    "rows": [
+      "store-approach"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "departure_rescues.py:_combat_rearm": {
     "classification": "producer",
     "rows": [
@@ -3107,6 +3114,13 @@
     "classification": "producer",
     "rows": [
       "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "departure_rescues.py:first_approach": {
+    "classification": "producer",
+    "rows": [
+      "store-approach"
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
@@ -3134,6 +3148,13 @@
       "survival"
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "departure_rescues.py:short_supplies": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
   },
   "departure_shed.py:_dispensable": {
     "classification": "data",
@@ -17132,6 +17153,13 @@
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "policy_town.py:TownMixin._remembered_shelf_rows": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "policy_town.py:TownMixin._return_route_key": {
     "classification": "producer",
     "rows": [
@@ -21938,12 +21966,20 @@
     ],
     "delegation": "selected child; no independent success"
   },
-  "restock_wait.py:cure_town_end_key": {
+  "restock_wait.py:supply_town_end_key": {
     "classification": "producer",
     "rows": [
-      "restock"
+      "restock",
+      "store-approach"
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
+  "restock_wait.py:supply_town_end_key.not_known_sold_out": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
   },
   "restock_wait.py:town_end_key": {
     "classification": "producer",
