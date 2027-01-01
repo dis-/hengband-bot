@@ -110,6 +110,11 @@ SUPPLY_NAMES = {HEALING: "healing", STAR_HEALING: "star_healing", RESISTANCE: "r
 # owner 2026-11-23 for the Restore Mana, 2026-11-24 「闇市を巡回して買い足す」 for the Healing).
 BLACK_MARKET_KINDS = (HEALING, STAR_HEALING, RESISTANCE, RESTORE_MANA)
 BLACK_MARKET_SUPPLIES = frozenset(SUPPLY_NAMES[kind] for kind in BLACK_MARKET_KINDS)
+# The supply a pack without room for all of them leaves at Home (finale_prep ``_leave_out``;
+# coordinator 2027-01-02: "it carries less of the lowest-priority required supply and goes on").
+# The worn set's own resistances are a condition of the finale (finale_prep ``set_missing``) and the
+# potion only adds to them; the others are the battle's heals, casts and escapes.
+LOWEST_SUPPLY = RESISTANCE
 RESIST_CURSE = "resist_curse"  # bot-json-output.cpp, TR_RES_CURSE
 # Owner 2026-11-20 Q6: either one keeps *Destruction*'s flash from blinding.
 BLIND_OR_LITE = ("resist_blind", "resist_lite")
@@ -695,9 +700,11 @@ def carry_target(policy, snapshot, item) -> int | None:
     if _melee(snapshot):
         # The melee table's next column (melee_finale ``carry_counts``, stage S3).
         return carry_counts(snapshot, policy).get(kind)
+    from hengbot import finale_prep  # import cycle
+    if kind in finale_prep.left_out(policy):
+        return 0
     if kind == RESTORE_MANA:
         return restore_mana_carry(policy, snapshot)
-    from hengbot import finale_prep  # import cycle
     from hengbot.magic_eater_devices import SV_WAND_WONDER
     from hengbot.model import TVAL_WAND
     if kind == (TVAL_WAND, SV_WAND_WONDER) and finale_prep.food_wanted(snapshot):
@@ -925,14 +932,19 @@ def phase_targets(policy, snapshot) -> dict:
     """The counts the preparation phase's supplies step takes out of the Home (finale_prep
     ``_short_stack``): ``covered_counts`` (the Healing owned, the shortfall as extra *Healing*) and
     the Restore Mana's computed carry, for the ``SPELL`` style its book too; a melee character's
-    are its table's column alone (melee_finale ``carry_counts``)."""
+    are its table's column alone (melee_finale ``carry_counts``).  A kind the pack has no room for
+    (finale_prep ``left_out``) is none of them."""
+    from hengbot import finale_prep  # import cycle
     if _melee(snapshot):
-        return carry_counts(snapshot, policy)
-    targets = {**covered_counts(policy, snapshot), RESTORE_MANA: restore_mana_carry(policy, snapshot) or 0}
-    if finale_style.spell(snapshot):
-        from hengbot import spell_finale  # import cycle
-        targets[spell_finale.BOOK_KIND] = spell_finale.BOOK_COPIES
-    return targets
+        targets = carry_counts(snapshot, policy)
+    else:
+        targets = {**covered_counts(policy, snapshot),
+                   RESTORE_MANA: restore_mana_carry(policy, snapshot) or 0}
+        if finale_style.spell(snapshot):
+            from hengbot import spell_finale  # import cycle
+            targets[spell_finale.BOOK_KIND] = spell_finale.BOOK_COPIES
+    left = finale_prep.left_out(policy)
+    return {kind: count for kind, count in targets.items() if kind not in left}
 
 
 def describe(policy) -> dict | None:

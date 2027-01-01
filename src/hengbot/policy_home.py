@@ -4177,11 +4177,14 @@ class HomeMixin:
             # Owner 2026-12-28 「本当に矢は要るのか？」: the attack spells answer where the plain
             # rounds did, so the target is the best stack's rounds.
             target = min(target, best.count)
-        if not for_retention and snapshot.in_town and self._overweight_surplus_sold_ammo(snapshot):
+        if not for_retention and snapshot.in_town and (
+                self._overweight_surplus_sold_ammo(snapshot) or finale_prep.packed(self)):
             # The visit's weight relief already trimmed the rounds (``_overweight_surplus_sold``):
             # every take and purchase reads the carried count as the target for the rest of the
             # visit, so nothing brings the sold rounds back for the relief to sell again
-            # (n1-b life-437 2026-12-08, town:blocked:overweight-surplus-rebuy-loop).
+            # (n1-b life-437 2026-12-08, town:blocked:overweight-surplus-rebuy-loop).  The same
+            # while the finale's pack gives its room to the supplies (finale_prep ``packed``): the
+            # rounds are among what the tidy step deposits.
             target = min(target, self._count_matching_ammo(snapshot))
         return target
 

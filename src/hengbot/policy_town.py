@@ -4960,6 +4960,11 @@ class TownMixin:
         released too.  Only passes and approaches after the last observed
         effect can exhaust the bound for later Home work.
         """
+        self._release_home_pass_bound()
+
+    def _release_home_pass_bound(self) -> None:
+        """The Home passes made so far say nothing of the Home work from here on: their count starts
+        over, and a block the count installed goes with it."""
         ledger = self._town_visit_ledger
         ledger.unsatisfied_passes[STORE_HOME] = 0
         ledger.allowance_passes[STORE_HOME] = 0

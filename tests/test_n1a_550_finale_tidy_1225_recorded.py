@@ -12,7 +12,7 @@ the arrival's rows up to the Home list replayed with the recorded keys posted, t
 simulated (tests/support/town_visit_sim.py).
 
 DECLARED CONSTRUCTED: the finale's short supplies added to the Home, and the Home cut to 200 stacks
-(recorded: 238 of 240, where the six deposits do not fit: ``test_a_full_home_is_named``).
+(recorded: 238 of 240, where the six deposits do not fit: ``test_a_full_home_does_not_end_the_phase``).
 """
 import tests  # noqa: F401 -- isolate runtime files for a bare-module run
 
@@ -137,12 +137,19 @@ class FinaleTidy1225Test(unittest.TestCase):
         self.assertEqual(self.visit.refusals, [])
         self.assertEqual(finale_prep.room_short(self.policy, self.visit.board), 0)
 
-    def test_a_full_home_is_named(self):
-        """The Home as recorded: the pack holds the six stacks, the Home has no room for them, and
-        the preparation ends by that name; the cap tidy goes on (the next visit's preparation)."""
+    def test_a_full_home_does_not_end_the_phase(self):
+        """The Home as recorded, full with the supplies: the two stacks that merge are deposited, the
+        Home is read again, and no stack it cannot hold is sent; the Resistance, merging there, is
+        the next to go (coordinator 2027-01-02) while the visit's sales go on."""
         policy = copy.deepcopy(self.crowded)
-        self.visited(policy, len(self.answer["knowledge"]["items"]))
-        self.assertEqual(finale_prep.phase(policy).stopped, "check:tidy-home-full:6")
+        visit = self.visited(policy, len(self.answer["knowledge"]["items"]))
+        held = finale_prep.phase(policy)
+        self.assertEqual((held.step, held.stopped), (finale_prep.TIDY, None), (held.log, visit.rows))
+        self.assertEqual(len([event for event in visit.events if event[0] == "deposit"]), 2)
+        self.assertEqual(visit.refusals, [])
+        self.assertEqual(held.left, (angband_finale.RESISTANCE,))
+        self.assertEqual([(item.tval, item.sval) for item in finale_prep.releases(policy, visit.board)],
+                         [angband_finale.RESISTANCE])
 
     def test_what_the_finale_uses_is_claimed(self):
         claims = {item.name: finale_use.claim(self.policy, self.board, item)
@@ -200,16 +207,16 @@ class FinaleTidy1225Test(unittest.TestCase):
 
     def test_the_finale_keeps_no_stack_by_its_kind(self):
         """Reverted to the kinds the tidy step never released (spellbooks, magic devices), the
-        preparation ends as recorded: ``check:tidy-pack-short:6``."""
+        supplies' room stays short."""
         real = finale_prep._release_candidates
         def by_kind(policy, snapshot):
             return [item for item in real(policy, snapshot)
                     if not (item.is_spellbook or item.tval in (TVAL_STAFF, TVAL_WAND, TVAL_ROD))]
         policy = copy.deepcopy(self.crowded)
         with mock.patch.object(finale_prep, "_release_candidates", by_kind):
-            self.visited(policy, ROOMY)
-        self.assertTrue((finale_prep.phase(policy).stopped or "").startswith("check:tidy-pack-short"),
-                        finale_prep.phase(policy).stopped)
+            visit = self.visited(policy, ROOMY)
+        self.assertEqual(finale_prep.phase(policy).step, finale_prep.TIDY)
+        self.assertGreater(finale_prep.room_short(policy, visit.board), 0)
 
 
 if __name__ == "__main__":
