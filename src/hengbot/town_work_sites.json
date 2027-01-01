@@ -7460,6 +7460,13 @@
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "kill_all_patrol.py:_sealed_ground_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "delegation": "row-specific selected operation; shared child rows remain shadow"
+  },
   "kill_all_patrol.py:_toward": {
     "classification": "data",
     "rows": [

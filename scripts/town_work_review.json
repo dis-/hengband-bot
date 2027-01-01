@@ -19856,6 +19856,17 @@
     "delegation": "row-specific selected operation; shared child rows remain shadow",
     "evidence": "The rest (ladder_rest.key) before the KILL_ALL patrol takes the floor (n1-e life-015 Q31, 2026-12-17). No independent progress."
   },
+  "kill_all_patrol.py:_sealed_ground_key": {
+    "classification": "producer",
+    "rows": [
+      "survival"
+    ],
+    "context": "Dungeon quest floors only: kill_all_patrol.applies requires a taken KILL_ALL quest on this floor, asked by quest_navigator.decide after the approved plan answered None.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "row-specific selected operation; shared child rows remain shadow",
+    "evidence": "The walk beside, then Stone to Mud on, a wall around known ground no walk reaches (n1-d life-034). No independent progress."
+  },
   "kill_all_patrol.py:_detect_key": {
     "classification": "producer",
     "rows": [
