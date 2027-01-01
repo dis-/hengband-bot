@@ -7619,7 +7619,12 @@ class HomeMixin:
         if recharge > 0:
             # Owner 2026-11-28: the empty staves this stay's recharge fills (``missing`` uses).
             return min(recharge, destruction_means.recharge_take_units(item, missing))
-        return min(item.count, missing)
+        units = min(item.count, missing)
+        if (units > 1 and destruction_means.spell_books(self, snapshot, (item,))
+                and not home_take_fits(snapshot, item, units, policy=self)):
+            # The book the departure waits for is not refused for its spare copy's weight.
+            return 1
+        return units
 
     def _home_procurement_batch_member(
         self, snapshot: Snapshot, item: StoreItem,
@@ -7694,11 +7699,17 @@ class HomeMixin:
             or self._home_atomic_withdraw_pending is not None
         ):
             return False
+        # The Home's gate (home_cap ``shortage_waits``): the visit's equipment work goes first, but
+        # a plan that cannot start holds back no book of the *Destruction* spell.
+        if self._equipment_transaction_session is not None:
+            return False
+        planned_swap = home_cap.equipment_work_open(self)
         strategy = self._carry_procurement_strategy(snapshot)
         candidates = [
             item
             for item in self._home_knowledge_items
             if item.count > 0
+            and not (planned_swap and home_cap.shortage_waits(self, snapshot, item))
             # Ammunition has its own stack-aware Home owner; letting this
             # class-based owner select it would bypass that owner's bounded
             # deferred-stack retry and merge-safe quantity calculation.
@@ -7730,8 +7741,10 @@ class HomeMixin:
                 item for item in candidates if departure_blocking_shortage(item)
             ]
 
+        # A spare of a carried book rides with another take, never on its own.
         candidates.sort(
             key=lambda item: (
+                realm_spell_book.spare_take(snapshot, item),
                 not departure_blocking_shortage(item),
                 self._carry_strategy_potion_target(snapshot, item, strategy)
                 is not None,
@@ -7793,7 +7806,7 @@ class HomeMixin:
             queued_classes.add(item_class)
             if needs_slot:
                 queued_new_identities.add(move_identity)
-        if not queued:
+        if not queued or realm_spell_book.spare_take(snapshot, queued[0][0]):
             return False
 
         primary, quantity = queued[0]

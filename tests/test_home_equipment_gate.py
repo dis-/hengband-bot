@@ -4,21 +4,17 @@ Supervisor 2026-12-02 (equip-atomic-1201): while an equipment transaction is ope
 other owner takes from, puts into or reorders the Home.  Every Home rung of the town's terminal
 table is either gated (``HOME_GATED_RUNGS``, read at the town entry, policy
 ``_town_producer_entry``) or exempt with its reason (``HOME_GATE_EXEMPT``); the catalogue
-shortage, filed outside a rung, reads ``equipment_work_open`` at its call.
+shortage, filed outside a rung, reads ``equipment_work_open`` in its binder.
 """
 import tests  # noqa: F401 -- isolate runtime files for a bare-module run
 
 import inspect
-import re
 import unittest
-from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
 from hengbot import home_cap, town_terminal
 from hengbot.policy import HengbotPolicy
-
-POLICY_SOURCE = Path(inspect.getsourcefile(HengbotPolicy)).read_text(encoding="utf-8")
 
 
 class HomeEquipmentGateTest(unittest.TestCase):
@@ -30,14 +26,19 @@ class HomeEquipmentGateTest(unittest.TestCase):
         self.assertEqual(home_cap.HOME_GATED_RUNGS & set(home_cap.HOME_GATE_EXEMPT), set())
         self.assertTrue(all(home_cap.HOME_GATE_EXEMPT.values()))
 
-    def test_the_catalogue_shortage_reads_the_gate(self):
-        calls = [line for line in POLICY_SOURCE.splitlines()
-                 if "_queue_home_catalogue_shortages" in line and "def " not in line
-                 and re.search(r"_queue_home_catalogue_shortages['(,]", line)]
-        self.assertTrue(calls)
-        for line in calls:
-            with self.subTest(line=line.strip()[:80]):
-                self.assertIn("home_cap.equipment_work_open(self)", line)
+    def test_only_the_destruction_book_passes_a_plan_that_cannot_start(self):
+        """The binder under the gate: test_n1a_550_destruction_book_withdraw_0101_recorded."""
+        book, ware = object(), object()
+        for blockers, item, waits in (((), book, True), ((), ware, True),
+                                      (("pack-space-required:2",), book, False),
+                                      (("pack-space-required:2",), ware, True)):
+            with self.subTest(blockers=blockers, book=item is book), \
+                    mock.patch("hengbot.equipment_target.loadout_target_blockers",
+                               return_value=blockers), \
+                    mock.patch("hengbot.destruction_means.spell_books",
+                               side_effect=lambda _policy, _board, items: [
+                                   each for each in items if each is book]):
+                self.assertIs(home_cap.shortage_waits(None, None, item), waits)
 
     def test_a_gated_rung_waits_while_a_swap_runs(self):
         entry = inspect.getsource(HengbotPolicy._town_producer_entry)
