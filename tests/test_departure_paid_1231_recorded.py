@@ -77,6 +77,11 @@ class DeparturePaidTest(unittest.TestCase):
             price = cost(policy, board)
             self.assertLess(price, board.player.gold)
             short, paid = with_gold(board, price - 1), with_gold(board, price)
+            # Since 2027-01-01 the short purse sells the Home's surplus first; once that sale is
+            # over (home_cash_sale ``end``) the set answers.
+            with policy._outside_fundraising():
+                self.assertTrue(home_cash_sale.pending(policy, short))
+            home_cash_sale.end(policy)
             self.assertFalse(toolless_set.settle(policy, short))
             self.assertEqual(policy._fundraising_mode, "scavenge")
             self.assertTrue(toolless_set.settle(policy, paid))

@@ -2435,7 +2435,7 @@ class HomeMixin:
         if urgent is not None:
             discard, unidentified, candidates = [], [], [urgent]
             signature = self._item_signature(urgent[0][0])
-            if home_cash_sale.ware(self, snapshot, urgent[0][0]) and home_cash_sale.due(self, snapshot):
+            if home_cash_sale.sweep_ware(self, snapshot, sale_stock) is not None:
                 relief.cash = signature
             if signature in bm_destruction_fund.plan(self, snapshot):
                 relief.fund = signature
@@ -4607,8 +4607,9 @@ class HomeMixin:
         if (weight_relief is None or weight_relief.route != "deposit"
                 or relief is None or relief.sale is not None
                 or relief.withdrawn
-                # The cap tidy's batch is sold before anything is shelved again.
-                or (relief.cap and relief.carried)):
+                # The cap tidy's batch and the sweep's are sold before anything is shelved again
+                # (n1-b life-476 2027-01-01: the cash sale's 5 staffs, 25 lb, went straight back).
+                or ((relief.cap or relief.sweep) and relief.carried)):
             return False
         self._home_full_relief = None
         self._home_full_retry_deposits = None

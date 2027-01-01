@@ -1124,10 +1124,16 @@ class SupplyMixin:
     def _home_full_relief_take_blocks_identify(
         self, snapshot: Snapshot, item: InventoryItem | StoreItem, quantity: int,
     ) -> bool:
-        """Reserve Identify capacity against charged Home relief takes only."""
+        """Reserve Identify capacity against charged Home relief takes only.
+
+        Not against the cash sale's (home_cash_sale ``due``): its ware is sold before the next take
+        and no staff is bought with the gold it is short of (n1-b life-476 2027-01-01: one staff of
+        10 charges carried, every charged row of its Home refused, the sale waiting on them)."""
+        from hengbot import home_cash_sale  # import cycle
         if (item.tval != TVAL_STAFF or item.sval != SV_STAFF_IDENTIFY
                 or max(item.charges, item.pval) <= 0
-                or self._identify_staff_ready(snapshot)):
+                or self._identify_staff_ready(snapshot)
+                or home_cash_sale.due(self, snapshot)):
             return False
         carried = sum(staff.count for staff in self._carried_identify_staves(snapshot))
         return carried + quantity >= STAFF_IDENTIFY_MAX_COUNT

@@ -407,8 +407,9 @@ LIMIT_READ_SITES = {
     "home_identification.py:weight_keeps":
         "whether the relief's deposit puts an identification take back (its own line, the "
         "_inventory_overweight limit), not whether the take departs",
-    "home_supply_cap.py:take_fits":
-        "the cap tidy's round trip to the next store (no speed lost), a sale ware, not kit",
+    "home_supply_cap.py:sale_load_fits":
+        "the cap tidy's and the cash sale's round trip to the next store (no speed lost), a sale "
+        "ware, not kit",
     "policy_home.py:HomeMixin._inventory_overweight":
         "the one 'is the pack over the relief's line' answer the relief and the leaf read",
     "policy_home.py:HomeMixin._weight_deposit_limit":

@@ -295,9 +295,13 @@ def take_fits(policy: Any, snapshot: Any, item: Any) -> bool:
     pack at its reserve does (home_cap, 2026-12-01): the row is sold at the next store, a batch of
     one (home_cap ``batch_grows`` stops on the overweight pack).  A row of 99 potions weighs
     39.6 lb; n1-a life-546 carried 172.5 lb of a 185.0 lb limit (221.9 lb tolerated)."""
+    return sheds(policy, snapshot, item) and sale_load_fits(policy, snapshot, item)
+
+
+def sale_load_fits(policy: Any, snapshot: Any, item: Any) -> bool:
+    """The load with the whole row ``item`` taken, until its sale at the next store, loses no speed
+    (``take_fits``; the cash sale's supply rows, home_cash_sale ``wares``)."""
     from hengbot import overweight_departure
-    if not sheds(policy, snapshot, item):
-        return False
     limit = policy._inventory_weight_limit(snapshot)
     if limit is None:
         return True

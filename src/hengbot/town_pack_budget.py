@@ -671,10 +671,18 @@ def identify_staff_take_room(policy, snapshot, item) -> bool:
 
     The one answer for the Home staff's filers (policy ``_home_store_key``'s queue and terminal,
     policy_shop's Home page withdrawal).  A staff below the floor asks the take's own admission
-    (``home_take_fits`` with ``identify_floor_reserve_use``); a top-up or a surplus staff keeps
-    the Home batch reserve (HOME_BATCH_RESERVED_SLOTS, MIN_FREE_PACK_SLOTS).
+    (``home_take_fits`` with ``identify_floor_reserve_use``); so does a top-up the Magic shop's
+    purchase would be admitted for (``permits``: the same slot, and the gold kept) once the purse
+    is over the gold line (home_cash_sale ``under_line``: below it the Home's sale needs the slots
+    first); a surplus staff keeps the Home batch reserve (HOME_BATCH_RESERVED_SLOTS,
+    MIN_FREE_PACK_SLOTS).  n1-b life-476 2027-01-01 (the simulated visit of
+    tests/test_n1b_476_gold_drain_0101_recorded.py): five slots free, some 300 Identify staffs at
+    Home, and one bought for 709 of its 3,801 gold.
     """
-    if identify_floor_reserve_use(policy, snapshot, item):
+    from hengbot import home_cash_sale  # import cycle
+    if (identify_floor_reserve_use(policy, snapshot, item)
+            or (policy is not None and not home_cash_sale.under_line(policy, snapshot)
+                and not policy._identify_staff_ready(snapshot))):
         return home_take_fits(snapshot, item, 1, policy=policy)
     return (free_slots(snapshot)
             > max(HOME_BATCH_RESERVED_SLOTS, MIN_FREE_PACK_SLOTS))

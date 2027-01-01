@@ -109,12 +109,37 @@ def _sale_candidate(policy: Any, snapshot: Any, item: Any) -> tuple | None:
 
 
 def wares(policy: Any, snapshot: Any, stock: Any) -> list:
-    """``(sale candidate, item)`` of the cash wares in ``stock``, most valuable first."""
-    rows = [(result, item) for item in stock
+    """``(sale candidate, item)`` of the cash wares in ``stock``, most valuable first.
+
+    While the purse does not pay what the departure itself lacks (fundraising_route
+    ``departure_paid``), the Home's other surplus too: the ordinary sweep's sale wares (item_fate
+    ``ordinary_sweep_rows``, as for the Outpost fare) and the supply rows past their kind's keep
+    (home_supply_cap ``surplus_rows``, the nearly full Home's own judgement).  Owner 2026-12-21
+    「自宅に換金アイテムが大量にあるのだから換金すればよいだろう」: the sale before the earning.
+    n1-b life-476 2027-01-01 12:59-13:04: no Cure Critical Wounds and 1-51 gold, a Home with some
+    330 Identify staffs of which no rule sold one, and departures without the potions until the
+    stop."""
+    from hengbot import fundraising_route  # import cycle
+    rows = {id(item): (result, item) for item in stock
             if ware(policy, snapshot, item)
-            and (result := _sale_candidate(policy, snapshot, item)) is not None]
-    return sorted(rows, key=lambda entry: (-item_fate.sale_value(policy, entry[0][0]),
-                                           policy._item_signature(entry[0][0])))
+            and (result := _sale_candidate(policy, snapshot, item)) is not None}
+    if not fundraising_route.departure_paid(policy, snapshot, supplier_fare=True):
+        surplus = [*item_fate.ordinary_sweep_rows(policy, snapshot, stock),
+                   *_supply_rows(policy, snapshot, stock)]
+        rows = {**{id(row[1]): row for row in surplus}, **rows}
+    return sorted(rows.values(), key=lambda entry: (-item_fate.sale_value(policy, entry[0][0]),
+                                                    policy._item_signature(entry[0][0])))
+
+
+def _supply_rows(policy: Any, snapshot: Any, stock: Any) -> list:
+    """``(sale candidate, item)`` of the supply rows of ``stock`` past their kind's Home keep that
+    the pack carries to the next store with no speed lost: a heavier load is the weight relief's,
+    which puts it back into the Home."""
+    listed = {id(item) for item in stock}
+    return [(result, item) for rows in home_supply_cap.surplus_rows(policy, snapshot).values()
+            for item in rows
+            if id(item) in listed and home_supply_cap.sale_load_fits(policy, snapshot, item)
+            and (result := policy._home_full_sale_candidate(snapshot, item)) is not None]
 
 
 def _shelf_has_ware(policy: Any, snapshot: Any) -> bool:
