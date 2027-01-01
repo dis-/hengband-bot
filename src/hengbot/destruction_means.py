@@ -333,9 +333,10 @@ class Means:
 
     def home_book_take(self, item) -> bool:
         """The Home's ``item`` is the book whose spell is the means once taken out: the departure
-        waits for it (``carried``)."""
-        return (self.carried_spell_uses <= 0 < self.spell_uses
-                and bool(spell_books(self.policy, self.snapshot, (item,))))
+        waits for it (``carried``), a charged staff carried or not."""
+        return (bool(spell_books(self.policy, self.snapshot, (item,)))
+                and not spell_books(self.policy, self.snapshot, self.snapshot.inventory)
+                and self.spell_uses > 0)
 
     @cached_property
     def staff_owned(self) -> bool:

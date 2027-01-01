@@ -5832,6 +5832,51 @@ class HomeMixin:
         self._home_withdrawal_queued = True
         self._star_remove_curse_reserve_withdraw_pending = True
 
+    def _bind_home_destruction_book_withdrawal(self, snapshot: Snapshot) -> None:
+        """Take the Home's book of the realm's *Destruction* spell while the pack has none.
+
+        destruction_means ``home_book_take`` names it, a charged staff carried or not (supervisor
+        2027-01-01: the Chaos Warrior's Word of Destruction is its means for 50F+).  The Home page's
+        catalogue binder (``_queue_home_catalogue_shortages``) is asked only on a page with no other
+        work: n1-a life-550 2027-01-01 16:18 gave its two Home pages to a deposit and to the
+        equipment catalogue, and left for the other towns.  Here the take is filed outside, as the
+        "drink at once" potions', once the page's first work (the pack's space deposit, the relief,
+        an equipment session or a plan that can start: home_cap ``shortage_waits``) is done.
+        """
+        here = snapshot.grid_at(snapshot.player.position)
+        if (snapshot.store is not None or not snapshot.in_town or snapshot.player.recalling
+                # The step off a store's entrance comes first
+                # (``_bind_home_star_remove_curse_withdrawal``).
+                or (self._last_snapshot_was_store and here is not None and here.is_store)
+                or not self._home_knowledge_current
+                or self._home_pending_item is not None or self._home_pending_batch
+                or self._home_errand.active or relief_of(self) is not None
+                or self._home_atomic_deposit_pending is not None
+                or self._home_atomic_withdraw_pending is not None
+                or self._equipment_transaction_session is not None
+                or not self._home_available(snapshot)
+                or self._town_store_blocked_under_applicable_bound(STORE_HOME)):
+            return
+        means = destruction_means.Means(self, snapshot)
+        book = next((item for item in self._home_knowledge_items if means.home_book_take(item)
+                     and self._item_signature(item) not in self._deferred_home_items), None)
+        if book is None or self._inventory_overweight(snapshot) or (
+                self._town_space_deposit_actionable(snapshot)
+                or (home_cap.equipment_work_open(self)
+                    and home_cap.shortage_waits(self, snapshot, book))):
+            return
+        quantity = self._home_procurement_units(
+            snapshot, book, self._home_take_missing(snapshot, book))
+        if (quantity <= 0 or not home_take_fits(snapshot, book, quantity, policy=self)
+                or not home_take_admission.admit(self, snapshot, book, quantity)):
+            return
+        self._rearm_town_store_for_new_work(STORE_HOME)
+        signature = self._item_signature(book)
+        self._home_pending_item = signature
+        self._requeue_home_withdrawal(signature)
+        self._home_pending_quantity = quantity
+        self._home_withdrawal_queued = True
+
     def _bind_home_drink_potion_withdrawal(self, snapshot: Snapshot) -> None:
         """Owner 2026-11-13: take a Home "drink at once" potion out to drink it.
 

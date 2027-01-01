@@ -21524,6 +21524,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "realm_spells.py:_unread_destruction": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "realm_spells.py:book_item": {
     "classification": "data",
     "rows": [

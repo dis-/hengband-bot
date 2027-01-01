@@ -3065,7 +3065,9 @@ RESTART = {
     # realm_spells: a new process without the checkpoint's lists reads each carried book's list
     # again at the head of a decision (realm_spell_book.resume_read_key, turn-free).
     "_realm_spell_lists": Restart(MAY_BE_LOST, "realm_spells",
-                                  "the next decision's turn-free browse shows each list again"),
+                                  "the next decision's turn-free browse shows each carried book's "
+                                  "list again; the *Destruction* book at Home is read by the "
+                                  "formula until it is taken (``_unread_destruction``)"),
     "_realm_spell_refresh_pending": Restart(MAY_BE_LOST, "realm_spell_book",
                                             "the CLI timer latches it again while the "
                                             "spectator's list is older than the interval"),

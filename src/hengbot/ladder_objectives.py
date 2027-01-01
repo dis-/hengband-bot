@@ -492,6 +492,7 @@ def key(policy, snapshot, *, strategic_hostiles, physical_hostiles, physical_adj
     if remove_curse is not None:
         return remove_curse
     policy._bind_home_star_remove_curse_withdrawal(snapshot)
+    policy._bind_home_destruction_book_withdrawal(snapshot)
     policy._bind_home_drink_potion_withdrawal(snapshot)
     policy._bind_home_absorb_device_withdrawal(snapshot)
     policy._bind_home_artifact_drop_withdrawal(snapshot)
@@ -605,6 +606,7 @@ def key(policy, snapshot, *, strategic_hostiles, physical_hostiles, physical_adj
         policy._end_fundraising_set_at_gold_target(snapshot)
         policy._town_order_select_required_supply(snapshot)
         policy._bind_home_star_remove_curse_withdrawal(snapshot)
+        policy._bind_home_destruction_book_withdrawal(snapshot)
         policy._bind_home_drink_potion_withdrawal(snapshot)
         policy._bind_home_absorb_device_withdrawal(snapshot)
         policy._bind_home_artifact_drop_withdrawal(snapshot)

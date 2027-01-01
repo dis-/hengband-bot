@@ -13844,6 +13844,17 @@
     "observer": "shadow-v1 (effect observers pending later slices)",
     "delegation": "selected child; no independent success"
   },
+  "realm_spells.py:_unread_destruction": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "context": "Possible town/store context: retained conservatively; no module exclusion.",
+    "evidence": "Supervisor 2027-01-01: pure helper, the *Destruction* spell of an owned book whose list was never read, by the formula, else None; no command.",
+    "admission": "_town_producer_entry / town_work.validate_emit",
+    "observer": "shadow-v1 (effect observers pending later slices)",
+    "delegation": "selected child; no independent success"
+  },
   "realm_spells.py:destruction_cast_key": {
     "classification": "data",
     "rows": [

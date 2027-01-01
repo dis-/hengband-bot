@@ -1297,6 +1297,22 @@ def destruction_book(policy, snapshot) -> tuple[int, int] | None:
     return None if realm is None else (realm.book_tval, realm.by_id[realm.destruction].book)
 
 
+def _unread_destruction(policy, snapshot, spell: Spell) -> Spell | None:
+    """``spell`` of a book owned outside the pack whose list this process has not read: by the
+    formula (``derived``, ``formula_fail``), taken as learned at its level; else None.
+
+    Only a carried book's list can be read (cmd-spell.cpp do_cmd_browse), so "not read" is no "not
+    learned": n1-a life-550 2027-01-01 16:18, a process started with the last [カオス秘術] burned,
+    had no list of it, read the 52 copies at Home as no means, and left for dungeon 3 23F.  Once the
+    book is taken out its list is read (realm_spell_book ``resume_read_key``) and answers."""
+    if anti_magic_watch.spells_blocked(policy, snapshot):
+        return None
+    player = snapshot.player
+    reliable = (derived(spell)[0] <= player.level
+                and 100 - formula_fail(spell, player) >= RELIABLE_MIN_SUCCESS)
+    return spell if reliable else None
+
+
 def destruction_spell(policy, snapshot, *, book_owned: bool = False) -> Spell | None:
     """The realm's *Destruction* spell (``Realm.destruction``) when the character casts it at
     RELIABLE_MIN_SUCCESS under this board's stun (``known_reliable``: learned, its book carried --
@@ -1304,6 +1320,8 @@ def destruction_spell(policy, snapshot, *, book_owned: bool = False) -> Spell | 
     realm = _destruction_realm(policy, snapshot)
     if realm is None:
         return None
+    if book_owned and listing(policy, realm.by_id[realm.destruction].list_key) is None:
+        return _unread_destruction(policy, snapshot, realm.by_id[realm.destruction])
     if not known_reliable(policy, snapshot, realm.destruction, RELIABLE_MIN_SUCCESS,
                           realm_id=realm.realm_id, book_owned=book_owned):
         return None
@@ -1313,9 +1331,11 @@ def destruction_spell(policy, snapshot, *, book_owned: bool = False) -> Spell | 
 def destruction_spell_uses(policy, snapshot, *, book_owned: bool = False) -> int:
     """The casts of the *Destruction* spell the mana pays above the escape reserve
     (``escape_reserve``): in the dungeon the current mana, in town the maximum (a rest or the inn
-    refills it, as the absorbed power's inn refill); 0 without a reliable spell."""
+    refills it, as the absorbed power's inn refill); 0 without a reliable spell.  The cost before
+    the list is read (``_unread_destruction``) is the formula's, at no proficiency."""
     spell = destruction_spell(policy, snapshot, book_owned=book_owned)
-    mana = None if spell is None else cost(policy, spell.spell_id)
+    mana = None if spell is None else (
+        cost(policy, spell.spell_id) or need_mana(derived(spell)[1]))
     if not mana:
         return 0
     player = snapshot.player
