@@ -18,7 +18,7 @@ still states this order.
 from __future__ import annotations
 
 from hengbot import deep_climb, deep_detection_rod, deep_fall_guard, finale_prep, reset_recall
-from hengbot import approach_answer, fundraising_route, return_start
+from hengbot import approach_answer, fundraising_route, home_cap, return_start
 from hengbot import drop_seek, full_pack_exchange, hunt_items, hunt_target, hunted_fetch, sellable_artifacts
 from hengbot.dungeon_ladder import PASS
 from hengbot.home_visit import HomeVisitKind
@@ -173,6 +173,14 @@ def key(policy, snapshot, *, strategic_hostiles, physical_hostiles, physical_adj
         "reset_recall.key", lambda: reset_recall.key(policy, snapshot), family="departure")
     if reset is not None:
         return reset
+
+    # The Home relief's ware goes on to its store past a hostile the hunt and the combat rungs above
+    # left alone (home_cap): the shop router below would open another store's visit in its place.
+    # On a board without a hostile ``_decide`` asked the relief already.
+    if physical_hostiles and home_cap.ware_goes_on(policy, snapshot):
+        relief = policy._town_producer_entry("_home_full_relief_key", lambda: policy._home_full_relief_key(snapshot))
+        if relief is not None:
+            return relief
 
     # Rung #1 applies only while stage-2 quest travel owns the town
     # (its intended_terminal, town_terminal.fixed_quest_return_intended_terminal).

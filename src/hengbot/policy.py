@@ -7945,16 +7945,7 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
         # that guard, so it must not walk to Home under a counting-down recall:
         # n1-c life-207 2026-11-14 05:50 stepped onto the Home entrance, left the
         # page for the recall and re-entered it until the burst retired the owner.
-        relief_ready = (snapshot.in_town and not snapshot.player.recalling
-                and snapshot.player.hp >= snapshot.player.max_hp
-                and not (snapshot.player.poisoned or snapshot.player.cut
-                         or snapshot.player.confused or snapshot.player.blind)
-                and snapshot.player.food_state in {"normal", "full", "gorged"}
-                and not self._physical_hostiles(snapshot)
-                and self._home_atomic_deposit_pending is None
-                and self._home_atomic_withdraw_pending is None
-                and self._store_buy_inflight is None
-                and self._batch_sell_pending is None)
+        relief_ready = home_cap.relief_free(self, snapshot) and not self._physical_hostiles(snapshot)
         if (relief_ready
                 and (relief_of(self) is not None
                      or self._home_full_retry_deposits is not None

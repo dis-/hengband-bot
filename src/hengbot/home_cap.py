@@ -221,6 +221,40 @@ def equipment_work_open(policy: Any, snapshot: Any = None) -> bool:
                 and slot_lending.return_item(policy, snapshot, slot_lending.MAIN_HAND) is not None)
 
 
+def relief_free(policy: Any, snapshot: Any) -> bool:
+    """The relief may act on this town board as far as the player and the open store work go; the
+    hostiles in view are the caller's question (``ware_goes_on``, policy ``_decide``)."""
+    player = snapshot.player
+    return (snapshot.in_town and not player.recalling
+            and player.hp >= player.max_hp
+            and not (player.poisoned or player.cut or player.confused or player.blind)
+            and player.food_state in {"normal", "full", "gorged"}
+            and policy._home_atomic_deposit_pending is None
+            and policy._home_atomic_withdraw_pending is None
+            and policy._store_buy_inflight is None
+            and policy._batch_sell_pending is None)
+
+
+def ware_goes_on(policy: Any, snapshot: Any) -> bool:
+    """The relief is walking a ware it chose in this town: its errand finishes before the trips out
+    of the town start, whether or not a hostile is in view.
+
+    The relief's own rung (policy ``_decide``) asks for a board without hostiles and stands above
+    the class sequences that leave the town, so a monster the hunt cannot reach gave each side its
+    own boards: n1-c life-259 2027-01-01 18:55:13-18:57:34, a sleeping ガラガラヘビ 19 cells off, seen
+    from one row of cells only, and 168 steps between the Magic shop and the inn until
+    quest:blocked:me-staff.  The trips read this answer (policy_quest ``_opening_q34_town_key``); with
+    a hostile in view the hunt and the combat rungs answer first, then the relief is asked again
+    (ladder_objectives)."""
+    relief = relief_of(policy)
+    return (relief is not None and snapshot.store is None
+            and (relief.sale is not None or bool(relief.carried))
+            and not relief.awaiting_identification_source
+            and relief.town == policy._effective_town_id(snapshot)
+            and not (relief.cap and equipment_work_open(policy))
+            and relief_free(policy, snapshot))
+
+
 def shortage_waits(policy: Any, snapshot: Any, item: Any) -> bool:
     """While the visit's swap is planned and no session runs (``equipment_work_open``), the Home's
     ``item`` waits for it as a catalogue shortage: every ware, but the book of the realm's
