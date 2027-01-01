@@ -29,10 +29,10 @@ from types import SimpleNamespace
 from unittest import mock
 
 from hengbot import (departure_shed, fundraising_route, home_cash_sale, home_claim_settlement,
-                     toolless_set)
+                     policy as policy_module, policy_shop, toolless_set, town_pack_budget)
 from hengbot.model import parse_snapshot
 from hengbot.policy import staged_prompt_chain_matches
-from hengbot.policy_constants import STORE_BLACK, STORE_HOME, STORE_MAGIC
+from hengbot.policy_constants import MIN_FREE_PACK_SLOTS, STORE_BLACK, STORE_HOME, STORE_MAGIC
 from replay_town_arrival import cli_driver
 from support.town_arrival_fixture import load
 from test_n1b_472_pack_full_churn_1227_recorded import held_off
@@ -74,6 +74,19 @@ class Visit:
 def unshed():
     """The departure's shed of 2026-12-28 alone held off (the n1-a visit made no other deposit)."""
     return mock.patch.object(departure_shed, "_shed", lambda *_args: [])
+
+
+@contextlib.contextmanager
+def no_top_up():
+    """``unshed``, and the Home staff's top-up of 2027-01-01 held off: since then this rich visit's
+    Home page takes a staff that piles on the carried one, so its page composes something."""
+    def room(policy, snapshot, item):
+        if town_pack_budget.identify_floor_reserve_use(policy, snapshot, item):
+            return town_pack_budget.identify_staff_take_room(policy, snapshot, item)
+        return town_pack_budget.free_slots(snapshot) > MIN_FREE_PACK_SLOTS
+    with unshed(), mock.patch.object(policy_module, "identify_staff_take_room", room), \
+            mock.patch.object(policy_shop, "identify_staff_take_room", room):
+        yield
 
 
 @contextlib.contextmanager
@@ -184,7 +197,7 @@ class ToollessSetTest(unittest.TestCase):
 
 class HomeClaimSettlementTest(unittest.TestCase):
     def test_the_same_pack_and_home_are_not_walked_again_in_the_next_town(self):
-        with visit(N1A, unshed) as replayed:
+        with visit(N1A, no_top_up) as replayed:
             policy = replayed.policy
             rows, stores = [], []
             for row in replayed.rows(43):

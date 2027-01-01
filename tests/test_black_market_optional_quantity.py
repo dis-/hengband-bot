@@ -118,10 +118,11 @@ class BlackMarketOptionalQuantityReserveTest(unittest.TestCase):
         return policy, black_market
 
     def test_multi_unit_optional_buy_preserves_full_resupply_reserve(self):
-        # The prior shortage-only reserve was 917g. Full departure targets cost
-        # 6,484g, so this board cannot make even a one-potion optional purchase.
+        # Full departure targets cost 6,484g and the staff this departure lacks 917g beside them
+        # (supervisor's decision 2027-01-01: both stand), so this board cannot make even a
+        # one-potion optional purchase.
         policy, board = self._black_market(staff_charges=1, gold=1400)
-        self.assertEqual(policy._full_departure_resupply_reserve(board), 6484)
+        self.assertEqual(policy._full_departure_resupply_reserve(board), 6484 + self.STAFF_PRICE)
         self.assertEqual(1400 // self.SPEED_PRICE, 3)
 
         self.assertFalse(_public_shop_inner(self, policy, board).startswith("p"))
@@ -189,7 +190,7 @@ class BlackMarketOptionalQuantityReserveTest(unittest.TestCase):
     def test_reserve_not_kept_by_one_unit_buys_nothing(self):
         # 1300 - 400 = 900 < 917.
         policy, board = self._black_market(staff_charges=1, gold=1300)
-        self.assertEqual(policy._full_departure_resupply_reserve(board), 6484)
+        self.assertEqual(policy._full_departure_resupply_reserve(board), 6484 + self.STAFF_PRICE)
 
         self.assertIsNone(policy._next_purchase(board))
         self.assertFalse(

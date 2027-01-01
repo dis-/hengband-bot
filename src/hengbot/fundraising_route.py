@@ -112,18 +112,23 @@ def dive_can_leave(policy: Any, snapshot: Any) -> bool:
     return bool(policy._recall_adequate(snapshot))
 
 
-def departure_paid(policy: Any, snapshot: Any) -> bool:
+def departure_paid(policy: Any, snapshot: Any, *, supplier_fare: bool = False) -> bool:
     """The purse above the fare home pays everything the ordinary departure still lacks (policy_shop
     ``_required_departure_supply_reserve``, the one cost of the unmet supplies, read outside the
     set): no 1F gold is needed to leave.  False while a price is unknown.
 
     The full shortage, not the dive's own lines: n1-b life-476 2026-12-31 08:25-08:31 left with its
     Word of Recall near the line, landed on Angband 95F seven times for some 30 seconds each, spent
-    the scrolls and had 956 gold left."""
+    the scrolls and had 956 gold left.
+
+    ``supplier_fare``: with the fares to another town too, where this town's shops are known not to
+    complete a supply (policy_shop ``_departure_supplier_fare``): the Home's sale goes on until the
+    trip is paid (home_cash_sale ``wares``)."""
     from hengbot.item_reservation import purse_pays
     with policy._outside_fundraising():
         cost = policy._required_departure_supply_reserve(snapshot, quest_carry=False)
-    return cost is not None and purse_pays(policy, snapshot, cost)
+        fare = policy._departure_supplier_fare(snapshot) if supplier_fare else 0
+    return cost is not None and purse_pays(policy, snapshot, cost, keep=fare)
 
 
 def dives(policy: Any, snapshot: Any, cause: str) -> bool:

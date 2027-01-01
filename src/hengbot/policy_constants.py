@@ -1224,6 +1224,9 @@ CROSS_TOWN_TOWN_IDS = frozenset(TOWN_TELEPORT_BUILDING_TYPES) - {ZUL_TOWN_ID}
 # required supplies).  The other categories start it only when no local ware is affordable.
 CROSS_TOWN_SHORTFALL_CATEGORIES = frozenset({"cure-critical", "teleport", "remove-curse",
                                              "star-remove-curse"})
+# The departure consumables the Temple, the Alchemist and the General Store restock: the Black
+# Market's are bought only once those are asked (policy_shop ``_black_market_supply_waits``).
+BLACK_MARKET_WAITS = frozenset({"recall", "teleport", "cure-critical"})
 
 ENTER_DUNGEON_MACRO = ">\ry"
 

@@ -16,7 +16,7 @@ from hengbot import experience_restore, town_parted_kinds
 from hengbot import trap_detection_scrolls
 from hengbot import bm_destruction_fund, bm_tour, destruction_means, gate_ware_wait, purchase_source_journal
 from hengbot.item_reservation import (
-    item_available, purchase_funded, reserved_item_command, store_item_key,
+    item_available, purchase_funded, purse_pays, reserved_item_command, store_item_key,
     outpost_fare_sale_quantity,
 )
 
@@ -33,7 +33,7 @@ from hengbot.town_arbiter import ClaimOwner, claims
 from hengbot.town_hold import open_execution_delegation as town_open_execution_delegation
 from hengbot.policy_constants import AMMO_CARRY_TARGET, FUNDRAISING_START_GOLD, QUAFF_KEY, TORCH_THROW_MAX_DEPTH, TOWN_IDS_WITH_HOME, ZUL_TOWN_ID, MANA_FOOD_DEVICE_TARGET, BUY_KEY, BUY_CONFIRM_SUFFIX, FOOD_MIN_SVAL, FOOD_TYPE_RATION, FOOD_TYPE_MANA, FUNDRAISING_GOLD_TARGET, IDENTIFY_PURCHASE_MAX, LEAVE_STORE_KEY, DIGGER_WIELD_LIMIT, PACK_CAPACITY, HOME_BATCH_RESERVED_SLOTS, SELL_KEY, SELL_ATTEMPT_LIMIT, STORE_RESTOCK_WAIT_TURNS, STORE_RESTOCK_REASON_NAMES, STORE_RESTOCK_REST_GAME_TURNS, STORE_ACCEPTED_TVALS, STORE_STUCK_LIMIT, TORCH_THROW_TARGET, town_travel_store_key, CROSS_TOWN_SHOPPING_RESERVE, SHOP_APPROACH_STUCK_LIMIT, TOWN_TELEPORT_COST, WAIT_KEY
 from hengbot.policy_types import StoreVisitPhase, TownNeed, CrossTownShoppingExpedition, ProcurementHomeGate
-from hengbot.policy_constants import TOWN_CYCLE_BREAK_LIMIT
+from hengbot.policy_constants import BLACK_MARKET_WAITS, TOWN_CYCLE_BREAK_LIMIT
 from hengbot.policy_constants import STAFF_IDENTIFY_MIN_CHARGES
 from hengbot.model import PLAYER_CLASS_WARRIOR, STORE_ALCHEMIST, STORE_ARMOURY, STORE_BLACK, STORE_BOOK, STORE_GENERAL, STORE_HOME, STORE_MAGIC, STORE_TEMPLE, STORE_WEAPON, SV_LITE_TORCH, SV_POTION_RESISTANCE, SV_POTION_SPEED, SV_POTION_CURE_CRITICAL, SV_POTION_HEALING, RESTORE_POTION_SVAL_BY_STAT, SV_ROD_LITE, SV_SCROLL_IDENTIFY, SV_SCROLL_STAR_IDENTIFY, SV_SCROLL_REMOVE_CURSE, SV_SCROLL_STAR_REMOVE_CURSE, SV_SCROLL_ENCHANT_WEAPON_TO_HIT, SV_SCROLL_ENCHANT_WEAPON_TO_DAM, SV_STAFF_IDENTIFY, SV_WAND_STONE_TO_MUD, SV_HAFTED_WIZSTAFF, TVAL_FOOD, TVAL_LITE, TVAL_POTION, TVAL_ROD, TVAL_SCROLL, TVAL_STAFF, TVAL_WAND, TVAL_HAFTED, TVAL_SHOT, TVAL_ARROW, TVAL_BOLT, TVAL_BOW, TVAL_DIGGING, TVAL_POLEARM, TVAL_SWORD, TVAL_BOOTS, TVAL_GLOVES, TVAL_HELM, TVAL_CROWN, TVAL_SHIELD, TVAL_CLOAK, TVAL_SOFT_ARMOR, TVAL_HARD_ARMOR, TVAL_DRAG_ARMOR, InventoryItem, MonsterState, Position, Snapshot, StoreItem
 from hengbot.town_arbiter import _new_town_turn_arbiter
@@ -215,12 +215,76 @@ class ShopMixin(InStoreMixin):
                 if missing and not add(category, missing, (kind,)):
                     return None
         return reserve
-    def _full_departure_resupply_reserve(self, snapshot: Snapshot) -> int | None:
-        """Return the known cost to rebuy the full required departure stock.
 
-        USER DECISION 2026-10-08 「必需品1回分の補充代を残す」 applies to the
-        optional Black Market purchases only; required purchases (*Destruction*,
-        Restore Life Levels) keep ``_required_departure_supply_reserve``.
+    def _full_departure_resupply_reserve(self, snapshot: Snapshot) -> int | None:
+        """The gold every optional purchase leaves: one full resupply of the departure stock
+        (``_departure_resupply_cost``) still whole once this departure's own shortage is paid.
+
+        USER DECISION 2026-10-08 「必需品1回分の補充代を残す」 applies to the optional purchases only;
+        required purchases (*Destruction*, Restore Life Levels) keep
+        ``_required_departure_supply_reserve``.
+
+        The coming departure's unmet supplies (``_required_departure_supply_reserve``) are bought in
+        the same visit, out of the same purse, and with a supply this town's shops cannot complete
+        (``_cross_town_local_shortfall``) the supplier circuit's fares too
+        (CROSS_TOWN_SHOPPING_RESERVE, the circuit's own line): both stand beside the resupply, else
+        they are paid from it.  n1-b life-476 2027-01-01 12:21:26: a Potion of Resistance for 11,097
+        of 14,719 gold left the one resupply (3,622); Cure Critical Wounds and a fare took it to
+        1,835 in the same visit, two dives earned nothing and the visits after had no gold for the
+        potions (town:blocked:repetition at 13:04 with 1 gold)."""
+        resupply = self._departure_resupply_cost(snapshot)
+        # The quest's carry is no survival supply: the resupply prices it once already.
+        short = self._required_departure_supply_reserve(snapshot, quest_carry=False)
+        if resupply is None or short is None:
+            return None
+        return resupply + short + self._departure_supplier_fare(snapshot)
+
+    def _departure_supplier_fare(self, snapshot: Snapshot) -> int:
+        """The supplier circuit's fares while a departure supply is short that this town's shops are
+        known not to complete; 0 otherwise."""
+        return CROSS_TOWN_SHOPPING_RESERVE if any(
+            category in BLACK_MARKET_WAITS and self._cross_town_local_shortfall(snapshot, category, missing)
+            for category, missing in self._cross_town_shortages(snapshot)) else 0
+
+    def _black_market_supply_waits(self, snapshot: Snapshot, item: StoreItem) -> bool:
+        """A departure supply (BLACK_MARKET_WAITS) on the Black Market's shelf is left there while an
+        ordinary shop can still sell it at a lower price the purse pays: this town's own suppliers,
+        or, once they are known short, a town the supplier circuit has yet to ask, its fares
+        included (``_cross_town_shopping_key``'s own line).  With every town asked, or the trip not
+        paid, it is bought as before.
+
+        n1-b life-476 2027-01-01 10:05-13:04: 44 Potions of Cure Critical Wounds for 63,819 gold
+        here (1,339-1,527 each), the Temples' at 110-121."""
+        store = snapshot.store
+        if store is None or store.store_type != STORE_BLACK:
+            return False
+        supplied = self._cross_town_item_categories(item)
+        category, missing = next(
+            ((name, count) for name, count in self._cross_town_shortages(snapshot)
+             if name in supplied and name in BLACK_MARKET_WAITS), (None, 0))
+        known = None if category is None else fundraising_survival.known_price(self, category)
+        if known is None or item.price * known[1] <= known[0]:
+            return False
+        cost = ceil(missing / known[1]) * known[0]
+        if not self._cross_town_local_shortfall(snapshot, category, missing):
+            return purse_pays(self, snapshot, cost)
+        circuit = self._cross_town_shopping
+        tried = () if circuit is None else circuit.tried_towns
+        # The circuit's line already holds the way home, which ``purse_pays`` keeps by itself.
+        fares = CROSS_TOWN_SHOPPING_RESERVE - self._outpost_return_fare(snapshot)
+        return purse_pays(self, snapshot, cost, keep=fares) and any(
+            town not in tried and not self._cross_town_known_sold_out(snapshot, town, [category])
+            for town in self._cross_town_candidate_order(snapshot))
+
+    def _shelf_row_refused(self, snapshot: Snapshot, item: StoreItem) -> bool:
+        """No purchase order takes this shelf row: the town's sale would sell it at once
+        (item_use_route ``surplus``), or an ordinary shop is asked for it first
+        (``_black_market_supply_waits``)."""
+        return (item_use_route.surplus(self, snapshot, item)
+                or self._black_market_supply_waits(snapshot, item))
+
+    def _departure_resupply_cost(self, snapshot: Snapshot) -> int | None:
+        """Return the known cost to rebuy the full required departure stock.
 
         Prices come from emitter-observed shelves retained by
         ``_observe_departure_prices``.  This holds the full target quantity even
@@ -2951,7 +3015,7 @@ class ShopMixin(InStoreMixin):
                 town_pack_headroom.make_room_for_refused_purchase(self, snapshot)
             return None
         item = self._tiered_purchase(snapshot, item, refused, commit_churn)
-        if item is not None and item_use_route.surplus(self, snapshot, item):
+        if item is not None and self._shelf_row_refused(snapshot, item):
             # A branch of the order that reads no exclusion: refused all the same.
             self._shop_selector_diagnostics["surplus_refusal"] = item.name
             return None
@@ -3623,8 +3687,8 @@ class ShopMixin(InStoreMixin):
         return chosen
 
     def _surplus_shelf_classes(self, snapshot: Snapshot) -> set:
-        """The (tval, sval) classes of this page whose every ware is surplus (item_use_route): the
-        ordinary order's exclusions, as ``_matching_live_purchase_rungs`` refuses them to the
+        """The (tval, sval) classes of this page whose every ware is refused (``_shelf_row_refused``):
+        the ordinary order's exclusions, as ``_matching_live_purchase_rungs`` refuses them to the
         rungs."""
         store = snapshot.store
         if store is None:
@@ -3632,12 +3696,12 @@ class ShopMixin(InStoreMixin):
         verdicts: dict = {}
         for ware in store.items:
             cls = (ware.tval, ware.sval)
-            verdicts[cls] = verdicts.get(cls, True) and item_use_route.surplus(self, snapshot, ware)
-        return {cls for cls, surplus in verdicts.items() if surplus}
+            verdicts[cls] = verdicts.get(cls, True) and self._shelf_row_refused(snapshot, ware)
+        return {cls for cls, refused in verdicts.items() if refused}
 
     def _matching_live_purchase_rungs(self, snapshot: Snapshot, item) -> tuple[PurchaseMatch, ...]:
         if (me_capability.replaced_by_absorbed(self, snapshot, item, me_capability.PURCHASE)
-                or item_use_route.surplus(self, snapshot, item)):
+                or self._shelf_row_refused(snapshot, item)):
             return ()
         context = PurchaseContext(snapshot)
         return tuple(match for rung in self._purchase_rungs(context) if (match := rung.match(context, item)) is not None)

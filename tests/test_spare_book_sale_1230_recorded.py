@@ -21,6 +21,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from hengbot import fundraising_route, home_cash_sale, home_supply_cap, toolless_set
+from hengbot.model import SV_STAFF_IDENTIFY, TVAL_STAFF
 from hengbot.policy_constants import STORE_MAGIC
 from test_toolless_set_1226_recorded import Visit, post
 
@@ -78,9 +79,12 @@ class SpareBookSaleTest(unittest.TestCase):
                      for kind in (CHAOS_THIRD, ARCANE_FOURTH, ARCANE_THIRD)}
             self.assertEqual(units, {CHAOS_THIRD: 10, ARCANE_FOURTH: 27, ARCANE_THIRD: 0})
             rows = home_cash_sale.wares(policy, board, policy._home_knowledge_items)
-            self.assertEqual([(entry[0][0].tval, entry[0][0].sval) for entry in rows],
-                             [CHAOS_THIRD, ARCANE_FOURTH])
-            for (candidate, store, _value), _row in rows:
+            kinds = [(entry[0][0].tval, entry[0][0].sval) for entry in rows]
+            self.assertEqual(kinds[:2], [CHAOS_THIRD, ARCANE_FOURTH])
+            # Since 2027-01-01 the Home's Identify staffs past their keep follow: the 332 gold does
+            # not pay what the departure lacks.
+            self.assertEqual(set(kinds[2:]), {(TVAL_STAFF, SV_STAFF_IDENTIFY)})
+            for (candidate, store, _value), _row in rows[:2]:
                 self.assertEqual(store, STORE_MAGIC)
                 self.assertLessEqual(candidate.count, units[candidate.tval, candidate.sval])
             # The whole row, its last two copies in it, is still no ware.

@@ -754,7 +754,7 @@ def urgent_sweep_wares(policy: Any, snapshot: Any, stock: Any, count: int) -> li
         # first, so one take normally pays the fare.  The same judgements, no other ware.
         rows = {id(entry[1]): entry for entry in (
             *(home_cash_sale.wares(policy, snapshot, stock) if home_cash_sale.due(policy, snapshot) else ()),
-            *_ordinary_sweep_rows(policy, snapshot, stock))}
+            *ordinary_sweep_rows(policy, snapshot, stock))}
         fare = sorted(rows.values(), key=lambda entry: (-sale_value(policy, entry[0][0]),
                                                         policy._item_signature(entry[0][0])))
         if fare:
@@ -779,13 +779,13 @@ def urgent_sweep_wares(policy: Any, snapshot: Any, stock: Any, count: int) -> li
 def ordinary_sweep_ware(policy: Any, snapshot: Any, stock: Any) -> Any:
     """The ordinary sweep's sale ware (SWEEP_LIMIT_PER_STAY a stay): the cheapest rank 21+ Home
     row with a buyer, a kind no consumer uses or clearly useless stock, the pack able to carry it."""
-    rows = _ordinary_sweep_rows(policy, snapshot, stock)
+    rows = ordinary_sweep_rows(policy, snapshot, stock)
     # Clearly useless stock first, then the cheapest.
     return min(rows, key=lambda entry: (clearly_useless(policy, snapshot, entry[0][0]) is None,
                                         sale_value(policy, entry[0][0]))) if rows else None
 
 
-def _ordinary_sweep_rows(policy: Any, snapshot: Any, stock: Any) -> list:
+def ordinary_sweep_rows(policy: Any, snapshot: Any, stock: Any) -> list:
     """``(sale candidate, item)`` of every Home row the ordinary sweep may sell."""
     return [(result, item) for item in stock
             if ((SLOT_BY_TVAL.get(item.tval) is not None
