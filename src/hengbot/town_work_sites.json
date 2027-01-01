@@ -21405,6 +21405,13 @@
     ],
     "delegation": "row-specific selected operation; shared child rows remain shadow"
   },
+  "realm_spell_book.py:carry_copies": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "realm_spell_book.py:is_cast_book": {
     "classification": "data",
     "rows": [

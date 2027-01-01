@@ -95,6 +95,27 @@ SPARE_BOOKS_BY_TVAL = {realm_spells.SORCERY.book_tval: SPARE_BOOKS,
                        realm_spells.ARCANE.book_tval: SPARE_BOOKS}
 
 
+# The supervisor 2027-01-01 (n1-a life-550: a fire breath at 79F burned the only carried [カオス秘術],
+# the means of the dive): the pack holds two copies of the book of the realm's *Destruction* spell
+# while the Home has them.  Fire is rolled for each book of the stack (inventory/inventory-damage.cpp),
+# they share a slot, and one weighs 3.0 lb (BaseitemDefinitions id 384).
+MEANS_BOOK_COPIES = 2
+
+
+def carry_copies(policy, snapshot, item) -> int:
+    """The copies of the cast book ``item`` the pack holds when the Home has spares."""
+    means = (item.tval, item.sval) == realm_spells.destruction_book(policy, snapshot)
+    return MEANS_BOOK_COPIES if means else 1
+
+
+def spare_take(snapshot, item) -> bool:
+    """A take of the cast book ``item`` adds a spare to a carried copy.  It goes along with another
+    take and asks for none of its own (policy_home ``_queue_home_catalogue_shortages``): on n1-a
+    life-550's 2026-12-22 07:55 visit the spare alone took the Home page's answer, and the visit
+    left without the *Identify* stack the full Home waited for."""
+    return is_cast_book(item) and realm_spells.book_item(snapshot, item.sval, item.tval) is not None
+
+
 def _home_count(policy, book: int, tval: int) -> int:
     return sum(stock.count for stock in (getattr(policy, "_home_knowledge_items", ()) or ())
                if is_cast_book(stock) and stock.tval == tval and stock.sval == book)
@@ -103,7 +124,8 @@ def _home_count(policy, book: int, tval: int) -> int:
 def retained_count(policy, snapshot, item) -> int:
     """One copy of each cast book of the character's realm is kept while the character casts
     (``own_cast_book``: owner 2026-12-07, the own realm's books are all protected); of a
-    ``SPARE_BOOKS`` book, SPARE_COPIES between the pack and the Home."""
+    ``SPARE_BOOKS`` book, SPARE_COPIES between the pack and the Home; the pack's stack keeps the
+    copies it is to hold (``carry_copies``) whatever the Home has."""
     if not own_cast_book(policy, snapshot, item):
         return 0
     if item.sval not in SPARE_BOOKS_BY_TVAL.get(item.tval, SPARE_BOOKS):
@@ -113,7 +135,8 @@ def retained_count(policy, snapshot, item) -> int:
                  else sum(stack.count for stack in snapshot.inventory
                           if is_cast_book(stack) and stack.tval == item.tval
                           and stack.sval == item.sval))
-    return min(item.count, max(1, SPARE_COPIES - elsewhere))
+    kept = carry_copies(policy, snapshot, item) if carried else 1
+    return min(item.count, max(kept, SPARE_COPIES - elsewhere))
 
 
 def own_book(policy, snapshot, item) -> bool:
@@ -514,9 +537,9 @@ def errand_wanted(policy, snapshot) -> bool:
 
 
 def home_missing(policy, snapshot, item) -> int:
-    """1 when ``item`` is the Home's first copy of a cast book none of which is carried (the Home
-    catalogue binder takes it out, as deep_detection_rod's rod); none of a book that waits there
-    (``shelved``)."""
+    """The copies of ``item``, the Home's first stack of a cast book, the pack is short of
+    (``carry_copies``; the Home catalogue binder takes them out, as deep_detection_rod's rod); none
+    of a book that waits there (``shelved``)."""
     if not own_cast_book(policy, snapshot, item) or shelved(policy, snapshot, item):
         return 0
     home = [stock for stock in (getattr(policy, "_home_knowledge_items", ()) or ())
@@ -529,4 +552,6 @@ def home_missing(policy, snapshot, item) -> int:
         # The finale's book is carried only once its spell is near (chaos-finale-mana-storm-1216):
         # before that it waits at Home, out of a thief's reach.
         return 0
-    return int(realm_spells.book_item(snapshot, item.sval, item.tval) is None)
+    carried = sum(stack.count for stack in snapshot.inventory
+                  if is_cast_book(stack) and stack.tval == item.tval and stack.sval == item.sval)
+    return max(0, min(item.count, carry_copies(policy, snapshot, item) - carried))

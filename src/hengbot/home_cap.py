@@ -59,7 +59,8 @@ SUPPLY_RANK = len(SHED_ORDER)
 # While the visit's equipment transaction is open (``equipment_work_open``) no other owner takes
 # from, puts into or reorders the Home: the town entry of each of these rungs (policy
 # ``_town_producer_entry``) waits on ``holds_home``.  The catalogue shortage, filed outside a rung
-# (policy ``_queue_home_catalogue_shortages``), reads ``equipment_work_open`` at its call.
+# (policy_home ``_queue_home_catalogue_shortages``), reads ``equipment_work_open`` itself; the ware
+# a plan that cannot start does not hold back is ``shortage_waits``' answer.
 HOME_GATED_RUNGS = frozenset({
     "_home_full_relief_key",          # the cap tidy and the full-Home relief: takes and sales
     "_home_disposal_processing_key",  # the Home's disposal: takes to sell or destroy
@@ -218,6 +219,21 @@ def equipment_work_open(policy: Any, snapshot: Any = None) -> bool:
     hand = next((item for item in snapshot.equipment if item.slot == slot_lending.MAIN_HAND), None)
     return bool(hand is not None and hand.is_digging_tool
                 and slot_lending.return_item(policy, snapshot, slot_lending.MAIN_HAND) is not None)
+
+
+def shortage_waits(policy: Any, snapshot: Any, item: Any) -> bool:
+    """While the visit's swap is planned and no session runs (``equipment_work_open``), the Home's
+    ``item`` waits for it as a catalogue shortage: every ware, but the book of the realm's
+    *Destruction* spell (destruction_means ``spell_books``) only while the plan can start.
+
+    The departure waits for that book, and a plan with a blocker stays open for the whole visit:
+    n1-a life-550 2027-01-01 07:50-07:51, the last copy burned at 79F, entered the Home twice with
+    52 copies there and its swap at pack-space-required:2-4, took an Identify staff, and stopped on
+    town:blocked:unmet:destruction_carried.  A plan without one runs first: the book's slot would
+    be the one its takeoff needs."""
+    from hengbot import destruction_means, equipment_target
+    return (not equipment_target.loadout_target_blockers(policy)
+            or not destruction_means.spell_books(policy, snapshot, (item,)))
 
 
 def holds_home(policy: Any, rung_name: str, board: Any = None) -> bool:
