@@ -141,7 +141,7 @@ class N1b432Q34BeeEscapeTest(unittest.TestCase):
         patrol = deciding._kill_all_patrol
         patrol.round = patrol.detected_round = kill_all_patrol.ROUNDS - 1
         patrol.targets = {}
-        patrol.covered = {(y, x) for y in range(-2, 30) for x in range(-2, 40)}
+        patrol.looked = {(y, x) for y in range(-2, 30) for x in range(-2, 40)}
         raw["turn"] += 10
         key, reason, _ = _decide(deciding, raw)
         self.assertIn(reason, GIVE_UP_REASONS)

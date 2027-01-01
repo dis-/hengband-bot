@@ -24,8 +24,10 @@ over:
     the absorbed Rod of Detection, then the absorbed Staff of Detect Evil, then a carried rod or
     staff of them (detection.cpp detect_all shows every monster, Detect Evil only the evil); a
     rod list remembered charging from an earlier time is read again first (``_rod_read_key``);
- 3. else the round: the nearest remembered floor cell no stand of this round came within
-    ``COVER`` of, walked to; the round over, the next one starts with a new detection, up to
+ 3. else the round: the nearest remembered floor cell no stand of this round looked at
+    (``_looked_at``: in the player's sight, lit, within ``COVER``), walked to -- so every room is
+    looked into and every closed door opened; then the ground no walk reaches, its wall
+    melted (``_sealed_ground_key``); the round over, the next one starts with a new detection, up to
     ``ROUNDS`` rounds, then the named stop ``STOP_REASON``.
 """
 from __future__ import annotations
@@ -33,11 +35,12 @@ from __future__ import annotations
 from collections import deque
 from dataclasses import dataclass, field
 
-from hengbot import combat_answer, me_absorbed_substitutes, me_capability
+from hengbot import combat_answer, line_of_fire, me_absorbed_substitutes, me_capability
 from hengbot.item_reservation import reserved_item_command
 from hengbot.magic_eater_devices import power_command_refused
 from hengbot.model import (
-    Position, SV_ROD_DETECTION, SV_STAFF_DETECT_EVIL, TVAL_ROD, TVAL_STAFF)
+    Position, SV_ROD_DETECTION, SV_STAFF_DETECT_EVIL, TVAL_ROD, TVAL_STAFF, game_distance)
+from hengbot.policy_constants import NEIGHBOR_OFFSETS
 from hengbot.quest_knowledge import QUEST_TYPE_KILL_ALL
 
 REASON = "quest-patrol"   # no word of the breeder window's attack guess (reasons)
@@ -45,13 +48,14 @@ WALK_REASON = f"{REASON}:walk"
 HUNT_REASON = f"{REASON}:hunt"
 MELEE_REASON = "quest-strategy:melee"   # the quest plans' blow
 DETECT_REASON = f"{REASON}:detect"
+MELT_REASON = f"{REASON}:melt-sealed"
 # The absorbed detection's owner: me_device_attacks_input answers its kind question and power prompt
 # from the game's list, and closes the prompt with ESC when the list shows the power charging or
 # empty (me_absorbed_substitutes.cast).
 ABSORBED_DETECT_REASON = DETECT_REASON + me_absorbed_substitutes.CAST_SUFFIX
 POWERED_DETECT_REASON = f"{DETECT_REASON}:powerful"   # the rod through Powerful Activation
 STOP_REASON = "quest:blocked:quest-patrol-rounds"
-COVER = 4        # a cell within this many steps of a stand is looked at by the round
+COVER = 4        # how far a stand of the round looks, at most (``_looked_at``)
 ROUNDS = 5       # rounds before the named stop
 FAILED_LINES = ("うまく唱えられなかった", "うまく使えなかった", "failed to use", "You failed")
 SENSED_LINES = ("の存在を感じとった", "sense the presence")
@@ -61,7 +65,8 @@ SENSED_LINES = ("の存在を感じとった", "sense the presence")
 class Patrol:
     floor: tuple
     round: int = 0
-    covered: set = field(default_factory=set)
+    # the cells the stands of this round looked at (``_looked_at``)
+    looked: set = field(default_factory=set)
     detected_round: int = -1
     detect_turn: int | None = None
     # monster index -> the cell a hostile was last seen or detected at (``_remember``)
@@ -90,11 +95,12 @@ class Trail:
 
 
 def _patrol_fields(patrol: Patrol) -> Patrol:
-    """A patrol restored from a checkpoint older than the hunt's memory gets it empty."""
+    """A patrol restored from a checkpoint older than the hunt's memory, or than the round's looks,
+    gets them empty."""
     for name, default in (("hunting", None), ("last_cell", None), ("races", {}), ("trails", {}),
-                          ("written_off", {})):
+                          ("written_off", {}), ("looked", set())):
         if not hasattr(patrol, name):
-            setattr(patrol, name, type(default)() if isinstance(default, dict) else default)
+            setattr(patrol, name, default)
     return patrol
 
 
@@ -135,8 +141,7 @@ def key(policy, snapshot) -> str | None:
     patrol = _memory(policy, snapshot)
     _settle_detection(patrol, snapshot)
     here = snapshot.player.position
-    patrol.covered |= {(here.y + dy, here.x + dx) for dy in range(-COVER, COVER + 1)
-                       for dx in range(-COVER, COVER + 1)}
+    patrol.looked |= _looked_at(snapshot)
     hostiles = [monster for monster in (*snapshot.visible_monsters, *snapshot.detected_monsters)
                 if monster.hostile]
     _remember(patrol, snapshot, hostiles)
@@ -156,17 +161,107 @@ def key(policy, snapshot) -> str | None:
     if patrol.detected_round < patrol.round and (detect := _detect_key(policy, snapshot)) is not None:
         patrol.detected_round, patrol.detect_turn = patrol.round, snapshot.turn
         return detect
-    step = _toward(policy, snapshot, lambda cell: cell not in patrol.covered)
+    step = _toward(policy, snapshot, lambda cell: cell not in patrol.looked)
     if step is not None:
         policy.last_reason = WALK_REASON
         return policy._step_toward(snapshot, step)
+    if (opened := _sealed_ground_key(policy, snapshot, patrol)) is not None:
+        return opened
     if patrol.round + 1 >= ROUNDS:
         policy.last_reason = STOP_REASON
         return "5"
     patrol.round += 1
-    patrol.covered = set()
+    patrol.looked = set()
     policy.last_reason = WALK_REASON
     return "5"
+
+
+def _looked_at(snapshot) -> set:
+    """The cells a monster would be seen on from the player's cell: within ``COVER``, in the
+    player's sight (line_of_fire ``known_sight``: a wall or a closed door ends it), in the player's light or drawn lit
+    beyond it (quest_room_light ``drawn_lit``); blind, the player's own cell only.  A closed door is
+    looked at once it is open: what stands behind it is not seen before.
+
+    n1-d life-034 (2027-01-01 08:22, Quest 25, every phase over, no absorbed Rod of Detection): a
+    Nexus quylthulg (480: NEVER_MOVE, INVISIBLE, EMPTY_MIND, not evil, so neither telepathy nor the
+    five Detect Evil casts show it) blinked from [9,13] at turn 3813593 and was not seen again.  The
+    round counted every cell within ``COVER`` steps as looked at, through walls and closed doors, so
+    the rooms [11..13,4..8] and [11..13,10..12] were covered from the hall north of their closed
+    doors [10,6] and [10,11], never opened, and the five rounds ended in ``STOP_REASON``."""
+    from hengbot import quest_room_light   # its imports reach the navigator, which imports this module
+
+    here = snapshot.player.position
+    looked = {(here.y, here.x)}
+    if snapshot.player.blind:
+        return looked
+    light = COVER if snapshot.light_radius is None else max(1, snapshot.light_radius)
+    for dy in range(-COVER, COVER + 1):
+        for dx in range(-COVER, COVER + 1):
+            cell = Position(here.y + dy, here.x + dx)
+            if ((game_distance(here, cell) <= light or quest_room_light.drawn_lit(snapshot, (cell.y, cell.x)))
+                    and line_of_fire.known_sight(snapshot, here, cell)):
+                looked.add((cell.y, cell.x))
+    return looked
+
+
+def _sealed_ground_key(policy, snapshot, patrol: Patrol) -> str | None:
+    """The round's last step: known ground no walk reaches, not looked at, opened with Stone to Mud
+    (the walk to the nearest stand beside a wall that melts and borders the ground, then the use:
+    sealed_pocket ``melt_at_key``, the absorbed power first); once melted the round walks in.
+
+    A teleporting monster lands there: inside a quest spells-teleport.cpp teleport_away does not read
+    NO_TELEPORT_DEST, and Quest 25's pocket [7,4] [8,3] [8,4] (its granite [9,3] melts from [10,2])
+    held a quylthulg twice (n1-c life-211, n1-b life-416).  Owner 2026-11-15 「溶かして撃つ」 for that
+    pocket, 2026-11-25 「感知が届いた壁はサーチせず溶かして出る」.  Its 「無ければ帰還」 is for a
+    monster a detection showed there; with none shown and no Stone to Mud the round just ends."""
+    from hengbot import sealed_pocket   # its imports reach the navigator, which imports this module
+
+    if not sealed_pocket.can_melt(policy, snapshot):
+        return None
+    sealed = _sealed_ground(policy, snapshot) - patrol.looked
+    walls = {Position(y + dy, x + dx) for y, x in sealed for dy, dx in NEIGHBOR_OFFSETS}
+    walls = {wall for wall in walls
+             if (grid := snapshot.grid_at(wall)) is not None and grid.known and not grid.passable
+             and sealed_pocket.melts(policy, grid) and not sealed_pocket.worn_out(policy, snapshot, wall)}
+    if not walls:
+        return None
+    here = snapshot.player.position
+    for wall in sorted(walls, key=lambda wall: (wall.y, wall.x)):
+        if max(abs(wall.y - here.y), abs(wall.x - here.x)) == 1:
+            melted = sealed_pocket.melt_at_key(policy, snapshot, wall, MELT_REASON, power_first=True)
+            if melted is not None:
+                return melted
+    stands = {(wall.y + dy, wall.x + dx) for wall in walls for dy, dx in NEIGHBOR_OFFSETS}
+    if (here.y, here.x) in stands:
+        return None   # beside such a wall and no use answered (blind, confused, recalling)
+    step = _toward(policy, snapshot, lambda cell: cell in stands)
+    if step is None:
+        return None
+    policy.last_reason = WALK_REASON
+    return policy._step_toward(snapshot, step)
+
+
+def _sealed_ground(policy, snapshot) -> set:
+    """The known passable cells walled off from the player: no way over open ground, doors not given
+    up and rubble joins them to the player's cell.  Ground the walks only avoid (water, a cell an
+    owner left) is joined, so it is not walled off."""
+    def joins(grid) -> bool:
+        return grid.crossable or grid.is_rubble or (
+            grid.is_door and (grid.position.y, grid.position.x) not in policy._blocked_doors)
+
+    known = {position: grid for position, grid in snapshot.grids.items() if grid.known}
+    start = snapshot.player.position
+    joined, queue = {start}, deque([start])
+    while queue:
+        cell = queue.popleft()
+        for dy, dx in NEIGHBOR_OFFSETS:
+            neighbor = Position(cell.y + dy, cell.x + dx)
+            grid = known.get(neighbor)
+            if grid is not None and neighbor not in joined and joins(grid):
+                joined.add(neighbor)
+                queue.append(neighbor)
+    return {(position.y, position.x) for position, grid in known.items()
+            if grid.passable and position not in joined}
 
 
 def _settle_detection(patrol: Patrol, snapshot) -> None:

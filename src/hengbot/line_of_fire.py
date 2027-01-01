@@ -216,6 +216,9 @@ READERS = {
         "certifying a cell empty by the player's light: an unexplored grid is no sight",
     ("policy_opening", "_opening_q1_shot", "known_sight"):
         "the Q1 opening's shot on a clear row, column or diagonal the player sees",
+    ("kill_all_patrol", "_looked_at", "known_sight"):
+        "the cells the KILL_ALL patrol's round looked at: a cell behind a wall, a closed door or an "
+        "unexplored grid is not seen",
     # own_line: a line of sight walked by hand outside this module, each listed with why.
     ("quest25_geometry", "los", "own_line"):
         "the game's los() over Quest 25's map read from its file (no unknown grid: the map is the "
@@ -373,6 +376,7 @@ SIDES = {
     ("drop_seek", "_company"): "danger",
     ("policy", "_player_can_see_empty_cell"): "action",
     ("policy_opening", "_opening_q1_shot"): "action",
+    ("kill_all_patrol", "_looked_at"): "action",
     ("quest25_geometry", "los"): "map",
     ("sealed_pocket", "_line"): "action",
     ("immobile_ranged_kill", "_shooting_cell"): "action",
