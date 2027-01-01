@@ -28,6 +28,8 @@ keys come from ``town_key`` (the objectives ladder, before the ordinary town wor
               set: the absorbed power unless the set wears a NO_MAGIC).  The search needs the
               character's calibration: without one the step asks its owner for the dump
               (``_check_calibration``), or stops as ``check:calibration-unacquirable:<why>``.
+              A set whose supplies are not owned gives way to the one the phase entered for
+              (``_keep_entry_set``), else the phase goes back to idle (``_lift_to_buy``).
 ``ammo``      owner 2026-11-23 「魔道具術師は決戦で矢は撃たない。全て自宅に預ける。」: every carried
               ammunition stack is deposited at the Home through the ordinary deposit route (the
               carry target is 0 from here: angband_finale ``no_ammunition``; the town need
@@ -129,6 +131,7 @@ class Phase:
     log: list = field(default_factory=list)  # [(sequence, step, note)] of this visit
     food_dropped: str | None = None     # the food step's wand on the floor: its inscription
     packed: bool = False                # the pack made its room: the ordinary carry stays at Home
+    entry: object | None = None         # the set the phase entered for; past the check, if kept (``_keep_entry_set``)
 
 
 def phase(policy) -> Phase:
@@ -189,6 +192,35 @@ def _lift_to_buy(policy, held: Phase, names, note: str) -> bool:
     held.log = log
     held.log.append((policy._decision_sequence, IDLE, f"{note}:{','.join(names)}"))
     return True
+
+
+def _supplies_short(policy, snapshot) -> list:
+    """The rows unowned on ``snapshot`` now.  The decision's own report (``observe``) is measured
+    before the Home's list drops a stack just taken out, which it then counts twice."""
+    from hengbot import angband_finale
+    held = angband_finale.memory(policy)
+    held.report = angband_finale.readiness(policy, snapshot)
+    return angband_finale.unowned(held.report)
+
+
+def _keep_entry_set(policy, snapshot, held: Phase):
+    """The set the phase entered for (``Phase.entry``), made the phase's set again: the supplies are
+    owned for it and not for the one the check step's search chose.  None when a piece is no longer
+    owned or a condition is unmet.  The loadout step's search is over its pieces (``excluded_ids``).
+
+    The supplies and the gear are one set's (DECISIONS.md 2026-12-27).  n1-a life-550 2027-01-01
+    20:23:34: the phase entered for a set of 430 MP failing 9% (plan 15 Restore Mana, 15 owned); the
+    check's search chose one of 428 MP failing 12% (plan 16), nothing asked the supplies again, and
+    the supplies step took all 15 and stopped as ``supplies:not-at-home:75-40``."""
+    from hengbot import angband_finale
+    from hengbot.finale_owned_answer import kept_set
+    entry = kept_set(held.entry, policy._equipment_catalog.items)
+    if entry is None or set_missing(policy, snapshot, entry.loadout, entry.metrics):
+        return None
+    policy._angband_finale_feasibility = None
+    memory = angband_finale.memory(policy)
+    memory.owned_best, memory.owned_source = entry, "kept"
+    return entry
 
 
 def _reset(held: Phase) -> None:
@@ -371,6 +403,16 @@ def running(policy) -> bool:
     return bool(held is not None and (held.lifted or held.step in (*STEPS, DONE)))
 
 
+def holds_town(policy, snapshot) -> bool:
+    """One of ``STEPS`` runs away from the Outpost: its work is this town's, and a plain way back waits
+    (policy_town ``_cross_town_trip_holds_town``).  The Black Market circuit that came to this town
+    answers so only while a supply is short, and the phase enters once none is (n1-a life-550
+    2027-01-01 20:23:38, Telmora: the fixed quests' return would pay the inn from the tidy step)."""
+    held = getattr(policy, STATE, None)
+    return bool(held is not None and snapshot.in_town and held.step in STEPS
+                and policy._effective_town_id(snapshot) != 0)
+
+
 def forbids_hunting(policy, snapshot) -> bool:
     """No dungeon guardian or strong unique is sought out while the finale is prepared.
 
@@ -457,17 +499,29 @@ def release_stopped(policy) -> bool:
 
 
 def excluded_ids(policy, items) -> frozenset:
-    """The owned pieces out of the worn loadout's search during the swap: all but the target's."""
+    """The owned pieces out of the worn loadout's search: during the swap all but the target's,
+    during the loadout step all but the entry's set once the check kept it (``_keep_entry_set``; a
+    piece *Identified* since is the same piece)."""
+    from hengbot.finale_owned_answer import kept_set
     held = getattr(policy, STATE, None)
-    if held is None or held.step != SWAP or held.target is None:
+    target = held.target if held is not None and held.step == SWAP else None
+    if held is not None and held.step == LOADOUT:
+        kept = kept_set(held.entry, items)
+        target = None if kept is None else _pieces(kept)
+    if target is None:
         return frozenset()
-    return frozenset(owned.id for owned in items if _signature(owned.id) not in held.target)
+    return frozenset(owned.id for owned in items if _signature(owned.id) not in target)
 
 
 def _signature(item_id: str) -> str:
     """The catalogue id's item part (``origin:signature:n``): the same piece wherever it is."""
     parts = item_id.split(":")
     return ":".join(parts[1:]) if len(parts) > 1 else item_id
+
+
+def _pieces(entry) -> frozenset:
+    """The item signatures of the set ``entry`` (equipment_optimizer ``EvaluatedLoadout``)."""
+    return frozenset(_signature(item.id) for _, item in entry.loadout.slots)
 
 
 def set_missing(policy, snapshot, loadout, metrics) -> list:
@@ -535,7 +589,7 @@ def fix_target(policy, snapshot, preparation) -> None:
     if missing:
         _stop(policy, held, "loadout:" + ",".join(missing))
         return
-    held.target = frozenset(_signature(item.id) for _, item in best.loadout.slots)
+    held.target = _pieces(best)
     _go(policy, held, SWAP, f"{len(held.target)} pieces")
 
 
@@ -562,6 +616,11 @@ def check_done(policy, snapshot) -> None:
             _stop(policy, held, "check:no-set")
         return
     missing = set_missing(policy, snapshot, best.loadout, best.metrics)
+    unowned = [] if missing else _supplies_short(policy, snapshot)
+    # This set's plan can ask more than the one the phase entered for.
+    held.entry = _keep_entry_set(policy, snapshot, held) if unowned else None
+    if unowned and held.entry is None and _lift_to_buy(policy, held, unowned, "check"):
+        return
     keeps_ammo = not finale_style.device(snapshot)
     short = room_short(policy, snapshot)
     if not missing and keeps_ammo and len(releases(policy, snapshot)) < short:
@@ -684,6 +743,7 @@ def observe(policy, snapshot, rows: dict | None) -> None:
                 _stop(policy, held, "home:supplies-not-owned")
             return
         policy._angband_finale_feasibility = None
+        held.entry = angband_finale.owned_set(policy)
         _go(policy, held, CHECK)
         return
     if held.step == CHECK:
@@ -1007,6 +1067,7 @@ def town_key(policy, snapshot) -> str | None:
             # 2026-11-21 11:32:56: the full-home-sale take emptied the catalogue and the step
             # stopped as not-at-home with 98 Healing there): read it again first.
             return _read_home_key(policy, snapshot)
+        _supplies_short(policy, snapshot)
         if not _lift_to_buy(policy, held, (angband_finale.SUPPLY_NAMES.get(kind, ""),), "supplies"):
             _stop(policy, held, f"supplies:not-at-home:{kind[0]}-{kind[1]}")
         return None
