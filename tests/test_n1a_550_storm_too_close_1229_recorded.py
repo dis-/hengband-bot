@@ -2,7 +2,7 @@
 35 teleports were for the Serpent of Chaos within 2 cells, for 25 casts in the whole battle.
 
 Coordinator 2026-12-29: in the Mana Storm battle that distance alone is no reason to teleport while
-the cast is available (angband_finale_battle ``_storm_stays_near``); every other leave is unchanged.
+the cast is available (angband_finale_battle ``_storm_takes_board``).
 
 The record: ``fixtures/n1a-550-storm-too-close-1229``, the 22 boards with the Serpent within 2 cells
 and the last spell list before them (the live ring's ``snapshots-20261229-201409-0667c4.jsonl.gz``).
@@ -118,9 +118,9 @@ class StormTooClose(unittest.TestCase):
     def test_the_device_battle_is_unchanged(self):
         policy, board = self.started(26501661)
         target = battle.target_monster(board)
-        self.assertTrue(battle._storm_stays_near(policy, board, target))
+        self.assertTrue(battle._storm_takes_board(policy, board, target))
         with mock.patch.object(finale_style, "finale_style", return_value=finale_style.DEVICE):
-            self.assertFalse(battle._storm_stays_near(policy, board, target))
+            self.assertFalse(battle._storm_takes_board(policy, board, target))
 
 
 if __name__ == "__main__":

@@ -54,8 +54,9 @@ The per-board order (``key``), the first that answers wins:
  2. *Healing* below 400 HP after a hit;
  3. the Teleportation scroll (none left: the absorbed Staff of Teleportation): on a summon, below 800 HP after a hit (kept
     until the HP is back at 800, a *Healing* between included: ``Battle.hit_below``), the target within
-    distance 2, or the target and another monster both in the line of fire (``crowded``); the
-    next boards recover (``RECOVER``);
+    distance 2, or the target and another monster both in the line of fire (``crowded``) -- in the
+    SPELL style the last two only where the cast does not take the board (``_storm_takes_board``,
+    supervisor 2027-01-02) --; the next boards recover (``RECOVER``);
     but a summon, the HP below 800 after a hit or ``crowded`` off the 即死 board (deep_teleport
     ``instant_death_in_fire``) with the target not within distance 2 is answered by the ordinary
     *Destruction* on the others where ``_clear_key`` allows it (``_escape_destruction_key``,
@@ -2898,13 +2899,20 @@ def _close_bound(held: Battle, aim: Position, distance: int) -> int:
     return held.close_best
 
 
-def _storm_stays_near(policy, snapshot, target) -> bool:
-    """The Mana Storm battle casts at a target within ``TELEPORT_WITHIN`` instead of teleporting for
-    the distance alone (coordinator 2026-12-29, the reading of the owner's 2026-11-20 「対象が距離2
-    より近づいたとき」 for the SPELL style only): the cast is available (the line shown, the MP, the
-    book), the recall is not counting down and the board is not the 即死 board (deep_teleport
-    ``instant_death_in_fire``: the target's next actions, its blows with its spells).  The battle's
-    other leaves are asked beside this one in ``key`` and are not changed.
+def _storm_takes_board(policy, snapshot, target) -> bool:
+    """The Mana Storm battle's turn is the cast's (SPELL style only; supervisor 2027-01-02): the HP
+    at ``TELEPORT_BELOW`` or more, the cast available (the line shown, the MP, the book), the recall
+    not counting down and the board not the 即死 board (deep_teleport ``instant_death_in_fire``: the
+    actions of every monster with a line of fire, the target's blows with its spells).  On such a
+    board neither the target's distance (coordinator 2026-12-29, the reading of the owner's
+    2026-11-20 「対象が距離2より近づいたとき」) nor another monster in the line with it (``crowded``,
+    the owner's 2026-11-20 「ターゲットとターゲット以外が同時に射線に入っているとき」) is a teleport, and
+    no sweep, *Destruction*, map, walk or hold comes before the cast.  A summon and the HP below 800
+    teleport as before (``key``), at any distance.
+
+    n1-a life-550 (Angband 100F, 2026-12-30 22:41-22:43, turns 38010411-38012669): the Serpent was in
+    a shown line on 66 of 1004 boards; four of them teleported on ``crowded`` with no summon, HP 899
+    to 1086 and the MP of a cast (38010481, 38010507, 38011505, 38011932).
 
     n1-a life-550 (Angband 100F, 2026-12-29 19:58-20:02): 22 of 35 teleports were for the Serpent of
     Chaos (speed +45, KILL_WALL) within 2 cells, for 25 casts in the whole battle.
@@ -2915,7 +2923,8 @@ def _storm_stays_near(policy, snapshot, target) -> bool:
     teleports named ``too-close``, 15 of them nothing else) and walked back: 21 casts and 4
     Restore Mana in 920 actions, less than the Serpent regenerated."""
     from hengbot import deep_teleport, line_of_fire, spell_finale  # import cycle
-    return (finale_style.finale_style(snapshot) == finale_style.SPELL
+    return (target is not None and finale_style.finale_style(snapshot) == finale_style.SPELL
+            and snapshot.player.hp >= TELEPORT_BELOW
             and not leaving(policy, snapshot)
             and line_of_fire.player_line_shown(policy, snapshot, target)
             and (spell_finale.storm_key(policy, snapshot, target.position) is not None
@@ -2950,11 +2959,10 @@ def key(policy, snapshot) -> str | None:
         if healed is not None:
             return healed
     near = distance is not None and distance <= TELEPORT_WITHIN
-    storm = near and _storm_stays_near(policy, snapshot, target)
+    storm = _storm_takes_board(policy, snapshot, target)
     escape_due = (held.summoned
                   or (player.hp < TELEPORT_BELOW and (held.attacked or held.hit_below))
-                  or (near and not storm)
-                  or crowded(policy, snapshot, target))
+                  or (not storm and (near or crowded(policy, snapshot, target))))
     if escape_due:
         blast = _escape_destruction_key(policy, snapshot, held, target, distance)
         if blast is not None:
@@ -2990,7 +2998,7 @@ def key(policy, snapshot) -> str | None:
         banked = _bank_food_key(policy, snapshot)
         if banked is not None:
             return banked
-    if storm:  # no sweep, map or other blast beside the target: the cast
+    if storm:  # no sweep, map or other blast with the target in the line: the cast
         held.shut_boards = 0
         return _fight_key(policy, snapshot, held, target)
     # The full detection where the teleport landed (after the recovery's heal, which the
