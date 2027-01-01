@@ -68,7 +68,10 @@ class DestructionBookTest(treadmill._Base):
         return town
 
     def home_page(self):
-        self.assertEqual(self.replay(self.policy, self.steps[:HOME_PAGE]), [])
+        """The recorded Home page with no take filed: DECLARED, the town board's own filing
+        (``_bind_home_destruction_book_withdrawal``) is held, so the page's binder is the one asked."""
+        with mock.patch.object(type(self.policy), "_bind_home_destruction_book_withdrawal"):
+            self.assertEqual(self.replay(self.policy, self.steps[:HOME_PAGE]), [])
         return self.policy, self.steps[HOME_PAGE][1]()
 
     def test_the_visit_leaves_with_two_copies(self):
