@@ -5512,6 +5512,7 @@ class TownMixin:
                     and self._cross_town_quest_hold(snapshot))
                 or bm_tour.holds_town(self, snapshot)
                 or finale_bm_tour.holds_town(self, snapshot)
+                or finale_prep.holds_town(self, snapshot)
                 # The town errands' trips away from their origin (supervisor 2026-12-20,
                 # town-errand-trips-1220: n1-a life-550's wands' trip sent back from Morivant).
                 or armor_smith.holds_town(self, snapshot)

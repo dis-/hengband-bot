@@ -62,7 +62,10 @@ class _Base(n1b._Base):
 class DepartsTest(_Base):
     def test_the_visit_ends_in_the_recall(self):
         raw = self.replayed(TIDY_ROW)
-        self.assertEqual(self.differ, [])
+        # Recorded, the fixed quests' return paid the inn from the phase's steps; since 2027-01-01
+        # the phase does its work in the town it runs in (finale_prep ``holds_town``).
+        self.assertEqual([(index, reason, now) for index, _key, reason, _now_key, now in self.differ],
+                         [(index, "fixedquest:q2-teleport", "shop:travel") for index in (9, 23, 24)])
         pages, knowledge = {}, None
         for index, row in enumerate(self.journal):
             for board in (json.loads(line) for line in [*row["inputs"], row["line"]] if line):
