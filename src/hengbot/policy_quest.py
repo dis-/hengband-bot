@@ -626,7 +626,9 @@ class QuestMixin(OpeningRouteMixin):
         # pickup holds the town; the room-making owners take the board.  So
         # they do while the Black Market's *Destruction* staff waits for its
         # fund and purchase (owner 2026-11-15 「その訪問中に購入まで遂行する」).
-        from hengbot import bm_destruction_fund
+        # So they do while the Home relief walks a ware of this town to its store or takes it
+        # (home_cap ``ware_goes_on``; n1-c life-259 2027-01-01 18:57:34).
+        from hengbot import bm_destruction_fund, home_cap
         # The staff's fund holds the town only while it can pay now, or while no town errand's
         # trip stands away from its origin: an errand that can finish there comes before raising
         # the fund (supervisor 2026-12-20, town-errand-trips-1220; n1-a life-550 at Morivant).
@@ -634,7 +636,8 @@ class QuestMixin(OpeningRouteMixin):
                       and (bm_destruction_fund.pays_now(self, snapshot)
                            or not self._cross_town_trip_holds_town(snapshot)))
         if (not town_quest_reward.holds_town(self, snapshot)
-                and not fund_holds):
+                and not fund_holds
+                and not home_cap.ware_goes_on(self, snapshot)):
             # Owner 2026-11-07 「次に町へ戻った時」: the Zul trip comes before the
             # other town errands, and holds the board while it is under way.
             from hengbot import zul_trip

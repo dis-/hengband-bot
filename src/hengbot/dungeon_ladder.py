@@ -269,6 +269,8 @@ LADDER = (
         *D("finale_prep.town_key"),
         # Owner 2026-11-21 「フロア・リセットの巻物があれば使って95Fに戻す」 (reset_recall).
         *E("reset_recall.key"),
+        # The Home relief's ware past a hostile the rungs above left alone (home_cap ``ware_goes_on``).
+        *E("_home_full_relief_key"),
         *P("_fixed_quest_key#1"),
         *E("_town_space_deposit_key"),
         *P("_victory_loot_key", "_conquest_loot_key", "_fixed_quest_key#2"),
