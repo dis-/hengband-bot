@@ -118,7 +118,7 @@ def spare_take(snapshot, item) -> bool:
 
 def _home_count(policy, book: int, tval: int) -> int:
     return sum(stock.count for stock in (getattr(policy, "_home_knowledge_items", ()) or ())
-               if is_cast_book(stock) and stock.tval == tval and stock.sval == book)
+               if stock.tval == tval and stock.sval == book and is_cast_book(stock))
 
 
 def retained_count(policy, snapshot, item) -> int:
@@ -461,9 +461,9 @@ ERRAND_STORE = {realm_spells.REALM_SORCERY: STORE_MAGIC, realm_spells.REALM_CHAO
 
 def _owned(policy, snapshot, book: int, tval: int) -> int:
     carried = sum(item.count for item in snapshot.inventory
-                  if is_cast_book(item) and item.tval == tval and item.sval == book)
+                  if item.tval == tval and item.sval == book and is_cast_book(item))
     home = sum(item.count for item in (getattr(policy, "_home_knowledge_items", ()) or ())
-               if is_cast_book(item) and item.tval == tval and item.sval == book)
+               if item.tval == tval and item.sval == book and is_cast_book(item))
     return carried + home
 
 
@@ -543,7 +543,7 @@ def home_missing(policy, snapshot, item) -> int:
     if not own_cast_book(policy, snapshot, item) or shelved(policy, snapshot, item):
         return 0
     home = [stock for stock in (getattr(policy, "_home_knowledge_items", ()) or ())
-            if is_cast_book(stock) and stock.tval == item.tval and stock.sval == item.sval]
+            if stock.tval == item.tval and stock.sval == item.sval and is_cast_book(stock)]
     if not home or item is not home[0]:
         return 0
     if ((item.tval, item.sval) == (realm_spells.CHAOS.book_tval, CHAOS_FINALE_BOOK)

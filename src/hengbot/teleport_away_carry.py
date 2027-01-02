@@ -129,6 +129,8 @@ def retained_count(snapshot, item) -> int:
     """The count the retention keeps of ``item``: of the ``carried_device`` stack, and while that
     is an empty wand (``recharge_due``) of the best ready device's stack too, ``CARRY_RODS`` of a
     rod stack and the whole of a wand stack (its charges are the stack's); else 0."""
+    if not candidate(snapshot, item):
+        return 0   # ``_best`` ranks no other; the retention asks this of every stack
     best = carried_device(snapshot)
     kept = (best is item or (best is not None and recharge_due(snapshot) is not None
                              and _best(snapshot.inventory, snapshot, ready_only=True) is item))

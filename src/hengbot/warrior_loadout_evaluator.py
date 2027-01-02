@@ -14,6 +14,7 @@ from hengbot.equipment_utility import utility_value
 from hengbot.launcher_damage import LAUNCHER_PROPERTIES, plain_ammo_turn_damage
 from hengbot.mana_storm import StormInputs
 from hengbot.me_loadout_offense import (
+    DEVICE_READ_FLAGS,
     TR_INT,
     MagicEaterOffenseInputs,
     finale_power_success,
@@ -456,7 +457,7 @@ class CachedWarriorLoadoutEvaluator:
             )
             self._ranged[ranged_key] = ranged
 
-        device_key = (_pval_total(loadout, TR_INT), flags)
+        device_key = (_pval_total(loadout, TR_INT), flags & DEVICE_READ_FLAGS)
         # setdefault: an evaluator restored from a checkpoint pickled before
         # this cache existed has no ``_device``.
         device_cache = self.__dict__.setdefault("_device", {})

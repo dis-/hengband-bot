@@ -4358,7 +4358,7 @@
     ],
     "delegation": "selected child; no independent success"
   },
-  "equipment_optimizer.py:_meets_requirements": {
+  "equipment_optimizer.py:_meets_depth_requirements": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -4366,6 +4366,13 @@
     "delegation": "selected child; no independent success"
   },
   "equipment_optimizer.py:_meets_static_requirements": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "equipment_optimizer.py:_pareto_frontier": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -4625,6 +4632,13 @@
     "delegation": "selected child; no independent success"
   },
   "equipment_optimizer.py:slot_for": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "equipment_optimizer.py:speed_row_met": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
@@ -5551,6 +5565,13 @@
     "classification": "producer",
     "rows": [
       "survival"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "haste_sustain.py:row_met_by": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
     ],
     "delegation": "selected child; no independent success"
   },
@@ -21223,13 +21244,6 @@
     ],
     "delegation": "selected child; no independent success"
   },
-  "quest_value.py:memo_key": {
-    "classification": "data",
-    "rows": [
-      "data/no-independent-credit"
-    ],
-    "delegation": "selected child; no independent success"
-  },
   "quest_value.py:parse": {
     "classification": "data",
     "rows": [
@@ -25528,6 +25542,13 @@
     ],
     "delegation": "selected child; no independent success"
   },
+  "warrior_loadout_search.py:_Dominators.fill_the_slots": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
   "warrior_loadout_search.py:_GearEntry.read": {
     "classification": "data",
     "rows": [
@@ -25536,6 +25557,13 @@
     "delegation": "selected child; no independent success"
   },
   "warrior_loadout_search.py:_flag_mask": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success"
+  },
+  "warrior_loadout_search.py:_prune_dominated_catalog": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"

@@ -278,12 +278,13 @@ def pool_shot(policy, snapshot, launcher, ammo, depth: int) -> float:
                                            POOL_DISTANCE), known.average_hp))
 
 
-def pool_cast(policy, snapshot, depth: int) -> float:
+def pool_cast(policy, snapshot, depth: int, spells: list | None = None) -> float:
     """The best attack spell's ``use_value`` over the same encounters; 0 when the full mana bar does
-    not pay a cast above the reserve at ``depth``."""
+    not pay a cast above the reserve at ``depth``.  ``spells``: the caller's own ``held``."""
     mana = snapshot.player.max_mp - mana_reserve(policy, snapshot, depth)
     level = snapshot.player.level
-    paid = tuple((power, success) for spell, power, success in held(policy, snapshot)
+    paid = tuple((power, success)
+                 for spell, power, success in (held(policy, snapshot) if spells is None else spells)
                  if realm_spells.cost(policy, spell.spell_id) <= mana)
     if not paid:
         return 0.0
@@ -348,10 +349,13 @@ def _plain_round(launcher, best):
 def replaces_rounds(policy, snapshot, launcher, ammo) -> bool:
     """The attack spells are worth at least a shot of ``ammo`` over the encounters of the depth the
     character goes to (in the dungeon, stands on), so the pack holds no second stack of it."""
-    if (launcher is None or realm_spells.realm_of(policy, snapshot) is None
-            or not held(policy, snapshot)):
+    if launcher is None or realm_spells.realm_of(policy, snapshot) is None:
+        return False
+    spells = held(policy, snapshot)
+    if not spells:
         return False
     depth = policy._intended_dive_depth(snapshot) if snapshot.in_town else snapshot.dungeon_level
     if depth <= 0:
         return False
-    return pool_cast(policy, snapshot, depth) >= pool_shot(policy, snapshot, launcher, ammo, depth)
+    return (pool_cast(policy, snapshot, depth, spells)
+            >= pool_shot(policy, snapshot, launcher, ammo, depth))

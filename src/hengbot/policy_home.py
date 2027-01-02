@@ -3546,7 +3546,7 @@ class HomeMixin:
         self, snapshot: Snapshot, item: InventoryItem
     ) -> tuple[int, str | None]:
         """Return the existing reservation together with its observed branch."""
-        if self._opening_q1_active(snapshot) and (item.is_digging_tool or item.is_treasure_detection_scroll):
+        if (item.is_digging_tool or item.is_treasure_detection_scroll) and self._opening_q1_active(snapshot):
             return item.count, "opening-q1:kit"
         if consumable_policy.drunk_now(snapshot, item):
             # Owner 2026-11-13: the "drink at once" potions are drunk, never stored.

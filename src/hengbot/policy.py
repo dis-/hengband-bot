@@ -14456,11 +14456,8 @@ class HengbotPolicy(TownVisitAttributes, ObservationMixin, TownMixin, TownArbite
 
     def _known_fixed_quests(self, snapshot: Snapshot) -> dict[int, QuestState]:
         """Join disclosed fixed-quest state with sanctioned static knowledge."""
-        key = (
-            tuple(sorted(snapshot.quests.items())),
-            id(self._quest_knowledge),
-            self._instance_profile,
-        )
+        # What it reads of the policy; the board's quests are the memo's snapshot.
+        key = (id(self._quest_knowledge), id(self._instance_profile))
         known = decision_memo(
             self,
             "known-fixed-quests",

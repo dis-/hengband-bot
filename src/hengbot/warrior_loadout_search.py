@@ -199,11 +199,17 @@ def _item_dominance_parts(
 
 
 def _catalog_dominates(left: OwnedEquipment, right: OwnedEquipment, mana_class_id=None) -> bool:
-    left_exact, left_vector, left_flags = _item_dominance_parts(left, mana_class_id)
-    right_exact, right_vector, right_flags = _item_dominance_parts(right, mana_class_id)
+    left_exact, *left_parts = _item_dominance_parts(left, mana_class_id)
+    right_exact, *right_parts = _item_dominance_parts(right, mana_class_id)
+    return left_exact == right_exact and _parts_dominate(left_parts, right_parts)
+
+
+def _parts_dominate(left, right) -> bool:
+    """The monotonic (vector, flags) ``left`` beats ``right``'s, both of one exact kind."""
+    left_vector, left_flags = left
+    right_vector, right_flags = right
     return (
-        left_exact == right_exact
-        and left_flags.issuperset(right_flags)
+        left_flags.issuperset(right_flags)
         and all(a >= b for a, b in zip(left_vector, right_vector))
         and (left_flags > right_flags or left_vector != right_vector)
     )
@@ -213,20 +219,37 @@ def _slot_capacity(item: OwnedEquipment) -> int:
     return 2 if item.item.tval in {21, 22, 23, 45} else 1
 
 
+class _Dominators:
+    """How many pieces of ``items`` dominate a piece (``_catalog_dominates``), each piece's parts
+    read once and compared with those of its own exact kind only: no other can dominate it
+    (n1-d life-035 2027-01-02: read again for every pair of a full Home, in every pass of every
+    search)."""
+
+    def __init__(self, items: Iterable[OwnedEquipment], mana_class_id=None) -> None:
+        self.mana_class_id = mana_class_id
+        self.kinds: dict[tuple[object, ...], list[tuple[str, tuple]]] = defaultdict(list)
+        for item in items:
+            exact, *parts = _item_dominance_parts(item, mana_class_id)
+            self.kinds[exact].append((item.id, tuple(parts)))
+
+    def fill_the_slots(self, item: OwnedEquipment) -> bool:
+        """As many dominate ``item`` as its kind has slots (``_slot_capacity``)."""
+        exact, *parts = _item_dominance_parts(item, self.mana_class_id)
+        return sum(other_id != item.id and _parts_dominate(other, parts)
+                   for other_id, other in self.kinds.get(exact, ())) >= _slot_capacity(item)
+
+
 def _prune_dominated_catalog(
     items: tuple[OwnedEquipment, ...],
     protected_ids: frozenset[str] = frozenset(),
     mana_class_id=None,
 ) -> tuple[OwnedEquipment, ...]:
     """Remove same-slot candidates that cannot improve any Warrior metric."""
+    dominators = _Dominators(items, mana_class_id)
     return tuple(
         item
         for item in items
-        if item.id in protected_ids
-        or sum(
-            other.id != item.id and _catalog_dominates(other, item, mana_class_id)
-            for other in items
-        ) < _slot_capacity(item)
+        if item.id in protected_ids or not dominators.fill_the_slots(item)
     )
 
 
@@ -242,16 +265,13 @@ def disposable_dominated_item_ids(
     the prune.  Two-slot classes therefore need two distinct retained copies.
     """
     catalog = tuple(items)
-    retained = _prune_dominated_catalog(catalog, protected_ids, mana_class_id)
+    retained = _Dominators(
+        _prune_dominated_catalog(catalog, protected_ids, mana_class_id), mana_class_id)
 
     return frozenset(
         item.id
         for item in catalog
-        if item.id not in protected_ids
-        and sum(
-            other.id != item.id and _catalog_dominates(other, item, mana_class_id)
-            for other in retained
-        ) >= _slot_capacity(item)
+        if item.id not in protected_ids and retained.fill_the_slots(item)
     )
 
 

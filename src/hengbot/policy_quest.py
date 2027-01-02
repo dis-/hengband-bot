@@ -5349,17 +5349,12 @@ class QuestMixin(OpeningRouteMixin):
     def _uncached_fixed_quest_head(
         self, snapshot: Snapshot
     ) -> QuestState | None:
+        # What it reads of the policy; the board's own part is the memo's snapshot.
         key = (
-            tuple(sorted(snapshot.quests.items())),
-            snapshot.in_town,
-            snapshot.town_id,
-            snapshot.player.class_id,
-            snapshot.player.level,
             self._fixed_quest_offers,
             id(self._quest_knowledge),
             id(self._quest_strategies),
-            self._instance_profile,
-            quest_value.memo_key(snapshot),
+            id(self._instance_profile),
         )
         return decision_memo(
             self,
