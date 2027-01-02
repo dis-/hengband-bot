@@ -112,6 +112,20 @@ def drunk_at_once_purchase(snapshot, item) -> bool:
         for carried in snapshot.inventory)
 
 
+def drunk_next(snapshot) -> list:
+    """The pack's potions restoring a drained stat: the next calm town boards drink one of each
+    (policy_shop ``_stat_restore_quaff_key``)."""
+    from hengbot.model import RESTORE_POTION_SVAL_BY_STAT
+    restoring = {RESTORE_POTION_SVAL_BY_STAT.get(stat) for stat in snapshot.player.drained_stats}
+    return [item for item in snapshot.inventory
+            if item.tval == TVAL_POTION and item.aware and item.sval in restoring]
+
+
+def drunk_next_slots(snapshot) -> int:
+    """The pack slots ``drunk_next`` frees: the last potion of a stack."""
+    return sum(1 for item in drunk_next(snapshot) if item.count == 1)
+
+
 # ---- The room an equipment transaction may use: the one answer (2026-12-02) ----
 #
 # "May this step of an equipment swap use pack slot N" is decided once, when the plan is
@@ -279,7 +293,7 @@ def home_take_fits(snapshot, item, quantity: int, *, policy, batch_slots: int | 
         return False
     if item_fate.relief_round_trip(policy, item):
         return permits(snapshot, slots, reserve_used=MIN_TERMINAL_FREE_PACK_SLOTS)
-    from hengbot import home_identify_backlog
+    from hengbot import finale_prep, home_identify_backlog
     if home_identify_backlog.home_missing(policy, snapshot, item) > 0:
         # The full Home's *Identify* working stack is read in town on the Home's own backlog,
         # whose sales give the room back (n1-a life-550 2026-12-21): a pack slot, not the reserve.
@@ -288,6 +302,7 @@ def home_take_fits(snapshot, item, quantity: int, *, policy, batch_slots: int | 
                    reserve_used=max(int(used_at_once(item)),
                                     transaction_reserve_use(policy, item),
                                     suppression_recovery_reserve_use(policy, snapshot, item),
+                                    finale_prep.reserve_use(policy, snapshot, item),
                                     leaf_reserve_use(policy, snapshot, item)))
 
 

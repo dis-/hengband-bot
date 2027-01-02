@@ -13,6 +13,10 @@ from __future__ import annotations
 
 from hengbot.model import RESTORE_POTION_SVAL_BY_STAT, TVAL_POTION, TVAL_ROD, TVAL_STAFF, TVAL_WAND
 
+# The users that give way to a required supply without a slot (finale_prep ``_release_candidates``):
+# the battle drinks a restore potion after a drain, and no readiness asks for one.
+SPARED = frozenset({"stat-restore"})
+
 
 def claim(policy, snapshot, item) -> str | None:
     """Who uses the pack stack ``item`` on 99F/100F, or None."""

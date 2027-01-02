@@ -183,10 +183,9 @@ class MeleePhaseTest(unittest.TestCase):
         stacks the descent does not carry (i the Resistance potion, l *Remove Curse*, m *Enchant
         Armour*, r and s the Staves of Identify, v the Orb, w the Halberd; the Rods of Recall and
         Teleport Other stay: finale_use ``claim``, coordinator 2026-12-26)
-        three merge into Home stacks and the Home (240 stacks and more) takes no new one.  Seven
-        such stacks for nine slots: even an empty Home could not make the room, so the check
-        step ends the phase at once by the pack's bound, ``check:tidy-pack-short:9``, nothing
-        lifted, the 95F exploration on."""
+        three merge into Home stacks and the Home (240 stacks and more) takes no new one.  The
+        tidy deposits those three, and the phase goes on to its supplies with the room still
+        short (coordinator 2027-01-02: no room question ends the preparation)."""
         policy = copy.deepcopy(self.policy)
         with mock.patch.object(finale_style, "ACTIVE_STYLES", PLAYED):
             angband_finale.observe(policy, self.board)
@@ -200,14 +199,16 @@ class MeleePhaseTest(unittest.TestCase):
                              ["i", "l", "m", "r", "s", "v", "w"])
             policy._angband_finale_feasibility = search(policy, self.board)
             finale_prep.check_done(policy, self.board)
-            self.assertEqual((held.step, held.stopped),
-                             (finale_prep.STOPPED, "check:tidy-pack-short:9"))
+            self.assertEqual((held.step, held.stopped), (finale_prep.TIDY, None), held.log)
+            angband_finale.observe(policy, self.board)
+            self.assertEqual(held.step, finale_prep.TIDY, held.log)
+            done = replace(self.board, inventory=[item for item in self.board.inventory
+                                                  if item.slot not in ("i", "l", "m")])
+            angband_finale.observe(policy, done)
+            self.assertEqual((held.step, held.stopped), (finale_prep.SUPPLIES, None), held.log)
+            self.assertGreater(finale_prep.room_short(policy, done), 0)
             self.assertFalse(held.lifted)
             self.assertFalse(finale_prep.dedicated_order(policy))
-            # Stopped once: a later board neither restarts nor loops the step.
-            angband_finale.observe(policy, self.board)
-            self.assertEqual(held.step, finale_prep.STOPPED)
-            self.assertEqual(sum(1 for entry in held.log if entry[1] == finale_prep.STOPPED), 1)
         self.assertLessEqual(angband_cap.cap(DUNGEON_ANGBAND, policy), 95)
 
     def test_the_tidy_step_deposits_then_the_supplies(self):
@@ -241,19 +242,24 @@ class MeleePhaseTest(unittest.TestCase):
             self.assertEqual(held.step, finale_prep.SUPPLIES, held.log)
             self.assertFalse(finale_prep.tidy_routed(policy, done))
 
-    def test_the_tidy_step_ends_on_a_refused_deposit(self):
-        """A release the Home refused (``_home_rejected_deposits``) ends the phase by name."""
+    def test_the_tidy_step_goes_on_past_a_refused_deposit(self):
+        """A release the Home refused (``_home_rejected_deposits``) is none any more; the others
+        go, and with every one refused the phase goes on to its supplies."""
         policy = copy.deepcopy(self.policy)
         roomy = replace(self.board, inventory=[item for item in self.board.inventory
                                                if item.slot not in TIDY_ROOM])
         with mock.patch.object(finale_style, "ACTIVE_STYLES", PLAYED):
             held = self.checked(policy, roomy)
-            refused = finale_prep.releases(policy, roomy)[0]
+            refused, *others = finale_prep.releases(policy, roomy)
             policy._home_rejected_deposits.add(policy._item_signature(refused))
+            self.assertTrue(finale_prep.tidy_routed(policy, roomy))
+            self.assertEqual([item.slot for item in finale_prep.releases(policy, roomy)],
+                             [item.slot for item in others])
+            policy._home_rejected_deposits.update(
+                policy._item_signature(item) for item in roomy.inventory)
             self.assertFalse(finale_prep.tidy_routed(policy, roomy))
             angband_finale.observe(policy, roomy)
-            self.assertEqual((held.step, held.stopped),
-                             (finale_prep.STOPPED, "tidy:deposit-refused"))
+            self.assertEqual((held.step, held.stopped), (finale_prep.SUPPLIES, None), held.log)
 
 
 def home_room(policy, board, count):
