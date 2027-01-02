@@ -46,7 +46,7 @@ from hengbot.magic_eater_devices import PLAYER_CLASS_MAGIC_EATER
 # (me_power_success); the names stay importable from here.
 from hengbot.me_power_success import (  # noqa: F401
     ADJ_MAG_FAIL, ADJ_MAG_STAT, PERSONALITY_TO_M_CHANCE, TR_DEC_MANA, TR_EASY_SPELL, TR_HARD_SPELL,
-    fail_percent_at_index,
+    TR_NO_MAGIC, fail_percent_at_index,
 )
 from hengbot.warrior_equipment_evaluator import modify_stat_value, stat_index
 
@@ -120,6 +120,12 @@ TR_RES_LITE = 54
 TR_RES_DARK = 55
 TR_RES_BLIND = 56
 TR_IM_DARK = 157
+# Every loadout flag ``magic_eater_device_dps`` and ``survival_factor`` read: the power's fail
+# rate (me_power_success ``fail_percent_at_index``) and the blindness (``_blinds_unprotected``).
+# What a set's other flags are changes neither.
+DEVICE_READ_FLAGS = frozenset({
+    TR_EASY_SPELL, TR_NO_MAGIC, TR_DEC_MANA, TR_HARD_SPELL,
+    TR_RES_LITE, TR_RES_DARK, TR_RES_BLIND, TR_IM_DARK})
 
 
 def absorbed_power_fail_percent(

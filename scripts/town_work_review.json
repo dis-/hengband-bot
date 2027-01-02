@@ -27923,13 +27923,29 @@
     "delegation": "selected child; no independent success",
     "evidence": "Why a return's Black Market tour is armed (gold, or held at a depth gate by a ware a shop sells, 2026-11-27); emits no key."
   },
-  "equipment_optimizer.py:_meets_requirements": {
+  "equipment_optimizer.py:_meets_depth_requirements": {
     "classification": "data",
     "rows": [
       "data/no-independent-credit"
     ],
     "delegation": "selected child; no independent success",
-    "evidence": "Whether a loadout meets the depth requirements (read by the owned-ability gate quest_value asks); emits no key."
+    "evidence": "Whether a loadout's abilities and *Destruction* means meet a depth's requirements (the loadout search's depth bands, _meets_static_requirements); returns a bool, emits no key."
+  },
+  "equipment_optimizer.py:speed_row_met": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success",
+    "evidence": "Whether a loadout's permanent speed meets a depth's speed row (the loadout search's depth bands, divable_depth); returns a bool, emits no key."
+  },
+  "haste_sustain.py:row_met_by": {
+    "classification": "data",
+    "rows": [
+      "data/no-independent-credit"
+    ],
+    "delegation": "selected child; no independent success",
+    "evidence": "Whether a speed, or the sustained haste doses, meet a speed row (equipment_optimizer.speed_row_met); returns a bool, emits no key."
   },
   "permanent_max_hp.py:timed_bonus": {
     "classification": "data",

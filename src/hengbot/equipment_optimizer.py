@@ -1456,45 +1456,59 @@ def _meets_static_requirements(
     launcher = loadout.item_at(SLOT_BOW)
     if not torch_release.wearable_light(launcher and launcher.item, light and light.item):
         return False
-    abilities = set(intrinsic_abilities) | loadout_abilities(loadout)
-    if depth is not None and not required_abilities(depth).issubset(abilities):
+    if depth is not None and not _meets_depth_requirements(
+            loadout, loadout_abilities(loadout).union(intrinsic_abilities), depth,
+            has_destruction=has_destruction, staff_gate=staff_gate):
         return False
-    if depth is not None and not deep_admission.verdict(
+    return True
+
+
+def _meets_depth_requirements(
+    loadout: Loadout, abilities: frozenset[str], depth: int, *, has_destruction: bool, staff_gate,
+) -> bool:
+    """``depth``'s part of ``_meets_static_requirements``: the abilities (``abilities``, the
+    character's and the loadout's together) and the 50F+ *Destruction* means."""
+    if not required_abilities(depth).issubset(abilities):
+        return False
+    if not deep_admission.verdict(
             None, depth, "loadout",
             lambda: destruction_means(loadout, has_destruction, staff_gate)).admitted:
         return False
     return True
 
 
-def _pareto_dominates(left: EvaluatedLoadout, right: EvaluatedLoadout) -> bool:
-    lm = left.metrics
-    rm = right.metrics
-    left_traits = lm.relevant_traits
-    right_traits = rm.relevant_traits
+def _pareto_axes(entry: EvaluatedLoadout) -> tuple:
+    """What ``_pareto_dominates`` compares of a set: its figures (higher is better) and traits."""
+    metrics = entry.metrics
     # Damage per game time and the permanent speed (speed_valuation).
-    no_worse = (
-        time_melee(lm) >= time_melee(rm)
-        and time_ranged(lm) >= time_ranged(rm)
-        and time_device(lm) >= time_device(rm)
-        and lm.survival_turns >= rm.survival_turns
-        and lm.combat_margin >= rm.combat_margin
-        and loadout_speed(lm) >= loadout_speed(rm)
-        and lm.secondary_value >= rm.secondary_value
-        and lm.utility_value >= rm.utility_value
-        and left_traits.issuperset(right_traits)
-    )
-    strictly_better = (
-        time_melee(lm) > time_melee(rm)
-        or time_ranged(lm) > time_ranged(rm)
-        or time_device(lm) > time_device(rm)
-        or lm.survival_turns > rm.survival_turns
-        or lm.combat_margin > rm.combat_margin
-        or loadout_speed(lm) > loadout_speed(rm)
-        or lm.secondary_value > rm.secondary_value
-        or lm.utility_value > rm.utility_value
-        or left_traits > right_traits
-    )
-    return no_worse and strictly_better
+    return (
+        time_melee(metrics), time_ranged(metrics), time_device(metrics),
+        metrics.survival_turns, metrics.combat_margin, loadout_speed(metrics),
+        metrics.secondary_value, metrics.utility_value), metrics.relevant_traits
+
+
+def _pareto_dominates(left, right) -> bool:
+    """The ``_pareto_axes`` ``left`` are nowhere worse than ``right`` and somewhere better."""
+    left_figures, left_traits = left
+    right_figures, right_traits = right
+    for one, other in zip(left_figures, right_figures):
+        if not one >= other:
+            return False
+    return left_traits.issuperset(right_traits) and (
+        left_figures != right_figures or left_traits > right_traits)
+
+
+def _pareto_frontier(entries: Iterable[EvaluatedLoadout]) -> list[EvaluatedLoadout]:
+    """The sets no other dominates, each set's axes read once (n1-d life-035 2027-01-02: read
+    again for each of a million comparisons, a tenth of a town search)."""
+    frontier: list[tuple[tuple, EvaluatedLoadout]] = []
+    for entry in entries:
+        axes = _pareto_axes(entry)
+        if any(_pareto_dominates(other, axes) for other, _ in frontier):
+            continue
+        frontier = [held for held in frontier if not _pareto_dominates(axes, held[0])]
+        frontier.append((axes, entry))
+    return [entry for _, entry in frontier]
 
 
 def distinct_pieces(pieces: Iterable[OwnedEquipment]) -> list[OwnedEquipment]:
@@ -2495,20 +2509,18 @@ def optimize_loadout(
         floor_bands = frozenset(
             floor_band(floor)
             for floor in (destination_floor, gate_floor) if floor is not None)
+        # The evaluated sets met ``_meets_requirements`` with no depth already: each band asks its
+        # own part of it, a set's abilities read once for all of them.
+        given = [loadout_abilities(entry.loadout).union(intrinsic_abilities)
+                 for entry in evaluated]
         for band in DEPTH_BANDS:
             satisfying = [
                 entry
-                for entry in evaluated
-                if _meets_requirements(
-                    entry.loadout,
-                    entry.metrics,
-                    depth=band,
-                    intrinsic_abilities=intrinsic_abilities,
-                    has_destruction=has_destruction,
-                    require_light=require_light,
-                    staff_gate=staff_gate,
-                    haste_sustained=haste_sustained,
-                )
+                for entry, abilities in zip(evaluated, given)
+                if _meets_depth_requirements(
+                    entry.loadout, abilities, band,
+                    has_destruction=has_destruction, staff_gate=staff_gate)
+                and speed_row_met(band, loadout_speed(entry.metrics), haste_sustained)
             ]
             if not satisfying:
                 band_decisions.append(BandDecision(
@@ -2544,17 +2556,7 @@ def optimize_loadout(
             operational_pool = within_melee_limit
             chosen_depth = band
             break
-    frontier: list[EvaluatedLoadout] = []
-    if not timed_out:
-        for entry in evaluated:
-            if any(_pareto_dominates(other, entry) for other in frontier):
-                continue
-            frontier = [
-                other
-                for other in frontier
-                if not _pareto_dominates(entry, other)
-            ]
-            frontier.append(entry)
+    frontier = [] if timed_out else _pareto_frontier(evaluated)
 
     # A partial result is never safe to act on: timeout means stop town departure.
     if timed_out:

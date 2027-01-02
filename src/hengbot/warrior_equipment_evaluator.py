@@ -241,18 +241,22 @@ def expected_critical_damage(
     power = 2500 if impact else 5000
     critical_power = weight + hand_to_h * 3 + weapon_to_h * 5 + melee_skill
     probability = max(0.0, min(1.0, critical_power / power))
-    if impact:
-        total = 0.0
-        outcomes = 650 * 650
-        for roll in range(2, 1301):
-            count = roll - 1 if roll <= 651 else 1301 - roll
-            total += _critical_damage(weight + roll, base_damage) * count
-        critical_mean = total / outcomes
-    else:
-        critical_mean = sum(
-            _critical_damage(weight + roll, base_damage) for roll in range(1, 651)
-        ) / 650
-    return base_damage * (1.0 - probability) + critical_mean * probability
+    return base_damage * (1.0 - probability) + _critical_mean(
+        weight, base_damage, impact) * probability
+
+
+@lru_cache(maxsize=None)
+def _critical_mean(weight: int, base_damage: int, impact: bool) -> float:
+    """A critical's mean damage over its 650 power rolls (two with ``impact``).  Kept: the
+    loadout search asks one weapon's dice again for every to-hit its sets give (n1-d life-035
+    2027-01-02, a tenth of a search)."""
+    if not impact:
+        return sum(_critical_damage(weight + roll, base_damage) for roll in range(1, 651)) / 650
+    total = 0.0
+    for roll in range(2, 1301):
+        count = roll - 1 if roll <= 651 else 1301 - roll
+        total += _critical_damage(weight + roll, base_damage) * count
+    return total / (650 * 650)
 
 
 def _dice_distribution(number: int, sides: int) -> dict[int, int]:

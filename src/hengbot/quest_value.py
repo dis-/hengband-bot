@@ -197,10 +197,11 @@ def _reward_worn(policy, snapshot, row: QuestValue) -> bool:
 
 
 def verdict(policy, snapshot, quest_id: int) -> Verdict:
-    """The one answer: is ``quest_id`` worth taking now (module docstring)."""
-    key = (quest_id, snapshot.player.level, deepest_recall_depth(snapshot),
-           tuple(sorted((qid, quest.status) for qid, quest in snapshot.quests.items())))
-    return decision_memo(policy, "quest-value", snapshot, key,
+    """The one answer: is ``quest_id`` worth taking now (module docstring).
+
+    What the board says (the level, the recall depths, the quests) is no part of the memo's key:
+    the memo is the board's own (n1-b life-476 2027-01-02: made again 190,000 times a visit)."""
+    return decision_memo(policy, "quest-value", snapshot, quest_id,
                          lambda: _verdict(policy, snapshot, quest_id))
 
 
@@ -217,13 +218,6 @@ def holds_back(policy, snapshot, quest_id: int) -> bool:
     found = verdict(policy, snapshot, quest_id)
     setattr(policy, VERDICTS, {**getattr(policy, VERDICTS, {}), quest_id: found.record()})
     return not found.take
-
-
-def memo_key(snapshot) -> tuple:
-    """What the verdicts read beside the quests and the level, for the callers' own memo keys."""
-    from hengbot import ability_sources
-    return (deepest_recall_depth(snapshot), snapshot.player.speed,
-            frozenset(ability_sources.held_abilities(snapshot.player)))
 
 
 def facts(policy) -> dict:

@@ -91,11 +91,19 @@ def with_remembered_goals(predicate, cells):
 
 
 def nearest_goal_path(policy, snapshot, predicate, entrance_cells):
-    """BFS over the search passes: (path to the nearest goal, pass index)."""
+    """BFS over the search passes: (path to the nearest goal, pass index).
+
+    Once the first pass has found none, a goal outside ``reach`` ends the search: the other
+    passes would each flood the map for nothing (n1-a life-550 2027-01-02: a townsperson no cell
+    beside whom can be walked to cost four floods of the town on every board)."""
     start = snapshot.player.position
     # Every walker's one veto (policy ``_walk_veto``), as the explore, descent and loot walks.
     veto = policy._walk_veto(snapshot)
     for pass_index, (_, allow_damaging) in enumerate(SEARCH_PASSES):
+        if pass_index == 1 and not any(
+                position != start and _is_goal(snapshot, position, predicate)
+                for position in reach(policy, snapshot)):
+            return None
         blocked = _blocked(pass_index, entrance_cells)
         parent: dict[Position, Position | None] = {start: None}
         queue: deque[Position] = deque([start])
