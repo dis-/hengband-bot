@@ -176,8 +176,8 @@ def _storm_castable(policy, snapshot) -> bool:
 def storm_after_refill(policy, snapshot) -> bool:
     """Mana Storm is one carried Restore Mana away: only the MP refuses the cast
     (``_storm_castable``) and a Potion of Restore Mana is in the pack (the whole MP for a caster,
-    spells-status.cpp:487-494).  The battle's stay beside the target reads this with ``storm_key``
-    (angband_finale_battle ``_storm_stays_near``)."""
+    spells-status.cpp:487-494).  The battle's stay in the target's line reads this with ``storm_key``
+    (angband_finale_battle ``_storm_takes_board``)."""
     from hengbot import angband_finale  # import cycle
     return (mana_short(policy, snapshot) and _storm_castable(policy, snapshot)
             and angband_finale.carried(snapshot, angband_finale.RESTORE_MANA) > 0)
